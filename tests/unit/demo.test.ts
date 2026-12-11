@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { demoRead, detectOficios, parseArea, parseCliente } from "@/lib/demo";
+import { demoRead, detectOficios, parseArea, parseCliente, parseDireccion } from "@/lib/demo";
 import { normalizeRead } from "@/lib/ai";
 import { runAgent } from "@/lib/agent";
+import { EJEMPLO } from "@/components/ejemplo-nueva";
 import { setupTempData } from "./helpers";
 
 describe("modo demo: reglas simples sobre la nota", () => {
@@ -29,6 +30,11 @@ describe("modo demo: reglas simples sobre la nota", () => {
     });
   });
 
+  it("saca la dirección si trae calle y número", () => {
+    expect(parseDireccion("Es para Ricardo, Avenida Patria 1200, en Zapopan. Mide 8 por 12.")).toBe("Avenida Patria 1200, en Zapopan");
+    expect(parseDireccion("Pintar la sala de Roberto")).toBe("");
+  });
+
   it("sin nota devuelve el ejemplo de siempre; con nota, una lectura que pasa la validación", () => {
     expect(demoRead().cliente.nombre).toBe("Laura Mendoza");
     expect(demoRead("   ").cliente.nombre).toBe("Laura Mendoza");
@@ -43,6 +49,17 @@ describe("modo demo: reglas simples sobre la nota", () => {
 
 describe("modo demo de punta a punta", () => {
   setupTempData();
+
+  it("el ejemplo de /nueva da una cotización coherente con la nota", async () => {
+    const q = await runAgent({ images: [], note: EJEMPLO.nota });
+    expect(q.cliente).toMatchObject({ nombre: "Ricardo Ortega", direccion: "Avenida Patria 1200, en Zapopan" });
+    expect(q.cliente.telefono).toMatch(/3312345678$/);
+    expect(q.trabajo.oficio).toBe("impermeabilizacion");
+    const by = Object.fromEntries(q.items.map((i) => [i.descripcion, i.cantidad]));
+    expect(by["Limpieza y preparación de superficie"]).toBe(96);
+    expect(Object.keys(by).length).toBeGreaterThanOrEqual(3);
+    expect(q.faltantes).not.toContain("Falta el teléfono del cliente para mandarle la cotización.");
+  });
 
   it("la nota cambia cliente, oficio y área", async () => {
     const q = await runAgent({ images: [], note: "Pintar la sala de Roberto, 40 metros" });
