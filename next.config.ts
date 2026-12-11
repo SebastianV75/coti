@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // y nunca entran al bundle de las rutas ni al del navegador.
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "onnxruntime-web", "sharp"],
   poweredByHeader: false,
+  // Las imágenes para compartir leen las fuentes de assets/fonts con fs.
+  outputFileTracingIncludes: { "/**": ["./assets/fonts/*.ttf"] },
   experimental: {
     serverActions: { bodySizeLimit: "25mb" },
   },

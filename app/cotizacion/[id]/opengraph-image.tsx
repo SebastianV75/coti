@@ -1,49 +1,36 @@
 import { ImageResponse } from "next/og";
 import { getQuote } from "@/lib/db";
 import { money2 } from "@/lib/format";
+import { OG_SIZE, OG_TONES, OgFrame, OgLabel, OgStamp, ogFonts } from "@/lib/og";
 
 export const alt = "Cotización de Coti";
-export const size = { width: 1200, height: 630 };
+export const size = OG_SIZE;
 export const contentType = "image/png";
 
 export default async function QuoteOg({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const q = await getQuote(id);
+  const t = OG_TONES.paper;
 
   return new ImageResponse(
     (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: 72,
-          background: "#f6f2ea",
-          color: "#1c1914",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 34, color: "#6a6153" }}>
-          <span style={{ fontWeight: 700, color: "#1c1914", fontSize: 52 }}>coti</span>
-          <span>{q ? `Cotización ${q.folio}` : "Cotización"}</span>
-        </div>
+      <OgFrame tone="paper" corner={q ? <OgStamp tone="paper">{q.folio}</OgStamp> : undefined}>
         {q ? (
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 40, color: "#6a6153" }}>{`Para ${q.cliente.nombre}`}</div>
-            <div style={{ marginTop: 8, fontSize: 108, fontWeight: 700, letterSpacing: -3 }}>
+            <OgLabel tone="paper">{`Cotización para ${q.cliente.nombre}`}</OgLabel>
+            <div style={{ display: "flex", fontFamily: "Display", fontSize: 150, lineHeight: 1, marginTop: 14 }}>
               {money2(q.total)}
             </div>
-            <div style={{ marginTop: 8, fontSize: 40, color: "#8a3415" }}>
-              {`Anticipo para arrancar: ${money2(q.anticipo)}`}
+            <div style={{ display: "flex", alignItems: "baseline", marginTop: 18, fontSize: 36 }}>
+              <span style={{ color: t.muted }}>Anticipo para arrancar</span>
+              <span style={{ marginLeft: 14, fontWeight: 600, color: t.accentText }}>{money2(q.anticipo)}</span>
             </div>
           </div>
         ) : (
-          <div style={{ fontSize: 72, fontWeight: 700 }}>Cotización no encontrada</div>
+          <div style={{ display: "flex", fontFamily: "Display", fontSize: 96 }}>Cotización no encontrada</div>
         )}
-        <div style={{ height: 10, background: "#bc4a1f", borderRadius: 5 }} />
-      </div>
+      </OgFrame>
     ),
-    size
+    { ...size, fonts: await ogFonts() }
   );
 }

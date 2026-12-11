@@ -1,39 +1,39 @@
 import { ImageResponse } from "next/og";
+import { BRAND_COLORS } from "@/lib/brand";
+import { OG_SIZE, OgFrame, OgLabel, ogFonts } from "@/lib/og";
 
 export const alt = "Coti — cotizaciones que se cobran solas";
-export const size = { width: 1200, height: 630 };
+export const size = OG_SIZE;
 export const contentType = "image/png";
 
-export default function OpengraphImage() {
+export default async function OpengraphImage() {
   return new ImageResponse(
     (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: 72,
-          background: "#f6f2ea",
-          color: "#1c1914",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", fontSize: 64, fontWeight: 700 }}>
-          coti
-          <span style={{ width: 16, height: 16, borderRadius: 16, background: "#bc4a1f", marginLeft: 8, marginTop: 24 }} />
-        </div>
+      <OgFrame tone="paper" corner={<OgLabel tone="paper">Hecho en Guadalajara</OgLabel>}>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.08, letterSpacing: -2 }}>
-            Cotizaciones que se cobran solas
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              fontFamily: "Display",
+              fontSize: 128,
+              lineHeight: 0.98,
+              letterSpacing: -2,
+            }}
+          >
+            <span>Cotizaciones que</span>
+            <span style={{ display: "flex" }}>
+              <span style={{ background: BRAND_COLORS.obra, padding: "0 14px", margin: "6px -14px 0" }}>
+                se cobran solas.
+              </span>
+            </span>
           </div>
-          <div style={{ marginTop: 24, fontSize: 34, color: "#6a6153" }}>
-            Foto y nota de voz, cotización lista para WhatsApp y anticipo en línea.
+          <div style={{ display: "flex", marginTop: 30, fontSize: 34, color: "#6a6153" }}>
+            Foto y nota de voz. Coti arma la cotización, la manda por WhatsApp y cobra el anticipo.
           </div>
         </div>
-        <div style={{ height: 10, background: "#bc4a1f", borderRadius: 5 }} />
-      </div>
+      </OgFrame>
     ),
-    size
+    { ...size, fonts: await ogFonts() }
   );
 }
