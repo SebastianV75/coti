@@ -98,7 +98,7 @@ export default async function Home() {
 
         <Card className="gap-0 py-0">
           <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
-            <CardTitle className="type-title">Cotizaciones</CardTitle>
+            <CardTitle>Cotizaciones</CardTitle>
             <CardDescription>Toca una para verla, mandarla o cobrarla.</CardDescription>
             <CardAction className="type-code self-center text-muted-foreground">
               {quotes.length} en total
