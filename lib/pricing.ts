@@ -264,7 +264,7 @@ export function priceConcepts(
     total: round2(cantidad * entry.precio),
   }));
 
-  if (items.length === 0) {
+  if (items.length === 0 && !faltantes.some((f) => f.startsWith("No está en tu catálogo"))) {
     faltantes.push("No encontré conceptos de tu catálogo para este trabajo: completa la cotización después de la visita.");
   }
   // Si la IA ya avisó del intento de cambiar precios, no se repite.

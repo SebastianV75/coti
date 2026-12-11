@@ -188,7 +188,7 @@ Otros campos
 - transcripcion: copia la nota de voz tal cual.
 - cliente: nombre, teléfono y dirección solo si aparecen; si no, cadena vacía. No inventes datos del cliente.
 - hallazgos: frases cortas de lo que ves en las fotos y que importa para cotizar (superficie, grietas, humedad, material, accesos). Sin fotos, lista vacía.
-- faltantes: frases cortas, solo lo que cambia el precio o hace falta para mandar la cotización (por ejemplo el sistema de impermeabilizante, una diferencia entre nota y foto, o el teléfono del cliente si no viene). Nada genérico como fechas o "confirmar medidas" sin decir cuáles. Sin repetir.
+- faltantes: frases cortas, solo lo que cambia el precio o hace falta para mandar la cotización (por ejemplo el sistema de impermeabilizante, una diferencia entre nota y foto, o el teléfono del cliente si no viene). Nada genérico como fechas, apellidos o "confirmar medidas" sin decir cuáles. El sistema ya anota los conceptos fuera de catálogo y las cantidades null o estimadas: no los repitas. Sin repetir.
 - mensaje: WhatsApp corto, cálido y profesional para el cliente, con su nombre y el trabajo. Sin emojis ni cifras de dinero. El sistema agrega al final el link con el total y el anticipo, así que no prometas mandar el detalle después.
 
 Ejemplo (otro trabajo, solo para mostrar el formato)
