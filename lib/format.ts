@@ -1,4 +1,12 @@
+const DASH = "—";
+
+function toDate(iso: string): Date | null {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 export function money(n: number, compact = false): string {
+  if (!Number.isFinite(n)) return DASH;
   if (compact && Math.abs(n) >= 1000) {
     return `$${(n / 1000).toLocaleString("es-MX", { maximumFractionDigits: 1 })}k`;
   }
@@ -11,6 +19,7 @@ export function money(n: number, compact = false): string {
 }
 
 export function money2(n: number): string {
+  if (!Number.isFinite(n)) return DASH;
   return new Intl.NumberFormat("es-MX", {
     style: "currency",
     currency: "MXN",
@@ -19,21 +28,25 @@ export function money2(n: number): string {
 }
 
 export function shortDate(iso: string): string {
-  return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" }).format(
-    new Date(iso)
-  );
+  const d = toDate(iso);
+  if (!d) return DASH;
+  return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" }).format(d);
 }
 
 export function longDate(iso: string): string {
+  const d = toDate(iso);
+  if (!d) return DASH;
   return new Intl.DateTimeFormat("es-MX", {
     day: "numeric",
     month: "long",
     year: "numeric",
-  }).format(new Date(iso));
+  }).format(d);
 }
 
 export function relative(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
+  const d = toDate(iso);
+  if (!d) return DASH;
+  const diff = Date.now() - d.getTime();
   const days = Math.floor(diff / 86400000);
   if (days <= 0) return "hoy";
   if (days === 1) return "ayer";
@@ -43,5 +56,7 @@ export function relative(iso: string): string {
 }
 
 export function inDays(iso: string): number {
-  return Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
+  const d = toDate(iso);
+  if (!d) return 0;
+  return Math.ceil((d.getTime() - Date.now()) / 86400000);
 }
