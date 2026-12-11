@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import type { Quote } from "@/lib/types";
 import { money2 } from "@/lib/format";
+import { apiError } from "@/lib/client/api-error";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
@@ -13,7 +14,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 
-export default function CheckoutClient({ quote }: { quote: Quote }) {
+export default function CheckoutClient({ quote, businessName }: { quote: Quote; businessName: string }) {
   const [state, setState] = useState<"form" | "paying" | "done">(
     quote.status === "anticipo_pagado" ? "done" : "form"
   );
@@ -39,7 +40,13 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "anticipo_pagado" }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        // Error real de la API (cotización de ejemplo, límite de solicitudes…): se muestra tal cual.
+        setError(await apiError(res, "No se pudo registrar el pago. Inténtalo otra vez."));
+        setState("form");
+        paying.current = false;
+        return;
+      }
       await new Promise((r) => setTimeout(r, 900));
       setState("done");
     } catch {
@@ -63,7 +70,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
       <div className="edge-perforated overflow-hidden rounded-2xl bg-card shadow-xl">
         <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
           <p className="type-caption text-console-muted">Estás pagando a</p>
-          <p className="type-heading">Impermeabilizaciones Valenzuela</p>
+          <p className="type-heading">{businessName}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="type-caption text-console-muted">Anticipo del 50%</span>
             <Folio className="text-console-active">{quote.folio}</Folio>
@@ -85,7 +92,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
             </p>
             <p className="type-body text-muted-foreground">
               Le avisamos al negocio. Tu trabajo con{" "}
-              <strong className="font-semibold text-foreground">Impermeabilizaciones Valenzuela</strong>{" "}
+              <strong className="font-semibold text-foreground">{businessName}</strong>{" "}
               quedó apartado.
             </p>
             <p className="type-micro mt-4 text-muted-foreground">Pago de prueba · no se cobró dinero real</p>
