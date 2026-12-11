@@ -1,0 +1,177 @@
+import { promises as fs } from "fs";
+import path from "path";
+import { describe, expect, it } from "vitest";
+import {
+  dataDir,
+  deleteQuote,
+  getQuote,
+  insertQuote,
+  listQuotes,
+  nextFolio,
+  transitionQuote,
+  updateQuote,
+} from "@/lib/db";
+import { canTransition } from "@/lib/schemas";
+import { makeQuote, useTempData } from "./helpers";
+
+const ctx = useTempData();
+const dbPath = () => path.join(ctx.dir, "quotes.json");
+
+describe("db", () => {
+  it("usa COTI_DATA_DIR y siembra datos de ejemplo la primera vez", async () => {
+    expect(dataDir()).toBe(ctx.dir);
+    const all = await listQuotes();
+    expect(all.length).toBe(4);
+    const onDisk = JSON.parse(await fs.readFile(dbPath(), "utf8"));
+    expect(onDisk).toHaveLength(4);
+  });
+
+  it("por defecto usa data/ en el cwd", () => {
+    const prev = process.env.COTI_DATA_DIR;
+    delete process.env.COTI_DATA_DIR;
+    expect(dataDir()).toBe(path.join(process.cwd(), "data"));
+    process.env.COTI_DATA_DIR = prev;
+  });
+
+  it("crea, lee, actualiza y borra", async () => {
+    const q = makeQuote();
+    await insertQuote(q);
+    expect((await getQuote(q.id))?.cliente.nombre).toBe("Cliente Prueba");
+
+    const updated = await updateQuote(q.id, { status: "enviada" });
+    expect(updated?.status).toBe("enviada");
+    expect((await getQuote(q.id))?.status).toBe("enviada");
+
+    expect(await deleteQuote(q.id)).toBe(true);
+    expect(await deleteQuote(q.id)).toBe(false);
+    expect(await getQuote(q.id)).toBeUndefined();
+  });
+
+  it("updateQuote no deja cambiar el id y devuelve undefined si no existe", async () => {
+    const q = makeQuote();
+    await insertQuote(q);
+    const res = await updateQuote(q.id, { id: "otro" } as never);
+    expect(res?.id).toBe(q.id);
+    expect(await updateQuote("no-existe", { status: "perdida" })).toBeUndefined();
+  });
+
+  it("listQuotes ordena de la más nueva a la más vieja", async () => {
+    await insertQuote(makeQuote({ id: "nueva", folio: "COT-2026-0901", createdAt: "2099-01-01T00:00:00.000Z" }));
+    const all = await listQuotes();
+    expect(all[0].id).toBe("nueva");
+  });
+
+  it("escrituras concurrentes no pierden datos ni dañan el archivo", async () => {
+    await listQuotes();
+    const N = 25;
+    await Promise.all(
+      Array.from({ length: N }, (_, i) =>
+        insertQuote(makeQuote({ id: `c-${i}`, folio: `COT-2026-${String(1000 + i).padStart(4, "0")}` }))
+      )
+    );
+    const all = await listQuotes();
+    expect(all).toHaveLength(4 + N);
+    const raw = await fs.readFile(dbPath(), "utf8");
+    expect(JSON.parse(raw)).toHaveLength(4 + N);
+    const left = (await fs.readdir(ctx.dir)).filter((f) => f.endsWith(".tmp"));
+    expect(left).toEqual([]);
+  });
+
+  it("actualizaciones concurrentes se aplican todas", async () => {
+    const q = makeQuote();
+    await insertQuote(q);
+    await Promise.all(
+      Array.from({ length: 10 }, (_, i) => updateQuote(q.id, { fotos: i }))
+    );
+    expect((await getQuote(q.id))?.fotos).toBe(9);
+  });
+
+  it("dos cotizaciones con el mismo folio reciben folios distintos", async () => {
+    const [a, b] = await Promise.all([
+      insertQuote(makeQuote({ id: "a", folio: "COT-2026-0500" })),
+      insertQuote(makeQuote({ id: "b", folio: "COT-2026-0500" })),
+    ]);
+    expect(a.folio).not.toBe(b.folio);
+    const folios = (await listQuotes()).map((q) => q.folio);
+    expect(new Set(folios).size).toBe(folios.length);
+  });
+
+  it("un archivo vacío no tumba la app", async () => {
+    await fs.writeFile(dbPath(), "", "utf8");
+    expect(await listQuotes()).toHaveLength(4);
+  });
+
+  it("un archivo corrupto se aparta y se recrea", async () => {
+    await fs.writeFile(dbPath(), '{"roto": [1, 2,', "utf8");
+    const all = await listQuotes();
+    expect(all).toHaveLength(4);
+    const files = await fs.readdir(ctx.dir);
+    expect(files.some((f) => f.includes(".corrupt-"))).toBe(true);
+    expect(JSON.parse(await fs.readFile(dbPath(), "utf8"))).toHaveLength(4);
+  });
+
+  it("JSON válido pero que no es una lista también se recupera", async () => {
+    await fs.writeFile(dbPath(), '{"quotes": []}', "utf8");
+    expect(await listQuotes()).toHaveLength(4);
+  });
+
+  it("descarta entradas inválidas sin perder las buenas", async () => {
+    const good = makeQuote({ id: "bueno" });
+    await fs.writeFile(dbPath(), JSON.stringify([good, null, 7, { id: 1 }]), "utf8");
+    const all = await listQuotes();
+    expect(all.map((q) => q.id)).toEqual(["bueno"]);
+  });
+
+  it("la cola sigue funcionando después de un error", async () => {
+    await listQuotes();
+    // Un directorio en lugar del archivo hace fallar la lectura de esa operación.
+    await fs.rm(dbPath());
+    await fs.mkdir(dbPath());
+    await expect(listQuotes()).rejects.toBeTruthy();
+    await fs.rm(dbPath(), { recursive: true });
+    expect(await listQuotes()).toHaveLength(4);
+  });
+});
+
+describe("nextFolio", () => {
+  it("continúa desde el folio más alto", () => {
+    const year = new Date().getFullYear();
+    expect(nextFolio([makeQuote({ folio: "COT-2026-0114" }), makeQuote({ folio: "COT-2026-0124" })])).toBe(
+      `COT-${year}-0125`
+    );
+  });
+
+  it("arranca en 0001 sin cotizaciones o con folios raros", () => {
+    const year = new Date().getFullYear();
+    expect(nextFolio([])).toBe(`COT-${year}-0001`);
+    expect(nextFolio([makeQuote({ folio: "sin-numero" })])).toBe(`COT-${year}-0001`);
+  });
+});
+
+describe("transitionQuote", () => {
+  it("aplica una transición válida y marca pagadoAt al pagar", async () => {
+    const q = makeQuote({ status: "aceptada" });
+    await insertQuote(q);
+    const r = await transitionQuote(q.id, "anticipo_pagado", canTransition);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.quote.status).toBe("anticipo_pagado");
+      expect(r.quote.pagadoAt).toBeTruthy();
+    }
+  });
+
+  it("es idempotente y no reescribe pagadoAt", async () => {
+    const q = makeQuote({ status: "anticipo_pagado", pagadoAt: "2026-01-01T00:00:00.000Z" });
+    await insertQuote(q);
+    const r = await transitionQuote(q.id, "anticipo_pagado", canTransition);
+    expect(r.ok && r.quote.pagadoAt).toBe("2026-01-01T00:00:00.000Z");
+  });
+
+  it("rechaza transiciones inválidas y ids inexistentes", async () => {
+    const q = makeQuote({ status: "anticipo_pagado" });
+    await insertQuote(q);
+    expect(await transitionQuote(q.id, "borrador", canTransition)).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await transitionQuote("nada", "enviada", canTransition)).toMatchObject({ ok: false, reason: "not_found" });
+    expect((await getQuote(q.id))?.status).toBe("anticipo_pagado");
+  });
+});
