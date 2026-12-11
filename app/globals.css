@@ -390,34 +390,3 @@
   transform-origin: center;
   animation: wave-bar 0.9s ease-in-out infinite;
 }
-
-/* ---- Heredado: se elimina al migrar cada pantalla a componentes. ---- */
-@theme inline {
-  --color-paper: var(--background);
-  --color-ink: var(--foreground);
-  --color-line: var(--border);
-  --color-green: var(--success);
-  --color-green-soft: var(--success-soft);
-  --color-amber: var(--warning);
-  --color-amber-soft: var(--warning-soft);
-}
-.display { font-family: var(--font-display); font-weight: 800; font-stretch: 75%; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-md); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 12px; font-size: 15px; font-weight: 600; border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-primary { background: var(--primary); color: var(--primary-foreground); }
-.btn-ink { background: var(--inverse); color: var(--inverse-foreground); }
-.btn-ghost { background: transparent; border-color: var(--border); color: var(--foreground); }
-.chip { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
-.chip-borrador { background: var(--neutral-soft); color: var(--neutral-soft-foreground); }
-.chip-enviada { background: var(--warning-soft); color: var(--warning); }
-.chip-aceptada { background: var(--info-soft); color: var(--info); }
-.chip-anticipo_pagado { background: var(--success-soft); color: var(--success); }
-.chip-perdida { background: var(--destructive-soft); color: var(--destructive); }
-.input { width: 100%; background: var(--card); border: 1px solid var(--input); border-radius: 12px; padding: 10px 12px; font-size: 16px; }
-.label { display: block; font-size: 14px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 6px; }
-.link-quiet { color: var(--muted-foreground); }
-.rise { animation: rise 0.35s ease-out both; }
-.pulse-dot { animation: pulse-dot 1.2s ease-in-out infinite; }
-.wave-bar { width: 3px; border-radius: 2px; background: currentColor; animation: wave-bar 0.9s ease-in-out infinite; }
-.console { background: var(--console); color: var(--console-foreground); }
