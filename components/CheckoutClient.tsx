@@ -12,11 +12,13 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
   const [card, setCard] = useState("");
   const [exp, setExp] = useState("");
   const [cvc, setCvc] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const valid = card.replace(/\s/g, "").length >= 15 && exp.length >= 4 && cvc.length >= 3;
 
   async function pay() {
     setState("paying");
+    setError(null);
     try {
       const res = await fetch(`/api/quotes/${quote.id}`, {
         method: "PATCH",
@@ -27,6 +29,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
       await new Promise((r) => setTimeout(r, 900));
       setState("done");
     } catch {
+      setError("No se pudo procesar el pago. Revisa tu conexión e inténtalo otra vez.");
       setState("form");
     }
   }
@@ -35,17 +38,22 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
     <div className="w-full max-w-[400px]">
       <div className="mb-4 text-center">
         <p className="display text-[22px] text-ink">coti</p>
-        <p className="text-[11px] text-muted">Cobro seguro</p>
+        <p className="text-[13px] text-muted">Cobro seguro</p>
       </div>
 
       <div className="overflow-hidden rounded-2xl bg-white shadow-[0_20px_60px_-30px_rgba(28,25,20,0.5)]">
         <div className="bg-[#17140f] px-6 py-5 text-white">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-white/50">Estás pagando a</p>
-          <p className="mt-0.5 text-[15px] font-semibold">Impermeabilizaciones Valenzuela</p>
-          <p className="mt-3 text-[11px] uppercase tracking-[0.12em] text-white/50">
-            Anticipo 50% · {quote.folio}
+          <p className="text-[13px] text-white/70">Estás pagando a</p>
+          <p className="mt-0.5 text-[16px] font-semibold">Impermeabilizaciones Valenzuela</p>
+          <p className="mt-3 text-[13px] text-white/70">
+            Anticipo del 50% · {quote.folio}
           </p>
-          <p className="tnum mt-0.5 text-[32px] font-semibold">{money2(quote.anticipo)}</p>
+          <p className="tnum mt-0.5 break-words text-[34px] font-semibold leading-tight">
+            {money2(quote.anticipo)}
+          </p>
+          <p className="tnum mt-1 text-[13px] text-white/70">
+            de un total de {money2(quote.total)} · el resto se paga al terminar
+          </p>
         </div>
 
         {state === "done" ? (
@@ -54,24 +62,28 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
               ✓
             </div>
             <p className="mt-4 text-[17px] font-semibold text-ink">Anticipo recibido</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted">
+            <p className="mt-1 text-[15px] leading-relaxed text-muted">
               Le avisamos al negocio. Tu trabajo con{" "}
               <strong className="text-ink">Impermeabilizaciones Valenzuela</strong> quedó apartado.
             </p>
-            <p className="mt-5 text-[11.5px] text-muted">Pago de prueba · no se cobró dinero real</p>
+            <p className="mt-5 text-[13px] text-muted">Pago de prueba · no se cobró dinero real</p>
           </div>
         ) : (
           <div className="px-6 py-5">
-            <label className="label">Nombre en la tarjeta</label>
+            <label htmlFor="pago-nombre" className="label">Nombre en la tarjeta</label>
             <input
+              id="pago-nombre"
+              autoComplete="cc-name"
               className="input"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={quote.cliente.nombre || "Nombre como aparece en la tarjeta"}
             />
 
-            <label className="label mt-4">Número de tarjeta</label>
+            <label htmlFor="pago-tarjeta" className="label mt-4">Número de tarjeta</label>
             <input
+              id="pago-tarjeta"
+              autoComplete="cc-number"
               className="input tnum"
               value={card}
               inputMode="numeric"
@@ -84,8 +96,10 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
 
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div>
-                <label className="label">Vence</label>
+                <label htmlFor="pago-vence" className="label">Vence (mes/año)</label>
                 <input
+                  id="pago-vence"
+                  autoComplete="cc-exp"
                   className="input tnum"
                   value={exp}
                   inputMode="numeric"
@@ -97,8 +111,10 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
                 />
               </div>
               <div>
-                <label className="label">CVC</label>
+                <label htmlFor="pago-cvc" className="label">Código de atrás</label>
                 <input
+                  id="pago-cvc"
+                  autoComplete="cc-csc"
                   className="input tnum"
                   value={cvc}
                   inputMode="numeric"
@@ -108,23 +124,34 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
               </div>
             </div>
 
+            {error && (
+              <p role="alert" className="mt-4 rounded-xl bg-[#fbeeea] px-4 py-3 text-[14px] text-[#8d3b2c]">
+                {error}
+              </p>
+            )}
+
             <button
               type="button"
               onClick={pay}
               disabled={!valid || state === "paying"}
-              className="btn btn-primary mt-5 h-12 w-full text-[14px]"
+              className="btn btn-primary mt-5 h-14 w-full text-[17px]"
             >
               {state === "paying" ? "Procesando…" : `Pagar ${money2(quote.anticipo)}`}
             </button>
+            {!valid && state === "form" && (
+              <p className="mt-2 text-center text-[14px] text-muted">
+                Llena el número de tarjeta, la fecha y el código para pagar.
+              </p>
+            )}
 
-            <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
+            <p className="mt-3 text-center text-[13px] leading-relaxed text-muted">
               Pago de prueba para el demo. No se cobra dinero real.
             </p>
           </div>
         )}
       </div>
 
-      <p className="mt-4 text-center text-[11px] text-muted">
+      <p className="mt-4 text-center text-[13px] text-muted">
         Protegido por Coti · Guadalajara, México
       </p>
     </div>
