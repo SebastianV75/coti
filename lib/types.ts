@@ -61,6 +61,8 @@ export type Quote = {
 };
 
 export type PriceEntry = {
+  /** Clave estable del concepto; la IA elige conceptos por esta clave, nunca por texto libre. */
+  id: string;
   concepto: string;
   unidad: string;
   precio: number;
