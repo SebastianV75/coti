@@ -525,7 +525,7 @@ export default function SistemaPage() {
                 <AlertTitle>Falta el teléfono del cliente</AlertTitle>
                 <AlertDescription>Agrégalo para poder mandar la cotización por WhatsApp.</AlertDescription>
               </Alert>
-              <Alert variant="muted">
+              <Alert variant="muted" role="note">
                 <InfoIcon />
                 <AlertDescription>Pago de prueba para el demo. No se cobra dinero real.</AlertDescription>
               </Alert>
