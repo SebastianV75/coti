@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { inDays, longDate, money, money2, relative, shortDate } from "@/lib/format";
+import { calculoTexto, inDays, longDate, money, money2, relative, shortDate } from "@/lib/format";
 
 const norm = (s: string) => s.replace(/ /g, " ");
 
@@ -75,5 +75,19 @@ describe("relative / inDays", () => {
     expect(inDays("2026-12-14T12:00:00Z")).toBe(2);
     expect(inDays("2026-12-12T13:00:00Z")).toBe(1);
     expect(inDays("2026-12-10T12:00:00Z")).toBe(-2);
+  });
+});
+
+describe("calculoTexto", () => {
+  it("junta cálculo y fuente en una línea corta", () => {
+    expect(calculoTexto({ calculo: "8 × 12 = 96 m²", fuente: "foto" })).toBe("8 × 12 = 96 m² · de la foto");
+    expect(calculoTexto({ calculo: "dicho en la nota", fuente: "nota" })).toBe("dicho en la nota · de la nota");
+    expect(calculoTexto({ fuente: "estimado" })).toBe("estimado, confirmar en la visita");
+    expect(calculoTexto({ conversion: "350 cm → 3.5 ml", fuente: "nota" })).toBe("350 cm → 3.5 ml");
+  });
+
+  it("lo dicho en la nota sin cálculo y las partidas antiguas no llevan línea", () => {
+    expect(calculoTexto({ fuente: "nota" })).toBeNull();
+    expect(calculoTexto({})).toBeNull();
   });
 });
