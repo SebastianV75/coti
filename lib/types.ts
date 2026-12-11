@@ -12,7 +12,10 @@ export type AgentStep = {
   tool: string;
   label: string;
   detail: string;
+  /** Duración medida en milisegundos (puede tener decimales). */
   ms: number;
+  /** Herramienta en cuya llamada ya se hizo este paso; su tiempo va incluido ahí. */
+  sharedWith?: string;
   status: StepStatus;
 };
 

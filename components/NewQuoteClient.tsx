@@ -471,7 +471,7 @@ export default function NewQuoteClient() {
                         {s.detail}
                       </p>
                       <p className="mt-1 font-mono text-[11px] uppercase tracking-wide text-white/50">
-                        {s.tool} · {s.ms >= 1000 ? `${(s.ms / 1000).toFixed(1)}s` : `${s.ms}ms`}
+                        {s.tool} · {stepTime(s)}
                       </p>
                     </div>
                   </div>
@@ -543,4 +543,12 @@ function MicIcon() {
       <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
     </svg>
   );
+}
+
+/** Duración medida del paso; si se hizo dentro de otra llamada, lo dice en vez de inventar un tiempo. */
+function stepTime(s: AgentStep): string {
+  if (s.sharedWith) return `incluido en ${s.sharedWith}`;
+  if (s.ms >= 1000) return `${(s.ms / 1000).toFixed(1)} s`;
+  if (s.ms < 1) return "<1 ms";
+  return `${Math.round(s.ms)} ms`;
 }
