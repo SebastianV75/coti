@@ -4,7 +4,7 @@
   --color-paper: #f6f2ea;
   --color-card: #fffdf8;
   --color-ink: #1c1914;
-  --color-muted: #7b7263;
+  --color-muted: #6a6153;
   --color-line: #e5ddcd;
   --color-accent: #bc4a1f;
   --color-accent-soft: #f8e6dc;
@@ -115,13 +115,21 @@ body {
 .chip-anticipo_pagado { background: var(--color-green-soft); color: var(--color-green); }
 .chip-perdida { background: #f1e6e3; color: #8d3b2c; }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 .input {
   width: 100%;
   background: #fffdf9;
   border: 1px solid var(--color-line);
   border-radius: 10px;
   padding: 10px 12px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--color-ink);
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -130,7 +138,7 @@ body {
   border-color: #c9a98f;
   box-shadow: 0 0 0 3px rgba(188, 74, 31, 0.1);
 }
-.input::placeholder { color: #a79d8d; }
+.input::placeholder { color: #7d7363; }
 
 .label {
   display: block;
@@ -141,6 +149,13 @@ body {
   color: var(--color-muted);
   margin-bottom: 6px;
 }
+
+/* Foco visible con teclado o lector de pantalla. */
+:where(a, button, summary, input, textarea, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.input:focus-visible { outline: none; }
 
 .hairline { border-top: 1px solid var(--color-line); }
 
