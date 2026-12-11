@@ -6,10 +6,13 @@ import { NextResponse } from "next/server";
  */
 export class AppError extends Error {
   readonly status: number;
-  constructor(message: string, status = 500) {
+  /** Cabeceras extra de la respuesta (p. ej. Retry-After en un 429). */
+  readonly headers?: Record<string, string>;
+  constructor(message: string, status = 500, headers?: Record<string, string>) {
     super(message);
     this.name = "AppError";
     this.status = status;
+    this.headers = headers;
   }
 }
 
@@ -33,7 +36,7 @@ export function errorResponse(message: string, status: number, headers?: Record<
 
 /** Convierte cualquier excepción en una respuesta segura (sin stack ni rutas internas). */
 export function toErrorResponse(err: unknown, context = "api") {
-  if (err instanceof AppError) return errorResponse(err.message, err.status);
+  if (err instanceof AppError) return errorResponse(err.message, err.status, err.headers);
   console.error(`[coti] error en ${context}:`, err);
   return errorResponse(INTERNAL_MESSAGE, 500);
 }

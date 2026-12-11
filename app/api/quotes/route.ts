@@ -4,6 +4,8 @@ import { runAgent } from "@/lib/agent";
 import { hasAI } from "@/lib/ai";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { MAX_BODY_BYTES, normalizeMime, parseQuoteForm } from "@/lib/schemas";
+import { guardAgentRun } from "@/lib/security/agent-guard";
+import { readFormDataLimited } from "@/lib/security/body-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -29,8 +31,9 @@ export async function POST(req: NextRequest) {
 
     let form: FormData;
     try {
-      form = await req.formData();
-    } catch {
+      form = await readFormDataLimited(req, MAX_BODY_BYTES);
+    } catch (err) {
+      if (err instanceof AppError) throw err;
       throw new AppError(
         "No pude leer la solicitud. Envía un formulario con las fotos, la nota de voz o una nota escrita.",
         400
@@ -49,7 +52,7 @@ export async function POST(req: NextRequest) {
       ? { buffer: Buffer.from(await audio.arrayBuffer()), mimeType: normalizeMime(audio) }
       : undefined;
 
-    const quote = await runAgent({ images, audio: audioInput, note });
+    const quote = await guardAgentRun(() => runAgent({ images, audio: audioInput, note }));
     // insertQuote puede reasignar el folio si otra cotización simultánea tomó el mismo.
     const saved = await insertQuote(quote);
     return NextResponse.json({ quote: saved, demo: !hasAI() });
