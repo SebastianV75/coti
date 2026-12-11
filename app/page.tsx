@@ -1,6 +1,20 @@
 import Link from "next/link";
+import { ArrowRightIcon, ChevronRightIcon, PlusIcon, ReceiptTextIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
-import StatusChip from "@/components/StatusChip";
+import StatusBadge from "@/components/StatusBadge";
+import PageHeader from "@/components/PageHeader";
+import Ruler from "@/components/Ruler";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { cn } from "@/lib/utils";
 import { listQuotes } from "@/lib/db";
 import { money, relative, shortDate } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
@@ -40,39 +54,40 @@ export default async function Home() {
   return (
     <>
       <TopBar active="cotizaciones" />
-      <main className="mx-auto max-w-[1120px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-primary-text">
-              Tu negocio, en orden
-            </p>
-            <h1 className="display mt-2 text-[30px] leading-[1.1] text-ink sm:text-[40px]">
-              {greeting}, Sebastián.
-            </h1>
-            <p className="mt-2 max-w-[520px] text-[16px] leading-relaxed text-muted-foreground">
-              {seguimiento.length > 0 ? (
-                <>
-                  Tienes <strong className="text-ink">{seguimiento.length} cotizaciones</strong> que
-                  necesitan seguimiento y{" "}
-                  <strong className="text-ink">{money(porCobrar)}</strong> en anticipos por cobrar.
-                </>
-              ) : (
-                <>Todo al día. Manda una foto y un audio para armar la siguiente cotización.</>
-              )}
-            </p>
-          </div>
-          {/* En celular ya está el botón de nueva cotización arriba. */}
-          <div className="hidden items-center gap-3 sm:flex">
-            <Link href="/nueva" className="btn btn-ink">
-              Cotizar un trabajo
-              <span aria-hidden className="text-[15px]">&rarr;</span>
-            </Link>
-          </div>
-        </div>
+      <main className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+        <PageHeader
+          eyebrow="Tu negocio, en orden"
+          title={`${greeting}, Sebastián.`}
+          size="lg"
+          description={
+            seguimiento.length > 0 ? (
+              <>
+                Tienes{" "}
+                <strong className="font-semibold text-foreground">
+                  {seguimiento.length} cotizaciones
+                </strong>{" "}
+                que necesitan seguimiento y{" "}
+                <strong className="tnum font-semibold text-foreground">{money(porCobrar)}</strong> en
+                anticipos por cobrar.
+              </>
+            ) : (
+              <>Todo al día. Manda una foto y un audio para armar la siguiente cotización.</>
+            )
+          }
+          actions={
+            /* En celular ya está el botón de nueva cotización arriba. */
+            <Button variant="inverse" asChild className="hidden sm:inline-flex">
+              <Link href="/nueva">
+                Cotizar un trabajo
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </Button>
+          }
+        />
 
-        <section aria-label="Resumen" className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 lg:grid-cols-4">
-          <Stat label="Anticipos por cobrar" value={money(porCobrar)} note="de trabajos aceptados" tone="accent" />
-          <Stat label="Anticipos cobrados" value={money(cobrado)} note="ya en tu cuenta" tone="green" />
+        <section aria-label="Resumen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Anticipos por cobrar" value={money(porCobrar)} note="de trabajos aceptados" tone="brand" />
+          <Stat label="Anticipos cobrados" value={money(cobrado)} note="ya en tu cuenta" tone="success" />
           <Stat label="Total cotizado" value={money(cotizado)} note={`${valido.length} cotizaciones vigentes`} />
           <Stat
             label="Trabajos ganados"
@@ -81,107 +96,132 @@ export default async function Home() {
           />
         </section>
 
-        <section className="mt-8 card overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
-            <div>
-              <h2 className="text-[17px] font-semibold text-ink">Cotizaciones</h2>
-              <p className="text-[14px] text-muted-foreground">Toca una para verla, mandarla o cobrarla.</p>
-            </div>
-            <span className="shrink-0 text-[14px] text-muted-foreground">{quotes.length} en total</span>
-          </div>
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
+            <CardTitle className="type-title">Cotizaciones</CardTitle>
+            <CardDescription>Toca una para verla, mandarla o cobrarla.</CardDescription>
+            <CardAction className="type-code self-center text-muted-foreground">
+              {quotes.length} en total
+            </CardAction>
+          </CardHeader>
 
-          {quotes.length === 0 && (
-            <div className="px-5 py-12 text-center">
-              <p className="text-[17px] font-semibold text-ink">Todavía no tienes cotizaciones</p>
-              <p className="mx-auto mt-1 max-w-[320px] text-[15px] leading-relaxed text-muted-foreground">
-                Toma una foto del trabajo y graba una nota de voz. Coti arma la primera en unos
-                segundos.
-              </p>
-              <Link href="/nueva" className="btn btn-primary mt-5">
-                Hacer mi primera cotización
-              </Link>
-            </div>
+          {quotes.length === 0 ? (
+            <Empty className="border-0 py-14">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <ReceiptTextIcon />
+                </EmptyMedia>
+                <EmptyTitle>Todavía no tienes cotizaciones</EmptyTitle>
+                <EmptyDescription>
+                  Toma una foto del trabajo y graba una nota de voz. Coti arma la primera en unos
+                  segundos.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button asChild>
+                  <Link href="/nueva">
+                    <PlusIcon data-icon="inline-start" />
+                    Hacer mi primera cotización
+                  </Link>
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <>
+              <div className="type-eyebrow hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_150px_80px_20px] gap-4 border-b bg-muted px-6 py-2.5 text-muted-foreground lg:grid">
+                <span>Cliente y trabajo</span>
+                <span>Total</span>
+                <span>Estado</span>
+                <span>Fecha</span>
+                <span />
+              </div>
+
+              <ul className="divide-y">
+                {quotes.map((q) => (
+                  <li key={q.id}>
+                    <Link
+                      href={`/cotizacion/${q.id}`}
+                      className="group block px-4 py-4 transition-colors hover:bg-muted sm:px-6 lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_150px_80px_20px] lg:items-center lg:gap-4"
+                    >
+                      {/* Celular: nombre y total en la misma línea; estado, anticipo y fecha abajo. */}
+                      <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <div className="flex min-w-0 items-baseline gap-2">
+                            <span className="type-heading truncate text-foreground">
+                              {q.cliente.nombre}
+                            </span>
+                            <span className="type-code hidden shrink-0 text-muted-foreground sm:inline">
+                              {q.folio}
+                            </span>
+                          </div>
+                          <p className="type-caption line-clamp-2 text-muted-foreground lg:line-clamp-1">
+                            {OFICIO_LABEL[q.trabajo.oficio] || q.trabajo.oficio} · {q.trabajo.descripcion}
+                          </p>
+                        </div>
+                        <span className="type-heading tnum shrink-0 text-foreground lg:hidden">
+                          {money(q.total)}
+                        </span>
+                      </div>
+
+                      <div className="hidden min-w-0 lg:block">
+                        <p className="type-heading tnum truncate text-foreground">{money(q.total)}</p>
+                        <p className="type-caption tnum truncate text-muted-foreground">
+                          anticipo {money(q.anticipo)}
+                        </p>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-0">
+                        <StatusBadge status={q.status} />
+                        <span className="type-caption tnum text-muted-foreground lg:hidden">
+                          anticipo {money(q.anticipo)} · {shortDate(q.createdAt)}
+                        </span>
+                      </div>
+
+                      <div className="type-caption hidden text-muted-foreground lg:block">
+                        {shortDate(q.createdAt)}
+                      </div>
+
+                      <ChevronRightIcon
+                        aria-hidden
+                        className="hidden size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground lg:block"
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
+        </Card>
 
-          <div className="hidden grid-cols-[1.6fr_1fr_140px_90px_28px] gap-4 border-b border-line px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground lg:grid">
-            <span>Cliente y trabajo</span>
-            <span>Total</span>
-            <span>Estado</span>
-            <span>Fecha</span>
-            <span />
+        <section aria-labelledby="como-funciona" className="flex flex-col gap-4 pt-2">
+          <div className="flex items-center gap-4">
+            <h2 id="como-funciona" className="type-eyebrow shrink-0 text-muted-foreground">
+              Cómo funciona
+            </h2>
+            <Ruler className="text-border" />
           </div>
-
-          <div>
-            {quotes.map((q) => (
-              <Link
-                key={q.id}
-                href={`/cotizacion/${q.id}`}
-                className="group block border-b border-line/70 px-4 py-4 transition last:border-0 hover:bg-[#faf6ee] sm:px-5 lg:grid lg:grid-cols-[1.6fr_1fr_140px_90px_28px] lg:items-center lg:gap-4"
-              >
-                {/* Celular: nombre y total en la misma línea; estado, anticipo y fecha abajo. */}
-                <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-[16px] font-semibold text-ink lg:text-[15px]">
-                        {q.cliente.nombre}
-                      </span>
-                      <span className="hidden shrink-0 text-[12px] text-muted-foreground sm:inline">{q.folio}</span>
-                    </div>
-                    <p className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-muted-foreground lg:truncate">
-                      {OFICIO_LABEL[q.trabajo.oficio] || q.trabajo.oficio} · {q.trabajo.descripcion}
-                    </p>
-                  </div>
-                  <span className="tnum shrink-0 text-[17px] font-semibold text-ink lg:hidden">
-                    {money(q.total)}
-                  </span>
-                </div>
-
-                <div className="hidden lg:block">
-                  <span className="tnum text-[15px] font-semibold text-ink">{money(q.total)}</span>
-                  <p className="tnum text-[13px] text-muted-foreground">anticipo {money(q.anticipo)}</p>
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-0">
-                  <StatusChip status={q.status} />
-                  <span className="tnum text-[14px] text-muted-foreground lg:hidden">
-                    anticipo {money(q.anticipo)} · {shortDate(q.createdAt)}
-                  </span>
-                </div>
-
-                <div className="hidden text-[14px] text-muted-foreground lg:block">{shortDate(q.createdAt)}</div>
-
-                <span
-                  aria-hidden
-                  className="hidden text-[15px] text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-ink lg:block"
-                >
-                  &rarr;
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-10 grid gap-3 lg:grid-cols-3">
-          <HowTo
-            n="1."
-            title="Manda foto y audio"
-            text="Como se lo contarías a tu ayudante: qué es, cuánto mide y para cuándo."
-          />
-          <HowTo
-            n="2."
-            title="Coti arma la cotización"
-            text="Lee las fotos, escucha la nota, busca en tus precios y saca el PDF con anticipo."
-          />
-          <HowTo
-            n="3."
-            title="Se manda y se cobra"
-            text="Sale por WhatsApp, te recuerda dar seguimiento y cobra el anticipo en línea."
-          />
+          <ol className="grid gap-3 lg:grid-cols-3">
+            <HowTo
+              n="01"
+              title="Manda foto y audio"
+              text="Como se lo contarías a tu ayudante: qué es, cuánto mide y para cuándo."
+            />
+            <HowTo
+              n="02"
+              title="Coti arma la cotización"
+              text="Lee las fotos, escucha la nota, busca en tus precios y saca el PDF con anticipo."
+            />
+            <HowTo
+              n="03"
+              title="Se manda y se cobra"
+              text="Sale por WhatsApp, te recuerda dar seguimiento y cobra el anticipo en línea."
+            />
+          </ol>
         </section>
       </main>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-[13px] text-muted-foreground sm:px-6">
+      <footer className="border-t">
+        <div className="type-micro mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-muted-foreground sm:px-6">
           <span>Coti · cotizaciones que se cobran solas</span>
           <span>Hecho en Guadalajara · corre sobre Deska</span>
         </div>
@@ -199,30 +239,34 @@ function Stat({
   label: string;
   value: string;
   note: string;
-  tone?: "green" | "accent";
+  tone?: "success" | "brand";
 }) {
-  const color =
-    tone === "green" ? "var(--color-green)" : tone === "accent" ? "#9a3c17" : "var(--color-ink)";
   return (
-    <div className="card min-w-0 px-4 py-4">
-      <p className="text-[14px] font-semibold leading-snug text-muted-foreground">{label}</p>
-      <p
-        className="tnum mt-1.5 break-words text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px]"
-        style={{ color }}
-      >
-        {value}
-      </p>
-      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{note}</p>
-    </div>
+    <Card size="sm" className="min-w-0 gap-1.5">
+      <div className="flex flex-col gap-1.5 px-(--card-spacing)">
+        <p className="type-label text-muted-foreground">{label}</p>
+        <p
+          className={cn(
+            "type-amount break-words",
+            tone === "success" ? "text-success" : tone === "brand" ? "text-primary-text" : "text-foreground"
+          )}
+        >
+          {value}
+        </p>
+        <p className="type-micro text-muted-foreground">{note}</p>
+      </div>
+    </Card>
   );
 }
 
 function HowTo({ n, title, text }: { n: string; title: string; text: string }) {
   return (
-    <div className="rounded-2xl border border-line/80 bg-[#faf6ee] px-5 py-5">
-      <span className="text-[13px] font-bold text-primary-text">{n}</span>
-      <h3 className="mt-1 text-[16px] font-semibold text-ink">{title}</h3>
-      <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{text}</p>
-    </div>
+    <li className="flex gap-4 rounded-2xl bg-muted p-5">
+      <span className="type-code text-primary-text">{n}</span>
+      <div className="flex flex-col gap-1">
+        <h3 className="type-heading text-foreground">{title}</h3>
+        <p className="type-caption text-muted-foreground">{text}</p>
+      </div>
+    </li>
   );
 }
