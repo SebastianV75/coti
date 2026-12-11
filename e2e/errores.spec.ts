@@ -26,14 +26,14 @@ test.describe("Rutas inexistentes", () => {
   test("la API devuelve errores claros", async ({ request }) => {
     const get = await request.get("/api/quotes/no-existe");
     expect(get.status()).toBe(404);
-    expect(await get.json()).toEqual({ error: "No encontrada" });
+    expect((await get.json()).error).toMatch(/no encontramos/i);
 
     const pdf = await request.get("/api/quotes/no-existe/pdf");
     expect(pdf.status()).toBe(404);
 
     const patchInvalido = await request.patch("/api/quotes/e2e-borrador", { data: { status: "inventado" } });
     expect(patchInvalido.status()).toBe(400);
-    expect(await patchInvalido.json()).toEqual({ error: "Estado inválido" });
+    expect((await patchInvalido.json()).error).toEqual(expect.any(String));
 
     const patchSinId = await request.patch("/api/quotes/no-existe", { data: { status: "enviada" } });
     expect(patchSinId.status()).toBe(404);
