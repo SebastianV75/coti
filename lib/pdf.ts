@@ -23,6 +23,23 @@ function date(iso: string): string {
   }).format(new Date(iso));
 }
 
+/**
+ * Helvetica solo codifica WinAnsi: un emoji o un salto de línea hace que pdf-lib
+ * lance y se caiga todo el PDF. Se cambia lo que no cabe por "?" o por un espacio.
+ */
+function sanitize(font: PDFFont, value: string): string {
+  return Array.from(value.replace(/[\r\n\t]+/g, " "))
+    .map((ch) => {
+      try {
+        font.encodeText(ch);
+        return ch;
+      } catch {
+        return "?";
+      }
+    })
+    .join("");
+}
+
 function text(
   page: PDFPage,
   font: PDFFont,
@@ -32,7 +49,7 @@ function text(
   size = 10,
   color = INK
 ) {
-  page.drawText(value, { x, y, size, font, color });
+  page.drawText(sanitize(font, value), { x, y, size, font, color });
 }
 
 export async function buildQuotePdf(quote: Quote): Promise<Uint8Array> {

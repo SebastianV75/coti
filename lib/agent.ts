@@ -1,8 +1,7 @@
 import { randomUUID } from "crypto";
 import { CATALOG } from "./catalog";
 import { analyzeJob, demoRead, hasAI, type AgentRead } from "./ai";
-import { transcribeWithHex } from "./hex";
-import { transcribeBuffer } from "./whisper";
+import { transcribeAudio } from "./transcribe";
 import { nextFolio, listQuotes } from "./db";
 import type { AgentStep, LineItem, Quote } from "./types";
 
@@ -67,16 +66,16 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
   } else {
     if (input.audio) {
       const start = t();
-      // Primero el dictado local de la máquina (Parakeet); si no está, Whisper.
-      const viaHex = await transcribeWithHex(input.audio.buffer, input.audio.mimeType);
-      transcript = viaHex ?? (await transcribeBuffer(input.audio.buffer));
+      // Hex y luego Whisper; si ninguno funciona seguimos con la nota escrita y las fotos.
+      const heard = await transcribeAudio(input.audio);
+      transcript = heard.text || input.note || "";
       steps.push({
         id: "escuchar",
         tool: "audio.transcribir",
-        label: "Escuché la nota de voz",
-        detail: `"${transcript.slice(0, 120)}${transcript.length > 120 ? "…" : ""}"`,
+        label: heard.warning ? "No pude escuchar la nota de voz" : "Escuché la nota de voz",
+        detail: heard.warning ?? `"${transcript.slice(0, 120)}${transcript.length > 120 ? "…" : ""}"`,
         ms: t() - start,
-        status: "ok",
+        status: heard.warning ? "warn" : "ok",
       });
     } else {
       transcript = input.note || "";

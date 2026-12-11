@@ -1,7 +1,20 @@
+import { z } from "zod";
 import { CATALOG, OFICIO_LABEL } from "./catalog";
+import { AiError } from "./errors";
 
 const API = "https://api.anthropic.com/v1/messages";
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+
+/** Tiempo máximo por llamada a la IA; la ruta tiene maxDuration de 120 s. */
+export const AI_TIMEOUT_MS = 75_000;
+/** Anthropic rechaza imágenes de más de 5 MB. */
+const MAX_IMAGE_BASE64 = Math.floor((5 * 1024 * 1024 * 4) / 3);
+const IMAGE_MEDIA: Record<string, string> = {
+  "image/png": "image/png",
+  "image/webp": "image/webp",
+  "image/gif": "image/gif",
+  "image/jpeg": "image/jpeg",
+};
 
 export function hasAI(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
@@ -65,6 +78,51 @@ const inputSchema = {
   required: ["transcripcion", "cliente", "trabajo", "conceptos", "faltantes", "hallazgos", "mensaje"],
 };
 
+const str = z.string().catch("");
+const readSchema = z.object({
+  transcripcion: str,
+  cliente: z
+    .object({ nombre: str, telefono: str, direccion: str })
+    .catch({ nombre: "", telefono: "", direccion: "" }),
+  trabajo: z.object({
+    oficio: z.string().catch("").transform((o) => (o in OFICIO_LABEL ? o : "")),
+    descripcion: str,
+    areaM2: z.number().finite().nonnegative().nullable().catch(null),
+    notas: str,
+    cuando: str,
+  }),
+  conceptos: z
+    .array(
+      z.object({
+        concepto: z.string(),
+        cantidad: z.coerce.number().finite(),
+      })
+    )
+    .catch([]),
+  faltantes: z.array(z.string()).catch([]),
+  hallazgos: z.array(z.string()).catch([]),
+  mensaje: str,
+});
+
+/**
+ * Valida y completa lo que devolvió el modelo para que el resto del flujo nunca
+ * reciba campos faltantes. Si ni siquiera hay un trabajo identificable, falla con un mensaje claro.
+ */
+export function normalizeRead(raw: unknown): AgentRead {
+  const parsed = readSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new AiError("La IA devolvió una cotización incompleta. Inténtalo de nuevo.", 502);
+  }
+  const r = parsed.data;
+  if (!r.trabajo.oficio) {
+    throw new AiError(
+      "No pude identificar el oficio del trabajo. Cuéntame un poco más en la nota e inténtalo otra vez.",
+      502
+    );
+  }
+  return r;
+}
+
 function systemPrompt(): string {
   const catalogo = CATALOG.map(
     (p) => `- [${p.oficio}] ${p.concepto} (${p.unidad}) $${p.precio}`
@@ -97,6 +155,47 @@ type AnthropicResponse = {
   error?: { message?: string };
 };
 
+function aiHttpError(status: number, apiMessage?: string): AiError {
+  if (status === 401 || status === 403) return new AiError("La llave de Anthropic no es válida o no tiene permiso.", 502);
+  if (status === 413) return new AiError("Las fotos pesan demasiado para la IA. Manda menos fotos o más ligeras.", 502);
+  if (status === 429 || status === 529) return new AiError("La IA está saturada en este momento. Espera un minuto e inténtalo de nuevo.", 502, true);
+  if (status >= 500) return new AiError("El servicio de IA no respondió bien. Inténtalo de nuevo en un momento.", 502, true);
+  console.error(`[coti] Anthropic ${status}: ${apiMessage ?? ""}`);
+  return new AiError("La IA no pudo procesar esta solicitud. Revisa las fotos e inténtalo de nuevo.", 502);
+}
+
+async function callAnthropic(key: string, body: string): Promise<AnthropicResponse> {
+  let res: Response;
+  try {
+    res = await fetch(API, {
+      method: "POST",
+      headers: {
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+      },
+      body,
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const name = (err as Error)?.name;
+    if (name === "TimeoutError" || name === "AbortError") {
+      throw new AiError("La IA tardó demasiado en responder. Inténtalo de nuevo.", 504);
+    }
+    throw new AiError("No pude conectar con la IA. Revisa la conexión a internet e inténtalo de nuevo.", 502, true);
+  }
+
+  let data: AnthropicResponse | null = null;
+  try {
+    data = (await res.json()) as AnthropicResponse;
+  } catch {
+    /* respuesta sin JSON válido */
+  }
+  if (!res.ok) throw aiHttpError(res.status, data?.error?.message);
+  if (!data) throw new AiError("La IA respondió con un formato inesperado. Inténtalo de nuevo.", 502);
+  return data;
+}
+
 export async function analyzeJob(input: {
   images: { mimeType: string; data: string }[];
   transcript: string;
@@ -105,11 +204,14 @@ export async function analyzeJob(input: {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error("Falta ANTHROPIC_API_KEY");
 
-  const content: ContentBlock[] = input.images.map((img) => ({
+  const usable = input.images.filter((img) => img.data.length <= MAX_IMAGE_BASE64);
+  const skipped = input.images.length - usable.length;
+
+  const content: ContentBlock[] = usable.map((img) => ({
     type: "image",
     source: {
       type: "base64",
-      media_type: img.mimeType === "image/png" ? "image/png" : "image/jpeg",
+      media_type: IMAGE_MEDIA[img.mimeType] ?? "image/jpeg",
       data: img.data,
     },
   }));
@@ -124,42 +226,57 @@ ${input.note ? `Nota escrita del contratista: ${input.note}` : ""}
 Devuelve la cotización con la herramienta "entregar_cotizacion".`,
   });
 
-  const res = await fetch(API, {
-    method: "POST",
-    headers: {
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 2000,
-      tools: [
-        {
-          name: "entregar_cotizacion",
-          description: "Entrega los datos estructurados de la cotización.",
-          input_schema: inputSchema,
-        },
-      ],
-      tool_choice: { type: "auto" },
-      messages: [{ role: "user", content }],
-    }),
+  const body = JSON.stringify({
+    model: MODEL,
+    max_tokens: 2000,
+    tools: [
+      {
+        name: "entregar_cotizacion",
+        description: "Entrega los datos estructurados de la cotización.",
+        input_schema: inputSchema,
+      },
+    ],
+    tool_choice: { type: "tool", name: "entregar_cotizacion" },
+    messages: [{ role: "user", content }],
   });
 
-  const data = (await res.json()) as AnthropicResponse;
-  if (!res.ok) throw new Error(data.error?.message || `Anthropic ${res.status}`);
+  // Un reintento ante saturación o error 5xx; los demás errores no mejoran al repetir.
+  let data: AnthropicResponse;
+  try {
+    data = await callAnthropic(key, body);
+  } catch (err) {
+    if (!(err instanceof AiError && err.retryable)) throw err;
+    await new Promise((r) => setTimeout(r, 1500));
+    data = await callAnthropic(key, body);
+  }
 
   const tool = data.content?.find((b) => b.type === "tool_use" && b.name === "entregar_cotizacion");
-  if (tool?.input) return tool.input as AgentRead;
+  let raw: unknown = tool?.input;
 
-  // Si el modelo contestó en texto, intentamos leer el JSON de la respuesta.
-  const text = data.content
-    ?.filter((b) => b.type === "text")
-    .map((b) => b.text || "")
-    .join("\n");
-  const match = text?.match(/\{[\s\S]*\}/);
-  if (match) return JSON.parse(match[0]) as AgentRead;
-  throw new Error("Claude no devolvió la cotización estructurada");
+  if (!raw) {
+    // Si el modelo contestó en texto, intentamos leer el JSON de la respuesta.
+    const text = data.content
+      ?.filter((b) => b.type === "text")
+      .map((b) => b.text || "")
+      .join("\n");
+    const match = text?.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        raw = JSON.parse(match[0]);
+      } catch {
+        /* se reporta abajo */
+      }
+    }
+  }
+  if (!raw) throw new AiError("La IA no devolvió la cotización estructurada. Inténtalo de nuevo.", 502);
+
+  const read = normalizeRead(raw);
+  if (skipped > 0) {
+    read.hallazgos.push(
+      `${skipped} foto${skipped === 1 ? "" : "s"} no se analizó por pesar más de 5 MB`
+    );
+  }
+  return read;
 }
 
 /** Modo demo sin llave: datos realistas para probar el flujo completo. */
