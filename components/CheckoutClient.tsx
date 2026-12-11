@@ -1,8 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import type { Quote } from "@/lib/types";
 import { money2 } from "@/lib/format";
+import Logo from "@/components/Logo";
+import Folio from "@/components/Folio";
+import Ruler from "@/components/Ruler";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 
 export default function CheckoutClient({ quote }: { quote: Quote }) {
   const [state, setState] = useState<"form" | "paying" | "done">(
@@ -29,129 +38,153 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
       await new Promise((r) => setTimeout(r, 900));
       setState("done");
     } catch {
-      setError("No se pudo procesar el pago. Revisa tu conexión e inténtalo otra vez.");
+      setError("Revisa tu conexión e inténtalo otra vez.");
       setState("form");
     }
   }
 
   return (
-    <div className="w-full max-w-[400px]">
-      <div className="mb-4 text-center">
-        <p className="display text-[22px] text-ink">coti</p>
-        <p className="text-[13px] text-muted-foreground">Cobro seguro</p>
+    <div className="flex w-full max-w-[420px] flex-col gap-4">
+      <div className="flex flex-col items-center gap-1 text-center">
+        <Logo />
+        <p className="type-eyebrow flex items-center gap-1.5 text-muted-foreground">
+          <LockIcon aria-hidden className="size-3.5" />
+          Cobro seguro
+        </p>
       </div>
 
-      <div className="overflow-hidden rounded-2xl bg-white shadow-[0_20px_60px_-30px_rgba(28,25,20,0.5)]">
-        <div className="bg-[#17140f] px-6 py-5 text-white">
-          <p className="text-[13px] text-white/70">Estás pagando a</p>
-          <p className="mt-0.5 text-[16px] font-semibold">Impermeabilizaciones Valenzuela</p>
-          <p className="mt-3 text-[13px] text-white/70">
-            Anticipo del 50% · {quote.folio}
-          </p>
-          <p className="tnum mt-0.5 break-words text-[34px] font-semibold leading-tight">
-            {money2(quote.anticipo)}
-          </p>
-          <p className="tnum mt-1 text-[13px] text-white/70">
+      {/* Recibo de talonario: borde perforado arriba, resumen en tinta oscura. */}
+      <div className="edge-perforated overflow-hidden rounded-2xl bg-card shadow-xl">
+        <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
+          <p className="type-caption text-console-muted">Estás pagando a</p>
+          <p className="type-heading">Impermeabilizaciones Valenzuela</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="type-caption text-console-muted">Anticipo del 50%</span>
+            <Folio className="text-console-active">{quote.folio}</Folio>
+          </div>
+          <p className="type-amount-xl mt-1 break-words">{money2(quote.anticipo)}</p>
+          <p className="type-caption tnum text-console-muted">
             de un total de {money2(quote.total)} · el resto se paga al terminar
           </p>
+          <Ruler className="mt-4 text-console-line" />
         </div>
 
         {state === "done" ? (
-          <div className="px-6 py-10 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-soft text-[22px] text-green">
-              ✓
-            </div>
-            <p className="mt-4 text-[17px] font-semibold text-ink">Anticipo recibido</p>
-            <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">
-              Le avisamos al negocio. Tu trabajo con{" "}
-              <strong className="text-ink">Impermeabilizaciones Valenzuela</strong> quedó apartado.
+          <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+            <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
+              <CheckIcon aria-hidden className="size-7" strokeWidth={2.5} />
+            </span>
+            <p role="status" className="type-title mt-2 text-foreground">
+              Anticipo recibido
             </p>
-            <p className="mt-5 text-[13px] text-muted-foreground">Pago de prueba · no se cobró dinero real</p>
+            <p className="type-body text-muted-foreground">
+              Le avisamos al negocio. Tu trabajo con{" "}
+              <strong className="font-semibold text-foreground">Impermeabilizaciones Valenzuela</strong>{" "}
+              quedó apartado.
+            </p>
+            <p className="type-micro mt-4 text-muted-foreground">Pago de prueba · no se cobró dinero real</p>
           </div>
         ) : (
-          <div className="px-6 py-5">
-            <label htmlFor="pago-nombre" className="label">Nombre en la tarjeta</label>
-            <input
-              id="pago-nombre"
-              autoComplete="cc-name"
-              className="input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={quote.cliente.nombre || "Nombre como aparece en la tarjeta"}
-            />
+          <form
+            className="flex flex-col gap-5 px-6 py-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (valid && state !== "paying") void pay();
+            }}
+          >
+            <FieldGroup className="gap-4">
+              <Field>
+                <FieldLabel htmlFor="pago-nombre">Nombre en la tarjeta</FieldLabel>
+                <Input
+                  id="pago-nombre"
+                  autoComplete="cc-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={quote.cliente.nombre || "Nombre como aparece en la tarjeta"}
+                />
+              </Field>
 
-            <label htmlFor="pago-tarjeta" className="label mt-4">Número de tarjeta</label>
-            <input
-              id="pago-tarjeta"
-              autoComplete="cc-number"
-              className="input tnum"
-              value={card}
-              inputMode="numeric"
-              onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, "").slice(0, 16);
-                setCard(digits.replace(/(.{4})/g, "$1 ").trim());
-              }}
-              placeholder="4242 4242 4242 4242"
-            />
-
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="pago-vence" className="label">Vence (mes/año)</label>
-                <input
-                  id="pago-vence"
-                  autoComplete="cc-exp"
-                  className="input tnum"
-                  value={exp}
+              <Field>
+                <FieldLabel htmlFor="pago-tarjeta">Número de tarjeta</FieldLabel>
+                <Input
+                  id="pago-tarjeta"
+                  autoComplete="cc-number"
+                  className="tnum"
+                  value={card}
                   inputMode="numeric"
                   onChange={(e) => {
-                    const d = e.target.value.replace(/\D/g, "").slice(0, 4);
-                    setExp(d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d);
+                    const digits = e.target.value.replace(/\D/g, "").slice(0, 16);
+                    setCard(digits.replace(/(.{4})/g, "$1 ").trim());
                   }}
-                  placeholder="12/28"
+                  placeholder="4242 4242 4242 4242"
                 />
+              </Field>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field>
+                  <FieldLabel htmlFor="pago-vence">Vence (mes/año)</FieldLabel>
+                  <Input
+                    id="pago-vence"
+                    autoComplete="cc-exp"
+                    className="tnum"
+                    value={exp}
+                    inputMode="numeric"
+                    onChange={(e) => {
+                      const d = e.target.value.replace(/\D/g, "").slice(0, 4);
+                      setExp(d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d);
+                    }}
+                    placeholder="12/28"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="pago-cvc">Código de atrás</FieldLabel>
+                  <Input
+                    id="pago-cvc"
+                    autoComplete="cc-csc"
+                    className="tnum"
+                    value={cvc}
+                    inputMode="numeric"
+                    onChange={(e) => setCvc(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                    placeholder="123"
+                  />
+                </Field>
               </div>
-              <div>
-                <label htmlFor="pago-cvc" className="label">Código de atrás</label>
-                <input
-                  id="pago-cvc"
-                  autoComplete="cc-csc"
-                  className="input tnum"
-                  value={cvc}
-                  inputMode="numeric"
-                  onChange={(e) => setCvc(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                  placeholder="123"
-                />
-              </div>
-            </div>
+            </FieldGroup>
 
             {error && (
-              <p role="alert" className="mt-4 rounded-xl bg-[#fbeeea] px-4 py-3 text-[14px] text-[#8d3b2c]">
-                {error}
-              </p>
+              <Alert variant="destructive">
+                <TriangleAlertIcon />
+                <AlertTitle>No se pudo procesar el pago</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
             )}
 
-            <button
-              type="button"
-              onClick={pay}
-              disabled={!valid || state === "paying"}
-              className="btn btn-primary mt-5 h-14 w-full text-[17px]"
-            >
-              {state === "paying" ? "Procesando…" : `Pagar ${money2(quote.anticipo)}`}
-            </button>
-            {!valid && state === "form" && (
-              <p className="mt-2 text-center text-[14px] text-muted-foreground">
-                Llena el número de tarjeta, la fecha y el código para pagar.
-              </p>
-            )}
+            <div className="flex flex-col gap-2">
+              <Button type="submit" size="lg" className="w-full" disabled={!valid || state === "paying"}>
+                {state === "paying" ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    Procesando…
+                  </>
+                ) : (
+                  <span className="truncate">Pagar {money2(quote.anticipo)}</span>
+                )}
+              </Button>
+              {!valid && state === "form" && (
+                <FieldDescription className="text-center">
+                  Llena el número de tarjeta, la fecha y el código para pagar.
+                </FieldDescription>
+              )}
+            </div>
 
-            <p className="mt-3 text-center text-[13px] leading-relaxed text-muted-foreground">
+            <p className="type-micro text-center text-muted-foreground">
               Pago de prueba para el demo. No se cobra dinero real.
             </p>
-          </div>
+          </form>
         )}
       </div>
 
-      <p className="mt-4 text-center text-[13px] text-muted-foreground">
+      <p className="type-micro text-center text-muted-foreground">
         Protegido por Coti · Guadalajara, México
       </p>
     </div>

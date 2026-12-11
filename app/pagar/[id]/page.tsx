@@ -14,7 +14,7 @@ export default async function PayPage({
   if (!quote) notFound();
 
   return (
-    <main className="flex min-h-screen items-start justify-center bg-[#efe9dd] px-4 py-10">
+    <main className="flex min-h-dvh items-start justify-center bg-secondary px-4 py-8 sm:py-12">
       <CheckoutClient quote={quote} />
     </main>
   );
