@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import type { Quote } from "@/lib/types";
 import { money2 } from "@/lib/format";
@@ -25,7 +25,12 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
 
   const valid = card.replace(/\s/g, "").length >= 15 && exp.length >= 4 && cvc.length >= 3;
 
+  // Evita cobrar dos veces si tocan "Pagar" dos veces seguidas.
+  const paying = useRef(false);
+
   async function pay() {
+    if (paying.current) return;
+    paying.current = true;
     setState("paying");
     setError(null);
     try {
@@ -40,6 +45,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
     } catch {
       setError("Revisa tu conexión e inténtalo otra vez.");
       setState("form");
+      paying.current = false;
     }
   }
 

@@ -67,6 +67,8 @@ export default function NewQuoteClient() {
   const reveal = useRef<ReturnType<typeof setInterval> | null>(null);
   const consoleRef = useRef<HTMLDivElement | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
+  // Evita dos envíos si tocan el botón dos veces antes de que se deshabilite.
+  const submitting = useRef(false);
 
   // En celular la consola queda debajo del formulario: la traemos a la vista
   // para que se vea el avance y, al final, el total con el botón para enviar.
@@ -103,16 +105,17 @@ export default function NewQuoteClient() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       chunks.current = [];
-      const mr = new MediaRecorder(stream, {
-        mimeType: MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-          ? "audio/webm;codecs=opus"
-          : "audio/webm",
-      });
+      // Safari en iPhone no graba webm: ahí usamos mp4.
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) =>
+        MediaRecorder.isTypeSupported(t)
+      );
+      const mr = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       mr.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.current.push(e.data);
       };
       mr.onstop = () => {
-        const blob = new Blob(chunks.current, { type: "audio/webm" });
+        const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
+        const blob = new Blob(chunks.current, { type });
         setAudio(blob);
         setAudioUrl(URL.createObjectURL(blob));
         stream.getTracks().forEach((t) => t.stop());
@@ -143,6 +146,8 @@ export default function NewQuoteClient() {
   };
 
   const submit = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
     setPhase("working");
     setError(null);
     setSteps([]);
@@ -160,7 +165,7 @@ export default function NewQuoteClient() {
     try {
       const form = new FormData();
       photos.forEach((p) => form.append("photos", p.file));
-      if (audio) form.append("audio", audio, "nota.webm");
+      if (audio) form.append("audio", audio, audio.type.includes("mp4") ? "nota.m4a" : "nota.webm");
       if (note.trim()) form.append("note", note.trim());
 
       const res = await fetch("/api/quotes", { method: "POST", body: form });
@@ -186,6 +191,7 @@ export default function NewQuoteClient() {
         if (i >= data.quote!.steps.length) {
           if (reveal.current) clearInterval(reveal.current);
           setPhase("done");
+          submitting.current = false;
         }
       }, 620);
     } catch (e) {
@@ -196,6 +202,7 @@ export default function NewQuoteClient() {
           : "Algo salió mal. Toca “Generar cotización” otra vez."
       );
       setPhase("error");
+      submitting.current = false;
     }
   };
 
