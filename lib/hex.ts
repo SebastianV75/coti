@@ -54,3 +54,13 @@ export async function transcribeWithHex(buffer: Buffer, mimeType: string): Promi
     await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
+
+/** ¿Está instalado el comando `hex`? Solo distingue "no existe" de "existe". */
+export async function hexInstalled(): Promise<boolean> {
+  try {
+    await run("hex", ["--help"], { timeout: 10_000, killSignal: "SIGKILL" });
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException)?.code !== "ENOENT";
+  }
+}

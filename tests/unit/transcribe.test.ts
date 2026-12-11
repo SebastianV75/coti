@@ -49,3 +49,31 @@ describe("transcribeAudio", () => {
     expect(r.warning).toMatch(/No se escuchó voz/);
   });
 });
+
+describe("warmUpTranscription", () => {
+  async function loadWarm(installed: () => Promise<boolean>, preload: () => Promise<void>) {
+    vi.resetModules();
+    const preloadMock = vi.fn(preload);
+    vi.doMock("@/lib/hex", () => ({ hexInstalled: vi.fn(installed), transcribeWithHex: vi.fn() }));
+    vi.doMock("@/lib/whisper", () => ({ preloadWhisper: preloadMock, transcribeBuffer: vi.fn() }));
+    return { warm: (await import("@/lib/transcribe")).warmUpTranscription, preloadMock };
+  }
+
+  it("con Hex instalado no carga Whisper", async () => {
+    const { warm, preloadMock } = await loadWarm(async () => true, async () => undefined);
+    expect(await warm()).toBe("hex");
+    expect(preloadMock).not.toHaveBeenCalled();
+  });
+
+  it("sin Hex precarga Whisper", async () => {
+    const { warm, preloadMock } = await loadWarm(async () => false, async () => undefined);
+    expect(await warm()).toBe("whisper");
+    expect(preloadMock).toHaveBeenCalledOnce();
+  });
+
+  it("si la precarga falla no lanza", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { warm } = await loadWarm(async () => false, async () => { throw new Error("sin red"); });
+    expect(await warm()).toBe("error");
+  });
+});
