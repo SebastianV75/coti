@@ -158,6 +158,10 @@ export function parseQuoteForm(form: FormData): QuoteFormData {
   if (rawNote !== null && typeof rawNote !== "string") {
     throw new AppError("La nota escrita debe ser texto.", 400);
   }
+  // Antes de validar con zod: un arreglo enorme de partes no debe recorrerse entero.
+  if (photos.length > MAX_PHOTOS * 4) {
+    throw new AppError(`Máximo ${MAX_PHOTOS} fotos por cotización.`, 400);
+  }
   if (photos.some((p) => !(p instanceof File))) {
     throw new AppError("Las fotos deben enviarse como archivos.", 400);
   }

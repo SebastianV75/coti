@@ -3,6 +3,7 @@ import { getQuote, transitionQuote } from "@/lib/db";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
 import { canTransition, firstIssue, parseId, patchBodySchema } from "@/lib/schemas";
 import { STATUS_LABEL } from "@/lib/types";
+import { assertQuoteMutable } from "@/lib/security/seed-guard";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   try {
     const id = parseId((await params).id);
+    assertQuoteMutable(id);
 
     let json: unknown;
     try {

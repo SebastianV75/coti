@@ -1,6 +1,9 @@
 import { SEED } from "./seed";
 import { createQuote, expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
 
+// Mismo puerto que playwright.config.ts (E2E_PORT o 3202).
+const PORT = Number(process.env.E2E_PORT) || 3202;
+
 const enviada = SEED.find((q) => q.id === "e2e-enviada")!;
 const borrador = SEED.find((q) => q.id === "e2e-borrador")!;
 
@@ -54,13 +57,13 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await page.goto(`/cotizacion/${enviada.id}`);
     const wa = page.getByRole("link", { name: "Reenviar por WhatsApp" });
     // El origen se completa al montar: esperamos al link ya con el host de la prueba.
-    await expect(wa).toHaveAttribute("href", /localhost%3A3202/);
+    await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
 
     const url = new URL((await wa.getAttribute("href"))!);
     expect(url.origin + url.pathname).toBe(`https://wa.me/${enviada.cliente.telefono}`);
     const texto = url.searchParams.get("text")!;
     expect(texto).toContain(enviada.mensaje);
-    expect(texto).toContain(`Te dejo la cotización ${enviada.folio}: http://localhost:3202/pagar/${enviada.id}`);
+    expect(texto).toContain(`Te dejo la cotización ${enviada.folio}: http://localhost:${PORT}/pagar/${enviada.id}`);
     expect(texto).toContain(`Total ${mx2(enviada.total)} · Anticipo ${mx2(enviada.anticipo)}`);
     await expect(wa).toHaveAttribute("target", "_blank");
   });
@@ -68,7 +71,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
   test("link de WhatsApp: teléfono de 10 dígitos con espacios se manda con lada 52", async ({ page }) => {
     await page.goto(`/cotizacion/${borrador.id}`);
     const wa = page.getByRole("link", { name: "Enviar por WhatsApp" });
-    await expect(wa).toHaveAttribute("href", /localhost%3A3202/);
+    await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     const url = new URL((await wa.getAttribute("href"))!);
     expect(url.pathname).toBe("/523312345678");
     expect(url.searchParams.get("text")).toContain(borrador.folio);
@@ -142,10 +145,10 @@ test.describe("Cotización (/cotizacion/[id])", () => {
   test("copiar el link de pago", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto(`/cotizacion/${borrador.id}`);
-    await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", /localhost%3A3202/);
+    await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     await page.getByRole("button", { name: "Copiar link de pago" }).click();
     await expect(page.getByText("Link copiado ✓")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:3202/pagar/${borrador.id}`);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:${PORT}/pagar/${borrador.id}`);
   });
 
   test("volver al tablero desde la cotización", async ({ page }) => {

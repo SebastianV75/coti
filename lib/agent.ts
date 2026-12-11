@@ -4,6 +4,7 @@ import { analyzeJob, demoRead, hasAI, type AgentRead } from "./ai";
 import { transcribeAudio } from "./transcribe";
 import { nextFolio, listQuotes } from "./db";
 import { buildQuotePdf } from "./pdf";
+import { sanitizeRead } from "./security/sanitize-read";
 import type { AgentStep, LineItem, Quote } from "./types";
 
 export type AgentInput = {
@@ -124,6 +125,9 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
       status: "ok",
     });
   }
+
+  // Acota cantidades y textos de la IA (prompt injection en la nota o en las fotos).
+  read = sanitizeRead(read);
 
   // Precios del catálogo
   const priceStart = t();
