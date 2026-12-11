@@ -1,0 +1,156 @@
+import { SEED } from "./seed";
+import { createQuote, expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
+
+const enviada = SEED.find((q) => q.id === "e2e-enviada")!;
+const borrador = SEED.find((q) => q.id === "e2e-borrador")!;
+
+test.describe("Cotización (/cotizacion/[id])", () => {
+  test("muestra folio, partidas, subtotal, IVA, total y anticipo", async ({ page }) => {
+    await page.goto(`/cotizacion/${enviada.id}`);
+
+    await expect(page.getByRole("heading", { level: 1, name: /Roberto Salas/ })).toBeVisible();
+    await expect(page.getByRole("main").getByText("Enviada", { exact: true }).first()).toBeVisible();
+
+    const doc = page.getByRole("region", { name: "Documento de la cotización" });
+    await expect(doc).toContainText(enviada.folio);
+    await expect(doc).toContainText(enviada.cliente.direccion);
+    for (const it of enviada.items) {
+      await expect(doc).toContainText(it.descripcion);
+      await expect(doc).toContainText(mx2(it.total));
+    }
+    await expect(doc.getByText("Subtotal").locator("..")).toContainText(mx2(enviada.subtotal));
+    await expect(doc.getByText("IVA 16%").locator("..")).toContainText(mx2(enviada.iva));
+    await expect(doc.getByText("Total", { exact: true }).locator("..")).toContainText(mx2(enviada.total));
+    await expect(doc).toContainText(`Anticipo 50% · ${mx2(enviada.anticipo)}`);
+
+    // Panel de acciones: total y anticipo a la vista.
+    const total = page.getByText("Total con IVA").locator("..");
+    await expect(total).toContainText(mx2(enviada.total));
+    await expect(total).toContainText(mx2(enviada.anticipo));
+
+    // La aritmética del seed es la misma que debe mostrar la página.
+    expect(enviada.subtotal + enviada.iva).toBeCloseTo(enviada.total, 2);
+    expect(enviada.total / 2).toBeCloseTo(enviada.anticipo, 2);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test("el PDF se descarga: 200, application/pdf y empieza con %PDF", async ({ page, request }) => {
+    await page.goto(`/cotizacion/${enviada.id}`);
+    const verPdf = page.getByRole("link", { name: "Ver PDF" });
+    await expect(verPdf).toHaveAttribute("href", `/api/quotes/${enviada.id}/pdf`);
+    await expect(verPdf).toHaveAttribute("target", "_blank");
+
+    const res = await request.get(`/api/quotes/${enviada.id}/pdf`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("application/pdf");
+    expect(res.headers()["content-disposition"]).toContain(`${enviada.folio}.pdf`);
+    const body = await res.body();
+    expect(body.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    expect(body.length).toBeGreaterThan(1500);
+    expect(body.subarray(-8).toString("latin1")).toContain("%%EOF");
+  });
+
+  test("link de WhatsApp: teléfono de 13 dígitos y mensaje con folio, link de pago y montos", async ({ page }) => {
+    await page.goto(`/cotizacion/${enviada.id}`);
+    const wa = page.getByRole("link", { name: "Reenviar por WhatsApp" });
+    // El origen se completa al montar: esperamos al link ya con el host de la prueba.
+    await expect(wa).toHaveAttribute("href", /localhost%3A3202/);
+
+    const url = new URL((await wa.getAttribute("href"))!);
+    expect(url.origin + url.pathname).toBe(`https://wa.me/${enviada.cliente.telefono}`);
+    const texto = url.searchParams.get("text")!;
+    expect(texto).toContain(enviada.mensaje);
+    expect(texto).toContain(`Te dejo la cotización ${enviada.folio}: http://localhost:3202/pagar/${enviada.id}`);
+    expect(texto).toContain(`Total ${mx2(enviada.total)} · Anticipo ${mx2(enviada.anticipo)}`);
+    await expect(wa).toHaveAttribute("target", "_blank");
+  });
+
+  test("link de WhatsApp: teléfono de 10 dígitos con espacios se manda con lada 52", async ({ page }) => {
+    await page.goto(`/cotizacion/${borrador.id}`);
+    const wa = page.getByRole("link", { name: "Enviar por WhatsApp" });
+    await expect(wa).toHaveAttribute("href", /localhost%3A3202/);
+    const url = new URL((await wa.getAttribute("href"))!);
+    expect(url.pathname).toBe("/523312345678");
+    expect(url.searchParams.get("text")).toContain(borrador.folio);
+
+    // El mismo mensaje se puede revisar antes de enviar.
+    await page.getByText("Ver el mensaje de WhatsApp").click();
+    await expect(page.getByText(`Total ${mx2(borrador.total)} · Anticipo ${mx2(borrador.anticipo)}`)).toBeVisible();
+  });
+
+  test("estados: borrador → enviada (WhatsApp) → aceptada → cobrar anticipo", async ({ page, request, externalHits }) => {
+    const q = await createQuote(request);
+    await page.goto(`/cotizacion/${q.id}`);
+    const main = page.getByRole("main");
+    await expect(main.getByText("Borrador", { exact: true })).toBeVisible();
+    await expect(page.getByText("Mándasela al cliente por WhatsApp.")).toBeVisible();
+
+    // Enviar por WhatsApp abre wa.me en otra pestaña (aquí respondida en local) y marca la cotización como enviada.
+    const popup = page.waitForEvent("popup");
+    await page.getByRole("link", { name: "Enviar por WhatsApp" }).click();
+    await popup;
+    expect(externalHits.some((u) => u.startsWith(`https://wa.me/${q.cliente.telefono}?text=`))).toBe(true);
+
+    await expect(main.getByText("Enviada", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
+    expect((await getQuote(request, q.id)).status).toBe("enviada");
+
+    await page.getByRole("button", { name: "El cliente aceptó" }).click();
+    await expect(main.getByText("Aceptada", { exact: true })).toBeVisible();
+    await expect(page.getByText("Cobra el anticipo para apartar la fecha del trabajo.")).toBeVisible();
+    const cobrar = page.getByRole("link", { name: `Cobrar anticipo · ${mx2(q.anticipo)}` });
+    await expect(cobrar).toHaveAttribute("href", `/pagar/${q.id}`);
+    expect((await getQuote(request, q.id)).status).toBe("aceptada");
+
+    // El estado persiste al recargar.
+    await page.reload();
+    await expect(main.getByText("Aceptada", { exact: true })).toBeVisible();
+  });
+
+  test("marcar como perdida pide confirmación", async ({ page, request }) => {
+    const q = await createQuote(request);
+    await page.goto(`/cotizacion/${q.id}`);
+    const main = page.getByRole("main");
+
+    // Si se cancela el aviso, nada cambia.
+    page.once("dialog", (d) => d.dismiss());
+    await page.getByRole("button", { name: "Marcar perdida" }).click();
+    await expect(main.getByText("Borrador", { exact: true })).toBeVisible();
+    expect((await getQuote(request, q.id)).status).toBe("borrador");
+
+    page.once("dialog", (d) => {
+      expect(d.message()).toContain("perdida");
+      void d.accept();
+    });
+    await page.getByRole("button", { name: "Marcar perdida" }).click();
+    await expect(main.getByText("Perdida", { exact: true })).toBeVisible();
+    await expect(page.getByText("Esta cotización no siguió adelante.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Marcar perdida" })).toHaveCount(0);
+    expect((await getQuote(request, q.id)).status).toBe("perdida");
+  });
+
+  test("la cotización pagada no ofrece enviar ni cobrar", async ({ page }) => {
+    await page.goto("/cotizacion/e2e-pagada");
+    await expect(page.getByRole("main").getByText("Anticipo pagado", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Anticipo cobrado")).toBeVisible();
+    await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Cobrar anticipo/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Ver PDF" })).toBeVisible();
+  });
+
+  test("copiar el link de pago", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(`/cotizacion/${borrador.id}`);
+    await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", /localhost%3A3202/);
+    await page.getByRole("button", { name: "Copiar link de pago" }).click();
+    await expect(page.getByText("Link copiado ✓")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:3202/pagar/${borrador.id}`);
+  });
+
+  test("volver al tablero desde la cotización", async ({ page }) => {
+    await page.goto(`/cotizacion/${enviada.id}`);
+    await page.getByRole("link", { name: /Todas las cotizaciones/ }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});
