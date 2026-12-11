@@ -119,12 +119,12 @@ describe("agente con IA simulada", () => {
     expect(q.steps.find((s) => s.id === "precios")?.status).toBe("ok");
   });
 
-  it("sin conceptos válidos usa el área con el primer precio del oficio", async () => {
+  it("sin conceptos válidos no adivina un concepto: lo deja por confirmar", async () => {
     const { runAgent } = await loadWith({ read: { ...baseRead, conceptos: [] } });
     const q = await runAgent({ images: [], note: "" });
-    expect(q.items).toHaveLength(1);
-    expect(q.items[0].descripcion).toBe("Pintura vinílica interior (2 manos)");
-    expect(q.items[0].cantidad).toBe(33.333);
+    expect(q.items).toHaveLength(0);
+    expect(q.faltantes?.some((f) => /No encontré conceptos/.test(f))).toBe(true);
+    expect(q.steps.find((s) => s.id === "precios")?.status).toBe("warn");
   });
 
   it("sin conceptos ni área deja la cotización en cero y avisa", async () => {

@@ -8,7 +8,8 @@ const FOTO = path.join(__dirname, "fixtures", "azotea.jpg");
 const DEMO = { subtotal: 22720, iva: 3635.2, total: 26355.2, anticipo: 13177.6 };
 
 const PASOS = [
-  "Escuché la nota de voz",
+  // Con nota escrita y sin audio, el agente dice que leyó la nota.
+  /Escuché la nota de voz|No había audio: leí la nota escrita/,
   /Leí \d+ fotos? del trabajo/,
   "Consulté tus precios",
   "Calculé la cotización",

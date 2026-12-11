@@ -78,7 +78,10 @@ describe("analyzeJob", () => {
     expect(r.trabajo.oficio).toBe("pintura");
     const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
     expect(body.messages[0].content[0].source.media_type).toBe("image/webp");
-    expect(body.tool_choice).toEqual({ type: "tool", name: "entregar_cotizacion" });
+    // Sonnet 5.5 no acepta tool_choice forzado: auto + strict y el prompt de sistema aparte.
+    expect(body.tool_choice).toEqual({ type: "auto" });
+    expect(body.tools[0].strict).toBe(true);
+    expect(body.system[0].text).toContain("<catalogo>");
   });
 
   it("lee el JSON de una respuesta en texto", async () => {
