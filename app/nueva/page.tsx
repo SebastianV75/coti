@@ -4,7 +4,7 @@ import NewQuoteClient from "@/components/NewQuoteClient";
 export default function NuevaPage() {
   return (
     <>
-      <TopBar active="cotizaciones" />
+      <TopBar active="nueva" />
       <main className="mx-auto max-w-[1120px] px-6 pb-24 pt-8">
         <div className="mb-6">
           <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">
