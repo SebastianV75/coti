@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { money2 } from "@/lib/format";
 
@@ -11,7 +11,10 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://coti.mx";
+  // El origen se lee después de montar: si se lee durante el render, el HTML del
+  // servidor y el del navegador no coinciden y React marca error de hidratación.
+  const [origin, setOrigin] = useState("https://coti.mx");
+  useEffect(() => setOrigin(window.location.origin), []);
   const payUrl = `${origin}/pagar/${quote.id}`;
 
   const phone = quote.cliente.telefono.replace(/\D/g, "");
