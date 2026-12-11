@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
+import os from "os";
 import path from "path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   dataDir,
   deleteQuote,
@@ -173,5 +174,80 @@ describe("transitionQuote", () => {
     expect(await transitionQuote(q.id, "borrador", canTransition)).toMatchObject({ ok: false, reason: "invalid" });
     expect(await transitionQuote("nada", "enviada", canTransition)).toMatchObject({ ok: false, reason: "not_found" });
     expect((await getQuote(q.id))?.status).toBe("anticipo_pagado");
+  });
+});
+
+describe("caché en memoria", () => {
+  it("no vuelve a leer el archivo mientras no cambie", async () => {
+    await listQuotes(); // siembra y deja la copia en memoria
+    const spy = vi.spyOn(fs, "readFile");
+    try {
+      await listQuotes();
+      await getQuote("seed-1");
+      await listQuotes();
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("una escritura propia se ve de inmediato y sigue sin releer", async () => {
+    await listQuotes();
+    const q = makeQuote();
+    await insertQuote(q);
+    const spy = vi.spyOn(fs, "readFile");
+    try {
+      expect((await getQuote(q.id))?.folio).toBe(q.folio);
+      expect(await listQuotes()).toHaveLength(5);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("si otro proceso edita el archivo, se relee", async () => {
+    const before = await listQuotes();
+    const onDisk = JSON.parse(await fs.readFile(dbPath(), "utf8"));
+    await fs.writeFile(dbPath(), JSON.stringify(onDisk.slice(0, 1)), "utf8");
+    expect(before.length).toBeGreaterThan(1);
+    expect(await listQuotes()).toHaveLength(1);
+  });
+
+  it("si el archivo desaparece, se recrea con los datos de ejemplo", async () => {
+    await listQuotes();
+    await fs.rm(dbPath());
+    expect(await listQuotes()).toHaveLength(4);
+  });
+
+  it("cambiar la carpeta de datos no mezcla copias", async () => {
+    await listQuotes();
+    const other = await fs.mkdtemp(path.join(os.tmpdir(), "coti-test-otra-"));
+    const prev = process.env.COTI_DATA_DIR;
+    try {
+      process.env.COTI_DATA_DIR = other;
+      await insertQuote(makeQuote({ id: "solo-aqui" }));
+      expect(await getQuote("solo-aqui")).toBeDefined();
+      process.env.COTI_DATA_DIR = prev;
+      expect(await getQuote("solo-aqui")).toBeUndefined();
+    } finally {
+      process.env.COTI_DATA_DIR = prev;
+      await fs.rm(other, { recursive: true, force: true });
+    }
+  });
+
+  it("quien recibe la lista puede reordenarla sin dañar la copia", async () => {
+    const a = await listQuotes();
+    a.reverse();
+    a.length = 0;
+    expect(await listQuotes()).toHaveLength(4);
+  });
+
+  it("una escritura fallida no deja la copia sucia", async () => {
+    await listQuotes();
+    const spy = vi.spyOn(fs, "rename").mockRejectedValueOnce(new Error("disco lleno"));
+    await expect(insertQuote(makeQuote({ id: "falla" }))).rejects.toThrow("disco lleno");
+    spy.mockRestore();
+    expect(await getQuote("falla")).toBeUndefined();
+    expect(await listQuotes()).toHaveLength(4);
   });
 });

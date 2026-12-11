@@ -71,6 +71,31 @@ describe("analyzeJob", () => {
 
   const input = { images: [{ mimeType: "image/webp", data: "AAAA" }], transcript: "hola" };
 
+  const sentSchema = async (i: Parameters<typeof analyzeJob>[0]) => {
+    const fetchMock = vi.fn(async () => anthropicOk({ ...goodRead, transcripcion: undefined }));
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await analyzeJob(i);
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    return { r, schema: body.tools[0].input_schema, prompt: body.messages[0].content.at(-1).text as string };
+  };
+
+  it("con texto (voz o nota escrita) no le pide al modelo repetir la transcripción", async () => {
+    for (const i of [input, { images: [], transcript: "", note: "pintar la sala" }]) {
+      const { r, schema, prompt } = await sentSchema(i);
+      expect(schema.properties.transcripcion).toBeUndefined();
+      expect(schema.required).not.toContain("transcripcion");
+      expect(prompt).toContain("No repitas la transcripción");
+      expect(r.transcripcion).toBe("");
+    }
+  });
+
+  it("sin audio ni nota conserva el campo transcripcion", async () => {
+    const { schema, prompt } = await sentSchema({ images: input.images, transcript: "" });
+    expect(schema.properties.transcripcion).toEqual({ type: "string" });
+    expect(schema.required).toContain("transcripcion");
+    expect(prompt).not.toContain("No repitas");
+  });
+
   it("devuelve la lectura estructurada y manda el tipo de imagen correcto", async () => {
     const fetchMock = vi.fn(async () => anthropicOk(goodRead));
     vi.stubGlobal("fetch", fetchMock);

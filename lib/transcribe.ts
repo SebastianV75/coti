@@ -1,5 +1,5 @@
-import { transcribeWithHex } from "./hex";
-import { transcribeBuffer } from "./whisper";
+import { hexInstalled, transcribeWithHex } from "./hex";
+import { preloadWhisper, transcribeBuffer } from "./whisper";
 
 export type Transcription = {
   text: string;
@@ -40,5 +40,22 @@ export async function transcribeAudio(audio: { buffer: Buffer; mimeType: string 
       engine: "ninguno",
       warning: "No pude transcribir la nota de voz. Seguí con las fotos y la nota escrita.",
     };
+  }
+}
+
+/**
+ * Se llama una vez al arrancar el servidor. Si Hex no está instalado, la primera
+ * nota de voz caería a Whisper y pagaría la descarga y carga del modelo (decenas
+ * de segundos la primera vez); aquí se hace antes, en segundo plano. Con Hex
+ * instalado no se hace nada: cargar Whisper sería memoria gastada. Nunca lanza.
+ */
+export async function warmUpTranscription(): Promise<"hex" | "whisper" | "error"> {
+  try {
+    if (await hexInstalled()) return "hex";
+    await preloadWhisper();
+    return "whisper";
+  } catch (err) {
+    console.error("[coti] no pude precargar Whisper:", err instanceof Error ? err.message : err);
+    return "error";
   }
 }

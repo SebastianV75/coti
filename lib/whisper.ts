@@ -78,6 +78,11 @@ export async function transcribeBuffer(buffer: Buffer): Promise<string> {
   }
 }
 
+/** Descarga y carga el modelo sin transcribir nada, para que la primera nota de voz no pague ese arranque. */
+export async function preloadWhisper(): Promise<void> {
+  await getPipeline();
+}
+
 export function whisperReady(): boolean {
   return true;
 }
