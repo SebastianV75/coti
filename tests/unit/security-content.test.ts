@@ -16,6 +16,8 @@ import {
 import { MAX_QUANTITY, TEXT_LIMITS, cleanPhone, cleanText, sanitizeRead } from "@/lib/security/sanitize-read";
 import { SEED_LOCKED_MESSAGE, assertQuoteMutable } from "@/lib/security/seed-guard";
 import { setupTempData } from "./helpers";
+import nextConfig from "@/next.config";
+import { MAX_BODY_BYTES } from "@/lib/schemas";
 
 const ch = (...codes: number[]) => String.fromCharCode(...codes);
 const RLO = ch(0x202e);
@@ -219,5 +221,13 @@ describe("readFormDataLimited", () => {
   it("deja pasar un formulario normal", async () => {
     const form = await readFormDataLimited(chunked(1000), 1024 * 1024);
     expect(String(form.get("note")).length).toBeGreaterThan(900);
+  });
+});
+
+describe("next.config: cuerpo con middleware", () => {
+  it("el tope de cuerpo del middleware no recorta subidas válidas (Next usa 10 MB por defecto)", () => {
+    const raw = String(nextConfig.experimental?.middlewareClientMaxBodySize ?? "");
+    const mb = Number(raw.match(/^(\d+)mb$/)?.[1]);
+    expect(mb * 1024 * 1024).toBeGreaterThan(MAX_BODY_BYTES);
   });
 });
