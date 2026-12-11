@@ -12,3 +12,4 @@ next-env.d.ts
 .DS_Store
 docs/*.png
 !docs/screenshot.png
+!docs/deska-panel.png
