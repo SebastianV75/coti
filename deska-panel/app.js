@@ -41,7 +41,7 @@ function row(q) {
       <span class="total"></span>
     </span>
     <span class="l2">
-      <span class="work"></span>
+      <span class="work"><span class="folio"></span><span class="desc"></span></span>
       <span class="pill"></span>
     </span>`;
   const nombre = q.cliente?.nombre || "Cliente";
@@ -49,7 +49,8 @@ function row(q) {
   el.querySelector(".name").textContent = nombre;
   el.querySelector(".total").textContent = money(q.total);
   const work = [q.folio, q.trabajo?.descripcion].filter(Boolean).join(" · ");
-  el.querySelector(".work").textContent = work;
+  el.querySelector(".folio").textContent = q.folio || "";
+  el.querySelector(".desc").textContent = q.trabajo?.descripcion || "";
   el.title = work;
   el.querySelector(".pill").classList.add(q.status);
   el.querySelector(".pill").textContent = estado;
