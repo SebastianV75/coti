@@ -89,26 +89,35 @@ export default async function QuotePage({
               </div>
 
               <div className="mt-6 overflow-hidden rounded-lg border border-line">
-                <div className="grid grid-cols-[1fr_72px_92px_92px] gap-2 bg-[#f6f1e7] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <div className="hidden grid-cols-[minmax(0,1fr)_80px_104px_112px] gap-3 bg-[#f6f1e7] px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted sm:grid">
                   <span>Concepto</span>
-                  <span className="text-right">Cant.</span>
-                  <span className="text-right">P. unit.</span>
-                  <span className="text-right">Total</span>
+                  <span className="text-right">Cantidad</span>
+                  <span className="text-right">Precio</span>
+                  <span className="text-right">Importe</span>
                 </div>
+                <p className="bg-[#f6f1e7] px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted sm:hidden">
+                  Conceptos
+                </p>
                 {quote.items.map((it, i) => (
                   <div
                     key={i}
-                    className="grid grid-cols-[1fr_72px_92px_92px] gap-2 border-t border-line/70 px-3 py-2.5 text-[12.5px]"
+                    className="border-t border-line/70 px-3 py-3 text-[14px] sm:grid sm:grid-cols-[minmax(0,1fr)_80px_104px_112px] sm:gap-3 sm:py-2.5 sm:text-[13px]"
                   >
-                    <span className="text-ink">{it.descripcion}</span>
-                    <span className="tnum text-right text-muted">
+                    {/* En celular: concepto e importe arriba, cantidad por precio abajo. */}
+                    <div className="flex items-start justify-between gap-3 sm:contents">
+                      <span className="min-w-0 break-words text-ink">{it.descripcion}</span>
+                      <span className="tnum shrink-0 text-right font-semibold text-ink sm:order-last sm:font-medium">
+                        {money2(it.total)}
+                      </span>
+                    </div>
+                    <p className="tnum mt-0.5 text-[13px] text-muted sm:hidden">
+                      {it.cantidad} {it.unidad} × {money2(it.precioUnitario)}
+                    </p>
+                    <span className="tnum hidden text-right text-muted sm:block">
                       {it.cantidad} {it.unidad}
                     </span>
-                    <span className="tnum text-right text-muted">
+                    <span className="tnum hidden text-right text-muted sm:block">
                       {money2(it.precioUnitario)}
-                    </span>
-                    <span className="tnum text-right font-medium text-ink">
-                      {money2(it.total)}
                     </span>
                   </div>
                 ))}
