@@ -37,20 +37,27 @@ function row(q) {
     </span>
     <span class="l2">
       <span class="work"></span>
-      <span class="pill ${q.status}"></span>
+      <span class="pill"></span>
     </span>`;
   el.querySelector(".name").textContent = q.cliente?.nombre || "Cliente";
   el.querySelector(".total").textContent = money(q.total || 0);
-  el.querySelector(".work").textContent = q.trabajo?.descripcion || "";
+  const work = [q.folio, q.trabajo?.descripcion].filter(Boolean).join(" · ");
+  el.querySelector(".work").textContent = work;
+  el.title = work;
+  el.querySelector(".pill").classList.add(q.status);
   el.querySelector(".pill").textContent = STATUS[q.status] || q.status;
   el.addEventListener("click", () => openUrl(`${API}/cotizacion/${q.id}`));
   return el;
 }
 
+let loaded = false;
+
 async function load() {
   try {
     const res = await fetch(`${API}/api/quotes`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const { quotes } = await res.json();
+    if (!Array.isArray(quotes)) throw new Error("Respuesta inesperada");
 
     const porCobrar = quotes
       .filter((q) => q.status === "aceptada")
@@ -76,6 +83,7 @@ async function load() {
       list.appendChild(p);
     }
     pendientes.slice(0, 12).forEach((q) => list.appendChild(row(q)));
+    loaded = true;
 
     const now = new Date();
     $("stamp").textContent = `Actualizado ${now.toLocaleTimeString("es-MX", {
@@ -83,8 +91,14 @@ async function load() {
       minute: "2-digit",
     })}`;
   } catch (err) {
-    $("list").innerHTML = '<p class="empty">No pude cargar. Revisa que Coti esté en línea.</p>';
-    $("stamp").textContent = "Sin conexión";
+    // Si ya había datos, se dejan a la vista y solo se avisa en la marca de hora.
+    if (!loaded) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = "No pude cargar. Revisa que Coti esté en línea.";
+      $("list").replaceChildren(p);
+    }
+    $("stamp").textContent = "Sin conexión. Reintento en un minuto";
   }
 }
 
