@@ -3,6 +3,8 @@ import { getQuote } from "@/lib/db";
 import { errorResponse, toErrorResponse } from "@/lib/errors";
 import { parseId } from "@/lib/schemas";
 import { buildQuotePdf } from "@/lib/pdf";
+import { getBusiness } from "@/lib/business";
+import { contentEtag, etagMatches } from "@/lib/etag";
 
 export const runtime = "nodejs";
 
@@ -18,14 +20,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const quote = await getQuote(id);
     if (!quote) return errorResponse("No encontramos esa cotización.", 404);
 
-    const pdf = await buildQuotePdf(quote);
+    // Se revalida siempre (la cotización puede cambiar), pero si no cambió se evita armar y mandar el PDF.
+    // El link de pago del PDF usa la URL pública configurada o, si no hay, el origen de esta petición.
+    const baseUrl = getBusiness().urlPublica || req.nextUrl.origin;
+    const etag = contentEtag({ quote, baseUrl });
+    if (etagMatches(req.headers.get("if-none-match"), etag)) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: { ETag: etag, "Cache-Control": "private, no-cache" },
+      });
+    }
+
+    const pdf = await buildQuotePdf(quote, { baseUrl });
     const disposition = req.nextUrl.searchParams.get("download") === "1" ? "attachment" : "inline";
     return new NextResponse(Buffer.from(pdf), {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Length": String(pdf.byteLength),
         "Content-Disposition": `${disposition}; filename="${safeFilename(quote.folio)}"`,
-        "Cache-Control": "no-store",
+        ETag: etag,
+        "Cache-Control": "private, no-cache",
         "X-Content-Type-Options": "nosniff",
       },
     });

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as quotesRoute from "@/app/api/quotes/route";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
-import { insertQuote } from "@/lib/db";
+import { insertQuote, updateQuote } from "@/lib/db";
 import { MAX_PHOTO_BYTES } from "@/lib/schemas";
 import { file, makeQuote, setupTempData } from "./helpers";
 
@@ -247,5 +247,34 @@ describe("GET /api/quotes/[id]/pdf", () => {
   it("id raro → 400", async () => {
     const res = await pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/x/pdf`), ctxId("../../etc/passwd"));
     expect(res.status).toBe(400);
+  });
+});
+
+describe("GET /api/quotes/[id]/pdf con ETag", () => {
+  const get = (headers: Record<string, string> = {}) =>
+    pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/seed-1/pdf`, { headers }), ctxId("seed-1"));
+
+  it("manda ETag y pide revalidar en cada uso", async () => {
+    const res = await get();
+    expect(res.headers.get("etag")).toMatch(/^"[\w-]+"$/);
+    expect(res.headers.get("cache-control")).toBe("private, no-cache");
+  });
+
+  it("responde 304 sin cuerpo si el ETag coincide (también el débil)", async () => {
+    const etag = (await get()).headers.get("etag")!;
+    for (const h of [etag, `W/${etag}`, `"otro", ${etag}`, "*"]) {
+      const res = await get({ "if-none-match": h });
+      expect(res.status).toBe(304);
+      expect(res.headers.get("etag")).toBe(etag);
+      expect(await res.text()).toBe("");
+    }
+  });
+
+  it("si la cotización cambia, el ETag cambia y se manda el PDF completo", async () => {
+    const etag = (await get()).headers.get("etag")!;
+    await updateQuote("seed-1", { status: "perdida" });
+    const res = await get({ "if-none-match": etag });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("etag")).not.toBe(etag);
   });
 });

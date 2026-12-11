@@ -71,6 +71,32 @@ describe("analyzeJob", () => {
 
   const input = { images: [{ mimeType: "image/webp", data: "AAAA" }], transcript: "hola" };
 
+  const sentSchema = async (i: Parameters<typeof analyzeJob>[0]) => {
+    const fetchMock = vi.fn(async () => anthropicOk({ ...goodRead, transcripcion: undefined }));
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await analyzeJob(i);
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    return { r, schema: body.tools[0].input_schema, prompt: body.messages[0].content.at(-1).text as string };
+  };
+
+  it("con texto (voz o nota escrita) no le pide al modelo repetir la transcripción", async () => {
+    for (const i of [input, { images: [], transcript: "", note: "pintar la sala" }]) {
+      const { r, schema, prompt } = await sentSchema(i);
+      expect(schema.properties.transcripcion).toBeUndefined();
+      expect(schema.required).not.toContain("transcripcion");
+      // El prompt de sistema es fijo (se cachea): la regla la da el esquema sin el campo.
+      expect(prompt).not.toContain("transcripcion");
+      expect(r.transcripcion).toBe("");
+    }
+  });
+
+  it("sin audio ni nota conserva el campo transcripcion", async () => {
+    const { schema, prompt } = await sentSchema({ images: input.images, transcript: "" });
+    expect(schema.properties.transcripcion).toMatchObject({ type: "string" });
+    expect(schema.required).toContain("transcripcion");
+    expect(prompt).toContain("(sin audio)");
+  });
+
   it("devuelve la lectura estructurada y manda el tipo de imagen correcto", async () => {
     const fetchMock = vi.fn(async () => anthropicOk(goodRead));
     vi.stubGlobal("fetch", fetchMock);
