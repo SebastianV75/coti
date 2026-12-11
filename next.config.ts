@@ -1,20 +1,13 @@
 import type { NextConfig } from "next";
+import { headerRules } from "./lib/security/headers";
 
 const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "25mb" },
   },
+  // Seguridad y CORS (solo lecturas desde otros orígenes): lib/security/headers.ts
   async headers() {
-    return [
-      {
-        source: "/api/:path*",
-        headers: [
-          { key: "Access-Control-Allow-Origin", value: "*" },
-          { key: "Access-Control-Allow-Methods", value: "GET,PATCH,OPTIONS" },
-          { key: "Access-Control-Allow-Headers", value: "Content-Type" },
-        ],
-      },
-    ];
+    return headerRules();
   },
 };
 
