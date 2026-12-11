@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "coti-panel",
+  "name": "Coti",
+  "version": "0.1.0",
+  "description": "Tus cotizaciones, lo que está por cobrar y los seguimientos del día, sin salir de Deska.",
+  "author": "Sebastián Valenzuela",
+  "icon": "icon.svg",
+  "color": "#bc4a1f",
+  "category": "productivity",
+  "permissions": ["open-url"],
+  "network": ["sebas-pc.tail357514.ts.net"],
+  "sdk": 1,
+  "contributes": {
+    "panel": {
+      "entry": "index.html",
+      "scope": "workspace",
+      "size": { "width": 380, "height": 560 }
+    }
+  }
+}

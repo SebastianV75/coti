@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f6f2ea;
+  --color-card: #fffdf8;
+  --color-ink: #1c1914;
+  --color-muted: #7b7263;
+  --color-line: #e5ddcd;
+  --color-accent: #bc4a1f;
+  --color-accent-soft: #f8e6dc;
+  --color-green: #2f6b4f;
+  --color-green-soft: #e2efe6;
+  --color-amber: #8a5a12;
+  --color-amber-soft: #f8edd6;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+
+.display {
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  letter-spacing: -0.02em;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  box-shadow: 0 1px 0 rgba(28, 25, 20, 0.03), 0 8px 24px -18px rgba(28, 25, 20, 0.25);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s, opacity 0.15s;
+  white-space: nowrap;
+}
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--color-accent);
+  color: #fff8f2;
+}
+.btn-primary:hover:not(:disabled) { background: #a63f18; }
+
+.btn-ink {
+  background: var(--color-ink);
+  color: #fbf7f0;
+}
+.btn-ink:hover:not(:disabled) { background: #322c24; }
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--color-line);
+  color: var(--color-ink);
+}
+.btn-ghost:hover:not(:disabled) { background: #f1ebdf; }
+
+.btn-soft {
+  background: #f1ebdf;
+  color: var(--color-ink);
+}
+.btn-soft:hover:not(:disabled) { background: #e9e1d2; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.8;
+}
+.chip-borrador { background: #efe9dd; color: #6b6253; }
+.chip-enviada { background: var(--color-amber-soft); color: var(--color-amber); }
+.chip-aceptada { background: #e8eef7; color: #2d5687; }
+.chip-anticipo_pagado { background: var(--color-green-soft); color: var(--color-green); }
+.chip-perdida { background: #f1e6e3; color: #8d3b2c; }
+
+.input {
+  width: 100%;
+  background: #fffdf9;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--color-ink);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input:focus {
+  border-color: #c9a98f;
+  box-shadow: 0 0 0 3px rgba(188, 74, 31, 0.1);
+}
+.input::placeholder { color: #a79d8d; }
+
+.label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  margin-bottom: 6px;
+}
+
+.hairline { border-top: 1px solid var(--color-line); }
+
+.link-quiet { color: var(--color-muted); text-decoration: none; }
+.link-quiet:hover { color: var(--color-ink); }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise { animation: rise 0.35s ease-out both; }
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+.pulse-dot { animation: pulseDot 1.2s ease-in-out infinite; }
+
+@keyframes bar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.wave-bar {
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: center;
+  animation: bar 0.9s ease-in-out infinite;
+}
+
+.console {
+  background:
+    radial-gradient(120% 90% at 90% -10%, rgba(188, 74, 31, 0.18), transparent 55%),
+    #17140f;
+  color: #f3ece1;
+  border: 1px solid #2a251d;
+}
+
+.scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: #d9d0bf; border-radius: 8px; }

@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+.cache/
+data/
+*.log
+.env
+.env.*
+!.env.example
+tsconfig.tsbuildinfo
+next-env.d.ts
+.DS_Store
+docs/*.png
+!docs/screenshot.png

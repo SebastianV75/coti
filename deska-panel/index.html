@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Coti</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">coti</span><span class="dot"></span>
+    </div>
+    <button id="refresh" class="icon" title="Actualizar" aria-label="Actualizar">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />
+      </svg>
+    </button>
+  </header>
+
+  <section class="stats">
+    <div>
+      <p class="k">Por cobrar</p>
+      <p class="v" id="porCobrar">—</p>
+    </div>
+    <div>
+      <p class="k">Anticipos</p>
+      <p class="v green" id="cobrado">—</p>
+    </div>
+  </section>
+
+  <section class="list-head">
+    <span>Seguimiento</span>
+    <span id="count" class="muted"></span>
+  </section>
+
+  <main id="list" class="list">
+    <p class="empty">Cargando tus cotizaciones…</p>
+  </main>
+
+  <footer>
+    <button id="open" class="cta">Abrir Coti</button>
+    <p id="stamp" class="stamp"></p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
