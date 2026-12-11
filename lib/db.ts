@@ -56,8 +56,8 @@ function seed(): Quote[] {
         cuando: "Esta semana",
       },
       items: [
-        { descripcion: "Limpieza y preparación de superficie", cantidad: 78, unidad: "m²", precioUnitario: 35, total: 2730 },
-        { descripcion: "Sellado de grietas y fisuras", cantidad: 12, unidad: "ml", precioUnitario: 180, total: 2160 },
+        { descripcion: "Limpieza y preparación de superficie", cantidad: 78, unidad: "m²", precioUnitario: 35, total: 2730, calculo: "6 × 13 = 78 m²", fuente: "nota" },
+        { descripcion: "Sellado de grietas y fisuras", cantidad: 12, unidad: "ml", precioUnitario: 180, total: 2160, calculo: "2 grietas de 6 m = 12 ml", fuente: "foto" },
         { descripcion: "Impermeabilizante acrílico 5 años (3 capas)", cantidad: 78, unidad: "m²", precioUnitario: 210, total: 16380 },
         { descripcion: "Refuerzo en zona de tinaco o bajada", cantidad: 1, unidad: "servicio", precioUnitario: 1450, total: 1450 },
       ],
@@ -81,7 +81,7 @@ function seed(): Quote[] {
       cliente: { nombre: "Roberto Salas", telefono: "5213316772210", direccion: "Calle Volcán Vesubio 88, Jardines del Sur" },
       trabajo: { oficio: "pintura", descripcion: "Pintura de casa completa por dentro", areaM2: 210, notas: "Incluye resane de muros en sala.", cuando: "En dos semanas" },
       items: [
-        { descripcion: "Resane y plastecido de muros", cantidad: 48, unidad: "m²", precioUnitario: 120, total: 5760 },
+        { descripcion: "Resane y plastecido de muros", cantidad: 48, unidad: "m²", precioUnitario: 120, total: 5760, fuente: "estimado" },
         { descripcion: "Pintura vinílica interior (2 manos)", cantidad: 210, unidad: "m²", precioUnitario: 95, total: 19950 },
       ],
       subtotal: 25710,

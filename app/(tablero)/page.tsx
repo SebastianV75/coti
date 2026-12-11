@@ -119,7 +119,7 @@ export default async function Home() {
           />
         </section>
 
-        <Card className="gap-0 py-0">
+        <Card className="gap-0 py-0" data-testid="cotizaciones">
           <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
             <CardTitle as="h2">Cotizaciones</CardTitle>
             <CardDescription>Toca una para verla, mandarla o cobrarla.</CardDescription>
