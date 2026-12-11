@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { promises as fs, type BigIntStats } from "fs";
 import type { FileHandle } from "fs/promises";
 import path from "path";
+import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias } from "./seguimiento";
 import type { Quote } from "./types";
 
 /** Carpeta de datos: COTI_DATA_DIR si existe; si no, `data/` en el cwd. Se lee en cada llamada para poder cambiarla en pruebas. */
@@ -75,7 +76,7 @@ function seed(): Quote[] {
     {
       id: "seed-2",
       folio: "COT-2026-0121",
-      createdAt: daysAgo(11),
+      createdAt: daysAgo(5),
       status: "enviada",
       cliente: { nombre: "Roberto Salas", telefono: "5213316772210", direccion: "Calle Volcán Vesubio 88, Jardines del Sur" },
       trabajo: { oficio: "pintura", descripcion: "Pintura de casa completa por dentro", areaM2: 210, notas: "Incluye resane de muros en sala.", cuando: "En dos semanas" },
@@ -90,7 +91,9 @@ function seed(): Quote[] {
       transcripcion: "Roberto quiere pintar toda la casa por dentro, son como 210 metros y hay que resanar la sala.",
       mensaje: "Hola Roberto, aquí está la cotización de la pintura.",
       steps: [],
-      followUpAt: daysFromNow(2),
+      // Enviada hace 5 días y con el seguimiento ya vencido: así "Seguimiento de hoy" no sale vacío en la demo.
+      enviadaAt: daysAgo(5),
+      followUpAt: daysAgo(2),
       fotos: 2,
       origen: "agente",
     },
@@ -298,11 +301,37 @@ export async function transitionQuote(
     const from = all[i].status;
     if (!allow(from, next)) return { ok: false as const, reason: "invalid" as const, from };
     if (from === next) return { ok: true as const, quote: all[i] };
+    const now = new Date();
     all[i] = {
       ...all[i],
       status: next,
-      ...(next === "anticipo_pagado" ? { pagadoAt: new Date().toISOString() } : {}),
+      ...(next === "anticipo_pagado" ? { pagadoAt: now.toISOString() } : {}),
+      // El seguimiento cuenta desde que se manda y, de nuevo, desde que se acepta.
+      ...(next === "enviada"
+        ? { enviadaAt: now.toISOString(), followUpAt: sumarDias(now, DIAS_SEGUIMIENTO).toISOString() }
+        : {}),
+      ...(next === "aceptada" ? { followUpAt: sumarDias(now, DIAS_SEGUIMIENTO_ACEPTADA).toISOString() } : {}),
     };
+    await writeAll(all);
+    return { ok: true as const, quote: all[i] };
+  });
+}
+
+/**
+ * Mueve la fecha de seguimiento `dias` días a partir de ahora. Solo aplica a cotizaciones
+ * que esperan respuesta o anticipo (enviada, aceptada); la validación va dentro del lock.
+ */
+export async function posponerSeguimiento(
+  id: string,
+  dias: number
+): Promise<{ ok: true; quote: Quote } | { ok: false; reason: "not_found" | "invalid"; from?: Quote["status"] }> {
+  return chain(async () => {
+    const all = [...(await readAll())];
+    const i = all.findIndex((q) => q.id === id);
+    if (i < 0) return { ok: false as const, reason: "not_found" as const };
+    const from = all[i].status;
+    if (!ESTADOS_SEGUIMIENTO.includes(from)) return { ok: false as const, reason: "invalid" as const, from };
+    all[i] = { ...all[i], followUpAt: sumarDias(new Date(), dias).toISOString() };
     await writeAll(all);
     return { ok: true as const, quote: all[i] };
   });

@@ -14,6 +14,7 @@ import type { Quote, QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import { cn } from "@/lib/utils";
+import { waLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -47,12 +48,10 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
   useEffect(() => setOrigin(window.location.origin), []);
   const payUrl = `${origin}/pagar/${quote.id}`;
 
-  const phone = quote.cliente.telefono.replace(/\D/g, "");
-  const waPhone = phone.length === 10 ? `52${phone}` : phone;
   const message = `${quote.mensaje}\n\nTe dejo la cotización ${quote.folio}: ${payUrl}\n\nTotal ${money2(
     quote.total
   )} · Anticipo ${money2(quote.anticipo)}`;
-  const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
+  const waUrl = waLink(quote.cliente.telefono, message);
 
   async function change(next: QuoteStatus) {
     setBusy(true);

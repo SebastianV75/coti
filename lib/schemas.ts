@@ -33,6 +33,18 @@ export const patchBodySchema = z.object(
   { required_error: "Falta el estado.", invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo status." }
 );
 
+/** Posponer el recordatorio de seguimiento: días a partir de hoy. */
+export const posponerBodySchema = z.object(
+  {
+    posponerDias: z
+      .number({ required_error: "Falta cuántos días posponer.", invalid_type_error: "Los días deben ser un número." })
+      .int("Los días deben ser un número entero.")
+      .min(1, "Pospón al menos 1 día.")
+      .max(14, "Solo se puede posponer hasta 14 días."),
+  },
+  { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo posponerDias." }
+);
+
 /**
  * Transiciones permitidas. Mismo estado = idempotente (se permite).
  * anticipo_pagado es final. Una perdida se puede reabrir como borrador o enviada.

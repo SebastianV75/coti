@@ -3,6 +3,7 @@ import { ArrowRightIcon, ChevronRightIcon, PlusIcon, ReceiptTextIcon } from "luc
 import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
 import PageHeader from "@/components/PageHeader";
+import SeguimientoHoy, { type SeguimientoItem } from "@/components/SeguimientoHoy";
 import Ruler from "@/components/Ruler";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
@@ -18,6 +19,9 @@ import { cn } from "@/lib/utils";
 import { listQuotes } from "@/lib/db";
 import { money, shortDate } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
+import { estadoDeSeguimiento, pendientesDeSeguimiento } from "@/lib/seguimiento";
+import { securityConfig } from "@/lib/security/config";
+import { isSeedQuote } from "@/lib/security/seed-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +57,20 @@ export default async function Home() {
   const cierre = cerradas.length ? Math.round((ganadas.length / cerradas.length) * 100) : 0;
 
   const recientes = quotes.slice(0, MAX_ROWS);
-  const seguimiento = quotes.filter((q) => ["enviada", "aceptada"].includes(q.status));
+  const pendientes = pendientesDeSeguimiento(quotes);
+  const protegerEjemplos = securityConfig().protectSeeds;
+  const seguimiento: SeguimientoItem[] = pendientes.map(({ quote: q, diasDesdeEnvio }) => ({
+    id: q.id,
+    folio: q.folio,
+    status: q.status as SeguimientoItem["status"],
+    cliente: q.cliente.nombre,
+    telefono: q.cliente.telefono,
+    trabajo: q.trabajo.descripcion,
+    total: q.total,
+    anticipo: q.anticipo,
+    detalle: estadoDeSeguimiento(q.status, diasDesdeEnvio),
+    bloqueada: protegerEjemplos && isSeedQuote(q.id),
+  }));
 
   return (
     <>
@@ -68,9 +85,9 @@ export default async function Home() {
               <>
                 Tienes{" "}
                 <strong className="font-semibold text-foreground">
-                  {seguimiento.length} cotizaciones
+                  {seguimiento.length} {seguimiento.length === 1 ? "cotización" : "cotizaciones"}
                 </strong>{" "}
-                que necesitan seguimiento y{" "}
+                que {seguimiento.length === 1 ? "necesita" : "necesitan"} seguimiento hoy y{" "}
                 <strong className="tnum font-semibold text-foreground">{money(porCobrar)}</strong> en
                 anticipos por cobrar.
               </>
@@ -88,6 +105,8 @@ export default async function Home() {
             </Button>
           }
         />
+
+ {quotes.length > 0 && <SeguimientoHoy items={seguimiento} />}
 
         <section aria-label="Resumen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Anticipos por cobrar" value={money(porCobrar)} note="de trabajos aceptados" tone="brand" />

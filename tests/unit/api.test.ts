@@ -211,6 +211,44 @@ describe("PATCH/PUT /api/quotes/[id]", () => {
   });
 });
 
+describe("PATCH /api/quotes/[id] · posponer seguimiento", () => {
+  it("mueve la fecha sin cambiar el estado", async () => {
+    await insertQuote(makeQuote({ id: "pos1", status: "enviada", followUpAt: "2020-01-01T00:00:00Z" }));
+    const res = await patch("pos1", { posponerDias: 2 });
+    expect(res.status).toBe(200);
+    const { quote } = await res.json();
+    expect(quote.status).toBe("enviada");
+    expect(new Date(quote.followUpAt).getTime()).toBeGreaterThan(Date.now() + 1.9 * 86_400_000);
+  });
+
+  it("valida los días: entero entre 1 y 14", async () => {
+    await insertQuote(makeQuote({ id: "pos2", status: "enviada" }));
+    for (const dias of [0, -1, 15, 1.5, "2", null]) {
+      const res = await patch("pos2", { posponerDias: dias });
+      expect(res.status, `posponerDias=${String(dias)}`).toBe(400);
+    }
+  });
+
+  it("una cotización que no espera respuesta no se pospone", async () => {
+    await insertQuote(makeQuote({ id: "pos3", status: "anticipo_pagado" }));
+    const res = await patch("pos3", { posponerDias: 2 });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/enviada o aceptada/);
+  });
+
+  it("id inexistente → 404", async () => {
+    expect((await patch("no-existe", { posponerDias: 2 })).status).toBe(404);
+  });
+
+  it("las cotizaciones de ejemplo siguen protegidas: 403 con el aviso de la demo", async () => {
+    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
+    const res = await patch("seed-2", { posponerDias: 2 });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatch(/ejemplo/);
+    vi.unstubAllEnvs();
+  });
+});
+
 describe("GET /api/quotes/[id]/pdf", () => {
   it("descarga un PDF con las cabeceras correctas", async () => {
     const res = await pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/seed-1/pdf`), ctxId("seed-1"));
