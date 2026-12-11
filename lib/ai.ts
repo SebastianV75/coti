@@ -36,7 +36,7 @@ export type AgentRead = {
   mensaje: string;
 };
 
-const inputSchema = {
+const baseSchema = {
   type: "object",
   properties: {
     transcripcion: { type: "string" },
@@ -123,7 +123,19 @@ export function normalizeRead(raw: unknown): AgentRead {
   return r;
 }
 
-function systemPrompt(): string {
+/**
+ * Si ya hay texto (nota de voz transcrita o nota escrita) se le quita
+ * `transcripcion` al esquema: el agente usa su propio texto, y pedirle al modelo
+ * que lo repita solo agrega segundos de salida a cada cotización.
+ */
+export function inputSchemaFor(hasText: boolean) {
+  if (!hasText) return baseSchema;
+  const properties: Record<string, unknown> = { ...baseSchema.properties };
+  delete properties.transcripcion;
+  return { ...baseSchema, properties, required: baseSchema.required.filter((k) => k !== "transcripcion") };
+}
+
+function systemPrompt(hasText: boolean): string {
   const catalogo = CATALOG.map(
     (p) => `- [${p.oficio}] ${p.concepto} (${p.unidad}) $${p.precio}`
   ).join("\n");
@@ -136,7 +148,7 @@ ${catalogo}
 Oficios válidos: ${Object.keys(OFICIO_LABEL).join(", ")}.
 
 Reglas:
-1. Devuelve la transcripción tal cual te la pasaron.
+1. ${hasText ? "No repitas la transcripción: el sistema ya la tiene." : 'Devuelve la transcripción tal cual te la pasaron (si no hay audio, déjala vacía).'}
 2. En "hallazgos" describe en frases cortas lo que ves en las fotos y que importe para cotizar (superficie, grietas, humedad, material, accesos). Si no hay fotos, deja la lista vacía.
 3. Elige el oficio correcto.
 4. Para cada concepto que aplique, da la cantidad en la unidad del catálogo. Si el audio da metros cuadrados, esa es la cantidad de los conceptos por m². Si falta un dato, usa un estimado razonable y anótalo en "faltantes".
@@ -207,6 +219,7 @@ export async function analyzeJob(input: {
   const usable = input.images.filter((img) => img.data.length <= MAX_IMAGE_BASE64);
   const skipped = input.images.length - usable.length;
 
+  const hasText = Boolean(input.transcript.trim() || input.note?.trim());
   const content: ContentBlock[] = usable.map((img) => ({
     type: "image",
     source: {
@@ -218,7 +231,7 @@ export async function analyzeJob(input: {
 
   content.push({
     type: "text",
-    text: `${systemPrompt()}
+    text: `${systemPrompt(hasText)}
 
 Nota de voz transcrita: ${input.transcript || "(sin audio)"}
 ${input.note ? `Nota escrita del contratista: ${input.note}` : ""}
@@ -233,7 +246,7 @@ Devuelve la cotización con la herramienta "entregar_cotizacion".`,
       {
         name: "entregar_cotizacion",
         description: "Entrega los datos estructurados de la cotización.",
-        input_schema: inputSchema,
+        input_schema: inputSchemaFor(hasText),
       },
     ],
     tool_choice: { type: "tool", name: "entregar_cotizacion" },
