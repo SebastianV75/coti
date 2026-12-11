@@ -84,16 +84,17 @@ describe("analyzeJob", () => {
       const { r, schema, prompt } = await sentSchema(i);
       expect(schema.properties.transcripcion).toBeUndefined();
       expect(schema.required).not.toContain("transcripcion");
-      expect(prompt).toContain("No repitas la transcripción");
+      // El prompt de sistema es fijo (se cachea): la regla la da el esquema sin el campo.
+      expect(prompt).not.toContain("transcripcion");
       expect(r.transcripcion).toBe("");
     }
   });
 
   it("sin audio ni nota conserva el campo transcripcion", async () => {
     const { schema, prompt } = await sentSchema({ images: input.images, transcript: "" });
-    expect(schema.properties.transcripcion).toEqual({ type: "string" });
+    expect(schema.properties.transcripcion).toMatchObject({ type: "string" });
     expect(schema.required).toContain("transcripcion");
-    expect(prompt).not.toContain("No repitas");
+    expect(prompt).toContain("(sin audio)");
   });
 
   it("devuelve la lectura estructurada y manda el tipo de imagen correcto", async () => {
@@ -103,7 +104,10 @@ describe("analyzeJob", () => {
     expect(r.trabajo.oficio).toBe("pintura");
     const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
     expect(body.messages[0].content[0].source.media_type).toBe("image/webp");
-    expect(body.tool_choice).toEqual({ type: "tool", name: "entregar_cotizacion" });
+    // Sonnet 5.5 no acepta tool_choice forzado: auto + strict y el prompt de sistema aparte.
+    expect(body.tool_choice).toEqual({ type: "auto" });
+    expect(body.tools[0].strict).toBe(true);
+    expect(body.system[0].text).toContain("<catalogo>");
   });
 
   it("lee el JSON de una respuesta en texto", async () => {

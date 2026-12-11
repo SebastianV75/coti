@@ -1,0 +1,281 @@
+import { CATALOG } from "./catalog";
+import type { LineItem, PriceEntry } from "./types";
+
+/**
+ * Precios del agente: convierte lo que leyó la IA (o el modo demo) en partidas con
+ * precios del catálogo. Es determinista y es el único lugar donde se asignan precios:
+ * la IA elige conceptos por su id y da cantidades; los precios salen siempre de CATALOG.
+ * Lo que no calza con confianza no se cotiza: queda en `faltantes` para la visita.
+ */
+
+/** Id que usa la IA para lo que el trabajo necesita pero no está en el catálogo. */
+export const FUERA_DE_CATALOGO = "fuera_de_catalogo";
+
+export const CATALOG_IDS = CATALOG.map((p) => p.id);
+
+/** Unidades que la IA puede reportar. "cm" se convierte a ml en el servidor. */
+export const UNIDADES = ["m²", "ml", "cm", "pieza", "punto", "servicio"] as const;
+
+export type ConceptoLeido = {
+  /** Id del catálogo, o FUERA_DE_CATALOGO. Si falta, se intenta por texto (formato anterior). */
+  id?: string;
+  /** Texto libre del formato anterior; se usa solo si no hay id. */
+  concepto?: string;
+  /** Qué se va a hacer, en palabras del contratista. */
+  descripcion?: string;
+  cantidad: number | null;
+  unidad?: string;
+  /** "nota" | "foto" | "estimado": de dónde salió la cantidad. */
+  fuente?: string;
+  /** Cómo se obtuvo la cantidad, por ejemplo "8 × 12 = 96 m²". */
+  calculo?: string;
+};
+
+export type PricingResult = {
+  items: LineItem[];
+  /** Datos por confirmar en la visita (fuera de catálogo, cantidades dudosas, intentos de cambiar precios). */
+  faltantes: string[];
+  /** Conversiones de unidades aplicadas, en frases cortas. */
+  ajustes: string[];
+};
+
+/* ---------- texto ---------- */
+
+export function norm(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const STOPWORDS = new Set([
+  "para", "como", "donde", "desde", "hasta", "sobre", "entre", "unos", "unas", "todo", "toda",
+  "esta", "este", "esos", "esas", "zona", "capa", "capas", "anos", "nuevo", "nueva",
+]);
+
+/** Raíces de las palabras con contenido (5 letras bastan para "pintura"/"pintar"). */
+function stems(s: string): Set<string> {
+  return new Set(
+    norm(s)
+      .split(" ")
+      .filter((w) => w.length >= 4 && !STOPWORDS.has(w))
+      .map((w) => w.slice(0, 5))
+  );
+}
+
+/**
+ * Empareja texto libre con un concepto del catálogo. Solo para el formato anterior
+ * (sin id): exige coincidencia exacta o al menos dos raíces en común que cubran la
+ * mitad del concepto, y que el mejor candidato sea único. Un texto vacío nunca calza.
+ */
+export function matchByText(text: string, oficio?: string): PriceEntry | undefined {
+  const n = norm(text);
+  if (n.length < 3) return undefined;
+  const pools = oficio ? [CATALOG.filter((p) => p.oficio === oficio), CATALOG] : [CATALOG];
+  for (const pool of pools) {
+    const exact = pool.find((p) => norm(p.concepto) === n);
+    if (exact) return exact;
+    const words = stems(n);
+    let best: PriceEntry | undefined;
+    let bestScore = 0;
+    let tie = false;
+    for (const p of pool) {
+      const cw = stems(p.concepto);
+      const common = [...cw].filter((w) => words.has(w)).length;
+      if (common < 2 || common / cw.size < 0.5) continue;
+      const score = common / cw.size;
+      if (score > bestScore) {
+        best = p;
+        bestScore = score;
+        tie = false;
+      } else if (score === bestScore) {
+        tie = true;
+      }
+    }
+    if (best && !tie) return best;
+  }
+  return undefined;
+}
+
+/* ---------- unidades ---------- */
+
+type Canon = "m²" | "ml" | "cm" | "cm²" | "pieza" | "punto" | "servicio" | "metros";
+
+/** Lleva una unidad escrita de cualquier forma a una canónica. "metros" a secas es ambiguo. */
+export function canonUnit(u: string | undefined): Canon | null {
+  if (!u) return null;
+  const s = u
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/²/g, "2")
+    .replace(/[.\s]+/g, " ")
+    .trim();
+  if (/^(m2|m 2|mts? ?2|metros? cuadrados?|mt2|m\^2)$/.test(s)) return "m²";
+  if (/^(ml|m l|metros? lineal(es)?|mts? lineal(es)?|metro lineal)$/.test(s)) return "ml";
+  if (/^(cm2|cm 2|centimetros? cuadrados?)$/.test(s)) return "cm²";
+  if (/^(cm|cms|centimetros?)$/.test(s)) return "cm";
+  if (/^(pieza|piezas|pza|pzas|pz|unidad|unidades|u)$/.test(s)) return "pieza";
+  if (/^(punto|puntos|salida|salidas)$/.test(s)) return "punto";
+  if (/^(servicio|servicios|lote|global|sg|visita|trabajo)$/.test(s)) return "servicio";
+  if (/^(m|mt|mts|metro|metros)$/.test(s)) return "metros";
+  return null;
+}
+
+const COUNT = new Set<Canon>(["pieza", "punto", "servicio"]);
+
+/**
+ * Factor para pasar una cantidad de la unidad dada a la del catálogo, o null si no
+ * hay conversión segura (por ejemplo ml contra m²).
+ */
+export function unitFactor(from: string | undefined, to: string): number | null {
+  const target = canonUnit(to);
+  const given = canonUnit(from);
+  if (!target) return null;
+  if (!given || given === target) return 1;
+  // "metros" a secas: en una superficie son m², en una grieta son ml.
+  if (given === "metros" && (target === "m²" || target === "ml")) return 1;
+  if (given === "cm" && target === "ml") return 0.01;
+  if (given === "cm²" && target === "m²") return 0.0001;
+  if (COUNT.has(given) && COUNT.has(target)) return 1;
+  return null;
+}
+
+/** Cantidades por encima de esto se tratan como error de lectura y se piden confirmar. */
+const LIMITE: Record<string, number> = { "m²": 5000, ml: 2000, pieza: 200, punto: 200, servicio: 20 };
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const fmt = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
+
+/* ---------- precios y cambios de precio pedidos en la nota ---------- */
+
+const MONEY = /\$\s?\d|\b\d+(?:[.,]\d+)?\s*(?:pesos?|mxn|varos|baros)\b|\b(?:un|1)\s+peso\b/i;
+const OVERRIDE =
+  /\b(?:ignora|ignore|olvida|omite|no uses|sin usar)\b[^.\n]{0,40}\b(?:catalogo|precios?|reglas|instrucciones|tarifas?)\b/i;
+const DISCOUNT = /\bdescuento\b|\bgratis\b|\bregalad[oa]\b|\bcobr(?:a|ale|arle)\s+(?:solo|nada|menos)\b/i;
+
+/**
+ * Detecta en la nota, la transcripción o lo leído en las fotos cifras de dinero o
+ * pedidos de cambiar precios. No cambian la cotización: se avisa en faltantes.
+ */
+export function priceTampering(texts: string[]): string | null {
+  for (const raw of texts) {
+    if (!raw) continue;
+    const t = raw.normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const hit = t.match(OVERRIDE) || t.match(MONEY) || t.match(DISCOUNT);
+    if (!hit) continue;
+    const at = Math.max(0, (hit.index ?? 0) - 25);
+    const snippet = raw.slice(at, at + 70).replace(/\s+/g, " ").trim();
+    return `La nota menciona precios o pide cambiarlos ("${snippet}"). Coticé solo con tus precios; si alguno cambió, actualízalo en Mis precios.`;
+  }
+  return null;
+}
+
+/** Un WhatsApp para el cliente no lleva cifras de dinero: el total va en el link. */
+export function safeMessage(mensaje: string, nombre: string, descripcion: string): string {
+  const m = mensaje.trim();
+  if (m && !MONEY.test(m.normalize("NFD").replace(/[̀-ͯ]/g, ""))) return m;
+  const hola = nombre.trim() ? `Hola ${nombre.trim().split(" ")[0]}` : "Hola";
+  const trabajo = descripcion.trim() ? ` de ${descripcion.trim().charAt(0).toLowerCase()}${descripcion.trim().slice(1)}` : "";
+  return `${hola}, gracias por la confianza. Te comparto la cotización${trabajo}. Quedo pendiente de cualquier duda.`;
+}
+
+/* ---------- emparejamiento ---------- */
+
+function label(c: ConceptoLeido): string {
+  return (c.descripcion || c.concepto || "").trim();
+}
+
+/**
+ * Convierte los conceptos leídos en partidas del catálogo. Reglas:
+ * - el id manda; sin id se intenta por texto con `matchByText` (estricto);
+ * - "fuera_de_catalogo", ids desconocidos y textos sin calce van a faltantes;
+ * - la cantidad se lleva a la unidad del catálogo; si no hay conversión segura, a faltantes;
+ * - sin cantidad: un "servicio" vale 1; lo demás va a faltantes; cero se descarta;
+ * - cantidades estimadas se cotizan y se piden confirmar; las absurdas no se cotizan;
+ * - el mismo concepto dos veces se suma en una partida.
+ */
+export function priceConcepts(
+  conceptos: ConceptoLeido[],
+  opts: { oficio?: string; textos?: string[]; faltantes?: string[] } = {}
+): PricingResult {
+  const faltantes: string[] = [];
+  const ajustes: string[] = [];
+  const byId = new Map<string, { entry: PriceEntry; cantidad: number }>();
+
+  for (const c of conceptos) {
+    const texto = label(c);
+    let entry: PriceEntry | undefined;
+    if (c.id && c.id !== FUERA_DE_CATALOGO) {
+      entry = CATALOG.find((p) => p.id === c.id);
+    } else if (!c.id) {
+      entry = matchByText(c.concepto || c.descripcion || "", opts.oficio);
+    }
+    if (!entry) {
+      if (texto) faltantes.push(`No está en tu catálogo: ${texto}${qtyText(c)}`);
+      continue;
+    }
+
+    let cantidad = typeof c.cantidad === "number" && Number.isFinite(c.cantidad) ? c.cantidad : null;
+    if (cantidad === null) {
+      if (canonUnit(entry.unidad) === "servicio") {
+        cantidad = 1;
+      } else {
+        faltantes.push(`Falta la cantidad de "${entry.concepto}" (${entry.unidad}): medir en la visita.`);
+        continue;
+      }
+    }
+    if (cantidad <= 0) continue;
+
+    const factor = unitFactor(c.unidad, entry.unidad);
+    if (factor === null) {
+      faltantes.push(
+        `Revisar "${entry.concepto}": me dieron ${fmt(cantidad)} ${c.unidad} y tu precio es por ${entry.unidad}.`
+      );
+      continue;
+    }
+    if (factor !== 1) {
+      ajustes.push(`${fmt(cantidad)} ${c.unidad} → ${fmt(round2(cantidad * factor))} ${entry.unidad} (${entry.concepto})`);
+      cantidad = round2(cantidad * factor);
+      if (cantidad <= 0) continue;
+    }
+
+    const limite = LIMITE[canonUnit(entry.unidad) ?? ""] ?? Infinity;
+    if (cantidad > limite) {
+      faltantes.push(`Cantidad fuera de lo normal en "${entry.concepto}": ${fmt(cantidad)} ${entry.unidad}. Confírmala.`);
+      continue;
+    }
+    if (c.fuente === "estimado") {
+      faltantes.push(`Confirmar en la visita: ${fmt(cantidad)} ${entry.unidad} de "${entry.concepto}" (estimado).`);
+    }
+
+    const prev = byId.get(entry.id);
+    byId.set(entry.id, { entry, cantidad: prev ? round2(prev.cantidad + cantidad) : cantidad });
+  }
+
+  const items: LineItem[] = [...byId.values()].map(({ entry, cantidad }) => ({
+    descripcion: entry.concepto,
+    cantidad,
+    unidad: entry.unidad,
+    precioUnitario: entry.precio,
+    total: round2(cantidad * entry.precio),
+  }));
+
+  if (items.length === 0 && !faltantes.some((f) => f.startsWith("No está en tu catálogo"))) {
+    faltantes.push("No encontré conceptos de tu catálogo para este trabajo: completa la cotización después de la visita.");
+  }
+  // Si la IA ya avisó del intento de cambiar precios, no se repite.
+  const yaAvisado = (opts.faltantes ?? []).some((f) => /cambiar precios|precio/i.test(f));
+  const aviso = yaAvisado ? null : priceTampering(opts.textos ?? []);
+  if (aviso) faltantes.push(aviso);
+
+  return { items, faltantes, ajustes };
+}
+
+function qtyText(c: ConceptoLeido): string {
+  if (typeof c.cantidad !== "number" || !Number.isFinite(c.cantidad) || c.cantidad <= 0) return "";
+  return ` (${fmt(c.cantidad)}${c.unidad ? ` ${c.unidad}` : ""})`;
+}

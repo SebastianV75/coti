@@ -59,6 +59,11 @@ function cleanList(list: unknown, max: number): string[] {
     .slice(0, max);
 }
 
+function optionalText(value: unknown, max: number): string | undefined {
+  const s = cleanText(value, max);
+  return s || undefined;
+}
+
 export function sanitizeRead(read: AgentRead): AgentRead {
   return {
     transcripcion: cleanText(read.transcripcion, TEXT_LIMITS.transcripcion, { multiline: true }),
@@ -75,8 +80,15 @@ export function sanitizeRead(read: AgentRead): AgentRead {
       cuando: cleanText(read.trabajo.cuando, TEXT_LIMITS.cuando),
     },
     conceptos: (Array.isArray(read.conceptos) ? read.conceptos : []).slice(0, MAX_CONCEPTS).map((c) => ({
-      concepto: cleanText(c.concepto, TEXT_LIMITS.concepto),
-      cantidad: clampQuantity(c.cantidad),
+      // Se conservan todos los campos que usa lib/pricing.ts (id del catálogo, unidad, fuente, cálculo);
+      // los textos se limpian y la cantidad se acota sin convertir null en 0 (null = "no se sabe").
+      id: optionalText(c.id, 80),
+      concepto: optionalText(c.concepto, TEXT_LIMITS.concepto),
+      descripcion: optionalText(c.descripcion, TEXT_LIMITS.concepto),
+      cantidad: c.cantidad === null || c.cantidad === undefined ? null : clampQuantity(c.cantidad),
+      unidad: optionalText(c.unidad, 20),
+      fuente: optionalText(c.fuente, 20),
+      calculo: optionalText(c.calculo, TEXT_LIMITS.concepto),
     })),
     faltantes: cleanList(read.faltantes, MAX_LIST_ITEMS),
     hallazgos: cleanList(read.hallazgos, MAX_LIST_ITEMS),
