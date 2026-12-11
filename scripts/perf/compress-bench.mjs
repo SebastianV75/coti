@@ -1,6 +1,7 @@
 // Mide la compresión de fotos en Chromium con CPU 4x más lenta (celular de gama media):
 // la función original de NewQuoteClient contra lib/client/compress-image.ts.
-// Uso: PERF_TOOLS=<carpeta con node_modules/puppeteer-core> node scripts/perf/compress-bench.mjs <foto.jpg>
+// Con BASE_URL también sube 1 foto por 4G lento a esa instancia.
+// Uso: [BASE_URL=http://localhost:3204] PERF_TOOLS=<carpeta con node_modules/puppeteer-core> node scripts/perf/compress-bench.mjs <foto.jpg>
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -74,9 +75,35 @@ const oldSrc = oldFn + "\nexport const run = compressOld;";
 const old = await run("antes", oldSrc, "return Promise.all(files.map(mod.run));", bytes);
 const nuevo = await run("después", newModule, "return mod.compressImages(files);", bytes);
 const rot = await run("exif", newModule, "return mod.compressImages(files);", [[...withOrientation6(photo)]]);
+
+// Subida real de 1 foto por "4G lento" (Lighthouse: 1,6 Mb/s bajada, 750 Kb/s subida, 150 ms) contra la app.
+const base = process.env.BASE_URL;
+let uploads = null;
+if (base) {
+  await page.goto(`${base}/precios`);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", {
+    offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8,
+  });
+  const upload = (bytes) =>
+    page.evaluate(async (bytes) => {
+      const form = new FormData();
+      form.append("photos", new File([new Uint8Array(bytes)], "foto.jpg", { type: "image/jpeg" }));
+      form.append("note", "Pintar sala de 20 m2");
+      const t = performance.now();
+      const res = await fetch("/api/quotes", { method: "POST", body: form });
+      await res.arrayBuffer();
+      return { status: res.status, s: Math.round((performance.now() - t) / 100) / 10 };
+    }, bytes);
+  uploads = {
+    original: await upload([...photo]),
+    nueva: await upload([...Buffer.alloc(nuevo.sizes[0] * 1024, 7)]),
+  };
+}
 await browser.close();
 
 console.log(`Entrada: 3 fotos de ${(photo.length / 1048576).toFixed(1)} MB (CPU 4x más lenta)`);
 console.log("antes   ", JSON.stringify(old));
 console.log("después ", JSON.stringify(nuevo));
+if (uploads) console.log("subida de 1 foto por 4G lento (s):", JSON.stringify(uploads));
 console.log("con EXIF orientación 6 (debe salir vertical):", JSON.stringify(rot));
