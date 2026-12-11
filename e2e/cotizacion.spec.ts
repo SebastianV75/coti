@@ -142,6 +142,26 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     expect((await getQuote(request, q.id)).status).toBe("perdida");
   });
 
+  test("si la API rechaza el cambio de estado muestra su mensaje", async ({ page, request, allowConsole }) => {
+    allowConsole.push(/status of 429/);
+    const q = await createQuote(request);
+    await page.route(`**/api/quotes/${q.id}`, (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({
+            status: 429,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "Demasiadas solicitudes. Espera un momento." }),
+          })
+        : route.continue()
+    );
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.getByRole("button", { name: "Marcar perdida" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Sí, marcar perdida" }).click();
+    await expect(page.getByText("No se pudo guardar el cambio")).toBeVisible();
+    await expect(page.getByText("Demasiadas solicitudes. Espera un momento.")).toBeVisible();
+    expect((await getQuote(request, q.id)).status).toBe("borrador");
+  });
+
   test("la cotización pagada no ofrece enviar ni cobrar", async ({ page }) => {
     await page.goto("/cotizacion/e2e-pagada");
     await expect(page.getByRole("main").getByText("Anticipo pagado", { exact: true }).first()).toBeVisible();
