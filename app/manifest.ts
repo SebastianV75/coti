@@ -10,6 +10,11 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#f6f2ea",
     theme_color: "#f6f2ea",
     lang: "es-MX",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+    icons: [
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+      { src: "/brand/icono-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/brand/icono-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/brand/icono-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
   };
 }
