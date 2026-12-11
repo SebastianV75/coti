@@ -14,7 +14,8 @@ test.describe("Checkout del anticipo (/pagar/[id])", () => {
     await page.goto(`/pagar/${q.id}`);
 
     await expect(page.getByText("Impermeabilizaciones Valenzuela").first()).toBeVisible();
-    await expect(page.getByText(`Anticipo del 50% · ${q.folio}`)).toBeVisible();
+    await expect(page.getByText("Anticipo del 50%", { exact: true })).toBeVisible();
+    await expect(page.getByText(q.folio, { exact: true })).toBeVisible();
     await expect(page.getByText(mx2(q.anticipo), { exact: true })).toBeVisible();
     await expect(page.getByText(`de un total de ${mx2(q.total)}`)).toBeVisible();
     await expect(page.getByText("Pago de prueba para el demo. No se cobra dinero real.")).toBeVisible();

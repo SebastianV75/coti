@@ -36,7 +36,7 @@ test.describe("Nueva cotización (/nueva)", () => {
 
     await page.getByLabel("Tomar o subir foto").setInputFiles(FOTO);
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await expect(page.getByText("1 de 6")).toBeVisible();
+    await expect(page.getByText("1/6", { exact: true })).toBeVisible();
     await expect(generar).toBeEnabled();
 
     await generar.click();
@@ -47,8 +47,8 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(consola.getByText(mx0(DEMO.total), { exact: true })).toBeVisible();
     await expect(consola).toContainText(`Anticipo para arrancar: ${mx0(DEMO.anticipo)}`);
 
-    const folioListo = (await consola.getByText(/Cotización COT-\d{4}-\d{4} lista/).textContent()) ?? "";
-    const folio = folioListo.match(/COT-\d{4}-\d{4}/)![0];
+    await expect(consola.getByText("Cotización lista")).toBeVisible();
+    const folio = ((await consola.getByText(/^COT-\d{4}-\d{4}$/).textContent()) ?? "").trim();
 
     await consola.getByRole("link", { name: /Ver y enviar la cotización/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
@@ -106,11 +106,11 @@ test.describe("Nueva cotización (/nueva)", () => {
   test("quitar una foto antes de generar", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles([FOTO, FOTO]);
-    await expect(page.getByText("2 de 6")).toBeVisible();
+    await expect(page.getByText("2/6", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Quitar foto 1" }).click();
-    await expect(page.getByText("1 de 6")).toBeVisible();
+    await expect(page.getByText("1/6", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Quitar foto 1" }).click();
-    await expect(page.getByText("0 de 6")).toBeVisible();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
   });
 

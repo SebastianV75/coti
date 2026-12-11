@@ -116,16 +116,25 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     const main = page.getByRole("main");
 
     // Si se cancela el aviso, nada cambia.
-    page.once("dialog", (d) => d.dismiss());
     await page.getByRole("button", { name: "Marcar perdida" }).click();
+    const aviso = page.getByRole("alertdialog", { name: "¿Marcar como perdida?" });
+    await expect(aviso).toContainText(q.cliente.nombre);
+    await aviso.getByRole("button", { name: "No, dejarla así" }).click();
+    await expect(aviso).toHaveCount(0);
     await expect(main.getByText("Borrador", { exact: true })).toBeVisible();
     expect((await getQuote(request, q.id)).status).toBe("borrador");
 
-    page.once("dialog", (d) => {
-      expect(d.message()).toContain("perdida");
-      void d.accept();
-    });
-    await page.getByRole("button", { name: "Marcar perdida" }).click();
+    // Escape también cancela y devuelve el foco al botón que abrió el aviso.
+    const abrir = page.getByRole("button", { name: "Marcar perdida" });
+    await abrir.click();
+    await expect(aviso).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(aviso).toHaveCount(0);
+    await expect(abrir).toBeFocused();
+    expect((await getQuote(request, q.id)).status).toBe("borrador");
+
+    await abrir.click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Sí, marcar perdida" }).click();
     await expect(main.getByText("Perdida", { exact: true })).toBeVisible();
     await expect(page.getByText("Esta cotización no siguió adelante.")).toBeVisible();
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
@@ -147,7 +156,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await page.goto(`/cotizacion/${borrador.id}`);
     await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     await page.getByRole("button", { name: "Copiar link de pago" }).click();
-    await expect(page.getByText("Link copiado ✓")).toBeVisible();
+    await expect(page.getByText("Link de pago copiado")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:${PORT}/pagar/${borrador.id}`);
   });
 
