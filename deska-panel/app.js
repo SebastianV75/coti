@@ -17,12 +17,17 @@ const STATUS = {
   perdida: "Perdida",
 };
 
-function openUrl(url) {
-  if (window.deska?.openUrl) {
-    // El SDK de Deska pide permiso la primera vez, por sitio.
-    window.deska.openUrl(url).catch(() => window.open(url, "_blank"));
-  } else {
+async function openUrl(url) {
+  if (!window.deska?.openUrl) {
+    // Fuera de Deska (por ejemplo, en un navegador) se abre como enlace normal.
     window.open(url, "_blank");
+    return;
+  }
+  try {
+    // El SDK de Deska pide permiso la primera vez, por sitio.
+    await window.deska.openUrl(url);
+  } catch (err) {
+    $("stamp").textContent = `No se pudo abrir el enlace (${err?.code || err?.message || "error"})`;
   }
 }
 
