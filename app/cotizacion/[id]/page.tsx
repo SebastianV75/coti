@@ -22,19 +22,19 @@ export default async function QuotePage({
     <>
       <TopBar active="cotizaciones" />
       <main className="mx-auto max-w-[1120px] px-6 pb-24 pt-8">
-        <Link href="/" className="link-quiet text-[12.5px] font-medium">
+        <Link href="/" className="link-quiet -ml-1 inline-flex min-h-11 items-center px-1 text-[14px] font-medium">
           &larr; Todas las cotizaciones
         </Link>
 
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="display text-[30px] leading-tight text-ink sm:text-[34px]">
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="display min-w-0 break-words text-[28px] leading-tight text-ink sm:text-[34px]">
                 {quote.cliente.nombre}
               </h1>
               <StatusChip status={quote.status} />
             </div>
-            <p className="mt-1 text-[13px] text-muted">
+            <p className="mt-1 text-[14px] text-muted">
               {quote.folio} · creada {relative(quote.createdAt)} ·{" "}
               {OFICIO_LABEL[quote.trabajo.oficio] || quote.trabajo.oficio}
             </p>
@@ -43,7 +43,7 @@ export default async function QuotePage({
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_360px]">
           {/* Documento */}
-          <section className="card overflow-hidden">
+          <section aria-label="Documento de la cotización" className="card overflow-hidden">
             <div className="h-1.5 w-full bg-accent" />
             <div className="px-6 pb-6 pt-6 sm:px-8">
               <div className="flex items-start justify-between">
@@ -161,8 +161,8 @@ export default async function QuotePage({
             </div>
           </section>
 
-          {/* Panel de acciones */}
-          <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          {/* Panel de acciones: en celular va primero para ver total, anticipo y qué sigue. */}
+          <div className="order-first space-y-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
             <QuoteActions quote={quote} />
 
             {quote.transcripcion && (
@@ -170,31 +170,12 @@ export default async function QuotePage({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
                   Lo que Coti escuchó
                 </p>
-                <p className="mt-2 text-[12.5px] leading-relaxed text-ink/80">
+                <p className="mt-2 break-words text-[14px] leading-relaxed text-ink/85">
                   “{quote.transcripcion}”
                 </p>
               </div>
             )}
 
-            <div className="rounded-2xl border border-line/80 bg-[#faf6ee] p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
-                Seguimiento
-              </p>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-ink">
-                {quote.status === "borrador"
-                  ? "Todavía no se la mandas al cliente. Mándala por WhatsApp y Coti le da seguimiento."
-                  : quote.status === "enviada"
-                  ? "Si no contesta en 3 días, Coti te recuerda mandarle un mensaje."
-                  : quote.status === "aceptada"
-                    ? "Trabajo aceptado: manda el link del anticipo para apartar la fecha."
-                    : quote.status === "anticipo_pagado"
-                      ? "Anticipo recibido. El trabajo queda apartado."
-                      : "Esta cotización no siguió adelante."}
-              </p>
-              <p className="mt-2 text-[11.5px] text-muted">
-                {quote.followUpAt ? `Recordatorio: ${longDate(quote.followUpAt)}` : ""}
-              </p>
-            </div>
           </div>
         </div>
       </main>
