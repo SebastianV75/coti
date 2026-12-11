@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
+import { apiError } from "@/lib/client/api-error";
 import { cn } from "@/lib/utils";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
@@ -66,7 +67,7 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
         router.refresh();
       } else {
         toast.error("No se pudo guardar el cambio", {
-          description: "Inténtalo otra vez.",
+          description: await apiError(res, "Inténtalo otra vez."),
         });
       }
     } catch {

@@ -9,18 +9,19 @@ test.describe("Rutas inexistentes", () => {
       allowConsole.push(RECURSO_404);
       const res = await page.goto(ruta);
       expect(res?.status()).toBe(404);
-      await expect(page.getByText(/404/).first()).toBeVisible();
-      await expect(page.getByText(/could not be found|no se encontr|no existe/i).first()).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "No encontramos esta página" })).toBeVisible();
     });
   }
 
-  test.fixme("la página 404 está en español y ofrece volver al tablero", async ({ page, allowConsole }) => {
-    // Bug de producto: no hay app/not-found.tsx, así que se ve la 404 por defecto de Next
-    // en inglés ("This page could not be found.") y sin link de regreso.
+  test("la página 404 está en español y ofrece volver al tablero", async ({ page, allowConsole }) => {
     allowConsole.push(RECURSO_404);
     await page.goto("/cotizacion/no-existe");
     await expect(page.getByText("This page could not be found.")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /inicio|cotizaciones|tablero/i })).toBeVisible();
+    const volver = page.getByRole("main").getByRole("link", { name: "Ir a mis cotizaciones" });
+    await expect(volver).toBeVisible();
+    await volver.click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { level: 2, name: "Cotizaciones" })).toBeVisible();
   });
 
   test("la API devuelve errores claros", async ({ request }) => {

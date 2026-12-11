@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { cache } from "react";
 import { getQuote } from "@/lib/db";
+import { getBusiness } from "@/lib/business";
 
 // Una sola lectura por petición para los metadatos y la página.
 const loadQuote = cache(getQuote);
@@ -44,6 +45,7 @@ export default async function QuotePage({
   const { id } = await params;
   const quote = await loadQuote(id);
   if (!quote) notFound();
+  const business = getBusiness();
 
   return (
     <>
@@ -85,7 +87,7 @@ export default async function QuotePage({
               <div className="flex items-start justify-between gap-4">
                 <div className="flex min-w-0 flex-col gap-1">
                   <Logo size="sm" />
-                  <p className="type-micro text-muted-foreground">Impermeabilizaciones Valenzuela</p>
+                  <p className="type-micro text-muted-foreground">{business.nombre}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1 text-right">
                   <p className="type-eyebrow text-muted-foreground">Cotización</p>
@@ -159,7 +161,6 @@ export default async function QuotePage({
                 <dl className="flex w-full max-w-[300px] flex-col gap-1.5">
                   <Row label="Subtotal" value={money2(quote.subtotal)} />
                   <Row label="IVA 16%" value={money2(quote.iva)} />
-                  <Separator className="my-1" />
                   <Row label="Total" value={money2(quote.total)} strong />
                 </dl>
               </div>
@@ -196,7 +197,7 @@ export default async function QuotePage({
 
               <Separator />
               <p className="type-micro text-muted-foreground">
-                Cotización válida por 15 días naturales. Precios en pesos mexicanos.
+                Cotización válida por {business.vigenciaDias} días naturales. Precios en pesos mexicanos.
               </p>
             </div>
           </section>
@@ -226,7 +227,13 @@ export default async function QuotePage({
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
+    <div
+      className={cn(
+        "flex items-baseline justify-between gap-4",
+        // El filete va en la fila misma: un <Separator> dentro de <dl> rompe la lista de definición.
+        strong && "mt-1 border-t pt-2.5"
+      )}
+    >
       <dt className={cn(strong ? "type-heading text-foreground" : "type-caption text-muted-foreground")}>
         {label}
       </dt>

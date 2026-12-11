@@ -26,7 +26,7 @@ export default function PreciosPage() {
             return (
               <Card key={oficio} className="gap-0 py-0">
                 <CardHeader className="border-b py-4 [.border-b]:pb-4">
-                  <CardTitle>{OFICIO_LABEL[oficio]}</CardTitle>
+                  <CardTitle as="h2">{OFICIO_LABEL[oficio]}</CardTitle>
                   <CardAction className="type-code self-center text-muted-foreground">
                     {items.length} conceptos
                   </CardAction>

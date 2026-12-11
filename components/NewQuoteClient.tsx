@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRightIcon, CameraIcon, CheckIcon, MicIcon, RotateCcwIcon, SquareIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import type { AgentStep, Quote } from "@/lib/types";
 import { money } from "@/lib/format";
+import { compressImages } from "@/lib/client/compress-image";
 import { cn } from "@/lib/utils";
 import Ruler from "@/components/Ruler";
 import Folio from "@/components/Folio";
@@ -24,26 +25,6 @@ const PIPELINE = [
   "Buscando en tus precios",
   "Armando el PDF",
 ];
-
-async function compressImage(file: File): Promise<File> {
-  if (!file.type.startsWith("image/")) return file;
-  const bitmap = await createImageBitmap(file);
-  const max = 1600;
-  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return file;
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((r) =>
-    canvas.toBlob(r, "image/jpeg", 0.85)
-  );
-  if (!blob) return file;
-  return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", {
-    type: "image/jpeg",
-  });
-}
 
 export default function NewQuoteClient() {
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -90,7 +71,7 @@ export default function NewQuoteClient() {
 
   const addFiles = useCallback(async (files: FileList | File[]) => {
     const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
-    const compressed = await Promise.all(list.slice(0, 6).map(compressImage));
+    const compressed = await compressImages(list.slice(0, 6));
     setPhotos((prev) => {
       const next = [...prev];
       for (const file of compressed) {

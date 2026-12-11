@@ -116,21 +116,50 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     const main = page.getByRole("main");
 
     // Si se cancela el aviso, nada cambia.
-    page.once("dialog", (d) => d.dismiss());
     await page.getByRole("button", { name: "Marcar perdida" }).click();
+    const aviso = page.getByRole("alertdialog", { name: "¿Marcar como perdida?" });
+    await expect(aviso).toContainText(q.cliente.nombre);
+    await aviso.getByRole("button", { name: "No, dejarla así" }).click();
+    await expect(aviso).toHaveCount(0);
     await expect(main.getByText("Borrador", { exact: true })).toBeVisible();
     expect((await getQuote(request, q.id)).status).toBe("borrador");
 
-    page.once("dialog", (d) => {
-      expect(d.message()).toContain("perdida");
-      void d.accept();
-    });
-    await page.getByRole("button", { name: "Marcar perdida" }).click();
+    // Escape también cancela y devuelve el foco al botón que abrió el aviso.
+    const abrir = page.getByRole("button", { name: "Marcar perdida" });
+    await abrir.click();
+    await expect(aviso).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(aviso).toHaveCount(0);
+    await expect(abrir).toBeFocused();
+    expect((await getQuote(request, q.id)).status).toBe("borrador");
+
+    await abrir.click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Sí, marcar perdida" }).click();
     await expect(main.getByText("Perdida", { exact: true })).toBeVisible();
     await expect(page.getByText("Esta cotización no siguió adelante.")).toBeVisible();
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Marcar perdida" })).toHaveCount(0);
     expect((await getQuote(request, q.id)).status).toBe("perdida");
+  });
+
+  test("si la API rechaza el cambio de estado muestra su mensaje", async ({ page, request, allowConsole }) => {
+    allowConsole.push(/status of 429/);
+    const q = await createQuote(request);
+    await page.route(`**/api/quotes/${q.id}`, (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({
+            status: 429,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "Demasiadas solicitudes. Espera un momento." }),
+          })
+        : route.continue()
+    );
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.getByRole("button", { name: "Marcar perdida" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Sí, marcar perdida" }).click();
+    await expect(page.getByText("No se pudo guardar el cambio")).toBeVisible();
+    await expect(page.getByText("Demasiadas solicitudes. Espera un momento.")).toBeVisible();
+    expect((await getQuote(request, q.id)).status).toBe("borrador");
   });
 
   test("la cotización pagada no ofrece enviar ni cobrar", async ({ page }) => {
@@ -147,7 +176,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await page.goto(`/cotizacion/${borrador.id}`);
     await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     await page.getByRole("button", { name: "Copiar link de pago" }).click();
-    await expect(page.getByText("Link copiado ✓")).toBeVisible();
+    await expect(page.getByText("Link de pago copiado")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:${PORT}/pagar/${borrador.id}`);
   });
 

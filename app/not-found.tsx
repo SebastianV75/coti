@@ -14,7 +14,7 @@ export default function NotFound() {
             <EmptyMedia variant="icon">
               <SearchXIcon />
             </EmptyMedia>
-            <EmptyTitle>No encontramos esta página</EmptyTitle>
+            <EmptyTitle as="h1">No encontramos esta página</EmptyTitle>
             <EmptyDescription>
               Puede que la cotización se haya borrado o que el enlace esté incompleto. Revisa el
               enlace o vuelve a tus cotizaciones.
