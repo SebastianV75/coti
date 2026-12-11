@@ -1,0 +1,191 @@
+import { z } from "zod";
+import { AppError } from "./errors";
+import type { QuoteStatus } from "./types";
+
+/* ---------- Identificadores ---------- */
+
+/** UUID o ids sembrados ("seed-1"): solo letras, números, guion y guion bajo. Sin "/", "." ni espacios. */
+export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
+export const idSchema = z
+  .string({ required_error: "Falta el identificador.", invalid_type_error: "Identificador inválido." })
+  .regex(ID_PATTERN, "Identificador inválido.");
+
+/** Valida el id de una ruta o lanza AppError 400. */
+export function parseId(raw: unknown): string {
+  const r = idSchema.safeParse(raw);
+  if (!r.success) throw new AppError("Identificador de cotización inválido.", 400);
+  return r.data;
+}
+
+/* ---------- Estados ---------- */
+
+export const STATUSES = ["borrador", "enviada", "aceptada", "anticipo_pagado", "perdida"] as const;
+
+export const statusSchema = z.enum(STATUSES, {
+  errorMap: () => ({
+    message: `Estado no permitido. Usa uno de: ${STATUSES.join(", ")}.`,
+  }),
+});
+
+export const patchBodySchema = z.object(
+  { status: statusSchema },
+  { required_error: "Falta el estado.", invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo status." }
+);
+
+/**
+ * Transiciones permitidas. Mismo estado = idempotente (se permite).
+ * anticipo_pagado es final. Una perdida se puede reabrir como borrador o enviada.
+ * El pago se permite desde cualquier estado abierto porque el link de pago se puede compartir antes.
+ */
+export const TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
+  borrador: ["enviada", "aceptada", "anticipo_pagado", "perdida"],
+  enviada: ["aceptada", "anticipo_pagado", "perdida"],
+  aceptada: ["anticipo_pagado", "perdida"],
+  anticipo_pagado: [],
+  perdida: ["borrador", "enviada"],
+};
+
+export function canTransition(from: QuoteStatus, to: QuoteStatus): boolean {
+  return from === to || TRANSITIONS[from]?.includes(to) === true;
+}
+
+/* ---------- Límites de archivos ---------- */
+
+export const MAX_PHOTOS = 6;
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
+export const MAX_NOTE_CHARS = 2000;
+/** Tope del cuerpo completo del POST (fotos + audio + campos). */
+export const MAX_BODY_BYTES = 60 * 1024 * 1024;
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+const AUDIO_TYPES = [
+  "audio/webm",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/m4a",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/wave",
+  "audio/aac",
+  "video/webm", // algunos navegadores etiquetan así una grabación de solo audio
+  "video/mp4",
+] as const;
+
+const EXT_TO_MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  webm: "audio/webm",
+  ogg: "audio/ogg",
+  oga: "audio/ogg",
+  opus: "audio/ogg",
+  m4a: "audio/mp4",
+  mp4: "audio/mp4",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  aac: "audio/aac",
+};
+
+/** Tipo MIME sin parámetros ("audio/webm;codecs=opus" → "audio/webm"); si viene vacío se deduce de la extensión. */
+export function normalizeMime(file: { type: string; name?: string }): string {
+  const declared = (file.type || "").split(";")[0].trim().toLowerCase();
+  if (declared && declared !== "application/octet-stream") return declared;
+  const ext = (file.name || "").split(".").pop()?.toLowerCase() ?? "";
+  return EXT_TO_MIME[ext] ?? declared;
+}
+
+const mb = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
+
+/** Los issues con `params.status` permiten distinguir 413 (demasiado grande) de 400. */
+const TOO_BIG = { status: 413 };
+
+const photoSchema = z.instanceof(File).superRefine((f, ctx) => {
+  const mime = normalizeMime(f);
+  if (!(IMAGE_TYPES as readonly string[]).includes(mime)) {
+    ctx.addIssue({
+      code: "custom",
+      message: `La foto "${f.name || "sin nombre"}" no es válida. Usa JPG, PNG, WebP o GIF.`,
+    });
+  } else if (f.size > MAX_PHOTO_BYTES) {
+    ctx.addIssue({
+      code: "custom",
+      params: TOO_BIG,
+      message: `La foto "${f.name || "sin nombre"}" pesa más de ${mb(MAX_PHOTO_BYTES)}. Reduce su tamaño e inténtalo otra vez.`,
+    });
+  }
+});
+
+const audioSchema = z.instanceof(File).superRefine((f, ctx) => {
+  const mime = normalizeMime(f);
+  if (!(AUDIO_TYPES as readonly string[]).includes(mime)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "La nota de voz no tiene un formato de audio válido (webm, ogg, mp4, m4a, mp3 o wav).",
+    });
+  } else if (f.size > MAX_AUDIO_BYTES) {
+    ctx.addIssue({
+      code: "custom",
+      params: TOO_BIG,
+      message: `La nota de voz pesa más de ${mb(MAX_AUDIO_BYTES)}. Graba una más corta.`,
+    });
+  }
+});
+
+export const quoteFormSchema = z.object({
+  note: z.string().max(MAX_NOTE_CHARS, `La nota escrita no puede pasar de ${MAX_NOTE_CHARS} caracteres.`),
+  photos: z.array(photoSchema).max(MAX_PHOTOS, `Máximo ${MAX_PHOTOS} fotos por cotización.`),
+  audio: audioSchema.optional(),
+});
+
+export type QuoteFormData = z.infer<typeof quoteFormSchema>;
+
+/**
+ * Valida el formData del POST /api/quotes. Lanza AppError 400 (datos inválidos)
+ * o 413 (archivo demasiado grande) con un mensaje claro en español.
+ */
+export function parseQuoteForm(form: FormData): QuoteFormData {
+  const rawNote = form.get("note");
+  const rawAudio = form.get("audio");
+  const photos = form.getAll("photos");
+
+  if (rawNote !== null && typeof rawNote !== "string") {
+    throw new AppError("La nota escrita debe ser texto.", 400);
+  }
+  if (photos.some((p) => !(p instanceof File))) {
+    throw new AppError("Las fotos deben enviarse como archivos.", 400);
+  }
+  if (rawAudio !== null && !(rawAudio instanceof File)) {
+    throw new AppError("La nota de voz debe enviarse como archivo.", 400);
+  }
+
+  const result = quoteFormSchema.safeParse({
+    note: (rawNote ?? "").trim(),
+    // Un input de archivo vacío manda un File de 0 bytes: se ignora.
+    photos: (photos as File[]).filter((f) => f.size > 0),
+    audio: rawAudio instanceof File && rawAudio.size > 0 ? rawAudio : undefined,
+  });
+
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const tooBig = (issue as { params?: { status?: number } }).params?.status === 413;
+    throw new AppError(issue.message, tooBig ? 413 : 400);
+  }
+
+  const { note, photos: ok, audio } = result.data;
+  if (ok.length === 0 && !audio && !note) {
+    throw new AppError("Manda al menos una foto, una nota de voz o una nota escrita.", 400);
+  }
+  return result.data;
+}
+
+/** Mensaje en español para un ZodError cualquiera (por si se usa fuera del formulario). */
+export function firstIssue(err: z.ZodError): string {
+  return err.issues[0]?.message ?? "Datos inválidos.";
+}

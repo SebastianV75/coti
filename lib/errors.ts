@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server";
+
+/**
+ * Error con código HTTP y mensaje seguro para mostrar al usuario.
+ * Todo lo que no sea un AppError se trata como falla interna y no se filtra.
+ */
+export class AppError extends Error {
+  readonly status: number;
+  constructor(message: string, status = 500) {
+    super(message);
+    this.name = "AppError";
+    this.status = status;
+  }
+}
+
+/** Falla de la IA o de un servicio externo (502 si respondió mal, 504 si tardó demasiado). */
+export class AiError extends AppError {
+  /** true si repetir la llamada una vez tiene sentido (saturación, 5xx, red). */
+  readonly retryable: boolean;
+  constructor(message: string, status: 502 | 504 = 502, retryable = false) {
+    super(message, status);
+    this.name = "AiError";
+    this.retryable = retryable;
+  }
+}
+
+export const INTERNAL_MESSAGE = "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento.";
+
+/** Respuesta de error uniforme: `{ error: string }`. */
+export function errorResponse(message: string, status: number, headers?: Record<string, string>) {
+  return NextResponse.json({ error: message }, { status, headers });
+}
+
+/** Convierte cualquier excepción en una respuesta segura (sin stack ni rutas internas). */
+export function toErrorResponse(err: unknown, context = "api") {
+  if (err instanceof AppError) return errorResponse(err.message, err.status);
+  console.error(`[coti] error en ${context}:`, err);
+  return errorResponse(INTERNAL_MESSAGE, 500);
+}
