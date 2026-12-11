@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Whisper (onnxruntime + sharp) son binarios nativos: se cargan desde node_modules en el servidor
+  // y nunca entran al bundle de las rutas ni al del navegador.
+  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "onnxruntime-web", "sharp"],
+  poweredByHeader: false,
   experimental: {
     serverActions: { bodySizeLimit: "25mb" },
   },

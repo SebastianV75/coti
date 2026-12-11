@@ -1,10 +1,24 @@
-import { promises as fs } from "fs";
+import { randomBytes } from "crypto";
+import { promises as fs, type BigIntStats } from "fs";
+import type { FileHandle } from "fs/promises";
 import path from "path";
 import type { Quote } from "./types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_FILE = path.join(DATA_DIR, "quotes.json");
+/** Carpeta de datos: COTI_DATA_DIR si existe; si no, `data/` en el cwd. Se lee en cada llamada para poder cambiarla en pruebas. */
+export function dataDir(): string {
+  const custom = process.env.COTI_DATA_DIR?.trim();
+  return custom ? path.resolve(custom) : path.join(process.cwd(), "data");
+}
 
+export function dbFile(): string {
+  return path.join(dataDir(), "quotes.json");
+}
+
+/**
+ * Cola en proceso: toda operación (lectura o escritura) se serializa, así
+ * dos peticiones simultáneas nunca se pisan el read-modify-write. Si una
+ * operación falla, la cola sigue funcionando para la siguiente.
+ */
 let queue: Promise<unknown> = Promise.resolve();
 
 function chain<T>(fn: () => Promise<T>): Promise<T> {
@@ -127,42 +141,129 @@ function seed(): Quote[] {
   ];
 }
 
-async function readAll(): Promise<Quote[]> {
+function isQuoteLike(q: unknown): q is Quote {
+  if (!q || typeof q !== "object") return false;
+  const r = q as Record<string, unknown>;
+  return typeof r.id === "string" && typeof r.folio === "string" && typeof r.createdAt === "string";
+}
+
+/** Guarda el archivo dañado junto al original para no perder nada y deja pasar a la app. */
+async function quarantine(file: string): Promise<void> {
+  const dest = file.replace(/\.json$/, "") + `.corrupt-${Date.now()}.json`;
   try {
-    const raw = await fs.readFile(DB_FILE, "utf8");
-    const parsed = JSON.parse(raw) as Quote[];
-    if (!Array.isArray(parsed)) throw new Error("bad db");
-    return parsed;
+    await fs.rename(file, dest);
+    console.error(`[coti] quotes.json dañado; copia guardada en ${dest}. Se recrea con los datos de ejemplo.`);
   } catch {
-    const initial = seed();
-    await writeAll(initial);
-    return initial;
+    /* si ni eso se puede, writeAll lo sobrescribe igual */
   }
 }
 
+/**
+ * Copia en memoria de la base. Se reutiliza mientras el archivo no cambie
+ * (mismo inodo, tamaño y mtime en nanosegundos), así leer el tablero no vuelve
+ * a leer ni a parsear cientos de cotizaciones en cada petición. Si otro proceso
+ * edita el archivo, la huella cambia y se vuelve a leer.
+ *
+ * El arreglo y los objetos de la copia son compartidos: quien escribe debe
+ * hacer `[...await readAll()]` y reemplazar objetos, nunca mutarlos.
+ */
+type Snapshot = { file: string; stamp: string; quotes: Quote[] };
+let snapshot: Snapshot | null = null;
+const sortedMemo = new WeakMap<Quote[], Quote[]>();
+
+const stampOf = (st: BigIntStats) => `${st.ino}:${st.size}:${st.mtimeNs}`;
+
+async function statStamp(file: string): Promise<string | null> {
+  try {
+    return stampOf(await fs.stat(file, { bigint: true }));
+  } catch {
+    return null;
+  }
+}
+
+/** Lee la base. Nunca lanza por archivo ausente, vacío o corrupto: lo recrea con los datos de ejemplo. */
+async function readAll(): Promise<Quote[]> {
+  const file = dbFile();
+  const stamp = await statStamp(file);
+  if (stamp && snapshot && snapshot.file === file && snapshot.stamp === stamp) return snapshot.quotes;
+
+  let raw: string | null = null;
+  try {
+    raw = await fs.readFile(file, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
+
+  if (raw !== null && raw.trim() !== "") {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const quotes = parsed.filter(isQuoteLike);
+        // La huella es la de antes de leer: si el archivo cambió mientras tanto, la próxima lectura lo detecta.
+        snapshot = stamp ? { file, stamp, quotes } : null;
+        return quotes;
+      }
+      throw new Error("la base no es una lista");
+    } catch {
+      await quarantine(file);
+    }
+  }
+
+  const initial = seed();
+  await writeAll(initial);
+  return initial;
+}
+
+/** Escritura atómica: archivo temporal único + fsync + rename. Un corte a medias nunca deja un JSON truncado. */
 async function writeAll(quotes: Quote[]): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const tmp = DB_FILE + ".tmp";
-  await fs.writeFile(tmp, JSON.stringify(quotes, null, 2), "utf8");
-  await fs.rename(tmp, DB_FILE);
+  const file = dbFile();
+  await fs.mkdir(dataDir(), { recursive: true });
+  const tmp = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  let handle: FileHandle | undefined;
+  try {
+    handle = await fs.open(tmp, "w");
+    await handle.writeFile(JSON.stringify(quotes, null, 2), "utf8");
+    await handle.sync();
+    await handle.close();
+    handle = undefined;
+    await fs.rename(tmp, file);
+    const stamp = await statStamp(file);
+    snapshot = stamp ? { file, stamp, quotes } : null;
+  } catch (err) {
+    snapshot = null;
+    await handle?.close().catch(() => undefined);
+    await fs.rm(tmp, { force: true }).catch(() => undefined);
+    throw err;
+  }
 }
 
 export async function listQuotes(): Promise<Quote[]> {
-  const all = await readAll();
-  return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const all = await chain(readAll);
+  let sorted = sortedMemo.get(all);
+  if (!sorted) {
+    sorted = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    sortedMemo.set(all, sorted);
+  }
+  return [...sorted];
 }
 
 export async function getQuote(id: string): Promise<Quote | undefined> {
-  const all = await readAll();
+  const all = await chain(readAll);
   return all.find((q) => q.id === id);
 }
 
+/**
+ * Inserta la cotización. El folio se reasigna dentro del lock si ya existe,
+ * para que dos cotizaciones simultáneas nunca compartan folio.
+ */
 export async function insertQuote(quote: Quote): Promise<Quote> {
   return chain(async () => {
-    const all = await readAll();
-    all.push(quote);
+    const all = [...(await readAll())];
+    const toSave =
+      all.some((q) => q.folio === quote.folio) ? { ...quote, folio: nextFolio(all) } : quote;
+    all.push(toSave);
     await writeAll(all);
-    return quote;
+    return toSave;
   });
 }
 
@@ -171,12 +272,39 @@ export async function updateQuote(
   patch: Partial<Quote>
 ): Promise<Quote | undefined> {
   return chain(async () => {
-    const all = await readAll();
+    const all = [...(await readAll())];
     const i = all.findIndex((q) => q.id === id);
     if (i < 0) return undefined;
-    all[i] = { ...all[i], ...patch };
+    all[i] = { ...all[i], ...patch, id: all[i].id };
     await writeAll(all);
     return all[i];
+  });
+}
+
+/**
+ * Cambia el estado dentro del lock: la validación de la transición y la
+ * escritura son una sola operación (sin carrera entre leer y escribir).
+ * `allow` decide si el cambio es válido; si no, devuelve `{ ok: false }`.
+ */
+export async function transitionQuote(
+  id: string,
+  next: Quote["status"],
+  allow: (from: Quote["status"], to: Quote["status"]) => boolean
+): Promise<{ ok: true; quote: Quote } | { ok: false; reason: "not_found" | "invalid"; from?: Quote["status"] }> {
+  return chain(async () => {
+    const all = [...(await readAll())];
+    const i = all.findIndex((q) => q.id === id);
+    if (i < 0) return { ok: false as const, reason: "not_found" as const };
+    const from = all[i].status;
+    if (!allow(from, next)) return { ok: false as const, reason: "invalid" as const, from };
+    if (from === next) return { ok: true as const, quote: all[i] };
+    all[i] = {
+      ...all[i],
+      status: next,
+      ...(next === "anticipo_pagado" ? { pagadoAt: new Date().toISOString() } : {}),
+    };
+    await writeAll(all);
+    return { ok: true as const, quote: all[i] };
   });
 }
 
@@ -193,7 +321,7 @@ export async function deleteQuote(id: string): Promise<boolean> {
 export function nextFolio(existing: Quote[]): string {
   const year = new Date().getFullYear();
   const nums = existing
-    .map((q) => Number(q.folio.split("-").pop()))
+    .map((q) => Number(String(q.folio).split("-").pop()))
     .filter((n) => Number.isFinite(n));
   const next = (nums.length ? Math.max(...nums) : 0) + 1;
   return `COT-${year}-${String(next).padStart(4, "0")}`;

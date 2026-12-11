@@ -6,6 +6,8 @@ import { promisify } from "util";
 
 const run = promisify(execFile);
 
+export const HEX_TIMEOUT_MS = 60_000;
+
 /**
  * Hex es el dictado local de la máquina (Parakeet v3, multilingüe).
  * Acepta webm/opus directo, así que no hay que convertir nada.
@@ -19,7 +21,7 @@ export async function transcribeWithHex(buffer: Buffer, mimeType: string): Promi
       ? "ogg"
       : mimeType.includes("mp4") || mimeType.includes("m4a")
         ? "m4a"
-        : mimeType.includes("mp3")
+        : mimeType.includes("mp3") || mimeType.includes("mpeg")
           ? "mp3"
           : mimeType.includes("wav")
             ? "wav"
@@ -28,7 +30,8 @@ export async function transcribeWithHex(buffer: Buffer, mimeType: string): Promi
   try {
     await fs.writeFile(file, buffer);
     const { stdout } = await run("hex", ["transcribe", file, "--language", "es", "--json"], {
-      timeout: 120000,
+      timeout: HEX_TIMEOUT_MS,
+      killSignal: "SIGKILL",
       maxBuffer: 8 * 1024 * 1024,
     });
     const data = JSON.parse(stdout) as {
@@ -44,9 +47,20 @@ export async function transcribeWithHex(buffer: Buffer, mimeType: string): Promi
     }
     return (data.text || data.transcript || data.result?.text || data.result?.transcript || "").trim();
   } catch (err) {
-    if (err instanceof Error && /ENOENT/.test(err.message)) return null;
+    // Hex no está instalado: el llamador cae a Whisper.
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return null;
     throw err;
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** ¿Está instalado el comando `hex`? Solo distingue "no existe" de "existe". */
+export async function hexInstalled(): Promise<boolean> {
+  try {
+    await run("hex", ["--help"], { timeout: 10_000, killSignal: "SIGKILL" });
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException)?.code !== "ENOENT";
   }
 }
