@@ -14,6 +14,8 @@ import {
 import Logo from "@/components/Logo";
 import StatusBadge from "@/components/StatusBadge";
 import PageHeader from "@/components/PageHeader";
+import Folio from "@/components/Folio";
+import Ruler from "@/components/Ruler";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -63,6 +65,7 @@ const SECTIONS = [
   ["color", "Color"],
   ["tipografia", "Tipografía"],
   ["forma", "Forma y elevación"],
+  ["motivos", "Motivos"],
   ["botones", "Botones"],
   ["estados", "Estados"],
   ["campos", "Campos"],
@@ -84,6 +87,7 @@ const PAIRS: [string, string, string][] = [
   ["Secundario", "secondary", "secondary-foreground"],
   ["Lavado", "muted", "muted-foreground"],
   ["Inverso", "inverse", "inverse-foreground"],
+  ["Marcatextos", "highlight", "highlight-foreground"],
   ["Destructivo", "destructive", "destructive-foreground"],
   ["Error suave", "destructive-soft", "destructive"],
   ["Éxito", "success-soft", "success"],
@@ -104,7 +108,7 @@ const BORDERS: [string, string, string][] = [
 
 const PALETTE: { group: string; items: [string, string][] }[] = [
   {
-    group: "Papel y tinta",
+    group: "Cal y asfalto",
     items: [
       ["paper-50", "Tarjeta"],
       ["paper-100", "Página"],
@@ -114,8 +118,9 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
       ["paper-400", "Línea"],
       ["stone-500", "Borde de campo"],
       ["stone-600", "Texto secundario"],
-      ["ink-900", "Tinta"],
+      ["ink-900", "Asfalto"],
       ["ink-950", "Consola"],
+      ["obra-300", "Amarillo de obra"],
     ],
   },
   {
@@ -145,29 +150,30 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
 ];
 
 const TYPE: [string, string, string, string][] = [
-  ["type-display", "30–44 / 1.08 / 500 · Fraunces", "Saludo del tablero", "Buenas tardes, Sebastián."],
-  ["type-title-lg", "26–34 / 1.15 / 500 · Fraunces", "Título de pantalla", "Cuéntale el trabajo a Coti."],
-  ["type-title", "20 / 1.3 / 600", "Título de diálogo", "¿Marcar como perdida?"],
-  ["type-heading", "17 / 1.35 / 600", "Título de tarjeta", "Fotos del trabajo"],
+  ["type-display", "34–52 / 0.98 / 800 · ancho 72%", "Saludo del tablero", "Buenas tardes, Sebastián."],
+  ["type-title-lg", "28–38 / 1.02 / 800 · ancho 75%", "Título de pantalla", "Cuéntale el trabajo a Coti."],
+  ["type-title", "20 / 1.25 / 700 · ancho 90%", "Título de diálogo", "¿Marcar como perdida?"],
+  ["type-heading", "17 / 1.35 / 650", "Título de tarjeta", "Fotos del trabajo"],
   ["type-body-lg", "17 / 1.55 / 400", "Introducción", "Coti toma estos números y no inventa otros."],
   ["type-body", "16 / 1.55 / 400", "Texto corrido", "Espera la respuesta del cliente."],
   ["type-body-sm", "15 / 1.5 / 400", "Texto de apoyo", "La azotea, el muro, la fuga."],
   ["type-caption", "14 / 1.45 / 400", "Notas y ayudas", "Tarda unos segundos."],
   ["type-micro", "13 / 1.4 / 400", "Lo más chico permitido", "Pago de prueba · no se cobra dinero real"],
   ["type-label", "14 / 1.4 / 600", "Etiqueta de campo", "Número de tarjeta"],
-  ["type-eyebrow", "13 / 1.3 / 600 · 0.1em", "Sección", "Tu negocio, en orden"],
-  ["type-amount-xl", "32–40 / 1.1 / 600 · tabular", "Total de la cotización", "$1,234,567.89"],
-  ["type-amount", "24 / 1.2 / 600 · tabular", "Cifras del tablero", "$48,720"],
+  ["type-eyebrow", "13 / 1.3 / 500 · Plex Mono", "Sección", "Tu negocio, en orden"],
+  ["type-code", "13 / 1.4 / 500 · Plex Mono", "Folios, medidas, herramientas", "COT-2026-0118 · 80 m² · leer_fotos 1.2s"],
+  ["type-amount-xl", "36–48 / 1 / 800 · ancho 78% · tabular", "Total de la cotización", "$1,234,567.89"],
+  ["type-amount", "28 / 1.05 / 750 · ancho 80% · tabular", "Cifras del tablero", "$48,720"],
 ];
 
 const RADII: [string, string, string][] = [
-  ["rounded-sm", "6 px", "Miniaturas"],
-  ["rounded-md", "8 px", "Celdas, filas"],
+  ["rounded-sm", "6 px", "Folio, miniaturas"],
+  ["rounded-md", "8 px", "Badges de estado, filas"],
   ["rounded-lg", "10 px", "Botones chicos"],
   ["rounded-xl", "12 px", "Botones, campos, avisos"],
   ["rounded-2xl", "16 px", "Tarjetas, diálogos"],
   ["rounded-3xl", "20 px", "Consola"],
-  ["rounded-4xl", "Píldora", "Badges de estado"],
+  ["rounded-4xl", "Círculo", "Botón de grabar"],
 ];
 
 const SHADOWS: [string, string][] = [
@@ -205,7 +211,7 @@ export default function SistemaPage() {
           <Logo />
           <PageHeader
             eyebrow="Sistema de diseño · v1"
-            title="Papel, tinta y terracota."
+            title="Cal, asfalto y terracota."
             size="lg"
             description="Cómo se ve y cómo habla Coti. Cada pantalla se arma con estos tokens y componentes, hechos sobre shadcn/ui."
           />
@@ -225,7 +231,7 @@ export default function SistemaPage() {
             {[
               ["Se lee en segundos", "Qué cotización es, cuánto es el total, cuánto es el anticipo y qué sigue. Todo eso arriba, grande y con números tabulares."],
               ["Un paso claro por pantalla", "Un solo botón terracota por vista: el siguiente paso. Lo demás es secundario y no compite."],
-              ["Serio como un papel firmado", "Papel cálido, tinta oscura y una serif para títulos. Nada de brillos ni degradados: se ve como un documento en el que se puede confiar."],
+              ["Del oficio, no de una app", "Títulos condensados como rótulo de ferretería, folios como sello de talonario, la cinta métrica y el terracota del impermeabilizante. Nada de brillos ni degradados."],
             ].map(([t, d]) => (
               <Card key={t} size="sm">
                 <CardHeader>
@@ -238,7 +244,7 @@ export default function SistemaPage() {
           <div className="grid gap-4 md:grid-cols-3">
             {[
               ["Táctil primero", "Botones y campos de 48 px. Las acciones van a todo lo ancho en celular."],
-              ["Contraste AA siempre", "Texto a 4.5:1 o más, bordes de campo y foco a 3:1 o más."],
+              ["Contraste AA siempre", "Texto a 4.5:1 o más, bordes de campo y foco a 3:1 o más. Se lee a pleno sol."],
               ["Español llano", "Habla como el maestro de obra: “Mándasela por WhatsApp”, no “Compartir recurso”."],
             ].map(([t, d]) => (
               <div key={t} className="flex flex-col gap-1 rounded-2xl bg-muted p-5">
@@ -282,7 +288,7 @@ export default function SistemaPage() {
           </div>
         </Section>
 
-        <Section id="tipografia" title="Tipografía" lead="Fraunces para los títulos, Instrument Sans para todo lo demás. Nada por debajo de 13 px.">
+        <Section id="tipografia" title="Tipografía" lead="Archivo, de Omnibus-Type, en dos anchos: condensada y gruesa para títulos y montos, normal para leer. IBM Plex Mono para folios, medidas y etiquetas. Nada por debajo de 13 px.">
           <Card className="py-0">
             <div className="flex flex-col divide-y">
               {TYPE.map(([token, spec, use, sample]) => (
@@ -346,6 +352,33 @@ export default function SistemaPage() {
           </div>
         </Section>
 
+        <Section id="motivos" title="Motivos del oficio" lead="Tres detalles que hacen que Coti se vea de la obra y no de una app genérica. Se usan poco y siempre en el mismo lugar.">
+          <div className="grid gap-4 md:grid-cols-3">
+            <Demo title="Cinta métrica" note="Arriba del documento y de la consola. Coti mide antes de cotizar.">
+              <Ruler />
+              <Ruler className="text-foreground" />
+            </Demo>
+            <Demo title="Folio como sello" note="El folio siempre en Plex Mono, enmarcado como sello de talonario.">
+              <Folio>COT-2026-0118</Folio>
+              <Folio>COT-2026-0004</Folio>
+            </Demo>
+            <Demo title="Marcatextos de obra" note="Solo para lo que sigue. Nunca en botones ni en más de una frase por pantalla.">
+              <p className="type-body-lg">
+                <span className="mark-highlight font-semibold">Cobra el anticipo</span> para apartar la fecha.
+              </p>
+            </Demo>
+          </div>
+          <Card className="edge-perforated pt-8">
+            <CardContent className="flex flex-col gap-2">
+              <p className="type-eyebrow text-muted-foreground">Talonario</p>
+              <p className="type-body-sm text-muted-foreground">
+                El documento de la cotización y el recibo de pago llevan el borde perforado de una hoja
+                arrancada de la libreta de notas.
+              </p>
+            </CardContent>
+          </Card>
+        </Section>
+
         <Section id="botones" title="Botones" lead="Un solo botón terracota por vista: el siguiente paso. Todos miden 48 px o más.">
           <Card>
             <CardContent className="flex flex-col gap-3">
@@ -394,7 +427,7 @@ export default function SistemaPage() {
           </div>
         </Section>
 
-        <Section id="estados" title="Estados de cotización" lead="Cada estado tiene un tono fijo y siempre va con su nombre: el color refuerza, no reemplaza.">
+        <Section id="estados" title="Estados de cotización" lead="Cada estado es una muestra de color, como en un muestrario de pintura, y siempre va con su nombre: el color refuerza, no reemplaza.">
           <Card className="py-0">
             <div className="flex flex-col divide-y">
               {STATUSES.map(([status, meaning]) => (
@@ -409,7 +442,7 @@ export default function SistemaPage() {
           </Card>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">Nuevo</Badge>
-            <Badge variant="secondary">COT-2026-0118</Badge>
+            <Folio>COT-2026-0118</Folio>
             <Badge variant="outline">Electricidad</Badge>
             <Badge>Recomendado</Badge>
             <span className="rounded-xl bg-console p-2">
@@ -702,7 +735,7 @@ function DoDont({
       <CardContent className="flex min-h-28 items-center justify-center rounded-xl">{children}</CardContent>
       <CardFooter className="flex-col items-start gap-0.5 border-t">
         <span className={kind === "do" ? "type-label text-success" : "type-label text-destructive"}>
-          {kind === "do" ? "Sí" : "No"}
+          {kind === "do" ? "Así sí" : "Así no"}
         </span>
         <span className="type-caption text-muted-foreground">{rule}</span>
       </CardFooter>

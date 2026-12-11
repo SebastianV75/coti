@@ -1,19 +1,25 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Instrument_Sans } from "next/font/google";
+import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
-const body = Instrument_Sans({
+/*
+ * Archivo (Omnibus-Type) con eje de ancho: normal para leer, condensada para
+ * títulos y montos, como los rótulos de ferretería. Plex Mono para folios,
+ * medidas y etiquetas, como una nota de remisión.
+ */
+const sans = Archivo({
   subsets: ["latin"],
   variable: "--font-body",
+  axes: ["wdth"],
   display: "swap",
 });
 
-const serif = Fraunces({
+const mono = IBM_Plex_Mono({
   subsets: ["latin"],
-  variable: "--font-serif",
-  axes: ["opsz"],
+  variable: "--font-plex-mono",
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
@@ -29,7 +35,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={cn(body.variable, serif.variable)}>
+    <html lang="es" className={cn(sans.variable, mono.variable)}>
       <body>
         {children}
         <Toaster />

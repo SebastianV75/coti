@@ -19,7 +19,8 @@
 @custom-variant active (&:active, &[data-preview~="active"]);
 
 /*
- * Coti · papel, tinta y terracota.
+ * Coti · cal, asfalto y terracota de impermeabilizante.
+ * Rótulo de ferretería para títulos, nota de remisión para folios y medidas.
  * Primitivos por tono; los componentes solo usan los tokens de rol de abajo.
  * Contraste medido (WCAG 2.x) en /sistema. Texto >= 4.5:1, bordes de control >= 3:1.
  */
@@ -36,8 +37,9 @@
   --stone-500: #8f826b;
   --stone-600: #6a6153;
   --stone-700: #5f5648;
-  --ink-900: #1c1914;
-  --ink-950: #17140f;
+  --ink-900: #1b1b1a;
+  --ink-950: #161513;
+  --obra-300: #f3cf4a;
   --clay-50: #fffaf5;
   --clay-100: #f8e6dc;
   --clay-500: #bc4a1f;
@@ -82,7 +84,9 @@
   --primary-soft: var(--clay-100);
   --primary-soft-foreground: var(--clay-800);
   --inverse: var(--ink-900);
-  --inverse-hover: #322c24;
+  --inverse-hover: #33312d;
+  --highlight: var(--obra-300);
+  --highlight-foreground: var(--ink-900);
   --inverse-foreground: var(--paper-100);
   --success: var(--leaf-700);
   --success-soft: var(--leaf-100);
@@ -120,9 +124,9 @@
 
 @theme inline {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-serif), ui-serif, Georgia, serif;
+  --font-display: var(--font-body), "Arial Narrow", ui-sans-serif, sans-serif;
   --font-heading: var(--font-sans);
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -152,6 +156,8 @@
   --color-inverse: var(--inverse);
   --color-inverse-hover: var(--inverse-hover);
   --color-inverse-foreground: var(--inverse-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -188,7 +194,7 @@
   --radius-xl: 12px; /* botones, campos, avisos */
   --radius-2xl: 16px; /* tarjetas, diálogos */
   --radius-3xl: 20px; /* consola, contenedores grandes */
-  --radius-4xl: 9999px; /* badges de estado */
+  --radius-4xl: 9999px; /* botón de grabar */
 }
 
 /* Elevación: papel sobre papel. Sombras cálidas, nunca grises puros. */
@@ -202,33 +208,37 @@
 
 /*
  * Escala tipográfica. Nada por debajo de 13 px: lo leen a pleno sol.
- * Display en serif (Fraunces); todo lo demás en sans (Instrument Sans).
+ * Una sola familia (Archivo) en dos anchos: condensada y gruesa para títulos
+ * y montos, normal para leer. Plex Mono para folios, medidas y etiquetas.
  */
 @utility type-display {
   font-family: var(--font-display);
-  font-size: clamp(1.875rem, 1.2rem + 2.2vw, 2.75rem);
-  font-weight: 500;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
+  font-size: clamp(2.125rem, 1.4rem + 2.6vw, 3.25rem);
+  font-weight: 800;
+  font-stretch: 72%;
+  line-height: 0.98;
+  letter-spacing: -0.012em;
   text-wrap: balance;
 }
 @utility type-title-lg {
   font-family: var(--font-display);
-  font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.125rem);
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
+  font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.375rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.02;
+  letter-spacing: -0.008em;
   text-wrap: balance;
 }
 @utility type-title {
   font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  font-stretch: 90%;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
 }
 @utility type-heading {
   font-size: 1.0625rem;
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.35;
 }
 @utility type-body-lg {
@@ -260,24 +270,35 @@
   line-height: 1.4;
 }
 @utility type-eyebrow {
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+@utility type-code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
 @utility type-amount-xl {
-  font-size: clamp(2rem, 1.6rem + 1.4vw, 2.5rem);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 1.8rem + 1.6vw, 3rem);
+  font-weight: 800;
+  font-stretch: 78%;
+  line-height: 1;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 @utility type-amount {
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 750;
+  font-stretch: 80%;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 @utility tnum {
@@ -317,6 +338,33 @@
   }
 }
 
+/* ---- Motivos del oficio ---- */
+
+/* Cinta métrica: marcas cada 6 px y una más larga cada 30 px. */
+@utility bg-ruler {
+  background-image:
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 6px);
+  background-size: 100% 100%, 100% 45%;
+  background-repeat: no-repeat;
+  background-position: left top, left top;
+}
+
+/* Talonario: borde superior perforado, como hoja arrancada de una libreta de notas. */
+@utility edge-perforated {
+  -webkit-mask: radial-gradient(circle 6px at 10px 0, transparent 5.5px, #000 6px) top left / 20px 100% repeat-x;
+  mask: radial-gradient(circle 6px at 10px 0, transparent 5.5px, #000 6px) top left / 20px 100% repeat-x;
+}
+
+/* Marcatextos amarillo de obra para lo que sigue. */
+@utility mark-highlight {
+  background: linear-gradient(transparent 12%, var(--highlight) 12%, var(--highlight) 88%, transparent 88%);
+  color: var(--highlight-foreground);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-inline: 0.25em;
+}
+
 /* Movimiento de la consola del agente. */
 @keyframes rise {
   from { opacity: 0; transform: translateY(6px); }
@@ -353,7 +401,7 @@
   --color-amber: var(--warning);
   --color-amber-soft: var(--warning-soft);
 }
-.display { font-family: var(--font-display); letter-spacing: -0.02em; }
+.display { font-family: var(--font-display); font-weight: 800; font-stretch: 75%; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-md); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 12px; font-size: 15px; font-weight: 600; border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }

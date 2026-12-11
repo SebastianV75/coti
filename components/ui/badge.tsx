@@ -5,11 +5,12 @@ import { Slot } from "radix-ui"
 
 /*
  * Badge de Coti. Los estados de cotización usan las variantes de tono
- * (neutral, warning, info, success, destructive) con un punto de color:
- * el texto lleva el significado, el color lo refuerza.
+ * (neutral, warning, info, success, destructive) con una muestra cuadrada,
+ * como las de un muestrario de pintura: el texto lleva el significado,
+ * el color lo refuerza.
  */
 const badgeVariants = cva(
-  "group/badge inline-flex h-7 w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-4xl border border-transparent px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 data-[dot=true]:before:size-1.5 data-[dot=true]:before:shrink-0 data-[dot=true]:before:rounded-full data-[dot=true]:before:bg-current data-[dot=true]:before:content-[''] [&>svg]:pointer-events-none [&>svg]:size-3.5!",
+  "group/badge inline-flex h-7 w-fit shrink-0 items-center justify-center gap-2 overflow-hidden rounded-md border border-transparent px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 data-[dot=true]:pl-1.5 data-[dot=true]:before:size-3.5 data-[dot=true]:before:shrink-0 data-[dot=true]:before:rounded-[3px] data-[dot=true]:before:bg-current data-[dot=true]:before:content-[''] [&>svg]:pointer-events-none [&>svg]:size-3.5!",
   {
     variants: {
       variant: {
