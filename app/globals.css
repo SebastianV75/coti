@@ -298,12 +298,13 @@
     background: var(--primary-soft);
     color: var(--primary-soft-foreground);
   }
-  /* Foco visible y grueso: se ve a pleno sol. Los campos usan su propio anillo. */
-  :is(a[href], button, summary, [role="button"], [role="tab"], [tabindex]):is(:focus-visible, [data-preview~="focus"]) {
-    outline: 3px solid var(--ring);
-    outline-offset: 2px;
-    --tw-ring-shadow: 0 0 #0000;
-  }
+}
+
+/* Foco visible y grueso: se ve a pleno sol. Sin capa para ganarle a outline-none.
+   Los campos usan su propio anillo. */
+:is(a[href], button, summary, label, [role="button"], [role="tab"], [tabindex]):is(:focus-visible, [data-preview~="focus"]) {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -346,10 +347,7 @@
 @theme inline {
   --color-paper: var(--background);
   --color-ink: var(--foreground);
-  --color-muted: var(--muted-foreground);
   --color-line: var(--border);
-  --color-accent: var(--primary);
-  --color-accent-soft: var(--primary-soft);
   --color-green: var(--success);
   --color-green-soft: var(--success-soft);
   --color-amber: var(--warning);
