@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAgent } from "@/lib/agent";
 import { insertQuote, listQuotes } from "@/lib/db";
 import { CATALOG } from "@/lib/catalog";
-import { useTempData } from "./helpers";
+import { setupTempData } from "./helpers";
 
-useTempData();
+setupTempData();
 
 const IMG = { buffer: Buffer.from("fake"), mimeType: "image/jpeg" };
 

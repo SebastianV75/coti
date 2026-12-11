@@ -8,9 +8,9 @@ import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
 import { insertQuote } from "@/lib/db";
 import { MAX_PHOTO_BYTES } from "@/lib/schemas";
-import { file, makeQuote, useTempData } from "./helpers";
+import { file, makeQuote, setupTempData } from "./helpers";
 
-const ctx = useTempData();
+const ctx = setupTempData();
 const BASE = "http://localhost:3000";
 
 const ctxId = (id: string) => ({ params: Promise.resolve({ id }) });

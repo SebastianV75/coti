@@ -4,7 +4,7 @@ import path from "path";
 import { afterEach, beforeEach } from "vitest";
 
 /** Cada prueba usa una carpeta de datos propia (COTI_DATA_DIR) y sin llave de Anthropic (modo demo). */
-export function useTempData() {
+export function setupTempData() {
   const ctx = { dir: "" };
   const prevDir = process.env.COTI_DATA_DIR;
   const prevKey = process.env.ANTHROPIC_API_KEY;

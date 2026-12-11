@@ -12,9 +12,9 @@ import {
   updateQuote,
 } from "@/lib/db";
 import { canTransition } from "@/lib/schemas";
-import { makeQuote, useTempData } from "./helpers";
+import { makeQuote, setupTempData } from "./helpers";
 
-const ctx = useTempData();
+const ctx = setupTempData();
 const dbPath = () => path.join(ctx.dir, "quotes.json");
 
 describe("db", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, OFICIOS, OFICIO_LABEL, priceFor } from "@/lib/catalog";
 import { listQuotes } from "@/lib/db";
-import { useTempData } from "./helpers";
+import { setupTempData } from "./helpers";
 
 describe("catálogo", () => {
   it("cada entrada tiene precio positivo, unidad y oficio conocido", () => {
@@ -32,7 +32,7 @@ describe("catálogo", () => {
 });
 
 describe("cálculo de las cotizaciones de ejemplo (IVA 16 %, anticipo 50 %)", () => {
-  useTempData();
+  setupTempData();
 
   it("subtotal, IVA, total y anticipo son consistentes", async () => {
     const quotes = await listQuotes();

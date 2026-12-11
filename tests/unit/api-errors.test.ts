@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiError } from "@/lib/errors";
-import { useTempData } from "./helpers";
+import { setupTempData } from "./helpers";
 
-useTempData();
+setupTempData();
 
 const runAgent = vi.fn();
 vi.mock("@/lib/agent", () => ({ runAgent: (...a: unknown[]) => runAgent(...a) }));
