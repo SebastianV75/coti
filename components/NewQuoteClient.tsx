@@ -500,7 +500,7 @@ export default function NewQuoteClient() {
                       <p className="type-body font-medium text-console-foreground">{s.label}</p>
                       <p className="type-caption break-words text-console-muted">{s.detail}</p>
                       <p className="type-code mt-0.5 text-console-subtle">
-                        {s.tool} · {s.ms >= 1000 ? `${(s.ms / 1000).toFixed(1)}s` : `${s.ms}ms`}
+                        {s.tool} · {stepTime(s)}
                       </p>
                     </div>
                   </li>
@@ -568,4 +568,12 @@ function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
       {children}
     </h2>
   );
+}
+
+/** Duración medida del paso; si se hizo dentro de otra llamada, lo dice en vez de inventar un tiempo. */
+function stepTime(s: AgentStep): string {
+  if (s.sharedWith) return `incluido en ${s.sharedWith}`;
+  if (s.ms >= 1000) return `${(s.ms / 1000).toFixed(1)} s`;
+  if (s.ms < 1) return "<1 ms";
+  return `${Math.round(s.ms)} ms`;
 }

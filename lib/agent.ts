@@ -4,6 +4,7 @@ import { analyzeJob, demoRead, hasAI, type AgentRead } from "./ai";
 import { transcribeWithHex } from "./hex";
 import { transcribeBuffer } from "./whisper";
 import { nextFolio, listQuotes } from "./db";
+import { buildQuotePdf } from "./pdf";
 import type { AgentStep, LineItem, Quote } from "./types";
 
 export type AgentInput = {
@@ -37,14 +38,19 @@ function matchPrice(oficio: string, concepto: string) {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Milisegundos desde `start`, medidos con el reloj de alta resolución. */
+const since = (start: number) => Math.round((performance.now() - start) * 10) / 10;
+
 export async function runAgent(input: AgentInput): Promise<Quote> {
   const steps: AgentStep[] = [];
-  const t = () => Date.now();
+  const t = () => performance.now();
   let transcript = "";
   let read: AgentRead;
   const demo = !hasAI();
 
   if (demo) {
+    // Sin llave de IA: lectura de ejemplo. El tiempo es la espera simulada, medida.
+    const start = t();
     await new Promise((r) => setTimeout(r, 650));
     read = demoRead();
     transcript = read.transcripcion;
@@ -53,7 +59,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
       tool: "audio.transcribir",
       label: "Escuché la nota de voz",
       detail: `${read.transcripcion.split(" ").length} palabras transcritas`,
-      ms: 650,
+      ms: since(start),
       status: "ok",
     });
     steps.push({
@@ -61,7 +67,8 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
       tool: "vision.analizar",
       label: `Leí ${input.images.length || 0} fotos del trabajo`,
       detail: read.hallazgos.join(" · ") || "Sin fotos: usé la nota de voz",
-      ms: 420,
+      ms: 0,
+      sharedWith: "audio.transcribir",
       status: "ok",
     });
   } else {
@@ -75,7 +82,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
         tool: "audio.transcribir",
         label: "Escuché la nota de voz",
         detail: `"${transcript.slice(0, 120)}${transcript.length > 120 ? "…" : ""}"`,
-        ms: t() - start,
+        ms: since(start),
         status: "ok",
       });
     } else {
@@ -99,13 +106,13 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
       transcript,
       note: input.note,
     });
-    const visionMs = t() - start;
+    // Una sola llamada a Claude mira las fotos, extrae los datos y redacta el mensaje.
     steps.push({
       id: "mirar",
       tool: "vision.analizar",
       label: `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`,
       detail: read.hallazgos.join(" · ") || "Sin hallazgos relevantes",
-      ms: visionMs,
+      ms: since(start),
       status: "ok",
     });
     steps.push({
@@ -114,6 +121,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
       label: "Entendí el trabajo y al cliente",
       detail: `${read.cliente.nombre || "Cliente"} · ${read.trabajo.descripcion}`,
       ms: 0,
+      sharedWith: "vision.analizar",
       status: "ok",
     });
   }
@@ -121,11 +129,11 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
   // Precios del catálogo
   const priceStart = t();
   const items: LineItem[] = [];
-  const faltantes = [...read.faltantes];
+  const faltantes = read.faltantes.map((f) => f.trim()).filter(Boolean);
   for (const c of read.conceptos) {
     const price = matchPrice(read.trabajo.oficio, c.concepto);
     if (!price) {
-      faltantes.push(c.concepto);
+      faltantes.push(`No está en tu catálogo: ${c.concepto.trim()}`);
       continue;
     }
     const cantidad = Math.max(0, c.cantidad);
@@ -155,10 +163,11 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     tool: "precios.consultar",
     label: "Consulté tus precios",
     detail: `${items.length} conceptos de tu catálogo · ${read.trabajo.oficio}`,
-    ms: Math.max(t() - priceStart, 120),
+    ms: since(priceStart),
     status: items.length ? "ok" : "warn",
   });
 
+  const calcStart = t();
   const subtotal = round2(items.reduce((sum, i) => sum + i.total, 0));
   const iva = round2(subtotal * 0.16);
   const total = round2(subtotal + iva);
@@ -169,23 +178,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     tool: "cotizacion.calcular",
     label: "Calculé la cotización",
     detail: `Subtotal $${subtotal.toLocaleString("es-MX")} + IVA = $${total.toLocaleString("es-MX")}`,
-    ms: 90,
-    status: "ok",
-  });
-  steps.push({
-    id: "pdf",
-    tool: "pdf.generar",
-    label: "Armé el PDF",
-    detail: `1 página · anticipo de $${anticipo.toLocaleString("es-MX")}`,
-    ms: 140,
-    status: "ok",
-  });
-  steps.push({
-    id: "mensaje",
-    tool: "whatsapp.redactar",
-    label: "Redacté el mensaje para el cliente",
-    detail: read.mensaje.slice(0, 90) + (read.mensaje.length > 90 ? "…" : ""),
-    ms: 60,
+    ms: since(calcStart),
     status: "ok",
   });
 
@@ -193,7 +186,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
   const follow = new Date();
   follow.setDate(follow.getDate() + 3);
 
-  return {
+  const quote: Quote = {
     id: randomUUID(),
     folio: nextFolio(existing),
     createdAt: new Date().toISOString(),
@@ -208,10 +201,34 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     transcripcion: transcript || read.transcripcion,
     mensaje: read.mensaje,
     steps,
+    ...(faltantes.length ? { faltantes: [...new Set(faltantes)] } : {}),
     followUpAt: follow.toISOString(),
     fotos: input.images.length,
     origen: "agente",
   };
+
+  // Se arma el PDF de verdad para medirlo y comprobar que sale; la descarga lo vuelve a generar.
+  const pdfStart = t();
+  const pdf = await buildQuotePdf(quote);
+  steps.push({
+    id: "pdf",
+    tool: "pdf.generar",
+    label: "Armé el PDF",
+    detail: `${Math.max(1, Math.round(pdf.length / 1024))} KB · anticipo de $${anticipo.toLocaleString("es-MX")}`,
+    ms: since(pdfStart),
+    status: "ok",
+  });
+  steps.push({
+    id: "mensaje",
+    tool: "whatsapp.redactar",
+    label: "Redacté el mensaje para el cliente",
+    detail: read.mensaje.slice(0, 90) + (read.mensaje.length > 90 ? "…" : ""),
+    ms: 0,
+    sharedWith: demo ? "audio.transcribir" : "vision.analizar",
+    status: "ok",
+  });
+
+  return quote;
 }
 
 export type AgentResult = { quote: Quote; demo: boolean };

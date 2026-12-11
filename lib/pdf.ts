@@ -35,6 +35,28 @@ function text(
   page.drawText(value, { x, y, size, font, color });
 }
 
+function wrap(value: string, max: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const w of value.split(/\s+/).filter(Boolean)) {
+    if (line && (line + " " + w).length > max) {
+      lines.push(line);
+      line = "";
+    }
+    line = line ? `${line} ${w}` : w;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// Las fuentes estándar del PDF solo traen WinAnsi: cambia lo que no puedan dibujar.
+function printable(font: PDFFont, value: string): string {
+  const set = new Set(font.getCharacterSet());
+  return Array.from(value)
+    .map((ch) => (set.has(ch.codePointAt(0)!) ? ch : "?"))
+    .join("");
+}
+
 export async function buildQuotePdf(quote: Quote): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([595.28, 841.89]);
@@ -154,8 +176,24 @@ export async function buildQuotePdf(quote: Quote): Promise<Uint8Array> {
     MUTED
   );
 
-  // Notas
   y -= boxH + 26;
+
+  // Por confirmar en la visita
+  const faltantes = quote.faltantes ?? [];
+  if (faltantes.length) {
+    text(page, bold, "POR CONFIRMAR EN LA VISITA", M, y, 8, MUTED);
+    y -= 14;
+    for (const f of faltantes) {
+      wrap(printable(regular, f), 86).forEach((line, i) => {
+        if (y < 96) return;
+        text(page, regular, i === 0 ? `•  ${line}` : `   ${line}`, M, y, 9, INK);
+        y -= 13;
+      });
+    }
+    y -= 13;
+  }
+
+  // Notas
   if (quote.trabajo.notas) {
     text(page, bold, "NOTAS", M, y, 8, MUTED);
     y -= 14;

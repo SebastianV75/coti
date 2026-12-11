@@ -174,6 +174,19 @@ export default async function QuotePage({
                 <p className="type-micro text-muted-foreground">El resto contra entrega</p>
               </div>
 
+              {quote.faltantes && quote.faltantes.length > 0 && (
+                <div className="flex flex-col gap-2 rounded-xl border border-dashed border-input px-4 py-3.5">
+                  <p className="type-eyebrow text-muted-foreground">Por confirmar en la visita</p>
+                  <ul className="type-body-sm flex list-disc flex-col gap-1 pl-4 text-foreground marker:text-primary-text">
+                    {quote.faltantes.map((f, i) => (
+                      <li key={i} className="break-words">
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {quote.trabajo.notas && (
                 <div className="flex flex-col gap-1">
                   <p className="type-eyebrow text-muted-foreground">Notas</p>
