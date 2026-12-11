@@ -84,7 +84,7 @@ Reglas:
 4. Para cada concepto que aplique, da la cantidad en la unidad del catálogo. Si el audio da metros cuadrados, esa es la cantidad de los conceptos por m². Si falta un dato, usa un estimado razonable y anótalo en "faltantes".
 5. Si el trabajo necesita algo que no está en el catálogo, ponlo en "faltantes" y usa el concepto más cercano.
 6. No inventes precios: los precios los pone el sistema.
-7. "mensaje" es un WhatsApp corto, cálido y profesional para el cliente, con su nombre y el trabajo. Sin emojis.
+7. "mensaje" es un WhatsApp corto, cálido y profesional para el cliente, con su nombre y el trabajo. Sin emojis ni precios. El sistema agrega al final el link de la cotización con el total y el anticipo, así que no prometas mandar el detalle después.
 8. areaM2 es el área total del trabajo si se puede inferir; si no, null.`;
 }
 

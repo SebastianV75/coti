@@ -67,7 +67,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
               className="input"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Laura Mendoza"
+              placeholder={quote.cliente.nombre || "Nombre como aparece en la tarjeta"}
             />
 
             <label className="label mt-4">Número de tarjeta</label>
