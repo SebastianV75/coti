@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { InfoIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
@@ -5,6 +6,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import { CATALOG, OFICIO_LABEL, OFICIOS } from "@/lib/catalog";
 import { money } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Mis precios" };
 
 export default function PreciosPage() {
   return (

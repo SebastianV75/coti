@@ -56,7 +56,7 @@ import { StateMatrix, previewState } from "./_components/state-matrix";
 import { CollapsibleDemo, ConfirmDemo, ToastDemo } from "./_components/demos";
 
 export const metadata: Metadata = {
-  title: "Sistema de diseño · Coti",
+  title: "Sistema de diseño",
   robots: { index: false, follow: false },
 };
 

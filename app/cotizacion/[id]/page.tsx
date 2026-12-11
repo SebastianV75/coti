@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon } from "lucide-react";
@@ -10,12 +11,30 @@ import Ruler from "@/components/Ruler";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { cache } from "react";
 import { getQuote } from "@/lib/db";
+
+// Una sola lectura por petición para los metadatos y la página.
+const loadQuote = cache(getQuote);
 import { money2, longDate, relative } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+
+// Link privado: título útil en la pestaña y fuera de buscadores.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const quote = await loadQuote(id);
+  return {
+    title: quote ? `${quote.cliente.nombre || "Cotización"} · ${quote.folio}` : "Cotización no encontrada",
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function QuotePage({
   params,
@@ -23,7 +42,7 @@ export default async function QuotePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const quote = await getQuote(id);
+  const quote = await loadQuote(id);
   if (!quote) notFound();
 
   return (

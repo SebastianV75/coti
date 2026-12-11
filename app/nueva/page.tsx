@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import TopBar from "@/components/TopBar";
 import NewQuoteClient from "@/components/NewQuoteClient";
 import PageHeader from "@/components/PageHeader";
+
+export const metadata: Metadata = { title: "Nueva cotización" };
 
 export default function NuevaPage() {
   return (
