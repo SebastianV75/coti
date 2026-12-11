@@ -9,6 +9,14 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const quotes = await listQuotes();
+  const hour = Number(
+    new Intl.DateTimeFormat("es-MX", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: "America/Mexico_City",
+    }).format(new Date())
+  );
+  const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
 
   const valido = quotes.filter((q) => q.status !== "perdida");
   const cotizado = valido.reduce((s, q) => s + q.total, 0);
@@ -39,7 +47,7 @@ export default async function Home() {
               Tu negocio, en orden
             </p>
             <h1 className="display mt-2 text-[34px] leading-[1.1] text-ink sm:text-[40px]">
-              Buenas tardes, Sebastián.
+              {greeting}, Sebastián.
             </h1>
             <p className="mt-2 max-w-[520px] text-[14.5px] leading-relaxed text-muted">
               {seguimiento.length > 0 ? (
