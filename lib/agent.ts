@@ -121,11 +121,11 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
   // Precios del catálogo
   const priceStart = t();
   const items: LineItem[] = [];
-  const faltantes = [...read.faltantes];
+  const faltantes = read.faltantes.map((f) => f.trim()).filter(Boolean);
   for (const c of read.conceptos) {
     const price = matchPrice(read.trabajo.oficio, c.concepto);
     if (!price) {
-      faltantes.push(c.concepto);
+      faltantes.push(`No está en tu catálogo: ${c.concepto.trim()}`);
       continue;
     }
     const cantidad = Math.max(0, c.cantidad);
@@ -208,6 +208,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     transcripcion: transcript || read.transcripcion,
     mensaje: read.mensaje,
     steps,
+    ...(faltantes.length ? { faltantes: [...new Set(faltantes)] } : {}),
     followUpAt: follow.toISOString(),
     fotos: input.images.length,
     origen: "agente",

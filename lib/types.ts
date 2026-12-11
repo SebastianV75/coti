@@ -49,6 +49,8 @@ export type Quote = {
   transcripcion: string;
   mensaje: string;
   steps: AgentStep[];
+  /** Datos dudosos y conceptos fuera del catálogo que hay que confirmar en la visita. */
+  faltantes?: string[];
   followUpAt: string;
   pagadoAt?: string;
   fotos: number;
