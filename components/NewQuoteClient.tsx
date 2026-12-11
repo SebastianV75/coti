@@ -2,8 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ArrowRightIcon, CameraIcon, CheckIcon, MicIcon, RotateCcwIcon, SquareIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import type { AgentStep, Quote } from "@/lib/types";
 import { money } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import Ruler from "@/components/Ruler";
+import Folio from "@/components/Folio";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 
 type Photo = { file: File; url: string };
 
@@ -191,356 +202,363 @@ export default function NewQuoteClient() {
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
   const busy = phase === "working";
 
+  const statusLabel =
+    phase === "done" ? "Listo" : busy ? "Trabajando" : phase === "error" ? "Se detuvo" : "Agente Coti";
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_420px]">
+    <div className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
       {/* Formulario */}
-      <div className="space-y-4">
-        <section className="card p-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-[16px] font-semibold text-ink">
-              <span className="mr-2 text-[13px] font-bold text-primary-text">1.</span>
-              Fotos del trabajo
-            </h2>
-            <span className="tnum shrink-0 text-[14px] text-muted-foreground">{photos.length} de 6</span>
-          </div>
-          <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
-            La azotea, el muro, la fuga. Lo que le tomarías a tu ayudante.
-          </p>
-
-          <label
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragging(false);
-              addFiles(e.dataTransfer.files);
-            }}
-            className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-7 text-center transition focus-within:outline focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring ${
-              dragging
-                ? "border-primary bg-[#fdf0e8]"
-                : "border-[#b8a98f] bg-[#fbf7ef] hover:border-[#9c8c71]"
-            }`}
-          >
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              multiple
-              className="sr-only"
-              onChange={(e) => {
-                if (e.target.files) void addFiles(e.target.files);
-                e.target.value = "";
+      <div className="flex flex-col gap-4">
+        <Card>
+          <CardHeader>
+            <StepTitle n={1}>Fotos del trabajo</StepTitle>
+            <CardAction>
+              <span className="type-code tnum text-muted-foreground">{photos.length}/6</span>
+            </CardAction>
+            <CardDescription>La azotea, el muro, la fuga. Lo que le tomarías a tu ayudante.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
               }}
-            />
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-primary-text shadow-sm">
-              <CameraIcon />
-            </span>
-            <span className="mt-2 text-[16px] font-semibold text-ink">
-              {photos.length > 0 ? "Agregar otra foto" : "Tomar o subir foto"}
-            </span>
-            <span className="text-[14px] text-muted-foreground">Hasta 6 fotos</span>
-          </label>
-
-          {photos.length > 0 && (
-            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {photos.map((p, i) => (
-                <div key={p.url} className="group relative aspect-square overflow-hidden rounded-lg border border-line">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.url} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
-                  {/* Siempre visible: en celular no existe el hover. */}
-                  <button
-                    type="button"
-                    onClick={() => setPhotos((prev) => prev.filter((x) => x.url !== p.url))}
-                    className="absolute right-0 top-0 flex h-11 w-11 items-start justify-end p-1.5"
-                    aria-label={`Quitar foto ${i + 1}`}
-                  >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-[18px] leading-none text-white">
-                      ×
-                    </span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="card p-5">
-          <h2 className="text-[16px] font-semibold text-ink">
-            <span className="mr-2 text-[13px] font-bold text-primary-text">2.</span>
-            Nota de voz
-          </h2>
-          <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
-            Qué es, cuánto mide, para cuándo y cualquier detalle que importe.
-          </p>
-
-          <div className="mt-4 flex items-center gap-4 rounded-xl bg-[#fbf7ef] px-4 py-4">
-            {!audio && !recording && (
-              <button
-                type="button"
-                onClick={startRecording}
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-sm transition hover:bg-[#a63f18]"
-                aria-label="Grabar nota de voz"
-              >
-                <MicIcon />
-              </button>
-            )}
-
-            {recording && (
-              <button
-                type="button"
-                onClick={stopRecording}
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#b3261e] text-white"
-                aria-label="Terminar grabación"
-              >
-                <span className="h-4 w-4 rounded-[3px] bg-white" />
-              </button>
-            )}
-
-            {audio && !recording && (
-              <button
-                type="button"
-                onClick={() => {
-                  resetAudio();
-                  startRecording();
-                }}
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#b8a98f] bg-white text-ink"
-                aria-label="Borrar y grabar otra vez"
-              >
-                <MicIcon />
-              </button>
-            )}
-
-            <div className="min-w-0 flex-1">
-              {recording ? (
-                <div aria-live="polite">
-                  <div className="flex items-center gap-3">
-                  <span aria-hidden className="flex h-6 items-center gap-[3px] text-primary-text">
-                    {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-                      <span
-                        key={i}
-                        className="wave-bar"
-                        style={{ height: 18, animationDelay: `${i * 90}ms` }}
-                      />
-                    ))}
-                  </span>
-                  <span className="tnum text-[16px] font-semibold text-ink">
-                    Grabando {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-                  </span>
-                  </div>
-                  <p className="mt-0.5 text-[14px] text-muted-foreground">Toca el botón rojo para terminar.</p>
-                </div>
-              ) : audio ? (
-                <div>
-                  <p className="text-[16px] font-semibold text-ink">
-                    Nota grabada · {Math.max(seconds, 1)} s
-                  </p>
-                  <audio src={audioUrl || undefined} controls className="mt-1 h-10 w-full max-w-[300px]" />
-                  <p className="mt-1 text-[13px] text-muted-foreground">¿Salió mal? Toca el micrófono para grabar otra.</p>
-                </div>
-              ) : (
-                <div>
-                  <p className="text-[16px] font-semibold text-ink">Toca el micrófono y habla</p>
-                  <p className="text-[14px] leading-snug text-muted-foreground">
-                    Coti la escucha y saca los datos.
-                  </p>
-                </div>
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                addFiles(e.dataTransfer.files);
+              }}
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring",
+                dragging
+                  ? "border-primary bg-primary-soft"
+                  : "border-input bg-background hover:border-foreground/50"
               )}
-            </div>
-          </div>
-        </section>
+            >
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  if (e.target.files) void addFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              <span className="mb-1 flex size-12 items-center justify-center rounded-full bg-card text-primary-text shadow-sm">
+                <CameraIcon aria-hidden className="size-5" />
+              </span>
+              <span className="type-body font-semibold text-foreground">
+                {photos.length > 0 ? "Agregar otra foto" : "Tomar o subir foto"}
+              </span>
+              <span className="type-caption text-muted-foreground">Hasta 6 fotos</span>
+            </label>
 
-        <section className="card p-5">
-          <label htmlFor="nota-escrita" className="block text-[16px] font-semibold text-ink">
-            <span className="mr-2 text-[13px] font-bold text-primary-text">3.</span>
-            Nota escrita <span className="font-normal text-muted-foreground">(opcional)</span>
-          </label>
-          <textarea
-            id="nota-escrita"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={3}
-            placeholder="Ej. El cliente es Roberto, su cel es 33 1677 2210 y quiere que sea para el viernes."
-            className="input mt-2 resize-none"
-          />
-        </section>
+            {photos.length > 0 && (
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {photos.map((p, i) => (
+                  <li key={p.url} className="relative aspect-square overflow-hidden rounded-lg">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={p.url}
+                      alt={`Foto ${i + 1}`}
+                      className="size-full object-cover outline outline-1 -outline-offset-1 outline-black/10"
+                    />
+                    {/* Siempre visible: en celular no existe el hover. */}
+                    <button
+                      type="button"
+                      onClick={() => setPhotos((prev) => prev.filter((x) => x.url !== p.url))}
+                      className="absolute right-0 top-0 flex size-11 items-start justify-end p-1.5"
+                      aria-label={`Quitar foto ${i + 1}`}
+                    >
+                      <span className="flex size-7 items-center justify-center rounded-full bg-foreground/75 text-background">
+                        <XIcon aria-hidden className="size-4" strokeWidth={2.5} />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <StepTitle n={2}>Nota de voz</StepTitle>
+            <CardDescription>Qué es, cuánto mide, para cuándo y cualquier detalle que importe.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-4 rounded-xl bg-background px-4 py-4">
+              {!audio && !recording && (
+                <Button
+                  type="button"
+                  size="icon-lg"
+                  onClick={startRecording}
+                  className="size-14 shrink-0 rounded-full shadow-sm"
+                  aria-label="Grabar nota de voz"
+                >
+                  <MicIcon />
+                </Button>
+              )}
+
+              {recording && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="icon-lg"
+                  onClick={stopRecording}
+                  className="size-14 shrink-0 rounded-full"
+                  aria-label="Terminar grabación"
+                >
+                  <SquareIcon className="fill-current" />
+                </Button>
+              )}
+
+              {audio && !recording && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  onClick={() => {
+                    resetAudio();
+                    startRecording();
+                  }}
+                  className="size-14 shrink-0 rounded-full"
+                  aria-label="Borrar y grabar otra vez"
+                >
+                  <RotateCcwIcon />
+                </Button>
+              )}
+
+              <div className="min-w-0 flex-1">
+                {recording ? (
+                  <div aria-live="polite" className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-3">
+                      <span aria-hidden className="flex h-6 items-center gap-[3px] text-primary-text">
+                        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                          <span
+                            key={i}
+                            className="animate-wave h-[18px] w-[3px] rounded-[2px] bg-current"
+                            style={{ animationDelay: `${i * 90}ms` }}
+                          />
+                        ))}
+                      </span>
+                      <span className="type-body tnum font-semibold text-foreground">
+                        Grabando {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+                      </span>
+                    </div>
+                    <p className="type-caption text-muted-foreground">Toca el botón rojo para terminar.</p>
+                  </div>
+                ) : audio ? (
+                  <div className="flex flex-col gap-1">
+                    <p className="type-body font-semibold text-foreground">
+                      Nota grabada · <span className="tnum">{Math.max(seconds, 1)} s</span>
+                    </p>
+                    <audio src={audioUrl || undefined} controls className="h-10 w-full max-w-[300px]" />
+                    <p className="type-caption text-muted-foreground">
+                      ¿Salió mal? Toca el botón de la izquierda para grabar otra.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-0.5">
+                    <p className="type-body font-semibold text-foreground">Toca el micrófono y habla</p>
+                    <p className="type-caption text-muted-foreground">Coti la escucha y saca los datos.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent>
+            <Field>
+              <label htmlFor="nota-escrita" className="type-heading text-foreground">
+                <StepNumber n={3} />
+                Nota escrita <span className="font-normal text-muted-foreground">(opcional)</span>
+              </label>
+              <Textarea
+                id="nota-escrita"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                rows={3}
+                placeholder="Ej. El cliente es Roberto, su cel es 33 1677 2210 y quiere que sea para el viernes."
+                className="resize-none"
+              />
+            </Field>
+          </CardContent>
+        </Card>
 
         {error && (
-          <div role="alert" className="rounded-xl border border-[#e5c3bb] bg-[#fbeeea] px-4 py-3 text-[15px] leading-snug text-[#8d3b2c]">
-            {error}
-          </div>
+          <Alert variant="destructive">
+            <TriangleAlertIcon />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={submit}
-            disabled={!ready || busy}
-            className="btn btn-primary h-14 w-full px-6 text-[17px] sm:w-auto"
-          >
-            {busy ? "Armando tu cotización…" : "Generar cotización"}
-          </button>
-          <span className="text-[14px] text-muted-foreground">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Button type="button" size="lg" onClick={submit} disabled={!ready || busy} className="w-full px-7 sm:w-auto">
+            {busy ? (
+              <>
+                <Spinner data-icon="inline-start" />
+                Armando tu cotización…
+              </>
+            ) : (
+              "Generar cotización"
+            )}
+          </Button>
+          <p className="type-body-sm text-muted-foreground">
             {busy
               ? "Tarda unos segundos. No cierres la pantalla."
               : ready
                 ? "Tarda unos segundos."
                 : "Agrega al menos una foto, una nota de voz o una nota escrita."}
-          </span>
+          </p>
         </div>
       </div>
 
       {/* Consola del agente */}
-      <aside ref={consoleRef} className="scroll-mt-32 lg:sticky lg:top-24 lg:self-start" aria-live="polite">
-        <div className="console overflow-hidden rounded-2xl">
-          <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+      <aside ref={consoleRef} className="flex scroll-mt-32 flex-col gap-3 lg:sticky lg:top-24" aria-live="polite">
+        <div className="overflow-hidden rounded-2xl bg-console text-console-foreground shadow-lg">
+          <div className="flex items-center justify-between gap-3 border-b border-console-line px-5 py-4">
             <div className="flex items-center gap-2.5">
               <span
-                className={`h-2 w-2 rounded-full ${
-                  busy ? "pulse-dot bg-[#e8895e]" : phase === "done" ? "bg-[#7fc49a]" : "bg-white/30"
-                }`}
+                aria-hidden
+                className={cn(
+                  "size-2 rounded-[2px]",
+                  busy
+                    ? "animate-pulse-dot bg-console-active"
+                    : phase === "done"
+                      ? "bg-console-success"
+                      : "bg-console-subtle"
+                )}
               />
-              <span className="text-[13px] font-semibold uppercase tracking-[0.12em] text-white/80">
-                {phase === "done" ? "Listo" : busy ? "Trabajando" : phase === "error" ? "Se detuvo" : "Agente Coti"}
-              </span>
+              <span className="type-eyebrow text-console-foreground">{statusLabel}</span>
             </div>
-            {demo && (
-              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white/70">
-                Demo
-              </span>
-            )}
+            {demo && <Badge variant="console">Demo</Badge>}
           </div>
 
           <div className="px-5 py-5">
             {phase === "idle" && (
-              <div className="space-y-4">
-                <p className="text-[15px] leading-relaxed text-white/85">
+              <div className="flex flex-col gap-4">
+                <p className="type-body text-console-foreground">
                   Cuando le des generar, Coti va a hacer esto por ti:
                 </p>
-                <ol className="space-y-3">
-                  {PIPELINE.map((p, i) => (
-                    <li key={p} className="flex items-start gap-3 text-[14px] text-white/75">
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/20 text-[10px]">
-                        {i + 1}
+                <ol className="flex flex-col gap-3">
+                  {[...PIPELINE, "Te la deja lista para mandar por WhatsApp"].map((p, i) => (
+                    <li key={p} className="type-body-sm flex items-baseline gap-3 text-console-muted">
+                      <span className="type-code w-6 shrink-0 text-console-subtle">
+                        {String(i + 1).padStart(2, "0")}
                       </span>
                       {p}
                     </li>
                   ))}
-                  <li className="flex items-start gap-3 text-[14px] text-white/75">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/20 text-[10px]">
-                      5
-                    </span>
-                    Te la deja lista para mandar por WhatsApp
-                  </li>
                 </ol>
               </div>
             )}
 
             {busy && steps.length === 0 && (
-              <div className="space-y-3 py-2">
+              <ol className="flex flex-col gap-3 py-1">
                 {PIPELINE.map((p, i) => (
-                  <div
+                  <li
                     key={p}
-                    className={`flex items-center gap-3 text-[14px] transition ${
-                      i === waitIndex ? "text-white" : "text-white/55"
-                    }`}
+                    className={cn(
+                      "type-body-sm flex items-center gap-3 transition-colors",
+                      i === waitIndex ? "text-console-foreground" : "text-console-subtle"
+                    )}
                   >
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        i === waitIndex ? "pulse-dot bg-[#e8895e]" : "bg-white/25"
-                      }`}
+                      aria-hidden
+                      className={cn(
+                        "size-1.5 rounded-[1px]",
+                        i === waitIndex ? "animate-pulse-dot bg-console-active" : "bg-console-line"
+                      )}
                     />
                     {p}
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ol>
             )}
 
             {(steps.length > 0 || phase === "done") && (
-              <div className="space-y-4">
+              <ol className="flex flex-col gap-4">
                 {steps.map((s) => (
-                  <div key={s.id} className="rise flex items-start gap-3">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#7fc49a]/15 text-[10px] text-[#9ed8b4]">
-                      ✓
+                  <li key={s.id} className="animate-rise flex items-start gap-3">
+                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-console-success/15 text-console-success">
+                      <CheckIcon aria-hidden className="size-3.5" strokeWidth={3} />
                     </span>
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-medium text-white">{s.label}</p>
-                      <p className="mt-0.5 break-words text-[13px] leading-relaxed text-white/70">
-                        {s.detail}
-                      </p>
-                      <p className="mt-1 font-mono text-[11px] uppercase tracking-wide text-white/50">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <p className="type-body font-medium text-console-foreground">{s.label}</p>
+                      <p className="type-caption break-words text-console-muted">{s.detail}</p>
+                      <p className="type-code mt-0.5 text-console-subtle">
                         {s.tool} · {s.ms >= 1000 ? `${(s.ms / 1000).toFixed(1)}s` : `${s.ms}ms`}
                       </p>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ol>
             )}
 
             {phase === "error" && (
-              <div className="space-y-2">
-                <p className="text-[15px] font-medium text-white">No se pudo armar esta vez.</p>
-                <p className="text-[14px] leading-relaxed text-white/75">
-                  Tus fotos y tu nota siguen aquí. Toca “Generar cotización” para intentarlo otra
-                  vez.
+              <div className="flex flex-col gap-2">
+                <p className="type-body font-medium text-console-foreground">No se pudo armar esta vez.</p>
+                <p className="type-body-sm text-console-muted">
+                  Tus fotos y tu nota siguen aquí. Toca “Generar cotización” para intentarlo otra vez.
                 </p>
               </div>
             )}
 
             {phase === "done" && quote && (
-              <div ref={resultRef} className="mt-5 border-t border-white/10 pt-4">
-                <p className="text-[13px] text-white/70">
-                  Cotización {quote.folio} lista
-                </p>
-                <div className="mt-1 flex items-end justify-between gap-3">
-                  <div>
-                    <p className="text-[13px] text-white/70">Total con IVA</p>
-                    <p className="tnum break-words text-[32px] font-semibold leading-tight text-white">
-                      {money(quote.total)}
-                    </p>
-                    <p className="mt-1 text-[15px] text-white/85">
-                      Anticipo para arrancar:{" "}
-                      <span className="tnum font-semibold text-white">{money(quote.anticipo)}</span>
-                    </p>
-                  </div>
+              <div ref={resultRef} className="mt-5 flex flex-col gap-1 border-t border-console-line pt-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="type-caption text-console-muted">Cotización lista</span>
+                  <Folio className="text-console-active">{quote.folio}</Folio>
                 </div>
-                <Link
-                  href={`/cotizacion/${quote.id}`}
-                  className="btn mt-4 h-14 w-full bg-[#f3ece1] text-[16px] text-[#17140f] hover:bg-white"
-                >
-                  Ver y enviar la cotización
-                  <span aria-hidden>→</span>
-                </Link>
+                <p className="type-caption mt-2 text-console-muted">Total con IVA</p>
+                <p className="type-amount-xl break-words">{money(quote.total)}</p>
+                <p className="type-body text-console-muted">
+                  Anticipo para arrancar:{" "}
+                  <span className="tnum font-semibold text-console-foreground">{money(quote.anticipo)}</span>
+                </p>
+                <Ruler className="mt-3 text-console-line" />
+                <Button asChild variant="paper" size="lg" className="mt-3 w-full">
+                  <Link href={`/cotizacion/${quote.id}`}>
+                    Ver y enviar la cotización
+                    <ArrowRightIcon data-icon="inline-end" />
+                  </Link>
+                </Button>
               </div>
             )}
           </div>
         </div>
 
-        <p className="mt-3 px-1 text-[13px] leading-relaxed text-muted-foreground">
-          Coti no inventa precios: usa tu catálogo de <strong>“Mis precios”</strong>. Si falta un
-          dato, lo deja anotado para la visita.
+        <p className="type-caption px-1 text-muted-foreground">
+          Coti no inventa precios: usa tu catálogo de{" "}
+          <Link href="/precios" className="font-semibold text-foreground underline underline-offset-2">
+            Mis precios
+          </Link>
+          . Si falta un dato, lo deja anotado para la visita.
         </p>
       </aside>
     </div>
   );
 }
 
-function CameraIcon() {
+function StepNumber({ n }: { n: number }) {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
-      <circle cx="12" cy="13" r="3.5" />
-    </svg>
+    <span aria-hidden className="type-code mr-2 text-primary-text">
+      {String(n).padStart(2, "0")}
+    </span>
   );
 }
 
-function MicIcon() {
+function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
-    </svg>
+    <h2 className="type-heading text-foreground">
+      <StepNumber n={n} />
+      {children}
+    </h2>
   );
 }
