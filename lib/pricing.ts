@@ -148,6 +148,21 @@ export function unitFactor(from: string | undefined, to: string): number | null 
 const LIMITE: Record<string, number> = { "m²": 5000, ml: 2000, pieza: 200, punto: 200, servicio: 20 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+const FUENTES = ["nota", "foto", "estimado"] as const;
+const MAX_CALCULO = 120;
+
+/**
+ * Texto de "cómo se obtuvo la cantidad". Es lo que dijo la IA y luego se ve en la cotización
+ * y el PDF: se descarta si trae cifras de dinero o pide cambiar precios.
+ */
+export function limpiarCalculo(raw: string | undefined): string | undefined {
+  const t = (raw ?? "").replace(/\s+/g, " ").trim();
+  if (!t) return undefined;
+  const plano = t.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  if (MONEY.test(plano) || OVERRIDE.test(plano) || DISCOUNT.test(plano)) return undefined;
+  return t.length > MAX_CALCULO ? `${t.slice(0, MAX_CALCULO - 1).trimEnd()}…` : t;
+}
+
 const fmt = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
 
 /* ---------- precios y cambios de precio pedidos en la nota ---------- */
@@ -204,7 +219,8 @@ export function priceConcepts(
 ): PricingResult {
   const faltantes: string[] = [];
   const ajustes: string[] = [];
-  const byId = new Map<string, { entry: PriceEntry; cantidad: number }>();
+  type Acum = { entry: PriceEntry; cantidad: number; calculos: string[]; conversiones: string[]; fuentes: string[] };
+  const byId = new Map<string, Acum>();
 
   for (const c of conceptos) {
     const texto = label(c);
@@ -237,9 +253,12 @@ export function priceConcepts(
       );
       continue;
     }
+    let conversion: string | undefined;
     if (factor !== 1) {
-      ajustes.push(`${fmt(cantidad)} ${c.unidad} → ${fmt(round2(cantidad * factor))} ${entry.unidad} (${entry.concepto})`);
-      cantidad = round2(cantidad * factor);
+      const convertida = round2(cantidad * factor);
+      ajustes.push(`${fmt(cantidad)} ${c.unidad} → ${fmt(convertida)} ${entry.unidad} (${entry.concepto})`);
+      conversion = `${fmt(cantidad)} ${c.unidad} → ${fmt(convertida)} ${entry.unidad}`;
+      cantidad = convertida;
       if (cantidad <= 0) continue;
     }
 
@@ -252,17 +271,34 @@ export function priceConcepts(
       faltantes.push(`Confirmar en la visita: ${fmt(cantidad)} ${entry.unidad} de "${entry.concepto}" (estimado).`);
     }
 
-    const prev = byId.get(entry.id);
-    byId.set(entry.id, { entry, cantidad: prev ? round2(prev.cantidad + cantidad) : cantidad });
+    // Solo informan: no tocan cantidades ni montos.
+    const calculo = limpiarCalculo(c.calculo);
+    const prev = byId.get(entry.id) ?? { entry, cantidad: 0, calculos: [], conversiones: [], fuentes: [] };
+    byId.set(entry.id, {
+      entry,
+      cantidad: prev.cantidad ? round2(prev.cantidad + cantidad) : cantidad,
+      calculos: calculo && !prev.calculos.includes(calculo) ? [...prev.calculos, calculo] : prev.calculos,
+      conversiones: conversion ? [...prev.conversiones, conversion] : prev.conversiones,
+      fuentes: c.fuente ? [...prev.fuentes, c.fuente] : prev.fuentes,
+    });
   }
 
-  const items: LineItem[] = [...byId.values()].map(({ entry, cantidad }) => ({
-    descripcion: entry.concepto,
-    cantidad,
-    unidad: entry.unidad,
-    precioUnitario: entry.precio,
-    total: round2(cantidad * entry.precio),
-  }));
+  const items: LineItem[] = [...byId.values()].map(({ entry, cantidad, calculos, conversiones, fuentes }) => {
+    // Si la partida junta varias lecturas, una estimada hace estimada a toda la partida.
+    const validas = fuentes.filter((f): f is (typeof FUENTES)[number] => (FUENTES as readonly string[]).includes(f));
+    const fuente = validas.includes("estimado") ? "estimado" : validas[0];
+    const calculo = calculos.join(" + ");
+    return {
+      descripcion: entry.concepto,
+      cantidad,
+      unidad: entry.unidad,
+      precioUnitario: entry.precio,
+      total: round2(cantidad * entry.precio),
+      ...(calculo ? { calculo: calculo.length > 200 ? `${calculo.slice(0, 199).trimEnd()}…` : calculo } : {}),
+      ...(fuente ? { fuente } : {}),
+      ...(conversiones.length ? { conversion: conversiones.join("; ") } : {}),
+    };
+  });
 
   if (items.length === 0 && !faltantes.some((f) => f.startsWith("No está en tu catálogo"))) {
     faltantes.push("No encontré conceptos de tu catálogo para este trabajo: completa la cotización después de la visita.");

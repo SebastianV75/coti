@@ -17,7 +17,7 @@ import { getBusiness } from "@/lib/business";
 
 // Una sola lectura por petición para los metadatos y la página.
 const loadQuote = cache(getQuote);
-import { money2, longDate, relative } from "@/lib/format";
+import { calculoTexto, money2, longDate, relative } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
@@ -136,9 +136,19 @@ export default async function QuotePage({
                     >
                       {/* En celular: concepto e importe arriba, cantidad por precio abajo. */}
                       <div className="flex items-start justify-between gap-3 sm:contents">
-                        <span className="type-body-sm min-w-0 break-words text-foreground">
-                          {it.descripcion}
-                        </span>
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="type-body-sm break-words text-foreground">{it.descripcion}</span>
+                          {calculoTexto(it) && (
+                            <span
+                              className={cn(
+                                "type-micro break-words",
+                                it.fuente === "estimado" ? "text-warning" : "text-muted-foreground"
+                              )}
+                            >
+                              {calculoTexto(it)}
+                            </span>
+                          )}
+                        </div>
                         <span className="type-body-sm tnum shrink-0 text-right font-semibold text-foreground sm:order-last">
                           {money2(it.total)}
                         </span>

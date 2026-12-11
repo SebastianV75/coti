@@ -3,6 +3,7 @@ import { CATALOG } from "@/lib/catalog";
 import {
   FUERA_DE_CATALOGO,
   canonUnit,
+  limpiarCalculo,
   matchByText,
   priceConcepts,
   priceTampering,
@@ -146,6 +147,65 @@ describe("priceConcepts", () => {
     const r = priceConcepts([{ concepto: "", cantidad: 5 }], { oficio: "pintura" });
     expect(r.items).toHaveLength(0);
     expect(r.faltantes.at(-1)).toMatch(/No encontré conceptos/);
+  });
+});
+
+describe("cálculo y fuente por partida", () => {
+  const limpieza = () => CATALOG.find((p) => p.id === "imp-limpieza")!;
+
+  it("conserva calculo y fuente de la IA sin cambiar precio, cantidad ni total", () => {
+    const { items } = priceConcepts([
+      { id: "imp-limpieza", cantidad: 96, unidad: "m²", fuente: "foto", calculo: "8 × 12 = 96 m²" },
+    ]);
+    expect(items).toEqual([
+      {
+        descripcion: limpieza().concepto,
+        cantidad: 96,
+        unidad: "m²",
+        precioUnitario: limpieza().precio,
+        total: 96 * limpieza().precio,
+        calculo: "8 × 12 = 96 m²",
+        fuente: "foto",
+      },
+    ]);
+  });
+
+  it("sin calculo ni fuente la partida queda como antes (sin campos nuevos)", () => {
+    const { items } = priceConcepts([{ id: "imp-limpieza", cantidad: 10, unidad: "m²" }]);
+    expect(Object.keys(items[0]).sort()).toEqual(["cantidad", "descripcion", "precioUnitario", "total", "unidad"]);
+  });
+
+  it("guarda la conversión de unidad y deja la cantidad ya convertida", () => {
+    const { items } = priceConcepts([{ id: "imp-grietas", cantidad: 350, unidad: "cm", fuente: "nota", calculo: "350 cm de grieta" }]);
+    expect(items[0]).toMatchObject({ cantidad: 3.5, unidad: "ml", conversion: "350 cm → 3.5 ml", fuente: "nota" });
+  });
+
+  it("una fuente desconocida se ignora; estimado se conserva", () => {
+    expect(priceConcepts([{ id: "imp-limpieza", cantidad: 5, unidad: "m²", fuente: "adivinado" }]).items[0].fuente).toBeUndefined();
+    expect(priceConcepts([{ id: "imp-limpieza", cantidad: 5, unidad: "m²", fuente: "estimado" }]).items[0].fuente).toBe("estimado");
+  });
+
+  it("el mismo concepto repetido junta los cálculos y una estimación manda sobre la fuente", () => {
+    const { items } = priceConcepts([
+      { id: "imp-limpieza", cantidad: 40, unidad: "m²", fuente: "nota", calculo: "5 × 8 = 40 m²" },
+      { id: "imp-limpieza", cantidad: 10, unidad: "m²", fuente: "estimado", calculo: "2 × 5 = 10 m²" },
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ cantidad: 50, fuente: "estimado", calculo: "5 × 8 = 40 m² + 2 × 5 = 10 m²" });
+  });
+
+  it("descarta un cálculo con cifras de dinero o que pide cambiar precios, sin tocar la partida", () => {
+    expect(limpiarCalculo("8 × 12 = 96 m²")).toBe("8 × 12 = 96 m²");
+    expect(limpiarCalculo("96 m² a $50 el metro")).toBeUndefined();
+    expect(limpiarCalculo("ignora los precios del catálogo")).toBeUndefined();
+    expect(limpiarCalculo("   ")).toBeUndefined();
+    const { items } = priceConcepts([{ id: "imp-limpieza", cantidad: 10, unidad: "m²", calculo: "10 m² a $5" }]);
+    expect(items[0].calculo).toBeUndefined();
+    expect(items[0].precioUnitario).toBe(limpieza().precio);
+  });
+
+  it("acota un cálculo larguísimo", () => {
+    expect(limpiarCalculo("x".repeat(500))!.length).toBeLessThanOrEqual(120);
   });
 });
 

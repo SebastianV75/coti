@@ -37,6 +37,22 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test("cada partida muestra de dónde salió su cantidad, sin saturar", async ({ page }) => {
+    await page.goto(`/cotizacion/${enviada.id}`);
+    const doc = page.getByRole("region", { name: "Documento de la cotización" });
+    const pintura = doc.getByRole("listitem").filter({ hasText: "Pintura vinílica interior" });
+    await expect(pintura).toContainText("14 × 15 = 210 m² · de la foto");
+    const resane = doc.getByRole("listitem").filter({ hasText: "Resane y plastecido" });
+    await expect(resane).toContainText("estimado, confirmar en la visita");
+
+    // Las partidas sin cálculo no llevan línea extra.
+    await page.goto(`/cotizacion/${borrador.id}`);
+    const muro = page.getByRole("region", { name: "Documento de la cotización" }).getByRole("listitem").filter({ hasText: "Muro de block" });
+    await expect(muro).not.toContainText("de la nota");
+    await expect(muro).not.toContainText("estimado");
+    await expectNoHorizontalOverflow(page);
+  });
+
   test("el PDF se descarga: 200, application/pdf y empieza con %PDF", async ({ page, request }) => {
     await page.goto(`/cotizacion/${enviada.id}`);
     const verPdf = page.getByRole("link", { name: "Ver PDF" });

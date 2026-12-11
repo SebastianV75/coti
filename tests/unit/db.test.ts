@@ -9,6 +9,7 @@ import {
   insertQuote,
   listQuotes,
   nextFolio,
+  posponerSeguimiento,
   transitionQuote,
   updateQuote,
 } from "@/lib/db";
@@ -249,5 +250,48 @@ describe("caché en memoria", () => {
     spy.mockRestore();
     expect(await getQuote("falla")).toBeUndefined();
     expect(await listQuotes()).toHaveLength(4);
+  });
+});
+
+describe("seguimiento en la base", () => {
+  it("al enviar y al aceptar se calcula la fecha de seguimiento", async () => {
+    const q = makeQuote({ id: "seg-1", status: "borrador", followUpAt: "2020-01-01T00:00:00Z" });
+    await insertQuote(q);
+    const antes = Date.now();
+    const enviada = await transitionQuote(q.id, "enviada", canTransition);
+    if (!enviada.ok) throw new Error("debía pasar a enviada");
+    expect(new Date(enviada.quote.enviadaAt!).getTime()).toBeGreaterThanOrEqual(antes);
+    const diasEnviada = (new Date(enviada.quote.followUpAt).getTime() - new Date(enviada.quote.enviadaAt!).getTime()) / 86_400_000;
+    expect(diasEnviada).toBeCloseTo(3, 5);
+
+    const aceptada = await transitionQuote(q.id, "aceptada", canTransition);
+    if (!aceptada.ok) throw new Error("debía pasar a aceptada");
+    const diasAceptada = (new Date(aceptada.quote.followUpAt).getTime() - Date.now()) / 86_400_000;
+    expect(diasAceptada).toBeGreaterThan(1.9);
+    expect(diasAceptada).toBeLessThanOrEqual(2);
+    // Aceptar no borra cuándo se envió.
+    expect(aceptada.quote.enviadaAt).toBe(enviada.quote.enviadaAt);
+  });
+
+  it("repetir el mismo estado no mueve la fecha de seguimiento", async () => {
+    const q = makeQuote({ id: "seg-2", status: "enviada", followUpAt: "2026-01-01T00:00:00Z" });
+    await insertQuote(q);
+    const r = await transitionQuote(q.id, "enviada", canTransition);
+    if (!r.ok) throw new Error("idempotente");
+    expect(r.quote.followUpAt).toBe("2026-01-01T00:00:00Z");
+  });
+
+  it("posponer mueve la fecha desde hoy y solo aplica a enviadas y aceptadas", async () => {
+    await insertQuote(makeQuote({ id: "seg-3", status: "enviada", followUpAt: "2020-01-01T00:00:00Z" }));
+    const r = await posponerSeguimiento("seg-3", 2);
+    if (!r.ok) throw new Error("debía posponer");
+    const dias = (new Date(r.quote.followUpAt).getTime() - Date.now()) / 86_400_000;
+    expect(dias).toBeGreaterThan(1.99);
+    expect(dias).toBeLessThanOrEqual(2);
+    expect(r.quote.status).toBe("enviada");
+
+    await insertQuote(makeQuote({ id: "seg-4", status: "borrador" }));
+    expect(await posponerSeguimiento("seg-4", 2)).toMatchObject({ ok: false, reason: "invalid", from: "borrador" });
+    expect(await posponerSeguimiento("no-existe", 2)).toMatchObject({ ok: false, reason: "not_found" });
   });
 });

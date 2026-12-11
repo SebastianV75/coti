@@ -9,6 +9,7 @@ import {
 } from "pdf-lib";
 import type { Quote } from "./types";
 import { OFICIO_LABEL } from "./catalog";
+import { calculoTexto } from "./format";
 import { getBusiness, type BusinessProfile } from "./business";
 import { totalConLetra } from "./numero-letra";
 
@@ -346,11 +347,18 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
   }
   for (const item of items) {
     const lines = wrapText(regular, 9, item.descripcion || "Concepto", COL_CONCEPT_W);
-    const rowH = Math.max(1, lines.length) * LINE_H + 11;
+    // Segunda línea gris con el cálculo de la cantidad, si lo hay.
+    const calc = calculoTexto(item);
+    const calcLines = calc ? wrapText(regular, 7.5, calc, COL_CONCEPT_W) : [];
+    const CALC_H = 9.5;
+    const rowH = Math.max(1, lines.length) * LINE_H + calcLines.length * CALC_H + 11;
     ensure(rowH, true);
     const top = y;
     const base1 = top - 15;
     lines.forEach((l, i) => put(regular, l, COL_CONCEPT_X, base1 - i * LINE_H, 9, INK));
+    calcLines.forEach((l, i) =>
+      put(regular, l, COL_CONCEPT_X, base1 - Math.max(1, lines.length) * LINE_H - 1 - i * CALC_H, 7.5, MUTED)
+    );
     putRight(regular, qty(item.cantidad), COL_QTY_R, base1, 9, INK);
     put(regular, item.unidad || "", COL_UNIT_X, base1, 9, MUTED);
     putRight(regular, money(item.precioUnitario), COL_PRICE_R, base1, 9, INK);
