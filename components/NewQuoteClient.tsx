@@ -198,12 +198,12 @@ export default function NewQuoteClient() {
         <section className="card p-5">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[16px] font-semibold text-ink">
-              <span className="mr-2 text-[13px] font-bold text-accent">1.</span>
+              <span className="mr-2 text-[13px] font-bold text-primary-text">1.</span>
               Fotos del trabajo
             </h2>
-            <span className="tnum shrink-0 text-[14px] text-muted">{photos.length} de 6</span>
+            <span className="tnum shrink-0 text-[14px] text-muted-foreground">{photos.length} de 6</span>
           </div>
-          <p className="mt-1 text-[14px] leading-snug text-muted">
+          <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
             La azotea, el muro, la fuga. Lo que le tomarías a tu ayudante.
           </p>
 
@@ -218,9 +218,9 @@ export default function NewQuoteClient() {
               setDragging(false);
               addFiles(e.dataTransfer.files);
             }}
-            className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-7 text-center transition focus-within:outline focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-accent ${
+            className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-7 text-center transition focus-within:outline focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring ${
               dragging
-                ? "border-accent bg-[#fdf0e8]"
+                ? "border-primary bg-[#fdf0e8]"
                 : "border-[#b8a98f] bg-[#fbf7ef] hover:border-[#9c8c71]"
             }`}
           >
@@ -235,13 +235,13 @@ export default function NewQuoteClient() {
                 e.target.value = "";
               }}
             />
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-accent shadow-sm">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-primary-text shadow-sm">
               <CameraIcon />
             </span>
             <span className="mt-2 text-[16px] font-semibold text-ink">
               {photos.length > 0 ? "Agregar otra foto" : "Tomar o subir foto"}
             </span>
-            <span className="text-[14px] text-muted">Hasta 6 fotos</span>
+            <span className="text-[14px] text-muted-foreground">Hasta 6 fotos</span>
           </label>
 
           {photos.length > 0 && (
@@ -269,10 +269,10 @@ export default function NewQuoteClient() {
 
         <section className="card p-5">
           <h2 className="text-[16px] font-semibold text-ink">
-            <span className="mr-2 text-[13px] font-bold text-accent">2.</span>
+            <span className="mr-2 text-[13px] font-bold text-primary-text">2.</span>
             Nota de voz
           </h2>
-          <p className="mt-1 text-[14px] leading-snug text-muted">
+          <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
             Qué es, cuánto mide, para cuándo y cualquier detalle que importe.
           </p>
 
@@ -281,7 +281,7 @@ export default function NewQuoteClient() {
               <button
                 type="button"
                 onClick={startRecording}
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-sm transition hover:bg-[#a63f18]"
+                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-sm transition hover:bg-[#a63f18]"
                 aria-label="Grabar nota de voz"
               >
                 <MicIcon />
@@ -317,7 +317,7 @@ export default function NewQuoteClient() {
               {recording ? (
                 <div aria-live="polite">
                   <div className="flex items-center gap-3">
-                  <span aria-hidden className="flex h-6 items-center gap-[3px] text-accent">
+                  <span aria-hidden className="flex h-6 items-center gap-[3px] text-primary-text">
                     {[0, 1, 2, 3, 4, 5, 6].map((i) => (
                       <span
                         key={i}
@@ -330,7 +330,7 @@ export default function NewQuoteClient() {
                     Grabando {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
                   </span>
                   </div>
-                  <p className="mt-0.5 text-[14px] text-muted">Toca el botón rojo para terminar.</p>
+                  <p className="mt-0.5 text-[14px] text-muted-foreground">Toca el botón rojo para terminar.</p>
                 </div>
               ) : audio ? (
                 <div>
@@ -338,12 +338,12 @@ export default function NewQuoteClient() {
                     Nota grabada · {Math.max(seconds, 1)} s
                   </p>
                   <audio src={audioUrl || undefined} controls className="mt-1 h-10 w-full max-w-[300px]" />
-                  <p className="mt-1 text-[13px] text-muted">¿Salió mal? Toca el micrófono para grabar otra.</p>
+                  <p className="mt-1 text-[13px] text-muted-foreground">¿Salió mal? Toca el micrófono para grabar otra.</p>
                 </div>
               ) : (
                 <div>
                   <p className="text-[16px] font-semibold text-ink">Toca el micrófono y habla</p>
-                  <p className="text-[14px] leading-snug text-muted">
+                  <p className="text-[14px] leading-snug text-muted-foreground">
                     Coti la escucha y saca los datos.
                   </p>
                 </div>
@@ -354,8 +354,8 @@ export default function NewQuoteClient() {
 
         <section className="card p-5">
           <label htmlFor="nota-escrita" className="block text-[16px] font-semibold text-ink">
-            <span className="mr-2 text-[13px] font-bold text-accent">3.</span>
-            Nota escrita <span className="font-normal text-muted">(opcional)</span>
+            <span className="mr-2 text-[13px] font-bold text-primary-text">3.</span>
+            Nota escrita <span className="font-normal text-muted-foreground">(opcional)</span>
           </label>
           <textarea
             id="nota-escrita"
@@ -382,7 +382,7 @@ export default function NewQuoteClient() {
           >
             {busy ? "Armando tu cotización…" : "Generar cotización"}
           </button>
-          <span className="text-[14px] text-muted">
+          <span className="text-[14px] text-muted-foreground">
             {busy
               ? "Tarda unos segundos. No cierres la pantalla."
               : ready
@@ -518,7 +518,7 @@ export default function NewQuoteClient() {
           </div>
         </div>
 
-        <p className="mt-3 px-1 text-[13px] leading-relaxed text-muted">
+        <p className="mt-3 px-1 text-[13px] leading-relaxed text-muted-foreground">
           Coti no inventa precios: usa tu catálogo de <strong>“Mis precios”</strong>. Si falta un
           dato, lo deja anotado para la visita.
         </p>

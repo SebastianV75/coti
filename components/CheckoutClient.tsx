@@ -38,7 +38,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
     <div className="w-full max-w-[400px]">
       <div className="mb-4 text-center">
         <p className="display text-[22px] text-ink">coti</p>
-        <p className="text-[13px] text-muted">Cobro seguro</p>
+        <p className="text-[13px] text-muted-foreground">Cobro seguro</p>
       </div>
 
       <div className="overflow-hidden rounded-2xl bg-white shadow-[0_20px_60px_-30px_rgba(28,25,20,0.5)]">
@@ -62,11 +62,11 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
               ✓
             </div>
             <p className="mt-4 text-[17px] font-semibold text-ink">Anticipo recibido</p>
-            <p className="mt-1 text-[15px] leading-relaxed text-muted">
+            <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">
               Le avisamos al negocio. Tu trabajo con{" "}
               <strong className="text-ink">Impermeabilizaciones Valenzuela</strong> quedó apartado.
             </p>
-            <p className="mt-5 text-[13px] text-muted">Pago de prueba · no se cobró dinero real</p>
+            <p className="mt-5 text-[13px] text-muted-foreground">Pago de prueba · no se cobró dinero real</p>
           </div>
         ) : (
           <div className="px-6 py-5">
@@ -139,19 +139,19 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
               {state === "paying" ? "Procesando…" : `Pagar ${money2(quote.anticipo)}`}
             </button>
             {!valid && state === "form" && (
-              <p className="mt-2 text-center text-[14px] text-muted">
+              <p className="mt-2 text-center text-[14px] text-muted-foreground">
                 Llena el número de tarjeta, la fecha y el código para pagar.
               </p>
             )}
 
-            <p className="mt-3 text-center text-[13px] leading-relaxed text-muted">
+            <p className="mt-3 text-center text-[13px] leading-relaxed text-muted-foreground">
               Pago de prueba para el demo. No se cobra dinero real.
             </p>
           </div>
         )}
       </div>
 
-      <p className="mt-4 text-center text-[13px] text-muted">
+      <p className="mt-4 text-center text-[13px] text-muted-foreground">
         Protegido por Coti · Guadalajara, México
       </p>
     </div>

@@ -39,7 +39,7 @@ export default function TopBar({ active }: { active?: Section }) {
                 href={n.href}
                 aria-current={active === n.key ? "page" : undefined}
                 className={`flex h-11 items-center rounded-lg px-3 text-[14px] font-medium transition ${
-                  active === n.key ? "bg-[#efe8da] text-ink" : "text-muted hover:text-ink"
+                  active === n.key ? "bg-[#efe8da] text-ink" : "text-muted-foreground hover:text-ink"
                 }`}
               >
                 {n.label}
@@ -56,7 +56,7 @@ export default function TopBar({ active }: { active?: Section }) {
             >
               SV
             </span>
-            <span className="truncate text-[13px] font-medium text-muted">
+            <span className="truncate text-[13px] font-medium text-muted-foreground">
               Impermeabilizaciones Valenzuela
             </span>
           </div>
@@ -76,7 +76,7 @@ export default function TopBar({ active }: { active?: Section }) {
             href={n.href}
             aria-current={active === n.key ? "page" : undefined}
             className={`flex h-11 flex-1 items-center justify-center rounded-lg text-[15px] font-semibold transition ${
-              active === n.key ? "bg-[#efe8da] text-ink" : "text-muted"
+              active === n.key ? "bg-[#efe8da] text-ink" : "text-muted-foreground"
             }`}
           >
             {n.label}

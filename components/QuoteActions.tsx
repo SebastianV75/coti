@@ -78,14 +78,14 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
   return (
     <div className="card overflow-hidden">
       <div className="p-5">
-        <p className="text-[13px] font-semibold text-muted">Total con IVA</p>
+        <p className="text-[13px] font-semibold text-muted-foreground">Total con IVA</p>
         <p className="tnum mt-0.5 break-words text-[34px] font-semibold leading-tight tracking-tight text-ink">
           {money2(quote.total)}
         </p>
 
         <div
           className={`mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl px-4 py-3 ${
-            paid ? "bg-green-soft" : "bg-accent-soft"
+            paid ? "bg-green-soft" : "bg-primary-soft"
           }`}
         >
           <p className={`text-[14px] font-semibold ${paid ? "text-green" : "text-[#8a3415]"}`}>
@@ -102,10 +102,10 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
       </div>
 
       <div className="border-t border-line bg-[#fbf7ef] px-5 py-4">
-        <p className="text-[13px] font-semibold text-accent">Qué sigue</p>
+        <p className="text-[13px] font-semibold text-primary-text">Qué sigue</p>
         <p className="mt-1 text-[15px] leading-snug text-ink">{nextStep[status]}</p>
         {quote.followUpAt && (sent || accepted) && (
-          <p className="mt-1 text-[13px] text-muted">
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Coti te recuerda darle seguimiento el {longDate(quote.followUpAt)}.
           </p>
         )}
@@ -153,7 +153,7 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
         <details className="rounded-xl border border-line bg-[#fbf7ef]">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-[14px] font-medium text-ink marker:hidden [&::-webkit-details-marker]:hidden">
             Ver el mensaje de WhatsApp
-            <span aria-hidden className="text-muted">▾</span>
+            <span aria-hidden className="text-muted-foreground">▾</span>
           </summary>
           <p className="whitespace-pre-wrap break-words px-4 pb-4 text-[14px] leading-relaxed text-ink/85">
             {message}
@@ -184,7 +184,7 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
             onClick={() => {
               if (window.confirm("¿Marcar esta cotización como perdida?")) void change("perdida");
             }}
-            className="min-h-11 rounded-lg px-2 text-[14px] font-medium text-muted hover:bg-[#f1e6e3] hover:text-[#8d3b2c]"
+            className="min-h-11 rounded-lg px-2 text-[14px] font-medium text-muted-foreground hover:bg-[#f1e6e3] hover:text-[#8d3b2c]"
           >
             Marcar perdida
           </button>
