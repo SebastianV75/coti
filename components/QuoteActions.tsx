@@ -81,6 +81,15 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
           Ver PDF de la cotización
         </a>
 
+        <details className="group rounded-xl border border-line bg-[#fbf7ef] px-3 py-2">
+          <summary className="cursor-pointer list-none text-[12px] font-medium text-muted marker:hidden">
+            Ver el mensaje que se manda
+          </summary>
+          <p className="mt-2 whitespace-pre-wrap text-[12px] leading-relaxed text-ink/80">
+            {message}
+          </p>
+        </details>
+
         {sent && (
           <button
             type="button"
