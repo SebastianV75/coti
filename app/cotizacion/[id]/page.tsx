@@ -144,6 +144,21 @@ export default async function QuotePage({
                 <p className="text-[11.5px] text-muted">El resto contra entrega</p>
               </div>
 
+              {quote.faltantes && quote.faltantes.length > 0 && (
+                <div className="mt-5 rounded-xl border border-dashed border-line px-4 py-3.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+                    Por confirmar en la visita
+                  </p>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[12.5px] leading-relaxed text-ink/85">
+                    {quote.faltantes.map((f, i) => (
+                      <li key={i} className="break-words">
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {quote.trabajo.notas && (
                 <div className="mt-5">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">

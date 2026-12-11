@@ -73,7 +73,7 @@ lib/
 deska-panel/                Panel de Deska con las cotizaciones en vivo
 ```
 
-El agente no es un chat: es una tubería con pasos nombrados que la interfaz muestra en vivo, cada uno con su herramienta y su duración real (`audio.transcribir`, `vision.analizar`, `datos.extraer`, `precios.consultar`, `cotizacion.calcular`, `pdf.generar`, `whatsapp.redactar`).
+El agente no es un chat: es una tubería con pasos nombrados que la interfaz muestra en vivo, cada uno con su herramienta y su duración real (`audio.transcribir`, `vision.analizar`, `datos.extraer`, `precios.consultar`, `cotizacion.calcular`, `pdf.generar`, `whatsapp.redactar`). La visión, la extracción de datos y el mensaje salen de una sola llamada a Claude: esos dos últimos pasos dicen que su tiempo va incluido en `vision.analizar` en vez de mostrar una cifra propia.
 
 ## Panel de Deska
 
