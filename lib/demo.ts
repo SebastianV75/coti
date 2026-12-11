@@ -96,6 +96,12 @@ export function parseCliente(note: string): { nombre: string; telefono: string }
   return { nombre, telefono: tel.length >= 10 ? tel : "" };
 }
 
+/** Dirección si la nota trae calle y número: "Avenida Patria 1200, en Zapopan". */
+export function parseDireccion(note: string): string {
+  const m = note.match(/\b(?:Av\.?|Avenida|Calle|Calzada|Calz\.?|Boulevard|Blvd\.?|Privada|Prol\.?|Paseo)\s+[^.,\n]*?\d+(?:[^.\n]*)?/);
+  return m ? m[0].trim().replace(/[,\s]+$/, "") : "";
+}
+
 const LUGAR = /\b(azotea|techo|losa|sala|recamara|recámara|cocina|baño|bano|fachada|cochera|barda|patio|bodega|oficina|comedor|departamento|casa)\b/i;
 
 /** Área de ejemplo del demo cuando la nota no la trae (se avisa en faltantes). */
@@ -163,7 +169,7 @@ export function demoRead(note?: string): AgentRead {
 
   const parsed = parseCliente(text);
   const mismoCliente = parsed.nombre && parsed.nombre.split(" ")[0] === SAMPLE.cliente.nombre.split(" ")[0];
-  const cliente = mismoCliente ? { ...SAMPLE.cliente } : { ...parsed, direccion: "" };
+  const cliente = mismoCliente ? { ...SAMPLE.cliente } : { ...parsed, direccion: parseDireccion(text) };
   if (!cliente.nombre) faltantes.push("Falta el nombre del cliente.");
   if (!cliente.telefono) faltantes.push("Falta el teléfono del cliente para mandarle la cotización.");
 
