@@ -1,5 +1,5 @@
 import { randomBytes } from "crypto";
-import { promises as fs } from "fs";
+import { promises as fs, type BigIntStats } from "fs";
 import type { FileHandle } from "fs/promises";
 import path from "path";
 import type { Quote } from "./types";
@@ -158,9 +158,35 @@ async function quarantine(file: string): Promise<void> {
   }
 }
 
+/**
+ * Copia en memoria de la base. Se reutiliza mientras el archivo no cambie
+ * (mismo inodo, tamaño y mtime en nanosegundos), así leer el tablero no vuelve
+ * a leer ni a parsear cientos de cotizaciones en cada petición. Si otro proceso
+ * edita el archivo, la huella cambia y se vuelve a leer.
+ *
+ * El arreglo y los objetos de la copia son compartidos: quien escribe debe
+ * hacer `[...await readAll()]` y reemplazar objetos, nunca mutarlos.
+ */
+type Snapshot = { file: string; stamp: string; quotes: Quote[] };
+let snapshot: Snapshot | null = null;
+const sortedMemo = new WeakMap<Quote[], Quote[]>();
+
+const stampOf = (st: BigIntStats) => `${st.ino}:${st.size}:${st.mtimeNs}`;
+
+async function statStamp(file: string): Promise<string | null> {
+  try {
+    return stampOf(await fs.stat(file, { bigint: true }));
+  } catch {
+    return null;
+  }
+}
+
 /** Lee la base. Nunca lanza por archivo ausente, vacío o corrupto: lo recrea con los datos de ejemplo. */
 async function readAll(): Promise<Quote[]> {
   const file = dbFile();
+  const stamp = await statStamp(file);
+  if (stamp && snapshot && snapshot.file === file && snapshot.stamp === stamp) return snapshot.quotes;
+
   let raw: string | null = null;
   try {
     raw = await fs.readFile(file, "utf8");
@@ -171,7 +197,12 @@ async function readAll(): Promise<Quote[]> {
   if (raw !== null && raw.trim() !== "") {
     try {
       const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed.filter(isQuoteLike);
+      if (Array.isArray(parsed)) {
+        const quotes = parsed.filter(isQuoteLike);
+        // La huella es la de antes de leer: si el archivo cambió mientras tanto, la próxima lectura lo detecta.
+        snapshot = stamp ? { file, stamp, quotes } : null;
+        return quotes;
+      }
       throw new Error("la base no es una lista");
     } catch {
       await quarantine(file);
@@ -196,7 +227,10 @@ async function writeAll(quotes: Quote[]): Promise<void> {
     await handle.close();
     handle = undefined;
     await fs.rename(tmp, file);
+    const stamp = await statStamp(file);
+    snapshot = stamp ? { file, stamp, quotes } : null;
   } catch (err) {
+    snapshot = null;
     await handle?.close().catch(() => undefined);
     await fs.rm(tmp, { force: true }).catch(() => undefined);
     throw err;
@@ -205,7 +239,12 @@ async function writeAll(quotes: Quote[]): Promise<void> {
 
 export async function listQuotes(): Promise<Quote[]> {
   const all = await chain(readAll);
-  return [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  let sorted = sortedMemo.get(all);
+  if (!sorted) {
+    sorted = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    sortedMemo.set(all, sorted);
+  }
+  return [...sorted];
 }
 
 export async function getQuote(id: string): Promise<Quote | undefined> {
@@ -219,7 +258,7 @@ export async function getQuote(id: string): Promise<Quote | undefined> {
  */
 export async function insertQuote(quote: Quote): Promise<Quote> {
   return chain(async () => {
-    const all = await readAll();
+    const all = [...(await readAll())];
     const toSave =
       all.some((q) => q.folio === quote.folio) ? { ...quote, folio: nextFolio(all) } : quote;
     all.push(toSave);
@@ -233,7 +272,7 @@ export async function updateQuote(
   patch: Partial<Quote>
 ): Promise<Quote | undefined> {
   return chain(async () => {
-    const all = await readAll();
+    const all = [...(await readAll())];
     const i = all.findIndex((q) => q.id === id);
     if (i < 0) return undefined;
     all[i] = { ...all[i], ...patch, id: all[i].id };
@@ -253,7 +292,7 @@ export async function transitionQuote(
   allow: (from: Quote["status"], to: Quote["status"]) => boolean
 ): Promise<{ ok: true; quote: Quote } | { ok: false; reason: "not_found" | "invalid"; from?: Quote["status"] }> {
   return chain(async () => {
-    const all = await readAll();
+    const all = [...(await readAll())];
     const i = all.findIndex((q) => q.id === id);
     if (i < 0) return { ok: false as const, reason: "not_found" as const };
     const from = all[i].status;
