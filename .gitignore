@@ -13,3 +13,8 @@ next-env.d.ts
 docs/*.png
 !docs/screenshot.png
 !docs/deska-panel.png
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
