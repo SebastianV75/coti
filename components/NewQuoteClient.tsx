@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRightIcon, CameraIcon, CheckIcon, MicIcon, RotateCcwIcon, SquareIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, CameraIcon, CheckIcon, MicIcon, RotateCcwIcon, SparklesIcon, SquareIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import type { AgentStep, Quote } from "@/lib/types";
 import { money } from "@/lib/format";
 import { compressImages } from "@/lib/client/compress-image";
 import { cn } from "@/lib/utils";
 import Ruler from "@/components/Ruler";
 import Folio from "@/components/Folio";
+import { EJEMPLO } from "@/components/ejemplo-nueva";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,16 @@ const PIPELINE = [
   "Armando el PDF",
 ];
 
+/** Respuesta de error de la API (llegó al servidor): trae su mensaje y el código. */
+class ApiFailure extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
 export default function NewQuoteClient() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [audio, setAudio] = useState<Blob | null>(null);
@@ -41,12 +52,17 @@ export default function NewQuoteClient() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [demo, setDemo] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Si la API frenó la solicitud por límite de uso (429/503): esperar en vez de reintentar ya.
+  const [limited, setLimited] = useState(false);
+  const [example, setExample] = useState(false);
+  const [loadingExample, setLoadingExample] = useState(false);
 
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const reveal = useRef<ReturnType<typeof setInterval> | null>(null);
   const consoleRef = useRef<HTMLDivElement | null>(null);
+  const generateRef = useRef<HTMLButtonElement | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
   // Evita dos envíos si tocan el botón dos veces antes de que se deshabilite.
   const submitting = useRef(false);
@@ -82,6 +98,12 @@ export default function NewQuoteClient() {
     });
   }, []);
 
+  /** La nota de voz que se va a enviar: la grabada o la del ejemplo. */
+  const setVoice = (blob: Blob) => {
+    setAudio(blob);
+    setAudioUrl(URL.createObjectURL(blob));
+  };
+
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -96,12 +118,11 @@ export default function NewQuoteClient() {
       };
       mr.onstop = () => {
         const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
-        const blob = new Blob(chunks.current, { type });
-        setAudio(blob);
-        setAudioUrl(URL.createObjectURL(blob));
+        setVoice(new Blob(chunks.current, { type }));
         stream.getTracks().forEach((t) => t.stop());
       };
       mr.start();
+      setExample(false);
       recorder.current = mr;
       setRecording(true);
       setSeconds(0);
@@ -126,11 +147,51 @@ export default function NewQuoteClient() {
     setSeconds(0);
   };
 
+  // El ejemplo usa la misma ruta que las fotos y la nota del usuario (compressImages,
+  // el mismo audio, el mismo POST): solo cambia de dónde salen los archivos.
+  const loadExample = async () => {
+    setError(null);
+    setLimited(false);
+    setLoadingExample(true);
+    try {
+      const [foto, nota] = await Promise.all([fetch(EJEMPLO.foto.url), fetch(EJEMPLO.audio.url)]);
+      if (!foto.ok || !nota.ok) throw new Error("ejemplo no disponible");
+      const photo = new File([await foto.blob()], EJEMPLO.foto.nombre, { type: EJEMPLO.foto.tipo });
+      const voice = new Blob([await nota.blob()], { type: "audio/webm" });
+
+      setPhotos([]);
+      await addFiles([photo]);
+      setVoice(voice);
+      setSeconds(EJEMPLO.audio.segundos);
+      setNote(EJEMPLO.nota);
+      setExample(true);
+      // Que se vea lo cargado y el botón de generar quede a mano (sobre todo en celular).
+      requestAnimationFrame(() => {
+        generateRef.current?.focus({ preventScroll: true });
+        if (isStacked()) generateRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    } catch {
+      setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Probar con un ejemplo”.");
+    } finally {
+      setLoadingExample(false);
+    }
+  };
+
+  const clearExample = () => {
+    setPhotos([]);
+    resetAudio();
+    setNote("");
+    setExample(false);
+    setError(null);
+    setLimited(false);
+  };
+
   const submit = async () => {
     if (submitting.current) return;
     submitting.current = true;
     setPhase("working");
     setError(null);
+    setLimited(false);
     setSteps([]);
     setQuote(null);
     setWaitIndex(0);
@@ -158,7 +219,7 @@ export default function NewQuoteClient() {
       clearInterval(wait);
 
       if (!res.ok || !data.quote) {
-        throw new Error(data.error || "No pude armar la cotización.");
+        throw new ApiFailure(data.error || "No pude armar la cotización.", res.status);
       }
 
       setQuote(data.quote);
@@ -177,11 +238,14 @@ export default function NewQuoteClient() {
       }, 620);
     } catch (e) {
       clearInterval(wait);
-      setError(
-        e instanceof Error
-          ? `${e.message} Revisa tu conexión y toca “Generar cotización” otra vez.`
-          : "Algo salió mal. Toca “Generar cotización” otra vez."
-      );
+      if (e instanceof ApiFailure) {
+        // La API ya dice qué pasó y, si hay que esperar, cuánto: se muestra tal cual.
+        const hayQueEsperar = e.status === 429 || e.status === 503;
+        setLimited(hayQueEsperar);
+        setError(hayQueEsperar ? e.message : `${e.message} Toca “Generar cotización” otra vez.`);
+      } else {
+        setError("No hubo conexión con Coti. Revisa tu internet y toca “Generar cotización” otra vez.");
+      }
       setPhase("error");
       submitting.current = false;
     }
@@ -197,6 +261,59 @@ export default function NewQuoteClient() {
     <div className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
       {/* Formulario */}
       <div className="flex flex-col gap-4">
+        <section
+          aria-labelledby="ejemplo-titulo"
+          className="flex flex-col gap-4 rounded-2xl border border-primary/25 bg-primary-soft p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+        >
+          <div className="flex items-start gap-3">
+            <span
+              aria-hidden
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-primary-text shadow-sm"
+            >
+              <SparklesIcon className="size-5" />
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h2 id="ejemplo-titulo" className="type-heading text-foreground">
+                {example ? "Ejemplo cargado" : "¿No tienes una azotea a la mano?"}
+              </h2>
+              <p className="type-caption text-primary-soft-foreground">
+                {example
+                  ? "Una azotea con grietas en Zapopan: una foto y una nota de voz de 17 s. Revisa lo de abajo y toca “Generar cotización”."
+                  : "Carga una foto y una nota de voz de ejemplo y mira a Coti armar la cotización completa."}
+              </p>
+            </div>
+          </div>
+          {example ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={clearExample}
+              disabled={busy}
+              className="w-full sm:w-auto"
+            >
+              <XIcon data-icon="inline-start" />
+              Quitar ejemplo
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void loadExample()}
+              disabled={busy || recording || loadingExample}
+              className="w-full sm:w-auto"
+            >
+              {loadingExample ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Cargando ejemplo…
+                </>
+              ) : (
+                "Probar con un ejemplo"
+              )}
+            </Button>
+          )}
+        </section>
+
         <Card>
           <CardHeader>
             <StepTitle n={1}>Fotos del trabajo</StepTitle>
@@ -342,11 +459,13 @@ export default function NewQuoteClient() {
                 ) : audio ? (
                   <div className="flex flex-col gap-1">
                     <p className="type-body font-semibold text-foreground">
-                      Nota grabada · <span className="tnum">{Math.max(seconds, 1)} s</span>
+                      {example ? "Nota de ejemplo" : "Nota grabada"} · <span className="tnum">{Math.max(seconds, 1)} s</span>
                     </p>
                     <audio src={audioUrl || undefined} controls className="h-10 w-full max-w-[300px]" />
                     <p className="type-caption text-muted-foreground">
-                      ¿Salió mal? Toca el botón de la izquierda para grabar otra.
+                      {example
+                        ? "Voz de muestra. Toca el botón de la izquierda para grabar la tuya."
+                        : "¿Salió mal? Toca el botón de la izquierda para grabar otra."}
                     </p>
                   </div>
                 ) : (
@@ -387,7 +506,14 @@ export default function NewQuoteClient() {
         )}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Button type="button" size="lg" onClick={submit} disabled={!ready || busy} className="w-full px-7 sm:w-auto">
+          <Button
+            ref={generateRef}
+            type="button"
+            size="lg"
+            onClick={submit}
+            disabled={!ready || busy}
+            className="w-full px-7 sm:w-auto"
+          >
             {busy ? (
               <>
                 <Spinner data-icon="inline-start" />
@@ -493,7 +619,9 @@ export default function NewQuoteClient() {
               <div className="flex flex-col gap-2">
                 <p className="type-body font-medium text-console-foreground">No se pudo armar esta vez.</p>
                 <p className="type-body-sm text-console-muted">
-                  Tus fotos y tu nota siguen aquí. Toca “Generar cotización” para intentarlo otra vez.
+                  {limited
+                    ? "Tus fotos y tu nota siguen aquí. Espera unos minutos y toca “Generar cotización”."
+                    : "Tus fotos y tu nota siguen aquí. Toca “Generar cotización” para intentarlo otra vez."}
                 </p>
               </div>
             )}
