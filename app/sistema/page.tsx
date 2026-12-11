@@ -62,6 +62,7 @@ export const metadata: Metadata = {
 
 const SECTIONS = [
   ["personalidad", "Personalidad"],
+  ["marca", "Marca"],
   ["color", "Color"],
   ["tipografia", "Tipografía"],
   ["forma", "Forma y elevación"],
@@ -253,6 +254,34 @@ export default function SistemaPage() {
               </div>
             ))}
           </div>
+        </Section>
+
+        <Section id="marca" title="Marca" lead="“coti” en Archivo condensada, como rótulo, y un punto cuadrado: el remate de una cotización terminada. Siempre se usa el componente Logo o los archivos de public/brand, nunca texto escrito.">
+          <div className="grid gap-4 md:grid-cols-3">
+            <Demo title="Sobre papel" note="Tinta con punto terracota. Es la versión de todos los días.">
+              <Logo />
+              <Logo size="sm" />
+            </Demo>
+            <Demo title="Sobre oscuro" note="Para la consola del agente y el pago. El punto se aclara para no perder contraste.">
+              <div className="flex w-full items-center gap-4 rounded-lg bg-console px-4 py-3">
+                <Logo tone="paper" />
+                <Logo tone="paper" size="sm" />
+              </div>
+            </Demo>
+            <Demo title="Ícono" note="“c.” sobre terracota, con el punto en amarillo de obra. Pantalla de inicio, pestaña y Deska.">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/coti-icono.svg" alt="Ícono de Coti" width={72} height={72} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/coti-icono.svg" alt="" width={40} height={40} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/coti-icono.svg" alt="" width={20} height={20} />
+            </Demo>
+          </div>
+          <ul className="type-body-sm grid gap-2 text-muted-foreground md:grid-cols-3">
+            <li>El punto siempre es el acento que más contrasta con el fondo: terracota sobre papel, terracota clara sobre oscuro, amarillo de obra sobre terracota.</li>
+            <li>El punto es cuadrado con esquinas suaves, como los sellos y las muestras de color. Nunca redondo.</li>
+            <li>Los trazos viven en lib/brand.ts y se regeneran con scripts/marca.py. Las imágenes para compartir usan los mismos.</li>
+          </ul>
         </Section>
 
         <Section id="color" title="Color" lead="Roles, no colores sueltos. Cada par trae su contraste medido en vivo.">
