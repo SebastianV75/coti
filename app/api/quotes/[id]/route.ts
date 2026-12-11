@@ -1,35 +1,50 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getQuote, updateQuote } from "@/lib/db";
-import type { QuoteStatus } from "@/lib/types";
+import { getQuote, transitionQuote } from "@/lib/db";
+import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
+import { canTransition, firstIssue, parseId, patchBodySchema } from "@/lib/schemas";
+import { STATUS_LABEL } from "@/lib/types";
 
 export const runtime = "nodejs";
 
-const VALID: QuoteStatus[] = ["borrador", "enviada", "aceptada", "anticipo_pagado", "perdida"];
+type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { id } = await params;
-  const quote = await getQuote(id);
-  if (!quote) return NextResponse.json({ error: "No encontrada" }, { status: 404 });
-  return NextResponse.json({ quote });
-}
-
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { id } = await params;
-  const body = (await req.json()) as { status?: QuoteStatus };
-  if (!body.status || !VALID.includes(body.status)) {
-    return NextResponse.json({ error: "Estado inválido" }, { status: 400 });
+export async function GET(_req: NextRequest, { params }: Ctx) {
+  try {
+    const id = parseId((await params).id);
+    const quote = await getQuote(id);
+    if (!quote) return errorResponse("No encontramos esa cotización.", 404);
+    return NextResponse.json({ quote });
+  } catch (err) {
+    return toErrorResponse(err, "GET /api/quotes/[id]");
   }
-  const patch = {
-    status: body.status,
-    ...(body.status === "anticipo_pagado" ? { pagadoAt: new Date().toISOString() } : {}),
-  };
-  const quote = await updateQuote(id, patch);
-  if (!quote) return NextResponse.json({ error: "No encontrada" }, { status: 404 });
-  return NextResponse.json({ quote });
 }
+
+export async function PATCH(req: NextRequest, { params }: Ctx) {
+  try {
+    const id = parseId((await params).id);
+
+    let json: unknown;
+    try {
+      json = await req.json();
+    } catch {
+      throw new AppError("El cuerpo de la solicitud no es un JSON válido.", 400);
+    }
+    const body = patchBodySchema.safeParse(json);
+    if (!body.success) throw new AppError(firstIssue(body.error), 400);
+
+    const result = await transitionQuote(id, body.data.status, canTransition);
+    if (!result.ok) {
+      if (result.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
+      const from = result.from ? STATUS_LABEL[result.from] : "";
+      return errorResponse(
+        `No se puede pasar una cotización de "${from}" a "${STATUS_LABEL[body.data.status]}".`,
+        400
+      );
+    }
+    return NextResponse.json({ quote: result.quote });
+  } catch (err) {
+    return toErrorResponse(err, "PATCH /api/quotes/[id]");
+  }
+}
+
+export const PUT = PATCH;
