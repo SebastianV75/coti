@@ -16,10 +16,13 @@ import {
 } from "@/components/ui/empty";
 import { cn } from "@/lib/utils";
 import { listQuotes } from "@/lib/db";
-import { money, relative, shortDate } from "@/lib/format";
+import { money, shortDate } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
+
+/** Filas que lista el tablero; las métricas siempre cuentan todas las cotizaciones. */
+const MAX_ROWS = 50;
 
 export default async function Home() {
   const quotes = await listQuotes();
@@ -49,6 +52,7 @@ export default async function Home() {
   );
   const cierre = cerradas.length ? Math.round((ganadas.length / cerradas.length) * 100) : 0;
 
+  const recientes = quotes.slice(0, MAX_ROWS);
   const seguimiento = quotes.filter((q) => ["enviada", "aceptada"].includes(q.status));
 
   return (
@@ -98,7 +102,7 @@ export default async function Home() {
 
         <Card className="gap-0 py-0">
           <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
-            <CardTitle>Cotizaciones</CardTitle>
+            <CardTitle as="h2">Cotizaciones</CardTitle>
             <CardDescription>Toca una para verla, mandarla o cobrarla.</CardDescription>
             <CardAction className="type-code self-center text-muted-foreground">
               {quotes.length} en total
@@ -137,7 +141,7 @@ export default async function Home() {
               </div>
 
               <ul className="divide-y">
-                {quotes.map((q) => (
+                {recientes.map((q) => (
                   <li key={q.id}>
                     <Link
                       href={`/cotizacion/${q.id}`}
@@ -189,6 +193,11 @@ export default async function Home() {
                   </li>
                 ))}
               </ul>
+              {quotes.length > recientes.length && (
+                <p className="type-caption border-t px-4 py-3 text-center text-muted-foreground sm:px-6">
+                  Se muestran las {recientes.length} cotizaciones más recientes de {quotes.length}.
+                </p>
+              )}
             </>
           )}
         </Card>
