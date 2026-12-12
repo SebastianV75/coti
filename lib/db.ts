@@ -8,7 +8,7 @@ import type { PartidaEditada } from "./schemas";
 import { securityConfig } from "./security/config";
 import { isSeedQuote } from "./security/seed-guard";
 import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias } from "./seguimiento";
-import type { PriceEntry, Quote } from "./types";
+import { STATUSES, type PriceEntry, type Quote } from "./types";
 
 /** Carpeta de datos: COTI_DATA_DIR si existe; si no, `data/` en el cwd. Se lee en cada llamada para poder cambiarla en pruebas. */
 export function dataDir(): string {
@@ -166,10 +166,37 @@ function conFechasVigentes(quotes: Quote[]): Quote[] {
   });
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * Forma mínima que el tablero, el detalle, la página de pago y el PDF leen sin revisar:
+ * un registro sin `cliente`, `trabajo` o `items` (editado a mano o de otra versión)
+ * tumbaba todas las páginas con un 500.
+ */
 function isQuoteLike(q: unknown): q is Quote {
-  if (!q || typeof q !== "object") return false;
-  const r = q as Record<string, unknown>;
-  return typeof r.id === "string" && typeof r.folio === "string" && typeof r.createdAt === "string";
+  if (!isObject(q)) return false;
+  return (
+    typeof q.id === "string" &&
+    typeof q.folio === "string" &&
+    typeof q.createdAt === "string" &&
+    (STATUSES as readonly unknown[]).includes(q.status) &&
+    isObject(q.cliente) &&
+    isObject(q.trabajo) &&
+    Array.isArray(q.items) &&
+    q.items.every(isObject) &&
+    typeof q.total === "number"
+  );
+}
+
+/** Guarda una copia del archivo antes de descartar registros que no se pueden leer: no se pierde nada. */
+async function backupBeforeDropping(file: string, dropped: number): Promise<void> {
+  const dest = file.replace(/\.json$/, "") + `.corrupt-${Date.now()}.json`;
+  try {
+    await fs.copyFile(file, dest);
+    console.error(`[coti] quotes.json tenía ${dropped} registro(s) incompleto(s); se omiten y la copia completa queda en ${dest}.`);
+  } catch {
+    /* sin copia: los registros se omiten igual para que la app siga funcionando */
+  }
 }
 
 /** Guarda el archivo dañado junto al original para no perder nada y deja pasar a la app. */
@@ -223,7 +250,9 @@ async function readAll(): Promise<Quote[]> {
     try {
       const parsed: unknown = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        const quotes = conFechasVigentes(parsed.filter(isQuoteLike));
+        const validas = parsed.filter(isQuoteLike);
+        if (validas.length < parsed.length) await backupBeforeDropping(file, parsed.length - validas.length);
+        const quotes = conFechasVigentes(validas);
         // La huella es la de antes de leer: si el archivo cambió mientras tanto, la próxima lectura lo detecta.
         snapshot = stamp ? { file, stamp, quotes } : null;
         return quotes;
@@ -368,24 +397,32 @@ export async function completarDatosCliente(
   id: string,
   datos: { nombre?: string; telefono?: string }
 ): Promise<{ ok: true; quote: Quote } | { ok: false; reason: "not_found" | "invalid"; from?: Quote["status"] }> {
-  const current = await getQuote(id);
-  if (!current) return { ok: false, reason: "not_found" };
-  if (ESTADOS_SIN_COMPLETAR.includes(current.status)) return { ok: false, reason: "invalid", from: current.status };
-
-  const cliente = {
-    ...current.cliente,
-    ...(datos.nombre !== undefined ? { nombre: datos.nombre } : {}),
-    ...(datos.telefono !== undefined ? { telefono: datos.telefono } : {}),
-  };
-  const quote = await updateQuote(id, {
-    cliente,
-    faltantes: quitarFaltantes(current.faltantes, {
-      nombre: datos.nombre !== undefined,
-      telefono: datos.telefono !== undefined,
-    }),
+  // Revisar el estado y escribir en la misma operación de la cola: si entre las dos se
+  // colara otro cambio (p. ej. a "perdida"), se guardarían datos en una cotización cerrada.
+  return chain(async () => {
+    const all = [...(await readAll())];
+    const i = all.findIndex((q) => q.id === id);
+    if (i < 0) return { ok: false as const, reason: "not_found" as const };
+    const current = all[i];
+    if (ESTADOS_SIN_COMPLETAR.includes(current.status)) {
+      return { ok: false as const, reason: "invalid" as const, from: current.status };
+    }
+    const cliente = {
+      ...current.cliente,
+      ...(datos.nombre !== undefined ? { nombre: datos.nombre } : {}),
+      ...(datos.telefono !== undefined ? { telefono: datos.telefono } : {}),
+    };
+    all[i] = {
+      ...current,
+      cliente,
+      faltantes: quitarFaltantes(current.faltantes, {
+        nombre: datos.nombre !== undefined,
+        telefono: datos.telefono !== undefined,
+      }),
+    };
+    await writeAll(all);
+    return { ok: true as const, quote: all[i] };
   });
-  if (!quote) return { ok: false, reason: "not_found" };
-  return { ok: true, quote };
 }
 
 /**
