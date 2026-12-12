@@ -23,7 +23,7 @@ Sin volumen, las cotizaciones se pierden en cada despliegue.
 - En el lienzo del proyecto: clic derecho → **Volume** (o `Ctrl/Cmd+K` →
   “volume”) → conectarlo al servicio de Coti.
 - **Mount path:** `/data`
-- Ahí quedan `quotes.json` y, si se usa Whisper local, el caché de modelos
+- Ahí quedan `quotes.json`, `catalog.json` (Mis precios), `negocio.json` (Mi negocio, si se guardó) y, si se usa Whisper local, el caché de modelos
   (`/data/.cache`).
 
 ## 3. Variables
@@ -49,7 +49,7 @@ Límites de gasto y abuso (todas opcionales; el valor es el que se usa si no se 
 | `COTI_AGENT_CONCURRENCY` | `2` | Corridas al mismo tiempo; `COTI_AGENT_QUEUE` (4) esperan turno. |
 | `COTI_RATE_CREATE` | `8/600` | Cotizaciones nuevas por IP: `límite/segundos`. También `COTI_RATE_WRITE`, `COTI_RATE_READ`, `COTI_RATE_PAGE`. |
 | `COTI_TRUST_PROXY` | `true` en producción | Toma la IP del cliente de `X-Real-IP` / `X-Forwarded-For`. |
-| `COTI_PROTECT_SEEDS` | `true` | Las cotizaciones de ejemplo no cambian de estado. |
+| `COTI_PROTECT_SEEDS` | `true` | Las cotizaciones de ejemplo no cambian de estado, los 15 conceptos de ejemplo de Mis precios no se editan ni se borran y los datos del negocio son de solo lectura. |
 | `COTI_ALLOWED_ORIGINS` | vacío | Orígenes extra, separados por coma, que pueden escribir en la API. |
 | `COTI_FRAME_ANCESTORS` | vacío | Sitios que pueden mostrar Coti en un iframe. Se lee al construir la imagen: definirla antes del deploy. |
 
