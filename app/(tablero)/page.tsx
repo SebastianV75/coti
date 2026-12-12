@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/empty";
 import { cn } from "@/lib/utils";
 import { listQuotes } from "@/lib/db";
-import { money, shortDate } from "@/lib/format";
+import { money2, shortDate } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
 import { borradoresOlvidados, detalleBorrador, estadoDeSeguimiento, pendientesDeSeguimiento } from "@/lib/seguimiento";
 import { securityConfig } from "@/lib/security/config";
@@ -92,13 +92,13 @@ export default async function Home() {
         <section aria-label="Resumen" className="talonario overflow-hidden rounded-2xl bg-card shadow-md">
           <Stat
             label="Anticipos por cobrar"
-            value={money(porCobrar)}
+            value={money2(porCobrar)}
             note="de trabajos aceptados"
             tone="warning"
             pendiente={porCobrar > 0}
           />
-          <Stat label="Anticipos cobrados" value={money(cobrado)} note="ya en tu cuenta" tone="success" />
-          <Stat label="Total cotizado" value={money(cotizado)} note={`${valido.length} cotizaciones vigentes`} />
+          <Stat label="Anticipos cobrados" value={money2(cobrado)} note="ya en tu cuenta" tone="success" />
+          <Stat label="Total cotizado" value={money2(cotizado)} note={`${valido.length} cotizaciones vigentes`} />
           <Stat
             label="Trabajos ganados"
             value={`${cierre}%`}
@@ -175,7 +175,7 @@ export default async function Home() {
                             q.status === "perdida" ? "text-muted-foreground line-through" : "text-foreground"
                           )}
                         >
-                          {money(q.total)}
+                          {money2(q.total)}
                         </span>
                       </div>
 
@@ -187,17 +187,17 @@ export default async function Home() {
                             q.status === "perdida" ? "text-muted-foreground line-through" : "text-foreground"
                           )}
                         >
-                          {money(q.total)}
+                          {money2(q.total)}
                         </p>
                         <p className="type-caption tnum truncate text-muted-foreground">
-                          anticipo {money(q.anticipo)}
+                          anticipo {money2(q.anticipo)}
                         </p>
                       </div>
 
                       <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-0">
                         <StatusBadge status={q.status} />
                         <span className="type-caption tnum text-muted-foreground lg:hidden">
-                          anticipo {money(q.anticipo)} · {shortDate(q.createdAt)}
+                          anticipo {money2(q.anticipo)} · {shortDate(q.createdAt)}
                         </span>
                       </div>
 

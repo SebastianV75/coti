@@ -79,7 +79,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     expect(url.origin + url.pathname).toBe(`https://wa.me/${enviada.cliente.telefono}`);
     const texto = url.searchParams.get("text")!;
     expect(texto).toContain(enviada.mensaje);
-    expect(texto).toContain(`Te dejo la cotización ${enviada.folio}: http://localhost:${PORT}/pagar/${enviada.id}`);
+    expect(texto).toContain(`Aquí está la cotización ${enviada.folio}: http://localhost:${PORT}/pagar/${enviada.id}`);
     expect(texto).toContain(`Total ${mx2(enviada.total)} · Anticipo ${mx2(enviada.anticipo)}`);
     await expect(wa).toHaveAttribute("target", "_blank");
   });

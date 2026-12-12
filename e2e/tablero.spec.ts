@@ -1,6 +1,6 @@
 import { STATUS_LABEL } from "../lib/types";
 import { SEED } from "./seed";
-import { createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx0, mx2, test, vencerSeguimiento } from "./base";
+import { createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test, vencerSeguimiento } from "./base";
 import resetData from "./global-setup";
 
 // Mismo puerto que playwright.config.ts (E2E_PORT o 3202).
@@ -46,9 +46,9 @@ test.describe("Tablero (/)", () => {
 
     await page.goto("/");
     const resumen = page.getByRole("region", { name: "Resumen" });
-    await expect(resumen).toContainText(juntos("Anticipos por cobrar", mx0(porCobrar)));
-    await expect(resumen).toContainText(juntos("Anticipos cobrados", mx0(cobrado)));
-    await expect(resumen).toContainText(juntos("Total cotizado", mx0(cotizado)));
+    await expect(resumen).toContainText(juntos("Anticipos por cobrar", mx2(porCobrar)));
+    await expect(resumen).toContainText(juntos("Anticipos cobrados", mx2(cobrado)));
+    await expect(resumen).toContainText(juntos("Total cotizado", mx2(cotizado)));
     await expect(resumen).toContainText(`${valido.length} cotizaciones vigentes`);
     await expect(resumen).toContainText(juntos("Trabajos ganados", `${cierre}%`));
     await expect(resumen).toContainText(`${ganadas.length} de ${cerradas.length} que ya decidieron`);
@@ -87,7 +87,7 @@ test.describe("Tablero (/)", () => {
       const filaEnviada = seccion.getByRole("listitem").filter({ hasText: enviada.folio });
       await expect(filaEnviada).toContainText("Roberto Salas");
       await expect(filaEnviada).toContainText("Enviada hace 4 días");
-      await expect(filaEnviada).toContainText(mx0(enviada.total));
+      await expect(filaEnviada).toContainText(mx2(enviada.total));
 
       const filaAceptada = seccion.getByRole("listitem").filter({ hasText: aceptada.folio });
       await expect(filaAceptada).toContainText("Casa Ferretera del Sur");

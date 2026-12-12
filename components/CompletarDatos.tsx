@@ -20,6 +20,10 @@ import { ButtonFaces } from "@/components/ui/button-faces";
 
 const fmt = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
 
+/** "ml" se lee como mililitros; al preguntar se escribe completo (en el catálogo son metros lineales). */
+const unidadClara = (cantidad: number, unidad: string) =>
+  unidad === "ml" ? (cantidad === 1 ? "metro lineal" : "metros lineales") : unidadPlural(cantidad, unidad);
+
 /** Cantidad escrita a centavos; null si no es un número mayor que cero. */
 function cantidadDe(raw: string): number | null {
   const n = parseMonto(raw);
@@ -58,7 +62,7 @@ export default function CompletarDatos({
   const cantidadId = (c: PreguntaCantidad) => `${uid}-c-${c.conceptoId}`;
   const valor = (c: PreguntaCantidad) => valores[c.conceptoId] ?? "";
   const pregunta = (c: PreguntaCantidad) => {
-    const unidades = unidadPlural(2, c.unidad);
+    const unidades = unidadClara(2, c.unidad);
     const concepto = `${c.concepto.charAt(0).toLowerCase()}${c.concepto.slice(1)}`;
     return `¿${/as$/.test(unidades) ? "Cuántas" : "Cuántos"} ${unidades} de ${concepto}?`;
   };
@@ -82,9 +86,9 @@ export default function CompletarDatos({
       const id = cantidadId(c);
       if (valor(c).trim() === "" && !nada) continue;
       const n = cantidadDe(valor(c));
-      if (n === null) errores[id] = `Escribe cuántos ${unidadPlural(2, c.unidad)}, mayor que cero.`;
+      if (n === null) errores[id] = `Escribe cuántos ${unidadClara(2, c.unidad)}, mayor que cero.`;
       else if (c.limite !== null && n > c.limite) {
-        errores[id] = `No puede pasar de ${fmt(c.limite)} ${unidadPlural(c.limite, c.unidad)}.`;
+        errores[id] = `No puede pasar de ${fmt(c.limite)} ${unidadClara(c.limite, c.unidad)}.`;
       }
     }
     for (const id of [nombreId, telefonoId, ...cantidades.map(cantidadId)]) if (errores[id]) orden.push(id);
@@ -222,7 +226,7 @@ export default function CompletarDatos({
                     aria-describedby={describedBy(id)}
                   />
                   <span aria-hidden className="type-caption text-muted-foreground">
-                    {c.unidad}
+                    {unidadClara(2, c.unidad)}
                   </span>
                 </div>
                 {errors[id] && <FieldError id={`${id}-error`}>{errors[id]}</FieldError>}

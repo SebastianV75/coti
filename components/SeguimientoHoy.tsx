@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { apiError } from "@/lib/client/api-error";
-import { longDate, money } from "@/lib/format";
+import { longDate, money2 } from "@/lib/format";
 import { DIAS_POSPONER, recordatorioMensaje } from "@/lib/seguimiento";
 import type { QuoteStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -138,14 +138,14 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
                           {item.cliente}
                         </Link>
                         <span className="type-heading tnum shrink-0 text-foreground sm:hidden">
-                          {money(item.total)}
+                          {money2(item.total)}
                         </span>
                       </div>
                       <p className="type-caption tnum text-muted-foreground">
                         <span className="type-code">{item.folio}</span>
-                        <span className="hidden sm:inline"> · {money(item.total)}</span>
+                        <span className="hidden sm:inline"> · {money2(item.total)}</span>
                         {" · "}
-                        anticipo {money(item.anticipo)}
+                        anticipo {money2(item.anticipo)}
                       </p>
                       <p className="type-caption flex items-center gap-1.5 text-foreground">
                         {item.status === "borrador" ? (

@@ -1,4 +1,4 @@
-import { createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx0, mx2, test } from "./base";
+import { createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test } from "./base";
 import type { APIRequestContext } from "@playwright/test";
 
 async function aceptada(request: APIRequestContext) {
@@ -65,7 +65,7 @@ test.describe("Checkout del anticipo (/pagar/[id])", () => {
     // Tablero: la métrica de cobrados sube por el anticipo y la fila queda como pagada.
     await page.goto("/");
     const cobrado = antes + q.anticipo;
-    await expect(page.getByRole("region", { name: "Resumen" })).toContainText(juntos("Anticipos cobrados", mx0(cobrado)));
+    await expect(page.getByRole("region", { name: "Resumen" })).toContainText(juntos("Anticipos cobrados", mx2(cobrado)));
     await expect(page.getByRole("link", { name: new RegExp(`${q.cliente.nombre}.*Anticipo pagado`, "s") }).first()).toBeVisible();
 
     await page.goto(`/cotizacion/${q.id}`);

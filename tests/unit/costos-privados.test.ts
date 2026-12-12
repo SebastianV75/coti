@@ -86,7 +86,7 @@ describe("lo que ve el cliente no trae costos ni ganancia", () => {
     const payUrl = `https://coti.mx/pagar/${quote.id}`;
     const mensaje = safeMessage(quote.mensaje, quote.cliente.nombre, quote.trabajo.descripcion);
     // Misma plantilla que arma components/QuoteActions.tsx al enviar.
-    const alEnviar = `${mensaje}\n\nTe dejo la cotización ${quote.folio}: ${payUrl}\n\nTotal ${money2(quote.total)} · Anticipo ${money2(quote.anticipo)}`;
+    const alEnviar = `${mensaje}\n\nAquí está la cotización ${quote.folio}: ${payUrl}\n\nTotal ${money2(quote.total)} · Anticipo ${money2(quote.anticipo)}`;
     const recordatorios = (["enviada", "aceptada"] as const).map((status) => recordatorioMensaje({ ...quote, status }, payUrl));
     for (const texto of [alEnviar, ...recordatorios]) {
       for (const cifra of PRIVADAS) expect(texto).not.toContain(cifra);

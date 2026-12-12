@@ -24,7 +24,7 @@ export const linkDePago = (origin: string, id: Quote["id"]) => `${origin}/pagar/
 
 /** El mensaje con el que se manda la cotización por primera vez. */
 export function mensajeCotizacion(q: Pick<Quote, "mensaje" | "folio" | "total" | "anticipo">, payUrl: string): string {
-  return `${q.mensaje}\n\nTe dejo la cotización ${q.folio}: ${payUrl}\n\nTotal ${money2(q.total)} · Anticipo ${money2(
+  return `${q.mensaje}\n\nAquí está la cotización ${q.folio}: ${payUrl}\n\nTotal ${money2(q.total)} · Anticipo ${money2(
     q.anticipo
   )}`;
 }
