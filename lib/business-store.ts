@@ -3,6 +3,7 @@ import { dataDir } from "./db";
 import { readJsonFileSync, serialQueue, statStampSync, writeJsonAtomic } from "./json-file";
 import { negocioInputSchema, type NegocioInput } from "./negocio-input";
 import { assertBusinessEditable } from "./security/catalog-guard";
+import type { Permisos } from "./security/dueno";
 
 /**
  * Datos del negocio guardados desde la app en `negocio.json` (dataDir()). Solo existe si
@@ -37,9 +38,12 @@ export function readSavedBusiness(): SavedBusiness {
 
 const chain = serialQueue();
 
-/** Guarda los datos ya validados con `negocioInputSchema`. Con la protección de la demo activa lanza 403. */
-export async function saveBusiness(input: NegocioInput): Promise<SavedBusiness> {
-  assertBusinessEditable();
+/**
+ * Guarda los datos ya validados con `negocioInputSchema`. Lanza 403 si quien pide no puede
+ * editar el negocio (`permisos`; sin ellos, los de un visitante: ver lib/security/dueno.ts).
+ */
+export async function saveBusiness(input: NegocioInput, permisos?: Permisos): Promise<SavedBusiness> {
+  assertBusinessEditable(permisos);
   return chain(async () => {
     await writeJsonAtomic(businessFile(), input);
     cache = null;

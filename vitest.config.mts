@@ -9,6 +9,7 @@ export default defineConfig({
     testTimeout: 15000,
     // Las pruebas de la API cambian el estado de las cotizaciones de ejemplo;
     // tests/unit/security-*.test.ts prueba la protección encendida.
-    env: { COTI_PROTECT_SEEDS: "false" },
+    // Sin clave de dueño salvo en las pruebas del modo dueño (tests/unit/modo-dueno.test.ts).
+    env: { COTI_PROTECT_SEEDS: "false", COTI_CLAVE_DUENO: "" },
   },
 });

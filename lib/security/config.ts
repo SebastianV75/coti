@@ -38,6 +38,8 @@ export type SecurityConfig = {
     read: Quota;
     /** Páginas HTML y navegación RSC. */
     page: Quota;
+    /** POST /api/dueno: intentos de clave del modo dueño. Estricto para frenar adivinanzas. */
+    owner: Quota;
   };
   agent: {
     maxPerHour: number;
@@ -58,6 +60,7 @@ export function securityConfig(env: Record<string, string | undefined> = process
       write: parseQuota(env.COTI_RATE_WRITE, { limit: 30, windowMs: 10 * 60_000 }),
       read: parseQuota(env.COTI_RATE_READ, { limit: 120, windowMs: 60_000 }),
       page: parseQuota(env.COTI_RATE_PAGE, { limit: 600, windowMs: 60_000 }),
+      owner: parseQuota(env.COTI_RATE_OWNER, { limit: 10, windowMs: 10 * 60_000 }),
     },
     agent: {
       maxPerHour: int(env.COTI_MAX_AGENT_RUNS_PER_HOUR, 40),

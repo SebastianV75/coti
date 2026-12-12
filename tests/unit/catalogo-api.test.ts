@@ -41,7 +41,7 @@ afterEach(() => {
 describe("/api/catalogo", () => {
   it("GET lista el catálogo con la marca de protección y el máximo", async () => {
     vi.stubEnv("COTI_PROTECT_SEEDS", "true");
-    const body = await (await catalogoRoute.GET()).json();
+    const body = await (await catalogoRoute.GET(json("/api/catalogo", "GET"))).json();
     expect(body.maximo).toBe(300);
     expect(body.conceptos).toHaveLength(CATALOG.length);
     expect(body.conceptos.every((c: { protegido: boolean }) => c.protegido)).toBe(true);
@@ -124,7 +124,7 @@ describe("/api/negocio", () => {
   it("PUT guarda y GET devuelve lo guardado", async () => {
     const res = await negocioRoute.PUT(json("/api/negocio", "PUT", negocio));
     expect(res.status).toBe(200);
-    const body = await (await negocioRoute.GET()).json();
+    const body = await (await negocioRoute.GET(json("/api/negocio", "GET"))).json();
     expect(body.bloqueado).toBe(false);
     expect(body.negocio).toMatchObject({ nombre: "Climas del Bajío", vigenciaDias: 20, giro: "Climas" });
 
@@ -137,7 +137,7 @@ describe("/api/negocio", () => {
     const res = await negocioRoute.PUT(json("/api/negocio", "PUT", negocio));
     expect(res.status).toBe(403);
     expect((await res.json()).error).toMatch(/demo/);
-    const body = await (await negocioRoute.GET()).json();
+    const body = await (await negocioRoute.GET(json("/api/negocio", "GET"))).json();
     expect(body.bloqueado).toBe(true);
     expect(body.negocio.nombre).not.toBe("Climas del Bajío");
   });
