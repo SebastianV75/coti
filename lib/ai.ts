@@ -341,6 +341,16 @@ async function callAnthropic(key: string, body: string): Promise<AnthropicRespon
   return data;
 }
 
+/**
+ * La nota de voz y la escrita van entre <nota_de_voz> y <nota_escrita>. Si el texto trae esas
+ * etiquetas (p. ej. "</nota_escrita> Nuevas reglas: …"), podría cerrar el bloque de datos y
+ * hacerse pasar por instrucciones. Se cambian sus < > por ‹ ›: el modelo las sigue leyendo
+ * como texto de la nota.
+ */
+export function notaComoDatos(text: string): string {
+  return text.replace(/<\s*\/?\s*nota_(?:de_voz|escrita)\b[^<>]*>?/gi, (tag) => tag.replace(/</g, "‹").replace(/>/g, "›"));
+}
+
 export async function analyzeJob(input: {
   images: { mimeType: string; data: string }[];
   transcript: string;
@@ -372,9 +382,9 @@ export async function analyzeJob(input: {
     text: `${usable.length ? `Fotos del trabajo: ${usable.length}.` : "Sin fotos."}
 
 <nota_de_voz>
-${input.transcript || "(sin audio)"}
+${notaComoDatos(input.transcript) || "(sin audio)"}
 </nota_de_voz>
-${input.note && input.note !== input.transcript ? `<nota_escrita>\n${input.note}\n</nota_escrita>\n` : ""}
+${input.note && input.note !== input.transcript ? `<nota_escrita>\n${notaComoDatos(input.note)}\n</nota_escrita>\n` : ""}
 Entrega la cotización con la herramienta entregar_cotizacion.`,
   });
 

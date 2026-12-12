@@ -129,6 +129,26 @@ describe("db", () => {
     expect(JSON.parse(await fs.readFile(dbPath(), "utf8"))).toHaveLength(4);
   });
 
+  it("un registro incompleto se omite (con copia del archivo) y no tumba el resto", async () => {
+    const buena = makeQuote({ id: "ok-1" });
+    const incompletas = [
+      { id: "x", folio: "F", createdAt: "2026-01-01" }, // sin cliente, trabajo ni partidas
+      { ...buena, id: "x2", items: null },
+      { ...buena, id: "x3", status: "inventado" },
+    ];
+    await fs.writeFile(dbPath(), JSON.stringify([buena, ...incompletas]), "utf8");
+    const vistos = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const all = await listQuotes();
+    expect(all.map((q) => q.id)).toEqual(["ok-1"]);
+    expect(await getQuote("x")).toBeUndefined();
+    // El archivo original queda intacto en la copia.
+    const copia = (await fs.readdir(ctx.dir)).find((f) => f.includes(".corrupt-"));
+    expect(copia).toBeDefined();
+    expect(JSON.parse(await fs.readFile(path.join(ctx.dir, copia!), "utf8"))).toHaveLength(4);
+    expect(vistos).toHaveBeenCalledOnce();
+    vistos.mockRestore();
+  });
+
   it("JSON válido pero que no es una lista también se recupera", async () => {
     await fs.writeFile(dbPath(), '{"quotes": []}', "utf8");
     expect(await listQuotes()).toHaveLength(4);
@@ -361,6 +381,21 @@ describe("completarDatosCliente", () => {
       expect(after?.cliente.nombre).toBe("");
       expect(after?.faltantes).toEqual(faltantes);
     }
+  });
+
+  it("revisa el estado y escribe en una sola operación: un cambio simultáneo no se cuela en medio", async () => {
+    await insertQuote(makeQuote({ id: "cd-race", folio: "COT-2026-0990", cliente: sinDatos, faltantes }));
+    // Las dos llamadas entran a la cola a la vez: completar va primero y termina antes de "perdida".
+    const [r, t] = await Promise.all([
+      completarDatosCliente("cd-race", { nombre: "Ana" }),
+      transitionQuote("cd-race", "perdida", canTransition),
+    ]);
+    if (!r.ok) throw new Error("debía guardar");
+    expect(r.quote.status).toBe("borrador");
+    expect(t.ok).toBe(true);
+    const after = await getQuote("cd-race");
+    expect(after?.status).toBe("perdida");
+    expect(after?.cliente.nombre).toBe("Ana");
   });
 
   it("id inexistente → not_found", async () => {
