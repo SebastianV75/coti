@@ -4,23 +4,26 @@ import type { PriceEntry } from "./types";
  * "Mis precios": lista que Coti usa para cotizar. Cada negocio carga la suya desde
  * /precios (se guarda en `catalog.json`, ver lib/catalog-store.ts). Esta es la lista con
  * la que arranca la app: precios de mercado de Guadalajara (jul-dic 2026) para la demo.
+ * Los costos son de ejemplo (margen de 30 a 45 %) para que cada cotización muestre la ganancia
+ * estimada. Nunca llegan al cliente (`paraCliente` en lib/ganancia.ts) ni al modelo
+ * (`catalogContext` en lib/ai.ts solo manda id, categoría, concepto y unidad).
  */
 export const CATALOG: PriceEntry[] = [
-  { id: "imp-limpieza", categoria: "Impermeabilización", concepto: "Limpieza y preparación de superficie", unidad: "m²", precio: 35 },
-  { id: "imp-grietas", categoria: "Impermeabilización", concepto: "Sellado de grietas y fisuras", unidad: "ml", precio: 180 },
-  { id: "imp-acrilico-5", categoria: "Impermeabilización", concepto: "Impermeabilizante acrílico 5 años (3 capas)", unidad: "m²", precio: 210 },
-  { id: "imp-refuerzo-tinaco", categoria: "Impermeabilización", concepto: "Refuerzo en zona de tinaco o bajada", unidad: "servicio", precio: 1450 },
-  { id: "imp-prefabricado-10", categoria: "Impermeabilización", concepto: "Impermeabilizante prefabricado 10 años", unidad: "m²", precio: 265 },
-  { id: "pin-vinilica", categoria: "Pintura", concepto: "Pintura vinílica interior (2 manos)", unidad: "m²", precio: 95 },
-  { id: "pin-resane", categoria: "Pintura", concepto: "Resane y plastecido de muros", unidad: "m²", precio: 120 },
-  { id: "pin-esmalte-herreria", categoria: "Pintura", concepto: "Pintura de esmalte en herrería", unidad: "m²", precio: 150 },
-  { id: "plo-visita", categoria: "Plomería", concepto: "Visita y diagnóstico", unidad: "servicio", precio: 450 },
-  { id: "plo-llave", categoria: "Plomería", concepto: "Cambio de llave o mezcladora", unidad: "servicio", precio: 850 },
-  { id: "plo-fuga-muro", categoria: "Plomería", concepto: "Reparación de fuga en muro", unidad: "servicio", precio: 1650 },
-  { id: "ele-contacto", categoria: "Electricidad", concepto: "Salida nueva de contacto", unidad: "punto", precio: 780 },
-  { id: "ele-centro-carga", categoria: "Electricidad", concepto: "Cambio de centro de carga", unidad: "servicio", precio: 2800 },
-  { id: "alb-muro-block", categoria: "Albañilería", concepto: "Muro de block (12 cm)", unidad: "m²", precio: 620 },
-  { id: "alb-firme", categoria: "Albañilería", concepto: "Firme de concreto de 10 cm", unidad: "m²", precio: 540 },
+  { id: "imp-limpieza", categoria: "Impermeabilización", concepto: "Limpieza y preparación de superficie", unidad: "m²", precio: 35, costo: 22 },
+  { id: "imp-grietas", categoria: "Impermeabilización", concepto: "Sellado de grietas y fisuras", unidad: "ml", precio: 180, costo: 110 },
+  { id: "imp-acrilico-5", categoria: "Impermeabilización", concepto: "Impermeabilizante acrílico 5 años (3 capas)", unidad: "m²", precio: 210, costo: 135 },
+  { id: "imp-refuerzo-tinaco", categoria: "Impermeabilización", concepto: "Refuerzo en zona de tinaco o bajada", unidad: "servicio", precio: 1450, costo: 880 },
+  { id: "imp-prefabricado-10", categoria: "Impermeabilización", concepto: "Impermeabilizante prefabricado 10 años", unidad: "m²", precio: 265, costo: 175 },
+  { id: "pin-vinilica", categoria: "Pintura", concepto: "Pintura vinílica interior (2 manos)", unidad: "m²", precio: 95, costo: 58 },
+  { id: "pin-resane", categoria: "Pintura", concepto: "Resane y plastecido de muros", unidad: "m²", precio: 120, costo: 72 },
+  { id: "pin-esmalte-herreria", categoria: "Pintura", concepto: "Pintura de esmalte en herrería", unidad: "m²", precio: 150, costo: 95 },
+  { id: "plo-visita", categoria: "Plomería", concepto: "Visita y diagnóstico", unidad: "servicio", precio: 450, costo: 260 },
+  { id: "plo-llave", categoria: "Plomería", concepto: "Cambio de llave o mezcladora", unidad: "servicio", precio: 850, costo: 520 },
+  { id: "plo-fuga-muro", categoria: "Plomería", concepto: "Reparación de fuga en muro", unidad: "servicio", precio: 1650, costo: 1050 },
+  { id: "ele-contacto", categoria: "Electricidad", concepto: "Salida nueva de contacto", unidad: "punto", precio: 780, costo: 470 },
+  { id: "ele-centro-carga", categoria: "Electricidad", concepto: "Cambio de centro de carga", unidad: "servicio", precio: 2800, costo: 1850 },
+  { id: "alb-muro-block", categoria: "Albañilería", concepto: "Muro de block (12 cm)", unidad: "m²", precio: 620, costo: 420 },
+  { id: "alb-firme", categoria: "Albañilería", concepto: "Firme de concreto de 10 cm", unidad: "m²", precio: 540, costo: 360 },
 ];
 
 /** Ids de los conceptos sembrados: en la demo pública no se editan ni se borran. */

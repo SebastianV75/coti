@@ -6,7 +6,14 @@ import { buildQuotePdf } from "@/lib/pdf";
 import { safeMessage } from "@/lib/pricing";
 import { recordatorioMensaje } from "@/lib/seguimiento";
 import type { LineItem } from "@/lib/types";
-import { makeQuote } from "./helpers";
+import { makeQuote, setupTempData } from "./helpers";
+import { NextRequest } from "next/server";
+import * as quotesRoute from "@/app/api/quotes/route";
+import * as quoteRoute from "@/app/api/quotes/[id]/route";
+import { CATALOG } from "@/lib/catalog";
+import { getQuote } from "@/lib/db";
+import { systemPrompt, toolSchema } from "@/lib/ai";
+import type { Quote } from "@/lib/types";
 
 /** Texto dibujado en todas las páginas del PDF (pdf-lib escribe cada texto como <hex> Tj). */
 async function pdfText(bytes: Uint8Array): Promise<string> {
@@ -91,5 +98,64 @@ describe("lo que ve el cliente no trae costos ni ganancia", () => {
     const m = safeMessage("Hola Laura, el costo es de $1,913 y la ganancia $2,338.50.", "Laura", "Instalación");
     expect(m).not.toContain("1,913");
     expect(m).not.toContain("2,338.50");
+  });
+});
+
+describe("costos de demostración del catálogo de ejemplo", () => {
+  const ctx = setupTempData();
+  const BASE = "http://localhost:3000";
+  const COSTOS = CATALOG.map((p) => p.costo!);
+
+  it("los 15 conceptos de ejemplo traen costo con un margen de 30 a 45 %", () => {
+    expect(CATALOG).toHaveLength(15);
+    for (const p of CATALOG) {
+      expect(typeof p.costo, p.id).toBe("number");
+      const margen = (p.precio - p.costo!) / p.precio;
+      expect(margen, p.id).toBeGreaterThanOrEqual(0.3);
+      expect(margen, p.id).toBeLessThanOrEqual(0.45);
+    }
+  });
+
+  it("una cotización nueva tiene ganancia estimada, pero la API, el listado y el PDF no traen costos", async () => {
+    expect(ctx.dir).toBeTruthy();
+    const form = new FormData();
+    form.append("note", "Impermeabilizar azotea de 8 por 12 con grietas para la señora Laura, cel 33 1234 5678");
+    const res = await quotesRoute.POST(new NextRequest(`${BASE}/api/quotes`, { method: "POST", body: form }));
+    expect(res.status).toBe(200);
+    const creada = (await res.json()) as { quote: Quote };
+    expect(JSON.stringify(creada)).not.toMatch(/costo/i);
+
+    // Guardada sí tiene los costos: el dueño ve la ganancia estimada.
+    const guardada = (await getQuote(creada.quote.id))!;
+    expect(guardada.items.every((i) => typeof i.costoUnitario === "number")).toBe(true);
+    const g = gananciaEstimada(guardada.items);
+    expect(g.conCosto).toBe(guardada.items.length);
+    expect(g.ganancia).toBeGreaterThan(0);
+
+    const detalle = await quoteRoute.GET(new NextRequest(`${BASE}/api/quotes/${guardada.id}`), {
+      params: Promise.resolve({ id: guardada.id }),
+    });
+    const listado = await quotesRoute.GET();
+    const pdf = await pdfText(await buildQuotePdf(guardada));
+    const costoTotal = money2(g.costo);
+    for (const texto of [JSON.stringify(await detalle.json()), JSON.stringify(await listado.json()), pdf]) {
+      expect(texto).not.toMatch(/costo|ganancia|margen/i);
+      expect(texto).not.toContain(costoTotal);
+    }
+  });
+
+  it("la página de pago recibe la cotización sin costos", () => {
+    const q = makeQuote({ items: CATALOG.slice(0, 3).map((p) => ({ descripcion: p.concepto, cantidad: 1, unidad: p.unidad, precioUnitario: p.precio, total: p.precio, costoUnitario: p.costo })) });
+    expect(JSON.stringify(paraCliente(q))).not.toMatch(/costoUnitario/);
+  });
+
+  it("los costos no entran al prompt de Claude", () => {
+    const prompt = systemPrompt(CATALOG, { nombre: "Impermeabilizaciones Valenzuela" });
+    const schema = JSON.stringify(toolSchema(CATALOG));
+    expect(prompt).toContain(CATALOG[0].concepto);
+    for (const texto of [prompt, schema]) {
+      expect(texto).not.toMatch(/costo/i);
+      for (const c of COSTOS) expect(texto).not.toMatch(new RegExp(`\\b${c}\\b`));
+    }
   });
 });

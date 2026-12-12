@@ -69,6 +69,11 @@ export default function ImportarLista({
           omitidos.length ? `; ${omitidos.length} ${omitidos.length === 1 ? "fila quedó fuera" : "filas quedaron fuera"}` : ""
         }.`
       );
+    } catch {
+      // Sin red (o una respuesta que no se pudo leer): lo pegado se queda para reintentar.
+      toast.error("No se pudo cargar la lista", {
+        description: "Revisa tu conexión e inténtalo otra vez. Lo que pegaste sigue aquí.",
+      });
     } finally {
       setBusy(false);
     }

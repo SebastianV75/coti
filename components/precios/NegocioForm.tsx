@@ -121,7 +121,8 @@ export default function NegocioForm({ inicial, bloqueado }: { inicial: NegocioVi
           </Alert>
         )}
         <form onSubmit={submit} noValidate aria-label="Datos del negocio" className="flex flex-col gap-4">
-          <fieldset disabled={bloqueado || busy} className="grid gap-4 sm:grid-cols-2">
+          {/* En la demo, solo lectura y no desactivados: el texto se lee en su color normal. */}
+          <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
             {CAMPOS.map(({ campo, label, max, ayuda, multiline, inputMode, autoComplete }) => {
               const id = `${uid}-${campo}`;
               const error = errores[campo];
@@ -134,6 +135,8 @@ export default function NegocioForm({ inicial, bloqueado }: { inicial: NegocioVi
                 onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
                   setV((prev) => ({ ...prev, [campo]: e.target.value })),
                 maxLength: max,
+                readOnly: bloqueado,
+                className: bloqueado ? "bg-muted" : undefined,
                 "aria-invalid": error ? true : undefined,
                 "aria-describedby": describedBy,
               };
