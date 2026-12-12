@@ -1,6 +1,11 @@
+import { WORDMARK } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
-/* Marca de Coti: la palabra en Archivo condensada, como rótulo, y el punto terracota. */
+/*
+ * Marca de Coti: "coti" en Archivo condensada, como rótulo, y el punto
+ * cuadrado terracota. Se dibuja con los trazos de lib/brand.ts para que sea
+ * idéntica al ícono y a las imágenes para compartir.
+ */
 export default function Logo({
   tone = "ink",
   size = "default",
@@ -10,18 +15,30 @@ export default function Logo({
   size?: "sm" | "default";
   className?: string;
 }) {
+  const { dot } = WORDMARK;
+  // Ancho explícito: dentro de un flex en columna el SVG se estiraría y quedaría centrado.
+  const height = size === "sm" ? 1.125 : 1.375;
   return (
-    <span className={cn("inline-flex items-baseline gap-1", className)}>
-      <span
-        className={cn(
-          "font-display font-extrabold leading-none [font-stretch:75%]",
-          size === "sm" ? "text-[1.5rem]" : "text-[1.875rem]",
-          tone === "paper" ? "text-console-foreground" : "text-foreground"
-        )}
-      >
-        coti
-      </span>
-      <span aria-hidden className="mb-[3px] size-2 rounded-[2px] bg-primary" />
-    </span>
+    <svg
+      viewBox={`0 0 ${WORDMARK.w} ${WORDMARK.h}`}
+      role="img"
+      aria-label="Coti"
+      style={{ height: `${height}rem`, width: `${(height * WORDMARK.w) / WORDMARK.h}rem` }}
+      className={cn(
+        "block shrink-0",
+        tone === "paper" ? "text-console-foreground" : "text-foreground",
+        className
+      )}
+    >
+      <path d={WORDMARK.d} fill="currentColor" />
+      <rect
+        x={dot.x}
+        y={dot.y}
+        width={dot.size}
+        height={dot.size}
+        rx={dot.r}
+        className={tone === "paper" ? "fill-console-active" : "fill-primary"}
+      />
+    </svg>
   );
 }
