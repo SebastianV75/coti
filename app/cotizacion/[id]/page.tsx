@@ -2,7 +2,7 @@ import { paraCliente } from "@/lib/ganancia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon, MicIcon } from "lucide-react";
+import { ArrowLeftIcon, MessageSquareQuoteIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
 import QuoteActions from "@/components/QuoteActions";
@@ -289,8 +289,9 @@ export default async function QuotePage({
               <Card size="sm" className="gap-2 bg-muted shadow-none inset-shadow-well">
                 <CardHeader>
                   <p className="type-eyebrow flex items-center gap-1.5 text-muted-foreground">
-                    <MicIcon aria-hidden className="size-3.5" />
-                    Lo que Coti escuchó
+                    {/* La nota pudo ser de voz o escrita: el título y el icono sirven para las dos. */}
+                    <MessageSquareQuoteIcon aria-hidden className="size-3.5" />
+                    Lo que le contaste a Coti
                   </p>
                 </CardHeader>
                 <CardContent>

@@ -159,7 +159,8 @@ export default function CheckoutClient({
             )}
 
             <p className="type-micro text-muted-foreground">
-              {vigencia ? `Válida hasta el ${vigencia}. ` : ""}La emite {businessName}. Precios en pesos mexicanos.
+              {/* Ya pagada, la vigencia no aplica y su fecha suele estar vencida. */}
+              {vigencia && state !== "done" ? `Válida hasta el ${vigencia}. ` : ""}La emite {businessName}. Precios en pesos mexicanos.
             </p>
 
             <div className="flex flex-col gap-2">
@@ -186,7 +187,9 @@ export default function CheckoutClient({
       <div className={cn("ticket-shadow", celebrar && "animate-thunk [animation-delay:200ms]")}>
         <div className="edge-perforated rounded-md bg-card">
           <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
-            <p className="type-caption text-console-muted">Estás pagando a</p>
+            <p className="type-caption text-console-muted">
+              {vencida ? "Cotización de" : state === "done" ? "Pagado a" : "Estás pagando a"}
+            </p>
             {vencida ? (
               <h1 className="type-heading">{businessName}</h1>
             ) : (

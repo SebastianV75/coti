@@ -207,9 +207,13 @@ function FilaConcepto({
         <span className="flex min-w-0 flex-col gap-1">
           <span className="type-body-sm min-w-0 break-words text-foreground">{p.concepto}</span>
           {p.costo !== undefined && (
-            <span className="type-code text-muted-foreground">
-              Costo {money2(p.costo)}
-              {margen !== null ? ` · margen ${margen}%` : ""}
+            // Cada dato se parte entero: "margen" no queda en una línea y el porcentaje en otra.
+            <span className="type-code flex flex-wrap gap-x-[1ch] text-muted-foreground">
+              <span className="whitespace-nowrap">
+                Costo {money2(p.costo)}
+                {margen !== null ? " ·" : ""}
+              </span>{" "}
+              {margen !== null && <span className="whitespace-nowrap">margen {margen}%</span>}
             </span>
           )}
         </span>

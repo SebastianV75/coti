@@ -276,7 +276,8 @@ function Stat({
   return (
     <div className={cn("@container flex min-w-0 flex-col gap-1.5 px-4 py-4 sm:px-6 sm:py-5", pendiente && "bg-warning-soft")}>
       <p className="type-eyebrow text-muted-foreground">{label}</p>
-      {/* Los importes se alinean abajo aunque la etiqueta de al lado ocupe dos líneas.
+      {/* Los importes se alinean abajo aunque la etiqueta de al lado ocupe dos líneas; la nota
+          reserva dos líneas en celular para que una nota larga no suba su importe.
           El tamaño se ajusta al ancho del talón para que un monto con centavos no se parta en el celular. */}
       <p
         className={cn(
@@ -286,7 +287,7 @@ function Stat({
       >
         {value}
       </p>
-      <p className="type-micro text-muted-foreground">{note}</p>
+      <p className="type-micro min-h-[2lh] text-muted-foreground lg:min-h-0">{note}</p>
     </div>
   );
 }
