@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAgent } from "@/lib/agent";
 import { insertQuote, listQuotes } from "@/lib/db";
 import { CATALOG } from "@/lib/catalog";
+import { money2 } from "@/lib/format";
 import { setupTempData } from "./helpers";
 
 setupTempData();
@@ -31,6 +32,12 @@ describe("agente en modo demo (sin llave)", () => {
     ]);
     expect(q.steps.every((s) => s.status === "ok" && s.label && s.detail)).toBe(true);
     expect(q.steps.find((s) => s.id === "mirar")?.label).toContain("2 fotos");
+    // Los montos de los pasos salen con centavos, igual que en el resto de la app.
+    const norm = (s: string) => s.replace(/ /g, " ");
+    expect(norm(q.steps.find((s) => s.id === "calcular")!.detail)).toBe(
+      norm(`Subtotal ${money2(q.subtotal)} + IVA = ${money2(q.total)}`)
+    );
+    expect(q.steps.find((s) => s.id === "pdf")!.detail).toContain(`anticipo de ${money2(q.anticipo)}`);
   });
 
   it("calcula subtotal, IVA 16 %, total y anticipo 50 % con precios del catálogo", async () => {

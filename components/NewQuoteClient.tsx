@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRightIcon, CameraIcon, CheckIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, CameraIcon, CheckIcon, CircleAlertIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import type { AgentStep, Quote } from "@/lib/types";
-import { money } from "@/lib/format";
+import { money2 } from "@/lib/format";
 import { compressImages } from "@/lib/client/compress-image";
 import { cn } from "@/lib/utils";
 import Folio from "@/components/Folio";
@@ -20,12 +20,25 @@ import { Textarea } from "@/components/ui/textarea";
 
 type Photo = { file: File; url: string };
 
+/** Lo que se ve mientras Coti trabaja: en gerundio, porque está pasando. */
 const PIPELINE = [
   "Escuchando la nota de voz",
   "Leyendo las fotos del trabajo",
   "Buscando en tus precios",
   "Armando el PDF",
 ];
+
+/** Lo mismo antes de generar: en infinitivo, porque todavía no empieza. */
+const PASOS_PREVIOS = [
+  "Escuchar la nota de voz",
+  "Leer las fotos del trabajo",
+  "Buscar en tus precios",
+  "Armar el PDF",
+  "Dejártela lista para mandar por WhatsApp",
+];
+
+/** Límite de la nota escrita; el servidor recorta lo que pase de aquí (lib/schemas.ts). */
+const NOTA_MAX = 2000;
 
 /** Respuesta de error de la API (llegó al servidor): trae su mensaje y el código. */
 class ApiFailure extends Error {
@@ -36,6 +49,9 @@ class ApiFailure extends Error {
     super(message);
   }
 }
+
+/** Hubo respuesta, pero no se pudo leer (un 502 del proxy, una página HTML…). */
+const RESPUESTA_ILEGIBLE = "Coti no respondió bien. Inténtalo en un momento y toca “Generar cotización” otra vez.";
 
 export default function NewQuoteClient() {
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -56,6 +72,10 @@ export default function NewQuoteClient() {
   const [limited, setLimited] = useState(false);
   const [example, setExample] = useState(false);
   const [loadingExample, setLoadingExample] = useState(false);
+  // Archivos que no eran imágenes: se avisa en vez de ignorarlos callados.
+  const [aviso, setAviso] = useState<string | null>(null);
+  // Con qué fotos, audio y nota se armó la última cotización: sin cambios no se vuelve a generar.
+  const [firmaGenerada, setFirmaGenerada] = useState<string | null>(null);
 
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -91,7 +111,16 @@ export default function NewQuoteClient() {
   }, []);
 
   const addFiles = useCallback(async (files: FileList | File[]) => {
-    const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    const todos = Array.from(files);
+    const list = todos.filter((f) => f.type.startsWith("image/"));
+    const fuera = todos.length - list.length;
+    setAviso(
+      fuera === 0
+        ? null
+        : fuera === 1 && todos.length === 1
+          ? `“${todos[0].name}” no es una foto. Sube una imagen JPG, PNG o HEIC.`
+          : `${fuera} ${fuera === 1 ? "archivo no es foto y no se agregó" : "archivos no son fotos y no se agregaron"}. Sube imágenes JPG, PNG o HEIC.`
+    );
     const compressed = await compressImages(list.slice(0, 6));
     setPhotos((prev) => {
       const next = [...prev];
@@ -168,6 +197,7 @@ export default function NewQuoteClient() {
       await addFiles([photo]);
       setVoice(voice);
       setSeconds(EJEMPLO.audio.segundos);
+      setAviso(null);
       setNote(EJEMPLO.nota);
       setExample(true);
       // Que se vea lo cargado y el botón de generar quede a mano (sobre todo en celular).
@@ -188,12 +218,14 @@ export default function NewQuoteClient() {
     setNote("");
     setExample(false);
     setError(null);
+    setAviso(null);
     setLimited(false);
   };
 
   const submit = async () => {
     if (submitting.current) return;
     submitting.current = true;
+    const firma = firmaActual;
     setPhase("working");
     setError(null);
     setLimited(false);
@@ -204,8 +236,9 @@ export default function NewQuoteClient() {
       consoleRef.current?.scrollIntoView({ behavior: desplazar(), block: "start" });
     }
 
+    // Avanza hasta el último paso y se queda ahí: volver al primero parece que empezó otra vez.
     const wait = setInterval(
-      () => setWaitIndex((i) => (i + 1) % PIPELINE.length),
+      () => setWaitIndex((i) => Math.min(i + 1, PIPELINE.length - 1)),
       1400
     );
 
@@ -216,19 +249,27 @@ export default function NewQuoteClient() {
       if (note.trim()) form.append("note", note.trim());
 
       const res = await fetch("/api/quotes", { method: "POST", body: form });
-      const data = (await res.json()) as {
-        quote?: Quote;
-        demo?: boolean;
-        error?: string;
-      };
+      let data: { quote?: Quote; demo?: boolean; error?: string };
+      try {
+        data = (await res.json()) as typeof data;
+      } catch {
+        // Llegó algo que no es la respuesta de Coti: no es culpa del internet de la persona.
+        throw new ApiFailure(RESPUESTA_ILEGIBLE, res.status);
+      }
       clearInterval(wait);
 
       if (!res.ok || !data.quote) {
-        throw new ApiFailure(data.error || "No pude armar la cotización.", res.status);
+        throw new ApiFailure(
+          typeof data.error === "string" && data.error.trim()
+            ? `${data.error} Toca “Generar cotización” otra vez.`
+            : RESPUESTA_ILEGIBLE,
+          res.status
+        );
       }
 
       setQuote(data.quote);
       setDemo(Boolean(data.demo));
+      setFirmaGenerada(firma);
 
       // Revelamos los pasos del agente uno por uno para que se vea el trabajo.
       let i = 0;
@@ -247,7 +288,7 @@ export default function NewQuoteClient() {
         // La API ya dice qué pasó y, si hay que esperar, cuánto: se muestra tal cual.
         const hayQueEsperar = e.status === 429 || e.status === 503;
         setLimited(hayQueEsperar);
-        setError(hayQueEsperar ? e.message : `${e.message} Toca “Generar cotización” otra vez.`);
+        setError(hayQueEsperar ? e.message.replace(/ Toca “Generar cotización” otra vez\.$/, "") : e.message);
       } else {
         setError("No hubo conexión con Coti. Revisa tu internet y toca “Generar cotización” otra vez.");
       }
@@ -258,6 +299,9 @@ export default function NewQuoteClient() {
 
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
   const busy = phase === "working";
+  const firmaActual = [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#");
+  // Ya se armó con esto mismo: otro toque solo crearía un duplicado.
+  const yaGenerada = phase === "done" && firmaGenerada === firmaActual;
 
   const statusLabel =
     phase === "done" ? "Listo" : busy ? "Trabajando" : phase === "error" ? "Se detuvo" : "Agente Coti";
@@ -279,7 +323,7 @@ export default function NewQuoteClient() {
               </h2>
               <p className="type-caption text-muted-foreground">
                 {example
-                  ? "Una azotea con grietas en Zapopan: una foto y una nota de voz de 17 s. Revisa lo de abajo y toca “Generar cotización”."
+                  ? `Una azotea con grietas en Zapopan: una foto y una nota de voz de ${EJEMPLO.audio.segundos} s. Revisa lo de abajo y toca “Generar cotización”.`
                   : "Carga una foto y una nota de ejemplo y mira cómo sale el ticket."}
               </p>
             </div>
@@ -352,7 +396,6 @@ export default function NewQuoteClient() {
               <input
                 type="file"
                 accept="image/*"
-                capture="environment"
                 multiple
                 className="sr-only"
                 onChange={(e) => {
@@ -373,6 +416,13 @@ export default function NewQuoteClient() {
               </span>
               <span className="type-caption text-muted-foreground">Hasta 6 fotos</span>
             </label>
+
+            {aviso && (
+              <Alert role="status" className="animate-rise">
+                <CircleAlertIcon />
+                <AlertDescription>{aviso}</AlertDescription>
+              </Alert>
+            )}
 
             {photos.length > 0 && (
               <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -502,9 +552,17 @@ export default function NewQuoteClient() {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={3}
+                maxLength={NOTA_MAX}
+                aria-describedby={note.length > NOTA_MAX * 0.8 ? "nota-contador" : undefined}
                 placeholder="Ej. El cliente es Roberto, su cel es 33 1677 2210 y quiere que sea para el viernes."
                 className="resize-none"
               />
+              {/* Solo aparece cerca del límite: casi nadie escribe tanto. */}
+              {note.length > NOTA_MAX * 0.8 && (
+                <p id="nota-contador" className="type-micro tnum text-right text-muted-foreground">
+                  {note.length.toLocaleString("es-MX")} de {NOTA_MAX.toLocaleString("es-MX")} caracteres
+                </p>
+              )}
             </Field>
           </CardContent>
         </Card>
@@ -524,7 +582,7 @@ export default function NewQuoteClient() {
             // Con la cotización lista, el siguiente paso es el ticket: este baja a secundario.
             variant={phase === "done" ? "outline" : "default"}
             onClick={submit}
-            disabled={!ready || busy}
+            disabled={!ready || busy || yaGenerada}
             aria-busy={busy}
             aria-describedby="generar-ayuda"
             className="w-full px-7 sm:w-auto"
@@ -545,7 +603,9 @@ export default function NewQuoteClient() {
           <p id="generar-ayuda" className="type-body-sm text-muted-foreground">
             {busy
               ? "Tarda unos segundos. No cierres la pantalla."
-              : ready
+              : yaGenerada
+                ? "Ya está lista. Cambia las fotos o las notas para armar otra."
+                : ready
                 ? "Tarda unos segundos."
                 : "Agrega al menos una foto, una nota de voz o una nota escrita."}
           </p>
@@ -584,7 +644,7 @@ export default function NewQuoteClient() {
                   Cuando le des generar, Coti va a hacer esto por ti:
                 </p>
                 <ol className="flex flex-col gap-3">
-                  {[...PIPELINE, "Te la deja lista para mandar por WhatsApp"].map((p, i) => (
+                  {PASOS_PREVIOS.map((p, i) => (
                     <li key={p} className="type-body-sm flex items-baseline gap-3 text-console-muted">
                       <span className="type-code w-6 shrink-0 text-console-subtle">
                         {String(i + 1).padStart(2, "0")}
@@ -685,16 +745,16 @@ function TicketImpreso({ quote, ref }: { quote: Quote; ref: React.Ref<HTMLDivEle
                 <li key={i} className="flex items-baseline gap-2">
                   <span className="type-caption min-w-0 break-words text-muted-foreground">{it.descripcion}</span>
                   <span aria-hidden className="leader" />
-                  <span className="type-code tnum shrink-0">{money(it.total)}</span>
+                  <span className="type-caption tnum shrink-0 font-medium">{money2(it.total)}</span>
                 </li>
               ))}
             </ul>
 
             <p className="type-eyebrow mt-3 text-muted-foreground">Total con IVA</p>
-            <p className="type-amount-xl mt-1 break-words">{money(quote.total)}</p>
+            <p className="type-amount-xl mt-1 break-words">{money2(quote.total)}</p>
             <p className="type-body mt-1 text-muted-foreground">
               Anticipo para arrancar:{" "}
-              <span className="tnum font-semibold text-foreground">{money(quote.anticipo)}</span>
+              <span className="tnum font-semibold text-foreground">{money2(quote.anticipo)}</span>
             </p>
 
             <Button asChild size="lg" className="mt-4 w-full">
