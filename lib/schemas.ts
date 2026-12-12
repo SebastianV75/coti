@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AppError } from "./errors";
 import { normalizarNombre, normalizarTelefono } from "./cliente";
+import { MAX_DIAS_POSPONER } from "./seguimiento";
 import { STATUSES, type QuoteStatus } from "./types";
 
 /* ---------- Identificadores ---------- */
@@ -41,7 +42,7 @@ export const posponerBodySchema = z.object(
       .number({ required_error: "Falta cuántos días posponer.", invalid_type_error: "Los días deben ser un número." })
       .int("Los días deben ser un número entero.")
       .min(1, "Pospón al menos 1 día.")
-      .max(14, "Solo se puede posponer hasta 14 días."),
+      .max(MAX_DIAS_POSPONER, `Solo se puede posponer hasta ${MAX_DIAS_POSPONER} días.`),
   },
   { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo posponerDias." }
 );
