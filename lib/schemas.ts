@@ -69,7 +69,7 @@ export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 export const MAX_NOTE_CHARS = 2000;
 /** Tope del cuerpo completo del POST (fotos + audio + campos). */
-export const MAX_BODY_BYTES = 60 * 1024 * 1024;
+export const MAX_BODY_BYTES = 25 * 1024 * 1024;
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 const AUDIO_TYPES = [
