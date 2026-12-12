@@ -162,8 +162,8 @@ export default function CompletarDatos({
           </h2>
           <p className="type-body-sm text-muted-foreground">
             {cantidades.length > 0
-              ? "No venían en la nota de voz. Lo que todavía no sepas, déjalo vacío para la visita."
-              : "No venían en la nota de voz. Con esto la cotización queda lista para WhatsApp."}
+              ? "No venían en tus notas ni en las fotos. Lo que todavía no sepas, déjalo vacío para la visita."
+              : "No venían en tus notas ni en las fotos. Con esto la cotización queda lista para WhatsApp."}
           </p>
         </div>
 

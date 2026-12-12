@@ -54,8 +54,6 @@ export const PERMISSIONS_POLICY = [
   "serial=()",
   "hid=()",
   "midi=()",
-  "interest-cohort=()",
-  "browsing-topics=()",
 ].join(", ");
 
 export function baseSecurityHeaders(): Header[] {
