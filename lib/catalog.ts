@@ -34,14 +34,6 @@ export function isSeedConcept(id: string): boolean {
 }
 
 /** Oficios de las primeras versiones. Las cotizaciones viejas guardan estos slugs en `trabajo.oficio`. */
-export const OFICIOS = [
-  "impermeabilizacion",
-  "pintura",
-  "plomeria",
-  "electricidad",
-  "albanileria",
-] as const;
-
 export const OFICIO_LABEL: Record<string, string> = {
   impermeabilizacion: "Impermeabilización",
   pintura: "Pintura",
@@ -77,16 +69,4 @@ export function categoriasDe(catalog: readonly PriceEntry[]): string[] {
     if (k && !seen.has(k)) seen.set(k, p.categoria);
   }
   return [...seen.values()];
-}
-
-/** Busca un concepto por categoría (o slug de oficio viejo) y texto exacto, sin importar mayúsculas. */
-export function priceFor(
-  oficio: string,
-  concepto: string,
-  catalog: readonly PriceEntry[] = CATALOG
-): PriceEntry | undefined {
-  const key = categoriaKey(oficio);
-  return catalog.find(
-    (p) => categoriaKey(p.categoria) === key && p.concepto.toLowerCase() === concepto.toLowerCase()
-  );
 }

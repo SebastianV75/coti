@@ -1,6 +1,8 @@
 # Rendimiento
 
-Mediciones hechas el 11 de diciembre de 2026 sobre el build de producción (`next build` + `next start`) en modo demo (sin `ANTHROPIC_API_KEY`), con 300 cotizaciones sembradas. «Antes» es `integ/pulido`; «después» es `perf/rendimiento`.
+Mediciones hechas el 11 de diciembre de 2026 sobre el build de producción (`next build` + `next start`) en modo demo (sin `ANTHROPIC_API_KEY`), con 300 cotizaciones sembradas. «Antes» y «después» son el código previo y posterior a los cambios de rendimiento.
+
+Son anteriores al rediseño «Ticket» y no se han repetido: el peso de las páginas y el JS inicial de hoy son mayores.
 
 ## Lo que más pesaba
 
@@ -31,12 +33,12 @@ Lighthouse móvil (throttling por defecto) antes y después de los cambios; las 
 
 Reproducir: `scripts/perf/serve.sh 3204 <carpeta-datos>` y, en otra terminal, `node scripts/perf/lighthouse.mjs http://localhost:3204 perf-0` (necesita Chromium; `npx` descarga Lighthouse).
 
-- Ni transformers, ni onnxruntime ni pdf-lib llegan al navegador: el JS compartido es de 102 kB y ninguna ruta pasa de 110 kB. Los paquetes nativos quedan en `serverExternalPackages`.
-- No hay fuentes web: se usa la pila del sistema, sin bloqueo ni salto de diseño.
+- Ni transformers, ni onnxruntime ni pdf-lib llegan al navegador. En el build actual (`npm run build`) el JS compartido es de 103 kB y la carga inicial por ruta llega como máximo a 175 kB. Los paquetes nativos quedan en `serverExternalPackages`.
+- Las fuentes (Geist y Geist Mono, subconjunto latino, unos 52 KB) van en el repo y se sirven desde la propia app con `font-display: swap`.
 - Los estáticos de `/_next/static` ya salen con `Cache-Control: public, max-age=31536000, immutable`.
 
 ## Lo que se mide y no es mejorable desde aquí
 
 - `POST /api/quotes` en demo tarda 675 ms, de los cuales 650 son la espera simulada del modo demo; el trabajo real (leer el formulario, armar el PDF, guardar) son unos 25 ms. El tiempo con Claude no se midió porque no se usó llave.
 - En el agente real la transcripción tiene que terminar antes de llamar a Claude (el texto va dentro de la misma petición), así que no hay trabajo independiente que paralelizar sin cambiar el resultado.
-- `GET /` tarda unos 115 ms y pesa 1 MB de HTML (225 KB comprimido) con 300 cotizaciones, unos 3,4 KB por cotización. Con pocas es insignificante; la mejora (listar solo las más recientes) requiere cambiar `app/page.tsx`.
+- `GET /` tarda unos 115 ms y pesa 1 MB de HTML (225 KB comprimido) con 300 cotizaciones, unos 3,4 KB por cotización. Con pocas es insignificante; la mejora (listar solo las más recientes) requiere cambiar `app/(tablero)/page.tsx`.

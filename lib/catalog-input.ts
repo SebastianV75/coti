@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { round2 } from "./format";
 import { cleanText } from "./security/sanitize-read";
 import { UNIDADES_CATALOGO, unidadCatalogo } from "./pricing";
 
@@ -21,8 +22,6 @@ export const CATALOG_LIMITS = {
 } as const;
 
 export const CATEGORIA_POR_DEFECTO = "General";
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Lee un monto escrito como en México o como lo copia Excel: "$1,450.50", "1450", "1 450",

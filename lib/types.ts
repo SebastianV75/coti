@@ -85,12 +85,6 @@ export type PriceEntry = {
   costo?: number;
 };
 
-export type JobDraft = {
-  cliente: { nombre: string; telefono: string; direccion: string };
-  trabajo: { oficio: string; descripcion: string; areaM2: number | null; notas: string; cuando: string };
-  items: LineItem[];
-};
-
 export const STATUS_LABEL: Record<QuoteStatus, string> = {
   borrador: "Borrador",
   enviada: "Enviada",

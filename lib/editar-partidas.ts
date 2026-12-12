@@ -1,6 +1,6 @@
 import { AppError } from "./errors";
 import { calcularTotales, limiteCantidad, norm, totalPartida } from "./pricing";
-import { unidadPlural } from "./format";
+import { numero, round2, unidadPlural } from "./format";
 import type { PartidaEditada } from "./schemas";
 import type { LineItem, PriceEntry, Quote } from "./types";
 
@@ -18,14 +18,11 @@ export function partidasEditables(status: Quote["status"]): boolean {
   return ESTADOS_EDITABLES.includes(status);
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-const fmt = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
-
 function revisarCantidad(cantidad: number, descripcion: string, unidad: string): number {
   const c = round2(cantidad);
   const limite = limiteCantidad(unidad);
   if (c > limite) {
-    throw new AppError(`La cantidad de «${descripcion}» no puede pasar de ${fmt(limite)} ${unidadPlural(limite, unidad)}.`, 400);
+    throw new AppError(`La cantidad de «${descripcion}» no puede pasar de ${numero(limite)} ${unidadPlural(limite, unidad)}.`, 400);
   }
   return c;
 }

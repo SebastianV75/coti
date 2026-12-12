@@ -83,7 +83,7 @@ En la demo pública los conceptos de ejemplo y los datos del negocio no se cambi
 
 ## Vive dentro de Deska
 
-Coti incluye un panel para [Deska](https://deska.dev). Desde tu espacio de trabajo ves lo que está por cobrar y las cotizaciones abiertas, y abres cualquiera con un clic.
+Coti incluye un panel para [Deska](https://deska.dev). Desde tu espacio de trabajo ves lo que está por cobrar, a quién toca escribirle y las cotizaciones abiertas, abres cualquiera con un clic y recibes un aviso cuando un cliente paga el anticipo.
 
 <img src="docs/deska-panel.png" alt="Panel de Coti dentro de Deska" width="320">
 
@@ -128,7 +128,7 @@ npm run dev
 
 Abre <http://localhost:3000>.
 
-**Sin configurar nada**, Coti arranca en modo demo con una cotización de ejemplo, para que puedas recorrer todo el flujo sin costo.
+**Sin configurar nada**, Coti arranca en modo demo con cuatro cotizaciones de ejemplo, para que puedas recorrer todo el flujo sin costo.
 
 En **Nueva cotización** también hay un botón **Probar con un ejemplo** que carga una foto, una nota de voz y una nota escrita de muestra.
 
@@ -138,6 +138,8 @@ En **Nueva cotización** también hay un botón **Probar con un ejemplo** que ca
 ANTHROPIC_API_KEY=sk-ant-...
 GROQ_API_KEY=gsk_...
 ```
+
+Igual que en la demo pública, los conceptos de ejemplo y los datos del negocio empiezan protegidos; para cambiarlos en tu equipo, agrega `COTI_PROTECT_SEEDS=false` a `.env.local`.
 
 Sin la llave de Groq, el audio se transcribe en tu equipo; la primera vez se descarga el modelo de Whisper (unos 80 MB). El resto de las variables está en [`.env.example`](.env.example) y los pasos para publicarlo, en [`docs/deploy.md`](docs/deploy.md).
 
@@ -149,8 +151,11 @@ La imagen de vista previa para GitHub está en [`docs/social-preview.png`](docs/
 npm run lint
 npm run typecheck
 npm test            # pruebas unitarias
+npx playwright install chromium   # solo la primera vez
 npm run test:e2e    # recorridos en navegador con Playwright
 ```
+
+`npm run test:e2e` construye la app, usa el puerto 3202 (se cambia con `E2E_PORT`) y **borra la carpeta `data/`** antes de empezar.
 
 <details>
 <summary><strong>Cómo está hecho (para quien quiera ver el código)</strong></summary>
@@ -166,7 +171,8 @@ npm run test:e2e    # recorridos en navegador con Playwright
 El agente es una secuencia de pasos con nombre (transcribir, analizar fotos, extraer datos, consultar precios, calcular, generar PDF, redactar WhatsApp). La pantalla muestra cada paso en vivo con el tiempo real que tardó.
 
 ```
-app/          Pantallas: tablero, nueva cotización, cotización, pago, precios
+app/          Pantallas (tablero, nueva cotización, cotización, pago, precios) y la API
+components/   Componentes de la interfaz
 lib/          El agente, la IA, la transcripción, los precios y el PDF
 deska-panel/  Panel para Deska
 tests/, e2e/  Pruebas unitarias y de navegador

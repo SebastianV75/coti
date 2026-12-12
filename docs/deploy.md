@@ -12,7 +12,8 @@ imagen escucha en él.
 1. railway.com → **New Project** → **Deploy from GitHub repo** → elegir
    `SebastianV75/coti` (autorizar el acceso a GitHub si lo pide).
 2. Rama: la que se quiera publicar (normalmente `main`). El primer build tarda
-   unos minutos; falla hasta que exista el volumen y las variables, y eso es normal.
+   unos minutos. Sin volumen ni variables la app arranca en modo demo y no
+   conserva datos; se completa en los pasos 2 y 3.
 3. En la pestaña **Settings** del servicio no hay que tocar *Builder*: debe decir
    **Dockerfile** (viene de `railway.json`).
 
@@ -40,6 +41,12 @@ Pestaña **Variables** → **New Variable** (una por una, o *Raw Editor*):
 
 No agregar `PORT` ni `HOSTNAME`: los resuelve Railway y el contenedor.
 
+Los datos del negocio que salen en la cotización se pueden fijar con
+`COTI_NEGOCIO_NOMBRE`, `_RESPONSABLE`, `_TELEFONO`, `_CIUDAD`, `_GIRO`, `_RFC` y
+`_CORREO`, además de `COTI_VIGENCIA_DIAS`, `COTI_CONDICIONES_PAGO` y
+`COTI_GARANTIA` (ver [`.env.example`](../.env.example)). El link de pago del PDF
+usa `COTI_URL_PUBLICA` o, en Railway, el dominio del servicio.
+
 Límites de gasto y abuso (todas opcionales; el valor es el que se usa si no se definen):
 
 | Variable | Por defecto | Para qué |
@@ -51,7 +58,7 @@ Límites de gasto y abuso (todas opcionales; el valor es el que se usa si no se 
 | `COTI_TRUST_PROXY` | `true` en producción | Toma la IP del cliente de `X-Real-IP` / `X-Forwarded-For`. |
 | `COTI_PROTECT_SEEDS` | `true` | Las cotizaciones de ejemplo no cambian de estado, los 15 conceptos de ejemplo de Mis precios no se editan ni se borran y los datos del negocio son de solo lectura. |
 | `COTI_ALLOWED_ORIGINS` | vacío | Orígenes extra, separados por coma, que pueden escribir en la API. |
-| `COTI_FRAME_ANCESTORS` | vacío | Sitios que pueden mostrar Coti en un iframe. Se lee al construir la imagen: definirla antes del deploy. |
+| `COTI_FRAME_ANCESTORS` | vacío | Sitios que pueden mostrar Coti en un iframe (por defecto, Deska). Se lee al construir la imagen y el `Dockerfile` no la declara: para cambiarla hay que agregar `ARG COTI_FRAME_ANCESTORS` en la etapa `build`. |
 
 Aparte, fijar un tope mensual en la consola de Anthropic y en la de Groq.
 
@@ -60,8 +67,9 @@ Al guardar, Railway muestra “Apply changes”: confirmar para que redespliegue
 ## 4. Dominio
 
 **Settings** → **Networking** → **Generate Domain**. Queda como
-`https://coti-production.up.railway.app`. Si pregunta por el puerto, dejar el
-que detecta (el mismo que `PORT`).
+`https://<nombre>.up.railway.app` (el de la demo es
+`https://coti-production-a6833b8d.up.railway.app`). Si pregunta por el puerto,
+dejar el que detecta (el mismo que `PORT`).
 
 Comprobar que está sano:
 
@@ -71,9 +79,10 @@ curl https://<dominio>/api/health
 ```
 
 - `ai: false` → falta `ANTHROPIC_API_KEY` (modo demo).
-- `stt: "whisper"` → falta `GROQ_API_KEY` (ver abajo).
-- `storage: "error"` (HTTP 503) → el volumen no está montado en `/data` o
-  `COTI_DATA_DIR` apunta a otra ruta.
+- `stt: "whisper"` (o `"none"` con `COTI_STT=groq`) → falta `GROQ_API_KEY` (ver abajo).
+- `storage: "sin-volumen"` (HTTP 200, con `aviso`) → en Railway, los datos no están
+  en un volumen y se pierden en el siguiente deploy.
+- `storage: "error"` (HTTP 503) → la carpeta de datos no se puede escribir.
 
 Railway usa ese mismo endpoint como healthcheck del despliegue
 (`healthcheckPath` en `railway.json`): si responde 503, el despliegue no se
@@ -100,9 +109,10 @@ transcribir la nota de voz”, y la cotización sigue con fotos y nota escrita.
 
 - **En la nube se recomienda Groq** (`whisper-large-v3-turbo`): responde en
   segundos y no gasta memoria ni disco del contenedor.
-- La imagen **no trae modelos**. Sin Groq, Whisper descarga el modelo (~80 MB) la
-  primera vez que llega una nota de voz y lo guarda en `/data/.cache`; esa
-  primera nota es lenta y necesita RAM extra.
+- La imagen **no trae modelos**. Sin Groq y con llave de Anthropic, Whisper
+  descarga el modelo (~80 MB) al arrancar el servidor, en segundo plano, y lo
+  guarda en `/data/.cache`; necesita RAM extra. `COTI_PRELOAD=0` lo deja para la
+  primera nota de voz.
 - Si Groq falla en `auto`, se intenta Whisper; con `COTI_STT=groq` no se cae a
   nada más.
 
@@ -111,6 +121,7 @@ transcribir la nota de voz”, y la cotización sigue con fotos y nota escrita.
 ```bash
 docker build -t coti .
 docker run --rm -p 3206:3000 -e PORT=3000 -v "$(mktemp -d)":/data coti
+# en otra terminal:
 curl localhost:3206/api/health
 ```
 

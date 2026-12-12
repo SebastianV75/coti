@@ -194,5 +194,3 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
 
   return quote;
 }
-
-export type AgentResult = { quote: Quote; demo: boolean };

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { calculoTexto, inDays, longDate, money, money2, relative, shortDate, telefonoMx, unidadPlural } from "@/lib/format";
+import { calculoTexto, longDate, money, money2, numero, relative, round2, shortDate, telefonoMx, unidadPlural } from "@/lib/format";
 
 const norm = (s: string) => s.replace(/ /g, " ");
 
@@ -51,11 +51,10 @@ describe("fechas", () => {
     expect(longDate("no-es-fecha")).toBe("—");
     expect(shortDate("")).toBe("—");
     expect(relative("xx")).toBe("—");
-    expect(inDays("xx")).toBe(0);
   });
 });
 
-describe("relative / inDays", () => {
+describe("relative", () => {
   afterEach(() => vi.useRealTimers());
 
   it("describe cuánto pasó", () => {
@@ -69,13 +68,6 @@ describe("relative / inDays", () => {
     expect(relative(ago(65))).toBe("hace 2 meses");
   });
 
-  it("inDays cuenta días hacia adelante y atrás", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-12T12:00:00Z"));
-    expect(inDays("2026-12-14T12:00:00Z")).toBe(2);
-    expect(inDays("2026-12-12T13:00:00Z")).toBe(1);
-    expect(inDays("2026-12-10T12:00:00Z")).toBe(-2);
-  });
 });
 
 describe("calculoTexto", () => {
@@ -120,5 +112,18 @@ describe("unidadPlural", () => {
     expect(unidadPlural(300, "ml")).toBe("ml");
     expect(unidadPlural(10, "kg")).toBe("kg");
     expect(unidadPlural(4, "pza")).toBe("pza");
+  });
+});
+
+describe("numero / round2", () => {
+  it("separa miles, deja hasta dos decimales y no imprime valores inválidos", () => {
+    expect(numero(1234.5)).toBe("1,234.5");
+    expect(numero(3.14159)).toBe("3.14");
+    expect(numero(Number.NaN)).toBe("—");
+  });
+
+  it("redondea a centavos", () => {
+    expect(round2(0.1 + 0.2)).toBe(0.3);
+    expect(round2(2204.4449)).toBe(2204.44);
   });
 });

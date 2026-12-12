@@ -27,6 +27,17 @@ export function money2(n: number): string {
   }).format(n);
 }
 
+/** Cantidad para leerla: miles con coma y hasta dos decimales. */
+export function numero(n: number): string {
+  if (!Number.isFinite(n)) return DASH;
+  return n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
+}
+
+/** Redondeo a centavos: la única forma en que la app redondea importes y cantidades. */
+export function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
 /**
  * Unidad en plural cuando la cantidad no es 1: "20 servicios", "3 puntos".
  * Las abreviaturas (m², ml, kg, pza) no cambian.
@@ -89,12 +100,6 @@ export function relative(iso: string): string {
   if (days < 7) return `hace ${days} días`;
   if (days < 30) return `hace ${Math.floor(days / 7)} sem`;
   return `hace ${Math.floor(days / 30)} meses`;
-}
-
-export function inDays(iso: string): number {
-  const d = toDate(iso);
-  if (!d) return 0;
-  return Math.ceil((d.getTime() - Date.now()) / 86400000);
 }
 
 const FUENTE_TEXTO = {

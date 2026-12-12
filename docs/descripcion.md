@@ -27,4 +27,5 @@ El tablero muestra a quién dar seguimiento hoy y rescata los borradores que lle
 Hecho en Guadalajara para el Deskathon 2026.
 
 - Demo: https://coti-production-a6833b8d.up.railway.app
+- Video: https://youtu.be/GceApRGYkM0
 - Código: https://github.com/SebastianV75/coti
