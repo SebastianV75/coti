@@ -5,6 +5,8 @@ import path from "path";
 import { ESTADOS_SIN_COMPLETAR, quitarFaltantes } from "./cliente";
 import { aplicarPartidas, partidasEditables } from "./editar-partidas";
 import type { PartidaEditada } from "./schemas";
+import { securityConfig } from "./security/config";
+import { isSeedQuote } from "./security/seed-guard";
 import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias } from "./seguimiento";
 import type { PriceEntry, Quote } from "./types";
 
@@ -103,7 +105,7 @@ function seed(): Quote[] {
     {
       id: "seed-3",
       folio: "COT-2026-0118",
-      createdAt: daysAgo(18),
+      createdAt: daysAgo(8),
       status: "aceptada",
       cliente: { nombre: "Casa Ferretera del Sur", telefono: "5213300000003", direccion: "Av. Colón 640, Centro" },
       trabajo: { oficio: "electricidad", descripcion: "Cambio de centro de carga y 6 contactos", areaM2: null, notas: "Local abierto, se trabaja después de las 7 pm.", cuando: "Esta semana" },
@@ -145,6 +147,23 @@ function seed(): Quote[] {
       origen: "agente",
     },
   ];
+}
+
+const FECHAS_SEED = ["createdAt", "enviadaAt", "followUpAt", "pagadoAt"] as const;
+
+/**
+ * Los ejemplos protegidos se guardan una sola vez en el volumen y con los días quedaban
+ * vencidos. Sus fechas se recalculan al leer; como nadie puede editarlos, no se pierde nada.
+ */
+function conFechasVigentes(quotes: Quote[]): Quote[] {
+  if (!securityConfig().protectSeeds) return quotes;
+  const fresh = new Map(seed().map((q) => [q.id, q]));
+  return quotes.map((q) => {
+    const base = isSeedQuote(q.id) ? fresh.get(q.id) : undefined;
+    if (!base) return q;
+    const fechas = Object.fromEntries(FECHAS_SEED.filter((k) => base[k]).map((k) => [k, base[k]]));
+    return { ...q, ...fechas };
+  });
 }
 
 function isQuoteLike(q: unknown): q is Quote {
@@ -204,7 +223,7 @@ async function readAll(): Promise<Quote[]> {
     try {
       const parsed: unknown = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        const quotes = parsed.filter(isQuoteLike);
+        const quotes = conFechasVigentes(parsed.filter(isQuoteLike));
         // La huella es la de antes de leer: si el archivo cambió mientras tanto, la próxima lectura lo detecta.
         snapshot = stamp ? { file, stamp, quotes } : null;
         return quotes;

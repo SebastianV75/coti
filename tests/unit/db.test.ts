@@ -29,6 +29,21 @@ describe("db", () => {
     expect(onDisk).toHaveLength(4);
   });
 
+  it("los ejemplos guardados hace semanas vuelven a tener fechas vigentes; lo demás no se toca", async () => {
+    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
+    await listQuotes();
+    const viejo = "2026-01-01T00:00:00.000Z";
+    const onDisk = JSON.parse(await fs.readFile(dbPath(), "utf8"));
+    const propia = makeQuote({ createdAt: viejo });
+    await fs.writeFile(dbPath(), JSON.stringify([...onDisk.map((q: object) => ({ ...q, createdAt: viejo })), propia]));
+
+    const dias = (iso: string) => (Date.now() - new Date(iso).getTime()) / 86_400_000;
+    const aceptada = await getQuote("seed-3");
+    expect(dias(aceptada!.createdAt)).toBeLessThan(15);
+    expect((await getQuote(propia.id))?.createdAt).toBe(viejo);
+    vi.unstubAllEnvs();
+  });
+
   it("por defecto usa data/ en el cwd", () => {
     const prev = process.env.COTI_DATA_DIR;
     delete process.env.COTI_DATA_DIR;
