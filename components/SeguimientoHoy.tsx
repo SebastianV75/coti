@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { BellRingIcon, CircleCheckBigIcon, ClockIcon } from "lucide-react";
+import { BellRingIcon, CircleCheckBigIcon, ClockIcon, FilePenLineIcon, SendIcon } from "lucide-react";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,15 +24,16 @@ const SALIDA_MS = 220;
 export type SeguimientoItem = {
   id: string;
   folio: string;
-  status: Extract<QuoteStatus, "enviada" | "aceptada">;
+  /** Borrador: se hizo hace horas y no se mandó; la acción es terminarla, no recordar. */
+  status: Extract<QuoteStatus, "enviada" | "aceptada" | "borrador">;
   cliente: string;
   telefono: string;
   trabajo: string;
   total: number;
   anticipo: number;
-  /** "Enviada hace 4 días", ya redactado. */
+  /** "Enviada hace 4 días" o "La hiciste ayer y no la mandaste", ya redactado. */
   detalle: string;
-  /** Las cotizaciones de ejemplo no se pueden cambiar en la demo: no se ofrece posponer. */
+  /** Sin posponer: las cotizaciones de ejemplo (no cambian en la demo) y los borradores. */
   bloqueada: boolean;
 };
 
@@ -105,16 +106,17 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
             </EmptyMedia>
             <EmptyTitle>Al día. Nadie espera tu mensaje</EmptyTitle>
             <EmptyDescription>
-              Cuando una cotización enviada o aceptada pase unos días sin respuesta, aparece aquí con el
-              mensaje listo para mandar.
+              Cuando una cotización enviada o aceptada pase unos días sin respuesta, o una que hiciste se
+              quede sin mandar, aparece aquí lista para atender.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <ul className="divide-y-[1.5px] divide-dashed divide-cut">
           {visibles.map((item) => {
+            const borrador = item.status === "borrador";
             const payUrl = `${origin}/pagar/${item.id}`;
-            const href = waLink(item.telefono, recordatorioMensaje(toQuote(item), payUrl));
+            const href = borrador ? "" : waLink(item.telefono, recordatorioMensaje(toQuote(item), payUrl));
             return (
               <li
                 key={item.id}
@@ -146,24 +148,37 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
                         anticipo {money(item.anticipo)}
                       </p>
                       <p className="type-caption flex items-center gap-1.5 text-foreground">
-                        <ClockIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                        {item.status === "borrador" ? (
+                          <FilePenLineIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <ClockIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                        )}
                         {item.detalle}
                       </p>
                     </div>
 
                     {/* En celular van lado a lado: mandar ocupa lo ancho, posponer lo justo. */}
                     <div className="flex shrink-0 items-center gap-2">
-                      <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label={`Mandar recordatorio a ${item.cliente}`}
-                        >
-                          <WhatsAppIcon data-icon="inline-start" />
-                          Mandar recordatorio
-                        </a>
-                      </Button>
+                      {borrador ? (
+                        <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
+                          <Link href={`/cotizacion/${item.id}`} aria-label={`Terminar y mandar la cotización de ${item.cliente}`}>
+                            <SendIcon data-icon="inline-start" />
+                            Terminar y mandar
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Mandar recordatorio a ${item.cliente}`}
+                          >
+                            <WhatsAppIcon data-icon="inline-start" />
+                            Mandar recordatorio
+                          </a>
+                        </Button>
+                      )}
                       {!item.bloqueada && (
                         <Button
                           variant="ghost-muted"

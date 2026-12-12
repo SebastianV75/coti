@@ -116,7 +116,8 @@ test.describe("Cotización (/cotizacion/[id])", () => {
 
     await page.getByRole("button", { name: "El cliente aceptó" }).click();
     await expect(main.getByText("Aceptada", { exact: true })).toBeVisible();
-    await expect(page.getByText("Cobra el anticipo para apartar la fecha del trabajo.")).toBeVisible();
+    await expect(page.getByText("Mándale el link del anticipo por WhatsApp para apartar la fecha.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Mandar link de anticipo por WhatsApp" })).toBeVisible();
     const cobrar = page.getByRole("link", { name: `Cobrar anticipo · ${mx2(q.anticipo)}` });
     await expect(cobrar).toHaveAttribute("href", `/pagar/${q.id}`);
     expect((await getQuote(request, q.id)).status).toBe("aceptada");
@@ -299,6 +300,89 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await tarjeta.getByRole("button", { name: "Guardar datos" }).click();
     await expect(tarjeta).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", /wa\.me\/523399887766/);
+  });
+
+  test("Coti pregunta la cantidad que faltó y la partida entra a la cotización", async ({ page, request }, info) => {
+    // La nota dice "contactos" sin cuántos: el agente deja la cantidad como faltante y sin partidas.
+    const q = await createQuote(request, "Cambiar contactos en la cocina para Mario Pérez, su cel 33 1234 5678");
+    expect(q.items).toHaveLength(0);
+    expect(q.faltantes).toContainEqual(expect.stringMatching(/^Falta la cantidad de "Salida nueva de contacto"/));
+
+    await page.goto(`/cotizacion/${q.id}`);
+    const tarjeta = page.getByRole("form", { name: /Coti necesita 1 dato para mandarla/ });
+    const doc = page.getByRole("region", { name: "Documento de la cotización" });
+    // La pregunta no se repite en "Por confirmar en la visita".
+    await expect(doc).not.toContainText("Falta la cantidad de");
+    if (info.project.name === "celular") {
+      // En celular, lo que Coti pregunta va antes del documento.
+      const [arriba, abajo] = [await tarjeta.boundingBox(), await doc.boundingBox()];
+      expect(arriba!.y).toBeLessThan(abajo!.y);
+    }
+
+    const cantidad = tarjeta.getByLabel("¿Cuántos puntos de salida nueva de contacto?");
+    await cantidad.fill("0");
+    await tarjeta.getByRole("button", { name: "Guardar datos" }).click();
+    await expect(cantidad).toHaveAttribute("aria-invalid", "true");
+    expect((await getQuote(request, q.id)).items).toHaveLength(0);
+
+    await cantidad.fill("6");
+    await tarjeta.getByRole("button", { name: "Guardar datos" }).click();
+    await expect(page.getByText("Datos guardados")).toBeVisible();
+    await expect(tarjeta).toHaveCount(0);
+    const partida = doc.getByRole("listitem").filter({ hasText: "Salida nueva de contacto" });
+    await expect(partida).toBeVisible();
+
+    const guardada = await getQuote(request, q.id);
+    expect(guardada.items).toHaveLength(1);
+    expect(guardada.items[0]).toMatchObject({ descripcion: "Salida nueva de contacto", cantidad: 6, unidad: "punto" });
+    expect(guardada.total).toBeGreaterThan(0);
+    expect(guardada.faltantes ?? []).not.toContainEqual(expect.stringMatching(/Falta la cantidad|No encontré conceptos/));
+  });
+
+  test("si una cantidad no se sabe todavía, se deja vacía y se guarda lo demás", async ({ page, request }) => {
+    const q = await createQuote(request, "Cambiar contactos en la cocina, sin más datos");
+    await page.goto(`/cotizacion/${q.id}`);
+    const tarjeta = page.getByRole("form", { name: /Coti necesita \d+ datos? para mandarla/ });
+    await expect(tarjeta.getByLabel("¿Cuántos puntos de salida nueva de contacto?")).toBeVisible();
+    await tarjeta.getByLabel("Nombre del cliente").fill("Marcela Torres");
+    await tarjeta.getByRole("button", { name: "Guardar datos" }).click();
+    await expect(page.getByText("Datos guardados")).toBeVisible();
+    // La cantidad sigue pendiente: la tarjeta la vuelve a pedir y no se inventó una partida.
+    await expect(page.getByRole("form", { name: /Coti necesita/ }).getByLabel("¿Cuántos puntos de salida nueva de contacto?")).toBeVisible();
+    const guardada = await getQuote(request, q.id);
+    expect(guardada.cliente.nombre).toBe("Marcela Torres");
+    expect(guardada.items).toHaveLength(0);
+  });
+
+  test("enviada: el botón principal manda el seguimiento, no la cotización otra vez", async ({ page }) => {
+    await page.goto(`/cotizacion/${enviada.id}`);
+    await expect(page.getByText("Dale seguimiento por WhatsApp. Cuando diga que sí, márcala como aceptada.")).toBeVisible();
+    const seguimiento = page.getByRole("link", { name: "Mandar seguimiento" });
+    await expect(seguimiento).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
+    const url = new URL((await seguimiento.getAttribute("href"))!);
+    expect(url.pathname).toBe(`/${enviada.cliente.telefono}`);
+    const texto = url.searchParams.get("text")!;
+    expect(texto).toContain(`Te escribo para saber si pudiste revisar la cotización ${enviada.folio}`);
+    expect(texto).toContain(`http://localhost:${PORT}/pagar/${enviada.id}`);
+    // Reenviar y marcar aceptada siguen a la mano.
+    await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "El cliente aceptó" })).toBeVisible();
+    // El mensaje que se ve desplegado es el mismo que se manda.
+    await page.getByText("Ver el mensaje de WhatsApp").click();
+    await expect(page.getByText(/Te escribo para saber si pudiste revisar/)).toBeVisible();
+  });
+
+  test("aceptada: el botón principal manda el link del anticipo y cobrar queda de respaldo", async ({ page }) => {
+    const aceptada = SEED.find((q) => q.id === "e2e-aceptada")!;
+    await page.goto(`/cotizacion/${aceptada.id}`);
+    await expect(page.getByText("Mándale el link del anticipo por WhatsApp para apartar la fecha.")).toBeVisible();
+    const link = page.getByRole("link", { name: "Mandar link de anticipo por WhatsApp" });
+    await expect(link).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
+    const texto = new URL((await link.getAttribute("href"))!).searchParams.get("text")!;
+    expect(texto).toContain(`Gracias por aceptar la cotización ${aceptada.folio}`);
+    expect(texto).toContain(`anticipo de ${mx2(aceptada.anticipo)}`);
+    expect(texto).toContain(`http://localhost:${PORT}/pagar/${aceptada.id}`);
+    await expect(page.getByRole("link", { name: `Cobrar anticipo · ${mx2(aceptada.anticipo)}` })).toHaveAttribute("href", `/pagar/${aceptada.id}`);
   });
 
   test("una cotización con los datos completos no muestra la tarjeta", async ({ page }) => {

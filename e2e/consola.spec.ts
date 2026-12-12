@@ -10,7 +10,7 @@ const PAGINAS: { ruta: string; titulo: string | RegExp; soloLector?: boolean }[]
   { ruta: "/precios", titulo: "Lo que Coti usa para cotizar." },
   { ruta: "/cotizacion/e2e-enviada", titulo: /Roberto Salas/ },
   { ruta: "/cotizacion/e2e-pagada", titulo: /Laura Mendoza/ },
-  { ruta: "/pagar/e2e-aceptada", titulo: "" },
+  { ruta: "/pagar/e2e-aceptada", titulo: /^Tu cotización de / },
 ];
 
 test.describe("Sin errores de consola ni de hidratación", () => {
@@ -22,7 +22,6 @@ test.describe("Sin errores de consola ni de hidratación", () => {
         const h1 = page.getByRole("heading", { level: 1, name: titulo });
         await (soloLector ? expect(h1).toBeAttached() : expect(h1).toBeVisible());
       }
-      else await expect(page.getByRole("button", { name: /^Pagar / })).toBeVisible();
       await page.waitForLoadState("networkidle");
 
       await page.reload();

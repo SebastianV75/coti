@@ -79,7 +79,7 @@ test.describe("Tablero (/)", () => {
   });
 
   test.describe("Seguimiento de hoy", () => {
-    test("lista solo las enviadas y aceptadas con el seguimiento vencido, con cuánto hace que se enviaron", async ({ page }) => {
+    test("lista las enviadas y aceptadas con el seguimiento vencido, con cuánto hace que se enviaron", async ({ page }) => {
       await page.goto("/");
       const seccion = page.getByTestId("seguimiento-hoy");
       await expect(seccion.getByRole("heading", { name: "Seguimiento de hoy", level: 2 })).toBeVisible();
@@ -93,12 +93,30 @@ test.describe("Tablero (/)", () => {
       await expect(filaAceptada).toContainText("Casa Ferretera del Sur");
       await expect(filaAceptada).toContainText("Aceptada, falta el anticipo");
 
-      // Pagada, perdida y borrador no esperan nada del cliente.
-      for (const id of ["e2e-pagada", "e2e-perdida", "e2e-borrador"]) {
+      // Pagada y perdida no esperan nada del cliente.
+      for (const id of ["e2e-pagada", "e2e-perdida"]) {
         const q = SEED.find((x) => x.id === id)!;
         await expect(seccion.getByText(q.folio)).toHaveCount(0);
       }
       await expectNoHorizontalOverflow(page);
+    });
+
+    test("un borrador olvidado aparece para terminarlo y mandarlo; uno recién hecho no", async ({ page, request }) => {
+      const borrador = SEED.find((x) => x.id === "e2e-borrador")!;
+      const reciente = await createQuote(request);
+      await page.goto("/");
+      const seccion = page.getByTestId("seguimiento-hoy");
+      const fila = seccion.getByRole("listitem").filter({ hasText: borrador.folio });
+      await expect(fila).toContainText("Mario Pérez");
+      await expect(fila).toContainText("La hiciste ayer y no la mandaste");
+      // No hay recordatorio que mandar ni nada que posponer: se termina en la cotización.
+      await expect(fila.getByRole("link", { name: /Mandar recordatorio/ })).toHaveCount(0);
+      await expect(fila.getByRole("button", { name: /Posponer/ })).toHaveCount(0);
+      await expect(seccion.getByText(reciente.folio)).toHaveCount(0);
+
+      await fila.getByRole("link", { name: "Terminar y mandar la cotización de Mario Pérez" }).click();
+      await expect(page).toHaveURL(new RegExp(`/cotizacion/${borrador.id}$`));
+      await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toBeVisible();
     });
 
     test("una cotización recién enviada todavía no aparece", async ({ page, request }) => {

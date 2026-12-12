@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
-import { apiError } from "@/lib/client/api-error";
+import { cambiarEstado, linkDePago, mensajeCotizacion, useOrigin } from "@/lib/client/enviar";
+import { recordatorioMensaje } from "@/lib/seguimiento";
 import { cn } from "@/lib/utils";
 import { waLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
@@ -90,16 +91,12 @@ export default function QuoteActions({
     actionsRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
   }, [status]);
 
-  // El origen se lee después de montar: si se lee durante el render, el HTML del
-  // servidor y el del navegador no coinciden y React marca error de hidratación.
-  const [origin, setOrigin] = useState("https://coti.mx");
-  useEffect(() => setOrigin(window.location.origin), []);
-  const payUrl = `${origin}/pagar/${quote.id}`;
-
-  const message = `${quote.mensaje}\n\nTe dejo la cotización ${quote.folio}: ${payUrl}\n\nTotal ${money2(
-    quote.total
-  )} · Anticipo ${money2(quote.anticipo)}`;
+  const payUrl = linkDePago(useOrigin(), quote.id);
+  const message = mensajeCotizacion(quote, payUrl);
   const waUrl = waLink(quote.cliente.telefono, message);
+  // Enviada: el seguimiento; aceptada: el link del anticipo. El mismo texto que usa el tablero.
+  const seguimiento = recordatorioMensaje({ ...quote, status }, payUrl);
+  const waSeguimiento = waLink(quote.cliente.telefono, seguimiento);
 
   async function change(next: QuoteStatus) {
     // Se revisa antes de deshabilitar el botón, que al deshabilitarse suelta el foco.
@@ -108,28 +105,15 @@ export default function QuoteActions({
     const hadFocus =
       next === "perdida" || (actionsRef.current?.contains(document.activeElement) ?? false);
     setBusy(true);
-    try {
-      const res = await fetch(`/api/quotes/${quote.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next }),
-      });
-      if (res.ok) {
-        focusNext.current = hadFocus;
-        setStatus(next);
-        router.refresh();
-      } else {
-        toast.error("No se pudo guardar el cambio", {
-          description: await apiError(res, "Inténtalo otra vez."),
-        });
-      }
-    } catch {
-      toast.error("Sin conexión", {
-        description: "Revisa tu internet e inténtalo otra vez.",
-      });
-    } finally {
-      setBusy(false);
+    const r = await cambiarEstado(quote.id, next);
+    if (r.ok) {
+      focusNext.current = hadFocus;
+      setStatus(next);
+      router.refresh();
+    } else {
+      toast.error(r.titulo, { description: r.detalle });
     }
+    setBusy(false);
   }
 
   const sent = status === "enviada";
@@ -139,37 +123,35 @@ export default function QuoteActions({
 
   const nextStep: Record<QuoteStatus, string> = {
     borrador: "Mándasela al cliente por WhatsApp.",
-    enviada: "Espera la respuesta del cliente. Cuando diga que sí, márcala como aceptada.",
-    aceptada: "Cobra el anticipo para apartar la fecha del trabajo.",
+    enviada: "Dale seguimiento por WhatsApp. Cuando diga que sí, márcala como aceptada.",
+    aceptada: "Mándale el link del anticipo por WhatsApp para apartar la fecha.",
     anticipo_pagado: "Anticipo recibido. El trabajo quedó apartado.",
     perdida: "Esta cotización no siguió adelante.",
   };
 
-  const whatsappButton = !paid && !lost && (sinTelefono ? (
-    <div className="flex flex-col gap-1.5">
-      <Button variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-sin-telefono">
+  /**
+   * Botón de WhatsApp. Sin teléfono, wa.me abriría un chat sin destinatario: queda
+   * desactivado y dice por qué (el aviso va una sola vez, debajo del botón principal).
+   */
+  const botonWa = (label: string, href: string, principal: boolean, onClick?: () => void) =>
+    sinTelefono ? (
+      <Button key={label} variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-sin-telefono">
         <WhatsAppIcon data-icon="inline-start" />
-        {sent ? "Reenviar por WhatsApp" : "Enviar por WhatsApp"}
+        <span className="truncate">{label}</span>
       </Button>
-      <p id="wa-sin-telefono" className="type-caption text-center text-muted-foreground">
-        Escribe el teléfono arriba para mandarla.
-      </p>
-    </div>
-  ) : (
-    <Button asChild variant={sent || accepted || preguntando ? "outline" : "default"} size="lg" className="w-full">
-      <a
-        href={waUrl}
-        target="_blank"
-        rel="noreferrer"
-        onClick={() => {
-          if (!sent && !accepted && !bloqueada) void change("enviada");
-        }}
-      >
-        <WhatsAppIcon data-icon="inline-start" />
-        {sent ? "Reenviar por WhatsApp" : "Enviar por WhatsApp"}
-      </a>
-    </Button>
-  ));
+    ) : (
+      <Button key={label} asChild variant={principal && !preguntando ? "default" : "outline"} size="lg" className="w-full">
+        <a href={href} target="_blank" rel="noreferrer" onClick={onClick}>
+          <WhatsAppIcon data-icon="inline-start" />
+          <span className="truncate">{label}</span>
+        </a>
+      </Button>
+    );
+  const avisoSinTelefono = sinTelefono && (
+    <p id="wa-sin-telefono" className="type-caption text-center text-muted-foreground">
+      Escribe el teléfono arriba para mandarla.
+    </p>
+  );
 
   return (
     <Card className="gap-0 py-0 shadow-lg">
@@ -220,40 +202,57 @@ export default function QuoteActions({
 
       <div ref={actionsRef} className="flex flex-col gap-2.5 p-5">
         {/* El botón principal siempre es el siguiente paso; los demás quedan como secundarios. */}
-        {!sent && !accepted && whatsappButton}
+        {!sent && !accepted && !paid && !lost && (
+          <>
+            {botonWa("Enviar por WhatsApp", waUrl, true, () => {
+              if (!bloqueada) void change("enviada");
+            })}
+            {avisoSinTelefono}
+          </>
+        )}
 
-        {sent && !bloqueada && (
-          <Button size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => change("aceptada")}>
-            <ButtonFaces
-              active={busy ? "busy" : "idle"}
-              faces={{
-                idle: (
-                  <>
-                    <CheckIcon strokeWidth={2.5} />
-                    El cliente aceptó
-                  </>
-                ),
-                busy: (
-                  <>
-                    <Spinner />
-                    Guardando…
-                  </>
-                ),
-              }}
-            />
-          </Button>
+        {sent && (
+          <>
+            {botonWa("Mandar seguimiento", waSeguimiento, true)}
+            {avisoSinTelefono}
+            {!bloqueada && (
+              <Button variant="outline" size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => change("aceptada")}>
+                <ButtonFaces
+                  active={busy ? "busy" : "idle"}
+                  faces={{
+                    idle: (
+                      <>
+                        <CheckIcon strokeWidth={2.5} />
+                        El cliente aceptó
+                      </>
+                    ),
+                    busy: (
+                      <>
+                        <Spinner />
+                        Guardando…
+                      </>
+                    ),
+                  }}
+                />
+              </Button>
+            )}
+            {botonWa("Reenviar por WhatsApp", waUrl, false)}
+          </>
         )}
 
         {accepted && (
-          <Button asChild size="lg" className="w-full">
-            <a href={`/pagar/${quote.id}`} target="_blank" rel="noreferrer">
-              <BanknoteIcon data-icon="inline-start" />
-              <span className="truncate">Cobrar anticipo · {money2(quote.anticipo)}</span>
-            </a>
-          </Button>
+          <>
+            {botonWa("Mandar link de anticipo por WhatsApp", waSeguimiento, true)}
+            {avisoSinTelefono}
+            {/* Abre el cobro tal como lo ve el cliente: sirve para probar el pago. */}
+            <Button asChild variant="outline" size="lg" className="w-full">
+              <a href={`/pagar/${quote.id}`} target="_blank" rel="noreferrer">
+                <BanknoteIcon data-icon="inline-start" />
+                <span className="truncate">Cobrar anticipo · {money2(quote.anticipo)}</span>
+              </a>
+            </Button>
+          </>
         )}
-
-        {(sent || accepted) && whatsappButton}
 
         <Button asChild variant="outline" className="w-full">
           <a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">
@@ -276,7 +275,7 @@ export default function QuoteActions({
             {/* El mensaje se ve como le llega al cliente: un globo de chat. */}
             <div className="px-3 pb-3">
               <p className="type-body-sm whitespace-pre-wrap break-words rounded-xl rounded-tr-none bg-success-soft px-3.5 py-3 text-foreground shadow-sm">
-                {message}
+                {sent || accepted ? seguimiento : message}
               </p>
             </div>
           </CollapsibleContent>

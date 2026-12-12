@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CircleAlertIcon, FileTextIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, FileTextIcon, LockIcon, MessageCircleQuestionMarkIcon, TriangleAlertIcon } from "lucide-react";
 import type { Quote } from "@/lib/types";
-import { money2, TEXTO } from "@/lib/format";
+import { money2, TEXTO, unidadPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
@@ -15,14 +15,27 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ButtonFaces } from "@/components/ui/button-faces";
+import { linkDeDuda } from "@/lib/whatsapp";
+
+/** "Impermeabilización de azotea" → "impermeabilización de azotea", para ir después de "Tu cotización de". */
+const minuscula = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1)}`;
 
 export default function CheckoutClient({
   quote,
   businessName,
+  businessPhone = "",
+  vigencia = "",
+  porConfirmar = [],
   bloqueada = false,
 }: {
   quote: Quote;
   businessName: string;
+  /** Teléfono del negocio para "Tengo una duda". Vacío: no se ofrece. */
+  businessPhone?: string;
+  /** Fecha hasta la que vale la cotización, ya escrita ("26 de diciembre de 2026"). */
+  vigencia?: string;
+  /** Lo que se confirma en la visita, ya sin los datos del cliente. */
+  porConfirmar?: string[];
   /** Cotización de ejemplo de la demo: se ve el cobro, pero no se puede pagar. */
   bloqueada?: boolean;
 }) {
@@ -52,6 +65,8 @@ export default function CheckoutClient({
   // Perdida: el negocio ya no la sigue; cobrarla dejaría un pago sin trabajo detrás.
   const vencida = quote.status === "perdida";
   const saldo = Math.max(0, quote.total - quote.anticipo);
+  const duda = linkDeDuda(businessPhone, quote.folio);
+  const trabajo = quote.trabajo.descripcion.trim();
 
   async function pay() {
     if (paying.current) return;
@@ -91,12 +106,92 @@ export default function CheckoutClient({
         </p>
       </div>
 
+      {/* Primero lo que se paga: las partidas, los totales y lo que queda por confirmar. */}
+      {!vencida && (
+        <section aria-labelledby="cotizacion-titulo" className="ticket-shadow">
+          <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
+            <div className="flex flex-col gap-1">
+              <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+                <span className="break-words">{businessName}</span>
+                <Folio>{quote.folio}</Folio>
+              </p>
+              <h1 id="cotizacion-titulo" className="type-title break-words text-foreground">
+                {trabajo ? `Tu cotización de ${minuscula(trabajo)}` : "Tu cotización"}
+              </h1>
+            </div>
+
+            <ul
+              aria-label="Conceptos"
+              className="divide-y-[1.5px] divide-dashed divide-cut border-y-[1.5px] border-dashed border-cut"
+            >
+              {quote.items.map((it, i) => (
+                <li key={i} className="flex items-start justify-between gap-3 py-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="type-body-sm break-words text-foreground">{it.descripcion}</span>
+                    <span className="type-code tnum text-muted-foreground">
+                      {it.cantidad} {unidadPlural(it.cantidad, it.unidad)}
+                    </span>
+                  </div>
+                  <span className="type-body-sm tnum shrink-0 text-right font-semibold text-foreground">
+                    {money2(it.total)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <dl className="flex flex-col gap-1.5">
+              <Fila label="Subtotal" value={money2(quote.subtotal)} />
+              <Fila label="IVA 16%" value={money2(quote.iva)} />
+              <Fila label="Total" value={money2(quote.total)} strong />
+            </dl>
+
+            {porConfirmar.length > 0 && (
+              <div className="flex flex-col gap-2 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
+                <p className="type-eyebrow text-muted-foreground">Por confirmar en la visita</p>
+                <ul className="type-body-sm flex list-disc flex-col gap-1 pl-4 text-foreground marker:text-primary-text">
+                  {porConfirmar.map((f, i) => (
+                    <li key={i} className="break-words">
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <p className="type-micro text-muted-foreground">
+              {vigencia ? `Válida hasta el ${vigencia}. ` : ""}La emite {businessName}. Precios en pesos mexicanos.
+            </p>
+
+            <div className="flex flex-col gap-2">
+              <Button asChild variant="outline" className="w-full">
+                <a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">
+                  <FileTextIcon data-icon="inline-start" />
+                  Descargar PDF
+                </a>
+              </Button>
+              {duda && (
+                <Button asChild variant="ghost-muted" className="h-11 w-full">
+                  <a href={duda} target="_blank" rel="noreferrer">
+                    <MessageCircleQuestionMarkIcon data-icon="inline-start" />
+                    Tengo una duda
+                  </a>
+                </Button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* El ticket de cobro: perforado, con el importe en tinta y corte de talón. */}
       <div className={cn("ticket-shadow", celebrar && "animate-thunk [animation-delay:200ms]")}>
         <div className="edge-perforated rounded-md bg-card">
           <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
             <p className="type-caption text-console-muted">Estás pagando a</p>
-            <h1 className="type-heading">{businessName}</h1>
+            {vencida ? (
+              <h1 className="type-heading">{businessName}</h1>
+            ) : (
+              <h2 className="type-heading">{businessName}</h2>
+            )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="type-caption text-console-muted">Anticipo del 50%</span>
               <Folio className="text-console-active">{quote.folio}</Folio>
@@ -242,7 +337,8 @@ export default function CheckoutClient({
               <Button
                 type="submit"
                 size="lg"
-                className="w-full"
+                // El importe no se corta: si no cabe en una línea, el botón crece.
+                className="h-auto min-h-12 w-full whitespace-normal py-2.5"
                 disabled={bloqueada || !valid || state === "paying"}
                 aria-busy={state === "paying"}
                 aria-describedby={!bloqueada && !valid && state === "form" ? "pago-faltan" : undefined}
@@ -250,7 +346,7 @@ export default function CheckoutClient({
                 <ButtonFaces
                   active={state === "paying" ? "paying" : "idle"}
                   faces={{
-                    idle: <span className="truncate">Pagar {money2(quote.anticipo)}</span>,
+                    idle: <span className="text-balance text-center">Aceptar y apartar con {money2(quote.anticipo)}</span>,
                     paying: (
                       <>
                         <Spinner />
@@ -275,18 +371,22 @@ export default function CheckoutClient({
         </div>
       </div>
 
-      {!vencida && (
-        <Button asChild variant="ghost-muted" className="h-11 self-center">
-          <a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">
-            <FileTextIcon data-icon="inline-start" />
-            Ver la cotización completa (PDF)
-          </a>
-        </Button>
-      )}
-
       <p className="type-micro text-center text-muted-foreground">
         Protegido por Coti · Guadalajara, México
       </p>
+    </div>
+  );
+}
+
+function Fila({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={cn("flex items-baseline gap-2", strong && "mt-1 border-t-[1.5px] border-dashed border-cut pt-2.5")}>
+      <dt className={cn(strong ? "type-heading text-foreground" : "type-caption text-muted-foreground", "leader-after")}>
+        {label}
+      </dt>
+      <dd className={cn("tnum break-all text-right", strong ? "type-amount text-foreground" : "type-caption text-foreground")}>
+        {value}
+      </dd>
     </div>
   );
 }
