@@ -237,3 +237,20 @@ describe("intentos de cambiar precios", () => {
     expect(safeMessage("Hola Ana, ya quedó tu cotización.", "Ana", "x")).toBe("Hola Ana, ya quedó tu cotización.");
   });
 });
+
+describe("tope sobre la suma de un mismo concepto", () => {
+  it("30 lecturas de 5,000 m² del mismo id no se cotizan: van a faltantes", () => {
+    const r = priceConcepts(Array.from({ length: 30 }, () => ({ id: "imp-acrilico-5", cantidad: 5000, unidad: "m²" })));
+    expect(r.items.find((i) => i.descripcion === CATALOG.find((p) => p.id === "imp-acrilico-5")!.concepto)).toBeUndefined();
+    expect(r.faltantes.some((f) => f.includes("en total"))).toBe(true);
+  });
+
+  it("dos lecturas normales del mismo id se suman", () => {
+    const r = priceConcepts([
+      { id: "imp-acrilico-5", cantidad: 40, unidad: "m²" },
+      { id: "imp-acrilico-5", cantidad: 38, unidad: "m²" },
+    ]);
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0].cantidad).toBe(78);
+  });
+});

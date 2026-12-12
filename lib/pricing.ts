@@ -283,6 +283,17 @@ export function priceConcepts(
     });
   }
 
+  // El tope también aplica a la suma: varias lecturas del mismo concepto no lo pueden rebasar juntas.
+  for (const [id, acum] of byId) {
+    const limite = LIMITE[canonUnit(acum.entry.unidad) ?? ""] ?? Infinity;
+    if (acum.cantidad > limite) {
+      faltantes.push(
+        `Cantidad fuera de lo normal en "${acum.entry.concepto}": ${fmt(acum.cantidad)} ${acum.entry.unidad} en total. Confírmala.`
+      );
+      byId.delete(id);
+    }
+  }
+
   const items: LineItem[] = [...byId.values()].map(({ entry, cantidad, calculos, conversiones, fuentes }) => {
     // Si la partida junta varias lecturas, una estimada hace estimada a toda la partida.
     const validas = fuentes.filter((f): f is (typeof FUENTES)[number] => (FUENTES as readonly string[]).includes(f));
