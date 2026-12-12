@@ -119,6 +119,8 @@ describe("aplicarPartidas", () => {
     expect(err(() => aplicarPartidas(base(), [{ conceptoId: "imp-grietas", cantidad: 1 }, { conceptoId: "imp-grietas", cantidad: 1 }], CATALOG))).toMatch(/dos veces/);
     expect(err(() => aplicarPartidas(base(), [{ partida: 0, cantidad: 1 }, { conceptoId: "imp-limpieza", cantidad: 1 }], CATALOG))).toMatch(/ya está/);
     expect(err(() => aplicarPartidas(base(), [{ partida: 0, cantidad: 5001 }], CATALOG))).toMatch(/no puede pasar de 5,000 m²/);
+    // La unidad va en plural: «20 servicios», no «20 servicio».
+    expect(err(() => aplicarPartidas(base(), [{ conceptoId: "plo-visita", cantidad: 21 }], CATALOG))).toMatch(/no puede pasar de 20 servicios\./);
     expect(err(() => aplicarPartidas(base(), [{ conceptoId: "imp-refuerzo-tinaco", cantidad: 21 }], CATALOG))).toMatch(/servicio/);
   });
 

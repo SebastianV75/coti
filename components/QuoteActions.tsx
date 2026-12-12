@@ -43,14 +43,34 @@ export default function QuoteActions({
   quote,
   bloqueada = false,
   preguntando = false,
+  sinTelefono = false,
 }: {
   quote: Quote;
   bloqueada?: boolean;
   /** Coti pide un dato arriba: WhatsApp deja de ser el botón azul hasta que se complete. */
   preguntando?: boolean;
+  /** Sin teléfono, wa.me abriría un chat sin destinatario: el botón espera a que se escriba. */
+  sinTelefono?: boolean;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
+  // Lo que cambia en el servidor (el cobro se paga en otra pestaña) llega aquí al refrescar.
+  const [statusServidor, setStatusServidor] = useState(quote.status);
+  if (quote.status !== statusServidor) {
+    setStatusServidor(quote.status);
+    setStatus(quote.status);
+  }
+
+  // El cobro se abre en otra pestaña: al volver, se vuelve a leer la cotización para ver si ya pagaron.
+  const esperandoPago = status === "enviada" || status === "aceptada";
+  useEffect(() => {
+    if (!esperandoPago) return;
+    const alVolver = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [esperandoPago, router]);
   const [busy, setBusy] = useState(false);
   // El marcatextos solo se dibuja cuando el estado cambia aquí, no al abrir la página.
   const initialStatus = useRef(quote.status);
@@ -125,7 +145,17 @@ export default function QuoteActions({
     perdida: "Esta cotización no siguió adelante.",
   };
 
-  const whatsappButton = !paid && !lost && (
+  const whatsappButton = !paid && !lost && (sinTelefono ? (
+    <div className="flex flex-col gap-1.5">
+      <Button variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-sin-telefono">
+        <WhatsAppIcon data-icon="inline-start" />
+        {sent ? "Reenviar por WhatsApp" : "Enviar por WhatsApp"}
+      </Button>
+      <p id="wa-sin-telefono" className="type-caption text-center text-muted-foreground">
+        Escribe el teléfono arriba para mandarla.
+      </p>
+    </div>
+  ) : (
     <Button asChild variant={sent || accepted || preguntando ? "outline" : "default"} size="lg" className="w-full">
       <a
         href={waUrl}
@@ -139,7 +169,7 @@ export default function QuoteActions({
         {sent ? "Reenviar por WhatsApp" : "Enviar por WhatsApp"}
       </a>
     </Button>
-  );
+  ));
 
   return (
     <Card className="gap-0 py-0 shadow-lg">
@@ -253,62 +283,66 @@ export default function QuoteActions({
         </Collapsible>
       </div>
 
-      <Separator />
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-11"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(payUrl);
-              setCopied(true);
-              toast.success("Link de pago copiado", {
-                description: "Pégalo en el chat del cliente.",
-              });
-            } catch {
-              toast.error("No se pudo copiar el link", {
-                description: "Abre el mensaje de WhatsApp y cópialo desde ahí.",
-              });
-            }
-          }}
-        >
-          {/* El icono cambia a palomita un momento: confirma sin esperar al aviso. */}
-          <span
-            key={copied ? "ok" : "link"}
-            data-icon="inline-start"
-            aria-hidden
-            className="flex transition-[opacity,scale,filter] duration-200 ease-out starting:scale-50 starting:opacity-0 starting:blur-[2px]"
-          >
-            {copied ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <LinkIcon />}
-          </span>
-          {copied ? "Link copiado" : "Copiar link de pago"}
-        </Button>
-        {!lost && !paid && !bloqueada && (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy}>
-                Marcar perdida
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>¿Marcar como perdida?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  La cotización de {quote.cliente.nombre || "este cliente"} deja de contar en tus pendientes y ya no
-                  se puede cobrar desde aquí.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>No, dejarla así</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => void change("perdida")}>
-                  Sí, marcar perdida
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        )}
-      </div>
+      {!paid && !lost && (
+        <>
+          <Separator />
+          <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-11"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(payUrl);
+                  setCopied(true);
+                  toast.success("Link de pago copiado", {
+                    description: "Pégalo en el chat del cliente.",
+                  });
+                } catch {
+                  toast.error("No se pudo copiar el link", {
+                    description: "Abre el mensaje de WhatsApp y cópialo desde ahí.",
+                  });
+                }
+              }}
+            >
+              {/* El icono cambia a palomita un momento: confirma sin esperar al aviso. */}
+              <span
+                key={copied ? "ok" : "link"}
+                data-icon="inline-start"
+                aria-hidden
+                className="flex transition-[opacity,scale,filter] duration-200 ease-out starting:scale-50 starting:opacity-0 starting:blur-[2px]"
+              >
+                {copied ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <LinkIcon />}
+              </span>
+              {copied ? "Link copiado" : "Copiar link de pago"}
+            </Button>
+            {!bloqueada && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy}>
+                    Marcar perdida
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>¿Marcar como perdida?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      La cotización de {quote.cliente.nombre || "este cliente"} deja de contar en tus pendientes y ya no
+                      se puede cobrar desde aquí.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>No, dejarla así</AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" onClick={() => void change("perdida")}>
+                      Sí, marcar perdida
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+          </div>
+        </>
+      )}
     </Card>
   );
 }

@@ -1,4 +1,4 @@
-import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, type PDFRef } from "pdf-lib";
+import { PDFArray, PDFDocument, PDFRawStream, StandardFonts, decodePDFRawStream, type PDFRef } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildQuotePdf } from "@/lib/pdf";
 import { DEFAULT_BUSINESS } from "@/lib/business";
@@ -152,6 +152,16 @@ describe("buildQuotePdf", () => {
       expect(p1.text).toContain("Revisar humedad en el muro");
     });
 
+    it("no repite el nombre ni el teléfono del cliente: esos los pide la app", async () => {
+      const faltantes = ["Falta el nombre del cliente.", "Falta el teléfono del cliente para mandarle la cotización.", "Revisar humedad en el muro"];
+      const [p1] = await pagesContent(await buildQuotePdf(makeQuote({ faltantes })));
+      expect(p1.text).toContain("Revisar humedad en el muro");
+      expect(p1.text).not.toContain("Falta el nombre");
+      expect(p1.text).not.toContain("Falta el tel");
+      const [solo] = await pagesContent(await buildQuotePdf(makeQuote({ faltantes: faltantes.slice(0, 2) })));
+      expect(solo.text).not.toContain("POR CONFIRMAR");
+    });
+
     it("no aparece si no hay faltantes", async () => {
       for (const faltantes of [undefined, [], ["   "]]) {
         const [p1] = await pagesContent(await buildQuotePdf(makeQuote({ faltantes })));
@@ -167,6 +177,50 @@ describe("buildQuotePdf", () => {
       expect(all).toContain("Punto 1 por");
       expect(all).toContain("Punto 40 por");
     });
+  });
+
+  describe("cotización con el anticipo pagado", () => {
+    const q = makeQuote({ id: "pagada-1", status: "anticipo_pagado", pagadoAt: new Date().toISOString() });
+
+    it("dice «Anticipo pagado» y ya no ofrece el link de pago", async () => {
+      const [p1] = await pagesContent(await buildQuotePdf(q, { baseUrl: "https://coti.example.com" }));
+      expect(p1.text).toContain("Anticipo pagado");
+      expect(p1.text).not.toContain("Paga tu anticipo en l\xednea");
+      expect(p1.text).not.toContain("/pagar/");
+      expect(p1.text).not.toContain("link de pago por WhatsApp");
+    });
+
+    it("sin pagar, sigue el link de pago", async () => {
+      const [p1] = await pagesContent(await buildQuotePdf({ ...q, status: "aceptada" }, { baseUrl: "https://coti.example.com" }));
+      expect(p1.text).toContain("Paga tu anticipo en l\xednea");
+      expect(p1.text).toContain("https://coti.example.com/pagar/pagada-1");
+      expect(p1.text).not.toContain("Anticipo pagado");
+    });
+  });
+
+  it("nombra el saldo, la fecha y la dirección vacías igual que la app", async () => {
+    const q = makeQuote({
+      cliente: { nombre: "Laura", telefono: "5213318425590", direccion: "" },
+      trabajo: { oficio: "pintura", descripcion: "Pintura", areaM2: null, notas: "", cuando: "" },
+    });
+    const [p1] = await pagesContent(await buildQuotePdf(q));
+    expect(p1.text).toContain("Saldo al terminar el trabajo");
+    expect(p1.text).not.toContain("contra entrega");
+    expect(p1.text).toContain("Inicio: por definir");
+    expect(p1.text).toContain("Direcci\xf3n por confirmar");
+    expect(p1.text).toContain("Tel. 33 1842 5590");
+  });
+
+  it("un nombre de cliente largo se parte en renglones que no invaden la columna «Trabajo»", async () => {
+    const nombre = "Constructora e Inmobiliaria del Occidente de Jalisco Hermanos Ramírez y Asociados";
+    const q = makeQuote({ cliente: { nombre, telefono: "3312345678", direccion: "Calle 1" } });
+    const [p1] = await pagesContent(await buildQuotePdf(q));
+    const lineas = p1.text.split("\n").filter((l) => l && nombre.includes(l) && l.split(" ").length > 1);
+    expect(lineas.length).toBeGreaterThan(1);
+    expect(lineas.join(" ")).toBe(nombre.replace("í", "\xed"));
+    const bold = await (await PDFDocument.create()).embedFont(StandardFonts.HelveticaBold);
+    // La columna "Trabajo" empieza 280 pt a la derecha del margen; el nombre usa 250 como máximo.
+    for (const l of lineas) expect(bold.widthOfTextAtSize(l, 12)).toBeLessThanOrEqual(250);
   });
 
   describe("cálculo por partida", () => {

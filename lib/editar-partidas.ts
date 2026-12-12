@@ -1,5 +1,6 @@
 import { AppError } from "./errors";
 import { calcularTotales, limiteCantidad, norm, totalPartida } from "./pricing";
+import { unidadPlural } from "./format";
 import type { PartidaEditada } from "./schemas";
 import type { LineItem, PriceEntry, Quote } from "./types";
 
@@ -24,7 +25,7 @@ function revisarCantidad(cantidad: number, descripcion: string, unidad: string):
   const c = round2(cantidad);
   const limite = limiteCantidad(unidad);
   if (c > limite) {
-    throw new AppError(`La cantidad de «${descripcion}» no puede pasar de ${fmt(limite)} ${unidad}.`, 400);
+    throw new AppError(`La cantidad de «${descripcion}» no puede pasar de ${fmt(limite)} ${unidadPlural(limite, unidad)}.`, 400);
   }
   return c;
 }

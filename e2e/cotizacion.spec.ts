@@ -185,6 +185,36 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Cobrar anticipo/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Ver PDF" })).toBeVisible();
+    // Ya no hay nada que cobrar: tampoco el link de pago.
+    await expect(page.getByRole("button", { name: "Copiar link de pago" })).toHaveCount(0);
+  });
+
+  test("la cotización perdida tampoco ofrece copiar el link de pago", async ({ page }) => {
+    await page.goto("/cotizacion/e2e-perdida");
+    await expect(page.getByText("Esta cotización no siguió adelante.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copiar link de pago" })).toHaveCount(0);
+  });
+
+  test("al volver de la pestaña del cobro, la cotización ya dice que está pagada", async ({ page, request }) => {
+    const q = await createQuote(request);
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "aceptada" } })).ok()).toBe(true);
+    await page.goto(`/cotizacion/${q.id}`);
+    await expect(page.getByRole("link", { name: /Cobrar anticipo/ })).toBeVisible();
+
+    // El cliente paga en otra pestaña; al volver a esta, la página se actualiza sola.
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "anticipo_pagado" } })).ok()).toBe(true);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByText("Anticipo recibido. El trabajo quedó apartado.")).toBeVisible();
+    await expect(page.getByText("Anticipo cobrado")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Cobrar anticipo/ })).toHaveCount(0);
+  });
+
+  test("teléfono con formato, saldo y fecha con los mismos nombres que el PDF", async ({ page }) => {
+    await page.goto(`/cotizacion/${enviada.id}`);
+    const doc = page.getByRole("region", { name: "Documento de la cotización" });
+    await expect(doc).toContainText("Tel. 33 1677 2210");
+    await expect(doc).toContainText(`Saldo al terminar el trabajo · ${mx2(enviada.total - enviada.anticipo)}`);
+    await expect(doc).not.toContainText("contra entrega");
   });
 
   test("copiar el link de pago", async ({ page, context }) => {
@@ -210,14 +240,22 @@ test.describe("Cotización (/cotizacion/[id])", () => {
 
     await page.goto(`/cotizacion/${q.id}`);
     const doc = page.getByRole("region", { name: "Documento de la cotización" });
-    await expect(doc).toContainText("Falta el nombre del cliente.");
-    await expect(doc).toContainText("Falta el teléfono del cliente");
+    // Nombre y teléfono los pide la tarjeta de arriba: no se repiten en "Por confirmar en la visita".
+    expect(q.faltantes).toContainEqual(expect.stringMatching(/Falta el nombre del cliente/));
+    await expect(doc).not.toContainText("Falta el nombre del cliente.");
+    await expect(doc).not.toContainText("Falta el teléfono del cliente");
+    // Sin dirección, la página dice lo mismo que el PDF.
+    await expect(doc).toContainText("Dirección por confirmar");
 
     const tarjeta = page.getByRole("form", { name: /Coti necesita 2 datos para mandarla/ });
     await expect(tarjeta).toBeVisible();
+    // Sin teléfono no hay a quién mandarla: el botón espera y dice por qué.
+    await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
+    const sinTel = page.getByRole("button", { name: "Enviar por WhatsApp" });
+    await expect(sinTel).toBeDisabled();
+    await expect(sinTel).toHaveAccessibleDescription("Escribe el teléfono arriba para mandarla.");
+    expect((await getQuote(request, q.id)).status).toBe("borrador");
     const wa = page.getByRole("link", { name: "Enviar por WhatsApp" });
-    await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
-    expect(new URL((await wa.getAttribute("href"))!).pathname).toBe("/");
 
     // Un teléfono incompleto se corrige antes de guardar.
     await tarjeta.getByLabel("Nombre del cliente").fill("Marcela Torres");
