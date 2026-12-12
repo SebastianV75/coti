@@ -256,6 +256,78 @@ describe("PATCH /api/quotes/[id] · posponer seguimiento", () => {
   });
 });
 
+describe("PATCH /api/quotes/[id] · completar datos del cliente", () => {
+  const faltantes = ["Falta el nombre del cliente.", "Falta el teléfono del cliente para mandarle la cotización.", "Mide en la visita."];
+  const sinDatos = { nombre: "", telefono: "", direccion: "" };
+
+  it("guarda nombre y teléfono normalizado, quita sus faltantes y no cambia el estado", async () => {
+    await insertQuote(makeQuote({ id: "cd1", cliente: sinDatos, faltantes }));
+    const res = await patch("cd1", { cliente: { nombre: "  Laura   Mendoza ", telefono: "33 1234 5678" } });
+    expect(res.status).toBe(200);
+    const { quote } = await res.json();
+    expect(quote.cliente).toEqual({ nombre: "Laura Mendoza", telefono: "523312345678", direccion: "" });
+    expect(quote.faltantes).toEqual(["Mide en la visita."]);
+    expect(quote.status).toBe("borrador");
+    expect((await getQuote("cd1"))?.cliente.telefono).toBe("523312345678");
+  });
+
+  it("acepta solo el teléfono", async () => {
+    await insertQuote(makeQuote({ id: "cd2", cliente: { ...sinDatos, nombre: "Ana" }, faltantes: [faltantes[1]] }));
+    const res = await patch("cd2", { cliente: { telefono: "3312345678" } });
+    expect(res.status).toBe(200);
+    const { quote } = await res.json();
+    expect(quote.cliente.nombre).toBe("Ana");
+    expect(quote.faltantes).toEqual([]);
+  });
+
+  it("datos inválidos → 400 con mensaje en español y no cambia nada", async () => {
+    await insertQuote(makeQuote({ id: "cd3", cliente: sinDatos, faltantes }));
+    for (const [cliente, msg] of [
+      [{ telefono: "123" }, /10 dígitos/],
+      [{ nombre: " " }, /nombre del cliente/],
+      [{}, /al menos el nombre o el teléfono/],
+      ["Laura", /objeto/],
+    ] as const) {
+      const res = await patch("cd3", { cliente });
+      expect(res.status, JSON.stringify(cliente)).toBe(400);
+      expect((await res.json()).error).toMatch(msg);
+    }
+    expect((await getQuote("cd3"))?.cliente).toEqual(sinDatos);
+    expect((await getQuote("cd3"))?.faltantes).toEqual(faltantes);
+  });
+
+  it("una cotización con anticipo pagado o perdida no se edita", async () => {
+    for (const status of ["anticipo_pagado", "perdida"]) {
+      await insertQuote(makeQuote({ id: `cd-${status}`, folio: `COT-2026-${status.length}10`, status, cliente: sinDatos }));
+      const res = await patch(`cd-${status}`, { cliente: { nombre: "Ana" } });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/anticipo pagado o perdida/);
+      expect((await getQuote(`cd-${status}`))?.cliente.nombre).toBe("");
+    }
+  });
+
+  it("id inexistente → 404; id raro → 400", async () => {
+    expect((await patch("no-existe", { cliente: { nombre: "Ana" } })).status).toBe(404);
+    expect((await patch("../x", { cliente: { nombre: "Ana" } })).status).toBe(400);
+  });
+
+  it("rechaza con 413 un cuerpo de más de 4 KB", async () => {
+    await insertQuote(makeQuote({ id: "cd4", cliente: sinDatos }));
+    const res = await patch("cd4", { cliente: { nombre: "Ana" }, relleno: "x".repeat(10_000) });
+    expect(res.status).toBe(413);
+    expect((await getQuote("cd4"))?.cliente.nombre).toBe("");
+  });
+
+  it("las cotizaciones de ejemplo siguen protegidas: 403", async () => {
+    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
+    const res = await patch("seed-2", { cliente: { nombre: "Otro" } });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatch(/ejemplo/);
+    vi.unstubAllEnvs();
+    expect((await getQuote("seed-2"))?.cliente.nombre).toBe("Roberto Salas");
+  });
+});
+
 describe("GET /api/quotes/[id]/pdf", () => {
   it("descarga un PDF con las cabeceras correctas", async () => {
     const res = await pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/seed-1/pdf`), ctxId("seed-1"));

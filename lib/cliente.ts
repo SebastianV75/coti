@@ -1,0 +1,66 @@
+import type { Quote } from "./types";
+
+/**
+ * Datos del cliente que Coti puede pedir cuando la nota no los trae.
+ * Sin dependencias de servidor: lo usan la página, el componente y la base.
+ */
+
+/** Estados en los que ya no tiene sentido pedir datos al contratista. */
+export const ESTADOS_SIN_COMPLETAR: readonly Quote["status"][] = ["anticipo_pagado", "perdida"];
+
+/** Teléfono mexicano de 10 dígitos, o con lada de país: 52 + 10, o 521 + 10 (formato viejo de WhatsApp). */
+export function normalizarTelefono(raw: string): string | null {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  if (digits.length === 10) return `52${digits}`;
+  if (digits.length === 12 && digits.startsWith("52")) return digits;
+  if (digits.length === 13 && digits.startsWith("521")) return `52${digits.slice(3)}`;
+  return null;
+}
+
+/** Nombre sin espacios sobrantes (también los internos). */
+export function normalizarNombre(raw: string): string {
+  return (raw ?? "").replace(/\s+/g, " ").trim();
+}
+
+export function faltaNombre(cliente: Quote["cliente"]): boolean {
+  return normalizarNombre(cliente.nombre) === "";
+}
+
+/** Falta si no hay un teléfono utilizable para wa.me (10 dígitos o más). */
+export function faltaTelefono(cliente: Quote["cliente"]): boolean {
+  return (cliente.telefono ?? "").replace(/\D/g, "").length < 10;
+}
+
+/** Datos que se pueden pedir ahora: ninguno si la cotización ya cerró o no falta nada. */
+export function datosPorCompletar(quote: Pick<Quote, "status" | "cliente">): { nombre: boolean; telefono: boolean } {
+  if (ESTADOS_SIN_COMPLETAR.includes(quote.status)) return { nombre: false, telefono: false };
+  return { nombre: faltaNombre(quote.cliente), telefono: faltaTelefono(quote.cliente) };
+}
+
+const plano = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+
+const ES_FALTANTE_NOMBRE = (f: string) => {
+  const t = plano(f);
+  return t.includes("cliente") && t.includes("nombre");
+};
+
+const ES_FALTANTE_TELEFONO = (f: string) => {
+  const t = plano(f);
+  return t.includes("cliente") && /telefono|celular|whatsapp|numero/.test(t);
+};
+
+/** Quita de `faltantes` las frases que hablaban del dato que ya se completó. */
+export function quitarFaltantes(
+  faltantes: string[] | undefined,
+  resuelto: { nombre?: boolean; telefono?: boolean }
+): string[] {
+  return (faltantes ?? []).filter((f) => {
+    if (resuelto.nombre && ES_FALTANTE_NOMBRE(f)) return false;
+    if (resuelto.telefono && ES_FALTANTE_TELEFONO(f)) return false;
+    return true;
+  });
+}

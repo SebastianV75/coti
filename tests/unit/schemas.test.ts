@@ -7,6 +7,7 @@ import {
   TRANSITIONS,
   STATUSES,
   canTransition,
+  completarDatosBodySchema,
   normalizeMime,
   parseId,
   parseQuoteForm,
@@ -167,5 +168,52 @@ describe("parseQuoteForm", () => {
     expectError(() => parseQuoteForm(form([["photos", "no-soy-archivo"]])), 400, /archivos/);
     expectError(() => parseQuoteForm(form([["audio", "no-soy-archivo"]])), 400, /archivo/);
     expectError(() => parseQuoteForm(form([["note", file("n.txt", "text/plain")]])), 400, /texto/);
+  });
+});
+
+describe("completarDatosBodySchema", () => {
+  const ok = (cliente: unknown) => completarDatosBodySchema.safeParse({ cliente });
+  const mensaje = (cliente: unknown) => {
+    const r = ok(cliente);
+    return r.success ? null : r.error.issues[0].message;
+  };
+
+  it("acepta nombre y teléfono, y normaliza el teléfono a 52 + 10 dígitos", () => {
+    const r = ok({ nombre: "  Laura   Mendoza ", telefono: "33 1234-5678" });
+    expect(r.success && r.data.cliente).toEqual({ nombre: "Laura Mendoza", telefono: "523312345678" });
+  });
+
+  it("acepta solo uno de los dos datos", () => {
+    expect(ok({ nombre: "Laura" }).success).toBe(true);
+    const r = ok({ telefono: "3312345678" });
+    expect(r.success && r.data.cliente).toEqual({ telefono: "523312345678" });
+  });
+
+  it("acepta teléfonos con lada: 52 + 10 y el formato viejo 521 + 10", () => {
+    const a = ok({ telefono: "+52 33 1234 5678" });
+    const b = ok({ telefono: "52 1 33 1234 5678" });
+    expect(a.success && a.data.cliente.telefono).toBe("523312345678");
+    expect(b.success && b.data.cliente.telefono).toBe("523312345678");
+  });
+
+  it("rechaza teléfonos que no son de 10 dígitos", () => {
+    for (const telefono of ["", "123", "331234567", "33123456789", "abcdefghij", "1234567890123456"]) {
+      expect(mensaje({ telefono }), telefono).toMatch(/10 dígitos/);
+    }
+  });
+
+  it("rechaza nombres vacíos, de una letra o demasiado largos", () => {
+    expect(mensaje({ nombre: "   " })).toMatch(/nombre del cliente/);
+    expect(mensaje({ nombre: "A" })).toMatch(/nombre del cliente/);
+    expect(mensaje({ nombre: "x".repeat(81) })).toMatch(/80 caracteres/);
+  });
+
+  it("exige al menos un dato y el tipo correcto", () => {
+    expect(mensaje({})).toMatch(/al menos el nombre o el teléfono/);
+    expect(mensaje(undefined)).toMatch(/datos del cliente/);
+    expect(mensaje("Laura")).toMatch(/objeto/);
+    expect(mensaje({ nombre: 5 })).toMatch(/texto/);
+    expect(mensaje({ telefono: 3312345678 })).toMatch(/texto/);
+    expect(completarDatosBodySchema.safeParse(null).success).toBe(false);
   });
 });

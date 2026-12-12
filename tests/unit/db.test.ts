@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import { describe, expect, it, vi } from "vitest";
 import {
+  completarDatosCliente,
   dataDir,
   deleteQuote,
   getQuote,
@@ -295,3 +296,59 @@ describe("seguimiento en la base", () => {
     expect(await posponerSeguimiento("no-existe", 2)).toMatchObject({ ok: false, reason: "not_found" });
   });
 });
+
+describe("completarDatosCliente", () => {
+  const faltantes = [
+    "Falta el nombre del cliente.",
+    "Falta el teléfono del cliente para mandarle la cotización.",
+    "Mide en la visita.",
+  ];
+  const sinDatos = { nombre: "", telefono: "", direccion: "Calle 1" };
+
+  it("guarda nombre y teléfono, quita sus faltantes y respeta lo demás", async () => {
+    await insertQuote(makeQuote({ id: "cd-1", cliente: sinDatos, faltantes }));
+    const r = await completarDatosCliente("cd-1", { nombre: "Laura Mendoza", telefono: "523312345678" });
+    if (!r.ok) throw new Error("debía guardar");
+    expect(r.quote.cliente).toEqual({ nombre: "Laura Mendoza", telefono: "523312345678", direccion: "Calle 1" });
+    expect(r.quote.faltantes).toEqual(["Mide en la visita."]);
+    expect(r.quote.status).toBe("borrador");
+    // Quedó en disco.
+    expect((await getQuote("cd-1"))?.cliente.telefono).toBe("523312345678");
+    expect((await getQuote("cd-1"))?.faltantes).toEqual(["Mide en la visita."]);
+  });
+
+  it("completar solo el teléfono deja el nombre y su faltante", async () => {
+    await insertQuote(makeQuote({ id: "cd-2", cliente: sinDatos, faltantes }));
+    const r = await completarDatosCliente("cd-2", { telefono: "523312345678" });
+    if (!r.ok) throw new Error("debía guardar");
+    expect(r.quote.cliente.nombre).toBe("");
+    expect(r.quote.cliente.telefono).toBe("523312345678");
+    expect(r.quote.faltantes).toEqual([faltantes[0], faltantes[2]]);
+  });
+
+  it("sin faltantes previos deja la lista vacía", async () => {
+    await insertQuote(makeQuote({ id: "cd-3", cliente: sinDatos }));
+    const r = await completarDatosCliente("cd-3", { nombre: "Ana" });
+    if (!r.ok) throw new Error("debía guardar");
+    expect(r.quote.faltantes).toEqual([]);
+  });
+
+  it("funciona en enviada y aceptada, no en anticipo pagado ni perdida", async () => {
+    for (const status of ["enviada", "aceptada"] as const) {
+      await insertQuote(makeQuote({ id: `cd-${status}`, folio: `COT-2026-${status.length}00`, status, cliente: sinDatos }));
+      expect((await completarDatosCliente(`cd-${status}`, { nombre: "Ana" })).ok).toBe(true);
+    }
+    for (const status of ["anticipo_pagado", "perdida"] as const) {
+      await insertQuote(makeQuote({ id: `cd-${status}`, folio: `COT-2026-${status.length}01`, status, cliente: sinDatos, faltantes }));
+      expect(await completarDatosCliente(`cd-${status}`, { nombre: "Ana" })).toMatchObject({ ok: false, reason: "invalid", from: status });
+      const after = await getQuote(`cd-${status}`);
+      expect(after?.cliente.nombre).toBe("");
+      expect(after?.faltantes).toEqual(faltantes);
+    }
+  });
+
+  it("id inexistente → not_found", async () => {
+    expect(await completarDatosCliente("no-existe", { nombre: "Ana" })).toMatchObject({ ok: false, reason: "not_found" });
+  });
+});
+

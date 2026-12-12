@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { promises as fs, type BigIntStats } from "fs";
 import type { FileHandle } from "fs/promises";
 import path from "path";
+import { ESTADOS_SIN_COMPLETAR, quitarFaltantes } from "./cliente";
 import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias } from "./seguimiento";
 import type { Quote } from "./types";
 
@@ -335,6 +336,35 @@ export async function posponerSeguimiento(
     await writeAll(all);
     return { ok: true as const, quote: all[i] };
   });
+}
+
+/**
+ * Guarda el nombre y/o el teléfono del cliente que la nota no traía y quita de `faltantes`
+ * las frases que los pedían. No aplica a cotizaciones con anticipo pagado ni perdidas.
+ * Los datos ya deben venir validados y normalizados (ver completarDatosBodySchema).
+ */
+export async function completarDatosCliente(
+  id: string,
+  datos: { nombre?: string; telefono?: string }
+): Promise<{ ok: true; quote: Quote } | { ok: false; reason: "not_found" | "invalid"; from?: Quote["status"] }> {
+  const current = await getQuote(id);
+  if (!current) return { ok: false, reason: "not_found" };
+  if (ESTADOS_SIN_COMPLETAR.includes(current.status)) return { ok: false, reason: "invalid", from: current.status };
+
+  const cliente = {
+    ...current.cliente,
+    ...(datos.nombre !== undefined ? { nombre: datos.nombre } : {}),
+    ...(datos.telefono !== undefined ? { telefono: datos.telefono } : {}),
+  };
+  const quote = await updateQuote(id, {
+    cliente,
+    faltantes: quitarFaltantes(current.faltantes, {
+      nombre: datos.nombre !== undefined,
+      telefono: datos.telefono !== undefined,
+    }),
+  });
+  if (!quote) return { ok: false, reason: "not_found" };
+  return { ok: true, quote };
 }
 
 export async function deleteQuote(id: string): Promise<boolean> {

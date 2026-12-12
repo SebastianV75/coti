@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AppError } from "./errors";
+import { normalizarNombre, normalizarTelefono } from "./cliente";
 import type { QuoteStatus } from "./types";
 
 /* ---------- Identificadores ---------- */
@@ -44,6 +45,50 @@ export const posponerBodySchema = z.object(
   },
   { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo posponerDias." }
 );
+
+/**
+ * Completar los datos del cliente que la nota no traía. Al menos uno de los dos.
+ * El teléfono se valida y se normaliza a 52 + 10 dígitos (lo que espera wa.me).
+ */
+export const MAX_NOMBRE_CHARS = 80;
+
+export const completarDatosBodySchema = z.object(
+  {
+    cliente: z
+      .object(
+        {
+          nombre: z
+            .string({ invalid_type_error: "El nombre debe ser texto." })
+            .transform(normalizarNombre)
+            .pipe(
+              z
+                .string()
+                .min(2, "Escribe el nombre del cliente.")
+                .max(MAX_NOMBRE_CHARS, `El nombre no puede pasar de ${MAX_NOMBRE_CHARS} caracteres.`)
+            )
+            .optional(),
+          telefono: z
+            .string({ invalid_type_error: "El teléfono debe ser texto." })
+            .transform((raw, ctx) => {
+              const tel = normalizarTelefono(raw);
+              if (!tel) {
+                ctx.addIssue({ code: "custom", message: "Escribe el teléfono a 10 dígitos, por ejemplo 33 1234 5678." });
+                return z.NEVER;
+              }
+              return tel;
+            })
+            .optional(),
+        },
+        { required_error: "Faltan los datos del cliente.", invalid_type_error: "Los datos del cliente deben ser un objeto." }
+      )
+      .refine((c) => c.nombre !== undefined || c.telefono !== undefined, {
+        message: "Manda al menos el nombre o el teléfono del cliente.",
+      }),
+  },
+  { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo cliente." }
+);
+
+export type CompletarDatosBody = z.infer<typeof completarDatosBodySchema>;
 
 /**
  * Transiciones permitidas. Mismo estado = idempotente (se permite).
