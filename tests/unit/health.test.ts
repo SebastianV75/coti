@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "fs/promises";
+import { mkdtemp, rm, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,7 +36,11 @@ describe("GET /api/health", () => {
   });
 
   it("responde 503 si la carpeta de datos no se puede escribir", async () => {
-    vi.stubEnv("COTI_DATA_DIR", "/proc/no-escribible/coti");
+    // Un archivo como "carpeta" padre falla igual en cualquier sistema (ENOTDIR);
+    // /proc se comportaba distinto en los runners de GitHub y el test se colgaba.
+    const archivo = path.join(dir, "no-es-carpeta");
+    await writeFile(archivo, "x");
+    vi.stubEnv("COTI_DATA_DIR", path.join(archivo, "coti"));
     const res = await GET();
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ ok: false, storage: "error" });
