@@ -8,8 +8,8 @@ import {
   type PDFPage,
 } from "pdf-lib";
 import type { Quote } from "./types";
-import { OFICIO_LABEL } from "./catalog";
-import { calculoTexto, telefonoMx, TEXTO } from "./format";
+import { etiquetaOficio } from "./catalog";
+import { calculoTexto, longDate, money2, numero, telefonoMx, TEXTO } from "./format";
 import { quitarFaltantes } from "./cliente";
 import { getBusiness, type BusinessProfile } from "./business";
 import { totalConLetra } from "./numero-letra";
@@ -47,34 +47,9 @@ export type PdfOptions = {
   baseUrl?: string;
 };
 
-const MX_TZ = "America/Mexico_City";
-
-function money(n: number): string {
-  if (!Number.isFinite(n)) return "—";
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-    minimumFractionDigits: 2,
-  }).format(n);
-}
-
-function qty(n: number): string {
-  if (!Number.isFinite(n)) return "—";
-  return new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(n);
-}
-
 function validDate(iso: string): Date {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? new Date() : d;
-}
-
-function longDate(d: Date): string {
-  return new Intl.DateTimeFormat("es-MX", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: MX_TZ,
-  }).format(d);
 }
 
 // ── Texto seguro para fuentes estándar ──────────────────────────────────────
@@ -185,7 +160,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
   const created = validDate(quote.createdAt);
   const expires = new Date(created.getTime() + biz.vigenciaDias * 86_400_000);
   const clienteNombre = sanitize(regular, quote.cliente?.nombre ?? "") || "Cliente";
-  const oficio = OFICIO_LABEL[quote.trabajo?.oficio] || quote.trabajo?.oficio || "Trabajo";
+  const oficio = etiquetaOficio(quote.trabajo?.oficio ?? "") || "Trabajo";
   const base = (options.baseUrl ?? biz.urlPublica).replace(/\/+$/, "");
   const payUrl = base && /^[\x21-\x7e]+$/.test(quote.id) ? `${base}/pagar/${quote.id}` : "";
 
@@ -289,8 +264,8 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
 
   putRight(bold, "COTIZACIÓN", R, y, 9, ACCENT);
   putRight(bold, quote.folio, R, y - 20, 17, INK);
-  putRight(regular, `Emitida el ${longDate(created)}`, R, y - 35, 9, MUTED);
-  putRight(regular, `Válida hasta el ${longDate(expires)}`, R, y - 48, 9, MUTED);
+  putRight(regular, `Emitida el ${longDate(created.toISOString())}`, R, y - 35, 9, MUTED);
+  putRight(regular, `Válida hasta el ${longDate(expires.toISOString())}`, R, y - 48, 9, MUTED);
 
   y = Math.min(ly, y - 60) - 8;
   rule(y, 1, INK);
@@ -353,10 +328,10 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
     calcLines.forEach((l, i) =>
       put(regular, l, COL_CONCEPT_X, base1 - Math.max(1, lines.length) * LINE_H - 1 - i * CALC_H, 7.5, MUTED)
     );
-    putRight(regular, qty(item.cantidad), COL_QTY_R, base1, 9, INK);
+    putRight(regular, numero(item.cantidad), COL_QTY_R, base1, 9, INK);
     put(regular, item.unidad || "", COL_UNIT_X, base1, 9, MUTED);
-    putRight(regular, money(item.precioUnitario), COL_PRICE_R, base1, 9, INK);
-    putRight(bold, money(item.total), COL_TOTAL_R, base1, 9, INK);
+    putRight(regular, money2(item.precioUnitario), COL_PRICE_R, base1, 9, INK);
+    putRight(bold, money2(item.total), COL_TOTAL_R, base1, 9, INK);
     y -= rowH;
     rule(y, 0.5);
   }
@@ -373,11 +348,11 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
     put(regular, label, tLeft, yy, 9.5, MUTED);
     putRight(regular, value, R, yy, 9.5, INK);
   };
-  trow("Subtotal", money(quote.subtotal), y - 9);
-  trow("IVA 16%", money(quote.iva), y - 25);
+  trow("Subtotal", money2(quote.subtotal), y - 9);
+  trow("IVA 16%", money2(quote.iva), y - 25);
   rule(y - 36, 0.8, INK, tLeft, R);
   put(bold, "Total", tLeft, y - 55, 12, INK);
-  putRight(bold, money(quote.total), R, y - 55, 15, INK);
+  putRight(bold, money2(quote.total), R, y - 55, 15, INK);
 
   if (letra) {
     put(bold, "TOTAL CON LETRA", M, y - 9, 7.5, MUTED);
@@ -393,9 +368,9 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
   rect(M, y - boxH, CW, boxH, ACCENT_TINT);
   rect(M, y - boxH, 4, boxH, ACCENT);
   put(bold, "ANTICIPO PARA ARRANCAR · 50%", M + 18, y - 17, 7.5, ACCENT);
-  put(bold, money(quote.anticipo), M + 18, y - 40, 20, INK);
+  put(bold, money2(quote.anticipo), M + 18, y - 40, 20, INK);
   putRight(regular, TEXTO.saldo, R - 14, y - 17, 8.5, MUTED);
-  putRight(bold, money(saldo), R - 14, y - 32, 12, INK);
+  putRight(bold, money2(saldo), R - 14, y - 32, 12, INK);
   if (quote.status === "anticipo_pagado") {
     // Ya pagada: el link de cobro solo confundiría a quien la vuelva a abrir.
     put(bold, "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
@@ -465,7 +440,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
   // ── Condiciones ───────────────────────────────────────────────────────────
   const LABEL_W = 92;
   const condiciones: [string, string][] = [
-    ["Vigencia", `Esta cotización es válida por ${biz.vigenciaDias} días naturales, hasta el ${longDate(expires)}.`],
+    ["Vigencia", `Esta cotización es válida por ${biz.vigenciaDias} días naturales, hasta el ${longDate(expires.toISOString())}.`],
     ["Forma de pago", biz.condicionesPago],
     ["Garantía", biz.garantia],
     [

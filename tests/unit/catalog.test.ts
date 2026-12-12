@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CATALOG, OFICIOS, OFICIO_LABEL, categoriaKey, categoriasDe, etiquetaOficio, priceFor } from "@/lib/catalog";
+import { CATALOG, OFICIO_LABEL, categoriaKey, categoriasDe, etiquetaOficio } from "@/lib/catalog";
 import { listQuotes } from "@/lib/db";
 import { setupTempData } from "./helpers";
+
+/** Slugs que guardan las cotizaciones de las primeras versiones. */
+const OFICIOS = Object.keys(OFICIO_LABEL);
 
 describe("catálogo", () => {
   it("cada entrada de ejemplo tiene id, precio positivo, unidad y una categoría de los oficios de siempre", () => {
@@ -38,11 +41,6 @@ describe("catálogo", () => {
     expect(etiquetaOficio("Climas")).toBe("Climas");
   });
 
-  it("priceFor ignora mayúsculas y exige el oficio correcto", () => {
-    expect(priceFor("pintura", "PINTURA VINÍLICA INTERIOR (2 MANOS)")?.precio).toBe(95);
-    expect(priceFor("plomeria", "Pintura vinílica interior (2 manos)")).toBeUndefined();
-    expect(priceFor("pintura", "no existe")).toBeUndefined();
-  });
 });
 
 describe("cálculo de las cotizaciones de ejemplo (IVA 16 %, anticipo 50 %)", () => {

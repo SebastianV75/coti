@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import { CATALOG } from "@/lib/catalog";
 import {
   FUERA_DE_CATALOGO,
+  calcularTotales,
   canonUnit,
+  limiteCantidad,
   limpiarCalculo,
   matchByText,
   priceConcepts,
   priceTampering,
   safeMessage,
+  totalPartida,
+  unidadCatalogo,
   unitFactor,
 } from "@/lib/pricing";
 
@@ -261,5 +265,36 @@ describe("tope sobre la suma de un mismo concepto", () => {
     ]);
     expect(r.items).toHaveLength(1);
     expect(r.items[0].cantidad).toBe(78);
+  });
+});
+
+describe("cuentas de la cotización", () => {
+  it("totalPartida redondea a centavos", () => {
+    expect(totalPartida(3.333, 35)).toBe(116.66);
+  });
+
+  it("calcularTotales suma, agrega IVA 16 % y saca el anticipo del 50 %", () => {
+    expect(calcularTotales([{ total: 1000 }, { total: 250.5 }])).toEqual({
+      subtotal: 1250.5,
+      iva: 200.08,
+      total: 1450.58,
+      anticipo: 725.29,
+    });
+    expect(calcularTotales([])).toEqual({ subtotal: 0, iva: 0, total: 0, anticipo: 0 });
+  });
+});
+
+describe("unidades del catálogo", () => {
+  it("unidadCatalogo normaliza lo escrito y rechaza lo que no es unidad de precio", () => {
+    expect(unidadCatalogo("metros cuadrados")).toBe("m²");
+    expect(unidadCatalogo("Pza.")).toBe("pieza");
+    expect(unidadCatalogo("cm")).toBeNull();
+    expect(unidadCatalogo("costal")).toBeNull();
+  });
+
+  it("limiteCantidad tiene tope por unidad y ninguno para una desconocida", () => {
+    expect(limiteCantidad("m2")).toBe(5000);
+    expect(limiteCantidad("servicio")).toBe(20);
+    expect(limiteCantidad("costal")).toBe(Infinity);
   });
 });

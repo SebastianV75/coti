@@ -1,6 +1,5 @@
+import { round2 } from "./format";
 import type { LineItem, Quote } from "./types";
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export type Ganancia = {
   /** Venta menos costo de las partidas que tienen costo, sin IVA. */

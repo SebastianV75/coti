@@ -1,4 +1,5 @@
 import { CATALOG, categoriaKey } from "./catalog";
+import { numero, round2 } from "./format";
 import type { LineItem, PriceEntry } from "./types";
 
 /**
@@ -11,9 +12,6 @@ import type { LineItem, PriceEntry } from "./types";
 
 /** Id que usa la IA para lo que el trabajo necesita pero no está en el catálogo. */
 export const FUERA_DE_CATALOGO = "fuera_de_catalogo";
-
-/** Ids del catálogo sembrado (el de la demo). */
-export const CATALOG_IDS = CATALOG.map((p) => p.id);
 
 /** Unidades en las que un negocio puede poner precio. */
 export const UNIDADES_CATALOGO = [
@@ -217,8 +215,6 @@ const LIMITE: Record<string, number> = {
   viaje: 100,
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
 /** Tope de cantidad para una unidad del catálogo (Infinity si la unidad no tiene tope). */
 export function limiteCantidad(unidad: string): number {
   return LIMITE[canonUnit(unidad) ?? ""] ?? Infinity;
@@ -259,8 +255,6 @@ export function limpiarCalculo(raw: string | undefined): string | undefined {
   if (MONEY.test(plano) || OVERRIDE.test(plano) || DISCOUNT.test(plano)) return undefined;
   return t.length > MAX_CALCULO ? `${t.slice(0, MAX_CALCULO - 1).trimEnd()}…` : t;
 }
-
-const fmt = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
 
 /* ---------- precios y cambios de precio pedidos en la nota ---------- */
 
@@ -347,26 +341,26 @@ export function priceConcepts(
     const factor = unitFactor(c.unidad, entry.unidad);
     if (factor === null) {
       faltantes.push(
-        `Revisar "${entry.concepto}": me dieron ${fmt(cantidad)} ${c.unidad} y tu precio es por ${entry.unidad}.`
+        `Revisar "${entry.concepto}": me dieron ${numero(cantidad)} ${c.unidad} y tu precio es por ${entry.unidad}.`
       );
       continue;
     }
     let conversion: string | undefined;
     if (factor !== 1) {
       const convertida = round2(cantidad * factor);
-      ajustes.push(`${fmt(cantidad)} ${c.unidad} → ${fmt(convertida)} ${entry.unidad} (${entry.concepto})`);
-      conversion = `${fmt(cantidad)} ${c.unidad} → ${fmt(convertida)} ${entry.unidad}`;
+      ajustes.push(`${numero(cantidad)} ${c.unidad} → ${numero(convertida)} ${entry.unidad} (${entry.concepto})`);
+      conversion = `${numero(cantidad)} ${c.unidad} → ${numero(convertida)} ${entry.unidad}`;
       cantidad = convertida;
       if (cantidad <= 0) continue;
     }
 
     const limite = limiteCantidad(entry.unidad);
     if (cantidad > limite) {
-      faltantes.push(`Cantidad fuera de lo normal en "${entry.concepto}": ${fmt(cantidad)} ${entry.unidad}. Confírmala.`);
+      faltantes.push(`Cantidad fuera de lo normal en "${entry.concepto}": ${numero(cantidad)} ${entry.unidad}. Confírmala.`);
       continue;
     }
     if (c.fuente === "estimado") {
-      faltantes.push(`Confirmar en la visita: ${fmt(cantidad)} ${entry.unidad} de "${entry.concepto}" (estimado).`);
+      faltantes.push(`Confirmar en la visita: ${numero(cantidad)} ${entry.unidad} de "${entry.concepto}" (estimado).`);
     }
 
     // Solo informan: no tocan cantidades ni montos.
@@ -386,7 +380,7 @@ export function priceConcepts(
     const limite = limiteCantidad(acum.entry.unidad);
     if (acum.cantidad > limite) {
       faltantes.push(
-        `Cantidad fuera de lo normal en "${acum.entry.concepto}": ${fmt(acum.cantidad)} ${acum.entry.unidad} en total. Confírmala.`
+        `Cantidad fuera de lo normal en "${acum.entry.concepto}": ${numero(acum.cantidad)} ${acum.entry.unidad} en total. Confírmala.`
       );
       byId.delete(id);
     }
@@ -424,5 +418,5 @@ export function priceConcepts(
 
 function qtyText(c: ConceptoLeido): string {
   if (typeof c.cantidad !== "number" || !Number.isFinite(c.cantidad) || c.cantidad <= 0) return "";
-  return ` (${fmt(c.cantidad)}${c.unidad ? ` ${c.unidad}` : ""})`;
+  return ` (${numero(c.cantidad)}${c.unidad ? ` ${c.unidad}` : ""})`;
 }
