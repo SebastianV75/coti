@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   BanknoteIcon,
@@ -43,6 +43,15 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
   const [busy, setBusy] = useState(false);
 
+  // Al cambiar de estado, el botón tocado desaparece: el foco pasa a la siguiente acción.
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const focusNext = useRef(false);
+  useEffect(() => {
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    actionsRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
+  }, [status]);
+
   // El origen se lee después de montar: si se lee durante el render, el HTML del
   // servidor y el del navegador no coinciden y React marca error de hidratación.
   const [origin, setOrigin] = useState("https://coti.mx");
@@ -55,6 +64,11 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
   const waUrl = waLink(quote.cliente.telefono, message);
 
   async function change(next: QuoteStatus) {
+    // Se revisa antes de deshabilitar el botón, que al deshabilitarse suelta el foco.
+    // Solo si el foco estaba en estas acciones (enviar por WhatsApp abre otra pestaña).
+    // "Marcar perdida" vive en un diálogo fuera de este bloque y también desaparece.
+    const hadFocus =
+      next === "perdida" || (actionsRef.current?.contains(document.activeElement) ?? false);
     setBusy(true);
     try {
       const res = await fetch(`/api/quotes/${quote.id}`, {
@@ -63,6 +77,7 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
         body: JSON.stringify({ status: next }),
       });
       if (res.ok) {
+        focusNext.current = hadFocus;
         setStatus(next);
         router.refresh();
       } else {
@@ -130,7 +145,7 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
 
       <div className="flex flex-col gap-1 border-y bg-muted px-5 py-4">
         <p className="type-eyebrow text-muted-foreground">Qué sigue</p>
-        <p className="type-body-lg text-foreground">
+        <p aria-live="polite" className="type-body-lg text-foreground">
           <span className="mark-highlight font-semibold">{nextStep[status]}</span>
         </p>
         {bloqueada && (
@@ -145,7 +160,7 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
         )}
       </div>
 
-      <div className="flex flex-col gap-2 p-5">
+      <div ref={actionsRef} className="flex flex-col gap-2 p-5">
         {/* El botón principal siempre es el siguiente paso; los demás quedan como secundarios. */}
         {!sent && !accepted && whatsappButton}
 
