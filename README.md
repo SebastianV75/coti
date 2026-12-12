@@ -6,7 +6,7 @@
 
 **Manda una foto y una nota de voz. Coti arma la cotización y deja listo el WhatsApp para enviarla.**
 
-[Ver la demo](https://coti-production-a6833b8d.up.railway.app) · [Cómo funciona](#cómo-funciona) · [Probarlo en tu equipo](#probarlo-en-tu-equipo)
+[Ver la demo](https://coti-production-a6833b8d.up.railway.app) · [Ver el video (2 min)](https://youtu.be/GceApRGYkM0) · [Cómo funciona](#cómo-funciona) · [Probarlo en tu equipo](#probarlo-en-tu-equipo)
 
 Hecho en Guadalajara para el **Deskathon 2026** · Temática *“Agentes para todos”*
 
