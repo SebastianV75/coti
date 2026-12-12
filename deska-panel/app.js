@@ -31,6 +31,86 @@ async function openUrl(url) {
   }
 }
 
+const { pendientes: seguimientosDeHoy, detalle, mensaje, waLink, avisos } = window.CotiSeguimiento;
+
+// Tarjeta de "toca escribir hoy": datos de la cotización y el recordatorio listo.
+function followUp({ quote: q, diasDesdeEnvio }) {
+  const nombre = q.cliente?.nombre || "Cliente";
+  const el = document.createElement("article");
+  el.className = "follow";
+
+  const info = document.createElement("button");
+  info.type = "button";
+  info.className = "follow-info";
+  info.innerHTML = `
+    <span class="l1"><span class="name"></span><span class="total"></span></span>
+    <span class="when"></span>`;
+  info.querySelector(".name").textContent = nombre;
+  info.querySelector(".total").textContent = money(q.total);
+  info.querySelector(".when").textContent = detalle(q.status, diasDesdeEnvio);
+  info.setAttribute("aria-label", `${nombre}, ${money(q.total)}. Abrir la cotización en Coti`);
+  info.addEventListener("click", () => openUrl(`${API}/cotizacion/${q.id}`));
+
+  const href = waLink(q.cliente?.telefono, mensaje(q, `${API}/pagar/${q.id}`));
+  const send = document.createElement("button");
+  send.type = "button";
+  send.className = "btn-secondary wa";
+  send.textContent = href ? "Mandar WhatsApp" : "Falta el teléfono";
+  send.setAttribute(
+    "aria-label",
+    href ? `Mandar recordatorio por WhatsApp a ${nombre}` : `Agregar el teléfono de ${nombre} en Coti`
+  );
+  send.addEventListener("click", () => openUrl(href || `${API}/cotizacion/${q.id}`));
+
+  el.append(info, send);
+  return el;
+}
+
+function sheet(children) {
+  const el = document.createElement("div");
+  el.className = "sheet";
+  el.append(...children);
+  return el;
+}
+
+function sectionHead(title, count) {
+  const head = document.createElement("div");
+  head.className = "list-head";
+  const h = document.createElement("h2");
+  h.className = "k";
+  h.textContent = title;
+  const c = document.createElement("span");
+  c.className = "count";
+  c.textContent = count;
+  head.append(h, c);
+  return head;
+}
+
+// Aviso de Deska. Lo guardado evita repetir el mismo aviso en cada actualización.
+let avisando = false;
+async function notificar(quotes) {
+  const sdk = window.deska;
+  if (!sdk?.notify || !sdk.storage || avisando) return;
+  avisando = true;
+  try {
+    await sdk.ready();
+    const { aviso, estado } = avisos(quotes, (await sdk.storage.get("avisos")) ?? null);
+    if (aviso) {
+      try {
+        await sdk.notify(aviso);
+      } catch (err) {
+        // Si la persona no dio permiso no se insiste; cualquier otro fallo se reintenta luego.
+        if (!["permission_denied", "declined"].includes(err?.code)) return;
+      }
+    }
+    await sdk.storage.set("avisos", estado);
+  } catch {
+    // Sin avisos el panel sigue funcionando.
+  } finally {
+    avisando = false;
+  }
+}
+
 function row(q) {
   const el = document.createElement("button");
   el.className = "row";
@@ -83,9 +163,9 @@ function stateBlock({ tone, mark, title, text, action }) {
   return box;
 }
 
-function setList(node) {
+function setList(...nodes) {
   const list = $("list");
-  list.replaceChildren(node);
+  list.replaceChildren(...nodes);
   list.setAttribute("aria-busy", "false");
 }
 
@@ -119,19 +199,17 @@ async function load() {
       .reduce((s, q) => s + (Number(q.anticipo) || 0), 0);
 
     $("porCobrar").textContent = money(porCobrar);
+    // Dinero que falta por cobrar: el talón se tiñe, como en el tablero.
+    $("porCobrar").parentElement.classList.toggle("pending", porCobrar > 0);
     $("cobrado").textContent = money(cobrado);
 
-    const pendientes = quotes
+    const abiertas = quotes
       .filter((q) => ["enviada", "aceptada", "borrador"].includes(q.status))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     $("count").textContent =
-      pendientes.length === 0
-        ? ""
-        : pendientes.length === 1
-          ? "1 abierta"
-          : `${pendientes.length} abiertas`;
+      abiertas.length === 0 ? "" : abiertas.length === 1 ? "1 abierta" : `${abiertas.length} abiertas`;
 
-    if (pendientes.length === 0) {
+    if (abiertas.length === 0) {
       setList(
         quotes.length === 0
           ? stateBlock({
@@ -149,10 +227,19 @@ async function load() {
             })
       );
     } else {
-      const frag = document.createDocumentFragment();
-      pendientes.slice(0, 12).forEach((q) => frag.appendChild(row(q)));
-      setList(frag);
+      // Las que toca escribir hoy van arriba y no se repiten en el resto.
+      const hoy = seguimientosDeHoy(quotes);
+      const enHoy = new Set(hoy.map((p) => p.quote.id));
+      const resto = abiertas.filter((q) => !enHoy.has(q.id)).slice(0, 12);
+      const nodes = [];
+      if (hoy.length) {
+        nodes.push(sectionHead("Toca escribir hoy", String(hoy.length)), sheet(hoy.map(followUp)));
+        if (resto.length) nodes.push(sectionHead("Las demás", ""));
+      }
+      if (resto.length) nodes.push(sheet(resto.map(row)));
+      setList(...nodes);
     }
+    notificar(quotes);
     loaded = true;
     setBanner("");
 
@@ -189,6 +276,5 @@ async function load() {
 $("refresh").addEventListener("click", load);
 $("open").addEventListener("click", () => openUrl(API));
 load();
-setInterval(() => {
-  if (!document.hidden) load();
-}, 60000);
+// También con el panel fuera de vista: así llegan los avisos.
+setInterval(load, 60000);
