@@ -47,7 +47,7 @@ function seed(): Quote[] {
       folio: "COT-2026-0114",
       createdAt: daysAgo(26),
       status: "anticipo_pagado",
-      cliente: { nombre: "Laura Mendoza", telefono: "5213318425590", direccion: "Av. Guadalupe 1420, Chapalita" },
+      cliente: { nombre: "Laura Mendoza", telefono: "5213300000001", direccion: "Av. Guadalupe 1420, Chapalita" },
       trabajo: {
         oficio: "impermeabilizacion",
         descripcion: "Impermeabilización de azotea de 78 m² con acabado blanco",
@@ -78,7 +78,7 @@ function seed(): Quote[] {
       folio: "COT-2026-0121",
       createdAt: daysAgo(5),
       status: "enviada",
-      cliente: { nombre: "Roberto Salas", telefono: "5213316772210", direccion: "Calle Volcán Vesubio 88, Jardines del Sur" },
+      cliente: { nombre: "Roberto Salas", telefono: "5213300000002", direccion: "Calle Volcán Vesubio 88, Jardines del Sur" },
       trabajo: { oficio: "pintura", descripcion: "Pintura de casa completa por dentro", areaM2: 210, notas: "Incluye resane de muros en sala.", cuando: "En dos semanas" },
       items: [
         { descripcion: "Resane y plastecido de muros", cantidad: 48, unidad: "m²", precioUnitario: 120, total: 5760, fuente: "estimado" },
@@ -102,7 +102,7 @@ function seed(): Quote[] {
       folio: "COT-2026-0118",
       createdAt: daysAgo(18),
       status: "aceptada",
-      cliente: { nombre: "Casa Ferretera del Sur", telefono: "5213330109988", direccion: "Av. Colón 640, Centro" },
+      cliente: { nombre: "Casa Ferretera del Sur", telefono: "5213300000003", direccion: "Av. Colón 640, Centro" },
       trabajo: { oficio: "electricidad", descripcion: "Cambio de centro de carga y 6 contactos", areaM2: null, notas: "Local abierto, se trabaja después de las 7 pm.", cuando: "Esta semana" },
       items: [
         { descripcion: "Cambio de centro de carga", cantidad: 1, unidad: "servicio", precioUnitario: 2800, total: 2800 },
@@ -124,7 +124,7 @@ function seed(): Quote[] {
       folio: "COT-2026-0124",
       createdAt: daysAgo(3),
       status: "perdida",
-      cliente: { nombre: "Ana Karen Ríos", telefono: "5213315550012", direccion: "Paseo de los Virreyes 231" },
+      cliente: { nombre: "Ana Karen Ríos", telefono: "5213300000004", direccion: "Paseo de los Virreyes 231" },
       trabajo: { oficio: "plomeria", descripcion: "Reparación de fuga en baño principal", areaM2: null, notas: "Fuga en el muro detrás del WC.", cuando: "Urgente" },
       items: [
         { descripcion: "Visita y diagnóstico", cantidad: 1, unidad: "servicio", precioUnitario: 450, total: 450 },

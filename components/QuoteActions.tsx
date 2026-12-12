@@ -37,7 +37,8 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
-export default function QuoteActions({ quote }: { quote: Quote }) {
+/** `bloqueada`: cotización de ejemplo de la demo; se puede ver y mandar, pero no cambia de estado. */
+export default function QuoteActions({ quote, bloqueada = false }: { quote: Quote; bloqueada?: boolean }) {
   const router = useRouter();
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
   const [busy, setBusy] = useState(false);
@@ -98,7 +99,7 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
         target="_blank"
         rel="noreferrer"
         onClick={() => {
-          if (!sent && !accepted) void change("enviada");
+          if (!sent && !accepted && !bloqueada) void change("enviada");
         }}
       >
         <WhatsAppIcon data-icon="inline-start" />
@@ -132,6 +133,11 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
         <p className="type-body-lg text-foreground">
           <span className="mark-highlight font-semibold">{nextStep[status]}</span>
         </p>
+        {bloqueada && (
+          <p className="type-caption text-muted-foreground">
+            Es una cotización de ejemplo: en la demo no se le cambia el estado.
+          </p>
+        )}
         {quote.followUpAt && (sent || accepted) && (
           <p className="type-caption text-muted-foreground">
             Coti te recuerda darle seguimiento el {longDate(quote.followUpAt)}.
@@ -143,7 +149,7 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
         {/* El botón principal siempre es el siguiente paso; los demás quedan como secundarios. */}
         {!sent && !accepted && whatsappButton}
 
-        {sent && (
+        {sent && !bloqueada && (
           <Button size="lg" className="w-full" disabled={busy} onClick={() => change("aceptada")}>
             {busy ? (
               <>
@@ -217,7 +223,7 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
           <LinkIcon data-icon="inline-start" />
           Copiar link de pago
         </Button>
-        {!lost && !paid && (
+        {!lost && !paid && !bloqueada && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy}>

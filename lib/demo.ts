@@ -14,7 +14,7 @@ const SAMPLE: AgentRead = {
     "Es para la señora Laura Mendoza, en Chapalita, Av. Guadalupe 1420. La azotea tiene como 78 metros cuadrados, está blanca pero tiene unas grietas y se está filtrando por la esquina del tinaco. Quiere que quede blanco otra vez y que aguante, para la próxima semana.",
   cliente: {
     nombre: "Laura Mendoza",
-    telefono: "5213318425590",
+    telefono: "5213300000001",
     direccion: "Av. Guadalupe 1420, Col. Chapalita, Guadalajara",
   },
   trabajo: {

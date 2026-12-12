@@ -20,6 +20,8 @@ const loadQuote = cache(getQuote);
 import { calculoTexto, money2, longDate, relative } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
+import { securityConfig } from "@/lib/security/config";
+import { isSeedQuote } from "@/lib/security/seed-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -214,7 +216,7 @@ export default async function QuotePage({
 
           {/* Panel de acciones: en celular va primero para ver total, anticipo y qué sigue. */}
           <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
-            <QuoteActions quote={quote} />
+            <QuoteActions quote={quote} bloqueada={securityConfig().protectSeeds && isSeedQuote(quote.id)} />
 
             {quote.transcripcion && (
               <Card size="sm">
