@@ -2,11 +2,23 @@
 
 **Coti — cotizaciones que se cobran solas**
 
-Un impermeabilizador, un plomero o un instalador de climas cotiza de noche, en Excel o en una libreta. Tarda uno o dos días, se le olvida dar seguimiento y el anticipo lo cobra en efectivo cuando ya está en la obra.
+Un impermeabilizador o un plomero cotiza de noche, en una libreta o en Excel. Tarda uno o dos días en mandar el precio, se le olvida dar seguimiento y el anticipo lo cobra en efectivo cuando ya está en la obra.
 
-Coti convierte una foto y una nota de voz en una cotización lista para mandar: transcribe la nota de voz, lee las fotos con Claude, saca cliente, trabajo, área y notas, consulta la lista de precios que el propio negocio carga o pega desde Excel (nunca inventa cifras), pregunta el nombre o el teléfono si la nota no los traía, arma el PDF con folio, IVA y anticipo del 50 %, redacta el WhatsApp y deja el link para cobrar el anticipo. Cada cotización tiene estado, recordatorio de seguimiento y la ganancia estimada, que solo ve el dueño.
+Con Coti manda una foto y una nota de voz, como se lo contaría a su ayudante, y en dos minutos tiene la cotización lista para enviar.
 
-El agente no es un chat: es una tubería visible de siete pasos, cada uno con su herramienta y su duración real. Y vive dentro de Deska: un panel de comunidad muestra lo que está por cobrar y abre cada cotización.
+**Qué hace el agente, a la vista y paso por paso:**
+
+1. Escucha la nota de voz.
+2. Lee las fotos: grietas, humedad, superficie.
+3. Entiende el trabajo y quién es el cliente.
+4. Busca cada concepto en la lista de precios del negocio, que cada quien carga o pega desde Excel: sirve para cualquier oficio.
+5. Calcula total, IVA y anticipo del 50 %.
+6. Arma el PDF.
+7. Redacta el WhatsApp con el link de pago.
+
+**La IA interpreta; los precios no los decide ella.** Claude mira las fotos, entiende la nota y escribe el mensaje. Los precios salen de la lista del negocio y las cuentas las hace el código. Lo que no está en la lista, o no se puede medir, queda marcado como pendiente. Si falta el nombre o el teléfono del cliente, Coti lo pregunta antes de enviar.
+
+Después de enviar, Coti cobra el anticipo (pago de prueba en la demo), avisa a quién dar seguimiento hoy y muestra al dueño la ganancia estimada. También vive dentro de Deska: un panel enseña lo que está por cobrar y abre cada cotización.
 
 Hecho en Guadalajara para el Deskathon 2026.
 

@@ -49,10 +49,11 @@ Mientras trabaja, Coti te enseña qué está haciendo en cada momento: escuchar 
 - **🎙️ Te escucha.** Entiende notas de voz en español, dichas como hablas normalmente. En la demo el audio se transcribe con Groq (Whisper en la nube) y no se guarda: solo queda el texto. Si corres Coti en tu equipo, también puede transcribir ahí mismo, sin internet.
 - **📸 Ve el trabajo.** Lee las fotos y detecta lo que importa para cotizar: grietas, humedad, tipo de superficie, accesos.
 - **💰 Cotiza con tus precios.** Nunca inventa cifras. Usa tu lista de precios, y si le falta un dato lo deja marcado como “por confirmar en la visita”.
-- **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas, IVA y anticipo del 50 %.
+- **❓ Pregunta lo que falta.** Si la nota no trae el nombre o el teléfono del cliente, te lo pide antes de mandar la cotización.
+- **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas con su cálculo, IVA y anticipo del 50 %.
 - **💬 Lo manda por WhatsApp.** Redacta el mensaje para el cliente, con el tono correcto y el link de pago.
 - **✅ Cobra el anticipo.** El cliente paga desde su celular y a ti te aparece cobrado.
-- **🔔 No deja que se te escape nadie.** Cada cotización tiene su estado (enviada, aceptada, anticipo pagado, perdida) y un recordatorio para dar seguimiento.
+- **🔔 No deja que se te escape nadie.** Cada cotización tiene su estado (enviada, aceptada, anticipo pagado, perdida) y el tablero te dice a quién toca escribirle hoy, con el recordatorio de WhatsApp ya redactado.
 - **📊 Te muestra cómo va tu negocio.** Cuánto has cotizado, cuánto ya cobraste, cuánto falta por cobrar y cuántas cotizaciones cierras.
 
 ## Para quién es
@@ -83,7 +84,7 @@ Preferimos ser claros sobre lo que ya funciona:
 | Leer las fotos y entender el trabajo | ✅ Funciona, con IA |
 | Cotizar con tus precios | ✅ Funciona |
 | PDF de la cotización | ✅ Funciona |
-| Mensaje de WhatsApp | ✅ Se abre WhatsApp con el mensaje ya escrito |
+| Mensaje de WhatsApp | ✅ Se abre WhatsApp con el mensaje ya escrito; lo envías tú |
 | Cobro del anticipo | 🧪 Pago de prueba: muestra el flujo completo, **no cobra dinero real** |
 | Cuentas para varios usuarios | ⏳ Fuera del alcance del hackathon |
 
@@ -110,10 +111,24 @@ Abre <http://localhost:3000>.
 
 **Sin configurar nada**, Coti arranca en modo demo con una cotización de ejemplo, para que puedas recorrer todo el flujo sin costo.
 
-**Para usarlo con tus propias fotos y audios**, copia `.env.example` a `.env.local` y agrega tu llave de Anthropic:
+En **Nueva cotización** también hay un botón **Probar con un ejemplo** que carga una foto, una nota de voz y una nota escrita de muestra.
+
+**Para usarlo con tus propias fotos y audios**, copia `.env.example` a `.env.local` y agrega tu llave de Anthropic. La de Groq es opcional y sirve para transcribir en la nube:
 
 ```bash
 ANTHROPIC_API_KEY=sk-ant-...
+GROQ_API_KEY=gsk_...
+```
+
+Sin la llave de Groq, el audio se transcribe en tu equipo; la primera vez se descarga el modelo de Whisper (unos 80 MB). El resto de las variables está en [`.env.example`](.env.example) y los pasos para publicarlo, en [`docs/deploy.md`](docs/deploy.md).
+
+### Pruebas
+
+```bash
+npm run lint
+npm run typecheck
+npm test            # pruebas unitarias
+npm run test:e2e    # recorridos en navegador con Playwright
 ```
 
 <details>
@@ -123,9 +138,9 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 - **App:** Next.js y React, pensada primero para celular.
 - **IA:** Claude lee las fotos, entiende el trabajo y redacta el mensaje.
-- **Audio:** se transcribe en el equipo con Parakeet (vía Hex) o Whisper, sin mandar el audio a ningún servidor.
+- **Audio:** Groq (Whisper en la nube) si hay llave; si no, en el equipo con Parakeet (vía Hex) o Whisper.
 - **PDF:** generado en el servidor con `pdf-lib`.
-- **Datos:** se guardan en un archivo local, sin base de datos que instalar.
+- **Datos:** se guardan en archivos JSON, sin base de datos que instalar.
 
 El agente es una secuencia de pasos con nombre (transcribir, analizar fotos, extraer datos, consultar precios, calcular, generar PDF, redactar WhatsApp). La pantalla muestra cada paso en vivo con el tiempo real que tardó.
 
@@ -133,10 +148,16 @@ El agente es una secuencia de pasos con nombre (transcribir, analizar fotos, ext
 app/          Pantallas: tablero, nueva cotización, cotización, pago, precios
 lib/          El agente, la IA, la transcripción, los precios y el PDF
 deska-panel/  Panel para Deska
-docs/         Capturas y material de la entrega
+tests/, e2e/  Pruebas unitarias y de navegador
+evals/        Casos para medir las respuestas de la IA
+docs/         Capturas, despliegue y material de la entrega
 ```
 
 </details>
+
+## Licencia
+
+El código está bajo licencia [MIT](LICENSE). Las tipografías de `assets/fonts/` tienen su propia licencia (SIL OFL), incluida en la misma carpeta.
 
 ---
 
