@@ -14,7 +14,8 @@ function quote(
   oficio: string,
   descripcion: string,
   items: LineItem[],
-  diasAtras: number
+  diasAtras: number,
+  over: Partial<Quote> = {}
 ): Quote {
   const subtotal = round2(items.reduce((s, i) => s + i.total, 0));
   const iva = round2(subtotal * 0.16);
@@ -39,8 +40,11 @@ function quote(
     ...(status === "anticipo_pagado" ? { pagadoAt: createdAt } : {}),
     fotos: 1,
     origen: "agente",
+    ...over,
   };
 }
+
+const dias = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
 
 /** Datos conocidos: un registro por estado, con teléfonos de 10 y 13 dígitos. */
 export const SEED: Quote[] = [
@@ -61,8 +65,13 @@ export const SEED: Quote[] = [
     { nombre: "Roberto Salas", telefono: "5213316772210", direccion: "Calle Volcán Vesubio 88" },
     "pintura",
     "Pintura de casa completa por dentro",
-    [item("Resane y plastecido de muros", 48, "m²", 120), item("Pintura vinílica interior (2 manos)", 210, "m²", 95)],
-    10
+    [
+      { ...item("Resane y plastecido de muros", 48, "m²", 120), fuente: "estimado" },
+      { ...item("Pintura vinílica interior (2 manos)", 210, "m²", 95), calculo: "14 × 15 = 210 m²", fuente: "foto" },
+    ],
+    10,
+    // Enviada hace 4 días y con el seguimiento ya vencido: sale en "Seguimiento de hoy".
+    { enviadaAt: dias(-4), followUpAt: dias(-1) }
   ),
   quote(
     "e2e-aceptada",
@@ -72,7 +81,9 @@ export const SEED: Quote[] = [
     "electricidad",
     "Cambio de centro de carga y 6 contactos",
     [item("Cambio de centro de carga", 1, "servicio", 2800), item("Salida nueva de contacto", 6, "punto", 780)],
-    8
+    8,
+    // Aceptada y sin anticipo, con el seguimiento de hoy.
+    { enviadaAt: dias(-7), followUpAt: dias(0) }
   ),
   quote(
     "e2e-perdida",

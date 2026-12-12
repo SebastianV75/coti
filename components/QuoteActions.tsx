@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   BanknoteIcon,
@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
+import { apiError } from "@/lib/client/api-error";
 import { cn } from "@/lib/utils";
+import { waLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,10 +37,20 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
-export default function QuoteActions({ quote }: { quote: Quote }) {
+/** `bloqueada`: cotización de ejemplo de la demo; se puede ver y mandar, pero no cambia de estado. */
+export default function QuoteActions({ quote, bloqueada = false }: { quote: Quote; bloqueada?: boolean }) {
   const router = useRouter();
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
   const [busy, setBusy] = useState(false);
+
+  // Al cambiar de estado, el botón tocado desaparece: el foco pasa a la siguiente acción.
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const focusNext = useRef(false);
+  useEffect(() => {
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    actionsRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
+  }, [status]);
 
   // El origen se lee después de montar: si se lee durante el render, el HTML del
   // servidor y el del navegador no coinciden y React marca error de hidratación.
@@ -46,14 +58,17 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
   useEffect(() => setOrigin(window.location.origin), []);
   const payUrl = `${origin}/pagar/${quote.id}`;
 
-  const phone = quote.cliente.telefono.replace(/\D/g, "");
-  const waPhone = phone.length === 10 ? `52${phone}` : phone;
   const message = `${quote.mensaje}\n\nTe dejo la cotización ${quote.folio}: ${payUrl}\n\nTotal ${money2(
     quote.total
   )} · Anticipo ${money2(quote.anticipo)}`;
-  const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
+  const waUrl = waLink(quote.cliente.telefono, message);
 
   async function change(next: QuoteStatus) {
+    // Se revisa antes de deshabilitar el botón, que al deshabilitarse suelta el foco.
+    // Solo si el foco estaba en estas acciones (enviar por WhatsApp abre otra pestaña).
+    // "Marcar perdida" vive en un diálogo fuera de este bloque y también desaparece.
+    const hadFocus =
+      next === "perdida" || (actionsRef.current?.contains(document.activeElement) ?? false);
     setBusy(true);
     try {
       const res = await fetch(`/api/quotes/${quote.id}`, {
@@ -62,11 +77,12 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
         body: JSON.stringify({ status: next }),
       });
       if (res.ok) {
+        focusNext.current = hadFocus;
         setStatus(next);
         router.refresh();
       } else {
         toast.error("No se pudo guardar el cambio", {
-          description: "Inténtalo otra vez.",
+          description: await apiError(res, "Inténtalo otra vez."),
         });
       }
     } catch {
@@ -98,7 +114,7 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
         target="_blank"
         rel="noreferrer"
         onClick={() => {
-          if (!sent && !accepted) void change("enviada");
+          if (!sent && !accepted && !bloqueada) void change("enviada");
         }}
       >
         <WhatsAppIcon data-icon="inline-start" />
@@ -129,9 +145,14 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
 
       <div className="flex flex-col gap-1 border-y bg-muted px-5 py-4">
         <p className="type-eyebrow text-muted-foreground">Qué sigue</p>
-        <p className="type-body-lg text-foreground">
+        <p aria-live="polite" className="type-body-lg text-foreground">
           <span className="mark-highlight font-semibold">{nextStep[status]}</span>
         </p>
+        {bloqueada && (
+          <p className="type-caption text-muted-foreground">
+            Es una cotización de ejemplo: en la demo no se le cambia el estado.
+          </p>
+        )}
         {quote.followUpAt && (sent || accepted) && (
           <p className="type-caption text-muted-foreground">
             Coti te recuerda darle seguimiento el {longDate(quote.followUpAt)}.
@@ -139,11 +160,11 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
         )}
       </div>
 
-      <div className="flex flex-col gap-2 p-5">
+      <div ref={actionsRef} className="flex flex-col gap-2 p-5">
         {/* El botón principal siempre es el siguiente paso; los demás quedan como secundarios. */}
         {!sent && !accepted && whatsappButton}
 
-        {sent && (
+        {sent && !bloqueada && (
           <Button size="lg" className="w-full" disabled={busy} onClick={() => change("aceptada")}>
             {busy ? (
               <>
@@ -217,7 +238,7 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
           <LinkIcon data-icon="inline-start" />
           Copiar link de pago
         </Button>
-        {!lost && !paid && (
+        {!lost && !paid && !bloqueada && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy}>

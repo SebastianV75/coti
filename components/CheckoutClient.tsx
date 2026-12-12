@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import type { Quote } from "@/lib/types";
 import { money2 } from "@/lib/format";
+import { apiError } from "@/lib/client/api-error";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
@@ -13,7 +14,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 
-export default function CheckoutClient({ quote }: { quote: Quote }) {
+export default function CheckoutClient({ quote, businessName }: { quote: Quote; businessName: string }) {
   const [state, setState] = useState<"form" | "paying" | "done">(
     quote.status === "anticipo_pagado" ? "done" : "form"
   );
@@ -28,6 +29,13 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
   // Evita cobrar dos veces si tocan "Pagar" dos veces seguidas.
   const paying = useRef(false);
 
+  // Al terminar de pagar, el formulario desaparece: el foco pasa al aviso para no perderse.
+  const doneRef = useRef<HTMLParagraphElement>(null);
+  const justPaid = useRef(false);
+  useEffect(() => {
+    if (state === "done" && justPaid.current) doneRef.current?.focus();
+  }, [state]);
+
   async function pay() {
     if (paying.current) return;
     paying.current = true;
@@ -39,8 +47,15 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "anticipo_pagado" }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        // Error real de la API (cotización de ejemplo, límite de solicitudes…): se muestra tal cual.
+        setError(await apiError(res, "No se pudo registrar el pago. Inténtalo otra vez."));
+        setState("form");
+        paying.current = false;
+        return;
+      }
       await new Promise((r) => setTimeout(r, 900));
+      justPaid.current = true;
       setState("done");
     } catch {
       setError("Revisa tu conexión e inténtalo otra vez.");
@@ -63,7 +78,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
       <div className="edge-perforated overflow-hidden rounded-2xl bg-card shadow-xl">
         <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
           <p className="type-caption text-console-muted">Estás pagando a</p>
-          <p className="type-heading">Impermeabilizaciones Valenzuela</p>
+          <h1 className="type-heading">{businessName}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="type-caption text-console-muted">Anticipo del 50%</span>
             <Folio className="text-console-active">{quote.folio}</Folio>
@@ -80,12 +95,12 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
             <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
               <CheckIcon aria-hidden className="size-7" strokeWidth={2.5} />
             </span>
-            <p role="status" className="type-title mt-2 text-foreground">
+            <p ref={doneRef} tabIndex={-1} role="status" className="type-title mt-2 text-foreground outline-none">
               Anticipo recibido
             </p>
             <p className="type-body text-muted-foreground">
               Le avisamos al negocio. Tu trabajo con{" "}
-              <strong className="font-semibold text-foreground">Impermeabilizaciones Valenzuela</strong>{" "}
+              <strong className="font-semibold text-foreground">{businessName}</strong>{" "}
               quedó apartado.
             </p>
             <p className="type-micro mt-4 text-muted-foreground">Pago de prueba · no se cobró dinero real</p>
@@ -114,6 +129,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
                 <FieldLabel htmlFor="pago-tarjeta">Número de tarjeta</FieldLabel>
                 <Input
                   id="pago-tarjeta"
+                  required
                   autoComplete="cc-number"
                   className="tnum"
                   value={card}
@@ -131,6 +147,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
                   <FieldLabel htmlFor="pago-vence">Vence (mes/año)</FieldLabel>
                   <Input
                     id="pago-vence"
+                    required
                     autoComplete="cc-exp"
                     className="tnum"
                     value={exp}
@@ -146,6 +163,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
                   <FieldLabel htmlFor="pago-cvc">Código de atrás</FieldLabel>
                   <Input
                     id="pago-cvc"
+                    required
                     autoComplete="cc-csc"
                     className="tnum"
                     value={cvc}
@@ -166,7 +184,13 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
             )}
 
             <div className="flex flex-col gap-2">
-              <Button type="submit" size="lg" className="w-full" disabled={!valid || state === "paying"}>
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                disabled={!valid || state === "paying"}
+                aria-describedby={!valid && state === "form" ? "pago-faltan" : undefined}
+              >
                 {state === "paying" ? (
                   <>
                     <Spinner data-icon="inline-start" />
@@ -177,7 +201,7 @@ export default function CheckoutClient({ quote }: { quote: Quote }) {
                 )}
               </Button>
               {!valid && state === "form" && (
-                <FieldDescription className="text-center">
+                <FieldDescription id="pago-faltan" className="text-center">
                   Llena el número de tarjeta, la fecha y el código para pagar.
                 </FieldDescription>
               )}

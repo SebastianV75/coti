@@ -1,17 +1,38 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+beforeEach(() => {
+  vi.stubEnv("GROQ_API_KEY", "");
+  vi.stubEnv("COTI_STT", "");
+});
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.resetModules();
   vi.doUnmock("@/lib/hex");
   vi.doUnmock("@/lib/whisper");
+  vi.doUnmock("@/lib/stt/groq");
   vi.restoreAllMocks();
 });
 
-async function load(hex: () => Promise<string | null>, whisper: () => Promise<string>) {
+async function load(
+  hex: () => Promise<string | null>,
+  whisper: () => Promise<string>,
+  groq: () => Promise<string> = async () => {
+    throw new Error("no debe usarse");
+  }
+) {
   vi.resetModules();
-  vi.doMock("@/lib/hex", () => ({ transcribeWithHex: vi.fn(hex) }));
-  vi.doMock("@/lib/whisper", () => ({ transcribeBuffer: vi.fn(whisper) }));
-  return (await import("@/lib/transcribe")).transcribeAudio;
+  const groqMock = vi.fn(groq);
+  const hexMock = vi.fn(hex);
+  const whisperMock = vi.fn(whisper);
+  vi.doMock("@/lib/hex", () => ({ transcribeWithHex: hexMock }));
+  vi.doMock("@/lib/whisper", () => ({ transcribeBuffer: whisperMock }));
+  vi.doMock("@/lib/stt/groq", () => ({
+    groqConfigured: () => Boolean(process.env.GROQ_API_KEY),
+    transcribeWithGroq: groqMock,
+  }));
+  const transcribeAudio = (await import("@/lib/transcribe")).transcribeAudio;
+  return Object.assign(transcribeAudio, { groqMock, hexMock, whisperMock });
 }
 
 const audio = { buffer: Buffer.from("a"), mimeType: "audio/webm" };
@@ -47,6 +68,61 @@ describe("transcribeAudio", () => {
     const r = await t(audio);
     expect(r.text).toBe("");
     expect(r.warning).toMatch(/No se escuchó voz/);
+  });
+
+  it("usa Groq primero si hay GROQ_API_KEY", async () => {
+    vi.stubEnv("GROQ_API_KEY", "gsk_prueba");
+    const t = await load(async () => "hex", async () => "whisper", async () => "desde groq");
+    expect(await t(audio)).toEqual({ text: "desde groq", engine: "groq" });
+    expect(t.hexMock).not.toHaveBeenCalled();
+  });
+
+  it("sin GROQ_API_KEY ni siquiera intenta Groq", async () => {
+    const t = await load(async () => "hex", async () => "whisper");
+    expect((await t(audio)).engine).toBe("hex");
+    expect(t.groqMock).not.toHaveBeenCalled();
+  });
+
+  it("si Groq falla en modo auto cae a Hex y luego a Whisper", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubEnv("GROQ_API_KEY", "gsk_prueba");
+    const fail = async () => {
+      throw new Error("groq caído");
+    };
+    const viaHex = await load(async () => "hex", async () => "whisper", fail);
+    expect((await viaHex(audio)).engine).toBe("hex");
+    const viaWhisper = await load(async () => null, async () => "whisper", fail);
+    expect((await viaWhisper(audio)).engine).toBe("whisper");
+  });
+
+  it("COTI_STT=groq no cae a otros motores", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubEnv("GROQ_API_KEY", "gsk_prueba");
+    vi.stubEnv("COTI_STT", "groq");
+    const t = await load(async () => "hex", async () => "whisper", async () => {
+      throw new Error("groq caído");
+    });
+    const r = await t(audio);
+    expect(r.engine).toBe("ninguno");
+    expect(t.hexMock).not.toHaveBeenCalled();
+    expect(t.whisperMock).not.toHaveBeenCalled();
+  });
+
+  it("COTI_STT=whisper salta Groq y Hex", async () => {
+    vi.stubEnv("GROQ_API_KEY", "gsk_prueba");
+    vi.stubEnv("COTI_STT", "whisper");
+    const t = await load(async () => "hex", async () => "whisper");
+    expect((await t(audio)).engine).toBe("whisper");
+    expect(t.hexMock).not.toHaveBeenCalled();
+  });
+
+  it("COTI_STT=none no transcribe y avisa", async () => {
+    vi.stubEnv("COTI_STT", "none");
+    const t = await load(async () => "hex", async () => "whisper");
+    const r = await t(audio);
+    expect(r).toMatchObject({ text: "", engine: "ninguno" });
+    expect(r.warning).toMatch(/No pude transcribir/);
+    expect(t.hexMock).not.toHaveBeenCalled();
   });
 });
 

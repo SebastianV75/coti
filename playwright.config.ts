@@ -1,7 +1,8 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3202;
+// E2E_PORT permite correr dos suites a la vez en la misma máquina (p. ej. varios worktrees).
+const PORT = Number(process.env.E2E_PORT) || 3202;
 const BASE_URL = `http://localhost:${PORT}`;
 
 // Carpeta de datos propia de la suite. lib/db.ts hoy lee `<cwd>/data`; si el
@@ -73,6 +74,16 @@ export default defineConfig({
       COTI_DATA_DIR: DATA_DIR,
       NEXT_TELEMETRY_DISABLED: "1",
       PORT: String(PORT),
+      // La suite hace muchos POST/PATCH seguidos desde localhost: se suben los
+      // límites de lib/security solo aquí. Los valores por defecto de producción no cambian.
+      COTI_TRUST_PROXY: "false",
+      COTI_RATE_CREATE: "1000/60",
+      COTI_RATE_WRITE: "1000/60",
+      COTI_RATE_READ: "10000/60",
+      COTI_RATE_PAGE: "10000/60",
+      COTI_MAX_AGENT_RUNS_PER_HOUR: "10000",
+      COTI_MAX_AGENT_RUNS_PER_DAY: "10000",
+      COTI_AGENT_QUEUE: "50",
     },
   },
 });

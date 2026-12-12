@@ -3,6 +3,7 @@ import { PlusIcon } from "lucide-react";
 import Logo from "@/components/Logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { getBusiness } from "@/lib/business";
 import { cn } from "@/lib/utils";
 
 export { default as Logo } from "@/components/Logo";
@@ -40,9 +41,29 @@ function NavLink({
   );
 }
 
+/** Iniciales de la persona responsable ("Sebastián Valenzuela" → "SV"). */
+function initials(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+  return letters.slice(0, 2) || "C";
+}
+
 export default function TopBar({ active }: { active?: Section }) {
+  const business = getBusiness();
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-md">
+    /* Fondo sólido: translúcido dejaba ver la consola oscura de /nueva al hacer scroll y bajaba el contraste del texto. */
+    <header className="sticky top-0 z-30 border-b bg-background">
+      {/* Absolute y no fixed: Next avisa de auto-scroll si el primer elemento es fixed. */}
+      <a
+        href="#contenido"
+        className="sr-only rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50"
+      >
+        Saltar al contenido
+      </a>
       <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
         <div className="flex items-center gap-8">
           <Link href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">
@@ -58,10 +79,10 @@ export default function TopBar({ active }: { active?: Section }) {
         <div className="flex min-w-0 items-center gap-3">
           <div className="hidden min-w-0 items-center gap-2.5 md:flex">
             <Avatar aria-hidden>
-              <AvatarFallback>SV</AvatarFallback>
+              <AvatarFallback>{initials(business.responsable)}</AvatarFallback>
             </Avatar>
             <span className="type-micro truncate font-medium text-muted-foreground">
-              Impermeabilizaciones Valenzuela
+              {business.nombre}
             </span>
           </div>
           {active !== "nueva" && (

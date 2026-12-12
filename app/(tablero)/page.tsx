@@ -3,6 +3,7 @@ import { ArrowRightIcon, ChevronRightIcon, PlusIcon, ReceiptTextIcon } from "luc
 import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
 import PageHeader from "@/components/PageHeader";
+import SeguimientoHoy, { type SeguimientoItem } from "@/components/SeguimientoHoy";
 import Ruler from "@/components/Ruler";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
@@ -16,10 +17,16 @@ import {
 } from "@/components/ui/empty";
 import { cn } from "@/lib/utils";
 import { listQuotes } from "@/lib/db";
-import { money, relative, shortDate } from "@/lib/format";
+import { money, shortDate } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
+import { estadoDeSeguimiento, pendientesDeSeguimiento } from "@/lib/seguimiento";
+import { securityConfig } from "@/lib/security/config";
+import { isSeedQuote } from "@/lib/security/seed-guard";
 
 export const dynamic = "force-dynamic";
+
+/** Filas que lista el tablero; las métricas siempre cuentan todas las cotizaciones. */
+const MAX_ROWS = 50;
 
 export default async function Home() {
   const quotes = await listQuotes();
@@ -49,12 +56,26 @@ export default async function Home() {
   );
   const cierre = cerradas.length ? Math.round((ganadas.length / cerradas.length) * 100) : 0;
 
-  const seguimiento = quotes.filter((q) => ["enviada", "aceptada"].includes(q.status));
+  const recientes = quotes.slice(0, MAX_ROWS);
+  const pendientes = pendientesDeSeguimiento(quotes);
+  const protegerEjemplos = securityConfig().protectSeeds;
+  const seguimiento: SeguimientoItem[] = pendientes.map(({ quote: q, diasDesdeEnvio }) => ({
+    id: q.id,
+    folio: q.folio,
+    status: q.status as SeguimientoItem["status"],
+    cliente: q.cliente.nombre,
+    telefono: q.cliente.telefono,
+    trabajo: q.trabajo.descripcion,
+    total: q.total,
+    anticipo: q.anticipo,
+    detalle: estadoDeSeguimiento(q.status, diasDesdeEnvio),
+    bloqueada: protegerEjemplos && isSeedQuote(q.id),
+  }));
 
   return (
     <>
       <TopBar active="cotizaciones" />
-      <main className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
         <PageHeader
           eyebrow="Tu negocio, en orden"
           title={`${greeting}, Sebastián.`}
@@ -64,9 +85,9 @@ export default async function Home() {
               <>
                 Tienes{" "}
                 <strong className="font-semibold text-foreground">
-                  {seguimiento.length} cotizaciones
+                  {seguimiento.length} {seguimiento.length === 1 ? "cotización" : "cotizaciones"}
                 </strong>{" "}
-                que necesitan seguimiento y{" "}
+                que {seguimiento.length === 1 ? "necesita" : "necesitan"} seguimiento hoy y{" "}
                 <strong className="tnum font-semibold text-foreground">{money(porCobrar)}</strong> en
                 anticipos por cobrar.
               </>
@@ -85,6 +106,8 @@ export default async function Home() {
           }
         />
 
+ {quotes.length > 0 && <SeguimientoHoy items={seguimiento} />}
+
         <section aria-label="Resumen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Anticipos por cobrar" value={money(porCobrar)} note="de trabajos aceptados" tone="brand" />
           <Stat label="Anticipos cobrados" value={money(cobrado)} note="ya en tu cuenta" tone="success" />
@@ -96,9 +119,9 @@ export default async function Home() {
           />
         </section>
 
-        <Card className="gap-0 py-0">
+        <Card className="gap-0 py-0" data-testid="cotizaciones">
           <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
-            <CardTitle>Cotizaciones</CardTitle>
+            <CardTitle as="h2">Cotizaciones</CardTitle>
             <CardDescription>Toca una para verla, mandarla o cobrarla.</CardDescription>
             <CardAction className="type-code self-center text-muted-foreground">
               {quotes.length} en total
@@ -137,7 +160,7 @@ export default async function Home() {
               </div>
 
               <ul className="divide-y">
-                {quotes.map((q) => (
+                {recientes.map((q) => (
                   <li key={q.id}>
                     <Link
                       href={`/cotizacion/${q.id}`}
@@ -189,6 +212,11 @@ export default async function Home() {
                   </li>
                 ))}
               </ul>
+              {quotes.length > recientes.length && (
+                <p className="type-caption border-t px-4 py-3 text-center text-muted-foreground sm:px-6">
+                  Se muestran las {recientes.length} cotizaciones más recientes de {quotes.length}.
+                </p>
+              )}
             </>
           )}
         </Card>

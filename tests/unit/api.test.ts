@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as quotesRoute from "@/app/api/quotes/route";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
-import { insertQuote, updateQuote } from "@/lib/db";
+import { getQuote, insertQuote, updateQuote } from "@/lib/db";
 import { MAX_PHOTO_BYTES } from "@/lib/schemas";
 import { file, makeQuote, setupTempData } from "./helpers";
 
@@ -150,6 +150,13 @@ describe("GET /api/quotes/[id]", () => {
 });
 
 describe("PATCH/PUT /api/quotes/[id]", () => {
+  it("rechaza con 413 un cuerpo de más de 4 KB sin cambiar nada", async () => {
+    await insertQuote(makeQuote({ id: "p-big", status: "borrador" }));
+    const res = await patch("p-big", { status: "enviada", relleno: "x".repeat(10_000) });
+    expect(res.status).toBe(413);
+    expect((await getQuote("p-big"))?.status).toBe("borrador");
+  });
+
   it("cambia el estado con una transición válida", async () => {
     await insertQuote(makeQuote({ id: "p1", status: "borrador" }));
     const res = await patch("p1", { status: "enviada" });
@@ -208,6 +215,44 @@ describe("PATCH/PUT /api/quotes/[id]", () => {
   it("id inexistente → 404; id raro → 400", async () => {
     expect((await patch("no-existe", { status: "enviada" })).status).toBe(404);
     expect((await patch("../x", { status: "enviada" })).status).toBe(400);
+  });
+});
+
+describe("PATCH /api/quotes/[id] · posponer seguimiento", () => {
+  it("mueve la fecha sin cambiar el estado", async () => {
+    await insertQuote(makeQuote({ id: "pos1", status: "enviada", followUpAt: "2020-01-01T00:00:00Z" }));
+    const res = await patch("pos1", { posponerDias: 2 });
+    expect(res.status).toBe(200);
+    const { quote } = await res.json();
+    expect(quote.status).toBe("enviada");
+    expect(new Date(quote.followUpAt).getTime()).toBeGreaterThan(Date.now() + 1.9 * 86_400_000);
+  });
+
+  it("valida los días: entero entre 1 y 14", async () => {
+    await insertQuote(makeQuote({ id: "pos2", status: "enviada" }));
+    for (const dias of [0, -1, 15, 1.5, "2", null]) {
+      const res = await patch("pos2", { posponerDias: dias });
+      expect(res.status, `posponerDias=${String(dias)}`).toBe(400);
+    }
+  });
+
+  it("una cotización que no espera respuesta no se pospone", async () => {
+    await insertQuote(makeQuote({ id: "pos3", status: "anticipo_pagado" }));
+    const res = await patch("pos3", { posponerDias: 2 });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/enviada o aceptada/);
+  });
+
+  it("id inexistente → 404", async () => {
+    expect((await patch("no-existe", { posponerDias: 2 })).status).toBe(404);
+  });
+
+  it("las cotizaciones de ejemplo siguen protegidas: 403 con el aviso de la demo", async () => {
+    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
+    const res = await patch("seed-2", { posponerDias: 2 });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatch(/ejemplo/);
+    vi.unstubAllEnvs();
   });
 });
 

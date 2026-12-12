@@ -218,6 +218,7 @@
   font-stretch: 72%;
   line-height: 0.98;
   letter-spacing: -0.012em;
+  word-spacing: 0.08em;
   text-wrap: balance;
 }
 @utility type-title-lg {
@@ -227,6 +228,7 @@
   font-stretch: 75%;
   line-height: 1.02;
   letter-spacing: -0.008em;
+  word-spacing: 0.08em;
   text-wrap: balance;
 }
 @utility type-title {

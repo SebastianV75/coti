@@ -14,7 +14,8 @@ test.describe("Checkout del anticipo (/pagar/[id])", () => {
     await page.goto(`/pagar/${q.id}`);
 
     await expect(page.getByText("Impermeabilizaciones Valenzuela").first()).toBeVisible();
-    await expect(page.getByText(`Anticipo del 50% · ${q.folio}`)).toBeVisible();
+    await expect(page.getByText("Anticipo del 50%", { exact: true })).toBeVisible();
+    await expect(page.getByText(q.folio, { exact: true })).toBeVisible();
     await expect(page.getByText(mx2(q.anticipo), { exact: true })).toBeVisible();
     await expect(page.getByText(`de un total de ${mx2(q.total)}`)).toBeVisible();
     await expect(page.getByText("Pago de prueba para el demo. No se cobra dinero real.")).toBeVisible();
@@ -97,7 +98,7 @@ test.describe("Checkout del anticipo (/pagar/[id])", () => {
     const q = await aceptada(request);
     await page.route(`**/api/quotes/${q.id}`, (route) =>
       route.request().method() === "PATCH"
-        ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "x" }) })
+        ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Esta cotización ya no acepta pagos." }) })
         : route.continue()
     );
     await page.goto(`/pagar/${q.id}`);
@@ -106,7 +107,10 @@ test.describe("Checkout del anticipo (/pagar/[id])", () => {
     await page.getByLabel("Código de atrás").fill("123");
     await page.getByRole("button", { name: /^Pagar / }).click();
 
-    await expect(page.getByRole("alert").filter({ hasText: "No se pudo procesar el pago" })).toBeVisible();
+    const alerta = page.getByRole("alert").filter({ hasText: "No se pudo procesar el pago" });
+    await expect(alerta).toBeVisible();
+    // Se muestra el error real de la API, no un aviso genérico.
+    await expect(alerta).toContainText("Esta cotización ya no acepta pagos.");
     await expect(page.getByLabel("Número de tarjeta")).toHaveValue("4242 4242 4242 4242");
     expect((await getQuote(request, q.id)).status).toBe("aceptada");
   });

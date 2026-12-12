@@ -33,6 +33,18 @@ export const patchBodySchema = z.object(
   { required_error: "Falta el estado.", invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo status." }
 );
 
+/** Posponer el recordatorio de seguimiento: días a partir de hoy. */
+export const posponerBodySchema = z.object(
+  {
+    posponerDias: z
+      .number({ required_error: "Falta cuántos días posponer.", invalid_type_error: "Los días deben ser un número." })
+      .int("Los días deben ser un número entero.")
+      .min(1, "Pospón al menos 1 día.")
+      .max(14, "Solo se puede posponer hasta 14 días."),
+  },
+  { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo posponerDias." }
+);
+
 /**
  * Transiciones permitidas. Mismo estado = idempotente (se permite).
  * anticipo_pagado es final. Una perdida se puede reabrir como borrador o enviada.
@@ -57,7 +69,7 @@ export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 export const MAX_NOTE_CHARS = 2000;
 /** Tope del cuerpo completo del POST (fotos + audio + campos). */
-export const MAX_BODY_BYTES = 60 * 1024 * 1024;
+export const MAX_BODY_BYTES = 25 * 1024 * 1024;
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 const AUDIO_TYPES = [
@@ -157,6 +169,10 @@ export function parseQuoteForm(form: FormData): QuoteFormData {
 
   if (rawNote !== null && typeof rawNote !== "string") {
     throw new AppError("La nota escrita debe ser texto.", 400);
+  }
+  // Antes de validar con zod: un arreglo enorme de partes no debe recorrerse entero.
+  if (photos.length > MAX_PHOTOS * 4) {
+    throw new AppError(`Máximo ${MAX_PHOTOS} fotos por cotización.`, 400);
   }
   if (photos.some((p) => !(p instanceof File))) {
     throw new AppError("Las fotos deben enviarse como archivos.", 400);

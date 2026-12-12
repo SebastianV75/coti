@@ -1,105 +1,145 @@
-# Coti
+<div align="center">
+
+# coti.
+
+### Cotizaciones que se cobran solas.
 
 **Manda una foto y una nota de voz. Coti arma la cotización, la manda por WhatsApp y cobra el anticipo.**
 
-Hecho para el [Deskathon 2026](https://deskathon.deska.dev) (Guadalajara, 10–12 de diciembre) bajo la temática **“Agentes para todos”**.
+[Ver la demo](https://coti-production-a6833b8d.up.railway.app) · [Cómo funciona](#cómo-funciona) · [Probarlo en tu equipo](#probarlo-en-tu-equipo)
 
-Demo: <https://coti-production-a6833b8d.up.railway.app>
+Hecho en Guadalajara para el **Deskathon 2026** · Temática *“Agentes para todos”*
+
+![Tablero de Coti con cotizaciones, anticipos cobrados y tasa de cierre](docs/screenshot.png)
+
+</div>
 
 ---
 
 ## El problema
 
-Un impermeabilizador o un pintor en Guadalajara cotiza de noche, en Excel o en una libreta. Tarda uno o dos días, se le olvida dar seguimiento y el anticipo lo cobra en efectivo cuando ya está en la obra. Las agencias cobran entre $10,000 y $60,000 MXN por un bot que hace una parte de eso.
+En México hay millones de oficios independientes: impermeabilizadores, pintores, plomeros, electricistas, albañiles. Son buenos en su trabajo, pero vender les cuesta:
 
-Coti hace el flujo completo desde el celular:
+- **Cotizan de noche**, en una libreta o en Excel, después de una jornada en la obra.
+- **Tardan uno o dos días** en mandar el precio, y para entonces el cliente ya llamó a alguien más.
+- **Se les olvida dar seguimiento** a las cotizaciones que no contestaron.
+- **El anticipo lo cobran en efectivo** cuando ya están en la obra, si es que lo cobran.
 
-```
-foto + audio  →  datos del trabajo  →  precios del negocio  →  PDF
-                                                              ↓
-              anticipo cobrado  ←  link de pago  ←  WhatsApp al cliente
-```
+Las agencias cobran entre $10,000 y $60,000 pesos por un bot que resuelve solo una parte de esto. La mayoría de estos negocios nunca va a pagar eso.
 
-## Qué hace
+## La solución
 
-1. **Escucha.** Transcribe la nota de voz en el equipo, con Parakeet (Hex) o Whisper. El audio no sale de la máquina.
-2. **Mira.** Claude lee las fotos y describe lo que importa para cotizar: superficie, grietas, humedad, accesos.
-3. **Entiende.** Saca cliente, dirección, oficio, área, notas y para cuándo, en una estructura validada.
-4. **Cotiza con tus precios.** Nunca inventa cifras: usa el catálogo de `Mis precios`. Si falta un dato, lo deja anotado para la visita.
-5. **Entrega.** Genera el PDF con folio, partidas, IVA y anticipo del 50%, redacta el WhatsApp y deja el link de cobro.
-6. **Sigue.** Cada cotización tiene estado (borrador, enviada, aceptada, anticipo pagado, perdida) y recordatorio de seguimiento.
+Coti es un asistente que hace todo el trámite de vender un trabajo, desde el celular y en el tiempo que tardas en mandar un audio.
 
-## Cómo correrlo
+Le cuentas el trabajo **como se lo contarías a tu ayudante**: una foto de la azotea y un audio que diga “es para doña Rosa, en Jardines del Sur, son 62 metros, tiene dos grietas y lo quiere para el viernes”. Coti hace el resto.
 
-Requisitos: Node 22+, `ffmpeg` y, opcionalmente, `hex` (dictado local de la máquina) para transcribir con Parakeet.
+> **De dos días a dos minutos**, y con el anticipo cobrado antes de llegar a la obra.
+
+## Cómo funciona
+
+| | | |
+|---|---|---|
+| **1. Mandas foto y audio** | **2. Coti arma la cotización** | **3. Se manda y se cobra** |
+| Desde el celular, sin llenar formularios. También puedes escribir la nota si no quieres hablar. | Escucha el audio, mira las fotos, entiende el trabajo y lo cotiza con **tus** precios. | Sale el PDF listo, el mensaje de WhatsApp redactado y el link para que el cliente pague el anticipo. |
+
+Mientras trabaja, Coti te enseña qué está haciendo en cada momento: escuchar el audio, revisar las fotos, buscar tus precios, calcular, armar el PDF. No es una caja negra ni un chat; ves el trabajo hecho paso por paso.
+
+## Qué hace Coti por ti
+
+- **🎙️ Te escucha.** Entiende notas de voz en español, dichas como hablas normalmente. El audio se procesa en tu propio equipo y no se sube a internet.
+- **📸 Ve el trabajo.** Lee las fotos y detecta lo que importa para cotizar: grietas, humedad, tipo de superficie, accesos.
+- **💰 Cotiza con tus precios.** Nunca inventa cifras. Usa tu lista de precios, y si le falta un dato lo deja marcado como “por confirmar en la visita”.
+- **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas, IVA y anticipo del 50 %.
+- **💬 Lo manda por WhatsApp.** Redacta el mensaje para el cliente, con el tono correcto y el link de pago.
+- **✅ Cobra el anticipo.** El cliente paga desde su celular y a ti te aparece cobrado.
+- **🔔 No deja que se te escape nadie.** Cada cotización tiene su estado (enviada, aceptada, anticipo pagado, perdida) y un recordatorio para dar seguimiento.
+- **📊 Te muestra cómo va tu negocio.** Cuánto has cotizado, cuánto ya cobraste, cuánto falta por cobrar y cuántas cotizaciones cierras.
+
+## Para quién es
+
+Para cualquier oficio que cotiza por trabajo. Hoy viene listo para:
+
+**Impermeabilización · Pintura · Plomería · Electricidad · Albañilería**
+
+Cada negocio edita su propia lista en **Mis precios**, y Coti cotiza con esos números.
+
+## Vive dentro de Deska
+
+Coti incluye un panel para [Deska](https://deska.dev). Desde tu espacio de trabajo ves lo que está por cobrar y las cotizaciones abiertas, y abres cualquiera con un clic.
+
+<img src="docs/deska-panel.png" alt="Panel de Coti dentro de Deska" width="320">
+
+Para cargarlo: en Deska, **Marketplace → Build a panel → Load a folder → `deska-panel/`**.
+
+## Qué es real y qué es de demostración
+
+Preferimos ser claros sobre lo que ya funciona:
+
+| Parte | Estado |
+|---|---|
+| Entender el audio | ✅ Funciona, en tu equipo |
+| Leer las fotos y entender el trabajo | ✅ Funciona, con IA |
+| Cotizar con tus precios | ✅ Funciona |
+| PDF de la cotización | ✅ Funciona |
+| Mensaje de WhatsApp | ✅ Se abre WhatsApp con el mensaje ya escrito |
+| Cobro del anticipo | 🧪 Pago de prueba: muestra el flujo completo, **no cobra dinero real** |
+| Cuentas para varios usuarios | ⏳ Fuera del alcance del hackathon |
+
+## Lo que sigue
+
+- **Aprender tus precios** de las cotizaciones que ya hiciste, no solo de una lista.
+- **WhatsApp integrado** para mandar y recibir mensajes sin salir de Coti.
+- **Cobros reales** con Mercado Pago o Stripe, para que el anticipo llegue directo a tu cuenta.
+
+---
+
+## Probarlo en tu equipo
+
+Necesitas [Node.js](https://nodejs.org) 22 o más reciente y `ffmpeg`.
 
 ```bash
+git clone https://github.com/SebastianV75/coti.git
+cd coti
 npm install
-export ANTHROPIC_API_KEY="sk-ant-..."
 npm run dev
 ```
 
 Abre <http://localhost:3000>.
 
-Sin `ANTHROPIC_API_KEY` la app arranca en **modo demo** con una cotización de ejemplo y lo marca en la consola del agente. Así se puede probar el flujo completo sin gastar tokens.
+**Sin configurar nada**, Coti arranca en modo demo con una cotización de ejemplo, para que puedas recorrer todo el flujo sin costo.
 
-Variables:
+**Para usarlo con tus propias fotos y audios**, copia `.env.example` a `.env.local` y agrega tu llave de Anthropic:
 
-| Variable | Para qué |
-|---|---|
-| `ANTHROPIC_API_KEY` | Fotos + extracción + redacción del mensaje (Claude Sonnet) |
-| `ANTHROPIC_MODEL` | Opcional, por defecto `claude-sonnet-5-5` |
-| `GEMINI_*` | No se usa; la primera versión del prototipo fue con Gemini y se retiró |
-
-Transcripción: se intenta `hex transcribe` (Parakeet v3, multilingüe, ~200 ms por nota) y, si Hex no está, cae a Whisper base local con Transformers.js.
-
-## Arquitectura
-
-```
-app/
-  page.tsx                  Tablero: cotizaciones, anticipos, tasa de cierre
-  nueva/                    Fotos + nota de voz + consola del agente
-  cotizacion/[id]/          Documento, PDF, WhatsApp, estados
-  pagar/[id]/               Checkout del anticipo (demo)
-  api/quotes                POST: corre el agente; GET: lista
-  api/quotes/[id]/pdf       PDF con pdf-lib
-lib/
-  agent.ts                  Orquestación y pasos con herramienta + duración
-  ai.ts                     Claude: visión + extracción con tool use
-  hex.ts / whisper.ts       Transcripción local
-  catalog.ts                Mis precios
-  db.ts                     Persistencia (JSON atómico)
-  pdf.ts                    Cotización en PDF
-deska-panel/                Panel de Deska con las cotizaciones en vivo
+```bash
+ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-El agente no es un chat: es una tubería con pasos nombrados que la interfaz muestra en vivo, cada uno con su herramienta y su duración real (`audio.transcribir`, `vision.analizar`, `datos.extraer`, `precios.consultar`, `cotizacion.calcular`, `pdf.generar`, `whatsapp.redactar`). La visión, la extracción de datos y el mensaje salen de una sola llamada a Claude: esos dos últimos pasos dicen que su tiempo va incluido en `vision.analizar` en vez de mostrar una cifra propia.
+<details>
+<summary><strong>Cómo está hecho (para quien quiera ver el código)</strong></summary>
 
-## Panel de Deska
+<br>
 
-`deska-panel/` es un panel de comunidad que muestra lo que está por cobrar y las cotizaciones abiertas, y abre cada una en Coti.
+- **App:** Next.js y React, pensada primero para celular.
+- **IA:** Claude lee las fotos, entiende el trabajo y redacta el mensaje.
+- **Audio:** se transcribe en el equipo con Parakeet (vía Hex) o Whisper, sin mandar el audio a ningún servidor.
+- **PDF:** generado en el servidor con `pdf-lib`.
+- **Datos:** se guardan en un archivo local, sin base de datos que instalar.
 
-Para cargarlo: en Deska, **Marketplace → Build a panel → Load a folder → `deska-panel/`**. El panel apunta al host de la demo; si lo corres en otro dominio, cambia `API` al inicio de `deska-panel/app.js`.
+El agente es una secuencia de pasos con nombre (transcribir, analizar fotos, extraer datos, consultar precios, calcular, generar PDF, redactar WhatsApp). La pantalla muestra cada paso en vivo con el tiempo real que tardó.
 
-## Qué es real y qué es de demo
+```
+app/          Pantallas: tablero, nueva cotización, cotización, pago, precios
+lib/          El agente, la IA, la transcripción, los precios y el PDF
+deska-panel/  Panel para Deska
+docs/         Capturas y material de la entrega
+```
 
-| Pieza | Estado |
-|---|---|
-| Transcripción de audio | Real, local (Parakeet / Whisper) |
-| Lectura de fotos y extracción | Real (Claude) |
-| Precios y cálculo | Real, catálogo del negocio |
-| PDF | Real |
-| Envío por WhatsApp | Link `wa.me` con el mensaje ya redactado; no usa la API de WhatsApp |
-| Cobro del anticipo | Checkout de prueba: cambia el estado y muestra el flujo, **no cobra dinero real** |
-| Login / multiusuario | Fuera de alcance del hackathon |
+</details>
 
-## Lo que sigue
+---
 
-- Aprender precios del historial real de cada negocio y no solo del catálogo.
-- WhatsApp Cloud API para mandar y recibir sin salir de la app.
-- MercadoPago o Stripe Connect para que el anticipo caiga en la cuenta del contratista.
-- Recordatorios automáticos por WhatsApp a los 3 y 7 días.
+<div align="center">
 
-## Licencia
+**Coti** · Hecho en Guadalajara para el Deskathon 2026
 
-MIT.
+</div>

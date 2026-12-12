@@ -13,12 +13,15 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { cache } from "react";
 import { getQuote } from "@/lib/db";
+import { getBusiness } from "@/lib/business";
 
 // Una sola lectura por petición para los metadatos y la página.
 const loadQuote = cache(getQuote);
-import { money2, longDate, relative } from "@/lib/format";
+import { calculoTexto, money2, longDate, relative } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
+import { securityConfig } from "@/lib/security/config";
+import { isSeedQuote } from "@/lib/security/seed-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -44,11 +47,12 @@ export default async function QuotePage({
   const { id } = await params;
   const quote = await loadQuote(id);
   if (!quote) notFound();
+  const business = getBusiness();
 
   return (
     <>
       <TopBar active="cotizaciones" />
-      <main className="mx-auto max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 sm:pt-8">
+      <main id="contenido" className="mx-auto max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 sm:pt-8">
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2">
           <Link href="/">
             <ArrowLeftIcon data-icon="inline-start" />
@@ -85,7 +89,7 @@ export default async function QuotePage({
               <div className="flex items-start justify-between gap-4">
                 <div className="flex min-w-0 flex-col gap-1">
                   <Logo size="sm" />
-                  <p className="type-micro text-muted-foreground">Impermeabilizaciones Valenzuela</p>
+                  <p className="type-micro text-muted-foreground">{business.nombre}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1 text-right">
                   <p className="type-eyebrow text-muted-foreground">Cotización</p>
@@ -134,9 +138,19 @@ export default async function QuotePage({
                     >
                       {/* En celular: concepto e importe arriba, cantidad por precio abajo. */}
                       <div className="flex items-start justify-between gap-3 sm:contents">
-                        <span className="type-body-sm min-w-0 break-words text-foreground">
-                          {it.descripcion}
-                        </span>
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="type-body-sm break-words text-foreground">{it.descripcion}</span>
+                          {calculoTexto(it) && (
+                            <span
+                              className={cn(
+                                "type-micro break-words",
+                                it.fuente === "estimado" ? "text-warning" : "text-muted-foreground"
+                              )}
+                            >
+                              {calculoTexto(it)}
+                            </span>
+                          )}
+                        </div>
                         <span className="type-body-sm tnum shrink-0 text-right font-semibold text-foreground sm:order-last">
                           {money2(it.total)}
                         </span>
@@ -159,7 +173,6 @@ export default async function QuotePage({
                 <dl className="flex w-full max-w-[300px] flex-col gap-1.5">
                   <Row label="Subtotal" value={money2(quote.subtotal)} />
                   <Row label="IVA 16%" value={money2(quote.iva)} />
-                  <Separator className="my-1" />
                   <Row label="Total" value={money2(quote.total)} strong />
                 </dl>
               </div>
@@ -196,14 +209,14 @@ export default async function QuotePage({
 
               <Separator />
               <p className="type-micro text-muted-foreground">
-                Cotización válida por 15 días naturales. Precios en pesos mexicanos.
+                Cotización válida por {business.vigenciaDias} días naturales. Precios en pesos mexicanos.
               </p>
             </div>
           </section>
 
           {/* Panel de acciones: en celular va primero para ver total, anticipo y qué sigue. */}
           <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
-            <QuoteActions quote={quote} />
+            <QuoteActions quote={quote} bloqueada={securityConfig().protectSeeds && isSeedQuote(quote.id)} />
 
             {quote.transcripcion && (
               <Card size="sm">
@@ -226,7 +239,13 @@ export default async function QuotePage({
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
+    <div
+      className={cn(
+        "flex items-baseline justify-between gap-4",
+        // El filete va en la fila misma: un <Separator> dentro de <dl> rompe la lista de definición.
+        strong && "mt-1 border-t pt-2.5"
+      )}
+    >
       <dt className={cn(strong ? "type-heading text-foreground" : "type-caption text-muted-foreground")}>
         {label}
       </dt>

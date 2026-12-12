@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import CheckoutClient from "@/components/CheckoutClient";
 import { cache } from "react";
 import { getQuote } from "@/lib/db";
+import { getBusiness } from "@/lib/business";
 
 // Una sola lectura por petición para los metadatos y la página.
 const loadQuote = cache(getQuote);
@@ -34,7 +35,7 @@ export default async function PayPage({
 
   return (
     <main className="flex min-h-dvh items-start justify-center bg-secondary px-4 py-8 sm:py-12">
-      <CheckoutClient quote={quote} />
+      <CheckoutClient quote={quote} businessName={getBusiness().nombre} />
     </main>
   );
 }

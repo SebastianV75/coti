@@ -161,7 +161,7 @@ async function load() {
       hour: "2-digit",
       minute: "2-digit",
     })}`;
-  } catch (err) {
+  } catch {
     if (loaded) {
       // Si ya había datos, se dejan a la vista y solo se avisa arriba del botón.
       setBanner("No se pudo actualizar. Se ven los últimos datos y se vuelve a intentar en un minuto.");

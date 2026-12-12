@@ -1,6 +1,9 @@
 import { SEED } from "./seed";
 import { createQuote, expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
 
+// Mismo puerto que playwright.config.ts (E2E_PORT o 3202).
+const PORT = Number(process.env.E2E_PORT) || 3202;
+
 const enviada = SEED.find((q) => q.id === "e2e-enviada")!;
 const borrador = SEED.find((q) => q.id === "e2e-borrador")!;
 
@@ -34,6 +37,22 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test("cada partida muestra de dónde salió su cantidad, sin saturar", async ({ page }) => {
+    await page.goto(`/cotizacion/${enviada.id}`);
+    const doc = page.getByRole("region", { name: "Documento de la cotización" });
+    const pintura = doc.getByRole("listitem").filter({ hasText: "Pintura vinílica interior" });
+    await expect(pintura).toContainText("14 × 15 = 210 m² · de la foto");
+    const resane = doc.getByRole("listitem").filter({ hasText: "Resane y plastecido" });
+    await expect(resane).toContainText("estimado, confirmar en la visita");
+
+    // Las partidas sin cálculo no llevan línea extra.
+    await page.goto(`/cotizacion/${borrador.id}`);
+    const muro = page.getByRole("region", { name: "Documento de la cotización" }).getByRole("listitem").filter({ hasText: "Muro de block" });
+    await expect(muro).not.toContainText("de la nota");
+    await expect(muro).not.toContainText("estimado");
+    await expectNoHorizontalOverflow(page);
+  });
+
   test("el PDF se descarga: 200, application/pdf y empieza con %PDF", async ({ page, request }) => {
     await page.goto(`/cotizacion/${enviada.id}`);
     const verPdf = page.getByRole("link", { name: "Ver PDF" });
@@ -54,13 +73,13 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await page.goto(`/cotizacion/${enviada.id}`);
     const wa = page.getByRole("link", { name: "Reenviar por WhatsApp" });
     // El origen se completa al montar: esperamos al link ya con el host de la prueba.
-    await expect(wa).toHaveAttribute("href", /localhost%3A3202/);
+    await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
 
     const url = new URL((await wa.getAttribute("href"))!);
     expect(url.origin + url.pathname).toBe(`https://wa.me/${enviada.cliente.telefono}`);
     const texto = url.searchParams.get("text")!;
     expect(texto).toContain(enviada.mensaje);
-    expect(texto).toContain(`Te dejo la cotización ${enviada.folio}: http://localhost:3202/pagar/${enviada.id}`);
+    expect(texto).toContain(`Te dejo la cotización ${enviada.folio}: http://localhost:${PORT}/pagar/${enviada.id}`);
     expect(texto).toContain(`Total ${mx2(enviada.total)} · Anticipo ${mx2(enviada.anticipo)}`);
     await expect(wa).toHaveAttribute("target", "_blank");
   });
@@ -68,7 +87,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
   test("link de WhatsApp: teléfono de 10 dígitos con espacios se manda con lada 52", async ({ page }) => {
     await page.goto(`/cotizacion/${borrador.id}`);
     const wa = page.getByRole("link", { name: "Enviar por WhatsApp" });
-    await expect(wa).toHaveAttribute("href", /localhost%3A3202/);
+    await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     const url = new URL((await wa.getAttribute("href"))!);
     expect(url.pathname).toBe("/523312345678");
     expect(url.searchParams.get("text")).toContain(borrador.folio);
@@ -113,21 +132,50 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     const main = page.getByRole("main");
 
     // Si se cancela el aviso, nada cambia.
-    page.once("dialog", (d) => d.dismiss());
     await page.getByRole("button", { name: "Marcar perdida" }).click();
+    const aviso = page.getByRole("alertdialog", { name: "¿Marcar como perdida?" });
+    await expect(aviso).toContainText(q.cliente.nombre);
+    await aviso.getByRole("button", { name: "No, dejarla así" }).click();
+    await expect(aviso).toHaveCount(0);
     await expect(main.getByText("Borrador", { exact: true })).toBeVisible();
     expect((await getQuote(request, q.id)).status).toBe("borrador");
 
-    page.once("dialog", (d) => {
-      expect(d.message()).toContain("perdida");
-      void d.accept();
-    });
-    await page.getByRole("button", { name: "Marcar perdida" }).click();
+    // Escape también cancela y devuelve el foco al botón que abrió el aviso.
+    const abrir = page.getByRole("button", { name: "Marcar perdida" });
+    await abrir.click();
+    await expect(aviso).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(aviso).toHaveCount(0);
+    await expect(abrir).toBeFocused();
+    expect((await getQuote(request, q.id)).status).toBe("borrador");
+
+    await abrir.click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Sí, marcar perdida" }).click();
     await expect(main.getByText("Perdida", { exact: true })).toBeVisible();
     await expect(page.getByText("Esta cotización no siguió adelante.")).toBeVisible();
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Marcar perdida" })).toHaveCount(0);
     expect((await getQuote(request, q.id)).status).toBe("perdida");
+  });
+
+  test("si la API rechaza el cambio de estado muestra su mensaje", async ({ page, request, allowConsole }) => {
+    allowConsole.push(/status of 429/);
+    const q = await createQuote(request);
+    await page.route(`**/api/quotes/${q.id}`, (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({
+            status: 429,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "Demasiadas solicitudes. Espera un momento." }),
+          })
+        : route.continue()
+    );
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.getByRole("button", { name: "Marcar perdida" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Sí, marcar perdida" }).click();
+    await expect(page.getByText("No se pudo guardar el cambio")).toBeVisible();
+    await expect(page.getByText("Demasiadas solicitudes. Espera un momento.")).toBeVisible();
+    expect((await getQuote(request, q.id)).status).toBe("borrador");
   });
 
   test("la cotización pagada no ofrece enviar ni cobrar", async ({ page }) => {
@@ -142,10 +190,10 @@ test.describe("Cotización (/cotizacion/[id])", () => {
   test("copiar el link de pago", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto(`/cotizacion/${borrador.id}`);
-    await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", /localhost%3A3202/);
+    await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     await page.getByRole("button", { name: "Copiar link de pago" }).click();
-    await expect(page.getByText("Link copiado ✓")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:3202/pagar/${borrador.id}`);
+    await expect(page.getByText("Link de pago copiado")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:${PORT}/pagar/${borrador.id}`);
   });
 
   test("volver al tablero desde la cotización", async ({ page }) => {

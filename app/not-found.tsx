@@ -8,13 +8,13 @@ export default function NotFound() {
   return (
     <>
       <TopBar />
-      <main className="mx-auto flex max-w-[1120px] px-4 pb-24 pt-10 sm:px-6 sm:pt-16">
+      <main id="contenido" className="mx-auto flex max-w-[1120px] px-4 pb-24 pt-10 sm:px-6 sm:pt-16">
         <Empty className="w-full border bg-card py-14 shadow-md">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <SearchXIcon />
             </EmptyMedia>
-            <EmptyTitle>No encontramos esta página</EmptyTitle>
+            <EmptyTitle as="h1">No encontramos esta página</EmptyTitle>
             <EmptyDescription>
               Puede que la cotización se haya borrado o que el enlace esté incompleto. Revisa el
               enlace o vuelve a tus cotizaciones.

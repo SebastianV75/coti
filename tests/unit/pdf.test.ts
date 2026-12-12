@@ -169,6 +169,27 @@ describe("buildQuotePdf", () => {
     });
   });
 
+  describe("cálculo por partida", () => {
+    it("lo pone como segunda línea gris bajo el concepto y no cambia los montos", async () => {
+      const q = makeQuote({
+        items: [{ ...item("Limpieza de superficie", 96, 35), calculo: "8 × 12 = 96 m²", fuente: "foto" }],
+      });
+      const [p1] = await pagesContent(await buildQuotePdf(q));
+      expect(p1.text).toContain("Limpieza de superficie");
+      expect(p1.text).toContain("8 \xd7 12 = 96 m\xb2 \xb7 de la foto");
+      expect(p1.text).toContain("$3,360.00");
+    });
+
+    it("una partida estimada dice que hay que confirmar y una sin cálculo no agrega nada", async () => {
+      const q = makeQuote({
+        items: [{ ...item("Resane", 10, 120), fuente: "estimado" }, item("Pintura", 40, 95)],
+      });
+      const [p1] = await pagesContent(await buildQuotePdf(q));
+      expect(p1.text).toContain("estimado, confirmar en la visita");
+      expect(p1.text).not.toContain("de la nota");
+    });
+  });
+
   describe("caracteres especiales", () => {
     it("conserva acentos y ñ", async () => {
       const q = makeQuote({

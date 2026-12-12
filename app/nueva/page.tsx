@@ -9,7 +9,7 @@ export default function NuevaPage() {
   return (
     <>
       <TopBar active="nueva" />
-      <main className="mx-auto flex max-w-[1120px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
         <PageHeader
           eyebrow="Nueva cotización"
           title="Cuéntale el trabajo a Coti."

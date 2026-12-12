@@ -3,6 +3,7 @@ import { getQuote } from "@/lib/db";
 import { errorResponse, toErrorResponse } from "@/lib/errors";
 import { parseId } from "@/lib/schemas";
 import { buildQuotePdf } from "@/lib/pdf";
+import { getBusiness } from "@/lib/business";
 import { contentEtag, etagMatches } from "@/lib/etag";
 
 export const runtime = "nodejs";
@@ -20,7 +21,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!quote) return errorResponse("No encontramos esa cotización.", 404);
 
     // Se revalida siempre (la cotización puede cambiar), pero si no cambió se evita armar y mandar el PDF.
-    const etag = contentEtag(quote);
+    // El link de pago del PDF usa la URL pública configurada o, si no hay, el origen de esta petición.
+    const baseUrl = getBusiness().urlPublica || req.nextUrl.origin;
+    const etag = contentEtag({ quote, baseUrl });
     if (etagMatches(req.headers.get("if-none-match"), etag)) {
       return new NextResponse(null, {
         status: 304,
@@ -28,7 +31,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       });
     }
 
-    const pdf = await buildQuotePdf(quote);
+    const pdf = await buildQuotePdf(quote, { baseUrl });
     const disposition = req.nextUrl.searchParams.get("download") === "1" ? "attachment" : "inline";
     return new NextResponse(Buffer.from(pdf), {
       headers: {

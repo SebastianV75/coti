@@ -1,3 +1,5 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
 import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
 import type { Quote } from "../lib/types";
 
@@ -102,4 +104,19 @@ export async function expectNoHorizontalOverflow(page: Page) {
 /** Texto contiguo sin importar los saltos entre elementos (textContent no lleva espacios entre bloques). */
 export function juntos(...partes: string[]): RegExp {
   return new RegExp(partes.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
+}
+
+/**
+ * Deja vencido el seguimiento de una cotización: la API no permite fechas pasadas, así que
+ * se edita la base de la suite (la app vuelve a leer el archivo cuando cambia).
+ */
+export async function vencerSeguimiento(id: string, status: Quote["status"] = "enviada", diasAtras = 1): Promise<void> {
+  const file = path.join(process.cwd(), "data", "quotes.json");
+  const all = JSON.parse(await fs.readFile(file, "utf8")) as Quote[];
+  const q = all.find((x) => x.id === id);
+  if (!q) throw new Error(`No existe la cotización ${id} en la base de la suite`);
+  q.status = status;
+  q.enviadaAt = new Date(Date.now() - (diasAtras + 3) * 86_400_000).toISOString();
+  q.followUpAt = new Date(Date.now() - diasAtras * 86_400_000).toISOString();
+  await fs.writeFile(file, JSON.stringify(all, null, 2), "utf8");
 }

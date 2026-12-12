@@ -67,6 +67,16 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     comprobar("nueva-lista", info.project.name, await revisar(page), info);
   });
 
+  test("nueva: con el ejemplo cargado y con la cotización lista", async ({ page }, info) => {
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Probar con un ejemplo" }).click();
+    await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
+    comprobar("nueva-ejemplo", info.project.name, await revisar(page), info);
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(page.getByRole("link", { name: /Ver y enviar la cotización/ })).toBeVisible();
+    comprobar("nueva-ejemplo-lista", info.project.name, await revisar(page), info);
+  });
+
   test("cotizacion: mensaje de WhatsApp desplegado", async ({ page }, info) => {
     await page.goto("/cotizacion/e2e-borrador");
     await page.getByText("Ver el mensaje de WhatsApp").click();
