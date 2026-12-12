@@ -6,7 +6,6 @@ import { negocioInputSchema } from "@/lib/negocio-input";
 import { firstIssue } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
 import { assertBusinessEditable, businessLocked } from "@/lib/security/catalog-guard";
-import { permisosDeRequest } from "@/lib/security/dueno-request";
 
 export const runtime = "nodejs";
 
@@ -24,9 +23,9 @@ function vista() {
   };
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
-    return NextResponse.json({ negocio: vista(), bloqueado: businessLocked(permisosDeRequest(req)) });
+    return NextResponse.json({ negocio: vista(), bloqueado: businessLocked() });
   } catch (err) {
     return toErrorResponse(err, "GET /api/negocio");
   }
@@ -34,12 +33,11 @@ export async function GET(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const permisos = permisosDeRequest(req);
-    assertBusinessEditable(permisos);
+    assertBusinessEditable();
     const json = await readJsonLimited(req, 8 * 1024);
     const body = negocioInputSchema.safeParse(json);
     if (!body.success) throw new AppError(firstIssue(body.error), 400);
-    await saveBusiness(body.data, permisos);
+    await saveBusiness(body.data);
     return NextResponse.json({ negocio: vista(), bloqueado: false });
   } catch (err) {
     return toErrorResponse(err, "PUT /api/negocio");

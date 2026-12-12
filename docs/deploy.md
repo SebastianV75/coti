@@ -37,7 +37,6 @@ Pestaña **Variables** → **New Variable** (una por una, o *Raw Editor*):
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Opcional (es el valor por defecto). |
 | `GROQ_API_KEY` | `gsk_…` | Transcripción de la nota de voz. Recomendado. |
 | `COTI_STT` | `groq` | Recomendado para la demo: si Groq falla no cae a Whisper local (descarga unos 80 MB y usa RAM). Valores: `auto`, `groq`, `hex`, `whisper`, `none`. |
-| `COTI_CLAVE_DUENO` | una frase larga al azar | Opcional. Activa el [modo dueño](#modo-dueño): solo quien entra con esta clave ve costos y ganancia y edita el negocio y los conceptos de ejemplo. |
 
 No agregar `PORT` ni `HOSTNAME`: los resuelve Railway y el contenedor.
 
@@ -49,9 +48,8 @@ Límites de gasto y abuso (todas opcionales; el valor es el que se usa si no se 
 | `COTI_MAX_AGENT_RUNS_PER_DAY` | `300` | Corridas del agente por día. |
 | `COTI_AGENT_CONCURRENCY` | `2` | Corridas al mismo tiempo; `COTI_AGENT_QUEUE` (4) esperan turno. |
 | `COTI_RATE_CREATE` | `8/600` | Cotizaciones nuevas por IP: `límite/segundos`. También `COTI_RATE_WRITE`, `COTI_RATE_READ`, `COTI_RATE_PAGE`. |
-| `COTI_RATE_OWNER` | `10/600` | Intentos de clave del modo dueño por IP. |
 | `COTI_TRUST_PROXY` | `true` en producción | Toma la IP del cliente de `X-Real-IP` / `X-Forwarded-For`. |
-| `COTI_PROTECT_SEEDS` | `true` | Las cotizaciones de ejemplo no cambian de estado, los 15 conceptos de ejemplo de Mis precios no se editan ni se borran y los datos del negocio son de solo lectura. Con `COTI_CLAVE_DUENO` definida, el dueño sí edita los conceptos de ejemplo y el negocio. |
+| `COTI_PROTECT_SEEDS` | `true` | Las cotizaciones de ejemplo no cambian de estado, los 15 conceptos de ejemplo de Mis precios no se editan ni se borran y los datos del negocio son de solo lectura. |
 | `COTI_ALLOWED_ORIGINS` | vacío | Orígenes extra, separados por coma, que pueden escribir en la API. |
 | `COTI_FRAME_ANCESTORS` | vacío | Sitios que pueden mostrar Coti en un iframe. Se lee al construir la imagen: definirla antes del deploy. |
 
@@ -74,48 +72,12 @@ curl https://<dominio>/api/health
 
 - `ai: false` → falta `ANTHROPIC_API_KEY` (modo demo).
 - `stt: "whisper"` → falta `GROQ_API_KEY` (ver abajo).
-- `storage: "error"` (HTTP 503) → la carpeta de datos no se puede escribir
-  (`COTI_DATA_DIR` apunta a una ruta que no existe o sin permisos).
-- `storage: "sin-volumen"` (HTTP 200, con `aviso`) → en Railway, `COTI_DATA_DIR`
-  no está dentro de un volumen: la app funciona, pero **todo lo guardado se pierde
-  en el siguiente deploy**. Montar el volumen (paso 2) en la ruta de
-  `COTI_DATA_DIR`. Se detecta comparando el disco de la carpeta con el de `/` y
-  revisando `/proc/self/mountinfo`; fuera de Railway no se revisa.
+- `storage: "error"` (HTTP 503) → el volumen no está montado en `/data` o
+  `COTI_DATA_DIR` apunta a otra ruta.
 
 Railway usa ese mismo endpoint como healthcheck del despliegue
 (`healthcheckPath` en `railway.json`): si responde 503, el despliegue no se
 activa y el contenedor anterior sigue sirviendo.
-
-## Modo dueño
-
-La demo no tiene login: cualquiera con el link de `/pagar/<id>` puede cambiarlo a
-`/cotizacion/<id>`. Con `COTI_CLAVE_DUENO` definida:
-
-- **Visitante (sin entrar):** prueba todo el flujo, agrega, edita y borra sus
-  propios conceptos; no ve costos ni la ganancia estimada (ni en la página ni en
-  `GET /api/catalogo`); los 15 conceptos de ejemplo y los datos del negocio quedan
-  en solo lectura.
-- **Dueño (entró con la clave):** ve costos y ganancia, edita los datos del negocio
-  y edita o borra también los conceptos de ejemplo. Un aviso «Modo dueño» con
-  «Salir» aparece en Mis precios y en cada cotización.
-
-Sin `COTI_CLAVE_DUENO` todo funciona como antes: los costos se ven y la protección
-la decide `COTI_PROTECT_SEEDS`.
-
-Para activarlo en Railway:
-
-1. Generar una clave larga, por ejemplo `openssl rand -base64 24`.
-2. **Variables** → **New Variable** → `COTI_CLAVE_DUENO` con esa clave → “Apply
-   changes” (redespliega).
-3. Abrir `https://<dominio>/dueno`, escribir la clave y **Entrar**. Lleva a Mis
-   precios con el aviso «Modo dueño».
-4. Para salir: **Salir** en el aviso, o desde `/dueno`.
-
-La sesión es una cookie `coti_dueno` httpOnly, `SameSite=Lax` y `Secure` en
-producción, firmada con HMAC-SHA256 usando la clave: no lleva la clave y dura 30
-días. Cambiar `COTI_CLAVE_DUENO` cierra todas las sesiones de dueño. La clave se
-manda en el cuerpo de un POST (nunca en la URL) y los intentos se limitan por IP
-con `COTI_RATE_OWNER`.
 
 ## 5. Panel de Deska
 

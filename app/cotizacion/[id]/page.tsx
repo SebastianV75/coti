@@ -7,7 +7,6 @@ import StatusBadge from "@/components/StatusBadge";
 import QuoteActions from "@/components/QuoteActions";
 import CompletarDatos from "@/components/CompletarDatos";
 import GananciaEstimada from "@/components/GananciaEstimada";
-import ModoDueno from "@/components/dueno/ModoDueno";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
@@ -24,9 +23,7 @@ import { calculoTexto, money2, longDate, relative } from "@/lib/format";
 import { etiquetaOficio } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import { securityConfig } from "@/lib/security/config";
-import { permisosDePagina } from "@/lib/security/dueno-request";
 import { isSeedQuote } from "@/lib/security/seed-guard";
-import { paraCliente } from "@/lib/ganancia";
 import { datosPorCompletar } from "@/lib/cliente";
 
 export const dynamic = "force-dynamic";
@@ -54,9 +51,6 @@ export default async function QuotePage({
   const quote = await loadQuote(id);
   if (!quote) notFound();
   const business = getBusiness();
-  // Con COTI_CLAVE_DUENO definida, la ganancia solo la ve el dueño: esta página es pública
-  // para quien tenga el link (basta cambiar /pagar/<id> por /cotizacion/<id>).
-  const permisos = await permisosDePagina();
   const bloqueada = securityConfig().protectSeeds && isSeedQuote(quote.id);
   const falta = bloqueada ? { nombre: false, telefono: false } : datosPorCompletar(quote);
 
@@ -231,10 +225,8 @@ export default async function QuotePage({
           {/* Panel de acciones: en celular va primero para ver total, anticipo y qué sigue. */}
           <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
             {(falta.nombre || falta.telefono) && <CompletarDatos quoteId={quote.id} falta={falta} />}
-            {/* QuoteActions es de cliente y se serializa entero: va sin costos. */}
-            <QuoteActions quote={paraCliente(quote)} bloqueada={bloqueada} />
-            {permisos.verCostos && <GananciaEstimada items={quote.items} />}
-            <ModoDueno permisos={permisos} />
+            <QuoteActions quote={quote} bloqueada={bloqueada} />
+            <GananciaEstimada items={quote.items} />
 
             {quote.transcripcion && (
               <Card size="sm">
