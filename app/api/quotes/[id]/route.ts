@@ -82,6 +82,10 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const result = await transitionQuote(id, body.data.status, canTransition);
     if (!result.ok) {
       if (result.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
+      // Lo lee el cliente en la página de pago: en sus palabras, sin nombres de estados.
+      if (body.data.status === "anticipo_pagado" && result.from === "perdida") {
+        return errorResponse("Esta cotización ya no está vigente. Pídele al negocio una nueva.", 400);
+      }
       const from = result.from ? STATUS_LABEL[result.from] : "";
       return errorResponse(
         `No se puede pasar una cotización de "${from}" a "${STATUS_LABEL[body.data.status]}".`,
