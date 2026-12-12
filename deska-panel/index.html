@@ -1,49 +1,57 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-MX">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Coti</title>
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#f6f2ea" />
+  <title>Coti — cotizaciones en seguimiento</title>
   <link rel="stylesheet" href="app.css" />
   <script src="/__deska/sdk.js"></script>
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <span class="logo">coti</span><span class="dot"></span>
+    <div class="brand" aria-label="Coti">
+      <span class="logo" aria-hidden="true">coti</span><span class="dot" aria-hidden="true"></span>
     </div>
-    <button id="refresh" class="icon" title="Actualizar" aria-label="Actualizar">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8">
+    <button id="refresh" class="icon" type="button" title="Actualizar" aria-label="Actualizar cotizaciones">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />
       </svg>
     </button>
   </header>
 
-  <section class="stats">
-    <div>
+  <section class="stats" aria-label="Resumen de anticipos">
+    <div class="stat">
       <p class="k">Por cobrar</p>
-      <p class="v" id="porCobrar">—</p>
+      <p class="v" id="porCobrar"><span class="skel" aria-hidden="true"></span></p>
     </div>
-    <div>
-      <p class="k">Anticipos</p>
-      <p class="v green" id="cobrado">—</p>
+    <div class="stat">
+      <p class="k">Cobrado</p>
+      <p class="v green" id="cobrado"><span class="skel" aria-hidden="true"></span></p>
     </div>
   </section>
 
   <section class="list-head">
-    <span>Seguimiento</span>
-    <span id="count" class="muted"></span>
+    <h1 class="k">En seguimiento</h1>
+    <span id="count" class="count"></span>
   </section>
 
-  <main id="list" class="list">
-    <p class="empty">Cargando tus cotizaciones…</p>
+  <main id="list" class="list" aria-busy="true">
+    <div class="skeleton-row" aria-hidden="true"><span class="skel w60"></span><span class="skel w90"></span></div>
+    <div class="skeleton-row" aria-hidden="true"><span class="skel w50"></span><span class="skel w80"></span></div>
+    <div class="skeleton-row" aria-hidden="true"><span class="skel w70"></span><span class="skel w60"></span></div>
+    <p class="sr-only">Cargando tus cotizaciones…</p>
   </main>
 
+  <div id="banner" class="banner" role="status" hidden></div>
+
   <footer>
-    <button id="open" class="cta">Abrir Coti</button>
-    <p id="stamp" class="stamp"></p>
+    <button id="open" class="cta" type="button">Abrir Coti</button>
+    <p id="stamp" class="stamp" role="status"></p>
   </footer>
 
+  <noscript><p class="empty">Este panel necesita JavaScript activado.</p></noscript>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,238 @@
+import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, type PDFRef } from "pdf-lib";
+import { describe, expect, it } from "vitest";
+import { buildQuotePdf } from "@/lib/pdf";
+import { DEFAULT_BUSINESS } from "@/lib/business";
+import { makeQuote } from "./helpers";
+
+type PageContent = { text: string; positions: { x: number; y: number }[] };
+
+/** Contenido de cada página: el texto dibujado y la posición (x, y) de cada fragmento. */
+async function pagesContent(bytes: Uint8Array): Promise<PageContent[]> {
+  const doc = await PDFDocument.load(bytes);
+  return doc.getPages().map((page) => {
+    const contents = page.node.Contents();
+    const refs = contents instanceof PDFArray ? contents.asArray() : [contents];
+    const raw = refs
+      .map((ref) => {
+        const stream = doc.context.lookup(ref as PDFRef);
+        return stream instanceof PDFRawStream
+          ? Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1")
+          : "";
+      })
+      .join("\n");
+    const positions = [...raw.matchAll(/1 0 0 1 (-?[\d.]+) (-?[\d.]+) Tm/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+    // pdf-lib escribe cada texto como <hex> Tj: se decodifica a latin1 para poder buscar.
+    const text = [...raw.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)]
+      .map((m) => Buffer.from(m[1], "hex").toString("latin1"))
+      .join("\n");
+    return { text, positions };
+  });
+}
+
+const item = (descripcion: string, cantidad: number, precioUnitario: number) => ({
+  descripcion,
+  cantidad,
+  unidad: "m²",
+  precioUnitario,
+  total: cantidad * precioUnitario,
+});
+
+describe("buildQuotePdf", () => {
+  it("genera un PDF válido que se puede volver a abrir", async () => {
+    const bytes = await buildQuotePdf(makeQuote());
+    expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(1);
+    const { width, height } = doc.getPage(0).getSize();
+    expect(Math.round(width)).toBe(595);
+    expect(Math.round(height)).toBe(842);
+  });
+
+  it("incluye el folio, el cliente, los montos y el perfil del negocio", async () => {
+    const [p1] = await pagesContent(await buildQuotePdf(makeQuote({ folio: "COT-2026-0777" })));
+    expect(p1.text).toContain("COT-2026-0777");
+    expect(p1.text).toContain("Cliente Prueba");
+    expect(p1.text).toContain("$4,408.00");
+    expect(p1.text).toContain("$2,204.00");
+    expect(p1.text).toContain(DEFAULT_BUSINESS.nombre);
+    expect(p1.text).toContain("Tel. " + DEFAULT_BUSINESS.telefono);
+    expect(p1.text).toContain("Cuatro mil cuatrocientos ocho pesos 00/100 M.N.");
+  });
+
+  it("usa el perfil que se le pase y omite el RFC y el correo si no hay", async () => {
+    const bytes = await buildQuotePdf(makeQuote(), {
+      business: { ...DEFAULT_BUSINESS, nombre: "Pinturas Ríos", rfc: "RIOS800101AB1", correo: "hola@rios.mx", vigenciaDias: 30 },
+    });
+    const [p1] = await pagesContent(bytes);
+    expect(p1.text).toContain("Pinturas R\xedos");
+    expect(p1.text).toContain("RFC RIOS800101AB1");
+    expect(p1.text).toContain("hola@rios.mx");
+    expect(p1.text).toContain("30 d\xedas naturales");
+    const [plain] = await pagesContent(await buildQuotePdf(makeQuote()));
+    expect(plain.text).not.toContain("RFC");
+  });
+
+  it("pone los metadatos del documento", async () => {
+    const doc = await PDFDocument.load(await buildQuotePdf(makeQuote({ folio: "COT-2026-0555" })));
+    expect(doc.getTitle()).toContain("COT-2026-0555");
+    expect(doc.getAuthor()).toBe(DEFAULT_BUSINESS.nombre);
+    expect(doc.getSubject()).toContain("Cliente Prueba");
+    expect(doc.getCreator()).toBe("Coti");
+  });
+
+  it("arma el link de pago solo si se conoce la URL pública", async () => {
+    const q = makeQuote({ id: "abc-123" });
+    const [con] = await pagesContent(await buildQuotePdf(q, { baseUrl: "https://coti.example.com/" }));
+    expect(con.text).toContain("https://coti.example.com/pagar/abc-123");
+    const [sin] = await pagesContent(await buildQuotePdf(q));
+    expect(sin.text).not.toContain("/pagar/");
+    expect(sin.text).toContain("link de pago por WhatsApp");
+  });
+
+  describe("paginación", () => {
+    const items = Array.from({ length: 60 }, (_, i) =>
+      item(i % 5 === 0 ? `Concepto ${i + 1} con una descripción larga que ocupa más de una línea dentro de la tabla de partidas` : `Concepto ${i + 1}`, i + 1, 10)
+    );
+    const q = makeQuote({ items, subtotal: 100000, iva: 16000, total: 116000, anticipo: 58000 });
+
+    it("con 60 partidas usa varias páginas y ninguna partida se pierde", async () => {
+      const bytes = await buildQuotePdf(q);
+      const pages = await pagesContent(bytes);
+      expect(pages.length).toBeGreaterThan(1);
+      const all = pages.map((p) => p.text).join("\n");
+      for (const n of [1, 30, 60]) expect(all).toContain(`Concepto ${n}`);
+      // Los totales aparecen una sola vez, en la última página.
+      expect(pages[pages.length - 1].text).toContain("$116,000.00");
+      expect(pages[0].text).not.toContain("$116,000.00");
+    });
+
+    it("no dibuja texto fuera de la hoja", async () => {
+      const pages = await pagesContent(await buildQuotePdf(q));
+      for (const p of pages) {
+        expect(p.positions.length).toBeGreaterThan(0);
+        for (const { x, y } of p.positions) {
+          expect(x).toBeGreaterThanOrEqual(0);
+          expect(x).toBeLessThanOrEqual(595.28);
+          expect(y).toBeGreaterThanOrEqual(0);
+          expect(y).toBeLessThanOrEqual(841.89);
+        }
+      }
+    });
+
+    it("repite el encabezado de la tabla y numera «Página X de Y» en todas las páginas", async () => {
+      const pages = await pagesContent(await buildQuotePdf(q));
+      pages.forEach((p, i) => {
+        expect(p.text).toContain(`P\xe1gina ${i + 1} de ${pages.length}`);
+      });
+      // Las páginas que llevan partidas repiten los títulos de las columnas.
+      const withRows = pages.filter((p) => /Concepto \d+/.test(p.text.replace(/CONCEPTO/g, "")));
+      expect(withRows.length).toBeGreaterThan(1);
+      for (const p of withRows) expect(p.text).toContain("PRECIO UNIT.");
+    });
+  });
+
+  describe("total con letra en el documento", () => {
+    it.each([
+      [0, "Cero pesos 00/100 M.N."],
+      [18560.5, "Dieciocho mil quinientos sesenta pesos 50/100 M.N."],
+      [1000000, "Un mill\xf3n de pesos 00/100 M.N."],
+    ])("%s", async (total, letra) => {
+      const [p1] = await pagesContent(await buildQuotePdf(makeQuote({ total })));
+      expect(p1.text).toContain(letra);
+    });
+  });
+
+  describe("por confirmar en la visita", () => {
+    it("aparece con los faltantes", async () => {
+      const [p1] = await pagesContent(
+        await buildQuotePdf(makeQuote({ faltantes: ["Confirmar la medida real de la azotea", "Revisar humedad en el muro"] }))
+      );
+      expect(p1.text).toContain("POR CONFIRMAR EN LA VISITA");
+      expect(p1.text).toContain("Confirmar la medida real de la azotea");
+      expect(p1.text).toContain("Revisar humedad en el muro");
+    });
+
+    it("no aparece si no hay faltantes", async () => {
+      for (const faltantes of [undefined, [], ["   "]]) {
+        const [p1] = await pagesContent(await buildQuotePdf(makeQuote({ faltantes })));
+        expect(p1.text).not.toContain("POR CONFIRMAR");
+      }
+    });
+
+    it("una lista larga se reparte entre páginas sin perder elementos", async () => {
+      const faltantes = Array.from({ length: 40 }, (_, i) => `Punto ${i + 1} por confirmar con el cliente durante la visita al domicilio`);
+      const pages = await pagesContent(await buildQuotePdf(makeQuote({ faltantes })));
+      const all = pages.map((p) => p.text).join("\n");
+      expect(pages.length).toBeGreaterThan(1);
+      expect(all).toContain("Punto 1 por");
+      expect(all).toContain("Punto 40 por");
+    });
+  });
+
+  describe("cálculo por partida", () => {
+    it("lo pone como segunda línea gris bajo el concepto y no cambia los montos", async () => {
+      const q = makeQuote({
+        items: [{ ...item("Limpieza de superficie", 96, 35), calculo: "8 × 12 = 96 m²", fuente: "foto" }],
+      });
+      const [p1] = await pagesContent(await buildQuotePdf(q));
+      expect(p1.text).toContain("Limpieza de superficie");
+      expect(p1.text).toContain("8 \xd7 12 = 96 m\xb2 \xb7 de la foto");
+      expect(p1.text).toContain("$3,360.00");
+    });
+
+    it("una partida estimada dice que hay que confirmar y una sin cálculo no agrega nada", async () => {
+      const q = makeQuote({
+        items: [{ ...item("Resane", 10, 120), fuente: "estimado" }, item("Pintura", 40, 95)],
+      });
+      const [p1] = await pagesContent(await buildQuotePdf(q));
+      expect(p1.text).toContain("estimado, confirmar en la visita");
+      expect(p1.text).not.toContain("de la nota");
+    });
+  });
+
+  describe("caracteres especiales", () => {
+    it("conserva acentos y ñ", async () => {
+      const q = makeQuote({
+        cliente: { nombre: "José Núñez Peña", telefono: "", direccion: "Calle Álamo 5, Col. Niños Héroes" },
+        items: [item("Reparación de grietas en azotea", 2, 100)],
+      });
+      const [p1] = await pagesContent(await buildQuotePdf(q));
+      expect(p1.text).toContain("Jos\xe9 N\xfa\xf1ez Pe\xf1a");
+      expect(p1.text).toContain("Calle \xc1lamo 5");
+      expect(p1.text).toContain("Reparaci\xf3n de grietas");
+    });
+
+    it("no se cae con emojis, saltos de línea ni caracteres fuera de WinAnsi", async () => {
+      const q = makeQuote({
+        cliente: { nombre: "Ana 😀 Ríos\nLópez", telefono: "", direccion: "" },
+        trabajo: { oficio: "pintura", descripcion: "Pintura ✓ de “casa” → completa 👨‍👩‍👧", areaM2: null, notas: "Línea 1\nLínea 2\tfin 🚀 日本語", cuando: "" },
+        faltantes: ["Confirmar color 🎨 con el cliente"],
+      });
+      const bytes = await buildQuotePdf(q);
+      const doc = await PDFDocument.load(bytes);
+      expect(doc.getPageCount()).toBe(1);
+      const [p1] = await pagesContent(bytes);
+      expect(p1.text).toContain("Ana R\xedos");
+      expect(p1.text).toContain("Pintura de “casa”".replace(/[“”]/g, (c) => (c === "“" ? "\x93" : "\x94")));
+      expect(p1.text).toContain("Confirmar color con el cliente");
+      expect(p1.text).toContain("L\xednea 1");
+      expect(p1.text).toContain("L\xednea 2 fin");
+    });
+
+    it("una palabra sin espacios más ancha que la columna se parte en vez de salirse de la hoja", async () => {
+      const q = makeQuote({ items: [item("X".repeat(200), 1, 10)], cliente: { nombre: "Cliente", telefono: "", direccion: "y".repeat(200) } });
+      const pages = await pagesContent(await buildQuotePdf(q));
+      for (const p of pages) for (const { x } of p.positions) expect(x).toBeLessThan(595.28);
+    });
+  });
+
+  it("funciona sin conceptos ni notas", async () => {
+    const bytes = await buildQuotePdf(makeQuote({ items: [], subtotal: 0, iva: 0, total: 0, anticipo: 0 }));
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  });
+
+  it("no se cae con una fecha o montos inválidos", async () => {
+    const q = makeQuote({ createdAt: "no-es-fecha", total: NaN, subtotal: NaN, iva: NaN, anticipo: NaN });
+    expect((await PDFDocument.load(await buildQuotePdf(q))).getPageCount()).toBe(1);
+  });
+});

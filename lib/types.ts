@@ -25,6 +25,12 @@ export type LineItem = {
   unidad: string;
   precioUnitario: number;
   total: number;
+  /** Cómo se obtuvo la cantidad, por ejemplo "8 × 12 = 96 m²". Solo informa: no cambia montos. */
+  calculo?: string;
+  /** De dónde salió la cantidad: lo dicho en la nota, lo medido en la foto o una estimación. */
+  fuente?: "nota" | "foto" | "estimado";
+  /** Conversión de unidad aplicada a lo que dijo la nota, por ejemplo "350 cm → 3.5 ml". */
+  conversion?: string;
 };
 
 export type Quote = {
@@ -54,13 +60,18 @@ export type Quote = {
   steps: AgentStep[];
   /** Datos dudosos y conceptos fuera del catálogo que hay que confirmar en la visita. */
   faltantes?: string[];
+  /** Día en que toca dar seguimiento (3 días después de enviada; 2 después de aceptada). */
   followUpAt: string;
+  /** Cuándo se mandó al cliente. Falta en cotizaciones anteriores: se usa `createdAt`. */
+  enviadaAt?: string;
   pagadoAt?: string;
   fotos: number;
   origen: "agente" | "manual";
 };
 
 export type PriceEntry = {
+  /** Clave estable del concepto; la IA elige conceptos por esta clave, nunca por texto libre. */
+  id: string;
   concepto: string;
   unidad: string;
   precio: number;

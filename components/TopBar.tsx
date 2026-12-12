@@ -1,21 +1,12 @@
 import Link from "next/link";
+import { PlusIcon } from "lucide-react";
+import Logo from "@/components/Logo";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { getBusiness } from "@/lib/business";
+import { cn } from "@/lib/utils";
 
-export function Logo({ dark = false }: { dark?: boolean }) {
-  return (
-    <span className="inline-flex items-baseline gap-1">
-      <span
-        className="display text-[26px] font-semibold leading-none tracking-tight"
-        style={{ color: dark ? "#f7f1e6" : "var(--color-ink)" }}
-      >
-        coti
-      </span>
-      <span
-        className="mb-0.5 h-[7px] w-[7px] rounded-full"
-        style={{ background: "var(--color-accent)" }}
-      />
-    </span>
-  );
-}
+export { default as Logo } from "@/components/Logo";
 
 type Section = "cotizaciones" | "precios" | "nueva";
 
@@ -24,46 +15,76 @@ const NAV: { key: Section; href: string; label: string }[] = [
   { key: "precios", href: "/precios", label: "Mis precios" },
 ];
 
-export default function TopBar({ active }: { active?: Section }) {
+function NavLink({
+  item,
+  active,
+  mobile = false,
+}: {
+  item: (typeof NAV)[number];
+  active: boolean;
+  mobile?: boolean;
+}) {
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/90 backdrop-blur-md">
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex h-11 items-center rounded-lg font-semibold transition-colors",
+        mobile ? "flex-1 justify-center text-[0.9375rem]" : "px-3 text-sm",
+        active
+          ? "bg-secondary text-foreground"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+      )}
+    >
+      {item.label}
+    </Link>
+  );
+}
+
+/** Iniciales de la persona responsable ("Sebastián Valenzuela" → "SV"). */
+function initials(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+  return letters.slice(0, 2) || "C";
+}
+
+export default function TopBar({ active }: { active?: Section }) {
+  const business = getBusiness();
+  return (
+    /* Fondo sólido: translúcido dejaba ver la consola oscura de /nueva al hacer scroll y bajaba el contraste del texto. */
+    <header className="sticky top-0 z-30 border-b bg-background">
       <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
         <div className="flex items-center gap-8">
-          <Link href="/" aria-label="Coti, inicio" className="flex h-11 items-center">
+          <Link href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">
             <Logo />
           </Link>
           <nav aria-label="Principal" className="hidden items-center gap-1 sm:flex">
             {NAV.map((n) => (
-              <Link
-                key={n.key}
-                href={n.href}
-                aria-current={active === n.key ? "page" : undefined}
-                className={`flex h-11 items-center rounded-lg px-3 text-[14px] font-medium transition ${
-                  active === n.key ? "bg-[#efe8da] text-ink" : "text-muted hover:text-ink"
-                }`}
-              >
-                {n.label}
-              </Link>
+              <NavLink key={n.key} item={n} active={active === n.key} />
             ))}
           </nav>
         </div>
 
         <div className="flex min-w-0 items-center gap-3">
           <div className="hidden min-w-0 items-center gap-2.5 md:flex">
-            <span
-              aria-hidden
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e9e1d2] text-[11px] font-bold text-[#5d5546]"
-            >
-              SV
-            </span>
-            <span className="truncate text-[13px] font-medium text-muted">
-              Impermeabilizaciones Valenzuela
+            <Avatar aria-hidden>
+              <AvatarFallback>{initials(business.responsable)}</AvatarFallback>
+            </Avatar>
+            <span className="type-micro truncate font-medium text-muted-foreground">
+              {business.nombre}
             </span>
           </div>
           {active !== "nueva" && (
-            <Link href="/nueva" className="btn btn-primary shrink-0 px-4">
-              <span aria-hidden className="text-[18px] leading-none">+</span> Nueva cotización
-            </Link>
+            <Button asChild className="px-4 has-data-[icon=inline-start]:pl-3.5">
+              <Link href="/nueva">
+                <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
+                Nueva cotización
+              </Link>
+            </Button>
           )}
         </div>
       </div>
@@ -71,16 +92,7 @@ export default function TopBar({ active }: { active?: Section }) {
       {/* En celular, las secciones quedan como pestañas grandes debajo del logo. */}
       <nav aria-label="Principal" className="mx-auto flex max-w-[1120px] gap-1 px-4 pb-2 sm:hidden">
         {NAV.map((n) => (
-          <Link
-            key={n.key}
-            href={n.href}
-            aria-current={active === n.key ? "page" : undefined}
-            className={`flex h-11 flex-1 items-center justify-center rounded-lg text-[15px] font-semibold transition ${
-              active === n.key ? "bg-[#efe8da] text-ink" : "text-muted"
-            }`}
-          >
-            {n.label}
-          </Link>
+          <NavLink key={n.key} item={n} active={active === n.key} mobile />
         ))}
       </nav>
     </header>

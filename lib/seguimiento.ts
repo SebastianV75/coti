@@ -1,0 +1,164 @@
+import { money2 } from "./format";
+import type { Quote, QuoteStatus } from "./types";
+
+/**
+ * Seguimiento de cotizaciones: qué cotizaciones esperan respuesta o anticipo, cuándo
+ * toca darles seguimiento y el mensaje de recordatorio. Todo es puro y recibe la hora
+ * como argumento para poder probarlo; los días se cuentan en hora de México.
+ */
+
+const TZ = "America/Mexico_City";
+
+/** Días después de enviada una cotización en que toca dar seguimiento. */
+export const DIAS_SEGUIMIENTO = 3;
+/** Días después de aceptada en que toca recordar el anticipo. */
+export const DIAS_SEGUIMIENTO_ACEPTADA = 2;
+/** Cuántos días se pospone un recordatorio. */
+export const DIAS_POSPONER = 2;
+/** Tope de días que acepta la API al posponer. */
+export const MAX_DIAS_POSPONER = 14;
+
+/** Estados que esperan algo del cliente: respuesta (enviada) o anticipo (aceptada). */
+export const ESTADOS_SEGUIMIENTO: readonly QuoteStatus[] = ["enviada", "aceptada"];
+
+const dayFmt = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TZ,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** Día calendario en México como "AAAA-MM-DD", o null si la fecha no es válida. */
+export function diaMx(value: string | number | Date): string | null {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return dayFmt.format(d);
+}
+
+/** Días calendario entre dos "AAAA-MM-DD" (b - a). */
+function diffDias(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+export function sumarDias(base: Date, dias: number): Date {
+  return new Date(base.getTime() + dias * 86_400_000);
+}
+
+/** Cuándo se envió: `enviadaAt`, o la fecha de creación en cotizaciones anteriores a ese campo. */
+export function fechaEnvio(q: Pick<Quote, "createdAt"> & { enviadaAt?: string }): string {
+  return q.enviadaAt && diaMx(q.enviadaAt) ? q.enviadaAt : q.createdAt;
+}
+
+/**
+ * Fecha de seguimiento efectiva. Usa `followUpAt`; si falta o no es válida, calcula
+ * `DIAS_SEGUIMIENTO` días después del envío.
+ */
+export function fechaSeguimiento(
+  q: Pick<Quote, "createdAt" | "followUpAt"> & { enviadaAt?: string }
+): Date | null {
+  if (q.followUpAt && diaMx(q.followUpAt)) return new Date(q.followUpAt);
+  const envio = new Date(fechaEnvio(q));
+  return Number.isNaN(envio.getTime()) ? null : sumarDias(envio, DIAS_SEGUIMIENTO);
+}
+
+export type Pendiente = {
+  quote: Quote;
+  /** Días calendario desde el envío (0 = hoy). */
+  diasDesdeEnvio: number;
+  /** Días calendario que lleva vencido el seguimiento (0 = toca hoy). */
+  diasVencido: number;
+};
+
+/**
+ * Cotizaciones a las que hoy toca dar seguimiento: enviadas, o aceptadas sin anticipo,
+ * cuya fecha de seguimiento ya llegó (el día de México de la fecha es hoy o anterior).
+ * Las más atrasadas van primero.
+ */
+export function pendientesDeSeguimiento(quotes: readonly Quote[], now: Date = new Date()): Pendiente[] {
+  const hoy = diaMx(now);
+  if (!hoy) return [];
+  const out: { pendiente: Pendiente; cuando: number }[] = [];
+  for (const quote of quotes) {
+    if (!ESTADOS_SEGUIMIENTO.includes(quote.status)) continue;
+    const cuando = fechaSeguimiento(quote);
+    const dia = cuando && diaMx(cuando);
+    if (!cuando || !dia || dia > hoy) continue;
+    const envio = diaMx(fechaEnvio(quote)) ?? dia;
+    out.push({
+      pendiente: {
+        quote,
+        diasDesdeEnvio: Math.max(0, diffDias(envio, hoy)),
+        diasVencido: Math.max(0, diffDias(dia, hoy)),
+      },
+      cuando: cuando.getTime(),
+    });
+  }
+  out.sort((a, b) => a.cuando - b.cuando);
+  return out.map((o) => o.pendiente);
+}
+
+/** "hoy", "ayer", "hace 4 días", "hace 2 semanas"; en días calendario. */
+export function haceCuanto(dias: number): string {
+  if (dias <= 0) return "hoy";
+  if (dias === 1) return "ayer";
+  if (dias < 14) return `hace ${dias} días`;
+  if (dias < 60) return `hace ${Math.floor(dias / 7)} semanas`;
+  return `hace ${Math.floor(dias / 30)} meses`;
+}
+
+/** Texto corto de la fila: "Enviada hace 4 días" o "Aceptada hace 3 días · falta el anticipo". */
+export function estadoDeSeguimiento(status: QuoteStatus, diasDesdeEnvio: number): string {
+  const cuando = haceCuanto(diasDesdeEnvio);
+  return status === "aceptada"
+    ? `Aceptada, falta el anticipo · enviada ${cuando}`
+    : `Enviada ${cuando}`;
+}
+
+/* ---------- mensaje de recordatorio ---------- */
+
+const NEGOCIO = /^(casa|ferreter|grupo|constructora|despacho|taller|tienda|hotel|restaurante|cl[ií]nica|escuela|inmobiliaria|comercial|materiales|servicios)\b|\bs\.?a\.?\b|\bde c\.?v\.?\b/i;
+
+/** "Roberto Salas" → "Roberto"; un negocio ("Casa Ferretera del Sur") se deja completo. */
+export function saludoNombre(nombre: string): string {
+  const n = (nombre ?? "").trim().replace(/\s+/g, " ");
+  if (!n) return "";
+  return NEGOCIO.test(n) ? n : n.split(" ")[0];
+}
+
+function trabajoCorto(descripcion: string): string {
+  const d = (descripcion ?? "").trim().replace(/\s+/g, " ");
+  if (!d) return "";
+  const minus = `${d.charAt(0).toLowerCase()}${d.slice(1)}`;
+  if (minus.length <= 80) return minus;
+  const corte = minus.slice(0, 80);
+  return `${corte.slice(0, Math.max(corte.lastIndexOf(" "), 40))}…`;
+}
+
+export type RecordatorioQuote = Pick<Quote, "folio" | "status" | "total" | "anticipo"> & {
+  cliente: Pick<Quote["cliente"], "nombre">;
+  trabajo: Pick<Quote["trabajo"], "descripcion">;
+};
+
+/**
+ * Mensaje de WhatsApp para dar seguimiento. Amable y corto; las cifras son las de la
+ * cotización y lleva el link de pago del anticipo.
+ */
+export function recordatorioMensaje(q: RecordatorioQuote, payUrl: string): string {
+  const nombre = saludoNombre(q.cliente.nombre);
+  const hola = nombre ? `Hola ${nombre}, ¿cómo estás?` : "Hola, ¿cómo estás?";
+  const trabajo = trabajoCorto(q.trabajo.descripcion);
+  const cot = trabajo ? `la cotización ${q.folio} de ${trabajo}` : `la cotización ${q.folio}`;
+
+  if (q.status === "aceptada") {
+    return [
+      `${hola} Gracias por aceptar ${cot}.`,
+      `Para apartar la fecha del trabajo solo falta el anticipo de ${money2(q.anticipo)} (el total es ${money2(q.total)}). Lo puedes pagar aquí: ${payUrl}`,
+      "Cualquier duda, con gusto te ayudo.",
+    ].join("\n\n");
+  }
+  return [
+    `${hola} Te escribo para saber si pudiste revisar ${cot}. El total es ${money2(q.total)}.`,
+    `Si tienes alguna duda o quieres ajustar algo, con gusto lo vemos. Y si ya estás de acuerdo, el anticipo de ${money2(q.anticipo)} se paga aquí: ${payUrl}`,
+    "Quedo pendiente. Gracias.",
+  ].join("\n\n");
+}

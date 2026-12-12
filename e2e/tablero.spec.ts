@@ -1,0 +1,196 @@
+import { STATUS_LABEL } from "../lib/types";
+import { SEED } from "./seed";
+import { createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx0, mx2, test, vencerSeguimiento } from "./base";
+
+// Mismo puerto que playwright.config.ts (E2E_PORT o 3202).
+const PORT = Number(process.env.E2E_PORT) || 3202;
+
+const enviada = SEED.find((q) => q.id === "e2e-enviada")!;
+const aceptada = SEED.find((q) => q.id === "e2e-aceptada")!;
+
+test.describe("Tablero (/)", () => {
+  test("carga con saludo, cotizaciones y estados", async ({ page }) => {
+    await page.goto("/");
+
+    await expect(page).toHaveTitle(/Coti/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Buenos días|Buenas tardes|Buenas noches), Sebastián\.$/);
+    await expect(page.getByRole("heading", { name: "Cotizaciones", level: 2 })).toBeVisible();
+
+    for (const q of SEED) {
+      // Hay más cotizaciones con el mismo cliente (las de otras pruebas): se ubica por su destino.
+      const row = page.getByTestId("cotizaciones").locator(`a[href="/cotizacion/${q.id}"]`);
+      await expect(row, `fila de ${q.cliente.nombre}`).toBeVisible();
+      await expect(row).toHaveAccessibleName(new RegExp(q.cliente.nombre));
+      await expect(row).toContainText(STATUS_LABEL[q.status]);
+    }
+
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test("las métricas coinciden con los datos", async ({ page, request }) => {
+    const quotes = await listQuotes(request);
+    const valido = quotes.filter((q) => q.status !== "perdida");
+    const cotizado = valido.reduce((s, q) => s + q.total, 0);
+    const cobrado = quotes.filter((q) => q.status === "anticipo_pagado").reduce((s, q) => s + q.anticipo, 0);
+    const porCobrar = quotes.filter((q) => q.status === "aceptada").reduce((s, q) => s + q.anticipo, 0);
+    const cerradas = quotes.filter((q) => ["aceptada", "anticipo_pagado", "perdida"].includes(q.status));
+    const ganadas = quotes.filter((q) => ["aceptada", "anticipo_pagado"].includes(q.status));
+    const cierre = cerradas.length ? Math.round((ganadas.length / cerradas.length) * 100) : 0;
+
+    await page.goto("/");
+    const resumen = page.getByRole("region", { name: "Resumen" });
+    await expect(resumen).toContainText(juntos("Anticipos por cobrar", mx0(porCobrar)));
+    await expect(resumen).toContainText(juntos("Anticipos cobrados", mx0(cobrado)));
+    await expect(resumen).toContainText(juntos("Total cotizado", mx0(cotizado)));
+    await expect(resumen).toContainText(`${valido.length} cotizaciones vigentes`);
+    await expect(resumen).toContainText(juntos("Trabajos ganados", `${cierre}%`));
+    await expect(resumen).toContainText(`${ganadas.length} de ${cerradas.length} que ya decidieron`);
+    await expect(page.getByText(`${quotes.length} en total`)).toBeVisible();
+  });
+
+  test("abrir una cotización desde el tablero", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("cotizaciones").getByRole("link", { name: /Roberto Salas/ }).click();
+    await expect(page).toHaveURL(/\/cotizacion\/e2e-enviada$/);
+    await expect(page.getByRole("heading", { level: 1, name: /Roberto Salas/ })).toBeVisible();
+  });
+
+  test("navegación principal y botón de nueva cotización", async ({ page }) => {
+    await page.goto("/");
+    const nav = page.getByRole("navigation", { name: "Principal" });
+    await expect(nav.getByRole("link", { name: "Cotizaciones" })).toHaveAttribute("aria-current", "page");
+
+    await nav.getByRole("link", { name: "Mis precios" }).click();
+    await expect(page).toHaveURL(/\/precios$/);
+
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(page).toHaveURL(/\/nueva$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Cuéntale el trabajo a Coti." })).toBeVisible();
+
+    await page.getByRole("link", { name: "Coti, inicio" }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test.describe("Seguimiento de hoy", () => {
+    test("lista solo las enviadas y aceptadas con el seguimiento vencido, con cuánto hace que se enviaron", async ({ page }) => {
+      await page.goto("/");
+      const seccion = page.getByTestId("seguimiento-hoy");
+      await expect(seccion.getByRole("heading", { name: "Seguimiento de hoy", level: 2 })).toBeVisible();
+
+      const filaEnviada = seccion.getByRole("listitem").filter({ hasText: enviada.folio });
+      await expect(filaEnviada).toContainText("Roberto Salas");
+      await expect(filaEnviada).toContainText("Enviada hace 4 días");
+      await expect(filaEnviada).toContainText(mx0(enviada.total));
+
+      const filaAceptada = seccion.getByRole("listitem").filter({ hasText: aceptada.folio });
+      await expect(filaAceptada).toContainText("Casa Ferretera del Sur");
+      await expect(filaAceptada).toContainText("Aceptada, falta el anticipo");
+
+      // Pagada, perdida y borrador no esperan nada del cliente.
+      for (const id of ["e2e-pagada", "e2e-perdida", "e2e-borrador"]) {
+        const q = SEED.find((x) => x.id === id)!;
+        await expect(seccion.getByText(q.folio)).toHaveCount(0);
+      }
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test("una cotización recién enviada todavía no aparece", async ({ page, request }) => {
+      const q = await createQuote(request);
+      const res = await request.patch(`/api/quotes/${q.id}`, { data: { status: "enviada" } });
+      expect(res.ok()).toBe(true);
+      const enviadaHoy = await getQuote(request, q.id);
+      // Seguimiento a los 3 días de enviada.
+      expect(new Date(enviadaHoy.followUpAt).getTime() - new Date(enviadaHoy.enviadaAt!).getTime()).toBe(3 * 86_400_000);
+
+      await page.goto("/");
+      await expect(page.getByTestId("seguimiento-hoy")).toBeVisible();
+      await expect(page.getByTestId("seguimiento-hoy").getByText(q.folio)).toHaveCount(0);
+    });
+
+    test("Mandar recordatorio abre WhatsApp con el teléfono y el mensaje de la cotización enviada", async ({
+      page,
+      externalHits,
+    }) => {
+      await page.goto("/");
+      const fila = page.getByTestId("seguimiento-hoy").getByRole("listitem").filter({ hasText: enviada.folio });
+      const wa = fila.getByRole("link", { name: "Mandar recordatorio a Roberto Salas" });
+      // El origen se completa al montar: se espera al link ya con el host de la prueba.
+      await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
+      await expect(wa).toHaveAttribute("target", "_blank");
+      await expect(wa).toHaveText("Mandar recordatorio");
+
+      const url = new URL((await wa.getAttribute("href"))!);
+      expect(url.origin + url.pathname).toBe(`https://wa.me/${enviada.cliente.telefono}`);
+      const texto = url.searchParams.get("text")!;
+      expect(texto).toContain("Hola Roberto, ¿cómo estás?");
+      expect(texto).toContain(`la cotización ${enviada.folio} de pintura de casa completa por dentro`);
+      expect(texto).toContain(`El total es ${mx2(enviada.total)}`);
+      expect(texto).toContain(`anticipo de ${mx2(enviada.anticipo)}`);
+      expect(texto).toContain(`http://localhost:${PORT}/pagar/${enviada.id}`);
+
+      const popup = page.waitForEvent("popup");
+      await wa.click();
+      await popup;
+      expect(externalHits.some((u) => u.startsWith(`https://wa.me/${enviada.cliente.telefono}?text=`))).toBe(true);
+    });
+
+    test("la cotización aceptada recibe un recordatorio del anticipo", async ({ page }) => {
+      await page.goto("/");
+      const fila = page.getByTestId("seguimiento-hoy").getByRole("listitem").filter({ hasText: aceptada.folio });
+      const wa = fila.getByRole("link", { name: /Mandar recordatorio/ });
+      await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
+      const url = new URL((await wa.getAttribute("href"))!);
+      expect(url.pathname).toBe(`/${aceptada.cliente.telefono}`);
+      const texto = url.searchParams.get("text")!;
+      expect(texto).toContain("Hola Casa Ferretera del Sur, ¿cómo estás?");
+      expect(texto).toContain("Gracias por aceptar");
+      expect(texto).toContain(`solo falta el anticipo de ${mx2(aceptada.anticipo)}`);
+      expect(texto).toContain(`http://localhost:${PORT}/pagar/${aceptada.id}`);
+    });
+
+    test("Posponer 2 días mueve el seguimiento y la fila sale de la lista", async ({ page, request }) => {
+      const q = await createQuote(request);
+      await vencerSeguimiento(q.id, "enviada");
+
+      await page.goto("/");
+      const seccion = page.getByTestId("seguimiento-hoy");
+      const fila = seccion.getByRole("listitem").filter({ hasText: q.folio });
+      await expect(fila).toBeVisible();
+      await fila.getByRole("button", { name: /Posponer 2 días/ }).click();
+
+      await expect(page.getByText(/Seguimiento de .* pospuesto/)).toBeVisible();
+      await expect(seccion.getByText(q.folio)).toHaveCount(0);
+
+      const despues = await getQuote(request, q.id);
+      const dias = (new Date(despues.followUpAt).getTime() - Date.now()) / 86_400_000;
+      expect(dias).toBeGreaterThan(1.9);
+      expect(dias).toBeLessThanOrEqual(2);
+      expect(despues.status).toBe("enviada");
+
+      // Sigue fuera al recargar.
+      await page.reload();
+      await expect(page.getByTestId("seguimiento-hoy").getByText(q.folio)).toHaveCount(0);
+    });
+
+    test("si la API rechaza posponer, la fila se queda y se explica el motivo", async ({ page, request, allowConsole }) => {
+      allowConsole.push(/status of 403/);
+      const q = await createQuote(request);
+      await vencerSeguimiento(q.id, "enviada");
+      await page.route(`**/api/quotes/${q.id}`, (route) =>
+        route.request().method() === "PATCH"
+          ? route.fulfill({
+              status: 403,
+              contentType: "application/json",
+              body: JSON.stringify({ error: "Esta es una cotización de ejemplo y no se puede cambiar en la demo." }),
+            })
+          : route.continue()
+      );
+      await page.goto("/");
+      const fila = page.getByTestId("seguimiento-hoy").getByRole("listitem").filter({ hasText: q.folio });
+      await fila.getByRole("button", { name: /Posponer 2 días/ }).click();
+      await expect(page.getByText("No se pudo posponer")).toBeVisible();
+      await expect(page.getByText("Esta es una cotización de ejemplo y no se puede cambiar en la demo.")).toBeVisible();
+      await expect(fila).toBeVisible();
+    });
+  });
+});
