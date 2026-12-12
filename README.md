@@ -100,16 +100,19 @@ Preferimos ser claros sobre lo que ya funciona:
 | Cotizar con tus precios | ✅ Funciona |
 | PDF de la cotización | ✅ Funciona |
 | Mensaje de WhatsApp | ✅ Se abre WhatsApp con el mensaje ya escrito; lo envías tú |
-| Cobro del anticipo | 🧪 Pago de prueba: muestra el flujo completo, **no cobra dinero real** |
+| Cobro del anticipo | 🧪 Pago de prueba: muestra el flujo completo, **no cobra dinero real**. Mercado Pago o Stripe es la prioridad 2 |
 | Edición y envío | ✅ Puedes corregir las partidas y abrir WhatsApp desde el ticket o la cotización |
-| Cuentas para varios usuarios | ⏳ Fuera del alcance del hackathon |
+| Base de datos y cuentas para varios negocios | ⏳ Prioridad 1 de la [hoja de ruta](docs/roadmap.md) |
 
 ## Lo que sigue
 
-- **Cliente participa:** aceptar la cotización desde su enlace y saber si ya la abrió.
-- **Trabajar sin señal:** guardar borradores en el teléfono y enviarlos cuando vuelva internet.
-- **Después del anticipo:** programar el inicio, recordar el saldo y cerrar el trabajo.
-- **Cobros reales** con Mercado Pago o Stripe, para que el anticipo llegue directo a tu cuenta.
+Coti ya cotiza, manda y muestra el cobro de punta a punta. Para que lo use un negocio real con dinero real, estas son las tres prioridades, en este orden:
+
+1. **Base de datos y cuentas.** Hoy el backend (las rutas de Next.js en Railway) guarda todo en archivos JSON y la demo es un solo negocio público, sin inicio de sesión. Sigue Postgres y cuentas de contratista, cada una con sus cotizaciones y sus precios, y con costos y ganancia visibles solo para el dueño.
+2. **Cobros reales con Mercado Pago o Stripe.** El anticipo se deposita en la cuenta del contratista, con tarjeta, OXXO o SPEI, y la cotización pasa a pagada cuando lo confirma el procesador.
+3. **Anticipo configurable.** Hoy es siempre el 50 %; cada negocio elige su porcentaje, un monto fijo o lo que cuestan los materiales.
+
+Después: que el cliente acepte desde su enlace y saber si ya la abrió, ajustar precios en la obra, trabajar sin señal, el saldo y el cierre del trabajo, y Coti como contacto de WhatsApp.
 
 La lista completa está en la [hoja de ruta](docs/roadmap.md).
 
