@@ -1,3 +1,4 @@
+import { paraCliente } from "@/lib/ganancia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +8,9 @@ import StatusBadge from "@/components/StatusBadge";
 import QuoteActions from "@/components/QuoteActions";
 import CompletarDatos from "@/components/CompletarDatos";
 import GananciaEstimada from "@/components/GananciaEstimada";
+import EditarPartidas from "@/components/EditarPartidas";
+import { listCatalog } from "@/lib/catalog-store";
+import { partidasEditables } from "@/lib/editar-partidas";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
@@ -56,6 +60,11 @@ export default async function QuotePage({
   const falta = bloqueada ? { nombre: false, telefono: false } : datosPorCompletar(quote);
   // Si Coti todavía pregunta algo, ese es el siguiente paso y el único botón azul.
   const preguntando = falta.nombre || falta.telefono;
+  const editable = !bloqueada && partidasEditables(quote.status);
+  // Para agregar conceptos: Mis precios sin costos, que no salen del servidor.
+  const catalogo = editable
+    ? (await listCatalog()).map(({ id, concepto, unidad, precio, categoria }) => ({ id, concepto, unidad, precio, categoria }))
+    : [];
 
   return (
     <>
@@ -235,7 +244,14 @@ export default async function QuotePage({
           {/* Panel de acciones: en celular va primero para ver total, anticipo y qué sigue. */}
           <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
             {preguntando && <CompletarDatos quoteId={quote.id} falta={falta} />}
-            <QuoteActions quote={quote} bloqueada={bloqueada} preguntando={preguntando} />
+            <QuoteActions quote={paraCliente(quote)} bloqueada={bloqueada} preguntando={preguntando} />
+            {editable && (
+              <EditarPartidas
+                quoteId={quote.id}
+                items={paraCliente(quote).items}
+                catalogo={catalogo}
+              />
+            )}
             <GananciaEstimada items={quote.items} />
 
             {quote.transcripcion && (

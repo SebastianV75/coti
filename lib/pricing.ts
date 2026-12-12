@@ -218,6 +218,33 @@ const LIMITE: Record<string, number> = {
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Tope de cantidad para una unidad del catálogo (Infinity si la unidad no tiene tope). */
+export function limiteCantidad(unidad: string): number {
+  return LIMITE[canonUnit(unidad) ?? ""] ?? Infinity;
+}
+
+/** Importe de una partida: cantidad por precio unitario, a centavos. */
+export function totalPartida(cantidad: number, precioUnitario: number): number {
+  return round2(cantidad * precioUnitario);
+}
+
+export const IVA = 0.16;
+export const ANTICIPO = 0.5;
+
+/** Subtotal, IVA 16 %, total y anticipo 50 % de unas partidas. La única cuenta de totales de la app. */
+export function calcularTotales(items: readonly Pick<LineItem, "total">[]): {
+  subtotal: number;
+  iva: number;
+  total: number;
+  anticipo: number;
+} {
+  const subtotal = round2(items.reduce((sum, i) => sum + i.total, 0));
+  const iva = round2(subtotal * IVA);
+  const total = round2(subtotal + iva);
+  return { subtotal, iva, total, anticipo: round2(total * ANTICIPO) };
+}
+
 const FUENTES = ["nota", "foto", "estimado"] as const;
 const MAX_CALCULO = 120;
 
@@ -333,7 +360,7 @@ export function priceConcepts(
       if (cantidad <= 0) continue;
     }
 
-    const limite = LIMITE[canonUnit(entry.unidad) ?? ""] ?? Infinity;
+    const limite = limiteCantidad(entry.unidad);
     if (cantidad > limite) {
       faltantes.push(`Cantidad fuera de lo normal en "${entry.concepto}": ${fmt(cantidad)} ${entry.unidad}. Confírmala.`);
       continue;
@@ -356,7 +383,7 @@ export function priceConcepts(
 
   // El tope también aplica a la suma: varias lecturas del mismo concepto no lo pueden rebasar juntas.
   for (const [id, acum] of byId) {
-    const limite = LIMITE[canonUnit(acum.entry.unidad) ?? ""] ?? Infinity;
+    const limite = limiteCantidad(acum.entry.unidad);
     if (acum.cantidad > limite) {
       faltantes.push(
         `Cantidad fuera de lo normal en "${acum.entry.concepto}": ${fmt(acum.cantidad)} ${acum.entry.unidad} en total. Confírmala.`
@@ -375,7 +402,7 @@ export function priceConcepts(
       cantidad,
       unidad: entry.unidad,
       precioUnitario: entry.precio,
-      total: round2(cantidad * entry.precio),
+      total: totalPartida(cantidad, entry.precio),
       ...(calculo ? { calculo: calculo.length > 200 ? `${calculo.slice(0, 199).trimEnd()}…` : calculo } : {}),
       ...(fuente ? { fuente } : {}),
       ...(conversiones.length ? { conversion: conversiones.join("; ") } : {}),

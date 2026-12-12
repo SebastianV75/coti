@@ -46,7 +46,7 @@ Mientras trabaja, Coti te enseña qué está haciendo en cada momento: escuchar 
 
 ## Qué hace Coti por ti
 
-- **🎙️ Te escucha.** Entiende notas de voz en español, dichas como hablas normalmente. El audio se procesa en tu propio equipo y no se sube a internet.
+- **🎙️ Te escucha.** Entiende notas de voz en español, dichas como hablas normalmente. En la demo el audio se transcribe con Groq (Whisper en la nube) y no se guarda: solo queda el texto. Si corres Coti en tu equipo, también puede transcribir ahí mismo, sin internet.
 - **📸 Ve el trabajo.** Lee las fotos y detecta lo que importa para cotizar: grietas, humedad, tipo de superficie, accesos.
 - **💰 Cotiza con tus precios.** Nunca inventa cifras. Usa tu lista de precios, y si le falta un dato lo deja marcado como “por confirmar en la visita”.
 - **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas, IVA y anticipo del 50 %.
@@ -79,7 +79,7 @@ Preferimos ser claros sobre lo que ya funciona:
 
 | Parte | Estado |
 |---|---|
-| Entender el audio | ✅ Funciona, en tu equipo |
+| Entender el audio | ✅ Funciona: en la nube con Groq, o en tu equipo con Whisper |
 | Leer las fotos y entender el trabajo | ✅ Funciona, con IA |
 | Cotizar con tus precios | ✅ Funciona |
 | PDF de la cotización | ✅ Funciona |
