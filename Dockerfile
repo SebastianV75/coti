@@ -34,7 +34,8 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000 \
-    COTI_DATA_DIR=/data
+    COTI_DATA_DIR=/data \
+    TZ=America/Mexico_City
 
 # Servidor standalone de Next + estáticos.
 COPY --from=build /app/.next/standalone ./

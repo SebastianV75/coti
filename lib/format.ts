@@ -27,10 +27,13 @@ export function money2(n: number): string {
   }).format(n);
 }
 
+/** Las fechas se muestran en hora de México, aunque el servidor corra en UTC. */
+const TZ = "America/Mexico_City";
+
 export function shortDate(iso: string): string {
   const d = toDate(iso);
   if (!d) return DASH;
-  return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" }).format(d);
+  return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: TZ }).format(d);
 }
 
 export function longDate(iso: string): string {
@@ -40,6 +43,7 @@ export function longDate(iso: string): string {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: TZ,
   }).format(d);
 }
 
