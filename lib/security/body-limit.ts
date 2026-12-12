@@ -36,3 +36,37 @@ export async function readFormDataLimited(req: Request, maxBytes: number): Promi
     throw err;
   }
 }
+
+/** Lee un cuerpo JSON sin pasar de `maxBytes`, contando los bytes mientras llegan. */
+export async function readJsonLimited(req: Request, maxBytes: number): Promise<unknown> {
+  const declared = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new AppError("La solicitud pesa demasiado.", 413);
+  }
+  if (!req.body) throw new AppError("El cuerpo de la solicitud no es un JSON válido.", 400);
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let seen = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    seen += value.byteLength;
+    if (seen > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new AppError("La solicitud pesa demasiado.", 413);
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(seen);
+  let offset = 0;
+  for (const c of chunks) {
+    bytes.set(c, offset);
+    offset += c.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new AppError("El cuerpo de la solicitud no es un JSON válido.", 400);
+  }
+}

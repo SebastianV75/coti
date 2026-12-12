@@ -4,6 +4,7 @@ import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
 import { canTransition, firstIssue, parseId, patchBodySchema, posponerBodySchema } from "@/lib/schemas";
 import { STATUS_LABEL } from "@/lib/types";
 import { assertQuoteMutable } from "@/lib/security/seed-guard";
+import { readJsonLimited } from "@/lib/security/body-limit";
 
 export const runtime = "nodejs";
 
@@ -25,12 +26,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const id = parseId((await params).id);
     assertQuoteMutable(id);
 
-    let json: unknown;
-    try {
-      json = await req.json();
-    } catch {
-      throw new AppError("El cuerpo de la solicitud no es un JSON válido.", 400);
-    }
+    // Un cambio de estado pesa unos bytes: 4 KB sobra y evita parsear cuerpos enormes.
+    const json = await readJsonLimited(req, 4 * 1024);
 
     // Posponer el recordatorio de seguimiento: no cambia el estado.
     if (json && typeof json === "object" && !Array.isArray(json) && "posponerDias" in json) {

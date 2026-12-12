@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as quotesRoute from "@/app/api/quotes/route";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
-import { insertQuote, updateQuote } from "@/lib/db";
+import { getQuote, insertQuote, updateQuote } from "@/lib/db";
 import { MAX_PHOTO_BYTES } from "@/lib/schemas";
 import { file, makeQuote, setupTempData } from "./helpers";
 
@@ -150,6 +150,13 @@ describe("GET /api/quotes/[id]", () => {
 });
 
 describe("PATCH/PUT /api/quotes/[id]", () => {
+  it("rechaza con 413 un cuerpo de más de 4 KB sin cambiar nada", async () => {
+    await insertQuote(makeQuote({ id: "p-big", status: "borrador" }));
+    const res = await patch("p-big", { status: "enviada", relleno: "x".repeat(10_000) });
+    expect(res.status).toBe(413);
+    expect((await getQuote("p-big"))?.status).toBe("borrador");
+  });
+
   it("cambia el estado con una transición válida", async () => {
     await insertQuote(makeQuote({ id: "p1", status: "borrador" }));
     const res = await patch("p1", { status: "enviada" });
