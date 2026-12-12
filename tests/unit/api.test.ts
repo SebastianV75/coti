@@ -43,6 +43,35 @@ describe("GET /api/quotes", () => {
     expect(body.quotes).toHaveLength(4);
   });
 
+  it("solo trae el resumen que usa el panel de Deska: sin dirección, transcripción, partidas ni mensaje", async () => {
+    await insertQuote(
+      makeQuote({
+        id: "listado-1",
+        folio: "COT-2026-0950",
+        status: "enviada",
+        enviadaAt: new Date().toISOString(),
+        transcripcion: "Hola, soy Laura, vivo en Calle Secreta 99",
+        faltantes: ["Revisar la azotea"],
+        items: [{ descripcion: "Pintura", cantidad: 1, unidad: "m²", precioUnitario: 95, total: 95, costoUnitario: 58 }],
+      })
+    );
+    const { quotes } = await (await quotesRoute.GET()).json();
+    const q = quotes.find((x: { id: string }) => x.id === "listado-1");
+    expect(Object.keys(q).sort()).toEqual(
+      ["anticipo", "cliente", "createdAt", "enviadaAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "trabajo"].sort()
+    );
+    expect(q.cliente).toEqual({ nombre: "Cliente Prueba", telefono: "5213312345678" });
+    expect(q.trabajo).toEqual({ oficio: "pintura", descripcion: "Pintura interior" });
+    const texto = JSON.stringify(quotes);
+    expect(texto).not.toMatch(/direccion|transcripcion|mensaje|steps|items|faltantes|costo/);
+    expect(texto).not.toContain("Calle Secreta");
+
+    // El detalle sigue completo.
+    const detalle = await (await quoteRoute.GET(new NextRequest(`${BASE}/x`), ctxId("listado-1"))).json();
+    expect(detalle.quote.cliente.direccion).toBe("Calle 1");
+    expect(detalle.quote.transcripcion).toContain("Calle Secreta");
+  });
+
   it("si la base no se puede leer responde 500 sin filtrar detalles", async () => {
     await fs.mkdir(path.join(ctx.dir, "quotes.json"));
     const res = await quotesRoute.GET();
@@ -193,6 +222,15 @@ describe("PATCH/PUT /api/quotes/[id]", () => {
     expect((await res.json()).error).toMatch(/No se puede pasar/);
     const after = await (await quoteRoute.GET(new NextRequest(`${BASE}/x`), ctxId("seed-1"))).json();
     expect(after.quote.status).toBe("anticipo_pagado");
+  });
+
+  it("cobrar una cotización perdida responde en palabras del cliente, sin nombres de estados", async () => {
+    await insertQuote(makeQuote({ id: "perdida-1", folio: "COT-2026-0951", status: "perdida" }));
+    const res = await patch("perdida-1", { status: "anticipo_pagado" });
+    expect(res.status).toBe(400);
+    const { error } = await res.json();
+    expect(error).toMatch(/ya no está vigente/);
+    expect(error).not.toMatch(/No se puede pasar|"Perdida"/);
   });
 
   it("repetir el mismo estado es idempotente", async () => {

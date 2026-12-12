@@ -71,10 +71,13 @@ export function baseSecurityHeaders(): Header[] {
 }
 
 /**
- * CORS de la API: solo lecturas desde cualquier origen (el panel de Deska corre en
- * el dominio de Deska y lee GET /api/quotes sin credenciales). Las escrituras no se
- * anuncian a otros orígenes, así el navegador bloquea un PATCH o PUT desde otro sitio.
+ * CORS de la API: solo el listado `GET /api/quotes`, que lee el panel de Deska desde su
+ * dominio y sin credenciales. Ninguna otra ruta (Mis precios, Mi negocio, el detalle de
+ * una cotización) se anuncia a otros orígenes, y las escrituras tampoco: el navegador
+ * bloquea un PATCH o PUT desde otro sitio.
  */
+export const CORS_SOURCES = ["/api/quotes"] as const;
+
 export const API_CORS: Header[] = [
   { key: "Access-Control-Allow-Origin", value: "*" },
   { key: "Access-Control-Allow-Methods", value: "GET, HEAD, OPTIONS" },
@@ -93,7 +96,8 @@ export function headerRules(env: Record<string, string | undefined> = process.en
     },
     {
       source: "/api/:path*",
-      headers: [...baseSecurityHeaders(), ...API_CORS],
+      headers: baseSecurityHeaders(),
     },
+    ...CORS_SOURCES.map((source) => ({ source, headers: API_CORS })),
   ];
 }

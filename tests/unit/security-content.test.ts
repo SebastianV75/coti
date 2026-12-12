@@ -59,11 +59,22 @@ describe("cabeceras de seguridad", () => {
 
   it("API: CORS abierto solo para lecturas (sin PATCH, PUT ni POST)", () => {
     const rules = headerRules({ NODE_ENV: "production" });
-    expect(find(rules, "/api/:path*", "Access-Control-Allow-Origin")).toBe("*");
     const methods = API_CORS.find((h) => h.key === "Access-Control-Allow-Methods")!.value;
     expect(methods).toContain("GET");
     expect(methods).not.toMatch(/PATCH|PUT|POST|DELETE/);
     expect(find(rules, "/api/:path*", "Content-Security-Policy")).toBeUndefined();
+    expect(find(rules, "/api/:path*", "X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("API: CORS solo en el listado que lee el panel de Deska, no en Mis precios ni Mi negocio", () => {
+    const rules = headerRules({ NODE_ENV: "production" });
+    const conCors = rules.filter((r) => r.headers.some((h) => h.key === "Access-Control-Allow-Origin"));
+    expect(conCors.map((r) => r.source)).toEqual(["/api/quotes"]);
+    expect(find(rules, "/api/quotes", "Access-Control-Allow-Origin")).toBe("*");
+    // La regla general de la API ya no lo trae: /api/catalogo y /api/negocio quedan sin CORS.
+    expect(find(rules, "/api/:path*", "Access-Control-Allow-Origin")).toBeUndefined();
+    // "/api/quotes" es exacta: no cubre /api/quotes/[id] ni su PDF.
+    expect(conCors[0].source).not.toMatch(/:path|\*/);
   });
 });
 
