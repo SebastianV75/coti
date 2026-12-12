@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { SparklesIcon } from "lucide-react";
+import { PencilLineIcon } from "lucide-react";
 import type { Quote } from "@/lib/types";
 import { normalizarNombre, normalizarTelefono } from "@/lib/cliente";
 import { apiError } from "@/lib/client/api-error";
@@ -13,6 +13,7 @@ import { Field, FieldDescription, FieldError, FieldGroup } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { ButtonFaces } from "@/components/ui/button-faces";
 
 /**
  * Coti pregunta lo que no pudo sacar de la nota: el nombre y el teléfono del cliente.
@@ -79,11 +80,11 @@ export default function CompletarDatos({
   }
 
   return (
-    <Card size="sm" className="border-primary/30 bg-primary-soft/40">
+    <Card size="sm" className="border-primary/35 bg-primary-soft/40">
       <form onSubmit={guardar} noValidate aria-labelledby={`${uid}-titulo`} className="flex flex-col gap-4 px-(--card-spacing)">
         <div className="flex flex-col gap-1">
           <p className="type-eyebrow flex items-center gap-1.5 text-primary-text">
-            <SparklesIcon aria-hidden className="size-3.5" />
+            <PencilLineIcon aria-hidden className="size-3.5" />
             Coti pregunta
           </p>
           <h2 id={`${uid}-titulo`} className="type-heading text-foreground">
@@ -135,15 +136,19 @@ export default function CompletarDatos({
           )}
         </FieldGroup>
 
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>
-          {busy ? (
-            <>
-              <Spinner data-icon="inline-start" />
-              Guardando…
-            </>
-          ) : (
-            "Guardar datos"
-          )}
+        <Button type="submit" size="lg" className="w-full" disabled={busy} aria-busy={busy}>
+          <ButtonFaces
+            active={busy ? "busy" : "idle"}
+            faces={{
+              idle: "Guardar datos",
+              busy: (
+                <>
+                  <Spinner />
+                  Guardando…
+                </>
+              ),
+            }}
+          />
         </Button>
       </form>
     </Card>

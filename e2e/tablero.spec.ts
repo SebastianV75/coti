@@ -9,11 +9,11 @@ const enviada = SEED.find((q) => q.id === "e2e-enviada")!;
 const aceptada = SEED.find((q) => q.id === "e2e-aceptada")!;
 
 test.describe("Tablero (/)", () => {
-  test("carga con saludo, cotizaciones y estados", async ({ page }) => {
+  test("carga con cotizaciones y estados", async ({ page }) => {
     await page.goto("/");
 
     await expect(page).toHaveTitle(/Coti/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Buenos días|Buenas tardes|Buenas noches), Sebastián\.$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tablero de cotizaciones");
     await expect(page.getByRole("heading", { name: "Cotizaciones", level: 2 })).toBeVisible();
 
     for (const q of SEED) {

@@ -13,14 +13,14 @@ import { calculoTexto } from "./format";
 import { getBusiness, type BusinessProfile } from "./business";
 import { totalConLetra } from "./numero-letra";
 
-// Paleta de la marca: el terracota solo para acentos.
+// Paleta de la marca: el azul solo para acentos.
 const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
-const ACCENT = hex("#bc4a1f");
-const INK = hex("#1c1914");
-const MUTED = hex("#6a6153");
-const LINE = hex("#e5ddcd");
-const PAPER = hex("#f7f3ea");
-const ACCENT_TINT = hex("#fbf0e9");
+const ACCENT = hex("#2b3df0");
+const INK = hex("#111111");
+const MUTED = hex("#5d594f");
+const LINE = hex("#dfdad0");
+const PAPER = hex("#f4f1ea");
+const ACCENT_TINT = hex("#eceefe");
 
 // Hoja A4 y márgenes.
 const W = 595.28;

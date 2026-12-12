@@ -20,7 +20,7 @@ export default function Error({
 
   return (
     <>
-      <header className="border-b">
+      <header className="border-b-[1.5px] border-dashed border-cut">
         <div className="mx-auto flex h-16 max-w-[1120px] items-center px-4 sm:px-6">
           <Link href="/" aria-label="Coti, ir al inicio">
             <Logo />
@@ -28,7 +28,7 @@ export default function Error({
         </div>
       </header>
       <main id="contenido" className="mx-auto flex max-w-[1120px] px-4 pb-24 pt-10 sm:px-6 sm:pt-16">
-        <Empty className="w-full border bg-card py-14 shadow-md">
+        <Empty className="w-full bg-card py-14 shadow-md">
           <EmptyHeader>
             <EmptyMedia variant="icon" className="bg-destructive-soft text-destructive">
               <TriangleAlertIcon />

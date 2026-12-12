@@ -15,7 +15,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         info: <InfoIcon className="size-5 text-info" />,
         warning: <TriangleAlertIcon className="size-5 text-warning" />,
         error: <OctagonXIcon className="size-5 text-destructive" />,
-        loading: <Loader2Icon className="size-5 animate-spin" />,
+        loading: <Loader2Icon className="size-5 animate-spin [animation-duration:700ms]" />,
       }}
       style={
         {

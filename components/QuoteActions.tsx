@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { ButtonFaces } from "@/components/ui/button-faces";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,10 +39,27 @@ import {
 } from "@/components/ui/collapsible";
 
 /** `bloqueada`: cotización de ejemplo de la demo; se puede ver y mandar, pero no cambia de estado. */
-export default function QuoteActions({ quote, bloqueada = false }: { quote: Quote; bloqueada?: boolean }) {
+export default function QuoteActions({
+  quote,
+  bloqueada = false,
+  preguntando = false,
+}: {
+  quote: Quote;
+  bloqueada?: boolean;
+  /** Coti pide un dato arriba: WhatsApp deja de ser el botón azul hasta que se complete. */
+  preguntando?: boolean;
+}) {
   const router = useRouter();
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
   const [busy, setBusy] = useState(false);
+  // El marcatextos solo se dibuja cuando el estado cambia aquí, no al abrir la página.
+  const initialStatus = useRef(quote.status);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1800);
+    return () => clearTimeout(t);
+  }, [copied]);
 
   // Al cambiar de estado, el botón tocado desaparece: el foco pasa a la siguiente acción.
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -108,7 +126,7 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
   };
 
   const whatsappButton = !paid && !lost && (
-    <Button asChild variant={sent || accepted ? "outline" : "default"} size="lg" className="w-full">
+    <Button asChild variant={sent || accepted || preguntando ? "outline" : "default"} size="lg" className="w-full">
       <a
         href={waUrl}
         target="_blank"
@@ -126,12 +144,12 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
   return (
     <Card className="gap-0 py-0 shadow-lg">
       <div className="flex flex-col gap-3 p-5">
-        <p className="type-label text-muted-foreground">Total con IVA</p>
+        <p className="type-eyebrow text-muted-foreground">Total con IVA</p>
         <p className="type-amount-xl break-words text-foreground">{money2(quote.total)}</p>
 
         <div
           className={cn(
-            "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl px-4 py-3",
+            "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3",
             paid ? "bg-success-soft text-success" : "bg-primary-soft text-primary-soft-foreground"
           )}
         >
@@ -143,10 +161,20 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
         </div>
       </div>
 
-      <div className="flex flex-col gap-1 border-y bg-muted px-5 py-4">
+      {/* Corte de talón: arriba el dinero, abajo lo que toca hacer. */}
+      <div className="ticket-cut" />
+      <div className="mx-3 mt-4 flex flex-col gap-1 rounded-xl bg-muted px-3 py-3.5 inset-shadow-well">
         <p className="type-eyebrow text-muted-foreground">Qué sigue</p>
         <p aria-live="polite" className="type-body-lg text-foreground">
-          <span className="mark-highlight font-semibold">{nextStep[status]}</span>
+          <span
+            key={status}
+            className={cn(
+              "mark-highlight font-semibold",
+              status !== initialStatus.current && "animate-highlight"
+            )}
+          >
+            {nextStep[status]}
+          </span>
         </p>
         {bloqueada && (
           <p className="type-caption text-muted-foreground">
@@ -160,23 +188,29 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
         )}
       </div>
 
-      <div ref={actionsRef} className="flex flex-col gap-2 p-5">
+      <div ref={actionsRef} className="flex flex-col gap-2.5 p-5">
         {/* El botón principal siempre es el siguiente paso; los demás quedan como secundarios. */}
         {!sent && !accepted && whatsappButton}
 
         {sent && !bloqueada && (
-          <Button size="lg" className="w-full" disabled={busy} onClick={() => change("aceptada")}>
-            {busy ? (
-              <>
-                <Spinner data-icon="inline-start" />
-                Guardando…
-              </>
-            ) : (
-              <>
-                <CheckIcon data-icon="inline-start" strokeWidth={2.5} />
-                El cliente aceptó
-              </>
-            )}
+          <Button size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => change("aceptada")}>
+            <ButtonFaces
+              active={busy ? "busy" : "idle"}
+              faces={{
+                idle: (
+                  <>
+                    <CheckIcon strokeWidth={2.5} />
+                    El cliente aceptó
+                  </>
+                ),
+                busy: (
+                  <>
+                    <Spinner />
+                    Guardando…
+                  </>
+                ),
+              }}
+            />
           </Button>
         )}
 
@@ -198,20 +232,23 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
           </a>
         </Button>
 
-        <Collapsible className="mt-1 rounded-xl border bg-muted">
+        <Collapsible className="mt-1 rounded-xl bg-muted inset-shadow-well">
           <CollapsibleTrigger asChild>
             <Button variant="ghost" className="w-full justify-between rounded-xl px-4 font-medium">
               Ver el mensaje de WhatsApp
               <ChevronDownIcon
                 data-icon="inline-end"
-                className="text-muted-foreground transition-transform duration-200 group-data-[state=open]/button:rotate-180"
+                className="text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/button:rotate-180"
               />
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <p className="type-body-sm whitespace-pre-wrap break-words px-4 pb-4 text-foreground">
-              {message}
-            </p>
+            {/* El mensaje se ve como le llega al cliente: un globo de chat. */}
+            <div className="px-3 pb-3">
+              <p className="type-body-sm whitespace-pre-wrap break-words rounded-xl rounded-tr-none bg-success-soft px-3.5 py-3 text-foreground shadow-sm">
+                {message}
+              </p>
+            </div>
           </CollapsibleContent>
         </Collapsible>
       </div>
@@ -225,6 +262,7 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(payUrl);
+              setCopied(true);
               toast.success("Link de pago copiado", {
                 description: "Pégalo en el chat del cliente.",
               });
@@ -235,8 +273,16 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
             }
           }}
         >
-          <LinkIcon data-icon="inline-start" />
-          Copiar link de pago
+          {/* El icono cambia a palomita un momento: confirma sin esperar al aviso. */}
+          <span
+            key={copied ? "ok" : "link"}
+            data-icon="inline-start"
+            aria-hidden
+            className="flex transition-[opacity,scale,filter] duration-200 ease-out starting:scale-50 starting:opacity-0 starting:blur-[2px]"
+          >
+            {copied ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <LinkIcon />}
+          </span>
+          {copied ? "Link copiado" : "Copiar link de pago"}
         </Button>
         {!lost && !paid && !bloqueada && (
           <AlertDialog>
@@ -249,7 +295,7 @@ export default function QuoteActions({ quote, bloqueada = false }: { quote: Quot
               <AlertDialogHeader>
                 <AlertDialogTitle>¿Marcar como perdida?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  La cotización de {quote.cliente.nombre} deja de contar en tus pendientes y ya no
+                  La cotización de {quote.cliente.nombre || "este cliente"} deja de contar en tus pendientes y ya no
                   se puede cobrar desde aquí.
                 </AlertDialogDescription>
               </AlertDialogHeader>

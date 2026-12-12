@@ -28,7 +28,7 @@ export default async function OpengraphImage() {
               </span>
             </span>
           </div>
-          <div style={{ display: "flex", marginTop: 30, fontSize: 34, color: "#6a6153" }}>
+          <div style={{ display: "flex", marginTop: 30, fontSize: 34, color: "#5d594f" }}>
             Foto y nota de voz. Coti arma la cotización, la manda por WhatsApp y cobra el anticipo.
           </div>
         </div>

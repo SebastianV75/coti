@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRightIcon, CameraIcon, CheckIcon, MicIcon, RotateCcwIcon, SparklesIcon, SquareIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, CameraIcon, CheckIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import type { AgentStep, Quote } from "@/lib/types";
 import { money } from "@/lib/format";
 import { compressImages } from "@/lib/client/compress-image";
 import { cn } from "@/lib/utils";
-import Ruler from "@/components/Ruler";
 import Folio from "@/components/Folio";
 import { EJEMPLO } from "@/components/ejemplo-nueva";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -16,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { ButtonFaces } from "@/components/ui/button-faces";
 import { Textarea } from "@/components/ui/textarea";
 
 type Photo = { file: File; url: string };
@@ -71,11 +71,16 @@ export default function NewQuoteClient() {
   // para que se vea el avance y, al final, el total con el botón para enviar.
   const isStacked = () =>
     typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
+  const desplazar = (): ScrollBehavior =>
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
   useEffect(() => {
-    if (phase === "done" && isStacked()) {
-      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    if (phase !== "done") return;
+    // El ticket tiene que verse salir. En celular subimos hasta la ranura; en
+    // escritorio volvemos arriba, porque la consola fija es más alta que la
+    // pantalla y desde el botón de generar el ticket queda fuera de la vista.
+    if (isStacked()) resultRef.current?.scrollIntoView({ behavior: desplazar(), block: "start" });
+    else window.scrollTo({ top: 0, behavior: desplazar() });
   }, [phase]);
 
   useEffect(() => {
@@ -168,7 +173,7 @@ export default function NewQuoteClient() {
       // Que se vea lo cargado y el botón de generar quede a mano (sobre todo en celular).
       requestAnimationFrame(() => {
         generateRef.current?.focus({ preventScroll: true });
-        if (isStacked()) generateRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (isStacked()) generateRef.current?.scrollIntoView({ behavior: desplazar(), block: "center" });
       });
     } catch {
       setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Probar con un ejemplo”.");
@@ -196,7 +201,7 @@ export default function NewQuoteClient() {
     setQuote(null);
     setWaitIndex(0);
     if (isStacked()) {
-      consoleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      consoleRef.current?.scrollIntoView({ behavior: desplazar(), block: "start" });
     }
 
     const wait = setInterval(
@@ -263,23 +268,19 @@ export default function NewQuoteClient() {
       <div className="flex flex-col gap-4">
         <section
           aria-labelledby="ejemplo-titulo"
-          className="flex flex-col gap-4 rounded-2xl border border-primary/25 bg-primary-soft p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+          /* Cupón recortable: plano y punteado, para no competir con los tres pasos. */
+          className="flex flex-col gap-4 rounded-xl border-[1.5px] border-dashed border-primary/45 bg-primary-soft/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
         >
           <div className="flex items-start gap-3">
-            <span
-              aria-hidden
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-primary-text shadow-sm"
-            >
-              <SparklesIcon className="size-5" />
-            </span>
+            <TicketIcon aria-hidden className="mt-0.5 size-6 shrink-0 -rotate-12 text-primary-text" />
             <div className="flex min-w-0 flex-col gap-0.5">
               <h2 id="ejemplo-titulo" className="type-heading text-foreground">
                 {example ? "Ejemplo cargado" : "¿No tienes una azotea a la mano?"}
               </h2>
-              <p className="type-caption text-primary-soft-foreground">
+              <p className="type-caption text-muted-foreground">
                 {example
                   ? "Una azotea con grietas en Zapopan: una foto y una nota de voz de 17 s. Revisa lo de abajo y toca “Generar cotización”."
-                  : "Carga una foto y una nota de voz de ejemplo y mira a Coti armar la cotización completa."}
+                  : "Carga una foto y una nota de ejemplo y mira cómo sale el ticket."}
               </p>
             </div>
           </div>
@@ -300,23 +301,30 @@ export default function NewQuoteClient() {
               variant="outline"
               onClick={() => void loadExample()}
               disabled={busy || recording || loadingExample}
+              aria-busy={loadingExample}
               className="w-full sm:w-auto"
             >
-              {loadingExample ? (
-                <>
-                  <Spinner data-icon="inline-start" />
-                  Cargando ejemplo…
-                </>
-              ) : (
-                "Probar con un ejemplo"
-              )}
+              <ButtonFaces
+                active={loadingExample ? "busy" : "idle"}
+                faces={{
+                  idle: "Probar con un ejemplo",
+                  busy: (
+                    <>
+                      <Spinner />
+                      Cargando ejemplo…
+                    </>
+                  ),
+                }}
+              />
             </Button>
           )}
         </section>
 
         <Card>
           <CardHeader>
-            <StepTitle n={1}>Fotos del trabajo</StepTitle>
+            <StepTitle n={1} done={photos.length > 0}>
+              Fotos del trabajo
+            </StepTitle>
             <CardAction>
               <span className="type-code tnum text-muted-foreground">{photos.length}/6</span>
             </CardAction>
@@ -335,10 +343,10 @@ export default function NewQuoteClient() {
                 addFiles(e.dataTransfer.files);
               }}
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring",
+                "group/drop flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed px-4 py-7 text-center inset-shadow-well transition-[border-color,background-color,scale] duration-200 ease-out active:scale-[0.99] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring",
                 dragging
                   ? "border-primary bg-primary-soft"
-                  : "border-input bg-background hover:border-foreground/50"
+                  : "border-input bg-muted hover:border-foreground/60"
               )}
             >
               <input
@@ -352,7 +360,12 @@ export default function NewQuoteClient() {
                   e.target.value = "";
                 }}
               />
-              <span className="mb-1 flex size-12 items-center justify-center rounded-full bg-card text-primary-text shadow-sm">
+              <span
+                className={cn(
+                  "key mb-2 flex size-12 items-center justify-center rounded-xl bg-card text-primary-text transition-[scale,translate,box-shadow] duration-150 ease-out group-active/drop:key-down",
+                  dragging ? "scale-110" : "group-hover/drop:scale-105"
+                )}
+              >
                 <CameraIcon aria-hidden className="size-5" />
               </span>
               <span className="type-body font-semibold text-foreground">
@@ -364,7 +377,10 @@ export default function NewQuoteClient() {
             {photos.length > 0 && (
               <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {photos.map((p, i) => (
-                  <li key={p.url} className="relative aspect-square overflow-hidden rounded-lg">
+                  <li
+                    key={p.url}
+                    className="relative aspect-square overflow-hidden rounded-lg transition-[opacity,scale] duration-250 ease-out starting:scale-90 starting:opacity-0"
+                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={p.url}
@@ -375,10 +391,10 @@ export default function NewQuoteClient() {
                     <button
                       type="button"
                       onClick={() => setPhotos((prev) => prev.filter((x) => x.url !== p.url))}
-                      className="absolute right-0 top-0 flex size-11 items-start justify-end p-1.5"
+                      className="group/quitar absolute right-0 top-0 flex size-11 items-start justify-end p-1.5"
                       aria-label={`Quitar foto ${i + 1}`}
                     >
-                      <span className="flex size-7 items-center justify-center rounded-full bg-foreground/75 text-background">
+                      <span className="flex size-7 items-center justify-center rounded-full bg-foreground/75 text-background transition-[scale,background-color] duration-150 ease-out group-hover/quitar:bg-foreground group-active/quitar:scale-90">
                         <XIcon aria-hidden className="size-4" strokeWidth={2.5} />
                       </span>
                     </button>
@@ -391,16 +407,18 @@ export default function NewQuoteClient() {
 
         <Card>
           <CardHeader>
-            <StepTitle n={2}>Nota de voz</StepTitle>
+            <StepTitle n={2} done={audio !== null}>
+              Nota de voz
+            </StepTitle>
             <CardDescription>Qué es, cuánto mide, para cuándo y cualquier detalle que importe.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center gap-4 rounded-xl bg-background px-4 py-4">
+            <div className="flex items-center gap-4 rounded-xl bg-muted px-4 py-4 inset-shadow-well">
               {/* Un solo botón que cambia de función: si fueran tres, el foco se perdería al tocarlo. */}
               <Button
                 type="button"
                 size="icon-lg"
-                variant={recording ? "destructive" : audio ? "outline" : "default"}
+                variant={recording ? "destructive" : audio || ready ? "outline" : "default"}
                 onClick={
                   recording
                     ? stopRecording
@@ -411,12 +429,18 @@ export default function NewQuoteClient() {
                         }
                       : startRecording
                 }
-                className={cn("size-14 shrink-0 rounded-full", !recording && !audio && "shadow-sm")}
+                className="size-14 shrink-0 rounded-full"
                 aria-label={
                   recording ? "Terminar grabación" : audio ? "Borrar y grabar otra vez" : "Grabar nota de voz"
                 }
               >
-                {recording ? <SquareIcon className="fill-current" /> : audio ? <RotateCcwIcon /> : <MicIcon />}
+                {/* El icono entra con escala y desenfoque: se lee como un solo botón que cambia, no dos que se cruzan. */}
+                <span
+                  key={recording ? "rec" : audio ? "otra" : "mic"}
+                  className="flex transition-[opacity,scale,filter] duration-200 ease-out starting:scale-50 starting:opacity-0 starting:blur-[3px]"
+                >
+                  {recording ? <SquareIcon className="fill-current" /> : audio ? <RotateCcwIcon /> : <MicIcon />}
+                </span>
               </Button>
 
               {/* Aviso para lector de pantalla: solo cambia al empezar o terminar, no cada segundo. */}
@@ -426,7 +450,7 @@ export default function NewQuoteClient() {
 
               <div className="min-w-0 flex-1">
                 {recording ? (
-                  <div className="flex flex-col gap-0.5">
+                  <div key="rec" className="animate-fade-in flex flex-col gap-0.5">
                     <div className="flex items-center gap-3">
                       <span aria-hidden className="flex h-6 items-center gap-[3px] text-primary-text">
                         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
@@ -444,7 +468,7 @@ export default function NewQuoteClient() {
                     <p className="type-caption text-muted-foreground">Toca el botón rojo para terminar.</p>
                   </div>
                 ) : audio ? (
-                  <div className="flex flex-col gap-1">
+                  <div key="audio" className="animate-fade-in flex flex-col gap-1">
                     <p className="type-body font-semibold text-foreground">
                       {example ? "Nota de ejemplo" : "Nota grabada"} · <span className="tnum">{Math.max(seconds, 1)} s</span>
                     </p>
@@ -470,7 +494,7 @@ export default function NewQuoteClient() {
           <CardContent>
             <Field>
               <label htmlFor="nota-escrita" className="type-heading text-foreground">
-                <StepNumber n={3} />
+                <StepNumber n={3} done={note.trim().length > 3} />
                 Nota escrita <span className="font-normal text-muted-foreground">(opcional)</span>
               </label>
               <Textarea
@@ -486,7 +510,7 @@ export default function NewQuoteClient() {
         </Card>
 
         {error && (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="animate-rise">
             <TriangleAlertIcon />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -497,19 +521,26 @@ export default function NewQuoteClient() {
             ref={generateRef}
             type="button"
             size="lg"
+            // Con la cotización lista, el siguiente paso es el ticket: este baja a secundario.
+            variant={phase === "done" ? "outline" : "default"}
             onClick={submit}
             disabled={!ready || busy}
+            aria-busy={busy}
             aria-describedby="generar-ayuda"
             className="w-full px-7 sm:w-auto"
           >
-            {busy ? (
-              <>
-                <Spinner data-icon="inline-start" />
-                Armando tu cotización…
-              </>
-            ) : (
-              "Generar cotización"
-            )}
+            <ButtonFaces
+              active={busy ? "busy" : "idle"}
+              faces={{
+                idle: "Generar cotización",
+                busy: (
+                  <>
+                    <Spinner />
+                    Armando tu cotización…
+                  </>
+                ),
+              }}
+            />
           </Button>
           <p id="generar-ayuda" className="type-body-sm text-muted-foreground">
             {busy
@@ -529,7 +560,7 @@ export default function NewQuoteClient() {
               <span
                 aria-hidden
                 className={cn(
-                  "size-2 rounded-[2px]",
+                  "size-2 rounded-[2px] transition-colors duration-300",
                   busy
                     ? "animate-pulse-dot bg-console-active"
                     : phase === "done"
@@ -542,7 +573,11 @@ export default function NewQuoteClient() {
             {demo && <Badge variant="console">Demo</Badge>}
           </div>
 
+          {/* El ticket sale impreso por la ranura, arriba del registro de pasos. */}
+          {phase === "done" && quote && <TicketImpreso ref={resultRef} quote={quote} />}
+
           <div className="px-5 py-5">
+            {phase === "done" && <p className="type-eyebrow mb-4 text-console-subtle">Cómo la armé</p>}
             {phase === "idle" && (
               <div className="flex flex-col gap-4">
                 <p className="type-body text-console-foreground">
@@ -562,7 +597,7 @@ export default function NewQuoteClient() {
             )}
 
             {busy && steps.length === 0 && (
-              <ol className="flex flex-col gap-3 py-1">
+              <ol className="animate-fade-in flex flex-col gap-3 py-1">
                 {PIPELINE.map((p, i) => (
                   <li
                     key={p}
@@ -588,7 +623,7 @@ export default function NewQuoteClient() {
               <ol className="flex flex-col gap-4">
                 {steps.map((s) => (
                   <li key={s.id} className="animate-rise flex items-start gap-3">
-                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-console-success/15 text-console-success">
+                    <span className="animate-pop mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-console-success/15 text-console-success [animation-delay:120ms]">
                       <CheckIcon aria-hidden className="size-3.5" strokeWidth={3} />
                     </span>
                     <div className="flex min-w-0 flex-col gap-0.5">
@@ -604,35 +639,13 @@ export default function NewQuoteClient() {
             )}
 
             {phase === "error" && (
-              <div className="flex flex-col gap-2">
+              <div className="animate-fade-in flex flex-col gap-2">
                 <p className="type-body font-medium text-console-foreground">No se pudo armar esta vez.</p>
                 <p className="type-body-sm text-console-muted">
                   {limited
                     ? "Tus fotos y tu nota siguen aquí. Espera unos minutos y toca “Generar cotización”."
                     : "Tus fotos y tu nota siguen aquí. Toca “Generar cotización” para intentarlo otra vez."}
                 </p>
-              </div>
-            )}
-
-            {phase === "done" && quote && (
-              <div ref={resultRef} className="mt-5 flex flex-col gap-1 border-t border-console-line pt-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="type-caption text-console-muted">Cotización lista</span>
-                  <Folio className="text-console-active">{quote.folio}</Folio>
-                </div>
-                <p className="type-caption mt-2 text-console-muted">Total con IVA</p>
-                <p className="type-amount-xl break-words">{money(quote.total)}</p>
-                <p className="type-body text-console-muted">
-                  Anticipo para arrancar:{" "}
-                  <span className="tnum font-semibold text-console-foreground">{money(quote.anticipo)}</span>
-                </p>
-                <Ruler className="mt-3 text-console-line" />
-                <Button asChild variant="paper" size="lg" className="mt-3 w-full">
-                  <Link href={`/cotizacion/${quote.id}`}>
-                    Ver y enviar la cotización
-                    <ArrowRightIcon data-icon="inline-end" />
-                  </Link>
-                </Button>
               </div>
             )}
           </div>
@@ -650,18 +663,72 @@ export default function NewQuoteClient() {
   );
 }
 
-function StepNumber({ n }: { n: number }) {
+/** Lo que sale de la impresora: el resumen de la cotización en papel. */
+function TicketImpreso({ quote, ref }: { quote: Quote; ref: React.Ref<HTMLDivElement> }) {
   return (
-    <span aria-hidden className="type-code mr-2 text-primary-text">
-      {String(n).padStart(2, "0")}
+    <div ref={ref} className="scroll-mt-32 px-3 pt-3">
+      {/* Labio de la impresora y ranura: el papel sale por debajo. */}
+      <div aria-hidden className="rounded-full border-b border-console-subtle/60 bg-console-line p-1">
+        <div className="h-1.5 rounded-full bg-inverse-edge" />
+      </div>
+      <div className="animate-print -mt-1">
+        <div className="flex min-h-0 flex-col justify-end overflow-hidden">
+          <div className="edge-torn mx-2.5 shrink-0 bg-card px-4 pt-5 pb-7 text-foreground">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="type-eyebrow text-muted-foreground">Cotización lista</span>
+              <Folio>{quote.folio}</Folio>
+            </div>
+            <p className="type-heading mt-1 break-words">{quote.cliente.nombre || "Cliente sin nombre"}</p>
+
+            <ul className="mt-3 flex flex-col gap-1.5 border-y-[1.5px] border-dashed border-cut py-3">
+              {quote.items.map((it, i) => (
+                <li key={i} className="flex items-baseline gap-2">
+                  <span className="type-caption min-w-0 break-words text-muted-foreground">{it.descripcion}</span>
+                  <span aria-hidden className="leader" />
+                  <span className="type-code tnum shrink-0">{money(it.total)}</span>
+                </li>
+              ))}
+            </ul>
+
+            <p className="type-eyebrow mt-3 text-muted-foreground">Total con IVA</p>
+            <p className="type-amount-xl mt-1 break-words">{money(quote.total)}</p>
+            <p className="type-body mt-1 text-muted-foreground">
+              Anticipo para arrancar:{" "}
+              <span className="tnum font-semibold text-foreground">{money(quote.anticipo)}</span>
+            </p>
+
+            <Button asChild size="lg" className="mt-4 w-full">
+              <Link href={`/cotizacion/${quote.id}`}>
+                Ver y enviar la cotización
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Número del paso; al completarse se vuelve palomita para ver de un vistazo qué falta. */
+function StepNumber({ n, done }: { n: number; done: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "type-code mr-2.5 inline-flex size-7 items-center justify-center rounded-md align-[-0.4em] transition-colors duration-200",
+        done ? "bg-success text-card" : "bg-primary-soft text-primary-text"
+      )}
+    >
+      {done ? <CheckIcon className="size-4" strokeWidth={3} /> : String(n).padStart(2, "0")}
     </span>
   );
 }
 
-function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
+function StepTitle({ n, done, children }: { n: number; done: boolean; children: React.ReactNode }) {
   return (
     <h2 className="type-heading text-foreground">
-      <StepNumber n={n} />
+      <StepNumber n={n} done={done} />
       {children}
     </h2>
   );

@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /*
  * Marca de Coti: "coti" en Archivo condensada, como rótulo, y el punto
- * cuadrado terracota. Se dibuja con los trazos de lib/brand.ts para que sea
+ * cuadrado azul eléctrico. Se dibuja con los trazos de lib/brand.ts para que sea
  * idéntica al ícono y a las imágenes para compartir.
  */
 export default function Logo({

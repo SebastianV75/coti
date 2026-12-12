@@ -29,11 +29,11 @@ function NavLink({
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-11 items-center rounded-lg font-semibold transition-colors",
+        "flex h-11 items-center rounded-lg font-semibold transition-[background-color,color,box-shadow] duration-150 ease-out",
         mobile ? "flex-1 justify-center text-[0.9375rem]" : "px-3 text-sm",
         active
-          ? "bg-secondary text-foreground"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          ? "bg-card text-foreground shadow-sm"
+          : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
       )}
     >
       {item.label}
@@ -52,11 +52,15 @@ function initials(name: string): string {
   return letters.slice(0, 2) || "C";
 }
 
-export default function TopBar({ active }: { active?: Section }) {
+/**
+ * `cta="quiet"`: la vista ya tiene su botón azul (el siguiente paso de la cotización,
+ * por ejemplo) y "Nueva cotización" queda como secundario.
+ */
+export default function TopBar({ active, cta = "primary" }: { active?: Section; cta?: "primary" | "quiet" }) {
   const business = getBusiness();
   return (
     /* Fondo sólido: translúcido dejaba ver la consola oscura de /nueva al hacer scroll y bajaba el contraste del texto. */
-    <header className="sticky top-0 z-30 border-b bg-background">
+    <header className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background">
       {/* Absolute y no fixed: Next avisa de auto-scroll si el primer elemento es fixed. */}
       <a
         href="#contenido"
@@ -76,32 +80,50 @@ export default function TopBar({ active }: { active?: Section }) {
           </nav>
         </div>
 
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="hidden min-w-0 items-center gap-2.5 md:flex">
-            <Avatar aria-hidden>
-              <AvatarFallback>{initials(business.responsable)}</AvatarFallback>
-            </Avatar>
-            <span className="type-micro truncate font-medium text-muted-foreground">
-              {business.nombre}
-            </span>
-          </div>
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {active !== "nueva" && (
-            <Button asChild className="px-4 has-data-[icon=inline-start]:pl-3.5">
+            <Button
+              asChild
+              variant={cta === "primary" ? "default" : "outline"}
+              className="px-4 has-data-[icon=inline-start]:pl-3.5"
+            >
               <Link href="/nueva">
                 <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
                 Nueva cotización
               </Link>
             </Button>
           )}
+          {/* Cuenta al final: quién emite las cotizaciones. No es un botón, así que no lleva marco. */}
+          <div
+            className="hidden h-11 min-w-0 items-center gap-2.5 sm:flex"
+            title={`${business.nombre} · ${business.responsable}`}
+          >
+            <Avatar aria-hidden>
+              <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
+                {initials(business.responsable)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="hidden min-w-0 flex-col leading-tight lg:flex">
+              <span className="max-w-[260px] truncate text-[0.8125rem] font-semibold text-foreground">
+                {business.nombre}
+              </span>
+              <span className="max-w-[260px] truncate text-xs text-muted-foreground">
+                {business.responsable}
+              </span>
+            </div>
+            <span className="sr-only lg:hidden">{business.nombre}</span>
+          </div>
         </div>
       </div>
 
       {/* En celular, las secciones quedan como pestañas grandes debajo del logo. */}
-      <nav aria-label="Principal" className="mx-auto flex max-w-[1120px] gap-1 px-4 pb-2 sm:hidden">
-        {NAV.map((n) => (
-          <NavLink key={n.key} item={n} active={active === n.key} mobile />
-        ))}
-      </nav>
+      <div className="mx-auto max-w-[1120px] px-4 pb-2.5 sm:hidden">
+        <nav aria-label="Principal" className="flex gap-1 rounded-xl bg-muted p-1 inset-shadow-well">
+          {NAV.map((n) => (
+            <NavLink key={n.key} item={n} active={active === n.key} mobile />
+          ))}
+        </nav>
+      </div>
     </header>
   );
 }

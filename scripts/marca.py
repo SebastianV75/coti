@@ -41,21 +41,21 @@ gx=(size-(cw+GAP+DOT)*s)/2; base=(size+chh*s)/2 + cb[1]*s + size*0.01
 md,_ = path('c', s, gx-cb[0]*s, base)
 mark = {'size': size, 'd': md, 'dot': {'x': r(gx+(cw+GAP)*s), 'y': r(base-DOT*s), 'size': r(DOT*s), 'r': r(R*s)}}
 json.dump({'word':word,'mark':mark}, open(S+'/brand.json','w'))
-C = {'ink':'#1b1b1a','paper':'#f6f2ea','clay':'#bc4a1f','clayLight':'#e8895e','cream':'#fffaf5','obra':'#f3cf4a'}
+C = {'ink':'#111111','paper':'#f3f1eb','blue':'#2b3df0','blueLight':'#8e9aff','cream':'#ffffff','dotDark':'#3d50ff','obra':'#f3cf4a'}
 def word_svg(fill, dot):
     D=word['dot']
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {word["w"]} {word["h"]}" role="img" aria-label="Coti">'
             f'<title>Coti</title><path fill="{fill}" d="{word["d"]}"/>'
             f'<rect x="{D["x"]}" y="{D["y"]}" width="{D["size"]}" height="{D["size"]}" rx="{D["r"]}" fill="{dot}"/></svg>\n')
 def mark_svg(rx=230, inset=1.0):
-    D=mark['dot']; t=f'<rect width="1024" height="1024" rx="{rx}" fill="{C["clay"]}"/>'
-    g=f'<path fill="{C["cream"]}" d="{mark["d"]}"/><rect x="{D["x"]}" y="{D["y"]}" width="{D["size"]}" height="{D["size"]}" rx="{D["r"]}" fill="{C["obra"]}"/>'
+    D=mark['dot']; t=f'<rect width="1024" height="1024" rx="{rx}" fill="{C["ink"]}"/>'
+    g=f'<path fill="{C["cream"]}" d="{mark["d"]}"/><rect x="{D["x"]}" y="{D["y"]}" width="{D["size"]}" height="{D["size"]}" rx="{D["r"]}" fill="{C["dotDark"]}"/>'
     if inset!=1.0:
         o=512*(1-inset); g=f'<g transform="translate({o} {o}) scale({inset})">{g}</g>'
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">{t}{g}</svg>\n'
 os.makedirs(W+'/public/brand', exist_ok=True)
-open(W+'/public/brand/coti-logo.svg','w').write(word_svg(C['ink'], C['clay']))
-open(W+'/public/brand/coti-logo-claro.svg','w').write(word_svg(C['paper'], C['clayLight']))
+open(W+'/public/brand/coti-logo.svg','w').write(word_svg(C['ink'], C['blue']))
+open(W+'/public/brand/coti-logo-claro.svg','w').write(word_svg(C['paper'], C['blueLight']))
 open(W+'/public/brand/coti-icono.svg','w').write(mark_svg())
 os.makedirs(S+'/brand', exist_ok=True)
 open(S+'/brand/full.svg','w').write(mark_svg(rx=0))            # apple/png a sangre

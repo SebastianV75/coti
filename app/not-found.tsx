@@ -7,9 +7,9 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 export default function NotFound() {
   return (
     <>
-      <TopBar />
+      <TopBar cta="quiet" />
       <main id="contenido" className="mx-auto flex max-w-[1120px] px-4 pb-24 pt-10 sm:px-6 sm:pt-16">
-        <Empty className="w-full border bg-card py-14 shadow-md">
+        <Empty className="w-full bg-card py-14 shadow-md">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <SearchXIcon />

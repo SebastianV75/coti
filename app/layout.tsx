@@ -1,25 +1,23 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
 /*
- * Archivo (Omnibus-Type) con eje de ancho: normal para leer, condensada para
- * títulos y montos, como los rótulos de ferretería. Plex Mono para folios,
- * medidas y etiquetas, como una nota de remisión.
+ * Geist para leer y para títulos (gruesa y apretada, como el total de un ticket).
+ * Geist Mono para folios, cifras de renglón y etiquetas, como la impresión térmica.
  */
-const sans = Archivo({
+const sans = Geist({
   subsets: ["latin"],
   variable: "--font-body",
-  axes: ["wdth"],
   display: "swap",
 });
 
-const mono = IBM_Plex_Mono({
+const mono = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-plex-mono",
+  variable: "--font-code",
   weight: ["400", "500", "600"],
   display: "swap",
 });
@@ -44,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#f6f2ea",
+  themeColor: "#f3f1eb",
   viewportFit: "cover",
 };
 
