@@ -5,6 +5,9 @@ import { nextFolio, listQuotes } from "./db";
 import { buildQuotePdf } from "./pdf";
 import { sanitizeRead } from "./security/sanitize-read";
 import { priceConcepts, safeMessage } from "./pricing";
+import { listCatalog } from "./catalog-store";
+import { etiquetaOficio } from "./catalog";
+import { getBusiness } from "./business";
 import type { AgentStep, LineItem, Quote } from "./types";
 
 export type AgentInput = {
@@ -24,13 +27,15 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
   let transcript = "";
   let read: AgentRead;
   const demo = !hasAI();
+  // El catálogo vigente se lee en cada cotización: lo que se agregó en Mis precios cuenta de inmediato.
+  const catalog = await listCatalog();
 
   if (demo) {
     // Sin llave de IA: lectura de ejemplo. El tiempo es la espera simulada, medida.
     const start = t();
     await new Promise((r) => setTimeout(r, 650));
     // Con nota escrita el demo la lee con reglas simples; sin nota usa el ejemplo de siempre.
-    read = demoRead(input.note);
+    read = demoRead(input.note, catalog);
     transcript = read.transcripcion;
     const leyoNota = Boolean(input.note?.trim()) && !input.audio;
     steps.push({
@@ -77,7 +82,10 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     }
 
     const start = t();
+    const negocio = getBusiness();
     read = await analyzeJob({
+      catalog,
+      negocio: { nombre: negocio.nombre, giro: negocio.giro, ciudad: negocio.ciudad },
       images: input.images.map((i) => ({
         mimeType: i.mimeType,
         data: i.buffer.toString("base64"),
@@ -114,6 +122,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     oficio: read.trabajo.oficio,
     textos: [transcript, input.note ?? "", ...read.hallazgos],
     faltantes: read.faltantes,
+    catalog,
   });
   const items: LineItem[] = priced.items;
   const faltantes = [...read.faltantes.map((f) => f.trim()).filter(Boolean), ...priced.faltantes];
@@ -121,7 +130,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     id: "precios",
     tool: "precios.consultar",
     label: "Consulté tus precios",
-    detail: [`${items.length} concepto${items.length === 1 ? "" : "s"} de tu catálogo · ${read.trabajo.oficio}`, ...priced.ajustes].join(" · "),
+    detail: [`${items.length} concepto${items.length === 1 ? "" : "s"} de tu catálogo · ${etiquetaOficio(read.trabajo.oficio)}`, ...priced.ajustes].join(" · "),
     ms: since(priceStart),
     status: items.length ? "ok" : "warn",
   });

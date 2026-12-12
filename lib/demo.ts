@@ -1,12 +1,14 @@
-import { OFICIO_LABEL } from "./catalog";
+import { CATALOG, etiquetaOficio, isSeedConcept } from "./catalog";
 import type { AgentRead } from "./ai";
-import type { ConceptoLeido } from "./pricing";
+import { canonUnit, conceptoEnTexto, raices, type ConceptoLeido } from "./pricing";
+import type { PriceEntry } from "./types";
 
 /**
  * Modo demo (sin llave de IA). Sin nota devuelve la cotización de ejemplo de siempre.
  * Con nota escrita la lee con reglas simples y deterministas (sin IA): oficio por
  * palabras clave, área ("8 por 12", "unos 90 metros"), cliente y teléfono. Lo que no
- * viene en la nota se anota en faltantes en vez de inventarse.
+ * viene en la nota se anota en faltantes en vez de inventarse. También reconoce en la nota
+ * los conceptos que el negocio agregó en Mis precios (por sus palabras).
  */
 
 const SAMPLE: AgentRead = {
@@ -147,17 +149,43 @@ function conceptosDemo(oficio: string, note: string, area: number | null): Conce
   }
 }
 
+const AREA = new Set(["m²", "m³"]);
+
+/** Cantidad dicha justo antes del concepto: "2 minisplits" → 2, "un minisplit" → 1. */
+function cantidadAntes(note: string, entry: PriceEntry, area: number | null): number | null {
+  const canon = canonUnit(entry.unidad);
+  if (canon && AREA.has(canon)) return canon === "m²" ? area : null;
+  const t = plain(note);
+  for (const raiz of raices(entry.concepto)) {
+    const num = t.match(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s+(?:de\\s+)?(?:\\w+\\s+)?${raiz}`));
+    if (num) return Number(num[1].replace(",", "."));
+    if (new RegExp(`\\b(?:un|una|el|la)\\s+(?:\\w+\\s+)?${raiz}`).test(t)) return 1;
+  }
+  return null;
+}
+
+/** Conceptos que agregó el negocio (no los de ejemplo) y que la nota menciona. */
+function conceptosPropios(note: string, catalog: readonly PriceEntry[], area: number | null): { entry: PriceEntry; leido: ConceptoLeido }[] {
+  return catalog
+    .filter((p) => !isSeedConcept(p.id) && conceptoEnTexto(p.concepto, note))
+    .map((entry) => ({
+      entry,
+      leido: { id: entry.id, cantidad: cantidadAntes(note, entry, area), unidad: entry.unidad, fuente: "nota", descripcion: entry.concepto },
+    }));
+}
+
 /** Lectura del modo demo. Determinista: la misma nota da siempre la misma cotización. */
-export function demoRead(note?: string): AgentRead {
+export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG): AgentRead {
   const text = note?.trim() ?? "";
   if (!text) return structuredClone(SAMPLE);
 
   const faltantes: string[] = [];
   const oficios = detectOficios(text);
-  const oficio = oficios[0] ?? SAMPLE.trabajo.oficio;
-  if (!oficios.length) faltantes.push("La nota no dice qué trabajo es: confirma el oficio.");
+  const propios = conceptosPropios(text, catalog, parseArea(text));
+  const oficio = oficios[0] ?? propios[0]?.entry.categoria ?? SAMPLE.trabajo.oficio;
+  if (!oficios.length && !propios.length) faltantes.push("La nota no dice qué trabajo es: confirma el oficio.");
   for (const otro of oficios.slice(1)) {
-    faltantes.push(`También mencionaste ${OFICIO_LABEL[otro].toLowerCase()}: cotízalo aparte o confírmalo en la visita.`);
+    faltantes.push(`También mencionaste ${etiquetaOficio(otro).toLowerCase()}: cotízalo aparte o confírmalo en la visita.`);
   }
 
   let area = parseArea(text);
@@ -175,7 +203,7 @@ export function demoRead(note?: string): AgentRead {
 
   const lugar = text.match(LUGAR)?.[1]?.toLowerCase();
   const descripcion = [
-    OFICIO_LABEL[oficio],
+    etiquetaOficio(oficio),
     lugar ? `de ${lugar === "bano" ? "baño" : lugar === "recamara" ? "recámara" : lugar}` : "",
     usaArea && area ? `de ${area} m²` : "",
   ]
@@ -187,7 +215,10 @@ export function demoRead(note?: string): AgentRead {
     transcripcion: text,
     cliente,
     trabajo: { oficio, descripcion, areaM2: usaArea ? area : null, notas: "", cuando: "" },
-    conceptos: conceptosDemo(oficio, text, area),
+    conceptos: [
+      ...(oficios.length || !propios.length ? conceptosDemo(oficio, text, area) : []),
+      ...propios.map((p) => p.leido),
+    ],
     faltantes,
     hallazgos: [],
     mensaje: `Hola${nombre ? ` ${nombre}` : ""}, gracias por la confianza. Te comparto la cotización de ${descripcion.charAt(0).toLowerCase()}${descripcion.slice(1)}. Quedo pendiente de cualquier duda.`,

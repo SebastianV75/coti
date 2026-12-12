@@ -57,11 +57,13 @@ Mientras trabaja, Coti te enseña qué está haciendo en cada momento: escuchar 
 
 ## Para quién es
 
-Para cualquier oficio que cotiza por trabajo. Hoy viene listo para:
+Para cualquier negocio que cotiza por trabajo. La demo trae una lista de ejemplo de impermeabilización, pintura, plomería, electricidad y albañilería, pero cada negocio carga la suya.
 
-**Impermeabilización · Pintura · Plomería · Electricidad · Albañilería**
+En **Mis precios** agregas, editas y borras tus conceptos (con su unidad, precio y categoría), creas categorías nuevas con solo escribirlas, o pegas tu lista desde Excel o Google Sheets. Coti cotiza solo con esos números: lo que no esté en tu lista queda pendiente para la visita.
 
-Cada negocio edita su propia lista en **Mis precios**, y Coti cotiza con esos números.
+Si anotas tu costo, Coti te sugiere el precio con el margen que elijas y te muestra la ganancia estimada de cada cotización. El costo y la ganancia solo los ves tú: no salen en el PDF, en el mensaje de WhatsApp ni en la página de pago. Ahí mismo, en **Mi negocio**, pones el nombre, el teléfono, las condiciones de pago y la garantía que salen en cada cotización.
+
+En la demo pública los conceptos de ejemplo y los datos del negocio no se cambian; lo que tú agregues sí.
 
 ## Vive dentro de Deska
 

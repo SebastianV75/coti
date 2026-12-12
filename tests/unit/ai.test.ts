@@ -101,7 +101,8 @@ describe("analyzeJob", () => {
     const fetchMock = vi.fn(async () => anthropicOk(goodRead));
     vi.stubGlobal("fetch", fetchMock);
     const r = await analyzeJob(input);
-    expect(r.trabajo.oficio).toBe("pintura");
+    // Se guarda con la escritura de la categoría en el catálogo.
+    expect(r.trabajo.oficio).toBe("Pintura");
     const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
     expect(body.messages[0].content[0].source.media_type).toBe("image/webp");
     // Sonnet 5.5 no acepta tool_choice forzado: auto + strict y el prompt de sistema aparte.
@@ -145,7 +146,7 @@ describe("analyzeJob", () => {
     vi.stubGlobal("fetch", fetchMock);
     const p = analyzeJob(input);
     await vi.advanceTimersByTimeAsync(2000);
-    expect((await p).trabajo.oficio).toBe("pintura");
+    expect((await p).trabajo.oficio).toBe("Pintura");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

@@ -1,3 +1,4 @@
+import { paraCliente } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
 import { completarDatosCliente, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/db";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
@@ -22,7 +23,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
     const id = parseId((await params).id);
     const quote = await getQuote(id);
     if (!quote) return errorResponse("No encontramos esa cotización.", 404);
-    return NextResponse.json({ quote });
+    return NextResponse.json({ quote: paraCliente(quote) });
   } catch (err) {
     return toErrorResponse(err, "GET /api/quotes/[id]");
   }
@@ -45,7 +46,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         if (moved.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
         return errorResponse("Solo se puede posponer el seguimiento de una cotización enviada o aceptada.", 400);
       }
-      return NextResponse.json({ quote: moved.quote });
+      return NextResponse.json({ quote: paraCliente(moved.quote) });
     }
 
     // Completar nombre o teléfono del cliente que la nota no traía: no cambia el estado.
@@ -57,7 +58,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         if (done.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
         return errorResponse("Ya no se pueden cambiar los datos de una cotización con anticipo pagado o perdida.", 400);
       }
-      return NextResponse.json({ quote: done.quote });
+      return NextResponse.json({ quote: paraCliente(done.quote) });
     }
 
     const body = patchBodySchema.safeParse(json);
@@ -72,7 +73,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         400
       );
     }
-    return NextResponse.json({ quote: result.quote });
+    return NextResponse.json({ quote: paraCliente(result.quote) });
   } catch (err) {
     return toErrorResponse(err, "PATCH /api/quotes/[id]");
   }

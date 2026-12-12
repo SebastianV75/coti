@@ -6,6 +6,7 @@ import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
 import QuoteActions from "@/components/QuoteActions";
 import CompletarDatos from "@/components/CompletarDatos";
+import GananciaEstimada from "@/components/GananciaEstimada";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
@@ -20,7 +21,7 @@ import { getBusiness } from "@/lib/business";
 // Una sola lectura por petición para los metadatos y la página.
 const loadQuote = cache(getQuote);
 import { calculoTexto, money2, longDate, relative } from "@/lib/format";
-import { OFICIO_LABEL } from "@/lib/catalog";
+import { etiquetaOficio } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import { securityConfig } from "@/lib/security/config";
 import { isSeedQuote } from "@/lib/security/seed-guard";
@@ -79,7 +80,7 @@ export default async function QuotePage({
               <Folio>{quote.folio}</Folio>
               <span>
                 creada {relative(quote.createdAt)} ·{" "}
-                {OFICIO_LABEL[quote.trabajo.oficio] || quote.trabajo.oficio}
+                {etiquetaOficio(quote.trabajo.oficio)}
               </span>
             </p>
           </div>
@@ -95,6 +96,7 @@ export default async function QuotePage({
                   <div className="flex min-w-0 flex-col gap-1">
                     <Logo size="sm" />
                     <p className="type-micro text-muted-foreground">{business.nombre}</p>
+                    {business.giro && <p className="type-micro text-muted-foreground">{business.giro}</p>}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1 text-right">
                     <p className="type-eyebrow text-muted-foreground">Cotización</p>
@@ -234,6 +236,7 @@ export default async function QuotePage({
           <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
             {preguntando && <CompletarDatos quoteId={quote.id} falta={falta} />}
             <QuoteActions quote={quote} bloqueada={bloqueada} preguntando={preguntando} />
+            <GananciaEstimada items={quote.items} />
 
             {quote.transcripcion && (
               /* Dato de consulta: hundido, para que no compita con las acciones. */
