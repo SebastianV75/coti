@@ -1,27 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { CATALOG, OFICIOS, OFICIO_LABEL, priceFor } from "@/lib/catalog";
+import { CATALOG, OFICIOS, OFICIO_LABEL, categoriaKey, categoriasDe, etiquetaOficio, priceFor } from "@/lib/catalog";
 import { listQuotes } from "@/lib/db";
 import { setupTempData } from "./helpers";
 
 describe("catálogo", () => {
-  it("cada entrada tiene precio positivo, unidad y oficio conocido", () => {
+  it("cada entrada de ejemplo tiene id, precio positivo, unidad y una categoría de los oficios de siempre", () => {
     for (const p of CATALOG) {
+      expect(p.id).toMatch(/^[a-z0-9-]+$/);
       expect(p.precio).toBeGreaterThan(0);
       expect(p.unidad.length).toBeGreaterThan(0);
-      expect(OFICIOS).toContain(p.oficio);
+      expect(OFICIOS).toContain(categoriaKey(p.categoria));
     }
+    expect(new Set(CATALOG.map((p) => p.id)).size).toBe(CATALOG.length);
   });
 
-  it("no repite conceptos dentro de un oficio", () => {
-    const keys = CATALOG.map((p) => `${p.oficio}|${p.concepto.toLowerCase()}`);
+  it("no repite conceptos dentro de una categoría", () => {
+    const keys = CATALOG.map((p) => `${categoriaKey(p.categoria)}|${p.concepto.toLowerCase()}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it("todos los oficios tienen etiqueta y al menos un concepto", () => {
+  it("la categoría de cada oficio de siempre coincide con su etiqueta y tiene al menos un concepto", () => {
+    expect(categoriasDe(CATALOG).map(categoriaKey).sort()).toEqual([...OFICIOS].sort());
     for (const o of OFICIOS) {
       expect(OFICIO_LABEL[o]).toBeTruthy();
-      expect(CATALOG.some((p) => p.oficio === o)).toBe(true);
+      expect(categoriaKey(OFICIO_LABEL[o])).toBe(o);
+      expect(CATALOG.some((p) => categoriaKey(p.categoria) === o)).toBe(true);
     }
+  });
+
+  it("categoriaKey ignora acentos, mayúsculas y espacios", () => {
+    expect(categoriaKey("  Impermeabilización ")).toBe("impermeabilizacion");
+    expect(categoriaKey("Climas y Refrigeración")).toBe(categoriaKey("climas y refrigeracion"));
+  });
+
+  it("etiquetaOficio muestra los slugs de cotizaciones guardadas y deja pasar categorías nuevas", () => {
+    expect(etiquetaOficio("plomeria")).toBe("Plomería");
+    expect(etiquetaOficio("Climas")).toBe("Climas");
   });
 
   it("priceFor ignora mayúsculas y exige el oficio correcto", () => {
