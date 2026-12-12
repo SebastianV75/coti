@@ -10,6 +10,30 @@ const BASE_URL = `http://localhost:${PORT}`;
 // funciona con o sin ese cambio.
 export const DATA_DIR = path.join(__dirname, "data");
 
+// Modo dueño (COTI_CLAVE_DUENO): un segundo servidor con la clave definida, su propio
+// puerto y su propia carpeta de datos. Así los demás specs siguen corriendo sin clave.
+const DUENO_PORT = PORT + 1;
+export const DUENO_BASE_URL = `http://localhost:${DUENO_PORT}`;
+export const DUENO_DATA_DIR = path.join(DATA_DIR, "dueno");
+export const CLAVE_DUENO_E2E = "clave-e2e-del-dueno";
+
+const ENV_PRUEBAS = {
+  // Sin llave: la app corre en modo demo (lib/ai.ts demoRead), sin red externa.
+  ANTHROPIC_API_KEY: "",
+  NEXT_TELEMETRY_DISABLED: "1",
+  // La suite hace muchos POST/PATCH seguidos desde localhost: se suben los
+  // límites de lib/security solo aquí. Los valores por defecto de producción no cambian.
+  COTI_TRUST_PROXY: "false",
+  COTI_RATE_CREATE: "1000/60",
+  COTI_RATE_WRITE: "1000/60",
+  COTI_RATE_READ: "10000/60",
+  COTI_RATE_PAGE: "10000/60",
+  COTI_RATE_OWNER: "1000/60",
+  COTI_MAX_AGENT_RUNS_PER_HOUR: "10000",
+  COTI_MAX_AGENT_RUNS_PER_DAY: "10000",
+  COTI_AGENT_QUEUE: "50",
+};
+
 // Chromium con micrófono falso: permite probar la grabación de la nota de voz
 // sin hardware ni permisos interactivos.
 const fakeMic = {
@@ -43,6 +67,7 @@ export default defineConfig({
   projects: [
     {
       name: "escritorio",
+      testIgnore: /dueno\.spec\.ts/,
       use: {
         ...devices["Desktop Chrome"],
         launchOptions: fakeMic,
@@ -51,9 +76,33 @@ export default defineConfig({
     {
       // Pixel 7 emulado en Chromium (el uso principal de Coti es el celular).
       name: "celular",
+      testIgnore: /dueno\.spec\.ts/,
       use: {
         ...devices["Pixel 7"],
         launchOptions: fakeMic,
+      },
+    },
+    {
+      // Arranca después del webServer global (ya con el build hecho) y solo si corre este proyecto.
+      name: "dueno",
+      testMatch: /dueno\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: DUENO_BASE_URL,
+      },
+      webServer: {
+        command: `npx next start -p ${DUENO_PORT}`,
+        url: DUENO_BASE_URL,
+        reuseExistingServer: false,
+        timeout: 120_000,
+        stdout: "ignore",
+        stderr: "pipe",
+        env: {
+          ...ENV_PRUEBAS,
+          COTI_DATA_DIR: DUENO_DATA_DIR,
+          PORT: String(DUENO_PORT),
+          COTI_CLAVE_DUENO: CLAVE_DUENO_E2E,
+        },
       },
     },
   ],
@@ -69,21 +118,11 @@ export default defineConfig({
     stdout: "ignore",
     stderr: "pipe",
     env: {
-      // Sin llave: la app corre en modo demo (lib/ai.ts demoRead), sin red externa.
-      ANTHROPIC_API_KEY: "",
+      ...ENV_PRUEBAS,
       COTI_DATA_DIR: DATA_DIR,
-      NEXT_TELEMETRY_DISABLED: "1",
       PORT: String(PORT),
-      // La suite hace muchos POST/PATCH seguidos desde localhost: se suben los
-      // límites de lib/security solo aquí. Los valores por defecto de producción no cambian.
-      COTI_TRUST_PROXY: "false",
-      COTI_RATE_CREATE: "1000/60",
-      COTI_RATE_WRITE: "1000/60",
-      COTI_RATE_READ: "10000/60",
-      COTI_RATE_PAGE: "10000/60",
-      COTI_MAX_AGENT_RUNS_PER_HOUR: "10000",
-      COTI_MAX_AGENT_RUNS_PER_DAY: "10000",
-      COTI_AGENT_QUEUE: "50",
+      // Sin clave de dueño: el resto de los specs prueba el comportamiento de siempre.
+      COTI_CLAVE_DUENO: "",
     },
   },
 });

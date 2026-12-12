@@ -6,6 +6,7 @@ import { dataDir } from "./db";
 import { AppError } from "./errors";
 import { quarantine, readJsonFile, serialQueue, statStamp, writeJsonAtomic } from "./json-file";
 import { assertConceptMutable } from "./security/catalog-guard";
+import type { Permisos } from "./security/dueno";
 import { cleanText } from "./security/sanitize-read";
 import { unidadCatalogo } from "./pricing";
 import type { PriceEntry } from "./types";
@@ -155,23 +156,35 @@ export async function addConcept(input: ConceptoInput): Promise<PriceEntry> {
   });
 }
 
-export async function updateConcept(id: string, input: ConceptoInput): Promise<PriceEntry | undefined> {
-  assertConceptMutable(id);
+/**
+ * `permisos` es quién pide el cambio (lib/security/dueno.ts); sin ellos, los de un visitante.
+ * Quien no ve costos tampoco los recibe en el formulario: si edita sin mandar costo, se
+ * conserva el que ya tenía el concepto en vez de borrarlo.
+ */
+export async function updateConcept(
+  id: string,
+  input: ConceptoInput,
+  permisos?: Permisos
+): Promise<PriceEntry | undefined> {
+  assertConceptMutable(id, permisos);
   return chain(async () => {
     const all = [...(await readAll())];
     const i = all.findIndex((p) => p.id === id);
     if (i < 0) return undefined;
     const dup = duplicado(input, all, id);
     if (dup) throw new AppError(`Ya tienes «${dup.concepto}» en ${dup.categoria}.`, 409);
+    const costoPrevio = all[i].costo;
+    const conservarCosto = permisos !== undefined && !permisos.verCostos && input.costo === undefined && costoPrevio !== undefined;
+    const datos = conservarCosto ? { ...input, costo: costoPrevio } : input;
     // El id no cambia: las cotizaciones y la IA lo siguen reconociendo.
-    all[i] = toStored(input, id, all.filter((p) => p.id !== id));
+    all[i] = toStored(datos, id, all.filter((p) => p.id !== id));
     await writeAll(all);
     return all[i];
   });
 }
 
-export async function deleteConcept(id: string): Promise<boolean> {
-  assertConceptMutable(id);
+export async function deleteConcept(id: string, permisos?: Permisos): Promise<boolean> {
+  assertConceptMutable(id, permisos);
   return chain(async () => {
     const all = await readAll();
     const next = all.filter((p) => p.id !== id);

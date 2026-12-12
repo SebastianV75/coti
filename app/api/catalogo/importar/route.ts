@@ -5,6 +5,7 @@ import { CATALOG_LIMITS } from "@/lib/catalog-input";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { parseListaPegada } from "@/lib/lista-pegada";
 import { readJsonLimited } from "@/lib/security/body-limit";
+import { permisosDeRequest } from "@/lib/security/dueno-request";
 
 export const runtime = "nodejs";
 
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
     const { agregados, omitidos } = await importConcepts(lista.validas);
     const conErrores = lista.filas.flatMap((f) => (f.ok ? [] : [{ fila: f.fila, motivo: f.motivo }]));
     return NextResponse.json({
-      agregados: conProteccion(agregados),
+      agregados: conProteccion(agregados, permisosDeRequest(req)),
       omitidos: [...conErrores.map((e) => ({ concepto: `Fila ${e.fila}`, motivo: e.motivo })), ...omitidos],
     });
   } catch (err) {
