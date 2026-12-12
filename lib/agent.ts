@@ -4,7 +4,7 @@ import { transcribeAudio } from "./transcribe";
 import { nextFolio, listQuotes } from "./db";
 import { buildQuotePdf } from "./pdf";
 import { sanitizeRead } from "./security/sanitize-read";
-import { priceConcepts, safeMessage } from "./pricing";
+import { calcularTotales, priceConcepts, safeMessage } from "./pricing";
 import { listCatalog } from "./catalog-store";
 import { etiquetaOficio } from "./catalog";
 import { getBusiness } from "./business";
@@ -15,8 +15,6 @@ export type AgentInput = {
   audio?: { buffer: Buffer; mimeType: string };
   note?: string;
 };
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Milisegundos desde `start`, medidos con el reloj de alta resolución. */
 const since = (start: number) => Math.round((performance.now() - start) * 10) / 10;
@@ -136,10 +134,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
   });
 
   const calcStart = t();
-  const subtotal = round2(items.reduce((sum, i) => sum + i.total, 0));
-  const iva = round2(subtotal * 0.16);
-  const total = round2(subtotal + iva);
-  const anticipo = round2(total * 0.5);
+  const { subtotal, iva, total, anticipo } = calcularTotales(items);
 
   steps.push({
     id: "calcular",

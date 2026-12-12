@@ -150,7 +150,7 @@ describe("GET /api/quotes/[id]", () => {
 });
 
 describe("PATCH/PUT /api/quotes/[id]", () => {
-  it("rechaza con 413 un cuerpo de más de 4 KB sin cambiar nada", async () => {
+  it("rechaza con 413 un cuerpo de más de 8 KB sin cambiar nada", async () => {
     await insertQuote(makeQuote({ id: "p-big", status: "borrador" }));
     const res = await patch("p-big", { status: "enviada", relleno: "x".repeat(10_000) });
     expect(res.status).toBe(413);
@@ -311,7 +311,7 @@ describe("PATCH /api/quotes/[id] · completar datos del cliente", () => {
     expect((await patch("../x", { cliente: { nombre: "Ana" } })).status).toBe(400);
   });
 
-  it("rechaza con 413 un cuerpo de más de 4 KB", async () => {
+  it("rechaza con 413 un cuerpo de más de 8 KB", async () => {
     await insertQuote(makeQuote({ id: "cd4", cliente: sinDatos }));
     const res = await patch("cd4", { cliente: { nombre: "Ana" }, relleno: "x".repeat(10_000) });
     expect(res.status).toBe(413);

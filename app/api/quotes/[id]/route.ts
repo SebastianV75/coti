@@ -1,10 +1,12 @@
 import { paraCliente } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
-import { completarDatosCliente, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/db";
+import { completarDatosCliente, editarPartidas, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/db";
+import { listCatalog } from "@/lib/catalog-store";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
 import {
   canTransition,
   completarDatosBodySchema,
+  editarPartidasBodySchema,
   firstIssue,
   parseId,
   patchBodySchema,
@@ -34,8 +36,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const id = parseId((await params).id);
     assertQuoteMutable(id);
 
-    // Un cambio de estado pesa unos bytes: 4 KB sobra y evita parsear cuerpos enormes.
-    const json = await readJsonLimited(req, 4 * 1024);
+    // Un cambio de estado pesa unos bytes y 40 partidas, unos 4 KB:
+    // 8 KB sobra y evita parsear cuerpos enormes.
+    const json = await readJsonLimited(req, 8 * 1024);
 
     // Posponer el recordatorio de seguimiento: no cambia el estado.
     if (json && typeof json === "object" && !Array.isArray(json) && "posponerDias" in json) {
@@ -57,6 +60,18 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       if (!done.ok) {
         if (done.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
         return errorResponse("Ya no se pueden cambiar los datos de una cotización con anticipo pagado o perdida.", 400);
+      }
+      return NextResponse.json({ quote: paraCliente(done.quote) });
+    }
+
+    // Corregir las partidas: cantidades, quitar o agregar conceptos de Mis precios. Nunca precios.
+    if (json && typeof json === "object" && !Array.isArray(json) && "partidas" in json) {
+      const editar = editarPartidasBodySchema.safeParse(json);
+      if (!editar.success) throw new AppError(firstIssue(editar.error), 400);
+      const done = await editarPartidas(id, editar.data.partidas, await listCatalog());
+      if (!done.ok) {
+        if (done.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
+        return errorResponse("Solo se pueden cambiar las partidas de una cotización en borrador o enviada.", 400);
       }
       return NextResponse.json({ quote: paraCliente(done.quote) });
     }
