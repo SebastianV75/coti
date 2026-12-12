@@ -4,7 +4,7 @@
 
 Hecho para el [Deskathon 2026](https://deskathon.deska.dev) (Guadalajara, 10–12 de diciembre) bajo la temática **“Agentes para todos”**.
 
-Demo: <https://sebas-pc.tail357514.ts.net>
+Demo: <https://coti-production-a6833b8d.up.railway.app>
 
 ---
 

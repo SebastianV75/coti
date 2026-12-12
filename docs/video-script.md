@@ -23,7 +23,7 @@ Nadie del jurado conoce el producto, así que el video tiene que explicarse solo
 | 1:15–1:30 | Clic en “Enviar por WhatsApp”. Se ve el mensaje redactado y el link. Regresa y clic en “El cliente aceptó”. | “Se lo mando por WhatsApp con el link de pago.” |
 | 1:30–1:45 | Clic en “Cobrar anticipo”. Checkout: llena la tarjeta de prueba, paga. Aparece “Anticipo recibido”. Vuelve al tablero y se ve el anticipo cobrado. | “El cliente paga el anticipo desde su celular y a mí me aparece cobrado, con el seguimiento.” |
 | 1:45–1:55 | Cambia a Deska con el panel de Coti abierto. | “Y todo esto vive dentro de Deska: el panel me muestra lo que está por cobrar sin salir de mi espacio.” |
-| 1:55–2:00 | Pantalla final: `sebas-pc.tail357514.ts.net` y `github.com/SebastianV75/coti` | “Coti. Hecho en Guadalajara.” |
+| 1:55–2:00 | Pantalla final: `coti-production-a6833b8d.up.railway.app` y `github.com/SebastianV75/coti` | “Coti. Hecho en Guadalajara.” |
 
 ## Notas
 
