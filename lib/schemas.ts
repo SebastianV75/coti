@@ -91,6 +91,58 @@ export const completarDatosBodySchema = z.object(
 export type CompletarDatosBody = z.infer<typeof completarDatosBodySchema>;
 
 /**
+ * Editar las partidas de una cotización. El cliente manda solo qué partida se queda
+ * (por su posición) o qué concepto de Mis precios se agrega (por su id), con su cantidad.
+ * Nunca precios: el objeto es estricto y rechaza cualquier otro campo. El tope por unidad
+ * y la existencia de cada partida o concepto se revisan en el servidor (lib/editar-partidas.ts).
+ */
+export const MAX_PARTIDAS = 40;
+
+const cantidadSchema = z
+  .number({ required_error: "Falta la cantidad.", invalid_type_error: "La cantidad debe ser un número." })
+  .finite("La cantidad debe ser un número.")
+  .refine((n) => Math.round(n * 100) > 0, "La cantidad debe ser mayor que cero.");
+
+/** Una partida: la que ya estaba (`partida`, su posición) o un concepto nuevo (`conceptoId`), nunca las dos. */
+const partidaEditadaSchema = z
+  .object(
+    {
+      partida: z
+        .number({ invalid_type_error: "Partida inválida." })
+        .int("Partida inválida.")
+        .min(0, "Partida inválida.")
+        .max(MAX_PARTIDAS * 4, "Partida inválida.")
+        .optional(),
+      conceptoId: z
+        .string({ invalid_type_error: "Concepto inválido." })
+        .min(1, "Concepto inválido.")
+        .max(80, "Concepto inválido.")
+        .optional(),
+      cantidad: cantidadSchema,
+    },
+    { invalid_type_error: "Cada partida debe ser un objeto." }
+  )
+  .strict("Cada partida lleva solo la partida o el concepto y su cantidad; nunca precios.")
+  .refine((p) => (p.partida === undefined) !== (p.conceptoId === undefined), {
+    message: "Cada partida lleva la partida que ya estaba o el concepto que se agrega, no las dos.",
+  });
+
+export const editarPartidasBodySchema = z
+  .object(
+    {
+      partidas: z
+        .array(partidaEditadaSchema, { invalid_type_error: "Las partidas deben ser una lista." })
+        .min(1, "La cotización necesita al menos una partida.")
+        .max(MAX_PARTIDAS, `Máximo ${MAX_PARTIDAS} partidas por cotización.`),
+    },
+    { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo partidas." }
+  )
+  .strict("Solo se mandan las partidas.");
+
+export type EditarPartidasBody = z.infer<typeof editarPartidasBodySchema>;
+export type PartidaEditada = EditarPartidasBody["partidas"][number];
+
+/**
  * Transiciones permitidas. Mismo estado = idempotente (se permite).
  * anticipo_pagado es final. Una perdida se puede reabrir como borrador o enviada.
  * El pago se permite desde cualquier estado abierto porque el link de pago se puede compartir antes.

@@ -3,8 +3,10 @@ import { promises as fs, type BigIntStats } from "fs";
 import type { FileHandle } from "fs/promises";
 import path from "path";
 import { ESTADOS_SIN_COMPLETAR, quitarFaltantes } from "./cliente";
+import { aplicarPartidas, partidasEditables } from "./editar-partidas";
+import type { PartidaEditada } from "./schemas";
 import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias } from "./seguimiento";
-import type { Quote } from "./types";
+import type { PriceEntry, Quote } from "./types";
 
 /** Carpeta de datos: COTI_DATA_DIR si existe; si no, `data/` en el cwd. Se lee en cada llamada para poder cambiarla en pruebas. */
 export function dataDir(): string {
@@ -365,6 +367,32 @@ export async function completarDatosCliente(
   });
   if (!quote) return { ok: false, reason: "not_found" };
   return { ok: true, quote };
+}
+
+/**
+ * Reemplaza las partidas (ver lib/editar-partidas.ts) y recalcula los totales. Solo en
+ * borrador o enviada: aceptada ya tiene un monto acordado. La revisión del estado y la
+ * escritura van dentro del lock. Los datos inválidos lanzan AppError 400.
+ */
+export async function editarPartidas(
+  id: string,
+  partidas: readonly PartidaEditada[],
+  catalog: readonly PriceEntry[]
+): Promise<{ ok: true; quote: Quote } | { ok: false; reason: "not_found" | "invalid"; from?: Quote["status"] }> {
+  return chain(async () => {
+    const all = [...(await readAll())];
+    const i = all.findIndex((q) => q.id === id);
+    if (i < 0) return { ok: false as const, reason: "not_found" as const };
+    const from = all[i].status;
+    if (!partidasEditables(from)) return { ok: false as const, reason: "invalid" as const, from };
+    const { faltantes, ...cambios } = aplicarPartidas(all[i], partidas, catalog);
+    const next: Quote = { ...all[i], ...cambios };
+    if (faltantes && faltantes.length) next.faltantes = faltantes;
+    else delete next.faltantes;
+    all[i] = next;
+    await writeAll(all);
+    return { ok: true as const, quote: all[i] };
+  });
 }
 
 export async function deleteQuote(id: string): Promise<boolean> {

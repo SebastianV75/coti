@@ -8,6 +8,9 @@ import StatusBadge from "@/components/StatusBadge";
 import QuoteActions from "@/components/QuoteActions";
 import CompletarDatos from "@/components/CompletarDatos";
 import GananciaEstimada from "@/components/GananciaEstimada";
+import EditarPartidas from "@/components/EditarPartidas";
+import { listCatalog } from "@/lib/catalog-store";
+import { partidasEditables } from "@/lib/editar-partidas";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
@@ -54,6 +57,11 @@ export default async function QuotePage({
   const business = getBusiness();
   const bloqueada = securityConfig().protectSeeds && isSeedQuote(quote.id);
   const falta = bloqueada ? { nombre: false, telefono: false } : datosPorCompletar(quote);
+  const editable = !bloqueada && partidasEditables(quote.status);
+  // Para agregar conceptos: Mis precios sin costos, que no salen del servidor.
+  const catalogo = editable
+    ? (await listCatalog()).map(({ id, concepto, unidad, precio, categoria }) => ({ id, concepto, unidad, precio, categoria }))
+    : [];
 
   return (
     <>
@@ -227,6 +235,13 @@ export default async function QuotePage({
           <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
             {(falta.nombre || falta.telefono) && <CompletarDatos quoteId={quote.id} falta={falta} />}
             <QuoteActions quote={paraCliente(quote)} bloqueada={bloqueada} />
+            {editable && (
+              <EditarPartidas
+                quoteId={quote.id}
+                items={paraCliente(quote).items}
+                catalogo={catalogo}
+              />
+            )}
             <GananciaEstimada items={quote.items} />
 
             {quote.transcripcion && (
