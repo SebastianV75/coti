@@ -64,7 +64,7 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
-    await expect(page.getByRole("link", { name: /Ver y enviar la cotización/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Revisar y editar/ })).toBeVisible();
     comprobar("nueva-lista", info.project.name, await revisar(page), info);
   });
 
@@ -74,7 +74,7 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
     comprobar("nueva-ejemplo", info.project.name, await revisar(page), info);
     await page.getByRole("button", { name: "Generar cotización" }).click();
-    await expect(page.getByRole("link", { name: /Ver y enviar la cotización/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Revisar y editar/ })).toBeVisible();
     comprobar("nueva-ejemplo-lista", info.project.name, await revisar(page), info);
   });
 

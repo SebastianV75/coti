@@ -1,9 +1,7 @@
-export type QuoteStatus =
-  | "borrador"
-  | "enviada"
-  | "aceptada"
-  | "anticipo_pagado"
-  | "perdida";
+/** Estados de una cotización: la única lista; lib/schemas.ts valida contra ella. */
+export const STATUSES = ["borrador", "enviada", "aceptada", "anticipo_pagado", "perdida"] as const;
+
+export type QuoteStatus = (typeof STATUSES)[number];
 
 export type StepStatus = "ok" | "warn" | "error";
 

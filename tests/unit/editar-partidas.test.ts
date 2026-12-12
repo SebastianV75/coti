@@ -4,7 +4,7 @@ import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import { addConcept } from "@/lib/catalog-store";
 import { CATALOG } from "@/lib/catalog";
 import { getQuote, insertQuote } from "@/lib/db";
-import { aplicarPartidas, quitarFaltantesResueltos } from "@/lib/editar-partidas";
+import { aplicarPartidas, preguntasDeCantidad, quitarFaltantesResueltos } from "@/lib/editar-partidas";
 import { AppError } from "@/lib/errors";
 import { calcularTotales } from "@/lib/pricing";
 import { MAX_PARTIDAS, editarPartidasBodySchema } from "@/lib/schemas";
@@ -144,6 +144,29 @@ describe("aplicarPartidas", () => {
       "No está en tu catálogo: Sellado de grietas y fisuras",
     ]);
     expect(quitarFaltantesResueltos(fs, [], false)).toEqual(fs);
+  });
+});
+
+describe("preguntasDeCantidad", () => {
+  it("pregunta solo los faltantes de cantidad con un concepto de Mis precios que no es partida", () => {
+    const fs = [
+      ...faltantes,
+      'Falta la cantidad de "Concepto que ya no existe" (pza): medir en la visita.',
+      // Ya es partida: preguntarla duplicaría el concepto.
+      'Falta la cantidad de "Limpieza y preparación de superficie" (m²): medir en la visita.',
+    ];
+    const r = preguntasDeCantidad(fs, CATALOG, items);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ faltante: faltantes[0], conceptoId: "imp-grietas", unidad: "ml" });
+    expect(r[0].limite).toBeGreaterThan(0);
+    expect(preguntasDeCantidad(undefined, CATALOG, items)).toEqual([]);
+  });
+
+  it("al guardar la cantidad con el PATCH de partidas, el faltante desaparece", () => {
+    const [p] = preguntasDeCantidad(faltantes, CATALOG, items);
+    const r = aplicarPartidas(base(), [{ partida: 0, cantidad: 78 }, { partida: 1, cantidad: 78 }, { conceptoId: p.conceptoId, cantidad: 9 }], CATALOG);
+    expect(r.items).toHaveLength(3);
+    expect(r.faltantes).not.toContain(p.faltante);
   });
 });
 

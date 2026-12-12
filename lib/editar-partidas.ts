@@ -58,6 +58,49 @@ export function quitarFaltantesResueltos(
   });
 }
 
+/** Cantidad que Coti puede preguntar: un faltante "Falta la cantidad de" con su concepto de Mis precios. */
+export type PreguntaCantidad = {
+  /** La frase de `faltantes` que esta pregunta resuelve. */
+  faltante: string;
+  conceptoId: string;
+  concepto: string;
+  unidad: string;
+  /** Tope de la unidad (ver limiteCantidad); null si no tiene. */
+  limite: number | null;
+};
+
+const FALTA_CANTIDAD = /^Falta la cantidad de "(.+)" \((.+)\): medir en la visita\.$/;
+
+/**
+ * Faltantes de cantidad que se pueden preguntar: los que nombran un concepto que sigue en
+ * Mis precios y que todavía no es partida. Los demás se quedan en la lista de la visita.
+ */
+export function preguntasDeCantidad(
+  faltantes: readonly string[] | undefined,
+  catalog: readonly Pick<PriceEntry, "id" | "concepto" | "unidad">[],
+  items: readonly Pick<LineItem, "descripcion">[]
+): PreguntaCantidad[] {
+  const enCotizacion = new Set(items.map((it) => norm(it.descripcion)));
+  const vistos = new Set<string>();
+  const out: PreguntaCantidad[] = [];
+  for (const f of faltantes ?? []) {
+    const m = FALTA_CANTIDAD.exec(f);
+    if (!m) continue;
+    const entry = catalog.find((e) => e.concepto === m[1] && e.unidad === m[2]);
+    if (!entry || vistos.has(entry.id) || enCotizacion.has(norm(entry.concepto))) continue;
+    vistos.add(entry.id);
+    const limite = limiteCantidad(entry.unidad);
+    out.push({
+      faltante: f,
+      conceptoId: entry.id,
+      concepto: entry.concepto,
+      unidad: entry.unidad,
+      limite: Number.isFinite(limite) ? limite : null,
+    });
+  }
+  return out;
+}
+
 export type PartidasEditadas = Pick<Quote, "items" | "subtotal" | "iva" | "total" | "anticipo" | "faltantes">;
 
 /**

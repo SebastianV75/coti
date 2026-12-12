@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  borradoresOlvidados,
+  detalleBorrador,
   DIAS_SEGUIMIENTO,
   diaMx,
   estadoDeSeguimiento,
@@ -9,7 +11,7 @@ import {
   recordatorioMensaje,
   saludoNombre,
 } from "@/lib/seguimiento";
-import { waLink, waPhone } from "@/lib/whatsapp";
+import { linkDeDuda, waLink, waPhone } from "@/lib/whatsapp";
 import { makeQuote } from "./helpers";
 
 // 12 de diciembre de 2026, 10:00 en México (UTC-6) = 16:00 UTC.
@@ -157,5 +159,37 @@ describe("whatsapp", () => {
     expect(waLink("33 1234 5678", "Hola, ¿qué tal?")).toBe(
       `https://wa.me/523312345678?text=${encodeURIComponent("Hola, ¿qué tal?")}`
     );
+  });
+});
+
+describe("borradoresOlvidados", () => {
+  it("incluye los borradores de más de 3 horas, sin los de ejemplo, los más viejos primero", () => {
+    const quotes = [
+      q({ id: "reciente", status: "borrador", createdAt: "2026-12-12T14:00:00Z" }), // hace 2 h
+      q({ id: "manana", status: "borrador", createdAt: "2026-12-12T12:30:00Z" }), // hace 3.5 h
+      q({ id: "ayer", status: "borrador", createdAt: "2026-12-11T20:00:00Z" }),
+      q({ id: "seed-1", status: "borrador", createdAt: "2026-12-01T16:00:00Z" }),
+      q({ id: "enviada", status: "enviada", createdAt: "2026-12-01T16:00:00Z" }),
+    ];
+    const r = borradoresOlvidados(quotes, AHORA);
+    expect(r.map((b) => b.quote.id)).toEqual(["ayer", "manana"]);
+    expect(r[0]).toMatchObject({ dias: 1, horas: 20 });
+    expect(r[1]).toMatchObject({ dias: 0, horas: 3 });
+  });
+
+  it("dice cuándo se hizo: horas el mismo día, luego ayer y días", () => {
+    expect(detalleBorrador(0, 5)).toBe("La hiciste hace 5 horas y no la mandaste");
+    expect(detalleBorrador(1, 20)).toBe("La hiciste ayer y no la mandaste");
+    expect(detalleBorrador(4, 100)).toBe("La hiciste hace 4 días y no la mandaste");
+  });
+});
+
+describe("linkDeDuda", () => {
+  it("abre WhatsApp al negocio con el folio; sin teléfono no hay link", () => {
+    expect(linkDeDuda("33 3615 2048", "COT-2026-0001")).toBe(
+      waLink("33 3615 2048", "Hola, tengo una duda sobre la cotización COT-2026-0001.")
+    );
+    expect(linkDeDuda("", "COT-2026-0001")).toBeNull();
+    expect(linkDeDuda("3615", "COT-2026-0001")).toBeNull();
   });
 });

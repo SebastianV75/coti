@@ -44,6 +44,28 @@
     return out.sort((a, b) => a.cuando - b.cuando);
   }
 
+  /** Borradores hechos hace más de 3 horas que nadie mandó, sin los de ejemplo. Los más viejos primero. */
+  function borradores(quotes, now = new Date()) {
+    const hoy = diaMx(now);
+    if (!hoy) return [];
+    const out = [];
+    for (const quote of quotes) {
+      if (quote.status !== "borrador" || /^seed-/.test(quote.id)) continue;
+      const hecha = new Date(quote.createdAt);
+      const dia = diaMx(hecha);
+      if (!dia) continue;
+      const ms = now.getTime() - hecha.getTime();
+      if (ms < 3 * 3_600_000) continue;
+      out.push({ quote, dias: Math.max(0, diffDias(dia, hoy)), horas: Math.floor(ms / 3_600_000) });
+    }
+    return out.sort((a, b) => Date.parse(a.quote.createdAt) - Date.parse(b.quote.createdAt));
+  }
+
+  function detalleBorrador(dias, horas) {
+    const cuando = dias <= 0 ? `hace ${horas} ${horas === 1 ? "hora" : "horas"}` : haceCuanto(dias);
+    return `La hiciste ${cuando} y no la mandaste`;
+  }
+
   function haceCuanto(dias) {
     if (dias <= 0) return "hoy";
     if (dias === 1) return "ayer";
@@ -132,5 +154,5 @@
     return { aviso: { title, body: body.length > 240 ? `${body.slice(0, 239)}…` : body }, estado };
   }
 
-  globalThis.CotiSeguimiento = { pendientes, detalle, mensaje, waLink, avisos };
+  globalThis.CotiSeguimiento = { pendientes, borradores, detalle, detalleBorrador, mensaje, waLink, avisos };
 })();

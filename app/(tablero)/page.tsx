@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { listQuotes } from "@/lib/db";
 import { money, shortDate } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
-import { estadoDeSeguimiento, pendientesDeSeguimiento } from "@/lib/seguimiento";
+import { borradoresOlvidados, detalleBorrador, estadoDeSeguimiento, pendientesDeSeguimiento } from "@/lib/seguimiento";
 import { securityConfig } from "@/lib/security/config";
 import { isSeedQuote } from "@/lib/security/seed-guard";
 
@@ -65,6 +65,21 @@ export default async function Home() {
     detalle: estadoDeSeguimiento(q.status, diasDesdeEnvio),
     bloqueada: protegerEjemplos && isSeedQuote(q.id),
   }));
+  // Después de los clientes que esperan, lo que se quedó sin mandar.
+  for (const { quote: q, dias, horas } of borradoresOlvidados(quotes)) {
+    seguimiento.push({
+      id: q.id,
+      folio: q.folio,
+      status: "borrador",
+      cliente: q.cliente.nombre || "Cliente sin nombre",
+      telefono: q.cliente.telefono,
+      trabajo: q.trabajo.descripcion,
+      total: q.total,
+      anticipo: q.anticipo,
+      detalle: detalleBorrador(dias, horas),
+      bloqueada: true,
+    });
+  }
 
   return (
     <>

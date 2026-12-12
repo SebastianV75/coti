@@ -82,7 +82,3 @@ export async function transcribeBuffer(buffer: Buffer): Promise<string> {
 export async function preloadWhisper(): Promise<void> {
   await getPipeline();
 }
-
-export function whisperReady(): boolean {
-  return true;
-}

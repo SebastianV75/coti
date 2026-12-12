@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AppError } from "./errors";
 import { normalizarNombre, normalizarTelefono } from "./cliente";
-import type { QuoteStatus } from "./types";
+import { STATUSES, type QuoteStatus } from "./types";
 
 /* ---------- Identificadores ---------- */
 
@@ -21,7 +21,7 @@ export function parseId(raw: unknown): string {
 
 /* ---------- Estados ---------- */
 
-export const STATUSES = ["borrador", "enviada", "aceptada", "anticipo_pagado", "perdida"] as const;
+export { STATUSES };
 
 export const statusSchema = z.enum(STATUSES, {
   errorMap: () => ({
