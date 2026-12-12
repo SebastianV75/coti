@@ -10,5 +10,5 @@ El agente no es un chat: es una tubería visible de siete pasos, cada uno con su
 
 Hecho en Guadalajara para el Deskathon 2026.
 
-- Demo: https://sebas-pc.tail357514.ts.net
+- Demo: https://coti-production-a6833b8d.up.railway.app
 - Código: https://github.com/SebastianV75/coti

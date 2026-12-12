@@ -9,7 +9,7 @@
   "color": "#bc4a1f",
   "category": "productivity",
   "permissions": ["open-url"],
-  "network": ["sebas-pc.tail357514.ts.net"],
+  "network": ["coti-production-a6833b8d.up.railway.app"],
   "sdk": 1,
   "contributes": {
     "panel": {

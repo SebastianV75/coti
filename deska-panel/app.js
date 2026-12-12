@@ -1,5 +1,5 @@
 // Cambia solo esta línea si Coti vive en otro dominio.
-const API = "https://sebas-pc.tail357514.ts.net";
+const API = "https://coti-production-a6833b8d.up.railway.app";
 
 const $ = (id) => document.getElementById(id);
 const money = (n) =>
