@@ -4,13 +4,26 @@
 
 ### Cotizaciones que se cobran solas.
 
-**Manda una foto y una nota de voz. Coti arma la cotización, la manda por WhatsApp y cobra el anticipo.**
+**Manda una foto y una nota de voz. Coti arma la cotización y deja listo el WhatsApp para enviarla.**
 
 [Ver la demo](https://coti-production-a6833b8d.up.railway.app) · [Cómo funciona](#cómo-funciona) · [Probarlo en tu equipo](#probarlo-en-tu-equipo)
 
 Hecho en Guadalajara para el **Deskathon 2026** · Temática *“Agentes para todos”*
 
 ![Tablero de Coti con cotizaciones, anticipos cobrados y tasa de cierre](docs/screenshot.png)
+
+<details>
+<summary><strong>Ver la cotización, el checkout del cliente y el PDF</strong></summary>
+
+<br>
+
+<img src="docs/cotizacion.png" alt="Cotización con seguimiento por WhatsApp, total y partidas" width="900">
+
+<img src="docs/checkout.png" alt="El cliente revisa conceptos e importes antes de apartar el trabajo" width="700">
+
+<img src="docs/pdf.png" alt="PDF de una cotización Coti" width="480">
+
+</details>
 
 </div>
 
@@ -53,7 +66,7 @@ Mientras trabaja, Coti te enseña qué está haciendo en cada momento: escuchar 
 - **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas con su cálculo, IVA y anticipo del 50 %.
 - **✏️ Te deja corregirlo.** Cambia cantidades, quita partidas o agrega conceptos de Mis precios; el servidor vuelve a calcular los totales.
 - **💬 Te ayuda a mandarlo por WhatsApp.** Puedes enviarlo desde el ticket o desde la cotización. Coti abre WhatsApp con el mensaje y el link; tú confirmas el envío.
-- **✅ Cobra el anticipo.** El cliente paga desde su celular y a ti te aparece cobrado.
+- **💳 Anticipo desde el celular.** El cliente recorre el flujo de pago; en la demo queda marcado como pagado, pero no se cobra dinero real.
 - **🧾 El cliente revisa antes de pagar.** Ve conceptos, importes, lo que queda por confirmar y puede descargar el PDF o escribirte una duda.
 - **🔔 No deja que se te escape nadie.** El tablero te dice a quién toca escribirle hoy; también recupera borradores que llevan más de tres horas sin mandar.
 - **📊 Te muestra cómo va tu negocio.** Cuánto has cotizado, cuánto ya cobraste, cuánto falta por cobrar y cuántas cotizaciones cierras.
@@ -127,6 +140,8 @@ GROQ_API_KEY=gsk_...
 ```
 
 Sin la llave de Groq, el audio se transcribe en tu equipo; la primera vez se descarga el modelo de Whisper (unos 80 MB). El resto de las variables está en [`.env.example`](.env.example) y los pasos para publicarlo, en [`docs/deploy.md`](docs/deploy.md).
+
+La imagen de vista previa para GitHub está en [`docs/social-preview.png`](docs/social-preview.png) (1280 × 640).
 
 ### Pruebas
 

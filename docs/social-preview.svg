@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#faf9f6"/>
+      <stop offset="1" stop-color="#eeede8"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#202124" flood-opacity=".15"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="640" fill="url(#paper)"/>
+  <circle cx="-10" cy="-20" r="290" fill="#2b3df0" opacity=".035"/>
+  <circle cx="1220" cy="630" r="260" fill="#2b3df0" opacity=".04"/>
+
+  <g font-family="Arial, Helvetica, sans-serif" fill="#202124">
+    <rect x="78" y="68" width="42" height="42" rx="12" fill="#2b3df0"/>
+    <path d="M89 81h20v7H89zm0 12h14v7H89z" fill="#fff"/>
+    <text x="132" y="100" font-size="29" font-weight="700" letter-spacing="-1">coti.</text>
+    <text x="79" y="163" font-size="13" font-weight="700" letter-spacing="2.2" fill="#4f5ae8">COTIZACIONES PARA OFICIOS</text>
+    <text x="76" y="239" font-size="58" font-weight="700" letter-spacing="-2.5">De una foto a</text>
+    <text x="76" y="303" font-size="58" font-weight="700" letter-spacing="-2.5">una cotización</text>
+    <text x="76" y="367" font-size="58" font-weight="700" letter-spacing="-2.5">lista para mandar.</text>
+    <text x="80" y="419" font-size="20" fill="#565861">Coti entiende el trabajo y usa tus precios.</text>
+    <text x="80" y="448" font-size="20" fill="#565861">PDF y WhatsApp listos desde el celular.</text>
+    <rect x="80" y="500" width="446" height="48" rx="24" fill="#fff" stroke="#dedee3"/>
+    <text x="104" y="530" font-size="13" font-weight="700" letter-spacing="1.1" fill="#343642">CLAUDE</text>
+    <circle cx="183" cy="524" r="3" fill="#2b3df0"/>
+    <text x="198" y="530" font-size="13" font-weight="700" letter-spacing="1.1" fill="#343642">WHATSAPP</text>
+    <circle cx="302" cy="524" r="3" fill="#2b3df0"/>
+    <text x="317" y="530" font-size="13" font-weight="700" letter-spacing="1.1" fill="#343642">PDF</text>
+    <circle cx="363" cy="524" r="3" fill="#2b3df0"/>
+    <text x="378" y="530" font-size="13" font-weight="700" letter-spacing="1.1" fill="#343642">PAGO DE PRUEBA</text>
+    <text x="80" y="593" font-size="14" fill="#747680">Hecho en Guadalajara · Deskathon 2026</text>
+  </g>
+
+  <!-- Al abrirlo desde docs/, la captura del tablero aparece desde screenshot.png. -->
+  <g filter="url(#shadow)">
+    <rect x="630" y="70" width="590" height="500" rx="20" fill="#fff"/>
+    <image href="screenshot.png" x="650" y="90" width="550" height="420" preserveAspectRatio="xMidYMid slice"/>
+    <rect x="650" y="90" width="550" height="420" rx="10" fill="none" stroke="#d8d7d2"/>
+  </g>
+  <rect x="650" y="526" width="550" height="26" rx="13" fill="#e9e8e4"/>
+  <circle cx="672" cy="539" r="4" fill="#f87171"/>
+  <circle cx="686" cy="539" r="4" fill="#fbbf24"/>
+  <circle cx="700" cy="539" r="4" fill="#34d399"/>
+</svg>
