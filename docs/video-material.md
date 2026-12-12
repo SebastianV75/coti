@@ -1,6 +1,6 @@
 # Material para grabar el video
 
-Acompaña al [guion](video-script.md). Las pantallas cambian con el rediseño: graba cuando esté publicado.
+Acompaña al [guion](video-script.md). El video publicado está en <https://youtu.be/GceApRGYkM0>; esto sirve para repetir una toma.
 
 ## 1. Nota de voz
 
@@ -43,21 +43,8 @@ Carga de gas refrigerante	servicio	1100	Climas	500
 
 ## 5. Lista antes de cada toma
 
-- [ ] La tarjeta de ganancia muestra una cifra. Los conceptos de ejemplo no traen costo, así que hay que capturarlo antes (ver abajo).
+- [ ] La tarjeta de ganancia muestra una cifra (los conceptos de ejemplo ya traen un costo de muestra).
 - [ ] Borrados los renglones de Climas de la toma anterior.
 - [ ] Menos de 8 cotizaciones creadas en los últimos 10 minutos (es el límite por conexión).
 - [ ] Micrófono probado y permiso concedido en el navegador.
 - [ ] No molestar activado, sin marcadores ni otras pestañas.
-
-### Costos para la tarjeta de ganancia
-
-En la demo pública los conceptos de ejemplo no se pueden editar. Para grabar, en Railway pon `COTI_PROTECT_SEEDS=false`, captura estos costos en Mis precios, graba y quita la variable. Mientras esté en `false`, cualquiera puede cambiar o borrar la lista.
-
-| Concepto | Precio | Costo |
-|---|---|---|
-| Limpieza y preparación de superficie | $35 | $15 |
-| Impermeabilizante acrílico 5 años (3 capas) | $210 | $120 |
-| Sellado de grietas y fisuras | $180 | $70 |
-| Refuerzo en zona de tinaco o bajada | $1,450 | $700 |
-
-Los costos son inventados para la demostración.

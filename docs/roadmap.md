@@ -10,12 +10,12 @@ Hoy el contratista marca a mano que el cliente aceptó.
 
 - Botón **"Acepto"** en la página del cliente, que marca la cotización como aceptada sin que el contratista haga nada.
 - Estado **"Vista"**: saber si el cliente abrió el link y cuántas veces.
-- **Avisos** al contratista cuando el cliente abre, acepta o paga. Hoy solo los ve el panel de Deska.
+- **Avisos** al contratista cuando el cliente abre, acepta o paga. Hoy el único aviso es el del panel de Deska cuando alguien paga el anticipo.
 - Con eso, un seguimiento más útil: "La abrió 3 veces, llámale".
 
 ## 2. Ajustes de precio en la obra · M
 
-En México se negocia en la obra. Hoy en una cotización solo se cambian cantidades.
+En México se negocia en la obra. Hoy en una cotización se cambian cantidades y se quitan o agregan conceptos de Mis precios, pero no el precio de una partida.
 
 - Cambiar el precio unitario de una partida.
 - Descuento o total redondeado ("déjalo en $15,000").
