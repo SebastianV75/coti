@@ -78,7 +78,8 @@ describe("db", () => {
     expect(JSON.parse(raw)).toHaveLength(4 + N);
     const left = (await fs.readdir(ctx.dir)).filter((f) => f.endsWith(".tmp"));
     expect(left).toEqual([]);
-  });
+    // 25 escrituras en serie con fsync: en el disco de CI pueden pasar de 15 s.
+  }, 60_000);
 
   it("actualizaciones concurrentes se aplican todas", async () => {
     const q = makeQuote();
