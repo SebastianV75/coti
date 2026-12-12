@@ -396,50 +396,37 @@ export default function NewQuoteClient() {
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-4 rounded-xl bg-background px-4 py-4">
-              {!audio && !recording && (
-                <Button
-                  type="button"
-                  size="icon-lg"
-                  onClick={startRecording}
-                  className="size-14 shrink-0 rounded-full shadow-sm"
-                  aria-label="Grabar nota de voz"
-                >
-                  <MicIcon />
-                </Button>
-              )}
+              {/* Un solo botón que cambia de función: si fueran tres, el foco se perdería al tocarlo. */}
+              <Button
+                type="button"
+                size="icon-lg"
+                variant={recording ? "destructive" : audio ? "outline" : "default"}
+                onClick={
+                  recording
+                    ? stopRecording
+                    : audio
+                      ? () => {
+                          resetAudio();
+                          startRecording();
+                        }
+                      : startRecording
+                }
+                className={cn("size-14 shrink-0 rounded-full", !recording && !audio && "shadow-sm")}
+                aria-label={
+                  recording ? "Terminar grabación" : audio ? "Borrar y grabar otra vez" : "Grabar nota de voz"
+                }
+              >
+                {recording ? <SquareIcon className="fill-current" /> : audio ? <RotateCcwIcon /> : <MicIcon />}
+              </Button>
 
-              {recording && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="icon-lg"
-                  onClick={stopRecording}
-                  className="size-14 shrink-0 rounded-full"
-                  aria-label="Terminar grabación"
-                >
-                  <SquareIcon className="fill-current" />
-                </Button>
-              )}
-
-              {audio && !recording && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-lg"
-                  onClick={() => {
-                    resetAudio();
-                    startRecording();
-                  }}
-                  className="size-14 shrink-0 rounded-full"
-                  aria-label="Borrar y grabar otra vez"
-                >
-                  <RotateCcwIcon />
-                </Button>
-              )}
+              {/* Aviso para lector de pantalla: solo cambia al empezar o terminar, no cada segundo. */}
+              <span role="status" className="sr-only">
+                {recording ? "Grabando nota de voz" : audio ? "Nota de voz lista" : ""}
+              </span>
 
               <div className="min-w-0 flex-1">
                 {recording ? (
-                  <div aria-live="polite" className="flex flex-col gap-0.5">
+                  <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-3">
                       <span aria-hidden className="flex h-6 items-center gap-[3px] text-primary-text">
                         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
@@ -512,6 +499,7 @@ export default function NewQuoteClient() {
             size="lg"
             onClick={submit}
             disabled={!ready || busy}
+            aria-describedby="generar-ayuda"
             className="w-full px-7 sm:w-auto"
           >
             {busy ? (
@@ -523,7 +511,7 @@ export default function NewQuoteClient() {
               "Generar cotización"
             )}
           </Button>
-          <p className="type-body-sm text-muted-foreground">
+          <p id="generar-ayuda" className="type-body-sm text-muted-foreground">
             {busy
               ? "Tarda unos segundos. No cierres la pantalla."
               : ready
