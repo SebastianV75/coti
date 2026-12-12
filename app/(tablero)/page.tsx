@@ -274,12 +274,13 @@ function Stat({
   pendiente?: boolean;
 }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1.5 px-4 py-4 sm:px-6 sm:py-5", pendiente && "bg-warning-soft")}>
+    <div className={cn("@container flex min-w-0 flex-col gap-1.5 px-4 py-4 sm:px-6 sm:py-5", pendiente && "bg-warning-soft")}>
       <p className="type-eyebrow text-muted-foreground">{label}</p>
-      {/* Los importes se alinean abajo aunque la etiqueta de al lado ocupe dos líneas. */}
+      {/* Los importes se alinean abajo aunque la etiqueta de al lado ocupe dos líneas.
+          El tamaño se ajusta al ancho del talón para que un monto con centavos no se parta en el celular. */}
       <p
         className={cn(
-          "type-amount mt-auto break-words",
+          "type-amount mt-auto break-words text-[min(1.75rem,13cqi)]",
           tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-foreground"
         )}
       >
