@@ -184,3 +184,15 @@ describe("middleware", () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe("MemoryRateStore: podar respeta la ventana de cada clave", () => {
+  it("500 visitas de 1 min no borran el contador de crear (10 min)", () => {
+    const store = new MemoryRateStore();
+    const t0 = 1_000_000_000_000;
+    const crear = 10 * 60_000;
+    for (let i = 0; i < 8; i++) expect(store.hitSync("create:1.1.1.1", 8, crear, t0).ok).toBe(true);
+    // Dos minutos después, muchas visitas de otra IP disparan la poda.
+    for (let i = 0; i < 600; i++) store.hitSync(`page:2.2.2.${i % 200}`, 10_000, 60_000, t0 + 2 * 60_000);
+    expect(store.hitSync("create:1.1.1.1", 8, crear, t0 + 2 * 60_000).ok).toBe(false);
+  });
+});

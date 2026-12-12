@@ -19,7 +19,7 @@ export interface RateStore {
   hit(key: string, limit: number, windowMs: number, now?: number): Promise<RateResult>;
 }
 
-type Entry = { windowStart: number; count: number; prevCount: number };
+type Entry = { windowStart: number; windowMs: number; count: number; prevCount: number };
 
 export class MemoryRateStore implements RateStore {
   private entries = new Map<string, Entry>();
@@ -36,12 +36,12 @@ export class MemoryRateStore implements RateStore {
   }
 
   hitSync(key: string, limit: number, windowMs: number, now = Date.now()): RateResult {
-    if (++this.calls % 500 === 0 || this.entries.size > this.maxKeys) this.prune(now, windowMs);
+    if (++this.calls % 500 === 0 || this.entries.size > this.maxKeys) this.prune(now);
 
     const windowStart = Math.floor(now / windowMs) * windowMs;
     let e = this.entries.get(key);
     if (!e) {
-      e = { windowStart, count: 0, prevCount: 0 };
+      e = { windowStart, windowMs, count: 0, prevCount: 0 };
       this.entries.set(key, e);
     } else if (e.windowStart !== windowStart) {
       e.prevCount = windowStart - e.windowStart === windowMs ? e.count : 0;
@@ -59,10 +59,10 @@ export class MemoryRateStore implements RateStore {
     return { ok: true, limit, remaining: Math.max(0, Math.floor(limit - estimate - 1)), retryAfter: 0 };
   }
 
-  /** Borra claves que ya no pesan en ninguna ventana. */
-  private prune(now: number, windowMs: number) {
-    const cutoff = Math.floor(now / windowMs) * windowMs - windowMs;
+  /** Borra claves que ya no pesan en su ventana (cada clave con la suya: 1 min, 10 min…). */
+  private prune(now: number) {
     for (const [k, e] of this.entries) {
+      const cutoff = Math.floor(now / e.windowMs) * e.windowMs - e.windowMs;
       if (e.windowStart < cutoff) this.entries.delete(k);
     }
     // Si aún así hay demasiadas (ataque con muchas IPs), se sueltan las más viejas.
