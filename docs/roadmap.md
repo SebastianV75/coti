@@ -4,6 +4,16 @@ Lo que sigue después del Deskathon. Sale de recorrer Coti como lo haría un con
 
 El tamaño es aproximado: **S** es un cambio chico, **M** toca varias pantallas, **L** es una función nueva.
 
+## 0. Base de datos y cuentas · L · va primero
+
+Coti ya tiene backend: las rutas de Next.js que corren en Railway reciben la foto y la nota de voz, llaman a la IA, calculan precios, arman el PDF y guardan las cotizaciones. Lo que no tiene es base de datos ni usuarios. Todo vive en tres archivos JSON en el volumen (`quotes.json`, `catalog.json` y `negocio.json`) y la demo es un solo negocio público, sin inicio de sesión.
+
+- **Base de datos.** Postgres en el mismo proyecto de Railway en lugar de los archivos JSON. El acceso ya está concentrado en `lib/db.ts`, `lib/catalog-store.ts` y `lib/business-store.ts`, así que el cambio se queda en esos módulos.
+- **Cuentas.** Registro e inicio de sesión del contratista, por ejemplo con un código por correo o WhatsApp. Cada negocio con sus cotizaciones, sus precios y sus datos.
+- **Lo que se cierra con eso.** Solo el dueño ve costos y ganancia y cambia el estado de una cotización; hoy cualquiera con el link puede. Los límites de uso pasan a ser por cuenta, además de por IP.
+- **El cliente sigue sin cuenta.** Entra por el link de la cotización, como hoy.
+- **Migración.** Los cuatro ejemplos de la demo pasan a un negocio de demostración.
+
 ## 1. El cliente participa en el flujo · M–L
 
 Hoy el contratista marca a mano que el cliente aceptó.
@@ -60,4 +70,4 @@ El contratista le manda la foto y el audio a un número de WhatsApp y recibe la 
 ## Código
 
 - Partir `components/NewQuoteClient.tsx` en componentes y hooks: carga de fotos, grabación, ejemplo, envío, avance y resultado.
-- Pasar de archivos JSON a una base de datos cuando haya varios negocios, y con eso agregar cuentas.
+- La base de datos y las cuentas están en la sección 0.
