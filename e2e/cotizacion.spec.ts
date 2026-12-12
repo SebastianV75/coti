@@ -201,4 +201,71 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await page.getByRole("link", { name: /Todas las cotizaciones/ }).click();
     await expect(page).toHaveURL(/\/$/);
   });
+
+  test("Coti pide el nombre y el teléfono que faltan y el WhatsApp sale con número", async ({ page, request }) => {
+    // Nota sin nombre ni teléfono: el agente lo deja en "faltantes".
+    const q = await createQuote(request, "Pintar la sala de la casa, unos 30 metros");
+    expect(q.cliente.nombre).toBe("");
+    expect(q.cliente.telefono).toBe("");
+
+    await page.goto(`/cotizacion/${q.id}`);
+    const doc = page.getByRole("region", { name: "Documento de la cotización" });
+    await expect(doc).toContainText("Falta el nombre del cliente.");
+    await expect(doc).toContainText("Falta el teléfono del cliente");
+
+    const tarjeta = page.getByRole("form", { name: /Coti necesita 2 datos para mandarla/ });
+    await expect(tarjeta).toBeVisible();
+    const wa = page.getByRole("link", { name: "Enviar por WhatsApp" });
+    await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
+    expect(new URL((await wa.getAttribute("href"))!).pathname).toBe("/");
+
+    // Un teléfono incompleto se corrige antes de guardar.
+    await tarjeta.getByLabel("Nombre del cliente").fill("Marcela Torres");
+    await tarjeta.getByLabel("Teléfono del cliente").fill("33 1234");
+    await tarjeta.getByRole("button", { name: "Guardar datos" }).click();
+    await expect(tarjeta.getByRole("alert")).toContainText("10 dígitos");
+    await expect(tarjeta.getByLabel("Teléfono del cliente")).toHaveAttribute("aria-invalid", "true");
+    expect((await getQuote(request, q.id)).cliente.telefono).toBe("");
+    await expectNoHorizontalOverflow(page);
+
+    await tarjeta.getByLabel("Teléfono del cliente").fill("33 4455 6677");
+    await tarjeta.getByRole("button", { name: "Guardar datos" }).click();
+
+    await expect(page.getByText("Datos guardados")).toBeVisible();
+    await expect(tarjeta).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: /Marcela Torres/ })).toBeVisible();
+    await expect(doc).not.toContainText("Falta el nombre del cliente.");
+    await expect(doc).not.toContainText("Falta el teléfono del cliente");
+
+    // El link de WhatsApp ya lleva el número con lada 52.
+    await expect(wa).toHaveAttribute("href", /wa\.me\/523344556677/);
+    expect(new URL((await wa.getAttribute("href"))!).pathname).toBe("/523344556677");
+
+    const guardada = await getQuote(request, q.id);
+    expect(guardada.cliente).toMatchObject({ nombre: "Marcela Torres", telefono: "523344556677" });
+    expect(guardada.faltantes ?? []).not.toContainEqual(expect.stringMatching(/nombre del cliente|teléfono del cliente/));
+
+    // Sin nada que pedir, la tarjeta no vuelve a salir.
+    await page.reload();
+    await expect(page.getByRole("form", { name: /Coti necesita/ })).toHaveCount(0);
+  });
+
+  test("si solo falta el teléfono, Coti pide solo ese dato", async ({ page, request }) => {
+    const q = await createQuote(request, "Pintar la sala para Marcela, unos 30 metros");
+    expect(q.cliente.nombre).toBe("Marcela");
+    await page.goto(`/cotizacion/${q.id}`);
+    const tarjeta = page.getByRole("form", { name: /Coti necesita 1 dato para mandarla/ });
+    await expect(tarjeta).toBeVisible();
+    await expect(tarjeta.getByLabel("Nombre del cliente")).toHaveCount(0);
+    await tarjeta.getByLabel("Teléfono del cliente").fill("3399887766");
+    await tarjeta.getByRole("button", { name: "Guardar datos" }).click();
+    await expect(tarjeta).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", /wa\.me\/523399887766/);
+  });
+
+  test("una cotización con los datos completos no muestra la tarjeta", async ({ page }) => {
+    await page.goto(`/cotizacion/${borrador.id}`);
+    await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toBeVisible();
+    await expect(page.getByRole("form", { name: /Coti necesita/ })).toHaveCount(0);
+  });
 });

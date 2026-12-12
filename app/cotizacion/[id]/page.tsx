@@ -5,6 +5,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
 import QuoteActions from "@/components/QuoteActions";
+import CompletarDatos from "@/components/CompletarDatos";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
@@ -22,6 +23,7 @@ import { OFICIO_LABEL } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import { securityConfig } from "@/lib/security/config";
 import { isSeedQuote } from "@/lib/security/seed-guard";
+import { datosPorCompletar } from "@/lib/cliente";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +50,8 @@ export default async function QuotePage({
   const quote = await loadQuote(id);
   if (!quote) notFound();
   const business = getBusiness();
+  const bloqueada = securityConfig().protectSeeds && isSeedQuote(quote.id);
+  const falta = bloqueada ? { nombre: false, telefono: false } : datosPorCompletar(quote);
 
   return (
     <>
@@ -64,7 +68,7 @@ export default async function QuotePage({
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="type-title-lg min-w-0 break-words text-foreground">
-                {quote.cliente.nombre}
+                {quote.cliente.nombre || "Cliente sin nombre"}
               </h1>
               <StatusBadge status={quote.status} />
             </div>
@@ -103,7 +107,9 @@ export default async function QuotePage({
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="flex min-w-0 flex-col gap-1">
                   <p className="type-eyebrow text-muted-foreground">Para</p>
-                  <p className="type-heading break-words text-foreground">{quote.cliente.nombre}</p>
+                  <p className="type-heading break-words text-foreground">
+                    {quote.cliente.nombre || "Cliente sin nombre"}
+                  </p>
                   <p className="type-caption break-words text-muted-foreground">
                     {quote.cliente.direccion}
                   </p>
@@ -216,7 +222,8 @@ export default async function QuotePage({
 
           {/* Panel de acciones: en celular va primero para ver total, anticipo y qué sigue. */}
           <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
-            <QuoteActions quote={quote} bloqueada={securityConfig().protectSeeds && isSeedQuote(quote.id)} />
+            {(falta.nombre || falta.telefono) && <CompletarDatos quoteId={quote.id} falta={falta} />}
+            <QuoteActions quote={quote} bloqueada={bloqueada} />
 
             {quote.transcripcion && (
               <Card size="sm">

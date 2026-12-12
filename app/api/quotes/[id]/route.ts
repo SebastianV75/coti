@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getQuote, posponerSeguimiento, transitionQuote } from "@/lib/db";
+import { completarDatosCliente, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/db";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
-import { canTransition, firstIssue, parseId, patchBodySchema, posponerBodySchema } from "@/lib/schemas";
+import {
+  canTransition,
+  completarDatosBodySchema,
+  firstIssue,
+  parseId,
+  patchBodySchema,
+  posponerBodySchema,
+} from "@/lib/schemas";
 import { STATUS_LABEL } from "@/lib/types";
 import { assertQuoteMutable } from "@/lib/security/seed-guard";
 import { readJsonLimited } from "@/lib/security/body-limit";
@@ -39,6 +46,18 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         return errorResponse("Solo se puede posponer el seguimiento de una cotización enviada o aceptada.", 400);
       }
       return NextResponse.json({ quote: moved.quote });
+    }
+
+    // Completar nombre o teléfono del cliente que la nota no traía: no cambia el estado.
+    if (json && typeof json === "object" && !Array.isArray(json) && "cliente" in json) {
+      const completar = completarDatosBodySchema.safeParse(json);
+      if (!completar.success) throw new AppError(firstIssue(completar.error), 400);
+      const done = await completarDatosCliente(id, completar.data.cliente);
+      if (!done.ok) {
+        if (done.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
+        return errorResponse("Ya no se pueden cambiar los datos de una cotización con anticipo pagado o perdida.", 400);
+      }
+      return NextResponse.json({ quote: done.quote });
     }
 
     const body = patchBodySchema.safeParse(json);
