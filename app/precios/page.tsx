@@ -13,7 +13,7 @@ export default function PreciosPage() {
   return (
     <>
       <TopBar active="precios" />
-      <main className="mx-auto flex max-w-[1120px] flex-col gap-7 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-7 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
         <PageHeader
           eyebrow="Mis precios"
           title="Lo que Coti usa para cotizar."

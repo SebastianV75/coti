@@ -57,6 +57,13 @@ export default function TopBar({ active }: { active?: Section }) {
   return (
     /* Fondo sólido: translúcido dejaba ver la consola oscura de /nueva al hacer scroll y bajaba el contraste del texto. */
     <header className="sticky top-0 z-30 border-b bg-background">
+      {/* Absolute y no fixed: Next avisa de auto-scroll si el primer elemento es fixed. */}
+      <a
+        href="#contenido"
+        className="sr-only rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50"
+      >
+        Saltar al contenido
+      </a>
       <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
         <div className="flex items-center gap-8">
           <Link href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">

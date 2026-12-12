@@ -75,7 +75,7 @@ export default async function Home() {
   return (
     <>
       <TopBar active="cotizaciones" />
-      <main className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
         <PageHeader
           eyebrow="Tu negocio, en orden"
           title={`${greeting}, Sebastián.`}

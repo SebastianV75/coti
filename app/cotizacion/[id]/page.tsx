@@ -52,7 +52,7 @@ export default async function QuotePage({
   return (
     <>
       <TopBar active="cotizaciones" />
-      <main className="mx-auto max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 sm:pt-8">
+      <main id="contenido" className="mx-auto max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 sm:pt-8">
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2">
           <Link href="/">
             <ArrowLeftIcon data-icon="inline-start" />

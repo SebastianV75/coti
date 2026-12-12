@@ -6,7 +6,7 @@ export default function Loading() {
   return (
     <>
       <TopBar active="cotizaciones" />
-      <main
+      <main id="contenido"
         aria-busy="true"
         className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-10"
       >
