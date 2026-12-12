@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, expectNoHorizontalOverflow, getQuote, mx0, test } from "./base";
+import { expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
 
 const FOTO = path.join(__dirname, "fixtures", "azotea.jpg");
 
@@ -44,8 +44,10 @@ test.describe("Nueva cotización (/nueva)", () => {
 
     const consola = await esperarCotizacion(page);
     await expect(consola.getByText("Total con IVA")).toBeVisible();
-    await expect(consola.getByText(mx0(DEMO.total), { exact: true })).toBeVisible();
-    await expect(consola).toContainText(`Anticipo para arrancar: ${mx0(DEMO.anticipo)}`);
+    // Con centavos, igual que en la cotización y el PDF: $13,177.60, no $13,178.
+    await expect(consola.getByText(mx2(DEMO.total), { exact: true })).toBeVisible();
+    await expect(consola).toContainText(`Anticipo para arrancar: ${mx2(DEMO.anticipo)}`);
+    await expect(consola).toContainText(`Subtotal ${mx2(DEMO.subtotal)} + IVA = ${mx2(DEMO.total)}`);
 
     await expect(consola.getByText("Cotización lista")).toBeVisible();
     const folio = ((await consola.getByText(/^COT-\d{4}-\d{4}$/).textContent()) ?? "").trim();
@@ -226,5 +228,81 @@ test.describe("Nueva cotización (/nueva)", () => {
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await esperarCotizacion(page);
     await expectNoHorizontalOverflow(page);
+  });
+});
+
+test.describe("Nueva cotización: avisos y límites", () => {
+  test("antes de generar, los pasos van en infinitivo", async ({ page }) => {
+    await page.goto("/nueva");
+    const consola = page.getByRole("complementary");
+    await expect(consola.getByText("Escuchar la nota de voz")).toBeVisible();
+    await expect(consola.getByText("Armar el PDF")).toBeVisible();
+    await expect(consola.getByText("Escuchando la nota de voz")).toHaveCount(0);
+  });
+
+  test("con la cotización lista, generar otra vez espera a que cambie algo", async ({ page }) => {
+    await page.goto("/nueva");
+    const nota = page.getByLabel(/Nota escrita/);
+    await nota.fill("Pintar la sala de Roberto, 40 metros");
+    const generar = page.getByRole("button", { name: "Generar cotización" });
+    await generar.click();
+    await esperarCotizacion(page);
+    // Otro toque crearía un duplicado.
+    await expect(generar).toBeDisabled();
+    await expect(page.getByText("Ya está lista. Cambia las fotos o las notas para armar otra.")).toBeVisible();
+
+    await nota.fill("Pintar la sala de Roberto, 45 metros");
+    await expect(generar).toBeEnabled();
+  });
+
+  test("un archivo que no es foto se avisa en vez de ignorarse", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles({ name: "presupuesto.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+    await expect(page.getByRole("status").filter({ hasText: "“presupuesto.pdf” no es una foto" })).toBeVisible();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+
+    // Al agregar una foto válida, el aviso se va.
+    await page.getByLabel("Tomar o subir foto").setInputFiles(FOTO);
+    await expect(page.getByText(/no es una foto/)).toHaveCount(0);
+  });
+
+  test("la nota escrita tiene el mismo límite que el servidor y avisa cerca del tope", async ({ page }) => {
+    await page.goto("/nueva");
+    const nota = page.getByLabel(/Nota escrita/);
+    await expect(nota).toHaveAttribute("maxlength", "2000");
+    await nota.fill("a".repeat(1700));
+    await expect(page.getByText("1,700 de 2,000 caracteres")).toBeVisible();
+  });
+
+  test("si el servidor responde algo que no es de Coti (502 con HTML), no culpa al internet", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 502/);
+    await page.route("**/api/quotes", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 502, contentType: "text/html", body: "<html><body>Bad Gateway</body></html>" })
+        : route.continue()
+    );
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    const alerta = page.getByRole("alert").filter({ hasText: "Coti no respondió bien" });
+    await expect(alerta).toBeVisible();
+    await expect(alerta).not.toContainText("internet");
+    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+  });
+
+  test("sin conexión sí lo dice", async ({ page, allowConsole }) => {
+    allowConsole.push(/Failed to fetch|ERR_FAILED|net::/);
+    await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "No hubo conexión con Coti" })).toBeVisible();
+  });
+
+  test("la foto se puede elegir de la galería: el campo no fuerza la cámara", async ({ page }) => {
+    await page.goto("/nueva");
+    const campo = page.getByLabel("Tomar o subir foto");
+    await expect(campo).toHaveAttribute("accept", "image/*");
+    await expect(campo).not.toHaveAttribute("capture", /.*/);
   });
 });

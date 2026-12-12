@@ -7,6 +7,7 @@ import { AppError, toErrorResponse } from "@/lib/errors";
 import { MAX_BODY_BYTES, normalizeMime, parseQuoteForm } from "@/lib/schemas";
 import { guardAgentRun } from "@/lib/security/agent-guard";
 import { readFormDataLimited } from "@/lib/security/body-limit";
+import { resumenListado } from "@/lib/quote-listado";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -14,7 +15,8 @@ export const maxDuration = 120;
 export async function GET() {
   try {
     const quotes = await listQuotes();
-    return NextResponse.json({ quotes: quotes.map(paraCliente) });
+    // Solo el resumen que usa el panel de Deska; el detalle está en /api/quotes/[id].
+    return NextResponse.json({ quotes: quotes.map(resumenListado) });
   } catch (err) {
     return toErrorResponse(err, "GET /api/quotes");
   }

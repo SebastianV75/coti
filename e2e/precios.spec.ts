@@ -123,7 +123,11 @@ test.describe("Mis precios (/precios)", () => {
     expect((await res.json()).error).toMatch(/ejemplo/);
 
     const negocio = page.getByRole("form", { name: "Datos del negocio" });
-    await expect(negocio.getByLabel("Nombre del negocio")).toBeDisabled();
+    // Solo lectura, no desactivado: el texto se ve en su color normal y se puede seleccionar.
+    const nombre = negocio.getByLabel("Nombre del negocio");
+    await expect(nombre).not.toBeEditable();
+    await expect(nombre).toBeEnabled();
+    await expect(nombre).not.toHaveValue("");
     await expect(negocio.getByRole("button", { name: "Guardar datos" })).toHaveCount(0);
     expect((await request.put("/api/negocio", { data: { nombre: "Otro" } })).status()).toBe(403);
 

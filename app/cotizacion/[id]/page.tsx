@@ -24,12 +24,12 @@ import { getBusiness } from "@/lib/business";
 
 // Una sola lectura por petición para los metadatos y la página.
 const loadQuote = cache(getQuote);
-import { calculoTexto, money2, longDate, relative } from "@/lib/format";
+import { calculoTexto, money2, longDate, relative, telefonoMx, TEXTO } from "@/lib/format";
 import { etiquetaOficio } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import { securityConfig } from "@/lib/security/config";
 import { isSeedQuote } from "@/lib/security/seed-guard";
-import { datosPorCompletar } from "@/lib/cliente";
+import { datosPorCompletar, faltaTelefono, quitarFaltantes } from "@/lib/cliente";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +61,8 @@ export default async function QuotePage({
   // Si Coti todavía pregunta algo, ese es el siguiente paso y el único botón azul.
   const preguntando = falta.nombre || falta.telefono;
   const editable = !bloqueada && partidasEditables(quote.status);
+  // Nombre y teléfono los pide la tarjeta "Coti pregunta": no se repiten en la lista de la visita.
+  const porConfirmar = quitarFaltantes(quote.faltantes, { nombre: true, telefono: true });
   // Para agregar conceptos: Mis precios sin costos, que no salen del servidor.
   const catalogo = editable
     ? (await listCatalog()).map(({ id, concepto, unidad, precio, categoria }) => ({ id, concepto, unidad, precio, categoria }))
@@ -123,9 +125,11 @@ export default async function QuotePage({
                       {quote.cliente.nombre || "Cliente sin nombre"}
                     </p>
                     <p className="type-caption break-words text-muted-foreground">
-                      {quote.cliente.direccion}
+                      {quote.cliente.direccion || TEXTO.sinDireccion}
                     </p>
-                    <p className="type-code text-muted-foreground">{quote.cliente.telefono}</p>
+                    {quote.cliente.telefono && (
+                      <p className="type-caption tnum text-muted-foreground">Tel. {telefonoMx(quote.cliente.telefono)}</p>
+                    )}
                   </div>
                   <div className="flex min-w-0 flex-col gap-1">
                     <p className="type-eyebrow text-muted-foreground">Trabajo</p>
@@ -133,7 +137,7 @@ export default async function QuotePage({
                       {quote.trabajo.descripcion}
                     </p>
                     <p className="type-caption text-muted-foreground">
-                      Inicio: {quote.trabajo.cuando || "por definir"}
+                      Inicio: {quote.trabajo.cuando || TEXTO.sinFecha}
                     </p>
                   </div>
                 </div>
@@ -210,14 +214,16 @@ export default async function QuotePage({
                       Anticipo 50% · {money2(quote.anticipo)}
                     </p>
                   </div>
-                  <p className="type-micro text-muted-foreground">El resto contra entrega</p>
+                  <p className="type-micro tnum text-muted-foreground">
+                    {TEXTO.saldo} · {money2(Math.max(0, quote.total - quote.anticipo))}
+                  </p>
                 </div>
 
-                {quote.faltantes && quote.faltantes.length > 0 && (
+                {porConfirmar.length > 0 && (
                   <div className="flex flex-col gap-2 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
                     <p className="type-eyebrow text-muted-foreground">Por confirmar en la visita</p>
                     <ul className="type-body-sm flex list-disc flex-col gap-1 pl-4 text-foreground marker:text-primary-text">
-                      {quote.faltantes.map((f, i) => (
+                      {porConfirmar.map((f, i) => (
                         <li key={i} className="break-words">
                           {f}
                         </li>
@@ -244,12 +250,18 @@ export default async function QuotePage({
           {/* Panel de acciones: en celular va primero para ver total, anticipo y qué sigue. */}
           <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
             {preguntando && <CompletarDatos quoteId={quote.id} falta={falta} />}
-            <QuoteActions quote={paraCliente(quote)} bloqueada={bloqueada} preguntando={preguntando} />
+            <QuoteActions
+              quote={paraCliente(quote)}
+              bloqueada={bloqueada}
+              preguntando={preguntando}
+              sinTelefono={faltaTelefono(quote.cliente)}
+            />
             {editable && (
               <EditarPartidas
                 quoteId={quote.id}
                 items={paraCliente(quote).items}
                 catalogo={catalogo}
+                enviada={quote.status === "enviada"}
               />
             )}
             <GananciaEstimada items={quote.items} />

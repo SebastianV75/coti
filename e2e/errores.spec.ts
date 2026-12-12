@@ -44,3 +44,25 @@ test.describe("Rutas inexistentes", () => {
     expect((await postVacio.json()).error).toMatch(/al menos una foto/);
   });
 });
+
+test.describe("CORS de la API", () => {
+  test("solo el listado que lee el panel de Deska se abre a otros orígenes", async ({ request }) => {
+    const listado = await request.get("/api/quotes", { headers: { Origin: "https://deska.dev" } });
+    expect(listado.headers()["access-control-allow-origin"]).toBe("*");
+    const { quotes } = (await listado.json()) as { quotes: Record<string, unknown>[] };
+    expect(quotes.length).toBeGreaterThan(0);
+    for (const q of quotes) {
+      expect(q).not.toHaveProperty("transcripcion");
+      expect(q).not.toHaveProperty("items");
+      expect(q.cliente).not.toHaveProperty("direccion");
+    }
+
+    for (const ruta of ["/api/catalogo", "/api/negocio", "/api/quotes/e2e-enviada"]) {
+      const res = await request.get(ruta, { headers: { Origin: "https://deska.dev" } });
+      expect(res.ok(), ruta).toBe(true);
+      expect(res.headers()["access-control-allow-origin"], ruta).toBeUndefined();
+      // Las demás cabeceras de seguridad siguen ahí.
+      expect(res.headers()["x-content-type-options"], ruta).toBe("nosniff");
+    }
+  });
+});

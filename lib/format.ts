@@ -27,6 +27,38 @@ export function money2(n: number): string {
   }).format(n);
 }
 
+/**
+ * Unidad en plural cuando la cantidad no es 1: "20 servicios", "3 puntos".
+ * Las abreviaturas (m², ml, kg, pza) no cambian.
+ */
+const ABREVIATURAS = new Set(["pza", "pzas", "lt", "lts", "gal", "hr", "hrs", "cm", "mm", "km", "kg", "ml", "ton"]);
+export function unidadPlural(cantidad: number, unidad: string): string {
+  const u = (unidad ?? "").trim();
+  if (cantidad === 1 || !/^[a-záéíóúñ]{3,}$/i.test(u) || ABREVIATURAS.has(u.toLowerCase())) return u;
+  if (/[aeiouáéó]$/i.test(u)) return `${u}s`;
+  if (/[dlnrj]$/i.test(u)) return `${u}es`;
+  return u;
+}
+
+/**
+ * Teléfono mexicano para leerlo: "5213318425590" -> "33 1842 5590".
+ * Si no es un número de 10 dígitos (con o sin lada 52 / 521) se deja como llegó.
+ */
+export function telefonoMx(raw: string): string {
+  let d = (raw ?? "").replace(/\D/g, "");
+  if (d.length === 13 && d.startsWith("521")) d = d.slice(3);
+  else if (d.length === 12 && d.startsWith("52")) d = d.slice(2);
+  if (d.length !== 10) return (raw ?? "").trim();
+  return /^(33|55|81)/.test(d) ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}` : `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
+}
+
+/** Los mismos textos en la página, el PDF y el cobro. */
+export const TEXTO = {
+  saldo: "Saldo al terminar el trabajo",
+  sinFecha: "por definir",
+  sinDireccion: "Dirección por confirmar",
+} as const;
+
 /** Las fechas se muestran en hora de México, aunque el servidor corra en UTC. */
 const TZ = "America/Mexico_City";
 

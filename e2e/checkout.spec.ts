@@ -115,3 +115,50 @@ test.describe("Checkout del anticipo (/pagar/[id])", () => {
     expect((await getQuote(request, q.id)).status).toBe("aceptada");
   });
 });
+
+test.describe("Checkout: casos que no se cobran", () => {
+  test("una cotización de ejemplo explica que es de muestra y no deja pagar", async ({ page, request }) => {
+    await page.goto("/pagar/seed-e2e-ejemplo");
+    const aviso = page.getByRole("note").filter({ hasText: "Es un cobro de ejemplo" });
+    await expect(aviso).toContainText("Crea una cotización nueva para probar el pago");
+    await expect(aviso.getByRole("link", { name: "Nueva cotización" })).toHaveAttribute("href", "/nueva");
+
+    await page.getByLabel("Número de tarjeta").fill("4242424242424242");
+    await page.getByLabel("Vence (mes/año)").fill("1228");
+    await page.getByLabel("Código de atrás").fill("123");
+    // Con la tarjeta completa, Pagar sigue desactivado: no hay error que ver.
+    await expect(page.getByRole("button", { name: /^Pagar / })).toBeDisabled();
+    await expect(page.getByText("No se pudo procesar el pago")).toHaveCount(0);
+    expect((await getQuote(request, "seed-e2e-ejemplo")).status).toBe("aceptada");
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test("una cotización perdida dice que ya no está vigente, sin formulario", async ({ page }) => {
+    await page.goto("/pagar/e2e-perdida");
+    await expect(page.getByText("Esta cotización ya no está vigente")).toBeVisible();
+    await expect(page.getByLabel("Número de tarjeta")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Pagar / })).toHaveCount(0);
+    await expect(page.getByText(/No se puede pasar/)).toHaveCount(0);
+  });
+
+  test("ya pagada, dice que se recibió y ofrece ver el PDF", async ({ page }) => {
+    await page.goto("/pagar/e2e-pagada");
+    await expect(page.getByText("Anticipo recibido")).toBeVisible();
+    await expect(page.getByText("Saldo al terminar el trabajo").first()).toBeVisible();
+    await expect(page.getByLabel("Número de tarjeta")).toHaveCount(0);
+  });
+
+  test("enlaza el PDF completo y la vista previa del link habla del anticipo", async ({ page, request }) => {
+    const q = await getQuote(request, "e2e-aceptada");
+    await page.goto(`/pagar/${q.id}`);
+    const pdf = page.getByRole("link", { name: "Ver la cotización completa (PDF)" });
+    await expect(pdf).toHaveAttribute("href", `/api/quotes/${q.id}/pdf`);
+    const res = await request.get(`/api/quotes/${q.id}/pdf`);
+    expect(res.headers()["content-type"]).toContain("application/pdf");
+
+    const esperado = `Anticipo de ${mx2(q.anticipo)} para Impermeabilizaciones Valenzuela`;
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", esperado);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", esperado);
+    await expect(page.locator('meta[name="description"]')).not.toHaveAttribute("content", /Manda una foto/);
+  });
+});

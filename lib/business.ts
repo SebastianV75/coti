@@ -34,7 +34,7 @@ export const DEFAULT_BUSINESS: BusinessProfile = {
   correo: "",
   vigenciaDias: 15,
   condicionesPago:
-    "Anticipo del 50% para programar y arrancar la obra; el 50% restante se liquida contra entrega del trabajo terminado.",
+    "Anticipo del 50% para programar y arrancar la obra; el 50% restante se liquida al terminar el trabajo.",
   garantia:
     "12 meses en mano de obra. Los materiales conservan la garantía de su fabricante. La garantía no cubre daños por golpes, perforaciones o modificaciones posteriores a la obra.",
   urlPublica: "",

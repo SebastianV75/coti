@@ -55,7 +55,7 @@ function followUp({ quote: q, diasDesdeEnvio }) {
   const send = document.createElement("button");
   send.type = "button";
   send.className = "btn-secondary wa";
-  send.textContent = href ? "Mandar WhatsApp" : "Falta el teléfono";
+  send.textContent = href ? "Mandar recordatorio" : "Falta el teléfono";
   send.setAttribute(
     "aria-label",
     href ? `Mandar recordatorio por WhatsApp a ${nombre}` : `Agregar el teléfono de ${nombre} en Coti`

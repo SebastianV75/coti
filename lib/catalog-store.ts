@@ -5,7 +5,7 @@ import { CATALOG_LIMITS, type ConceptoInput } from "./catalog-input";
 import { dataDir } from "./db";
 import { AppError } from "./errors";
 import { quarantine, readJsonFile, serialQueue, statStamp, writeJsonAtomic } from "./json-file";
-import { assertConceptMutable } from "./security/catalog-guard";
+import { assertConceptMutable, conceptLocked } from "./security/catalog-guard";
 import { cleanText } from "./security/sanitize-read";
 import { unidadCatalogo } from "./pricing";
 import type { PriceEntry } from "./types";
@@ -73,6 +73,19 @@ function seed(): PriceEntry[] {
   return CATALOG.map((p) => ({ ...p }));
 }
 
+const SEED_BY_ID = new Map(CATALOG.map((p) => [p.id, p]));
+
+/**
+ * Un catalog.json sembrado antes de que la lista de ejemplo trajera costos: en la demo, donde
+ * los conceptos de ejemplo no se editan, toman el costo de la lista. Solo en memoria; en el
+ * equipo del negocio (sin protección) se respeta lo guardado, aunque no tenga costo.
+ */
+function conCostoDeEjemplo(e: PriceEntry): PriceEntry {
+  if (e.costo !== undefined || !conceptLocked(e.id)) return e;
+  const s = SEED_BY_ID.get(e.id);
+  return s?.costo !== undefined && s.precio === e.precio ? { ...e, costo: s.costo } : e;
+}
+
 async function readAll(): Promise<PriceEntry[]> {
   const file = catalogFile();
   const stamp = await statStamp(file);
@@ -80,7 +93,11 @@ async function readAll(): Promise<PriceEntry[]> {
 
   const parsed = await readJsonFile(file, "catalog.json");
   if (Array.isArray(parsed)) {
-    const entries = parsed.map(toEntry).filter((e): e is PriceEntry => e !== null).slice(0, CATALOG_LIMITS.maxConceptos);
+    const entries = parsed
+      .map(toEntry)
+      .filter((e): e is PriceEntry => e !== null)
+      .slice(0, CATALOG_LIMITS.maxConceptos)
+      .map(conCostoDeEjemplo);
     snapshot = stamp ? { file, stamp, entries } : null;
     return entries;
   }

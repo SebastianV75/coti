@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { calculoTexto, inDays, longDate, money, money2, relative, shortDate } from "@/lib/format";
+import { calculoTexto, inDays, longDate, money, money2, relative, shortDate, telefonoMx, unidadPlural } from "@/lib/format";
 
 const norm = (s: string) => s.replace(/ /g, " ");
 
@@ -89,5 +89,36 @@ describe("calculoTexto", () => {
   it("lo dicho en la nota sin cálculo y las partidas antiguas no llevan línea", () => {
     expect(calculoTexto({ fuente: "nota" })).toBeNull();
     expect(calculoTexto({})).toBeNull();
+  });
+});
+
+describe("telefonoMx", () => {
+  it("da formato a los números mexicanos con o sin lada", () => {
+    expect(telefonoMx("5213318425590")).toBe("33 1842 5590");
+    expect(telefonoMx("523344556677")).toBe("33 4455 6677");
+    expect(telefonoMx("3312345678")).toBe("33 1234 5678");
+    expect(telefonoMx("4421234567")).toBe("442 123 4567");
+  });
+
+  it("deja como llegó lo que no es un número de 10 dígitos", () => {
+    expect(telefonoMx(" 12345 ")).toBe("12345");
+    expect(telefonoMx("")).toBe("");
+  });
+});
+
+describe("unidadPlural", () => {
+  it("pone en plural las unidades que son palabras", () => {
+    expect(unidadPlural(20, "servicio")).toBe("servicios");
+    expect(unidadPlural(3, "punto")).toBe("puntos");
+    expect(unidadPlural(2, "unidad")).toBe("unidades");
+    expect(unidadPlural(120, "día")).toBe("días");
+    expect(unidadPlural(1, "servicio")).toBe("servicio");
+  });
+
+  it("no toca las abreviaturas", () => {
+    expect(unidadPlural(5000, "m²")).toBe("m²");
+    expect(unidadPlural(300, "ml")).toBe("ml");
+    expect(unidadPlural(10, "kg")).toBe("kg");
+    expect(unidadPlural(4, "pza")).toBe("pza");
   });
 });

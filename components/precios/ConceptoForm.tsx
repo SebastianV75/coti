@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import {
   CATALOG_LIMITS,
@@ -20,9 +21,6 @@ import type { PriceEntry } from "@/lib/types";
 
 type Campo = "concepto" | "categoria" | "unidad" | "precio" | "costo" | "margen";
 type Errores = Partial<Record<Campo | "form", string>>;
-
-const SELECT_CLASS =
-  "h-12 w-full min-w-0 rounded-xl border border-input bg-card px-3 text-base text-foreground shadow-xs outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 aria-invalid:border-destructive";
 
 const num = (s: string) => {
   const n = parseMonto(s);
@@ -163,11 +161,10 @@ export default function ConceptoForm({
       <div className="grid grid-cols-2 gap-4">
         <Field data-invalid={errores.unidad ? true : undefined}>
           <Label htmlFor={id("unidad")}>Unidad</Label>
-          <select
+          <NativeSelect
             id={id("unidad")}
             value={v.unidad}
             onChange={(e) => set("unidad", e.target.value)}
-            className={SELECT_CLASS}
             aria-invalid={errores.unidad ? true : undefined}
             aria-describedby={describe("unidad")}
           >
@@ -176,7 +173,7 @@ export default function ConceptoForm({
                 {u}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           {errores.unidad && <FieldError id={`${id("unidad")}-error`}>{errores.unidad}</FieldError>}
         </Field>
         <Field data-invalid={errores.costo ? true : undefined}>

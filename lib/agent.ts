@@ -8,6 +8,7 @@ import { calcularTotales, priceConcepts, safeMessage } from "./pricing";
 import { listCatalog } from "./catalog-store";
 import { etiquetaOficio } from "./catalog";
 import { getBusiness } from "./business";
+import { money2 } from "./format";
 import type { AgentStep, LineItem, Quote } from "./types";
 
 export type AgentInput = {
@@ -140,7 +141,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     id: "calcular",
     tool: "cotizacion.calcular",
     label: "Calculé la cotización",
-    detail: `Subtotal $${subtotal.toLocaleString("es-MX")} + IVA = $${total.toLocaleString("es-MX")}`,
+    detail: `Subtotal ${money2(subtotal)} + IVA = ${money2(total)}`,
     ms: since(calcStart),
     status: "ok",
   });
@@ -177,7 +178,7 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     id: "pdf",
     tool: "pdf.generar",
     label: "Armé el PDF",
-    detail: `${Math.max(1, Math.round(pdf.length / 1024))} KB · anticipo de $${anticipo.toLocaleString("es-MX")}`,
+    detail: `${Math.max(1, Math.round(pdf.length / 1024))} KB · anticipo de ${money2(anticipo)}`,
     ms: since(pdfStart),
     status: "ok",
   });

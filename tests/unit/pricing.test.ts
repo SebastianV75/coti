@@ -74,6 +74,8 @@ describe("priceConcepts", () => {
         unidad: "m²",
         precioUnitario: precio("imp-acrilico-5"),
         total: 50 * precio("imp-acrilico-5"),
+        // El costo de ejemplo se copia para la ganancia del dueño; paraCliente lo quita.
+        costoUnitario: CATALOG.find((p) => p.id === "imp-acrilico-5")!.costo,
       },
     ]);
   });
@@ -164,6 +166,7 @@ describe("cálculo y fuente por partida", () => {
         unidad: "m²",
         precioUnitario: limpieza().precio,
         total: 96 * limpieza().precio,
+        costoUnitario: limpieza().costo,
         calculo: "8 × 12 = 96 m²",
         fuente: "foto",
       },
@@ -172,7 +175,13 @@ describe("cálculo y fuente por partida", () => {
 
   it("sin calculo ni fuente la partida queda como antes (sin campos nuevos)", () => {
     const { items } = priceConcepts([{ id: "imp-limpieza", cantidad: 10, unidad: "m²" }]);
-    expect(Object.keys(items[0]).sort()).toEqual(["cantidad", "descripcion", "precioUnitario", "total", "unidad"]);
+    expect(Object.keys(items[0]).sort()).toEqual(["cantidad", "costoUnitario", "descripcion", "precioUnitario", "total", "unidad"]);
+  });
+
+  it("un concepto sin costo no agrega costoUnitario", () => {
+    const sinCosto = CATALOG.map((p) => ({ ...p, costo: undefined }));
+    const { items } = priceConcepts([{ id: "imp-limpieza", cantidad: 10, unidad: "m²" }], { catalog: sinCosto });
+    expect(items[0]).not.toHaveProperty("costoUnitario");
   });
 
   it("guarda la conversión de unidad y deja la cantidad ya convertida", () => {

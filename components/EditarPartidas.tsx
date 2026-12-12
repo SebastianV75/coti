@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 
 /** Lo que el editor necesita de Mis precios: sin costos, que no salen del servidor. */
@@ -28,9 +29,6 @@ type Fila = {
   precio: number;
   cantidad: string;
 };
-
-const SELECT_CLASS =
-  "h-12 w-full min-w-0 rounded-xl border border-input bg-card px-3 text-base text-foreground shadow-xs outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25";
 
 const filasDe = (items: Pick<LineItem, "descripcion" | "cantidad" | "unidad" | "precioUnitario">[]): Fila[] =>
   items.map((it, i) => ({
@@ -56,10 +54,13 @@ export default function EditarPartidas({
   quoteId,
   items,
   catalogo,
+  enviada = false,
 }: {
   quoteId: Quote["id"];
   items: Pick<LineItem, "descripcion" | "cantidad" | "unidad" | "precioUnitario">[];
   catalogo: ConceptoElegible[];
+  /** El cliente ya tiene la versión anterior: al guardar se le recuerda reenviarla. */
+  enviada?: boolean;
 }) {
   const router = useRouter();
   const uid = useId();
@@ -151,7 +152,11 @@ export default function EditarPartidas({
       });
       if (res.ok) {
         const { quote } = (await res.json()) as { quote: Quote };
-        toast.success("Partidas guardadas", { description: `Nuevo total: ${money2(quote.total)}.` });
+        toast.success("Partidas guardadas", {
+          description: enviada
+            ? `Nuevo total: ${money2(quote.total)}. El cliente tiene la versión anterior: reenvíasela por WhatsApp.`
+            : `Nuevo total: ${money2(quote.total)}.`,
+        });
         cerrar();
         router.refresh();
       } else {
@@ -260,11 +265,10 @@ export default function EditarPartidas({
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${uid}-nuevo`}>Agregar concepto</Label>
             <div className="flex gap-2">
-              <select
+              <NativeSelect
                 id={`${uid}-nuevo`}
                 value={nuevo}
                 onChange={(e) => setNuevo(e.target.value)}
-                className={SELECT_CLASS}
               >
                 <option value="">Elige de Mis precios…</option>
                 {categorias.map((cat) => (
@@ -278,7 +282,7 @@ export default function EditarPartidas({
                       ))}
                   </optgroup>
                 ))}
-              </select>
+              </NativeSelect>
               <Button type="button" variant="outline" size="icon" aria-label="Agregar" disabled={!nuevo} onClick={agregar}>
                 <PlusIcon />
               </Button>

@@ -1,6 +1,7 @@
 import { STATUS_LABEL } from "../lib/types";
 import { SEED } from "./seed";
 import { createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx0, mx2, test, vencerSeguimiento } from "./base";
+import resetData from "./global-setup";
 
 // Mismo puerto que playwright.config.ts (E2E_PORT o 3202).
 const PORT = Number(process.env.E2E_PORT) || 3202;
@@ -9,6 +10,12 @@ const enviada = SEED.find((q) => q.id === "e2e-enviada")!;
 const aceptada = SEED.find((q) => q.id === "e2e-aceptada")!;
 
 test.describe("Tablero (/)", () => {
+  // El tablero lista las 50 más recientes: con todo lo que crearon las pruebas anteriores
+  // (de los dos proyectos), las del seed quedarían fuera. Se vuelve a los datos conocidos.
+  test.beforeAll(async () => {
+    await resetData();
+  });
+
   test("carga con cotizaciones y estados", async ({ page }) => {
     await page.goto("/");
 

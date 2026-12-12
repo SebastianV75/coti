@@ -9,7 +9,8 @@ import {
 } from "pdf-lib";
 import type { Quote } from "./types";
 import { OFICIO_LABEL } from "./catalog";
-import { calculoTexto } from "./format";
+import { calculoTexto, telefonoMx, TEXTO } from "./format";
+import { quitarFaltantes } from "./cliente";
 import { getBusiness, type BusinessProfile } from "./business";
 import { totalConLetra } from "./numero-letra";
 
@@ -45,15 +46,6 @@ export type PdfOptions = {
   /** URL pública de la app para el link de pago; por defecto la del perfil. */
   baseUrl?: string;
 };
-
-/** "5213318425590" -> "33 1842 5590"; si no es un número mexicano de 10 dígitos se deja como llegó. */
-function phone(raw: string): string {
-  let d = (raw ?? "").replace(/\D/g, "");
-  if (d.length === 13 && d.startsWith("521")) d = d.slice(3);
-  else if (d.length === 12 && d.startsWith("52")) d = d.slice(2);
-  if (d.length !== 10) return (raw ?? "").trim();
-  return /^(33|55|81)/.test(d) ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}` : `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
-}
 
 const MX_TZ = "America/Mexico_City";
 
@@ -309,29 +301,31 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
   put(bold, "PREPARADA PARA", M, y, 7.5, ACCENT);
   put(bold, "TRABAJO", colB, y, 7.5, ACCENT);
 
-  const left: { font: PDFFont; text: string; size: number; color: ReturnType<typeof rgb> }[] = [
-    { font: bold, text: clienteNombre, size: 12, color: INK },
-  ];
-  if (quote.cliente?.telefono) left.push({ font: regular, text: `Tel. ${phone(quote.cliente.telefono)}`, size: 9.5, color: MUTED });
-  for (const l of wrapText(regular, 9.5, quote.cliente?.direccion || "Dirección por confirmar", 250)) {
+  type Linea = { font: PDFFont; text: string; size: number; color: ReturnType<typeof rgb> };
+  // Un nombre largo se parte en renglones: en una sola línea taparía la columna "Trabajo".
+  const left: Linea[] = wrapText(bold, 12, clienteNombre, 250).map((text) => ({ font: bold, text, size: 12, color: INK }));
+  if (quote.cliente?.telefono) left.push({ font: regular, text: `Tel. ${telefonoMx(quote.cliente.telefono)}`, size: 9.5, color: MUTED });
+  for (const l of wrapText(regular, 9.5, quote.cliente?.direccion || TEXTO.sinDireccion, 250)) {
     left.push({ font: regular, text: l, size: 9.5, color: MUTED });
   }
-  const right: typeof left = [{ font: bold, text: oficio, size: 12, color: INK }];
+  const right: Linea[] = [{ font: bold, text: oficio, size: 12, color: INK }];
   for (const l of wrapText(regular, 9.5, quote.trabajo?.descripcion || "Trabajo descrito con el cliente", R - colB)) {
     right.push({ font: regular, text: l, size: 9.5, color: INK });
   }
-  right.push({ font: regular, text: `Inicio: ${quote.trabajo?.cuando || "Por definir"}`, size: 9.5, color: MUTED });
+  right.push({ font: regular, text: `Inicio: ${quote.trabajo?.cuando || TEXTO.sinFecha}`, size: 9.5, color: MUTED });
 
+  // Los renglones de 12 pt (nombre, oficio) bajan 15; los de 9.5 pt, 12.5.
+  const bajar = (l: Linea, next: Linea | undefined) => (l.size === 12 && next?.size === 12 ? 14 : l.size === 12 ? 15 : 12.5);
   let ay = y - 17;
   let by = y - 17;
-  for (const l of left) {
+  left.forEach((l, i) => {
     put(l.font, l.text, M, ay, l.size, l.color);
-    ay -= l === left[0] ? 15 : 12.5;
-  }
-  for (const l of right) {
+    ay -= bajar(l, left[i + 1]);
+  });
+  right.forEach((l, i) => {
     put(l.font, l.text, colB, by, l.size, l.color);
-    by -= l === right[0] ? 15 : 12.5;
-  }
+    by -= bajar(l, right[i + 1]);
+  });
   y = Math.min(ay, by) - 10;
 
   // ── Tabla de partidas ─────────────────────────────────────────────────────
@@ -400,9 +394,12 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
   rect(M, y - boxH, 4, boxH, ACCENT);
   put(bold, "ANTICIPO PARA ARRANCAR · 50%", M + 18, y - 17, 7.5, ACCENT);
   put(bold, money(quote.anticipo), M + 18, y - 40, 20, INK);
-  putRight(regular, "Saldo contra entrega", R - 14, y - 17, 8.5, MUTED);
+  putRight(regular, TEXTO.saldo, R - 14, y - 17, 8.5, MUTED);
   putRight(bold, money(saldo), R - 14, y - 32, 12, INK);
-  if (payUrl) {
+  if (quote.status === "anticipo_pagado") {
+    // Ya pagada: el link de cobro solo confundiría a quien la vuelva a abrir.
+    put(bold, "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
+  } else if (payUrl) {
     put(regular, "Paga tu anticipo en línea:", M + 18, y - 60, 8.5, MUTED);
     link(payUrl, payUrl, M + 18 + width(regular, 8.5, "Paga tu anticipo en línea:") + 5, y - 60, 8.5);
   } else {
@@ -411,7 +408,11 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
   y -= boxH + 22;
 
   // ── Por confirmar en la visita ────────────────────────────────────────────
-  const faltantes = (quote.faltantes ?? []).map((f) => String(f ?? "")).filter((f) => sanitize(regular, f));
+  // Nombre y teléfono del cliente se piden en la app, no en la visita: no salen aquí.
+  const faltantes = quitarFaltantes(
+    (quote.faltantes ?? []).map((f) => String(f ?? "")),
+    { nombre: true, telefono: true }
+  ).filter((f) => sanitize(regular, f));
   if (faltantes.length) {
     const textW = CW - 44;
     const wrapped = faltantes.map((f) => wrapText(regular, 9.5, f, textW));
