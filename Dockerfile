@@ -40,6 +40,8 @@ ENV NODE_ENV=production \
 # Servidor standalone de Next + estáticos.
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+# Archivos públicos (ejemplo de /nueva: foto y nota de voz).
+COPY --from=build /app/public ./public
 COPY --from=build /ort/onnxruntime-node ./node_modules/onnxruntime-node
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
