@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -9,16 +9,19 @@ import "./globals.css";
  * Geist para leer y para títulos (gruesa y apretada, como el total de un ticket).
  * Geist Mono para folios, cifras de renglón y etiquetas, como la impresión térmica.
  */
-const sans = Geist({
-  subsets: ["latin"],
+// Los archivos van en el repo (subconjunto latin de Google Fonts): con next/font/google el
+// build los descargaba cada vez y, cuando la descarga fallaba, no se desplegaba.
+const sans = localFont({
+  src: "./fonts/geist-latin.woff2",
+  weight: "100 900",
   variable: "--font-body",
   display: "swap",
 });
 
-const mono = Geist_Mono({
-  subsets: ["latin"],
+const mono = localFont({
+  src: "./fonts/geist-mono-latin.woff2",
+  weight: "400 600",
   variable: "--font-code",
-  weight: ["400", "500", "600"],
   display: "swap",
 });
 

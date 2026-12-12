@@ -1,0 +1,3 @@
+Geist y Geist Mono (c) Vercel y basement.studio.
+SIL Open Font License 1.1: https://openfontlicense.org
+Fuente: https://github.com/vercel/geist-font
