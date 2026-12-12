@@ -94,6 +94,8 @@ Preferimos ser claros sobre lo que ya funciona:
 - **WhatsApp integrado** para mandar y recibir mensajes sin salir de Coti.
 - **Cobros reales** con Mercado Pago o Stripe, para que el anticipo llegue directo a tu cuenta.
 
+La lista completa está en la [hoja de ruta](docs/roadmap.md).
+
 ---
 
 ## Probarlo en tu equipo
