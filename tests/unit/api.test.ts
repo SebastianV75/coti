@@ -395,3 +395,21 @@ describe("GET /api/quotes/[id]/pdf con ETag", () => {
     expect(res.headers.get("etag")).not.toBe(etag);
   });
 });
+
+describe("costos privados en la API", () => {
+  it("GET de lista y de una cotización no traen costoUnitario", async () => {
+    await insertQuote(
+      makeQuote({
+        id: "p-costo",
+        status: "borrador",
+        items: [{ descripcion: "Minisplit", cantidad: 1, unidad: "servicio", precioUnitario: 3500, total: 3500, costoUnitario: 2100 }],
+      })
+    );
+    const uno = await (await quoteRoute.GET(new NextRequest(`${BASE}/api/quotes/p-costo`), ctxId("p-costo"))).json();
+    expect(uno.quote.items[0].precioUnitario).toBe(3500);
+    expect(JSON.stringify(uno)).not.toContain("costoUnitario");
+    const lista = await (await quotesRoute.GET()).json();
+    expect(JSON.stringify(lista)).not.toContain("costoUnitario");
+    expect((await getQuote("p-costo"))?.items[0].costoUnitario).toBe(2100);
+  });
+});

@@ -1,20 +1,39 @@
-import { CATALOG } from "./catalog";
+import { CATALOG, categoriaKey } from "./catalog";
 import type { LineItem, PriceEntry } from "./types";
 
 /**
  * Precios del agente: convierte lo que leyó la IA (o el modo demo) en partidas con
  * precios del catálogo. Es determinista y es el único lugar donde se asignan precios:
- * la IA elige conceptos por su id y da cantidades; los precios salen siempre de CATALOG.
+ * la IA elige conceptos por su id y da cantidades; los precios salen siempre del catálogo
+ * vigente del negocio (lib/catalog-store.ts), que llega en `opts.catalog`.
  * Lo que no calza con confianza no se cotiza: queda en `faltantes` para la visita.
  */
 
 /** Id que usa la IA para lo que el trabajo necesita pero no está en el catálogo. */
 export const FUERA_DE_CATALOGO = "fuera_de_catalogo";
 
+/** Ids del catálogo sembrado (el de la demo). */
 export const CATALOG_IDS = CATALOG.map((p) => p.id);
 
-/** Unidades que la IA puede reportar. "cm" se convierte a ml en el servidor. */
-export const UNIDADES = ["m²", "ml", "cm", "pieza", "punto", "servicio"] as const;
+/** Unidades en las que un negocio puede poner precio. */
+export const UNIDADES_CATALOGO = [
+  "m²",
+  "ml",
+  "m³",
+  "pieza",
+  "punto",
+  "servicio",
+  "lote",
+  "hora",
+  "día",
+  "kg",
+  "litro",
+  "viaje",
+] as const;
+export type UnidadCatalogo = (typeof UNIDADES_CATALOGO)[number];
+
+/** Unidades que la IA puede reportar: las del catálogo más "cm" (se convierte a ml en el servidor). */
+export const UNIDADES = [...UNIDADES_CATALOGO, "cm"] as const;
 
 export type ConceptoLeido = {
   /** Id del catálogo, o FUERA_DE_CATALOGO. Si falta, se intenta por texto (formato anterior). */
@@ -71,10 +90,16 @@ function stems(s: string): Set<string> {
  * (sin id): exige coincidencia exacta o al menos dos raíces en común que cubran la
  * mitad del concepto, y que el mejor candidato sea único. Un texto vacío nunca calza.
  */
-export function matchByText(text: string, oficio?: string): PriceEntry | undefined {
+export function matchByText(
+  text: string,
+  oficio?: string,
+  catalog: readonly PriceEntry[] = CATALOG
+): PriceEntry | undefined {
   const n = norm(text);
   if (n.length < 3) return undefined;
-  const pools = oficio ? [CATALOG.filter((p) => p.oficio === oficio), CATALOG] : [CATALOG];
+  const pools = oficio
+    ? [catalog.filter((p) => categoriaKey(p.categoria) === categoriaKey(oficio)), catalog]
+    : [catalog];
   for (const pool of pools) {
     const exact = pool.find((p) => norm(p.concepto) === n);
     if (exact) return exact;
@@ -100,9 +125,26 @@ export function matchByText(text: string, oficio?: string): PriceEntry | undefin
   return undefined;
 }
 
+/**
+ * true si todas (o casi todas) las palabras con contenido del concepto aparecen en el texto.
+ * Lo usa el modo demo para reconocer en la nota conceptos que agregó el negocio.
+ */
+export function conceptoEnTexto(concepto: string, texto: string): boolean {
+  const cw = stems(concepto);
+  if (cw.size === 0) return false;
+  const words = stems(texto);
+  const common = [...cw].filter((w) => words.has(w)).length;
+  return common >= Math.min(2, cw.size) && common / cw.size >= 0.6;
+}
+
+/** Raíces con contenido de un texto ("Instalación de minisplit" → ["insta", "minis"]). */
+export function raices(s: string): string[] {
+  return [...stems(s)];
+}
+
 /* ---------- unidades ---------- */
 
-type Canon = "m²" | "ml" | "cm" | "cm²" | "pieza" | "punto" | "servicio" | "metros";
+type Canon = UnidadCatalogo | "cm" | "cm²" | "metros";
 
 /** Lleva una unidad escrita de cualquier forma a una canónica. "metros" a secas es ambiguo. */
 export function canonUnit(u: string | undefined): Canon | null {
@@ -118,18 +160,33 @@ export function canonUnit(u: string | undefined): Canon | null {
   if (/^(ml|m l|metros? lineal(es)?|mts? lineal(es)?|metro lineal)$/.test(s)) return "ml";
   if (/^(cm2|cm 2|centimetros? cuadrados?)$/.test(s)) return "cm²";
   if (/^(cm|cms|centimetros?)$/.test(s)) return "cm";
+  if (/^(m3|m 3|mts? ?3|metros? cubicos?|mt3)$/.test(s)) return "m³";
   if (/^(pieza|piezas|pza|pzas|pz|unidad|unidades|u)$/.test(s)) return "pieza";
   if (/^(punto|puntos|salida|salidas)$/.test(s)) return "punto";
-  if (/^(servicio|servicios|lote|global|sg|visita|trabajo)$/.test(s)) return "servicio";
+  if (/^(servicio|servicios|global|sg|visita|trabajo)$/.test(s)) return "servicio";
+  if (/^(lote|lotes)$/.test(s)) return "lote";
+  if (/^(h|hr|hrs|hora|horas)$/.test(s)) return "hora";
+  if (/^(dia|dias|jornada|jornadas)$/.test(s)) return "día";
+  if (/^(kg|kgs|kilo|kilos|kilogramo|kilogramos)$/.test(s)) return "kg";
+  if (/^(l|lt|lts|litro|litros)$/.test(s)) return "litro";
+  if (/^(viaje|viajes)$/.test(s)) return "viaje";
   if (/^(m|mt|mts|metro|metros)$/.test(s)) return "metros";
   return null;
 }
 
+/** Conteos que se pueden intercambiar 1 a 1 (una salida es un punto, un servicio es uno). */
 const COUNT = new Set<Canon>(["pieza", "punto", "servicio"]);
+
+/** Unidad del catálogo en su forma canónica, o null si no es una unidad en la que se pueda poner precio. */
+export function unidadCatalogo(u: string | undefined): UnidadCatalogo | null {
+  const c = canonUnit(u);
+  return c && (UNIDADES_CATALOGO as readonly string[]).includes(c) ? (c as UnidadCatalogo) : null;
+}
 
 /**
  * Factor para pasar una cantidad de la unidad dada a la del catálogo, o null si no
- * hay conversión segura (por ejemplo ml contra m²).
+ * hay conversión segura (por ejemplo ml contra m², u horas contra días: una jornada
+ * no siempre son 8 horas). Solo se convierte lo que es exacto.
  */
 export function unitFactor(from: string | undefined, to: string): number | null {
   const target = canonUnit(to);
@@ -145,7 +202,20 @@ export function unitFactor(from: string | undefined, to: string): number | null 
 }
 
 /** Cantidades por encima de esto se tratan como error de lectura y se piden confirmar. */
-const LIMITE: Record<string, number> = { "m²": 5000, ml: 2000, pieza: 200, punto: 200, servicio: 20 };
+const LIMITE: Record<string, number> = {
+  "m²": 5000,
+  ml: 2000,
+  "m³": 1000,
+  pieza: 1000,
+  punto: 200,
+  servicio: 20,
+  lote: 20,
+  hora: 500,
+  "día": 120,
+  kg: 20000,
+  litro: 5000,
+  viaje: 100,
+};
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const FUENTES = ["nota", "foto", "estimado"] as const;
@@ -215,8 +285,9 @@ function label(c: ConceptoLeido): string {
  */
 export function priceConcepts(
   conceptos: ConceptoLeido[],
-  opts: { oficio?: string; textos?: string[]; faltantes?: string[] } = {}
+  opts: { oficio?: string; textos?: string[]; faltantes?: string[]; catalog?: readonly PriceEntry[] } = {}
 ): PricingResult {
+  const catalog = opts.catalog ?? CATALOG;
   const faltantes: string[] = [];
   const ajustes: string[] = [];
   type Acum = { entry: PriceEntry; cantidad: number; calculos: string[]; conversiones: string[]; fuentes: string[] };
@@ -226,9 +297,9 @@ export function priceConcepts(
     const texto = label(c);
     let entry: PriceEntry | undefined;
     if (c.id && c.id !== FUERA_DE_CATALOGO) {
-      entry = CATALOG.find((p) => p.id === c.id);
+      entry = catalog.find((p) => p.id === c.id);
     } else if (!c.id) {
-      entry = matchByText(c.concepto || c.descripcion || "", opts.oficio);
+      entry = matchByText(c.concepto || c.descripcion || "", opts.oficio, catalog);
     }
     if (!entry) {
       if (texto) faltantes.push(`No está en tu catálogo: ${texto}${qtyText(c)}`);
@@ -308,6 +379,8 @@ export function priceConcepts(
       ...(calculo ? { calculo: calculo.length > 200 ? `${calculo.slice(0, 199).trimEnd()}…` : calculo } : {}),
       ...(fuente ? { fuente } : {}),
       ...(conversiones.length ? { conversion: conversiones.join("; ") } : {}),
+      // Copia del costo: si luego cambia en Mis precios, la ganancia de esta cotización no se mueve.
+      ...(typeof entry.costo === "number" && Number.isFinite(entry.costo) ? { costoUnitario: entry.costo } : {}),
     };
   });
 

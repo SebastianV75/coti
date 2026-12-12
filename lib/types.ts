@@ -31,6 +31,11 @@ export type LineItem = {
   fuente?: "nota" | "foto" | "estimado";
   /** Conversión de unidad aplicada a lo que dijo la nota, por ejemplo "350 cm → 3.5 ml". */
   conversion?: string;
+  /**
+   * Copia del costo del concepto al momento de cotizar. Solo para el dueño (ganancia estimada):
+   * nunca sale en el PDF, el WhatsApp ni la página de pago del cliente.
+   */
+  costoUnitario?: number;
 };
 
 export type Quote = {
@@ -74,8 +79,12 @@ export type PriceEntry = {
   id: string;
   concepto: string;
   unidad: string;
+  /** Precio de venta por unidad, sin IVA. */
   precio: number;
-  oficio: string;
+  /** Categoría libre que escribe el negocio ("Climas", "Carpintería"…). */
+  categoria: string;
+  /** Lo que le cuesta al negocio cada unidad. Opcional; solo lo ve el dueño. */
+  costo?: number;
 };
 
 export type JobDraft = {

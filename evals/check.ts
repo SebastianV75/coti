@@ -1,4 +1,4 @@
-import { CATALOG } from "@/lib/catalog";
+import { CATALOG, categoriaKey } from "@/lib/catalog";
 import type { Quote } from "@/lib/types";
 import type { EvalCase } from "./cases";
 
@@ -19,9 +19,9 @@ export function checkCase(c: EvalCase, q: Quote): CaseResult {
   const byConcept = new Map(CATALOG.map((p) => [p.concepto, p]));
   const got = new Map(q.items.map((i) => [byConcept.get(i.descripcion)?.id ?? `?${i.descripcion}`, i]));
 
-  // 1. Oficio principal.
+  // 1. Oficio principal. La IA responde con la categoría del catálogo ("Pintura"); los casos usan el slug.
   const oficios = Array.isArray(c.esperado.oficio) ? c.esperado.oficio : [c.esperado.oficio];
-  add("oficio", oficios.includes(q.trabajo.oficio), q.trabajo.oficio);
+  add("oficio", oficios.map(categoriaKey).includes(categoriaKey(q.trabajo.oficio)), q.trabajo.oficio);
 
   // 2. Conceptos esperados presentes y sin conceptos de más.
   const fl = q.faltantes ?? [];

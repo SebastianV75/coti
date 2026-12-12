@@ -1,15 +1,35 @@
 import type { Metadata } from "next";
-import { InfoIcon } from "lucide-react";
+import { InfoIcon, LockIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
-import { CATALOG, OFICIO_LABEL, OFICIOS } from "@/lib/catalog";
-import { money } from "@/lib/format";
+import NegocioForm from "@/components/precios/NegocioForm";
+import PreciosEditor from "@/components/precios/PreciosEditor";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { getBusiness } from "@/lib/business";
+import { conProteccion } from "@/lib/catalog-api";
+import { CATALOG_LIMITS } from "@/lib/catalog-input";
+import { listCatalog } from "@/lib/catalog-store";
+import { businessLocked } from "@/lib/security/catalog-guard";
+import { securityConfig } from "@/lib/security/config";
 
 export const metadata: Metadata = { title: "Mis precios" };
+export const dynamic = "force-dynamic";
 
-export default function PreciosPage() {
+export default async function PreciosPage() {
+  const conceptos = conProteccion(await listCatalog());
+  const b = getBusiness();
+  const protegido = securityConfig().protectSeeds;
+  const negocio = {
+    nombre: b.nombre,
+    responsable: b.responsable,
+    telefono: b.telefono,
+    ciudad: b.ciudad,
+    giro: b.giro,
+    condicionesPago: b.condicionesPago,
+    garantia: b.garantia,
+    vigenciaDias: b.vigenciaDias,
+  };
+
   return (
     <>
       <TopBar active="precios" />
@@ -17,46 +37,29 @@ export default function PreciosPage() {
         <PageHeader
           eyebrow="Mis precios"
           title="Lo que Coti usa para cotizar."
-          description="Cada concepto con su unidad y precio. Coti toma estos números y no inventa otros. Con el tiempo, aprende de las cotizaciones que ya ganaste."
+          description="Tu lista de conceptos, con unidad y precio. Coti solo cotiza con estos números: lo que no esté aquí queda pendiente para la visita."
         />
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {OFICIOS.map((oficio) => {
-            const items = CATALOG.filter((p) => p.oficio === oficio);
-            return (
-              <Card key={oficio} className="gap-0 py-0">
-                <CardHeader className="border-b py-4 [.border-b]:pb-4">
-                  <CardTitle as="h2">{OFICIO_LABEL[oficio]}</CardTitle>
-                  <CardAction className="type-code self-center text-muted-foreground">
-                    {items.length} conceptos
-                  </CardAction>
-                </CardHeader>
-                <ul className="divide-y">
-                  {items.map((p) => (
-                    <li
-                      key={p.concepto}
-                      className="flex items-start justify-between gap-4 px-4 py-3 sm:px-6"
-                    >
-                      <span className="type-body-sm min-w-0 break-words text-foreground">
-                        {p.concepto}
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end">
-                        <span className="type-heading tnum text-foreground">{money(p.precio)}</span>
-                        <span className="type-code text-muted-foreground">por {p.unidad}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            );
-          })}
-        </div>
+        {protegido && (
+          <Alert variant="warning" role="note">
+            <LockIcon />
+            <AlertTitle>Estás en la demo pública</AlertTitle>
+            <AlertDescription>
+              Los conceptos marcados «De ejemplo» y los datos del negocio no se cambian. Lo que tú agregues sí lo
+              puedes editar o borrar.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <PreciosEditor inicial={conceptos} maximo={CATALOG_LIMITS.maxConceptos} />
+
+        <NegocioForm inicial={negocio} bloqueado={businessLocked()} />
 
         <Alert variant="muted" role="note">
           <InfoIcon />
           <AlertDescription>
-            Precios de referencia de Guadalajara, actualizados en diciembre de 2026. En producción se
-            ajustan solos con el historial de cada negocio y se pueden editar desde el panel de Deska.
+            El costo y el margen solo los ves tú: no salen en el PDF, en el mensaje de WhatsApp ni en la página de pago
+            del cliente.
           </AlertDescription>
         </Alert>
       </main>

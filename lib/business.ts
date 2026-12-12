@@ -1,13 +1,17 @@
+import { readSavedBusiness, type SavedBusiness } from "./business-store";
+
 /**
- * Perfil único del negocio que emite las cotizaciones.
- * Los valores por defecto sirven para la demo; cada uno se puede sobrescribir
- * con una variable de entorno (COTI_NEGOCIO_NOMBRE, COTI_NEGOCIO_TELEFONO, etc.).
+ * Perfil único del negocio que emite las cotizaciones. Prioridad de cada dato:
+ * lo guardado desde la app (`negocio.json`, ver lib/business-store.ts) > variable de
+ * entorno (COTI_NEGOCIO_NOMBRE, COTI_NEGOCIO_TELEFONO, etc.) > valor por defecto de la demo.
  */
 export type BusinessProfile = {
   nombre: string;
   responsable: string;
   telefono: string;
   ciudad: string;
+  /** Giro o descripción corta ("Climas y refrigeración"). Opcional. */
+  giro: string;
   /** Opcional: si viene vacío no se imprime. */
   rfc: string;
   /** Opcional: si viene vacío no se imprime. */
@@ -25,6 +29,7 @@ export const DEFAULT_BUSINESS: BusinessProfile = {
   responsable: "Sebastián Valenzuela",
   telefono: "33 3615 2048",
   ciudad: "Guadalajara, Jalisco",
+  giro: "",
   rfc: "",
   correo: "",
   vigenciaDias: 15,
@@ -54,19 +59,23 @@ function baseUrl(env: Env): string {
   return withScheme.replace(/\/+$/, "");
 }
 
-/** Perfil vigente: valores por defecto con lo que haya en el entorno por encima. */
-export function getBusiness(env: Env = process.env): BusinessProfile {
+/**
+ * Perfil vigente: lo guardado desde la app, luego el entorno, luego los valores por defecto.
+ * `saved` se lee de `negocio.json` (lectura síncrona con caché por huella del archivo).
+ */
+export function getBusiness(env: Env = process.env, saved: SavedBusiness = readSavedBusiness()): BusinessProfile {
   const d = DEFAULT_BUSINESS;
   return {
-    nombre: pick(env, "COTI_NEGOCIO_NOMBRE", d.nombre),
-    responsable: pick(env, "COTI_NEGOCIO_RESPONSABLE", d.responsable),
-    telefono: pick(env, "COTI_NEGOCIO_TELEFONO", d.telefono),
-    ciudad: pick(env, "COTI_NEGOCIO_CIUDAD", d.ciudad),
+    nombre: saved.nombre ?? pick(env, "COTI_NEGOCIO_NOMBRE", d.nombre),
+    responsable: saved.responsable ?? pick(env, "COTI_NEGOCIO_RESPONSABLE", d.responsable),
+    telefono: saved.telefono ?? pick(env, "COTI_NEGOCIO_TELEFONO", d.telefono),
+    ciudad: saved.ciudad ?? pick(env, "COTI_NEGOCIO_CIUDAD", d.ciudad),
+    giro: saved.giro ?? pick(env, "COTI_NEGOCIO_GIRO", d.giro),
     rfc: pick(env, "COTI_NEGOCIO_RFC", d.rfc),
     correo: pick(env, "COTI_NEGOCIO_CORREO", d.correo),
-    vigenciaDias: days(env, d.vigenciaDias),
-    condicionesPago: pick(env, "COTI_CONDICIONES_PAGO", d.condicionesPago),
-    garantia: pick(env, "COTI_GARANTIA", d.garantia),
+    vigenciaDias: saved.vigenciaDias ?? days(env, d.vigenciaDias),
+    condicionesPago: saved.condicionesPago ?? pick(env, "COTI_CONDICIONES_PAGO", d.condicionesPago),
+    garantia: saved.garantia ?? pick(env, "COTI_GARANTIA", d.garantia),
     urlPublica: baseUrl(env),
   };
 }
