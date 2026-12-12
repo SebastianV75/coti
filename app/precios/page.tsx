@@ -20,34 +20,33 @@ export default function PreciosPage() {
           description="Cada concepto con su unidad y precio. Coti toma estos números y no inventa otros. Con el tiempo, aprende de las cotizaciones que ya ganaste."
         />
 
-        <div className="grid gap-4 md:grid-cols-2">
+        {/* En columnas: cada lista mide lo que mide, sin cajas estiradas y medio vacías. */}
+        <div className="gap-4 md:columns-2">
           {OFICIOS.map((oficio) => {
             const items = CATALOG.filter((p) => p.oficio === oficio);
             return (
-              <Card key={oficio} className="gap-0 py-0">
-                <CardHeader className="border-b py-4 [.border-b]:pb-4">
-                  <CardTitle as="h2">{OFICIO_LABEL[oficio]}</CardTitle>
-                  <CardAction className="type-code self-center text-muted-foreground">
-                    {items.length} conceptos
-                  </CardAction>
-                </CardHeader>
-                <ul className="divide-y">
-                  {items.map((p) => (
-                    <li
-                      key={p.concepto}
-                      className="flex items-start justify-between gap-4 px-4 py-3 sm:px-6"
-                    >
-                      <span className="type-body-sm min-w-0 break-words text-foreground">
-                        {p.concepto}
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end">
-                        <span className="type-heading tnum text-foreground">{money(p.precio)}</span>
-                        <span className="type-code text-muted-foreground">por {p.unidad}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
+              <div key={oficio} className="ticket-shadow mb-4 break-inside-avoid">
+                <Card className="edge-perforated gap-0 rounded-md py-2 shadow-none sm:py-2">
+                  <CardHeader className="border-b py-4 [.border-b]:pb-4">
+                    <CardTitle as="h2">{OFICIO_LABEL[oficio]}</CardTitle>
+                    <CardAction className="type-code self-center text-muted-foreground">
+                      {items.length} conceptos
+                    </CardAction>
+                  </CardHeader>
+                  <ul className="py-1">
+                    {items.map((p) => (
+                      <li key={p.concepto} className="flex items-baseline gap-2 px-4 py-2.5 sm:px-6">
+                        <span className="type-body-sm min-w-0 break-words text-foreground">{p.concepto}</span>
+                        <span aria-hidden className="leader" />
+                        <span className="flex shrink-0 flex-col items-end">
+                          <span className="type-heading tnum text-foreground">{money(p.precio)}</span>
+                          <span className="type-code text-muted-foreground">por {p.unidad}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </div>
             );
           })}
         </div>

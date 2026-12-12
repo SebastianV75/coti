@@ -7,11 +7,11 @@
  */
 
 export const BRAND_COLORS = {
-  "ink": "#1b1b1a",
-  "paper": "#f6f2ea",
-  "clay": "#bc4a1f",
-  "clayLight": "#e8895e",
-  "cream": "#fffaf5",
+  "ink": "#111111",
+  "paper": "#f3f1eb",
+  "blue": "#2b3df0",
+  "blueLight": "#8e9aff",
+  "cream": "#ffffff",
   "obra": "#f3cf4a"
 } as const;
 

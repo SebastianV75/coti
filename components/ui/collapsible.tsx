@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "cn"
 import { Collapsible as CollapsiblePrimitive } from "radix-ui"
 
 function Collapsible({
@@ -19,12 +20,18 @@ function CollapsibleTrigger({
   )
 }
 
+/* Abre en 200 ms y cierra en 150 ms: el sistema responde rápido al cerrar. */
 function CollapsibleContent({
+  className,
   ...props
 }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>) {
   return (
     <CollapsiblePrimitive.CollapsibleContent
       data-slot="collapsible-content"
+      className={cn(
+        "overflow-hidden ease-out data-[state=open]:animate-collapsible-down data-[state=open]:duration-200 data-[state=closed]:animate-collapsible-up data-[state=closed]:duration-150",
+        className
+      )}
       {...props}
     />
   )

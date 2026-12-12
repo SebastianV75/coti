@@ -14,7 +14,11 @@ import { apiError } from "@/lib/client/api-error";
 import { longDate, money } from "@/lib/format";
 import { DIAS_POSPONER, recordatorioMensaje } from "@/lib/seguimiento";
 import type { QuoteStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { waLink } from "@/lib/whatsapp";
+
+/** Lo que tarda en cerrarse la fila pospuesta. */
+const SALIDA_MS = 220;
 
 /** Lo mínimo de cada cotización pendiente; lo arma el servidor para que el texto de fechas no cambie al hidratar. */
 export type SeguimientoItem = {
@@ -36,12 +40,15 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [pospuestas, setPospuestas] = useState<ReadonlySet<string>>(new Set());
+  // Fila que se está cerrando: se queda montada lo que dura la animación y luego sale de la lista.
+  const [saliendo, setSaliendo] = useState<ReadonlySet<string>>(new Set());
 
   // El origen se lee después de montar: leerlo en el render rompe la hidratación.
   const [origin, setOrigin] = useState("https://coti.mx");
   useEffect(() => setOrigin(window.location.origin), []);
 
   const visibles = items.filter((i) => !pospuestas.has(i.id));
+  const porAtender = visibles.filter((i) => !saliendo.has(i.id)).length;
 
   async function posponer(item: SeguimientoItem) {
     setBusy(item.id);
@@ -53,7 +60,8 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
       });
       if (res.ok) {
         const data = (await res.json()) as { quote?: { followUpAt?: string } };
-        setPospuestas((prev) => new Set(prev).add(item.id));
+        setSaliendo((prev) => new Set(prev).add(item.id));
+        setTimeout(() => setPospuestas((prev) => new Set(prev).add(item.id)), SALIDA_MS);
         toast.success(`Seguimiento de ${item.cliente} pospuesto`, {
           description: data.quote?.followUpAt
             ? `Te lo recordamos el ${longDate(data.quote.followUpAt)}.`
@@ -78,24 +86,24 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
           Seguimiento de hoy
         </CardTitle>
         <CardDescription>
-          {visibles.length > 0
-            ? "Ya pasó el tiempo de espera. Un mensaje a tiempo cierra más trabajos."
+          {porAtender > 0
+            ? "Ya esperaste. Un mensaje a tiempo cierra el trabajo."
             : "Nadie está esperando tu mensaje."}
         </CardDescription>
-        {visibles.length > 0 && (
+        {porAtender > 0 && (
           <CardAction className="self-center">
-            <Badge variant="warning">{visibles.length} por atender</Badge>
+            <Badge variant="warning" className="tnum">{porAtender} por atender</Badge>
           </CardAction>
         )}
       </CardHeader>
 
       {visibles.length === 0 ? (
-        <Empty className="border-0 py-8">
+        <Empty className={cn("border-0 py-8", pospuestas.size > 0 && "animate-fade-in")}>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <CircleCheckBigIcon />
             </EmptyMedia>
-            <EmptyTitle>Estás al día con tus clientes</EmptyTitle>
+            <EmptyTitle>Al día. Nadie espera tu mensaje</EmptyTitle>
             <EmptyDescription>
               Cuando una cotización enviada o aceptada pase unos días sin respuesta, aparece aquí con el
               mensaje listo para mandar.
@@ -103,62 +111,74 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
           </EmptyHeader>
         </Empty>
       ) : (
-        <ul className="divide-y">
+        <ul className="divide-y-[1.5px] divide-dashed divide-cut">
           {visibles.map((item) => {
             const payUrl = `${origin}/pagar/${item.id}`;
             const href = waLink(item.telefono, recordatorioMensaje(toQuote(item), payUrl));
             return (
               <li
                 key={item.id}
-                className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
+                inert={saliendo.has(item.id) || undefined}
+                className={cn(
+                  "grid transition-[grid-template-rows,opacity] ease-out",
+                  saliendo.has(item.id) ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"
+                )}
+                style={{ transitionDuration: `${SALIDA_MS}ms` }}
               >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <div className="flex items-start justify-between gap-3 sm:justify-start">
-                    <Link
-                      href={`/cotizacion/${item.id}`}
-                      className="type-heading min-w-0 truncate text-foreground hover:underline"
-                    >
-                      {item.cliente}
-                    </Link>
-                    <span className="type-heading tnum shrink-0 text-foreground sm:hidden">
-                      {money(item.total)}
-                    </span>
-                  </div>
-                  <p className="type-caption tnum text-muted-foreground">
-                    <span className="type-code">{item.folio}</span>
-                    <span className="hidden sm:inline"> · {money(item.total)}</span>
-                    {" · "}
-                    anticipo {money(item.anticipo)}
-                  </p>
-                  <p className="type-caption flex items-center gap-1.5 text-foreground">
-                    <ClockIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-                    {item.detalle}
-                  </p>
-                </div>
+                <div className="min-h-0 overflow-hidden">
+                  <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex items-start justify-between gap-3 sm:justify-start">
+                        <Link
+                          href={`/cotizacion/${item.id}`}
+                          className="type-heading -my-3 min-w-0 truncate py-3 text-foreground hover:underline"
+                        >
+                          {item.cliente}
+                        </Link>
+                        <span className="type-heading tnum shrink-0 text-foreground sm:hidden">
+                          {money(item.total)}
+                        </span>
+                      </div>
+                      <p className="type-caption tnum text-muted-foreground">
+                        <span className="type-code">{item.folio}</span>
+                        <span className="hidden sm:inline"> · {money(item.total)}</span>
+                        {" · "}
+                        anticipo {money(item.anticipo)}
+                      </p>
+                      <p className="type-caption flex items-center gap-1.5 text-foreground">
+                        <ClockIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                        {item.detalle}
+                      </p>
+                    </div>
 
-                <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
-                  <Button asChild variant="outline" className="w-full sm:w-auto">
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`Mandar recordatorio a ${item.cliente}`}
-                    >
-                      <WhatsAppIcon data-icon="inline-start" />
-                      Mandar recordatorio
-                    </a>
-                  </Button>
-                  {!item.bloqueada && (
-                    <Button
-                      variant="ghost-muted"
-                      className="w-full sm:w-auto"
-                      disabled={busy === item.id}
-                      aria-label={`Posponer ${DIAS_POSPONER} días el seguimiento de ${item.cliente}`}
-                      onClick={() => void posponer(item)}
-                    >
-                      Posponer {DIAS_POSPONER} días
-                    </Button>
-                  )}
+                    {/* En celular van lado a lado: mandar ocupa lo ancho, posponer lo justo. */}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Mandar recordatorio a ${item.cliente}`}
+                        >
+                          <WhatsAppIcon data-icon="inline-start" />
+                          Mandar recordatorio
+                        </a>
+                      </Button>
+                      {!item.bloqueada && (
+                        <Button
+                          variant="ghost-muted"
+                          className="px-3 sm:px-5"
+                          disabled={busy === item.id}
+                          aria-label={`Posponer ${DIAS_POSPONER} días el seguimiento de ${item.cliente}`}
+                          onClick={() => void posponer(item)}
+                        >
+                          <span>
+                            Posponer<span className="max-sm:sr-only"> {DIAS_POSPONER} días</span>
+                          </span>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </li>
             );

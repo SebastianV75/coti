@@ -127,12 +127,12 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
   {
     group: "Terracota",
     items: [
-      ["clay-50", "Sobre terracota"],
-      ["clay-100", "Marca suave"],
-      ["clay-500", "Primario"],
-      ["clay-600", "Primario hover"],
-      ["clay-700", "Texto de marca"],
-      ["clay-800", "Texto sobre suave"],
+      ["cobalt-50", "Sobre azul"],
+      ["cobalt-100", "Marca suave"],
+      ["cobalt-500", "Primario"],
+      ["cobalt-600", "Primario hover"],
+      ["cobalt-700", "Texto de marca"],
+      ["cobalt-800", "Texto sobre suave"],
     ],
   },
   {
@@ -142,8 +142,8 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
       ["leaf-700", "Éxito"],
       ["ochre-100", "Aviso suave"],
       ["ochre-700", "Aviso"],
-      ["sky-100", "Info suave"],
-      ["sky-700", "Info"],
+      ["violet-100", "Info suave"],
+      ["violet-700", "Info"],
       ["brick-100", "Error suave"],
       ["brick-700", "Error"],
     ],
@@ -212,7 +212,7 @@ export default function SistemaPage() {
           <Logo />
           <PageHeader
             eyebrow="Sistema de diseño · v1"
-            title="Cal, asfalto y terracota."
+            title="Hueso, tinta y azul eléctrico."
             size="lg"
             description="Cómo se ve y cómo habla Coti. Cada pantalla se arma con estos tokens y componentes, hechos sobre shadcn/ui."
           />
@@ -231,8 +231,8 @@ export default function SistemaPage() {
           <div className="grid gap-4 md:grid-cols-3">
             {[
               ["Se lee en segundos", "Qué cotización es, cuánto es el total, cuánto es el anticipo y qué sigue. Todo eso arriba, grande y con números tabulares."],
-              ["Un paso claro por pantalla", "Un solo botón terracota por vista: el siguiente paso. Lo demás es secundario y no compite."],
-              ["Del oficio, no de una app", "Títulos condensados como rótulo de ferretería, folios como sello de talonario, la cinta métrica y el terracota del impermeabilizante. Nada de brillos ni degradados."],
+              ["Un paso claro por pantalla", "Un solo botón azul por vista: el siguiente paso. Lo demás es secundario y no compite."],
+              ["Del oficio, no de una app", "La cotización es un ticket: bordes perforados, línea de corte, cifras en mono y un total grande. Nada de brillos ni degradados."],
             ].map(([t, d]) => (
               <Card key={t} size="sm">
                 <CardHeader>
@@ -258,7 +258,7 @@ export default function SistemaPage() {
 
         <Section id="marca" title="Marca" lead="“coti” en Archivo condensada, como rótulo, y un punto cuadrado: el remate de una cotización terminada. Siempre se usa el componente Logo o los archivos de public/brand, nunca texto escrito.">
           <div className="grid gap-4 md:grid-cols-3">
-            <Demo title="Sobre papel" note="Tinta con punto terracota. Es la versión de todos los días.">
+            <Demo title="Sobre papel" note="Tinta con punto azul. Es la versión de todos los días.">
               <Logo />
               <Logo size="sm" />
             </Demo>
@@ -268,7 +268,7 @@ export default function SistemaPage() {
                 <Logo tone="paper" size="sm" />
               </div>
             </Demo>
-            <Demo title="Ícono" note="“c.” sobre terracota, con el punto en amarillo de obra. Pantalla de inicio, pestaña y Deska.">
+            <Demo title="Ícono" note="“c.” blanca sobre tinta, con el punto azul. Pantalla de inicio, pestaña y Deska.">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/coti-icono.svg" alt="Ícono de Coti" width={72} height={72} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -278,7 +278,7 @@ export default function SistemaPage() {
             </Demo>
           </div>
           <ul className="type-body-sm grid gap-2 text-muted-foreground md:grid-cols-3">
-            <li>El punto siempre es el acento que más contrasta con el fondo: terracota sobre papel, terracota clara sobre oscuro, amarillo de obra sobre terracota.</li>
+            <li>El punto siempre es el acento que más contrasta con el fondo: azul sobre papel y azul claro sobre oscuro.</li>
             <li>El punto es cuadrado con esquinas suaves, como los sellos y las muestras de color. Nunca redondo.</li>
             <li>Los trazos viven en lib/brand.ts y se regeneran con scripts/marca.py. Las imágenes para compartir usan los mismos.</li>
           </ul>
@@ -408,7 +408,7 @@ export default function SistemaPage() {
           </Card>
         </Section>
 
-        <Section id="botones" title="Botones" lead="Un solo botón terracota por vista: el siguiente paso. Todos miden 48 px o más.">
+        <Section id="botones" title="Botones" lead="Un solo botón azul por vista: el siguiente paso. Todos miden 48 px o más.">
           <Card>
             <CardContent className="flex flex-col gap-3">
               <StateMatrix
@@ -456,7 +456,7 @@ export default function SistemaPage() {
           </div>
         </Section>
 
-        <Section id="estados" title="Estados de cotización" lead="Cada estado es una muestra de color, como en un muestrario de pintura, y siempre va con su nombre: el color refuerza, no reemplaza.">
+        <Section id="estados" title="Estados de cotización" lead="Cada estado es un sello, como en un ticket, y siempre lleva su nombre: el color refuerza, no reemplaza.">
           <Card className="py-0">
             <div className="flex flex-col divide-y">
               {STATUSES.map(([status, meaning]) => (
@@ -632,13 +632,13 @@ export default function SistemaPage() {
 
         <Section id="reglas" title="Reglas" lead="Las que más fácil se rompen.">
           <div className="grid gap-4 md:grid-cols-2">
-            <DoDont kind="do" rule="Un solo botón terracota: el siguiente paso.">
+            <DoDont kind="do" rule="Un solo botón azul: el siguiente paso.">
               <div className="flex w-full flex-col gap-2">
                 <Button className="w-full">El cliente aceptó</Button>
                 <Button variant="outline" className="w-full">Reenviar por WhatsApp</Button>
               </div>
             </DoDont>
-            <DoDont kind="dont" rule="Dos botones terracota compiten y el usuario duda.">
+            <DoDont kind="dont" rule="Dos botones azules compiten y el usuario duda.">
               <div className="flex w-full flex-col gap-2">
                 <Button className="w-full">El cliente aceptó</Button>
                 <Button className="w-full">Reenviar por WhatsApp</Button>

@@ -19,7 +19,7 @@
 @custom-variant active (&:active, &[data-preview~="active"]);
 
 /*
- * Coti · cal, asfalto y terracota de impermeabilizante.
+ * Coti · hueso, tinta y un solo azul eléctrico: la cotización como ticket.
  * Rótulo de ferretería para títulos, nota de remisión para folios y medidas.
  * Primitivos por tono; los componentes solo usan los tokens de rol de abajo.
  * Contraste medido (WCAG 2.x) en /sistema. Texto >= 4.5:1, bordes de control >= 3:1.
@@ -28,32 +28,35 @@
   color-scheme: light;
 
   /* Primitivos */
-  --paper-50: #fffdf8;
-  --paper-100: #f6f2ea;
-  --paper-150: #f1ebdf;
-  --paper-200: #efe8da;
-  --paper-300: #e9e1d2;
-  --paper-400: #e5ddcd;
-  --stone-500: #8f826b;
-  --stone-600: #6a6153;
-  --stone-700: #5f5648;
-  --ink-900: #1b1b1a;
-  --ink-950: #161513;
+  --paper-50: #ffffff;
+  --paper-100: #f3f1eb;
+  --paper-150: #ebe8e0;
+  --paper-200: #e6e2d8;
+  --paper-300: #dcd7cb;
+  --paper-400: #dfdad0;
+  --paper-500: #c9c3b3;
+  --stone-500: #87816f;
+  --stone-600: #5d594f;
+  --stone-700: #4f4b42;
+  --ink-900: #111111;
+  --ink-950: #0d0d0c;
+  --ink-000: #000000;
   --obra-300: #f3cf4a;
-  --clay-50: #fffaf5;
-  --clay-100: #f8e6dc;
-  --clay-500: #bc4a1f;
-  --clay-600: #a3401a;
-  --clay-700: #9a3c17;
-  --clay-800: #8a3415;
+  --cobalt-50: #f5f6ff;
+  --cobalt-100: #e6e8fe;
+  --cobalt-500: #2b3df0;
+  --cobalt-600: #2231d4;
+  --cobalt-700: #2333cc;
+  --cobalt-800: #1a2499;
   --leaf-100: #e2efe6;
   --leaf-700: #2f6b4f;
   --ochre-100: #f8edd6;
   --ochre-700: #8a5a12;
-  --sky-100: #e8eef7;
-  --sky-700: #2d5687;
+  --violet-100: #eee9f8;
+  --violet-700: #5a3fa3;
   --brick-100: #f9e9e4;
   --brick-700: #a1311c;
+  --brick-900: #6f1f10;
 
   /* Roles shadcn */
   --background: var(--paper-100);
@@ -62,8 +65,8 @@
   --card-foreground: var(--ink-900);
   --popover: var(--paper-50);
   --popover-foreground: var(--ink-900);
-  --primary: var(--clay-500);
-  --primary-foreground: var(--clay-50);
+  --primary: var(--cobalt-500);
+  --primary-foreground: var(--cobalt-50);
   --secondary: var(--paper-200);
   --secondary-foreground: var(--ink-900);
   --secondary-hover: var(--paper-300);
@@ -72,19 +75,19 @@
   --accent: var(--paper-200);
   --accent-foreground: var(--ink-900);
   --destructive: var(--brick-700);
-  --destructive-foreground: var(--clay-50);
+  --destructive-foreground: var(--cobalt-50);
   --border: var(--paper-400);
   --input: var(--stone-500);
-  --ring: var(--clay-500);
-  --radius: 0.75rem;
+  --ring: var(--cobalt-500);
+  --radius: 0.5rem;
 
   /* Roles propios */
-  --primary-hover: var(--clay-600);
-  --primary-text: var(--clay-700);
-  --primary-soft: var(--clay-100);
-  --primary-soft-foreground: var(--clay-800);
+  --primary-hover: var(--cobalt-600);
+  --primary-text: var(--cobalt-700);
+  --primary-soft: var(--cobalt-100);
+  --primary-soft-foreground: var(--cobalt-800);
   --inverse: var(--ink-900);
-  --inverse-hover: #33312d;
+  --inverse-hover: #2a2a2a;
   --highlight: var(--obra-300);
   --highlight-foreground: var(--ink-900);
   --inverse-foreground: var(--paper-100);
@@ -92,41 +95,50 @@
   --success-soft: var(--leaf-100);
   --warning: var(--ochre-700);
   --warning-soft: var(--ochre-100);
-  --info: var(--sky-700);
-  --info-soft: var(--sky-100);
+  --info: var(--violet-700);
+  --info-soft: var(--violet-100);
   --destructive-soft: var(--brick-100);
   --neutral-soft: var(--paper-200);
   --neutral-soft-foreground: var(--stone-700);
+  /* Línea de corte: los guiones del ticket. Decorativa, no delimita controles. */
+  --cut: var(--paper-500);
+  /* Canto de las teclas: la cara de abajo de un botón con relieve. */
+  --primary-edge: var(--cobalt-800);
+  --inverse-edge: var(--ink-000);
+  --destructive-edge: var(--brick-900);
+  --neutral-edge: var(--paper-500);
+  /* Luz de arriba sobre una tecla de color. */
+  --shine: rgb(255 255 255 / 0.24);
 
   /* Consola del agente: superficie oscura de la pantalla /nueva. */
   --console: var(--ink-950);
-  --console-foreground: #f3ece1;
-  --console-muted: #b9ae9d;
-  --console-subtle: #a59a88;
-  --console-line: #2e2820;
+  --console-foreground: #eeece6;
+  --console-muted: #aeaaa0;
+  --console-subtle: #9a968c;
+  --console-line: #2a2926;
   --console-success: #9ed8b4;
-  --console-active: #e8895e;
+  --console-active: #8e9aff;
 
-  --chart-1: var(--clay-500);
+  --chart-1: var(--cobalt-500);
   --chart-2: var(--leaf-700);
   --chart-3: var(--ochre-700);
-  --chart-4: var(--sky-700);
+  --chart-4: var(--violet-700);
   --chart-5: var(--stone-600);
   --sidebar: var(--paper-50);
   --sidebar-foreground: var(--ink-900);
-  --sidebar-primary: var(--clay-500);
-  --sidebar-primary-foreground: var(--clay-50);
+  --sidebar-primary: var(--cobalt-500);
+  --sidebar-primary-foreground: var(--cobalt-50);
   --sidebar-accent: var(--paper-200);
   --sidebar-accent-foreground: var(--ink-900);
   --sidebar-border: var(--paper-400);
-  --sidebar-ring: var(--clay-500);
+  --sidebar-ring: var(--cobalt-500);
 }
 
 @theme inline {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-body), "Arial Narrow", ui-sans-serif, sans-serif;
+  --font-display: var(--font-body), ui-sans-serif, sans-serif;
   --font-heading: var(--font-sans);
-  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-mono: var(--font-code), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -151,6 +163,8 @@
   --color-destructive-soft: var(--destructive-soft);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-cut: var(--cut);
+  --color-inverse-edge: var(--inverse-edge);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-inverse: var(--inverse);
@@ -188,55 +202,70 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   /* Escala de radios: cada paso tiene un uso. */
-  --radius-sm: 6px; /* acentos pequeños, miniaturas */
-  --radius-md: 8px; /* elementos de menú, celdas */
-  --radius-lg: 10px; /* botones chicos, avisos */
-  --radius-xl: 12px; /* botones, campos, avisos */
-  --radius-2xl: 16px; /* tarjetas, diálogos */
-  --radius-3xl: 20px; /* consola, contenedores grandes */
+  --radius-sm: 4px; /* acentos pequeños, miniaturas */
+  --radius-md: 6px; /* elementos de menú, celdas */
+  --radius-lg: 6px; /* botones chicos, avisos */
+  --radius-xl: 8px; /* botones, campos, avisos */
+  --radius-2xl: 10px; /* tarjetas, diálogos */
+  --radius-3xl: 12px; /* consola, contenedores grandes */
   --radius-4xl: 9999px; /* botón de grabar */
 }
 
-/* Elevación: papel sobre papel. Sombras cálidas, nunca grises puros. */
+/*
+ * Movimiento. Curvas fuertes: las de CSS son demasiado suaves.
+ * ease-out para entrar y responder, ease-in-out para mover en pantalla.
+ * `ease-in` no se usa: arranca lento y la interfaz se siente pesada.
+ * Duraciones: presionar 160 ms, avisos y menús 200 ms, diálogos 200/150 ms.
+ */
 @theme {
-  --shadow-xs: 0 1px 0 rgb(28 25 20 / 0.04);
-  --shadow-sm: 0 1px 0 rgb(28 25 20 / 0.03), 0 1px 2px rgb(28 25 20 / 0.05);
-  --shadow-md: 0 1px 0 rgb(28 25 20 / 0.03), 0 8px 24px -18px rgb(28 25 20 / 0.28);
-  --shadow-lg: 0 1px 2px rgb(28 25 20 / 0.04), 0 12px 32px -16px rgb(28 25 20 / 0.24);
-  --shadow-xl: 0 2px 4px rgb(28 25 20 / 0.04), 0 24px 60px -28px rgb(28 25 20 / 0.45);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/*
+ * Elevación: papel sobre papel. Sombras cálidas, nunca grises puros.
+ * La primera capa es un filo de 1 px que hace de borde sin verse como borde.
+ */
+@theme {
+  --shadow-xs: 0 1px 0 rgb(48 40 16 / 0.06);
+  --shadow-sm: 0 0 0 1px rgb(48 40 16 / 0.07), 0 1px 2px rgb(48 40 16 / 0.1);
+  --shadow-md:
+    0 0 0 1px rgb(48 40 16 / 0.065), 0 2px 3px -1px rgb(48 40 16 / 0.1), 0 14px 28px -18px rgb(48 40 16 / 0.34);
+  --shadow-lg:
+    0 0 0 1px rgb(48 40 16 / 0.07), 0 3px 6px -2px rgb(48 40 16 / 0.12), 0 22px 40px -22px rgb(48 40 16 / 0.4);
+  --shadow-xl:
+    0 0 0 1px rgb(48 40 16 / 0.07), 0 6px 12px -4px rgb(48 40 16 / 0.14), 0 34px 70px -28px rgb(48 40 16 / 0.5);
+  /* Zona hundida: filtros, "Qué sigue", campos. */
+  --inset-shadow-well: inset 0 2px 4px -1px rgb(48 40 16 / 0.13), inset 0 0 0 1px rgb(48 40 16 / 0.05);
 }
 
 /*
  * Escala tipográfica. Nada por debajo de 13 px: lo leen a pleno sol.
- * Una sola familia (Archivo) en dos anchos: condensada y gruesa para títulos
- * y montos, normal para leer. Plex Mono para folios, medidas y etiquetas.
+ * Geist gruesa y apretada para títulos y totales, normal para leer.
+ * Geist Mono para folios, renglones y etiquetas, como la impresión de un ticket.
  */
 @utility type-display {
   font-family: var(--font-display);
   font-size: clamp(2.125rem, 1.4rem + 2.6vw, 3.25rem);
   font-weight: 800;
-  font-stretch: 72%;
   line-height: 0.98;
-  letter-spacing: -0.012em;
-  word-spacing: 0.08em;
+  letter-spacing: -0.04em;
   text-wrap: balance;
 }
 @utility type-title-lg {
   font-family: var(--font-display);
   font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.375rem);
   font-weight: 800;
-  font-stretch: 75%;
   line-height: 1.02;
-  letter-spacing: -0.008em;
-  word-spacing: 0.08em;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 @utility type-title {
   font-size: 1.25rem;
   font-weight: 700;
-  font-stretch: 90%;
   line-height: 1.25;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.02em;
 }
 @utility type-heading {
   font-size: 1.0625rem;
@@ -290,18 +319,17 @@
   font-family: var(--font-display);
   font-size: clamp(2.25rem, 1.8rem + 1.6vw, 3rem);
   font-weight: 800;
-  font-stretch: 78%;
   line-height: 1;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
 @utility type-amount {
   font-family: var(--font-display);
   font-size: 1.75rem;
   font-weight: 750;
-  font-stretch: 80%;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
 }
 @utility tnum {
   font-variant-numeric: tabular-nums;
@@ -330,41 +358,275 @@
   outline-offset: 2px;
 }
 
+/* Movimiento reducido: se quita el desplazamiento y la escala, no la información.
+   Los cambios de color y opacidad siguen, cortos, porque ayudan a entender qué cambió. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Solo color y opacidad: los cambios de transform quedan instantáneos. */
+  * {
+    transition-property: color, background-color, border-color, opacity, box-shadow !important;
+    transition-duration: 120ms !important;
   }
 }
 
 /* ---- Motivos del oficio ---- */
 
 /* Cinta métrica: marcas cada 6 px y una más larga cada 30 px. */
+/* Línea de corte del ticket: guiones como los de la impresión térmica. */
 @utility bg-ruler {
-  background-image:
-    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 30px),
-    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 6px);
-  background-size: 100% 100%, 100% 45%;
+  background-image: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 11px);
+  background-size: 100% 1.5px;
   background-repeat: no-repeat;
-  background-position: left top, left top;
+  background-position: left center;
 }
 
-/* Talonario: borde superior perforado, como hoja arrancada de una libreta de notas. */
+/* La línea de corte se imprime de izquierda a derecha. */
+@keyframes measure {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@utility animate-measure {
+  animation: measure 0.6s var(--ease-in-out) both;
+}
+
+/*
+ * Ticket: bordes de arriba y de abajo perforados, como un comprobante arrancado.
+ * La máscara recorta la sombra propia: la elevación va en el padre con `ticket-shadow`.
+ */
 @utility edge-perforated {
-  -webkit-mask: radial-gradient(circle 6px at 10px 0, transparent 5.5px, #000 6px) top left / 20px 100% repeat-x;
-  mask: radial-gradient(circle 6px at 10px 0, transparent 5.5px, #000 6px) top left / 20px 100% repeat-x;
+  --hole: radial-gradient(circle 5px at 50% 0, transparent 4.5px, #000 5px);
+  --hole-b: radial-gradient(circle 5px at 50% 100%, transparent 4.5px, #000 5px);
+  -webkit-mask: var(--hole) top left / 18px 100% round no-repeat, var(--hole-b) bottom left / 18px 100% round no-repeat;
+  -webkit-mask-composite: source-in;
+  mask: var(--hole) top left / 18px 100% round no-repeat, var(--hole-b) bottom left / 18px 100% round no-repeat;
+  mask-composite: intersect;
+}
+
+/* Arrancado abajo en zigzag: el ticket que sale de la impresora. */
+@utility edge-torn {
+  --paper: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat;
+  --teeth: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) bottom / 12px 6px
+    repeat-x;
+  -webkit-mask: var(--paper), var(--teeth);
+  mask: var(--paper), var(--teeth);
+}
+
+/* Sombra que sigue el recorte del papel (perforado o arrancado). */
+@utility ticket-shadow {
+  filter: drop-shadow(0 0 1px rgb(48 40 16 / 0.22)) drop-shadow(0 12px 16px rgb(48 40 16 / 0.13));
+}
+
+/*
+ * Corte de talón: línea punteada con una muesca a cada lado. Va de orilla a orilla
+ * de una tarjeta con overflow-hidden; `--notch` es el color de lo que hay detrás.
+ */
+@utility ticket-cut {
+  position: relative;
+  border-top: 1.5px dashed var(--cut);
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: -9px;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: var(--notch, var(--background));
+    box-shadow: inset 0 1px 3px rgb(48 40 16 / 0.18);
+  }
+  &::before {
+    left: -8px;
+  }
+  &::after {
+    right: -8px;
+  }
+}
+
+/*
+ * Talonario: las métricas son talones de una misma tira, separados por corte
+ * punteado con muescas. Dos columnas en celular, cuatro en escritorio.
+ */
+@utility talonario {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  & > * {
+    position: relative;
+  }
+  & > :nth-child(even) {
+    border-left: 1.5px dashed var(--cut);
+  }
+  & > :nth-child(n + 3) {
+    border-top: 1.5px dashed var(--cut);
+  }
+  & > :nth-child(even)::before,
+  & > :nth-child(even)::after {
+    content: "";
+    position: absolute;
+    left: -9px;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: var(--background);
+    box-shadow: inset 0 1px 3px rgb(48 40 16 / 0.18);
+  }
+  & > :nth-child(2)::before {
+    top: -8px;
+  }
+  & > :nth-child(4)::after {
+    bottom: -8px;
+  }
+  & > :nth-child(2)::after,
+  & > :nth-child(4)::before {
+    display: none;
+  }
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    & > :nth-child(n + 2) {
+      border-left: 1.5px dashed var(--cut);
+      border-top: 0;
+    }
+    & > :nth-child(n + 2)::before,
+    & > :nth-child(n + 2)::after {
+      content: "";
+      display: block;
+      position: absolute;
+      left: -9px;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: var(--background);
+      box-shadow: inset 0 1px 3px rgb(48 40 16 / 0.18);
+    }
+    & > :nth-child(n + 2)::before {
+      top: -8px;
+      bottom: auto;
+    }
+    & > :nth-child(n + 2)::after {
+      bottom: -8px;
+    }
+  }
+}
+
+/* Puntos guía de la nota de remisión: concepto ........ importe. */
+@utility leader {
+  flex: 1 1 1rem;
+  min-width: 1rem;
+  border-bottom: 2px dotted var(--cut);
+  translate: 0 -0.3em;
+}
+/* El mismo punteado dentro de una etiqueta (en una <dl> no cabe un elemento extra). */
+@utility leader-after {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 0.5rem;
+  &::after {
+    content: "";
+    flex: 1 1 1rem;
+    border-bottom: 2px dotted var(--cut);
+    translate: 0 -0.2em;
+  }
+}
+
+/*
+ * Tecla de máquina registradora: luz arriba, canto abajo. Al presionar baja
+ * sobre su canto. `--edge` es el color del canto y `--light` el brillo superior.
+ */
+@utility key {
+  box-shadow:
+    inset 0 1px 0 var(--light, transparent),
+    0 2px 0 var(--edge, var(--neutral-edge)),
+    0 7px 12px -8px rgb(48 40 16 / 0.45);
+}
+@utility key-down {
+  translate: 0 2px;
+  box-shadow:
+    inset 0 2px 4px rgb(17 17 17 / 0.2),
+    0 0 0 var(--edge, var(--neutral-edge)),
+    0 0 0 0 rgb(48 40 16 / 0);
+}
+
+/*
+ * Sello de goma sobre el ticket. El texto sale de `data-sello` por CSS: el estado
+ * ya se anuncia en el encabezado y aquí es solo la tinta.
+ */
+@utility sello {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border: 4px double currentColor;
+  border-radius: 6px;
+  padding: 0.3rem 0.85rem;
+  rotate: -7deg;
+  font-family: var(--font-mono);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  &::after {
+    content: attr(data-sello);
+  }
+}
+
+/* El golpe del sello: cae desde arriba, rápido, y se queda. */
+@keyframes stamp {
+  from { opacity: 0; scale: 1.55; rotate: -15deg; }
+  60% { opacity: 1; }
+  to { opacity: 1; scale: 1; }
+}
+@utility animate-stamp {
+  animation: stamp 0.28s var(--ease-out) both;
+}
+
+/* El papel acusa el golpe: baja 3 px y regresa. */
+@keyframes thunk {
+  0%, 100% { translate: 0 0; }
+  35% { translate: 0 3px; }
+}
+@utility animate-thunk {
+  animation: thunk 0.24s var(--ease-out) both;
+}
+
+/*
+ * Impresora térmica: el papel avanza a tirones, con tres paradas cortas. La fila
+ * crece de 0 a su alto y el ticket va pegado abajo, así sale por la ranura.
+ */
+@keyframes print-feed {
+  0% { grid-template-rows: 0fr; }
+  14%, 22% { grid-template-rows: 0.2fr; }
+  38%, 46% { grid-template-rows: 0.45fr; }
+  62%, 70% { grid-template-rows: 0.72fr; }
+  100% { grid-template-rows: 1fr; }
+}
+@utility animate-print {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: print-feed 1.1s linear both;
 }
 
 /* Marcatextos amarillo de obra para lo que sigue. */
 @utility mark-highlight {
   background: linear-gradient(transparent 12%, var(--highlight) 12%, var(--highlight) 88%, transparent 88%);
   color: var(--highlight-foreground);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   padding-inline: 0.25em;
+}
+
+/* El marcatextos se pasa de izquierda a derecha cuando cambia lo que sigue. */
+@keyframes highlight-sweep {
+  from { background-size: 0% 100%; }
+}
+@utility animate-highlight {
+  animation: highlight-sweep 0.5s var(--ease-out) 80ms both;
 }
 
 /* Movimiento de la consola del agente. */
@@ -373,7 +635,24 @@
   to { opacity: 1; transform: translateY(0); }
 }
 @utility animate-rise {
-  animation: rise 0.35s cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: rise 0.3s var(--ease-out) both;
+}
+
+/* Confirmación: la palomita aparece desde 0.6, nunca desde 0. */
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+@utility animate-pop {
+  animation: pop 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+/* Aparece en su lugar, sin desplazarse: avisos de error y cambios de estado. */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@utility animate-fade-in {
+  animation: fade-in 0.2s var(--ease-out) both;
 }
 
 @keyframes pulse-dot {
@@ -391,4 +670,21 @@
 @utility animate-wave {
   transform-origin: center;
   animation: wave-bar 0.9s ease-in-out infinite;
+}
+
+/* Sin movimiento, el ticket y el sello no se desplazan: aparecen con opacidad. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-print,
+  .animate-stamp {
+    animation: fade-in 0.2s var(--ease-out) both !important;
+  }
+}
+
+/* Filtro de la lista del tablero (FiltroCotizaciones): oculta las filas de otros estados. */
+[data-filtro="borrador"] [data-status]:not([data-status="borrador"]),
+[data-filtro="enviada"] [data-status]:not([data-status="enviada"]),
+[data-filtro="aceptada"] [data-status]:not([data-status="aceptada"]),
+[data-filtro="anticipo_pagado"] [data-status]:not([data-status="anticipo_pagado"]),
+[data-filtro="perdida"] [data-status]:not([data-status="perdida"]) {
+  display: none;
 }

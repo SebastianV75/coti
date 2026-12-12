@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/* Folio como sello de talonario: mono, en tinta terracota y con marco. */
+/* Folio impreso: mono en tinta azul. El marco queda solo para los sellos de estado. */
 export default function Folio({
   children,
   className,
@@ -11,7 +11,7 @@ export default function Folio({
   return (
     <span
       className={cn(
-        "type-code inline-flex h-7 w-fit shrink-0 items-center rounded-sm border-[1.5px] border-current px-2 tracking-wide whitespace-nowrap text-primary-text tabular-nums",
+        "type-code inline-flex w-fit shrink-0 items-center font-semibold tracking-wide whitespace-nowrap text-primary-text tabular-nums",
         className
       )}
     >

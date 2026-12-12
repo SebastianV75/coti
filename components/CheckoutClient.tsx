@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
+import { LockIcon, TriangleAlertIcon } from "lucide-react";
 import type { Quote } from "@/lib/types";
 import { money2 } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
-import Ruler from "@/components/Ruler";
+import { cn } from "@/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { ButtonFaces } from "@/components/ui/button-faces";
 
 export default function CheckoutClient({ quote, businessName }: { quote: Quote; businessName: string }) {
   const [state, setState] = useState<"form" | "paying" | "done">(
@@ -35,6 +36,9 @@ export default function CheckoutClient({ quote, businessName }: { quote: Quote; 
   useEffect(() => {
     if (state === "done" && justPaid.current) doneRef.current?.focus();
   }, [state]);
+
+  // Solo se celebra el pago recién hecho; si ya estaba pagada, aparece quieta.
+  const celebrar = state === "done" && quote.status !== "anticipo_pagado";
 
   async function pay() {
     if (paying.current) return;
@@ -74,37 +78,50 @@ export default function CheckoutClient({ quote, businessName }: { quote: Quote; 
         </p>
       </div>
 
-      {/* Recibo de talonario: borde perforado arriba, resumen en tinta oscura. */}
-      <div className="edge-perforated overflow-hidden rounded-2xl bg-card shadow-xl">
-        <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
-          <p className="type-caption text-console-muted">Estás pagando a</p>
-          <h1 className="type-heading">{businessName}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="type-caption text-console-muted">Anticipo del 50%</span>
-            <Folio className="text-console-active">{quote.folio}</Folio>
+      {/* El ticket de cobro: perforado, con el importe en tinta y corte de talón. */}
+      <div className={cn("ticket-shadow", celebrar && "animate-thunk [animation-delay:200ms]")}>
+        <div className="edge-perforated rounded-md bg-card">
+          <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
+            <p className="type-caption text-console-muted">Estás pagando a</p>
+            <h1 className="type-heading">{businessName}</h1>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="type-caption text-console-muted">Anticipo del 50%</span>
+              <Folio className="text-console-active">{quote.folio}</Folio>
+            </div>
+            <p className="type-amount-xl mt-1 break-words">{money2(quote.anticipo)}</p>
+            <p className="type-caption tnum text-console-muted">
+              de un total de {money2(quote.total)} · el resto se paga al terminar
+            </p>
           </div>
-          <p className="type-amount-xl mt-1 break-words">{money2(quote.anticipo)}</p>
-          <p className="type-caption tnum text-console-muted">
-            de un total de {money2(quote.total)} · el resto se paga al terminar
-          </p>
-          <Ruler className="mt-4 text-console-line" />
-        </div>
+          <div className="ticket-cut [--notch:var(--secondary)]" />
 
-        {state === "done" ? (
-          <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-            <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
-              <CheckIcon aria-hidden className="size-7" strokeWidth={2.5} />
-            </span>
-            <p ref={doneRef} tabIndex={-1} role="status" className="type-title mt-2 text-foreground outline-none">
-              Anticipo recibido
-            </p>
-            <p className="type-body text-muted-foreground">
-              Le avisamos al negocio. Tu trabajo con{" "}
-              <strong className="font-semibold text-foreground">{businessName}</strong>{" "}
-              quedó apartado.
-            </p>
-            <p className="type-micro mt-4 text-muted-foreground">Pago de prueba · no se cobró dinero real</p>
-          </div>
+          {state === "done" ? (
+            <div className="flex flex-col items-center gap-2 px-6 py-9 text-center">
+              <span
+                aria-hidden
+                data-sello="Pagado"
+                className={cn("sello mb-3 text-[1.75rem] text-success", celebrar && "animate-stamp [animation-delay:80ms]")}
+              />
+              <p
+                ref={doneRef}
+                tabIndex={-1}
+                role="status"
+                className={cn("type-title text-foreground outline-none", celebrar && "animate-rise [animation-delay:220ms]")}
+              >
+                Anticipo recibido
+              </p>
+              <p className={cn("type-body text-muted-foreground", celebrar && "animate-rise [animation-delay:270ms]")}>
+                Le avisamos al negocio. Tu trabajo con{" "}
+                <strong className="font-semibold text-foreground">{businessName}</strong>{" "}
+                quedó apartado.
+              </p>
+              <p className="mt-3 flex w-full items-baseline gap-2 border-t-[1.5px] border-dashed border-cut pt-3">
+                <span className="type-caption text-muted-foreground">Falta al terminar</span>
+                <span aria-hidden className="leader" />
+                <span className="type-heading tnum text-foreground">{money2(quote.total - quote.anticipo)}</span>
+              </p>
+              <p className="type-micro mt-2 text-muted-foreground">Pago de prueba · no se cobró dinero real</p>
+            </div>
         ) : (
           <form
             className="flex flex-col gap-5 px-6 py-6"
@@ -189,16 +206,21 @@ export default function CheckoutClient({ quote, businessName }: { quote: Quote; 
                 size="lg"
                 className="w-full"
                 disabled={!valid || state === "paying"}
+                aria-busy={state === "paying"}
                 aria-describedby={!valid && state === "form" ? "pago-faltan" : undefined}
               >
-                {state === "paying" ? (
-                  <>
-                    <Spinner data-icon="inline-start" />
-                    Procesando…
-                  </>
-                ) : (
-                  <span className="truncate">Pagar {money2(quote.anticipo)}</span>
-                )}
+                <ButtonFaces
+                  active={state === "paying" ? "paying" : "idle"}
+                  faces={{
+                    idle: <span className="truncate">Pagar {money2(quote.anticipo)}</span>,
+                    paying: (
+                      <>
+                        <Spinner />
+                        Procesando…
+                      </>
+                    ),
+                  }}
+                />
               </Button>
               {!valid && state === "form" && (
                 <FieldDescription id="pago-faltan" className="text-center">
@@ -212,6 +234,7 @@ export default function CheckoutClient({ quote, businessName }: { quote: Quote; 
             </p>
           </form>
         )}
+        </div>
       </div>
 
       <p className="type-micro text-center text-muted-foreground">
