@@ -18,7 +18,11 @@ Con Coti manda una foto y una nota de voz, como se lo contaría a su ayudante, y
 
 **La IA interpreta; los precios no los decide ella.** Claude mira las fotos, entiende la nota y escribe el mensaje. Los precios salen de la lista del negocio y las cuentas las hace el código. Lo que no está en la lista, o no se puede medir, queda marcado como pendiente. Si falta el nombre o el teléfono del cliente, Coti lo pregunta antes de enviar.
 
-Después de enviar, Coti cobra el anticipo (pago de prueba en la demo), avisa a quién dar seguimiento hoy y muestra al dueño la ganancia estimada. También vive dentro de Deska: un panel enseña lo que está por cobrar y abre cada cotización.
+Antes de mandar, el contratista puede corregir las cantidades, quitar partidas o agregar conceptos de su lista. Si falta una cantidad de un concepto conocido, Coti la pregunta en la cotización; lo que no se sabe queda para la visita. El WhatsApp se abre desde el ticket recién creado o desde la cotización, y el contratista confirma el envío.
+
+El cliente recibe un enlace donde primero puede revisar los conceptos, los importes y lo que queda por confirmar; también puede descargar el PDF o escribir una duda. Después puede apartar el trabajo con el anticipo (pago de prueba en la demo; no se cobra dinero real).
+
+El tablero muestra a quién dar seguimiento hoy y rescata los borradores que llevan más de tres horas sin enviar. El botón principal cambia según el estado: enviar, dar seguimiento o mandar el link del anticipo. Coti también vive dentro de Deska: un panel enseña lo que está por cobrar y permite abrir cada cotización.
 
 Hecho en Guadalajara para el Deskathon 2026.
 

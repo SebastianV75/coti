@@ -49,11 +49,13 @@ Mientras trabaja, Coti te enseña qué está haciendo en cada momento: escuchar 
 - **🎙️ Te escucha.** Entiende notas de voz en español, dichas como hablas normalmente. En la demo el audio se transcribe con Groq (Whisper en la nube) y no se guarda: solo queda el texto. Si corres Coti en tu equipo, también puede transcribir ahí mismo, sin internet.
 - **📸 Ve el trabajo.** Lee las fotos y detecta lo que importa para cotizar: grietas, humedad, tipo de superficie, accesos.
 - **💰 Cotiza con tus precios.** Nunca inventa cifras. Usa tu lista de precios, y si le falta un dato lo deja marcado como “por confirmar en la visita”.
-- **❓ Pregunta lo que falta.** Si la nota no trae el nombre o el teléfono del cliente, te lo pide antes de mandar la cotización.
+- **❓ Pregunta lo que falta.** Si no viene el nombre o el teléfono, te lo pide. Si falta la cantidad de un concepto de tu lista, puedes responder ahí mismo o dejarlo para la visita.
 - **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas con su cálculo, IVA y anticipo del 50 %.
-- **💬 Lo manda por WhatsApp.** Redacta el mensaje para el cliente, con el tono correcto y el link de pago.
+- **✏️ Te deja corregirlo.** Cambia cantidades, quita partidas o agrega conceptos de Mis precios; el servidor vuelve a calcular los totales.
+- **💬 Te ayuda a mandarlo por WhatsApp.** Puedes enviarlo desde el ticket o desde la cotización. Coti abre WhatsApp con el mensaje y el link; tú confirmas el envío.
 - **✅ Cobra el anticipo.** El cliente paga desde su celular y a ti te aparece cobrado.
-- **🔔 No deja que se te escape nadie.** Cada cotización tiene su estado (enviada, aceptada, anticipo pagado, perdida) y el tablero te dice a quién toca escribirle hoy, con el recordatorio de WhatsApp ya redactado.
+- **🧾 El cliente revisa antes de pagar.** Ve conceptos, importes, lo que queda por confirmar y puede descargar el PDF o escribirte una duda.
+- **🔔 No deja que se te escape nadie.** El tablero te dice a quién toca escribirle hoy; también recupera borradores que llevan más de tres horas sin mandar.
 - **📊 Te muestra cómo va tu negocio.** Cuánto has cotizado, cuánto ya cobraste, cuánto falta por cobrar y cuántas cotizaciones cierras.
 
 ## Para quién es
@@ -62,7 +64,7 @@ Para cualquier negocio que cotiza por trabajo. La demo trae una lista de ejemplo
 
 En **Mis precios** agregas, editas y borras tus conceptos (con su unidad, precio y categoría), creas categorías nuevas con solo escribirlas, o pegas tu lista desde Excel o Google Sheets. Coti cotiza solo con esos números: lo que no esté en tu lista queda pendiente para la visita.
 
-Si anotas tu costo, Coti te sugiere el precio con el margen que elijas y te muestra la ganancia estimada de cada cotización. El costo y la ganancia solo los ves tú: no salen en el PDF, en el mensaje de WhatsApp ni en la página de pago. Ahí mismo, en **Mi negocio**, pones el nombre, el teléfono, las condiciones de pago y la garantía que salen en cada cotización.
+Si anotas tu costo, Coti te sugiere el precio con el margen que elijas y muestra la ganancia estimada en la cotización. El costo y la ganancia no se incluyen en el PDF, el mensaje de WhatsApp ni el checkout del cliente. En **Mi negocio** pones el nombre, el teléfono, las condiciones de pago y la garantía que salen en cada cotización.
 
 En la demo pública los conceptos de ejemplo y los datos del negocio no se cambian; lo que tú agregues sí.
 
@@ -86,12 +88,14 @@ Preferimos ser claros sobre lo que ya funciona:
 | PDF de la cotización | ✅ Funciona |
 | Mensaje de WhatsApp | ✅ Se abre WhatsApp con el mensaje ya escrito; lo envías tú |
 | Cobro del anticipo | 🧪 Pago de prueba: muestra el flujo completo, **no cobra dinero real** |
+| Edición y envío | ✅ Puedes corregir las partidas y abrir WhatsApp desde el ticket o la cotización |
 | Cuentas para varios usuarios | ⏳ Fuera del alcance del hackathon |
 
 ## Lo que sigue
 
-- **Aprender tus precios** de las cotizaciones que ya hiciste, no solo de una lista.
-- **WhatsApp integrado** para mandar y recibir mensajes sin salir de Coti.
+- **Cliente participa:** aceptar la cotización desde su enlace y saber si ya la abrió.
+- **Trabajar sin señal:** guardar borradores en el teléfono y enviarlos cuando vuelva internet.
+- **Después del anticipo:** programar el inicio, recordar el saldo y cerrar el trabajo.
 - **Cobros reales** con Mercado Pago o Stripe, para que el anticipo llegue directo a tu cuenta.
 
 La lista completa está en la [hoja de ruta](docs/roadmap.md).
@@ -140,7 +144,7 @@ npm run test:e2e    # recorridos en navegador con Playwright
 
 - **App:** Next.js y React, pensada primero para celular.
 - **IA:** Claude lee las fotos, entiende el trabajo y redacta el mensaje.
-- **Audio:** Groq (Whisper en la nube) si hay llave; si no, en el equipo con Parakeet (vía Hex) o Whisper.
+- **Audio:** Groq (Whisper en la nube) si hay llave; si no, Whisper en el equipo.
 - **PDF:** generado en el servidor con `pdf-lib`.
 - **Datos:** se guardan en archivos JSON, sin base de datos que instalar.
 
