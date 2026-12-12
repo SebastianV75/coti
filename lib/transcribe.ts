@@ -25,6 +25,33 @@ function chain(): Engine[] {
   return [...(groqConfigured() ? (["groq"] as const) : []), "hex", "whisper"];
 }
 
+/**
+ * Whisper dicta los teléfonos por grupos y a veces los separa con comas o puntos
+ * ("33, 12, 34, 56, 78"). Una racha de 3 o más grupos cortos que suma 10 dígitos
+ * (12 con lada 52) al final de la racha se reescribe con espacios: "33 12 34 56 78". Montos como
+ * "1,200" no cambian: ahí la coma no lleva espacio.
+ */
+export function juntarTelefonos(text: string): string {
+  return text.replace(/\d{1,4}(?:[,.]?\s+\d{1,4}){2,}/g, (run) => {
+    const grupos = run.split(/[,.]?\s+/);
+    const seps = run.match(/[,.]?\s+/g) ?? [];
+    // El teléfono es la cola de la racha ("Patria 1200, 33, 12, …"): se busca el inicio que deja 10 o 12 dígitos al final.
+    const j = grupos.length - 1;
+    for (let i = 0; i <= j - 2; i++) {
+      const digitos = grupos.slice(i).join("").length;
+      if (digitos === 10 || (digitos === 12 && grupos[i].startsWith("52"))) {
+        let out = "";
+        for (let k = 0; k < grupos.length; k++) {
+          out += grupos[k];
+          if (k < seps.length) out += k >= i ? " " : seps[k];
+        }
+        return out;
+      }
+    }
+    return run;
+  });
+}
+
 /** Devuelve el texto, o null si el motor no está disponible (Hex sin instalar). */
 async function run(engine: Engine, audio: Audio): Promise<string | null> {
   if (engine === "groq") return transcribeWithGroq(audio.buffer, audio.mimeType);
@@ -41,8 +68,9 @@ export async function transcribeAudio(audio: Audio): Promise<Transcription> {
   const failures: string[] = [];
   for (const engine of chain()) {
     try {
-      const text = await run(engine, audio);
-      if (text === null) continue;
+      const raw = await run(engine, audio);
+      if (raw === null) continue;
+      const text = juntarTelefonos(raw);
       return text ? { text, engine } : { text: "", engine, warning: NO_VOICE };
     } catch (err) {
       failures.push(`${engine}: ${err instanceof Error ? err.message : String(err)}`);

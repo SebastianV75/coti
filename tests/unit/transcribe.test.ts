@@ -153,3 +153,20 @@ describe("warmUpTranscription", () => {
     expect(await warm()).toBe("error");
   });
 });
+
+describe("juntarTelefonos", () => {
+  it("quita las comas que Whisper pone entre los grupos de un teléfono", async () => {
+    const { juntarTelefonos } = await import("@/lib/transcribe");
+    expect(juntarTelefonos("Su celular es 33, 12, 34, 56, 78.")).toBe("Su celular es 33 12 34 56 78.");
+    expect(juntarTelefonos("Su cel es 33. 1677. 2210 y quiere")).toBe("Su cel es 33 1677 2210 y quiere");
+    expect(juntarTelefonos("Avenida Patria 1200, 33, 12, 34, 56, 78")).toBe("Avenida Patria 1200, 33 12 34 56 78");
+    expect(juntarTelefonos("52, 33, 12, 34, 56, 78")).toBe("52 33 12 34 56 78");
+  });
+
+  it("no toca medidas, montos ni listas cortas", async () => {
+    const { juntarTelefonos } = await import("@/lib/transcribe");
+    for (const t of ["Mide 8 por 12, son 96 metros.", "Cuesta 1,200 pesos.", "Son 10, 20 y 30 metros.", "Tiene 3, 4, 5 grietas."]) {
+      expect(juntarTelefonos(t)).toBe(t);
+    }
+  });
+});

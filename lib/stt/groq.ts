@@ -6,6 +6,13 @@ export const GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 export const GROQ_MODEL = "whisper-large-v3-turbo";
 export const GROQ_TIMEOUT_MS = 30_000;
 const RETRY_DELAY_MS = 800;
+/**
+ * Vocabulario del oficio para Whisper: sin él escribe "gridetas" por "grietas".
+ * Sin números ni nombres: si el audio viene en silencio y Whisper repite el
+ * prompt, no puede salir un teléfono o un cliente inventado (y se descarta abajo).
+ */
+export const GROQ_PROMPT =
+  "Nota de voz de un contratista: impermeabilización de azotea, grietas y fisuras, tinaco, bajada de agua, metros cuadrados, metros lineales, pintura, resane, plomería, electricidad, albañilería.";
 const MAX_RETRY_DELAY_MS = 3_000;
 
 const EXTENSIONS: [string, string][] = [
@@ -51,6 +58,7 @@ async function request(apiKey: string, buffer: Buffer, mimeType: string): Promis
   form.append("language", "es");
   form.append("response_format", "json");
   form.append("temperature", "0");
+  form.append("prompt", GROQ_PROMPT);
   try {
     return await fetch(GROQ_URL, {
       method: "POST",
@@ -93,5 +101,8 @@ export async function transcribeWithGroq(buffer: Buffer, mimeType: string): Prom
   } catch {
     throw new Error("Groq devolvió una respuesta que no pude leer");
   }
-  return typeof data.text === "string" ? data.text.trim() : "";
+  const text = typeof data.text === "string" ? data.text.trim() : "";
+  // Con audio en silencio Whisper a veces devuelve el propio prompt: eso no es voz.
+  // Solo cuenta como eco un trozo largo: una nota corta como "grietas" sí es voz.
+  return text.length >= 40 && GROQ_PROMPT.includes(text) ? "" : text;
 }

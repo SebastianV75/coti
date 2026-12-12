@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GROQ_MODEL, GROQ_URL, transcribeWithGroq } from "@/lib/stt/groq";
+import { GROQ_MODEL, GROQ_PROMPT, GROQ_URL, transcribeWithGroq } from "@/lib/stt/groq";
 
 const audio = Buffer.from("audio-falso");
 
@@ -31,6 +31,14 @@ describe("transcribeWithGroq", () => {
     expect(form.get("model")).toBe(GROQ_MODEL);
     expect(form.get("language")).toBe("es");
     expect((form.get("file") as File).name).toBe("nota.webm");
+    expect(form.get("prompt")).toBe(GROQ_PROMPT);
+  });
+
+  it("descarta el prompt devuelto como si fuera voz, pero no una nota corta", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ text: GROQ_PROMPT })));
+    expect(await transcribeWithGroq(audio, "audio/webm")).toBe("");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ text: "grietas" })));
+    expect(await transcribeWithGroq(audio, "audio/webm")).toBe("grietas");
   });
 
   it("falla sin llamar a la red si falta la llave", async () => {
