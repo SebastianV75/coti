@@ -1,3 +1,4 @@
+import { paraCliente } from "@/lib/ganancia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -225,7 +226,7 @@ export default async function QuotePage({
           {/* Panel de acciones: en celular va primero para ver total, anticipo y qué sigue. */}
           <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
             {(falta.nombre || falta.telefono) && <CompletarDatos quoteId={quote.id} falta={falta} />}
-            <QuoteActions quote={quote} bloqueada={bloqueada} />
+            <QuoteActions quote={paraCliente(quote)} bloqueada={bloqueada} />
             <GananciaEstimada items={quote.items} />
 
             {quote.transcripcion && (
