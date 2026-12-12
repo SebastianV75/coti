@@ -60,7 +60,7 @@ export default function TopBar({ active, cta = "primary" }: { active?: Section; 
   const business = getBusiness();
   return (
     /* Fondo sólido: translúcido dejaba ver la consola oscura de /nueva al hacer scroll y bajaba el contraste del texto. */
-    <header className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background">
+    <header data-slot="topbar" className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background">
       {/* Absolute y no fixed: Next avisa de auto-scroll si el primer elemento es fixed. */}
       <a
         href="#contenido"

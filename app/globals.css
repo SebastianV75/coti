@@ -342,6 +342,13 @@
   html {
     @apply font-sans antialiased;
   }
+  /* La barra de arriba (TopBar) es fija: el foco y los anclajes quedan debajo de ella, no tapados. */
+  html:has([data-slot="topbar"]) {
+    scroll-padding-top: 8rem;
+    @media (width >= 40rem) {
+      scroll-padding-top: 5.5rem;
+    }
+  }
   body {
     @apply bg-background text-foreground;
   }
@@ -594,20 +601,36 @@
 }
 
 /*
- * Impresora térmica: el papel avanza a tirones, con tres paradas cortas. La fila
- * crece de 0 a su alto y el ticket va pegado abajo, así sale por la ranura.
+ * Impresora térmica: el papel avanza a tirones, con tres paradas cortas, y sale
+ * por la ranura de arriba hacia abajo.
  */
 @keyframes print-feed {
-  0% { grid-template-rows: 0fr; }
-  14%, 22% { grid-template-rows: 0.2fr; }
-  38%, 46% { grid-template-rows: 0.45fr; }
-  62%, 70% { grid-template-rows: 0.72fr; }
-  100% { grid-template-rows: 1fr; }
+  0% { translate: 0 -100%; }
+  14%, 22% { translate: 0 -80%; }
+  38%, 46% { translate: 0 -55%; }
+  62%, 70% { translate: 0 -28%; }
+  100% { translate: 0 0; }
 }
+/* Solo se mueve el papel (translate) dentro de una ranura que lo recorta: no hay layout por cuadro. */
 @utility animate-print {
-  display: grid;
-  grid-template-rows: 1fr;
-  animation: print-feed 1.1s linear both;
+  overflow: clip;
+  & > * {
+    animation: print-feed 1.1s linear both;
+  }
+}
+
+/* Área táctil de 44 px en botones compactos, sin cambiar cómo se ven. */
+@utility hit-44 {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    translate: -50% -50%;
+  }
 }
 
 /* Marcatextos amarillo de obra para lo que sigue. */
@@ -674,7 +697,7 @@
 
 /* Sin movimiento, el ticket y el sello no se desplazan: aparecen con opacidad. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-print,
+  .animate-print > *,
   .animate-stamp {
     animation: fade-in 0.2s var(--ease-out) both !important;
   }

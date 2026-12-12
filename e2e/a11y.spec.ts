@@ -10,6 +10,7 @@ const PAGINAS = [
   { nombre: "precios", ruta: "/precios" },
   { nombre: "cotizacion", ruta: "/cotizacion/e2e-enviada" },
   { nombre: "pagar", ruta: "/pagar/e2e-aceptada" },
+  { nombre: "sistema", ruta: "/sistema" },
 ];
 
 async function revisar(page: Page): Promise<Result[]> {
@@ -81,6 +82,13 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     await page.goto("/cotizacion/e2e-borrador");
     await page.getByText("Ver el mensaje de WhatsApp").click();
     comprobar("cotizacion-mensaje", info.project.name, await revisar(page), info);
+  });
+
+  test("cotizacion: editor de partidas abierto", async ({ page }, info) => {
+    await page.goto("/cotizacion/e2e-borrador");
+    await page.getByRole("button", { name: "Editar partidas" }).click();
+    await expect(page.getByRole("heading", { name: "Editar partidas" })).toBeFocused();
+    comprobar("cotizacion-editor", info.project.name, await revisar(page), info);
   });
 
   test("404 por defecto", async ({ page, allowConsole }, info) => {
