@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import "../../deska-panel/seguimiento.js";
-import { estadoDeSeguimiento, pendientesDeSeguimiento, recordatorioMensaje } from "@/lib/seguimiento";
+import { borradoresOlvidados, detalleBorrador, estadoDeSeguimiento, pendientesDeSeguimiento, recordatorioMensaje } from "@/lib/seguimiento";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { waLink } from "@/lib/whatsapp";
 
@@ -9,6 +9,8 @@ type Estado = { pagadas: string[]; seguimientos: string[] };
 const panel = (globalThis as unknown as {
   CotiSeguimiento: {
     pendientes(q: Quote[], now: Date): { quote: Quote; diasDesdeEnvio: number }[];
+    borradores(q: Quote[], now: Date): { quote: Quote; dias: number; horas: number }[];
+    detalleBorrador(dias: number, horas: number): string;
     detalle(status: QuoteStatus, dias: number): string;
     mensaje(q: Quote, payUrl: string): string;
     waLink(tel: string, texto: string): string | null;
@@ -60,6 +62,22 @@ describe("panel de Deska: mismas reglas que la app", () => {
       expect(panel.detalle(q.status, 4)).toBe(estadoDeSeguimiento(q.status, 4));
     }
     expect(panel.waLink("123", "hola")).toBeNull();
+  });
+});
+
+describe("panel de Deska: borradores olvidados", () => {
+  it("elige los mismos borradores y los describe igual que la app", () => {
+    const quotes = [
+      ...QUOTES,
+      quote("h", "borrador", { createdAt: "2026-12-11T16:30:00Z" }), // hace 1.5 h: todavía no
+      quote("i", "borrador", { createdAt: "2026-12-11T12:00:00Z" }), // hace 6 h
+      quote("seed-x", "borrador", { createdAt: "2026-11-01T12:00:00Z" }),
+    ];
+    const app = borradoresOlvidados(quotes, NOW);
+    const suyo = panel.borradores(quotes, NOW);
+    expect(suyo.map((b) => [b.quote.id, b.dias, b.horas])).toEqual(app.map((b) => [b.quote.id, b.dias, b.horas]));
+    expect(app.map((b) => b.quote.id)).toEqual(["e", "i"]);
+    for (const b of app) expect(panel.detalleBorrador(b.dias, b.horas)).toBe(detalleBorrador(b.dias, b.horas));
   });
 });
 

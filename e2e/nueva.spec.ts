@@ -52,7 +52,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(consola.getByText("Cotización lista")).toBeVisible();
     const folio = ((await consola.getByText(/^COT-\d{4}-\d{4}$/).textContent()) ?? "").trim();
 
-    await consola.getByRole("link", { name: /Ver y enviar la cotización/ }).click();
+    await consola.getByRole("link", { name: /Revisar y editar/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: /Laura Mendoza/ })).toBeVisible();
     await expect(page.getByText(folio).first()).toBeVisible();
@@ -84,7 +84,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     expect(cuerpo).toContain('name="photos"');
 
     await esperarCotizacion(page);
-    await page.getByRole("link", { name: /Ver y enviar la cotización/ }).click();
+    await page.getByRole("link", { name: /Revisar y editar/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\//);
   });
 
@@ -100,14 +100,14 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(generar).toBeEnabled();
     await generar.click();
     await esperarCotizacion(page);
-    await page.getByRole("link", { name: /Ver y enviar la cotización/ }).click();
+    await page.getByRole("link", { name: /Revisar y editar/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\//);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
   test("Probar con un ejemplo: carga foto, nota de voz y nota, corre el agente y llega a la cotización", async ({ page }) => {
     await page.goto("/nueva");
-    await expect(page.getByRole("heading", { name: "¿No tienes una azotea a la mano?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /azotea/ })).toBeVisible();
     const generar = page.getByRole("button", { name: "Generar cotización" });
     await expect(generar).toBeDisabled();
 
@@ -132,7 +132,7 @@ test.describe("Nueva cotización (/nueva)", () => {
 
     const consola = await esperarCotizacion(page);
     await expect(consola.getByText("Cotización lista")).toBeVisible();
-    await consola.getByRole("link", { name: /Ver y enviar la cotización/ }).click();
+    await consola.getByRole("link", { name: /Revisar y editar/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: /Ricardo Ortega/ })).toBeVisible();
 
@@ -151,7 +151,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
 
     await page.getByRole("button", { name: "Quitar ejemplo" }).click();
-    await expect(page.getByRole("heading", { name: "¿No tienes una azotea a la mano?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /azotea/ })).toBeVisible();
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
     await expect(page.getByText("0/6", { exact: true })).toBeVisible();
     await expect(page.locator("audio")).toHaveCount(0);
@@ -228,6 +228,60 @@ test.describe("Nueva cotización (/nueva)", () => {
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await esperarCotizacion(page);
     await expectNoHorizontalOverflow(page);
+  });
+});
+
+test.describe("Nueva cotización: mandarla desde el ticket", () => {
+  async function idDelTicket(page: Page) {
+    const href = await page.getByRole("link", { name: /Revisar y editar/ }).getAttribute("href");
+    return href!.split("/").pop()!;
+  }
+
+  test("con teléfono: Enviar por WhatsApp abre wa.me y la marca como enviada", async ({ page, externalHits }) => {
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Pintar la sala para Mario Pérez, su cel 33 1234 5678, 40 metros");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await esperarCotizacion(page);
+    const id = await idDelTicket(page);
+
+    const enviar = page.getByRole("link", { name: "Enviar por WhatsApp" });
+    await expect(enviar).toHaveAttribute("href", /localhost%3A\d+%2Fpagar%2F/);
+    const popup = page.waitForEvent("popup");
+    await enviar.click();
+    await popup;
+    expect(externalHits.some((u) => u.startsWith("https://wa.me/523312345678?text="))).toBe(true);
+
+    await expect(page.getByRole("status").filter({ hasText: "Quedó como enviada" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
+    await expect.poll(async () => (await getQuote(page.request, id)).status).toBe("enviada");
+  });
+
+  test("sin teléfono: lo pide ahí mismo, lo guarda y deja mandarla", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Pintar la sala de la casa, unos 30 metros");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await esperarCotizacion(page);
+    const id = await idDelTicket(page);
+
+    const form = page.getByRole("form", { name: "Teléfono para mandarla" });
+    const enviarSinTel = form.getByRole("button", { name: "Enviar por WhatsApp" });
+    await expect(enviarSinTel).toBeDisabled();
+    await expect(enviarSinTel).toHaveAccessibleDescription("La nota no traía el teléfono del cliente.");
+
+    const campo = form.getByLabel("¿A qué número se la mando?");
+    await campo.fill("33 12");
+    await form.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(campo).toHaveAttribute("aria-invalid", "true");
+    await expect(form).toContainText("10 dígitos");
+
+    await campo.fill("33 4455 6677");
+    await form.getByRole("button", { name: "Guardar", exact: true }).click();
+    const enviar = page.getByRole("link", { name: "Enviar por WhatsApp" });
+    await expect(enviar).toBeFocused();
+    await expect(enviar).toHaveAttribute("href", /^https:\/\/wa\.me\/523344556677\?text=/);
+    expect((await getQuote(page.request, id)).cliente.telefono).toBe("523344556677");
+    // Guardar el teléfono no la manda: sigue en borrador hasta que se toque Enviar.
+    expect((await getQuote(page.request, id)).status).toBe("borrador");
   });
 });
 

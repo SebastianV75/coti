@@ -8,3 +8,9 @@ export function waPhone(telefono: string): string {
 export function waLink(telefono: string, mensaje: string): string {
   return `https://wa.me/${waPhone(telefono)}?text=${encodeURIComponent(mensaje)}`;
 }
+
+/** Link para que el cliente le escriba al negocio con el folio ya puesto; null si el negocio no tiene teléfono. */
+export function linkDeDuda(telefonoNegocio: string, folio: string): string | null {
+  if ((telefonoNegocio ?? "").replace(/\D/g, "").length < 10) return null;
+  return waLink(telefonoNegocio, `Hola, tengo una duda sobre la cotización ${folio}.`);
+}

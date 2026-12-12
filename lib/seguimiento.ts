@@ -97,6 +97,46 @@ export function pendientesDeSeguimiento(quotes: readonly Quote[], now: Date = ne
   return out.map((o) => o.pendiente);
 }
 
+/** Horas que espera un borrador antes de que Coti lo recuerde. */
+export const HORAS_BORRADOR_OLVIDADO = 3;
+
+/** Las cotizaciones de ejemplo de la demo ("seed-*") no se recuerdan: llenarían el tablero. */
+const ES_EJEMPLO = /^seed-/;
+
+export type BorradorOlvidado = {
+  quote: Quote;
+  /** Días calendario desde que se hizo (0 = hoy). */
+  dias: number;
+  /** Horas completas desde que se hizo. */
+  horas: number;
+};
+
+/**
+ * Borradores que nadie mandó: hechos hace más de `HORAS_BORRADOR_OLVIDADO` horas.
+ * Sin las cotizaciones de ejemplo. Los más viejos primero.
+ */
+export function borradoresOlvidados(quotes: readonly Quote[], now: Date = new Date()): BorradorOlvidado[] {
+  const hoy = diaMx(now);
+  if (!hoy) return [];
+  const out: BorradorOlvidado[] = [];
+  for (const quote of quotes) {
+    if (quote.status !== "borrador" || ES_EJEMPLO.test(quote.id)) continue;
+    const hecha = new Date(quote.createdAt);
+    const dia = diaMx(hecha);
+    if (!dia) continue;
+    const ms = now.getTime() - hecha.getTime();
+    if (ms < HORAS_BORRADOR_OLVIDADO * 3_600_000) continue;
+    out.push({ quote, dias: Math.max(0, diffDias(dia, hoy)), horas: Math.floor(ms / 3_600_000) });
+  }
+  return out.sort((a, b) => Date.parse(a.quote.createdAt) - Date.parse(b.quote.createdAt));
+}
+
+/** "La hiciste hace 5 horas y no la mandaste", "La hiciste ayer y no la mandaste". */
+export function detalleBorrador(dias: number, horas: number): string {
+  const cuando = dias <= 0 ? `hace ${horas} ${horas === 1 ? "hora" : "horas"}` : haceCuanto(dias);
+  return `La hiciste ${cuando} y no la mandaste`;
+}
+
 /** "hoy", "ayer", "hace 4 días", "hace 2 semanas"; en días calendario. */
 export function haceCuanto(dias: number): string {
   if (dias <= 0) return "hoy";

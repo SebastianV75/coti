@@ -31,10 +31,13 @@ async function openUrl(url) {
   }
 }
 
-const { pendientes: seguimientosDeHoy, detalle, mensaje, waLink, avisos } = window.CotiSeguimiento;
+const { pendientes: seguimientosDeHoy, borradores, detalle, detalleBorrador, mensaje, waLink, avisos } =
+  window.CotiSeguimiento;
 
 // Tarjeta de "toca escribir hoy": datos de la cotización y el recordatorio listo.
-function followUp({ quote: q, diasDesdeEnvio }) {
+// Un borrador olvidado no lleva recordatorio: se abre en Coti para terminarlo y mandarlo.
+function followUp({ quote: q, diasDesdeEnvio, dias, horas }) {
+  const borrador = q.status === "borrador";
   const nombre = q.cliente?.nombre || "Cliente";
   const el = document.createElement("article");
   el.className = "follow";
@@ -47,18 +50,22 @@ function followUp({ quote: q, diasDesdeEnvio }) {
     <span class="when"></span>`;
   info.querySelector(".name").textContent = nombre;
   info.querySelector(".total").textContent = money(q.total);
-  info.querySelector(".when").textContent = detalle(q.status, diasDesdeEnvio);
+  info.querySelector(".when").textContent = borrador ? detalleBorrador(dias, horas) : detalle(q.status, diasDesdeEnvio);
   info.setAttribute("aria-label", `${nombre}, ${money(q.total)}. Abrir la cotización en Coti`);
   info.addEventListener("click", () => openUrl(`${API}/cotizacion/${q.id}`));
 
-  const href = waLink(q.cliente?.telefono, mensaje(q, `${API}/pagar/${q.id}`));
+  const href = borrador ? null : waLink(q.cliente?.telefono, mensaje(q, `${API}/pagar/${q.id}`));
   const send = document.createElement("button");
   send.type = "button";
   send.className = "btn-secondary wa";
-  send.textContent = href ? "Mandar recordatorio" : "Falta el teléfono";
+  send.textContent = borrador ? "Terminar y mandar" : href ? "Mandar recordatorio" : "Falta el teléfono";
   send.setAttribute(
     "aria-label",
-    href ? `Mandar recordatorio por WhatsApp a ${nombre}` : `Agregar el teléfono de ${nombre} en Coti`
+    borrador
+      ? `Terminar y mandar la cotización de ${nombre} en Coti`
+      : href
+        ? `Mandar recordatorio por WhatsApp a ${nombre}`
+        : `Agregar el teléfono de ${nombre} en Coti`
   );
   send.addEventListener("click", () => openUrl(href || `${API}/cotizacion/${q.id}`));
 
@@ -228,7 +235,7 @@ async function load() {
       );
     } else {
       // Las que toca escribir hoy van arriba y no se repiten en el resto.
-      const hoy = seguimientosDeHoy(quotes);
+      const hoy = [...seguimientosDeHoy(quotes), ...borradores(quotes)];
       const enHoy = new Set(hoy.map((p) => p.quote.id));
       const resto = abiertas.filter((q) => !enHoy.has(q.id)).slice(0, 12);
       const nodes = [];

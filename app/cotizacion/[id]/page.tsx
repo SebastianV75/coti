@@ -10,7 +10,7 @@ import CompletarDatos from "@/components/CompletarDatos";
 import GananciaEstimada from "@/components/GananciaEstimada";
 import EditarPartidas from "@/components/EditarPartidas";
 import { listCatalog } from "@/lib/catalog-store";
-import { partidasEditables } from "@/lib/editar-partidas";
+import { partidasEditables, preguntasDeCantidad } from "@/lib/editar-partidas";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
@@ -58,15 +58,18 @@ export default async function QuotePage({
   const business = getBusiness();
   const bloqueada = securityConfig().protectSeeds && isSeedQuote(quote.id);
   const falta = bloqueada ? { nombre: false, telefono: false } : datosPorCompletar(quote);
-  // Si Coti todavía pregunta algo, ese es el siguiente paso y el único botón azul.
-  const preguntando = falta.nombre || falta.telefono;
   const editable = !bloqueada && partidasEditables(quote.status);
-  // Nombre y teléfono los pide la tarjeta "Coti pregunta": no se repiten en la lista de la visita.
-  const porConfirmar = quitarFaltantes(quote.faltantes, { nombre: true, telefono: true });
   // Para agregar conceptos: Mis precios sin costos, que no salen del servidor.
   const catalogo = editable
     ? (await listCatalog()).map(({ id, concepto, unidad, precio, categoria }) => ({ id, concepto, unidad, precio, categoria }))
     : [];
+  // Cantidades que la nota no traía y que Coti puede preguntar: solo si las partidas se pueden cambiar.
+  const cantidades = editable ? preguntasDeCantidad(quote.faltantes, catalogo, quote.items) : [];
+  // Si Coti todavía pregunta algo, ese es el siguiente paso y el único botón azul.
+  const preguntando = falta.nombre || falta.telefono || cantidades.length > 0;
+  // Lo que pregunta la tarjeta "Coti pregunta" no se repite en la lista de la visita.
+  const preguntado = new Set(cantidades.map((c) => c.faltante));
+  const porConfirmar = quitarFaltantes(quote.faltantes, { nombre: true, telefono: true }).filter((f) => !preguntado.has(f));
 
   return (
     <>
@@ -97,9 +100,31 @@ export default async function QuotePage({
           </div>
         </div>
 
-        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        {/*
+          En celular, el orden del documento es el de lectura: lo que Coti pregunta, el total con
+          las acciones, el ticket y, al final, lo de consulta. En escritorio, el ticket a la
+          izquierda y lo demás en la columna derecha, en ese mismo orden.
+        */}
+        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:gap-y-4">
+          <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1">
+            {preguntando && (
+              <CompletarDatos
+                quoteId={quote.id}
+                falta={falta}
+                cantidades={cantidades}
+                partidas={quote.items.map((it) => it.cantidad)}
+              />
+            )}
+            <QuoteActions
+              quote={paraCliente(quote)}
+              bloqueada={bloqueada}
+              preguntando={preguntando}
+              sinTelefono={faltaTelefono(quote.cliente)}
+            />
+          </div>
+
           {/* Documento: el ticket. La sombra va en el padre porque la perforación recorta la propia. */}
-          <div className="ticket-shadow min-w-0 self-start">
+          <div className="ticket-shadow min-w-0 self-start lg:col-start-1 lg:row-[1/span_2]">
             <section aria-label="Documento de la cotización" className="edge-perforated rounded-md bg-card pt-3 pb-2">
               <Ruler className="px-5 text-primary sm:px-8" />
               <div className="flex flex-col gap-6 px-5 pb-6 pt-6 sm:px-8">
@@ -247,15 +272,8 @@ export default async function QuotePage({
             </section>
           </div>
 
-          {/* Panel de acciones: en celular va primero para ver total, anticipo y qué sigue. */}
-          <div className="order-first flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:order-none lg:self-start">
-            {preguntando && <CompletarDatos quoteId={quote.id} falta={falta} />}
-            <QuoteActions
-              quote={paraCliente(quote)}
-              bloqueada={bloqueada}
-              preguntando={preguntando}
-              sinTelefono={faltaTelefono(quote.cliente)}
-            />
+          {/* Lo de consulta: en celular, después del documento. */}
+          <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2 lg:self-start">
             {editable && (
               <EditarPartidas
                 quoteId={quote.id}

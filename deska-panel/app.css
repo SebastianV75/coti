@@ -132,7 +132,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .follow { display: flex; flex-direction: column; padding-bottom: 12px; }
 .follow-info { padding: 10px 12px 8px; gap: 2px; }
 .follow .when { color: var(--muted); font-size: 13px; }
-.follow .wa { margin: 0 12px; width: auto; min-height: 38px; font-size: 13.5px; }
+.follow .wa { margin: 0 12px; width: auto; min-height: 44px; padding: 6px 14px; font-size: 14px; line-height: 1.25; white-space: normal; }
 
 /* Cargando */
 .skeleton-row { padding: 12px; min-height: 62px; display: flex; flex-direction: column; gap: 8px; }

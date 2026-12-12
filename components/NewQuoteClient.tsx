@@ -1,10 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { ArrowRightIcon, CameraIcon, CheckIcon, CircleAlertIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import type { AgentStep, Quote } from "@/lib/types";
 import { money2 } from "@/lib/format";
+import { faltaTelefono, normalizarTelefono } from "@/lib/cliente";
+import { apiError } from "@/lib/client/api-error";
+import { cambiarEstado, linkDePago, mensajeCotizacion, useOrigin } from "@/lib/client/enviar";
+import { waLink } from "@/lib/whatsapp";
+import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { compressImages } from "@/lib/client/compress-image";
 import { cn } from "@/lib/utils";
 import Folio from "@/components/Folio";
@@ -13,7 +19,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import { Field } from "@/components/ui/field";
+import { Field, FieldError } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { ButtonFaces } from "@/components/ui/button-faces";
 import { Textarea } from "@/components/ui/textarea";
@@ -103,6 +111,23 @@ export default function NewQuoteClient() {
     else window.scrollTo({ top: 0, behavior: desplazar() });
   }, [phase]);
 
+  /** Deja a mano el botón de generar: lo enfoca y, en celular, lo trae a la vista si no se ve. */
+  const enfocarGenerar = () =>
+    requestAnimationFrame(() => {
+      generateRef.current?.focus({ preventScroll: true });
+      if (isStacked()) generateRef.current?.scrollIntoView({ behavior: desplazar(), block: "nearest" });
+    });
+
+  // Al terminar de grabar, lo siguiente es generar. Se espera a que la nota quede cargada:
+  // antes, el botón sigue desactivado y no recibe el foco.
+  const recienGrabada = useRef(false);
+  useEffect(() => {
+    if (!audio || !recienGrabada.current) return;
+    recienGrabada.current = false;
+    enfocarGenerar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audio]);
+
   useEffect(() => {
     return () => {
       if (timer.current) clearInterval(timer.current);
@@ -152,6 +177,7 @@ export default function NewQuoteClient() {
       };
       mr.onstop = () => {
         const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
+        recienGrabada.current = true;
         setVoice(new Blob(chunks.current, { type }));
         stream.getTracks().forEach((t) => t.stop());
       };
@@ -201,10 +227,7 @@ export default function NewQuoteClient() {
       setNote(EJEMPLO.nota);
       setExample(true);
       // Que se vea lo cargado y el botón de generar quede a mano (sobre todo en celular).
-      requestAnimationFrame(() => {
-        generateRef.current?.focus({ preventScroll: true });
-        if (isStacked()) generateRef.current?.scrollIntoView({ behavior: desplazar(), block: "center" });
-      });
+      enfocarGenerar();
     } catch {
       setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Probar con un ejemplo”.");
     } finally {
@@ -281,7 +304,7 @@ export default function NewQuoteClient() {
           setPhase("done");
           submitting.current = false;
         }
-      }, 620);
+      }, 250);
     } catch (e) {
       clearInterval(wait);
       if (e instanceof ApiFailure) {
@@ -303,6 +326,9 @@ export default function NewQuoteClient() {
   // Ya se armó con esto mismo: otro toque solo crearía un duplicado.
   const yaGenerada = phase === "done" && firmaGenerada === firmaActual;
 
+  // En celular, con algo cargado, "Generar" se queda pegado abajo mientras se llena el formulario.
+  const barraFija = ready && !yaGenerada;
+
   const statusLabel =
     phase === "done" ? "Listo" : busy ? "Trabajando" : phase === "error" ? "Se detuvo" : "Agente Coti";
 
@@ -312,16 +338,23 @@ export default function NewQuoteClient() {
       <div className="flex flex-col gap-4">
         <section
           aria-labelledby="ejemplo-titulo"
-          /* Cupón recortable: plano y punteado, para no competir con los tres pasos. */
-          className="flex flex-col gap-4 rounded-xl border-[1.5px] border-dashed border-primary/45 bg-primary-soft/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+          /* Cupón recortable: plano y punteado, para no competir con los tres pasos. En celular, una sola línea. */
+          className="flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-dashed border-primary/45 bg-primary-soft/60 py-2 pl-3 pr-2 sm:gap-4 sm:p-5"
         >
-          <div className="flex items-start gap-3">
-            <TicketIcon aria-hidden className="mt-0.5 size-6 shrink-0 -rotate-12 text-primary-text" />
+          <div className="flex min-w-0 items-center gap-2.5 sm:items-start sm:gap-3">
+            <TicketIcon aria-hidden className="size-5 shrink-0 -rotate-12 text-primary-text sm:mt-0.5 sm:size-6" />
             <div className="flex min-w-0 flex-col gap-0.5">
-              <h2 id="ejemplo-titulo" className="type-heading text-foreground">
-                {example ? "Ejemplo cargado" : "¿No tienes una azotea a la mano?"}
+              <h2 id="ejemplo-titulo" className="type-body-sm font-semibold text-foreground sm:type-heading">
+                {example ? (
+                  "Ejemplo cargado"
+                ) : (
+                  <>
+                    <span className="sm:hidden">¿Sin azotea?</span>
+                    <span className="max-sm:hidden">¿No tienes una azotea a la mano?</span>
+                  </>
+                )}
               </h2>
-              <p className="type-caption text-muted-foreground">
+              <p className="type-caption text-muted-foreground max-sm:hidden">
                 {example
                   ? `Una azotea con grietas en Zapopan: una foto y una nota de voz de ${EJEMPLO.audio.segundos} s. Revisa lo de abajo y toca “Generar cotización”.`
                   : "Carga una foto y una nota de ejemplo y mira cómo sale el ticket."}
@@ -332,9 +365,10 @@ export default function NewQuoteClient() {
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={clearExample}
               disabled={busy}
-              className="w-full sm:w-auto"
+              className="h-11 shrink-0 sm:h-10 sm:px-4"
             >
               <XIcon data-icon="inline-start" />
               Quitar ejemplo
@@ -343,10 +377,11 @@ export default function NewQuoteClient() {
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={() => void loadExample()}
               disabled={busy || recording || loadingExample}
               aria-busy={loadingExample}
-              className="w-full sm:w-auto"
+              className="h-11 shrink-0 sm:h-10 sm:px-4"
             >
               <ButtonFaces
                 active={loadingExample ? "busy" : "idle"}
@@ -387,7 +422,7 @@ export default function NewQuoteClient() {
                 addFiles(e.dataTransfer.files);
               }}
               className={cn(
-                "group/drop flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed px-4 py-7 text-center inset-shadow-well transition-[border-color,background-color,scale] duration-200 ease-out active:scale-[0.99] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring",
+                "group/drop flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed px-4 py-4 text-center sm:py-7 inset-shadow-well transition-[border-color,background-color,scale] duration-200 ease-out active:scale-[0.99] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring",
                 dragging
                   ? "border-primary bg-primary-soft"
                   : "border-input bg-muted hover:border-foreground/60"
@@ -574,7 +609,14 @@ export default function NewQuoteClient() {
           </Alert>
         )}
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div
+          className={cn(
+            "flex flex-col gap-3 sm:flex-row sm:items-center",
+            // Barra pegada abajo en celular; respeta la zona del gesto de inicio del iPhone.
+            barraFija &&
+              "max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
+          )}
+        >
           <Button
             ref={generateRef}
             type="button"
@@ -600,7 +642,7 @@ export default function NewQuoteClient() {
               }}
             />
           </Button>
-          <p id="generar-ayuda" className="type-body-sm text-muted-foreground">
+          <p id="generar-ayuda" className={cn("type-body-sm text-muted-foreground", barraFija && "max-sm:type-caption max-sm:text-center")}>
             {busy
               ? "Tarda unos segundos. No cierres la pantalla."
               : yaGenerada
@@ -757,15 +799,126 @@ function TicketImpreso({ quote, ref }: { quote: Quote; ref: React.Ref<HTMLDivEle
               <span className="tnum font-semibold text-foreground">{money2(quote.anticipo)}</span>
             </p>
 
-            <Button asChild size="lg" className="mt-4 w-full">
-              <Link href={`/cotizacion/${quote.id}`}>
-                Ver y enviar la cotización
-                <ArrowRightIcon data-icon="inline-end" />
-              </Link>
-            </Button>
+            <EnviarDesdeTicket quote={quote} />
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Mandar sin salir de /nueva. Con teléfono, "Enviar por WhatsApp" abre el chat con el mismo
+ * mensaje que la página de la cotización y la marca como enviada. Sin teléfono, primero se
+ * guarda (la misma ruta que "Coti pregunta") y luego aparece el botón: abrir WhatsApp después
+ * de esperar al servidor lo bloquearía el navegador como ventana emergente.
+ */
+function EnviarDesdeTicket({ quote }: { quote: Quote }) {
+  const uid = useId();
+  const [telefono, setTelefono] = useState(quote.cliente.telefono);
+  const [escrito, setEscrito] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [enviada, setEnviada] = useState(false);
+  const enviarRef = useRef<HTMLAnchorElement | null>(null);
+
+  const payUrl = linkDePago(useOrigin(), quote.id);
+  const href = waLink(telefono, mensajeCotizacion(quote, payUrl));
+  const conTelefono = !faltaTelefono({ ...quote.cliente, telefono });
+  const inputId = `${uid}-telefono`;
+
+  async function guardarTelefono(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!normalizarTelefono(escrito)) {
+      setError("Escribe el teléfono a 10 dígitos, por ejemplo 33 1234 5678.");
+      document.getElementById(inputId)?.focus();
+      return;
+    }
+    setError(null);
+    setGuardando(true);
+    try {
+      const res = await fetch(`/api/quotes/${quote.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cliente: { telefono: escrito } }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { quote: Quote };
+        setTelefono(data.quote.cliente.telefono);
+        // El campo desaparece: el foco pasa al botón que lo reemplaza.
+        requestAnimationFrame(() => enviarRef.current?.focus());
+      } else {
+        setError(await apiError(res, "No se pudo guardar el teléfono. Inténtalo otra vez."));
+      }
+    } catch {
+      setError("Revisa tu internet e inténtalo otra vez.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 flex flex-col gap-2">
+      {conTelefono ? (
+        <Button asChild size="lg" variant={enviada ? "outline" : "default"} className="w-full">
+          <a
+            ref={enviarRef}
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            onClick={async () => {
+              if (enviada) return;
+              const r = await cambiarEstado(quote.id, "enviada");
+              if (r.ok) setEnviada(true);
+              else toast.error(r.titulo, { description: r.detalle });
+            }}
+          >
+            <WhatsAppIcon data-icon="inline-start" />
+            {enviada ? "Reenviar por WhatsApp" : "Enviar por WhatsApp"}
+          </a>
+        </Button>
+      ) : (
+        <form onSubmit={guardarTelefono} noValidate aria-label="Teléfono para mandarla" className="flex flex-col gap-2">
+          <Label htmlFor={inputId}>¿A qué número se la mando?</Label>
+          <div className="flex gap-2">
+            <Input
+              id={inputId}
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              value={escrito}
+              onChange={(e) => setEscrito(e.target.value)}
+              placeholder="33 1234 5678"
+              maxLength={20}
+              className="min-w-0 flex-1"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${inputId}-error` : undefined}
+            />
+            <Button type="submit" variant="outline" className="h-10 shrink-0" disabled={guardando} aria-busy={guardando}>
+              {guardando ? <Spinner /> : "Guardar"}
+            </Button>
+          </div>
+          {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
+          <Button type="button" size="lg" className="w-full" disabled aria-describedby={`${inputId}-falta`}>
+            <WhatsAppIcon data-icon="inline-start" />
+            Enviar por WhatsApp
+          </Button>
+          <p id={`${inputId}-falta`} className="type-caption text-center text-muted-foreground">
+            La nota no traía el teléfono del cliente.
+          </p>
+        </form>
+      )}
+      {enviada && (
+        <p role="status" className="type-caption text-center text-muted-foreground">
+          Quedó como enviada. Coti te recuerda darle seguimiento.
+        </p>
+      )}
+      <Button asChild variant="ghost-muted" className="h-11 w-full">
+        <Link href={`/cotizacion/${quote.id}`}>
+          Revisar y editar
+          <ArrowRightIcon data-icon="inline-end" />
+        </Link>
+      </Button>
     </div>
   );
 }
