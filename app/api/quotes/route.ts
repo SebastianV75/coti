@@ -1,3 +1,4 @@
+import { paraCliente } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
 import { insertQuote, listQuotes } from "@/lib/db";
 import { runAgent } from "@/lib/agent";
@@ -13,7 +14,7 @@ export const maxDuration = 120;
 export async function GET() {
   try {
     const quotes = await listQuotes();
-    return NextResponse.json({ quotes });
+    return NextResponse.json({ quotes: quotes.map(paraCliente) });
   } catch (err) {
     return toErrorResponse(err, "GET /api/quotes");
   }
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     const quote = await guardAgentRun(() => runAgent({ images, audio: audioInput, note }));
     // insertQuote puede reasignar el folio si otra cotización simultánea tomó el mismo.
     const saved = await insertQuote(quote);
-    return NextResponse.json({ quote: saved, demo: !hasAI() });
+    return NextResponse.json({ quote: paraCliente(saved), demo: !hasAI() });
   } catch (err) {
     return toErrorResponse(err, "POST /api/quotes");
   }
