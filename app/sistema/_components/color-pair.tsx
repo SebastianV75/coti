@@ -107,7 +107,13 @@ export function ColorPair({
       >
         <span className="type-title-lg">Aa</span>
         {info && (
-          <span className="rounded-full border border-current px-2 py-0.5 font-mono type-micro font-semibold">
+          /* Por debajo de 4.5:1 el color de muestra no sirve para texto chico: la etiqueta va en tinta. */
+          <span
+            className={cn(
+              "rounded-full border border-current px-2 py-0.5 font-mono type-micro font-semibold",
+              info.ratio < 4.5 && "bg-card text-foreground"
+            )}
+          >
             {info.ratio.toFixed(2)} {level}
           </span>
         )}

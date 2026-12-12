@@ -69,6 +69,9 @@ export default function EditarPartidas({
   const [invalidas, setInvalidas] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const nuevas = useRef(0);
+  // El botón que abre el editor y el título: el foco va y vuelve entre ellos al abrir y cerrar.
+  const abrirRef = useRef<HTMLButtonElement>(null);
+  const tituloRef = useRef<HTMLHeadingElement>(null);
 
   const enLista = new Set(filas.map((f) => f.descripcion));
   const disponibles = catalogo.filter((c) => !enLista.has(c.concepto));
@@ -80,6 +83,12 @@ export default function EditarPartidas({
     setInvalidas(new Set());
     setNuevo("");
     setAbierto(true);
+    requestAnimationFrame(() => tituloRef.current?.focus());
+  }
+
+  function cerrar() {
+    setAbierto(false);
+    requestAnimationFrame(() => abrirRef.current?.focus());
   }
 
   function cambiar(key: string, cantidad: string) {
@@ -88,7 +97,13 @@ export default function EditarPartidas({
   }
 
   function quitar(key: string) {
+    // El botón presionado desaparece: el foco pasa a la fila siguiente (o a la anterior, o al título).
+    const i = filas.findIndex((f) => f.key === key);
+    const vecina = filas[i + 1] ?? filas[i - 1];
     setFilas((fs) => fs.filter((f) => f.key !== key));
+    requestAnimationFrame(() =>
+      (vecina ? document.getElementById(`${inputId(vecina)}-quitar`) : tituloRef.current)?.focus()
+    );
   }
 
   function agregar() {
@@ -137,7 +152,7 @@ export default function EditarPartidas({
       if (res.ok) {
         const { quote } = (await res.json()) as { quote: Quote };
         toast.success("Partidas guardadas", { description: `Nuevo total: ${money2(quote.total)}.` });
-        setAbierto(false);
+        cerrar();
         router.refresh();
       } else {
         toast.error("No se pudieron guardar las partidas", {
@@ -161,7 +176,7 @@ export default function EditarPartidas({
               Corrige una cantidad, quita una partida o agrega un concepto de Mis precios antes de mandarla.
             </p>
           </div>
-          <Button variant="outline" className="w-full" onClick={abrir}>
+          <Button ref={abrirRef} variant="outline" className="w-full" onClick={abrir}>
             <PencilIcon data-icon="inline-start" />
             Editar partidas
           </Button>
@@ -179,7 +194,7 @@ export default function EditarPartidas({
         className="flex flex-col gap-4 px-(--card-spacing)"
       >
         <div className="flex flex-col gap-1">
-          <h2 id={`${uid}-titulo`} className="type-heading text-foreground">
+          <h2 id={`${uid}-titulo`} ref={tituloRef} tabIndex={-1} className="type-heading text-foreground outline-none">
             Editar partidas
           </h2>
           <p className="type-body-sm text-muted-foreground">
@@ -208,9 +223,11 @@ export default function EditarPartidas({
                       </span>
                     </div>
                     <Button
+                      id={`${id}-quitar`}
                       type="button"
                       variant="destructive-ghost"
                       size="icon-sm"
+                      className="hit-44"
                       aria-label={`Quitar ${f.descripcion}`}
                       onClick={() => quitar(f.key)}
                     >
@@ -270,7 +287,7 @@ export default function EditarPartidas({
         )}
 
         <div className="flex gap-2">
-          <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => setAbierto(false)}>
+          <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={cerrar}>
             Cancelar
           </Button>
           <Button type="submit" className="flex-1" disabled={busy || filas.length === 0}>

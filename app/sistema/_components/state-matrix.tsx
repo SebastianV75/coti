@@ -26,7 +26,7 @@ export function StateMatrix<Row extends string>({
       <table className="w-full border-separate border-spacing-x-2 border-spacing-y-3">
         <thead>
           <tr>
-            <th />
+            <td />
             {states.map((state) => (
               <th
                 key={state}

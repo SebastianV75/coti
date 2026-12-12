@@ -226,7 +226,7 @@ function FilaConcepto({
           </Badge>
         ) : (
           <>
-            <Button type="button" variant="ghost-muted" size="xs" onClick={onEditar} aria-label={`Editar ${p.concepto}`}>
+            <Button type="button" variant="ghost-muted" size="xs" className="hit-44" onClick={onEditar} aria-label={`Editar ${p.concepto}`}>
               <PencilIcon data-icon="inline-start" aria-hidden />
               Editar
             </Button>
@@ -236,6 +236,7 @@ function FilaConcepto({
                   type="button"
                   variant="destructive-ghost"
                   size="xs"
+                  className="hit-44"
                   disabled={borrando}
                   aria-label={`Borrar ${p.concepto}`}
                 >

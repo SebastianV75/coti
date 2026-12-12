@@ -218,7 +218,7 @@ export default function SistemaPage() {
           />
           <nav aria-label="Secciones" className="flex flex-wrap gap-1">
             {SECTIONS.map(([id, label]) => (
-              <Button key={id} variant="ghost-muted" size="sm" asChild>
+              <Button key={id} variant="ghost-muted" size="sm" className="h-11" asChild>
                 <a href={`#${id}`}>{label}</a>
               </Button>
             ))}
