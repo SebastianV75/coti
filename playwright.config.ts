@@ -62,7 +62,7 @@ export default defineConfig({
   // visita a cada ruta compila y hace los tests lentos e inestables, y dev
   // además agrega overlays y warnings a la consola.
   webServer: {
-    command: `npm run build && npx next start -p ${PORT}`,
+    command: `pnpm build && pnpm exec next start -p ${PORT}`,
     url: BASE_URL,
     reuseExistingServer: false,
     timeout: 300_000,

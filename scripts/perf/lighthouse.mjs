@@ -1,6 +1,6 @@
 // Lighthouse móvil (throttling por defecto) sobre cada página. Resumen en tabla.
 // Uso: node scripts/perf/lighthouse.mjs <baseUrl> <idCotizacion>
-// Requiere Chromium (CHROME_PATH, por defecto /usr/bin/chromium) y `lighthouse` (npx lo descarga).
+// Requiere Chromium (CHROME_PATH, por defecto /usr/bin/chromium) y `lighthouse` (pnpm dlx lo descarga).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import os from "node:os";
@@ -17,9 +17,9 @@ console.log("|---|---|---|---|---|---|---|");
 for (const p of pages) {
   const file = path.join(out, `lh${p.replace(/\W+/g, "_")}.json`);
   execFileSync(
-    "npx",
+    "pnpm",
     [
-      "--yes", "lighthouse", base + p,
+      "dlx", "lighthouse", base + p,
       "--output=json", `--output-path=${file}`, "--quiet",
       "--only-categories=performance",
       "--chrome-flags=--headless=new --no-sandbox",

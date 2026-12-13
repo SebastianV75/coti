@@ -120,13 +120,13 @@ La lista completa está en la [hoja de ruta](docs/roadmap.md).
 
 ## Probarlo en tu equipo
 
-Necesitas [Node.js](https://nodejs.org) 22 o más reciente y `ffmpeg`.
+Necesitas [Node.js](https://nodejs.org) 22 o más reciente, [pnpm](https://pnpm.io/installation) y `ffmpeg`.
 
 ```bash
 git clone https://github.com/SebastianV75/coti.git
 cd coti
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Abre <http://localhost:3000>.
@@ -151,14 +151,14 @@ La imagen de vista previa para GitHub está en [`docs/social-preview.png`](docs/
 ### Pruebas
 
 ```bash
-npm run lint
-npm run typecheck
-npm test            # pruebas unitarias
-npx playwright install chromium   # solo la primera vez
-npm run test:e2e    # recorridos en navegador con Playwright
+pnpm lint
+pnpm typecheck
+pnpm test           # pruebas unitarias
+pnpm exec playwright install chromium   # solo la primera vez
+pnpm test:e2e       # recorridos en navegador con Playwright
 ```
 
-`npm run test:e2e` construye la app, usa el puerto 3202 (se cambia con `E2E_PORT`) y **borra la carpeta `data/`** antes de empezar.
+`pnpm test:e2e` construye la app, usa el puerto 3202 (se cambia con `E2E_PORT`) y **borra la carpeta `data/`** antes de empezar.
 
 <details>
 <summary><strong>Cómo está hecho (para quien quiera ver el código)</strong></summary>

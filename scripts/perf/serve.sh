@@ -5,4 +5,4 @@ port="${1:-3204}"; dir="${2:?Uso: serve.sh <puerto> <carpeta-datos>}"
 rm -rf "$dir"; node scripts/perf/seed.mjs "$dir" 300 >/dev/null
 unset ANTHROPIC_API_KEY
 export COTI_DATA_DIR="$dir"
-exec npx next start -p "$port"
+exec pnpm exec next start -p "$port"

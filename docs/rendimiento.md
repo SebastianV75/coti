@@ -31,9 +31,9 @@ Lighthouse móvil (throttling por defecto) antes y después de los cambios; las 
 | `/pagar/[id]` | 100 | 0,6 | 11–83 | 0 | 118 | 104 |
 | `/precios` | 100 | 0,8 | 10–83 | 0 | 129 | 105 |
 
-Reproducir: `scripts/perf/serve.sh 3204 <carpeta-datos>` y, en otra terminal, `node scripts/perf/lighthouse.mjs http://localhost:3204 perf-0` (necesita Chromium; `npx` descarga Lighthouse).
+Reproducir: `scripts/perf/serve.sh 3204 <carpeta-datos>` y, en otra terminal, `node scripts/perf/lighthouse.mjs http://localhost:3204 perf-0` (necesita Chromium; `pnpm dlx` descarga Lighthouse).
 
-- Ni transformers, ni onnxruntime ni pdf-lib llegan al navegador. En el build actual (`npm run build`) el JS compartido es de 103 kB y la carga inicial por ruta llega como máximo a 175 kB. Los paquetes nativos quedan en `serverExternalPackages`.
+- Ni transformers, ni onnxruntime ni pdf-lib llegan al navegador. En el build actual (`pnpm build`) el JS compartido es de 103 kB y la carga inicial por ruta llega como máximo a 175 kB. Los paquetes nativos quedan en `serverExternalPackages`.
 - Las fuentes (Geist y Geist Mono, subconjunto latino, unos 52 KB) van en el repo y se sirven desde la propia app con `font-display: swap`.
 - Los estáticos de `/_next/static` ya salen con `Cache-Control: public, max-age=31536000, immutable`.
 
