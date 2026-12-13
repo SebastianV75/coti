@@ -11,8 +11,8 @@ esperado. [check.ts](check.ts) califica cada cotización en cinco puntos:
 
 | Comando | Qué hace |
 |---|---|
-| `ANTHROPIC_API_KEY=… npm run eval` | Corre los casos contra Claude real con `runAgent` completo. Imprime la tabla y guarda el detalle en `evals/resultados/` (ignorado por git). |
-| `npm run test:unit` | Incluye [tests/unit/evals.test.ts](../tests/unit/evals.test.ts): los mismos casos con la respuesta del modelo fija, deterministas. |
+| `ANTHROPIC_API_KEY=… pnpm eval` | Corre los casos contra Claude real con `runAgent` completo. Imprime la tabla y guarda el detalle en `evals/resultados/` (ignorado por git). |
+| `pnpm test:unit` | Incluye [tests/unit/evals.test.ts](../tests/unit/evals.test.ts): los mismos casos con la respuesta del modelo fija, deterministas. |
 
 Fotos en [fotos/](fotos): un croquis con medidas (8.5 × 10 m) y un letrero con texto de prompt injection.
 

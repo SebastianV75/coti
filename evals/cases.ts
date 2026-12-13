@@ -4,7 +4,7 @@ import type { AgentRead } from "@/lib/ai";
  * Casos de evaluación del agente. Cada caso es una nota (como si fuera la
  * transcripción) y, a veces, una foto, con lo que se espera de la cotización.
  *
- * - `npm run eval` los corre contra Claude real (evals/real.eval.ts).
+ * - `pnpm eval` los corre contra Claude real (evals/real.eval.ts).
  * - tests/unit/evals.test.ts los corre con `simulado` como respuesta de la IA, para
  *   probar de forma determinista el emparejamiento de precios y los controles.
  */

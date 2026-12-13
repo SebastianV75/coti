@@ -3,24 +3,36 @@
 # No incluye modelos de Whisper: con GROQ_API_KEY no hacen falta, y sin ella
 # se descargan bajo demanda a /data/.cache (dentro del volumen).
 
-FROM node:22-bookworm-slim AS deps
+FROM node:22-bookworm-slim AS base
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json ./
+# pnpm en la versión fija de "packageManager" (package.json). Se instala con npm
+# porque el paquete de pnpm trae su binario como dependencia opcional por plataforma.
+RUN npm install -g --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
 
-FROM node:22-bookworm-slim AS build
-WORKDIR /app
+FROM base AS deps
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+
+FROM base AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+RUN pnpm build
 
 # Next no rastrea el binario nativo de Whisper local (onnxruntime-node se carga
-# con require dinámico). Se copia aparte, solo con la plataforma de la imagen y
-# sin las librerías de GPU (CUDA/TensorRT), que pesan ~250 MB y no se usan.
+# con require dinámico). Se copia aparte, solo con la plataforma de la imagen.
+# Con pnpm no está en node_modules/ de la raíz: se toma su ruta real desde
+# transformers, y se lleva también onnxruntime-common, su dependencia (en pnpm
+# queda junto a él, en la misma carpeta node_modules de .pnpm). pnpm no
+# corre su postinstall (pnpm-workspace.yaml), así que no baja CUDA/TensorRT; el
+# rm de abajo queda por si acaso.
 RUN ARCH="$(node -p process.arch)" \
+  && ORT="$(node -p "path.dirname(require.resolve('onnxruntime-node/package.json', { paths: [require.resolve('@huggingface/transformers')] }))")" \
+  && ORT_COMMON="$(dirname "$ORT")/onnxruntime-common" \
   && mkdir -p /ort \
-  && cp -r node_modules/onnxruntime-node /ort/onnxruntime-node \
+  && cp -rL "$ORT" /ort/onnxruntime-node \
+  && cp -rL "$ORT_COMMON" /ort/onnxruntime-common \
   && cd /ort/onnxruntime-node/bin/napi-v6 \
   && find . -mindepth 2 -maxdepth 2 ! -path "./linux/$ARCH" -exec rm -rf {} + \
   && rm -f linux/*/libonnxruntime_providers_cuda.so linux/*/libonnxruntime_providers_tensorrt.so
@@ -43,6 +55,7 @@ COPY --from=build /app/.next/static ./.next/static
 # Archivos públicos (ejemplo de /nueva: foto y nota de voz).
 COPY --from=build /app/public ./public
 COPY --from=build /ort/onnxruntime-node ./node_modules/onnxruntime-node
+COPY --from=build /ort/onnxruntime-common ./node_modules/onnxruntime-common
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 # Whisper local guarda sus modelos en <cwd>/.cache: se redirige al volumen.

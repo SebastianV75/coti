@@ -2,6 +2,7 @@
   "name": "coti",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
@@ -43,10 +44,5 @@
     "tailwindcss": "^4.1.13",
     "typescript": "^5.7.3",
     "vitest": "^5.1.2"
-  },
-  "overrides": {
-    "next": {
-      "postcss": "^8.5.23"
-    }
   }
 }

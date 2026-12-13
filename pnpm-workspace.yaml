@@ -1,0 +1,10 @@
+# Scripts de instalación de dependencias: pnpm los bloquea si no se aprueban aquí.
+# onnxruntime-node: su postinstall baja las librerías CUDA/TensorRT (~250 MB) que Coti no usa.
+# protobufjs: su postinstall solo avisa de versiones.
+allowBuilds:
+  onnxruntime-node: false
+  protobufjs: false
+
+# next 15 trae postcss 8.4.x, con un aviso de seguridad.
+overrides:
+  next>postcss: ^8.5.23
