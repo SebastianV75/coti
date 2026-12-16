@@ -3,17 +3,29 @@ import type { Result } from "axe-core";
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./base";
 import { A11Y_BASELINE } from "./a11y-baseline";
+import { codigoPara } from "./codigo";
 
 const PAGINAS = [
   { nombre: "tablero", ruta: "/" },
   { nombre: "nueva", ruta: "/nueva" },
   { nombre: "precios", ruta: "/precios" },
+  { nombre: "negocio", ruta: "/negocio" },
+  { nombre: "ayuda", ruta: "/ayuda" },
   { nombre: "cotizacion", ruta: "/cotizacion/e2e-enviada" },
-  { nombre: "pagar", ruta: "/pagar/e2e-aceptada" },
   { nombre: "sistema", ruta: "/sistema" },
 ];
 
+/** Lo que se abre sin cuenta. */
+const PAGINAS_PUBLICAS = [
+  { nombre: "portada", ruta: "/" },
+  { nombre: "entrar", ruta: "/entrar" },
+  { nombre: "pagar-enviada", ruta: "/pagar/e2e-enviada" },
+  { nombre: "pagar-aceptada", ruta: "/pagar/e2e-aceptada" },
+];
+
 async function revisar(page: Page): Promise<Result[]> {
+  // A media transición, el contraste medido no es el que se ve al final.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
@@ -60,6 +72,35 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     });
   }
 
+  for (const { nombre, ruta } of PAGINAS_PUBLICAS) {
+    test(`sin sesión: ${nombre} (${ruta})`, async ({ cliente }, info) => {
+      await cliente.goto(ruta);
+      await cliente.waitForLoadState("networkidle");
+      comprobar(nombre, info.project.name, await revisar(cliente), info);
+    });
+  }
+
+  test("bienvenida: los tres pasos", async ({ cliente }, info) => {
+    const correo = `a11y-${info.project.name}-${Date.now()}@ejemplo.mx`;
+    expect((await cliente.request.post("/api/acceso/codigo", { data: { correo } })).ok()).toBe(true);
+    const codigo = await codigoPara(correo);
+    expect((await cliente.request.post("/api/acceso/entrar", { data: { correo, codigo } })).ok()).toBe(true);
+
+    await cliente.goto("/bienvenida");
+    await cliente.getByRole("button", { name: "Continuar" }).click();
+    await expect(cliente.getByLabel("Nombre del negocio")).toHaveAttribute("aria-invalid", "true");
+    comprobar("bienvenida-1", info.project.name, await revisar(cliente), info);
+    await cliente.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
+    await cliente.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
+    await cliente.getByLabel("Ciudad").fill("Guadalajara");
+    await cliente.getByRole("button", { name: "Continuar" }).click();
+    await expect(cliente.getByRole("heading", { level: 1, name: "¿Con qué condiciones trabajas?" })).toBeFocused();
+    comprobar("bienvenida-2", info.project.name, await revisar(cliente), info);
+    await cliente.getByRole("button", { name: "Continuar" }).click();
+    await cliente.getByRole("button", { name: "Pintura", exact: true }).click();
+    comprobar("bienvenida-3", info.project.name, await revisar(cliente), info);
+  });
+
   test("nueva: consola del agente con la cotización lista", async ({ page }, info) => {
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
@@ -70,7 +111,7 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
 
   test("nueva: con el ejemplo cargado y con la cotización lista", async ({ page }, info) => {
     await page.goto("/nueva");
-    await page.getByRole("button", { name: "Probar con un ejemplo" }).click();
+    await page.getByRole("button", { name: "Usar el ejemplo" }).click();
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
     comprobar("nueva-ejemplo", info.project.name, await revisar(page), info);
     await page.getByRole("button", { name: "Generar cotización" }).click();

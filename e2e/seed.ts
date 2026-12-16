@@ -106,16 +106,4 @@ export const SEED: Quote[] = [
     [item("Muro de block (12 cm)", 10, "m²", 620)],
     1
   ),
-  quote(
-    // Id "seed-*": cotización de ejemplo protegida, como las que ve el jurado en la demo.
-    "seed-e2e-ejemplo",
-    "COT-2026-0106",
-    "aceptada",
-    { nombre: "Ejemplo Demo", telefono: "5213312340000", direccion: "Av. Vallarta 3000" },
-    "pintura",
-    "Pintura de fachada",
-    [item("Pintura vinílica interior (2 manos)", 40, "m²", 95)],
-    2,
-    { enviadaAt: dias(-2) }
-  ),
 ];

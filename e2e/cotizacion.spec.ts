@@ -1,8 +1,5 @@
 import { SEED } from "./seed";
-import { createQuote, expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
-
-// Mismo puerto que playwright.config.ts (E2E_PORT o 3202).
-const PORT = Number(process.env.E2E_PORT) || 3202;
+import { PORT, createQuote, expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
 
 const enviada = SEED.find((q) => q.id === "e2e-enviada")!;
 const borrador = SEED.find((q) => q.id === "e2e-borrador")!;
@@ -69,7 +66,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     expect(body.subarray(-8).toString("latin1")).toContain("%%EOF");
   });
 
-  test("link de WhatsApp: teléfono de 13 dígitos y mensaje con folio, link de pago y montos", async ({ page }) => {
+  test("link de WhatsApp: teléfono de 13 dígitos y mensaje con folio, link y montos", async ({ page }) => {
     await page.goto(`/cotizacion/${enviada.id}`);
     const wa = page.getByRole("link", { name: "Reenviar por WhatsApp" });
     // El origen se completa al montar: esperamos al link ya con el host de la prueba.
@@ -97,7 +94,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(page.getByText(`Total ${mx2(borrador.total)} · Anticipo ${mx2(borrador.anticipo)}`)).toBeVisible();
   });
 
-  test("estados: borrador → enviada (WhatsApp) → aceptada → cobrar anticipo", async ({ page, request, externalHits }) => {
+  test("estados: borrador → enviada (WhatsApp) → aceptada → anticipo cobrado", async ({ page, request, externalHits }) => {
     const q = await createQuote(request);
     await page.goto(`/cotizacion/${q.id}`);
     const main = page.getByRole("main");
@@ -114,21 +111,51 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
     expect((await getQuote(request, q.id)).status).toBe("enviada");
 
-    await page.getByRole("button", { name: "El cliente aceptó" }).click();
+    await page.getByRole("button", { name: "Me dijo que sí" }).click();
     await expect(main.getByText("Aceptada", { exact: true })).toBeVisible();
-    await expect(page.getByText("Mándale el link del anticipo por WhatsApp para apartar la fecha.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Mandar link de anticipo por WhatsApp" })).toBeVisible();
-    const cobrar = page.getByRole("link", { name: `Cobrar anticipo · ${mx2(q.anticipo)}` });
-    await expect(cobrar).toHaveAttribute("href", `/pagar/${q.id}`);
+    await expect(page.getByText("Pídele el anticipo. Cuando te llegue el depósito, márcalo aquí.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Pedir el anticipo por WhatsApp" })).toBeVisible();
+    // La marcó el dueño, no el cliente.
+    await expect(page.getByText(/Tu cliente la aceptó desde su link/)).toHaveCount(0);
     expect((await getQuote(request, q.id)).status).toBe("aceptada");
 
     // El estado persiste al recargar.
     await page.reload();
     await expect(main.getByText("Aceptada", { exact: true })).toBeVisible();
+
+    // El anticipo se confirma: "Todavía no" lo deja igual.
+    const recibi = page.getByRole("button", { name: "Ya recibí el anticipo" });
+    await recibi.click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Todavía no" }).click();
+    await expect(recibi).toBeFocused();
+    expect((await getQuote(request, q.id)).status).toBe("aceptada");
+    await recibi.click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Sí, ya lo recibí" }).click();
+    await expect(page.getByText("Anticipo cobrado")).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    expect((await getQuote(request, q.id)).status).toBe("anticipo_pagado");
+  });
+
+  test("un borrador se puede borrar, con confirmación", async ({ page, request, allowConsole }) => {
+    allowConsole.push(/status of 404/);
+    const q = await createQuote(request);
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.getByRole("button", { name: "Borrar", exact: true }).click();
+    const aviso = page.getByRole("alertdialog", { name: "¿Borrar esta cotización?" });
+    await expect(aviso).toContainText(q.folio);
+    await aviso.getByRole("button", { name: "No, conservarla" }).click();
+    expect((await getQuote(request, q.id)).status).toBe("borrador");
+
+    await page.getByRole("button", { name: "Borrar", exact: true }).click();
+    await aviso.getByRole("button", { name: "Sí, borrar" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByText(`Borraste la cotización ${q.folio}.`)).toBeVisible();
+    expect((await request.get(`/api/quotes/${q.id}`)).status()).toBe(404);
   });
 
   test("marcar como perdida pide confirmación", async ({ page, request }) => {
     const q = await createQuote(request);
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "enviada" } })).ok()).toBe(true);
     await page.goto(`/cotizacion/${q.id}`);
     const main = page.getByRole("main");
 
@@ -138,8 +165,8 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(aviso).toContainText(q.cliente.nombre);
     await aviso.getByRole("button", { name: "No, dejarla así" }).click();
     await expect(aviso).toHaveCount(0);
-    await expect(main.getByText("Borrador", { exact: true })).toBeVisible();
-    expect((await getQuote(request, q.id)).status).toBe("borrador");
+    await expect(main.getByText("Enviada", { exact: true })).toBeVisible();
+    expect((await getQuote(request, q.id)).status).toBe("enviada");
 
     // Escape también cancela y devuelve el foco al botón que abrió el aviso.
     const abrir = page.getByRole("button", { name: "Marcar perdida" });
@@ -148,7 +175,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await page.keyboard.press("Escape");
     await expect(aviso).toHaveCount(0);
     await expect(abrir).toBeFocused();
-    expect((await getQuote(request, q.id)).status).toBe("borrador");
+    expect((await getQuote(request, q.id)).status).toBe("enviada");
 
     await abrir.click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Sí, marcar perdida" }).click();
@@ -162,6 +189,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
   test("si la API rechaza el cambio de estado muestra su mensaje", async ({ page, request, allowConsole }) => {
     allowConsole.push(/status of 429/);
     const q = await createQuote(request);
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "enviada" } })).ok()).toBe(true);
     await page.route(`**/api/quotes/${q.id}`, (route) =>
       route.request().method() === "PATCH"
         ? route.fulfill({
@@ -176,7 +204,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Sí, marcar perdida" }).click();
     await expect(page.getByText("No se pudo guardar el cambio")).toBeVisible();
     await expect(page.getByText("Demasiadas solicitudes. Espera un momento.")).toBeVisible();
-    expect((await getQuote(request, q.id)).status).toBe("borrador");
+    expect((await getQuote(request, q.id)).status).toBe("enviada");
   });
 
   test("la cotización pagada no ofrece enviar ni cobrar", async ({ page }) => {
@@ -184,30 +212,16 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(page.getByRole("main").getByText("Anticipo pagado", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Anticipo cobrado")).toBeVisible();
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /Cobrar anticipo/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Ya recibí el anticipo" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Ver PDF" })).toBeVisible();
-    // Ya no hay nada que cobrar: tampoco el link de pago.
-    await expect(page.getByRole("button", { name: "Copiar link de pago" })).toHaveCount(0);
+    // Ya no hay nada que cobrar: tampoco el link del cliente.
+    await expect(page.getByRole("button", { name: "Copiar link del cliente" })).toHaveCount(0);
   });
 
-  test("la cotización perdida tampoco ofrece copiar el link de pago", async ({ page }) => {
+  test("la cotización perdida tampoco ofrece copiar el link del cliente", async ({ page }) => {
     await page.goto("/cotizacion/e2e-perdida");
     await expect(page.getByText("Esta cotización no siguió adelante.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Copiar link de pago" })).toHaveCount(0);
-  });
-
-  test("al volver de la pestaña del cobro, la cotización ya dice que está pagada", async ({ page, request }) => {
-    const q = await createQuote(request);
-    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "aceptada" } })).ok()).toBe(true);
-    await page.goto(`/cotizacion/${q.id}`);
-    await expect(page.getByRole("link", { name: /Cobrar anticipo/ })).toBeVisible();
-
-    // El cliente paga en otra pestaña; al volver a esta, la página se actualiza sola.
-    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "anticipo_pagado" } })).ok()).toBe(true);
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect(page.getByText("Anticipo recibido. El trabajo quedó apartado.")).toBeVisible();
-    await expect(page.getByText("Anticipo cobrado")).toBeVisible();
-    await expect(page.getByRole("link", { name: /Cobrar anticipo/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Copiar link del cliente" })).toHaveCount(0);
   });
 
   test("teléfono con formato, saldo y fecha con los mismos nombres que el PDF", async ({ page }) => {
@@ -218,12 +232,12 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(doc).not.toContainText("contra entrega");
   });
 
-  test("copiar el link de pago", async ({ page, context }) => {
+  test("copiar el link del cliente", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto(`/cotizacion/${borrador.id}`);
     await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
-    await page.getByRole("button", { name: "Copiar link de pago" }).click();
-    await expect(page.getByText("Link de pago copiado")).toBeVisible();
+    await page.getByRole("button", { name: "Copiar link del cliente" }).click();
+    await expect(page.getByText("Link copiado", { exact: true }).first()).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:${PORT}/pagar/${borrador.id}`);
   });
 
@@ -356,7 +370,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
 
   test("enviada: el botón principal manda el seguimiento, no la cotización otra vez", async ({ page }) => {
     await page.goto(`/cotizacion/${enviada.id}`);
-    await expect(page.getByText("Dale seguimiento por WhatsApp. Cuando diga que sí, márcala como aceptada.")).toBeVisible();
+    await expect(page.getByText("Espera a que la acepte desde su link, o dale seguimiento por WhatsApp.")).toBeVisible();
     const seguimiento = page.getByRole("link", { name: "Mandar seguimiento" });
     await expect(seguimiento).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     const url = new URL((await seguimiento.getAttribute("href"))!);
@@ -366,23 +380,41 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     expect(texto).toContain(`http://localhost:${PORT}/pagar/${enviada.id}`);
     // Reenviar y marcar aceptada siguen a la mano.
     await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "El cliente aceptó" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Me dijo que sí" })).toBeVisible();
     // El mensaje que se ve desplegado es el mismo que se manda.
     await page.getByText("Ver el mensaje de WhatsApp").click();
     await expect(page.getByText(/Te escribo para saber si pudiste revisar/)).toBeVisible();
   });
 
-  test("aceptada: el botón principal manda el link del anticipo y cobrar queda de respaldo", async ({ page }) => {
+  test("aceptada: el botón principal pide el anticipo con el link del cliente", async ({ page }) => {
     const aceptada = SEED.find((q) => q.id === "e2e-aceptada")!;
     await page.goto(`/cotizacion/${aceptada.id}`);
-    await expect(page.getByText("Mándale el link del anticipo por WhatsApp para apartar la fecha.")).toBeVisible();
-    const link = page.getByRole("link", { name: "Mandar link de anticipo por WhatsApp" });
+    const link = page.getByRole("link", { name: "Pedir el anticipo por WhatsApp" });
     await expect(link).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     const texto = new URL((await link.getAttribute("href"))!).searchParams.get("text")!;
     expect(texto).toContain(`Gracias por aceptar la cotización ${aceptada.folio}`);
     expect(texto).toContain(`anticipo de ${mx2(aceptada.anticipo)}`);
     expect(texto).toContain(`http://localhost:${PORT}/pagar/${aceptada.id}`);
-    await expect(page.getByRole("link", { name: `Cobrar anticipo · ${mx2(aceptada.anticipo)}` })).toHaveAttribute("href", `/pagar/${aceptada.id}`);
+    await expect(page.getByRole("link", { name: "Ver lo que ve tu cliente" })).toHaveAttribute("href", `/pagar/${aceptada.id}`);
+  });
+
+  test("sin conceptos no se puede mandar: primero se agregan", async ({ page, request }) => {
+    const q = await createQuote(request, "Cambiar contactos en la cocina para Mario Pérez, su cel 33 1234 5678");
+    expect(q.items).toHaveLength(0);
+    await page.goto(`/cotizacion/${q.id}`);
+    await expect(page.getByText("Agrega los conceptos del trabajo para poder mandarla.")).toBeVisible();
+    for (const nombre of [/WhatsApp/, "Ver PDF", "Ver lo que ve tu cliente"]) {
+      await expect(page.getByRole("link", { name: nombre })).toHaveCount(0);
+    }
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "enviada" } })).status()).toBe(400);
+
+    // El editor ya está abierto: se agrega uno y se puede mandar.
+    const editor = page.getByRole("form", { name: "Agrega los conceptos" });
+    await editor.getByLabel("Agregar concepto").selectOption("ele-contacto");
+    await editor.getByRole("button", { name: "Agregar", exact: true }).click();
+    await editor.getByLabel("Salida nueva de contacto", { exact: true }).fill("3");
+    await editor.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toBeVisible();
   });
 
   test("una cotización con los datos completos no muestra la tarjeta", async ({ page }) => {

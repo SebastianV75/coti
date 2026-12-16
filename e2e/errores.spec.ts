@@ -13,11 +13,11 @@ test.describe("Rutas inexistentes", () => {
     });
   }
 
-  test("la página 404 está en español y ofrece volver al tablero", async ({ page, allowConsole }) => {
+  test("la página 404 está en español y ofrece volver al inicio", async ({ page, allowConsole }) => {
     allowConsole.push(RECURSO_404);
     await page.goto("/cotizacion/no-existe");
     await expect(page.getByText("This page could not be found.")).toHaveCount(0);
-    const volver = page.getByRole("main").getByRole("link", { name: "Ir a mis cotizaciones" });
+    const volver = page.getByRole("main").getByRole("link", { name: "Ir al inicio" });
     await expect(volver).toBeVisible();
     await volver.click();
     await expect(page).toHaveURL(/\/$/);
@@ -45,24 +45,16 @@ test.describe("Rutas inexistentes", () => {
   });
 });
 
-test.describe("CORS de la API", () => {
-  test("solo el listado que lee el panel de Deska se abre a otros orígenes", async ({ request }) => {
-    const listado = await request.get("/api/quotes", { headers: { Origin: "https://deska.dev" } });
-    expect(listado.headers()["access-control-allow-origin"]).toBe("*");
-    const { quotes } = (await listado.json()) as { quotes: Record<string, unknown>[] };
-    expect(quotes.length).toBeGreaterThan(0);
-    for (const q of quotes) {
-      expect(q).not.toHaveProperty("transcripcion");
-      expect(q).not.toHaveProperty("items");
-      expect(q.cliente).not.toHaveProperty("direccion");
-    }
-
-    for (const ruta of ["/api/catalogo", "/api/negocio", "/api/quotes/e2e-enviada"]) {
-      const res = await request.get(ruta, { headers: { Origin: "https://deska.dev" } });
-      expect(res.ok(), ruta).toBe(true);
-      expect(res.headers()["access-control-allow-origin"], ruta).toBeUndefined();
-      // Las demás cabeceras de seguridad siguen ahí.
-      expect(res.headers()["x-content-type-options"], ruta).toBe("nosniff");
-    }
+test("ninguna ruta de la API se abre a otros orígenes", async ({ request }) => {
+  for (const ruta of ["/api/quotes", "/api/catalogo", "/api/quotes/e2e-enviada"]) {
+    const res = await request.get(ruta, { headers: { Origin: "https://otro-sitio.example" } });
+    expect(res.ok(), ruta).toBe(true);
+    expect(res.headers()["access-control-allow-origin"], ruta).toBeUndefined();
+    expect(res.headers()["x-content-type-options"], ruta).toBe("nosniff");
+  }
+  const escritura = await request.patch("/api/quotes/e2e-enviada", {
+    headers: { Origin: "https://otro-sitio.example" },
+    data: { status: "perdida" },
   });
+  expect(escritura.status()).toBe(403);
 });

@@ -1,19 +1,17 @@
 import { CATALOG, categoriasDe } from "../lib/catalog";
 import { expect, expectNoHorizontalOverflow, mx0, mx2, test } from "./base";
 
-// La suite corre con COTI_PROTECT_SEEDS sin definir: la protección de la demo está encendida.
-// Los dos proyectos (escritorio y celular) comparten servidor y catalog.json, así que cada
+// Los dos proyectos (escritorio y celular) comparten la cuenta y su lista, así que cada
 // prueba usa nombres con el proyecto para no chocar con lo que agregó la otra corrida.
 
 test.describe("Mis precios (/precios)", () => {
-  test("carga el catálogo por categoría y marca los conceptos de ejemplo", async ({ page }) => {
+  test("muestra la lista por categoría, con unidad y precio, y cada concepto se puede cambiar", async ({ page }) => {
     await page.goto("/precios");
     await expect(page.getByRole("heading", { level: 1, name: "Lo que Coti usa para cotizar." })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis precios" })).toHaveAttribute(
       "aria-current",
       "page"
     );
-    await expect(page.getByText("Estás en la demo pública")).toBeVisible();
 
     for (const categoria of categoriasDe(CATALOG)) {
       await expect(page.getByRole("heading", { level: 3, name: categoria, exact: true })).toBeVisible();
@@ -24,8 +22,8 @@ test.describe("Mis precios (/precios)", () => {
       await expect(fila, p.concepto).toBeVisible();
       await expect(fila).toContainText(mx0(p.precio));
       await expect(fila).toContainText(`por ${p.unidad}`);
-      await expect(fila).toContainText("De ejemplo");
-      await expect(fila.getByRole("button")).toHaveCount(0);
+      await expect(fila.getByRole("button", { name: `Editar ${p.concepto}` })).toBeVisible();
+      await expect(fila.getByRole("button", { name: `Borrar ${p.concepto}` })).toBeVisible();
     }
     await expectNoHorizontalOverflow(page);
   });
@@ -64,7 +62,6 @@ test.describe("Mis precios (/precios)", () => {
     // Queda guardado en el servidor.
     await page.reload();
     await expect(fila).toContainText(mx0(3100));
-    await expect(fila).not.toContainText("De ejemplo");
 
     await fila.getByRole("button", { name: `Borrar ${concepto}` }).click();
     const dialogo = page.getByRole("alertdialog");
@@ -111,27 +108,29 @@ test.describe("Mis precios (/precios)", () => {
     await expect(filaA).toContainText("por kg");
     await expect(page.getByTestId("concepto").filter({ has: page.getByText(b, { exact: true }) })).toContainText(mx0(650));
   });
+});
 
-  test("con la protección de la demo un concepto de ejemplo no se borra y Mi negocio es de solo lectura", async ({ page, request }) => {
-    const seed = CATALOG[0];
-    await page.goto("/precios");
-    await expect(page.getByRole("button", { name: `Borrar ${seed.concepto}` })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: `Editar ${seed.concepto}` })).toHaveCount(0);
+test.describe("Mi negocio (/negocio)", () => {
+  test("cambia los datos y salen en la página del cliente; una CLABE mal escrita se avisa", async ({ page, cliente }, info) => {
+    await page.goto("/negocio");
+    const form = page.getByRole("form", { name: "Datos del negocio" });
+    await expect(form.getByLabel("Nombre del negocio")).toHaveValue("Impermeabilizaciones Valenzuela");
 
-    const res = await request.delete(`/api/catalogo/${seed.id}`);
-    expect(res.status()).toBe(403);
-    expect((await res.json()).error).toMatch(/ejemplo/);
+    await form.getByLabel("CLABE (opcional)").fill("032180000118359710");
+    await form.getByRole("button", { name: "Guardar datos" }).click();
+    await expect(form.getByLabel("CLABE (opcional)")).toHaveAttribute("aria-invalid", "true");
+    await form.getByLabel("CLABE (opcional)").fill("032 180 00011835971 9");
+    await form.getByLabel("Banco (opcional)").fill(`Banco ${info.project.name}`);
+    await form.getByRole("button", { name: "Guardar datos" }).click();
+    await expect(page.getByText("Datos del negocio guardados.")).toBeVisible();
+    await expectNoHorizontalOverflow(page);
 
-    const negocio = page.getByRole("form", { name: "Datos del negocio" });
-    // Solo lectura, no desactivado: el texto se ve en su color normal y se puede seleccionar.
-    const nombre = negocio.getByLabel("Nombre del negocio");
-    await expect(nombre).not.toBeEditable();
-    await expect(nombre).toBeEnabled();
-    await expect(nombre).not.toHaveValue("");
-    await expect(negocio.getByRole("button", { name: "Guardar datos" })).toHaveCount(0);
-    expect((await request.put("/api/negocio", { data: { nombre: "Otro" } })).status()).toBe(403);
+    await cliente.goto("/pagar/e2e-aceptada");
+    await expect(cliente.getByText(`Banco ${info.project.name}`)).toBeVisible();
 
+    await form.getByLabel("Banco (opcional)").fill("BBVA");
+    await form.getByRole("button", { name: "Guardar datos" }).click();
     await page.reload();
-    await expect(page.getByTestId("concepto").filter({ has: page.getByText(seed.concepto, { exact: true }) })).toBeVisible();
+    await expect(form.getByLabel("Banco (opcional)")).toHaveValue("BBVA");
   });
 });

@@ -105,20 +105,20 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
-  test("Probar con un ejemplo: carga foto, nota de voz y nota, corre el agente y llega a la cotización", async ({ page }) => {
+  test("Usar el ejemplo: carga foto, nota de voz y nota, corre el agente y llega a la cotización", async ({ page }) => {
     await page.goto("/nueva");
-    await expect(page.getByRole("heading", { name: /azotea/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /¿Primera vez\?/ })).toBeVisible();
     const generar = page.getByRole("button", { name: "Generar cotización" });
     await expect(generar).toBeDisabled();
 
-    await page.getByRole("button", { name: "Probar con un ejemplo" }).click();
+    await page.getByRole("button", { name: "Usar el ejemplo" }).click();
     // Se ve lo que se cargó antes de que corra nada.
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
     await expect(page.getByText("1/6", { exact: true })).toBeVisible();
     await expect(page.getByText(/Nota de ejemplo/)).toBeVisible();
     await expect(page.locator("audio")).toHaveCount(1);
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue(/Ricardo Ortega.*Zapopan.*8 por 12/);
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue(/Ricardo Ortega.*8 por 12/);
     await expect(generar).toBeEnabled();
     await expect(page.getByText("Cuando le des generar", { exact: false })).toBeVisible();
 
@@ -139,7 +139,6 @@ test.describe("Nueva cotización (/nueva)", () => {
     const q = await getQuote(page.request, page.url().split("/").pop()!);
     expect(q.fotos).toBe(1);
     expect(q.cliente.nombre).toBe("Ricardo Ortega");
-    expect(q.cliente.direccion).toContain("Zapopan");
     expect(q.trabajo.oficio).toBe("impermeabilizacion");
     expect(q.items.find((i) => i.descripcion === "Limpieza y preparación de superficie")?.cantidad).toBe(96);
     expect(q.steps).toHaveLength(PASOS.length);
@@ -147,11 +146,11 @@ test.describe("Nueva cotización (/nueva)", () => {
 
   test("quitar el ejemplo deja el formulario vacío", async ({ page }) => {
     await page.goto("/nueva");
-    await page.getByRole("button", { name: "Probar con un ejemplo" }).click();
+    await page.getByRole("button", { name: "Usar el ejemplo" }).click();
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
 
     await page.getByRole("button", { name: "Quitar ejemplo" }).click();
-    await expect(page.getByRole("heading", { name: /azotea/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /¿Primera vez\?/ })).toBeVisible();
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
     await expect(page.getByText("0/6", { exact: true })).toBeVisible();
     await expect(page.locator("audio")).toHaveCount(0);
@@ -168,7 +167,7 @@ test.describe("Nueva cotización (/nueva)", () => {
         : route.continue()
     );
     await page.goto("/nueva");
-    await page.getByRole("button", { name: "Probar con un ejemplo" }).click();
+    await page.getByRole("button", { name: "Usar el ejemplo" }).click();
     await page.getByRole("button", { name: "Generar cotización" }).click();
 
     const alerta = page.getByRole("alert").filter({ hasText: mensaje });
