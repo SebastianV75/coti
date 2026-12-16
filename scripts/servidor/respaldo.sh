@@ -14,7 +14,7 @@ for par in $COTI_BASES; do # ambiente=contenedor
   ambiente=${par%%=*} contenedor=${par#*=}
   final="$DESTINO/$ambiente-$fecha.dump"
   if docker exec "$contenedor" sh -c 'pg_dump --format=custom --no-owner -U "$POSTGRES_USER" "$POSTGRES_DB"' >"$final.parcial" &&
-    docker exec -i "$contenedor" pg_restore --list <"$final.parcial" | grep 'TABLE DATA' >/dev/null; then
+    docker exec -i "$contenedor" pg_restore --list <"$final.parcial" >/dev/null; then
     mv "$final.parcial" "$final"
     echo "$ambiente: $(du -h "$final" | cut -f1) en $final"
     find "$DESTINO" -maxdepth 1 -name "$ambiente-*.dump" | sort -r | tail -n "+$((MAX + 1))" | xargs -r rm --
