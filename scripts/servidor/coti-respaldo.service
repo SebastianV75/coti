@@ -1,0 +1,9 @@
+[Unit]
+Description=Respaldo de las bases de Coti
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/coti/respaldo.env
+ExecStart=/usr/local/lib/coti/respaldo.sh

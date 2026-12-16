@@ -71,6 +71,42 @@ Con dominio propio conviene un servicio de envío (Resend, Amazon SES, Postmark)
    `DATABASE_URL` usa la dirección interna que da Coolify.
 3. Healthcheck en `/api/health`.
 
+### Despliegue automático y respaldos
+
+Dos tareas de systemd en el servidor, en [`scripts/servidor`](../scripts/servidor):
+
+- `coti-desplegar.timer`: cada 2 minutos compara la imagen publicada en GHCR con la última que desplegó. Si
+  cambió, le pide a Coolify que la despliegue. El servidor no recibe conexiones de GitHub.
+- `coti-respaldo.timer`: cada noche saca un `pg_dump` de cada base, revisa que se pueda leer y conserva 14 por
+  ambiente en `/var/backups/coti`.
+
+```bash
+sudo install -d /usr/local/lib/coti /etc/coti
+sudo install -d -m 2750 -g "$USER" /var/backups/coti
+sudo install -m 755 scripts/servidor/{desplegar,respaldo}.sh /usr/local/lib/coti/
+sudo install -m 644 scripts/servidor/*.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now coti-desplegar.timer coti-respaldo.timer
+```
+
+Antes de activarlas, crear los dos archivos de configuración con permisos `600`:
+
+```bash
+# /etc/coti/desplegar.env
+COOLIFY_URL=http://127.0.0.1:8000
+COOLIFY_TOKEN="token con permiso deploy"
+COTI_IMAGEN=sebastianv75/coti
+COTI_APPS="dev=uuid-app-pruebas main=uuid-app-produccion"
+
+# /etc/coti/respaldo.env
+COTI_BASES="pruebas=contenedor-base-pruebas produccion=contenedor-base-produccion"
+```
+
+`copiar-respaldos.sh usuario@servidor ~/Respaldos/coti` se corre en otra computadora: trae los archivos por
+SSH, los conserva 90 días y avisa si el último tiene más de 3 días.
+
+Para recuperar una base: `docker exec -i <contenedor> pg_restore --no-owner --clean --if-exists -U <usuario> -d <base> < archivo.dump`.
+
 ## Railway
 
 1. **New Project** → **Deploy from GitHub repo**. [`railway.json`](../railway.json) ya indica el Dockerfile y el healthcheck.

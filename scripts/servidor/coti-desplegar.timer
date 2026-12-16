@@ -1,0 +1,9 @@
+[Unit]
+Description=Buscar imagen nueva de Coti
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=2min
+
+[Install]
+WantedBy=timers.target
