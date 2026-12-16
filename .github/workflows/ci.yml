@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
     branches: [main]
 
@@ -33,6 +33,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: checks
+    # Mismos datos que compose.yml: la suite crea ahí su propia base.
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: coti
+          POSTGRES_PASSWORD: coti
+          POSTGRES_DB: coti
+        ports:
+          - 5433:5432
+        options: --health-cmd "pg_isready -U coti" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

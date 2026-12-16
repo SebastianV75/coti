@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
-# Imagen de Coti para la nube (Railway u otro contenedor con volumen).
+# Imagen de Coti para la nube (Coolify, Railway u otro hosting de contenedores). Necesita
+# Postgres (DATABASE_URL): las migraciones de drizzle/ se aplican al arrancar.
 # No incluye modelos de Whisper: con GROQ_API_KEY no hacen falta, y sin ella
-# se descargan bajo demanda a /data/.cache (dentro del volumen).
+# se descargan bajo demanda a /data/.cache (conviene un volumen ahí).
 
 FROM node:22-bookworm-slim AS base
 WORKDIR /app
@@ -54,6 +55,8 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 # Archivos públicos (ejemplo de /nueva: foto y nota de voz).
 COPY --from=build /app/public ./public
+# Migraciones de la base (lib/db/migrar.ts las lee de <cwd>/drizzle).
+COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /ort/onnxruntime-node ./node_modules/onnxruntime-node
 COPY --from=build /ort/onnxruntime-common ./node_modules/onnxruntime-common
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

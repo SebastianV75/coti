@@ -14,6 +14,8 @@ tsconfig.tsbuildinfo
 next-env.d.ts
 tests
 e2e
+evals
+playwright.config.ts
 playwright-report
 test-results
 docs/*.png
