@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { anticipoDeCosto, contradiceAnticipo } from "@/lib/anticipo";
 import { parseMonto } from "@/lib/catalog-input";
@@ -37,6 +37,14 @@ export default function CambiarAnticipo({
   const abrirRef = useRef<HTMLButtonElement>(null);
   const valorRef = useRef<HTMLInputElement>(null);
 
+  // Al abrir o cerrar, el botón tocado desaparece: el foco pasa al campo o vuelve al botón, ya dibujados.
+  const abiertoAntes = useRef(false);
+  useEffect(() => {
+    if (abiertoAntes.current === abierto) return;
+    abiertoAntes.current = abierto;
+    (abierto ? valorRef : abrirRef).current?.focus();
+  }, [abierto]);
+
   const sugerido = costo ? anticipoDeCosto(costo, quote.total) : null;
   const contradice = contradiceAnticipo(condicionesPago, tipo === "porcentaje" ? parseMonto(valor) : null);
 
@@ -45,12 +53,6 @@ export default function CambiarAnticipo({
     setValor(String(quote.anticipoRegla.valor));
     setError(null);
     setAbierto(true);
-    requestAnimationFrame(() => valorRef.current?.focus());
-  }
-
-  function cerrar() {
-    setAbierto(false);
-    requestAnimationFrame(() => abrirRef.current?.focus());
   }
 
   function fallar(mensaje: string) {
@@ -79,7 +81,7 @@ export default function CambiarAnticipo({
           description:
             quote.status === "enviada" ? "El cliente tiene el anticipo anterior: reenvíasela por WhatsApp." : undefined,
         });
-        cerrar();
+        setAbierto(false);
         router.refresh();
       } else {
         setError(await apiError(res, "No se pudo guardar. Inténtalo otra vez."));
@@ -158,7 +160,7 @@ export default function CambiarAnticipo({
       )}
       {error && <FieldError id={`${uid}-error`}>{error}</FieldError>}
       <div className="flex gap-2">
-        <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={cerrar}>
+        <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => setAbierto(false)}>
           Cancelar
         </Button>
         <Button type="submit" className="flex-1" disabled={busy} aria-busy={busy}>
