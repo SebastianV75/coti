@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as catalogoRoute from "@/app/api/catalogo/route";
 import * as conceptoRoute from "@/app/api/catalogo/[id]/route";
@@ -6,14 +5,14 @@ import * as importarRoute from "@/app/api/catalogo/importar/route";
 import * as negocioRoute from "@/app/api/negocio/route";
 import { CATALOG } from "@/lib/catalog";
 import { listCatalog } from "@/lib/catalog-store";
-import { setupTempData } from "./helpers";
+import { negocioPorId } from "@/lib/business-store";
+import { crearCuenta, ctxId, cuenta, pedir, setupDb } from "./helpers";
 
-setupTempData();
-const BASE = "http://localhost:3000";
-const ctxId = (id: string) => ({ params: Promise.resolve({ id }) });
+setupDb();
 
-const json = (url: string, method: string, body?: unknown) =>
-  new NextRequest(`${BASE}${url}`, {
+const json = (url: string, method: string, body?: unknown, cookie?: string) =>
+  pedir(url, {
+    cookie,
     method,
     headers: { "content-type": "application/json" },
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
@@ -39,20 +38,17 @@ afterEach(() => {
 });
 
 describe("/api/catalogo", () => {
-  it("GET lista el catálogo con la marca de protección y el máximo", async () => {
-    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
-    const body = await (await catalogoRoute.GET()).json();
+  it("GET lista los precios del negocio y el máximo", async () => {
+    const body = await (await catalogoRoute.GET(json("/api/catalogo", "GET"))).json();
     expect(body.maximo).toBe(300);
     expect(body.conceptos).toHaveLength(CATALOG.length);
-    expect(body.conceptos.every((c: { protegido: boolean }) => c.protegido)).toBe(true);
   });
 
-  it("POST valida, crea (201) y el concepto nuevo no queda protegido", async () => {
-    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
+  it("POST valida, crea (201) y no repite", async () => {
     const res = await catalogoRoute.POST(json("/api/catalogo", "POST", nuevo));
     expect(res.status).toBe(201);
     const { concepto } = await res.json();
-    expect(concepto).toMatchObject({ categoria: "Climas", precio: 2800, costo: 1900, protegido: false });
+    expect(concepto).toMatchObject({ categoria: "Climas", precio: 2800, costo: 1900 });
 
     const malo = await catalogoRoute.POST(json("/api/catalogo", "POST", { ...nuevo, unidad: "galaxia" }));
     expect(malo.status).toBe(400);
@@ -80,17 +76,6 @@ describe("/api/catalogo/[id]", () => {
     expect((await conceptoRoute.PATCH(json("/api/catalogo/x", "PATCH", nuevo), ctxId("no-existe"))).status).toBe(404);
     expect((await conceptoRoute.PATCH(json("/api/catalogo/x", "PATCH", nuevo), ctxId("../../etc"))).status).toBe(400);
   });
-
-  it("con la protección de la demo, un concepto de ejemplo no se edita ni se borra (403)", async () => {
-    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
-    const id = CATALOG[0].id;
-    const del = await conceptoRoute.DELETE(json(`/api/catalogo/${id}`, "DELETE"), ctxId(id));
-    expect(del.status).toBe(403);
-    expect((await del.json()).error).toMatch(/ejemplo/);
-    const patch = await conceptoRoute.PATCH(json(`/api/catalogo/${id}`, "PATCH", nuevo), ctxId(id));
-    expect(patch.status).toBe(403);
-    expect(await listCatalog()).toEqual(CATALOG);
-  });
 });
 
 describe("/api/catalogo/importar", () => {
@@ -110,7 +95,7 @@ describe("/api/catalogo/importar", () => {
       { concepto: "Fila 4", motivo: "Falta el precio." },
       { concepto: "Fila 5", motivo: expect.stringMatching(/Ya está en tu lista/) },
     ]);
-    expect(await listCatalog()).toHaveLength(CATALOG.length + 2);
+    expect(await listCatalog(cuenta().negocioId)).toHaveLength(CATALOG.length + 2);
   });
 
   it("sin filas válidas o sin texto responde 400; texto demasiado largo, 413", async () => {
@@ -121,24 +106,38 @@ describe("/api/catalogo/importar", () => {
 });
 
 describe("/api/negocio", () => {
-  it("PUT guarda y GET devuelve lo guardado", async () => {
+  it("PUT guarda los datos y conserva los precios", async () => {
     const res = await negocioRoute.PUT(json("/api/negocio", "PUT", negocio));
     expect(res.status).toBe(200);
-    const body = await (await negocioRoute.GET()).json();
-    expect(body.bloqueado).toBe(false);
-    expect(body.negocio).toMatchObject({ nombre: "Climas del Bajío", vigenciaDias: 20, giro: "Climas" });
+    expect(await negocioPorId(cuenta().negocioId)).toMatchObject({ nombre: "Climas del Bajío", vigenciaDias: 20, giro: "Climas" });
+    expect(await listCatalog(cuenta().negocioId)).toHaveLength(CATALOG.length);
 
     const malo = await negocioRoute.PUT(json("/api/negocio", "PUT", { ...negocio, telefono: "12" }));
     expect(malo.status).toBe(400);
   });
+});
 
-  it("con la protección de la demo es de solo lectura (403)", async () => {
-    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
-    const res = await negocioRoute.PUT(json("/api/negocio", "PUT", negocio));
-    expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/demo/);
-    const body = await (await negocioRoute.GET()).json();
-    expect(body.bloqueado).toBe(true);
-    expect(body.negocio.nombre).not.toBe("Climas del Bajío");
+describe("sin sesión o con otra cuenta", () => {
+  const id = CATALOG[0].id;
+  const todas = (cookie: string) =>
+    Promise.all([
+      catalogoRoute.GET(json("/api/catalogo", "GET", undefined, cookie)),
+      catalogoRoute.POST(json("/api/catalogo", "POST", nuevo, cookie)),
+      conceptoRoute.PATCH(json(`/api/catalogo/${id}`, "PATCH", nuevo, cookie), ctxId(id)),
+      conceptoRoute.DELETE(json(`/api/catalogo/${id}`, "DELETE", undefined, cookie), ctxId(id)),
+      importarRoute.POST(json("/api/catalogo/importar", "POST", { texto: "Resane\tm²\t40" }, cookie)),
+      negocioRoute.PUT(json("/api/negocio", "PUT", negocio, cookie)),
+    ]);
+
+  it("sin sesión todo responde 401 y nada cambia", async () => {
+    expect((await todas("")).map((r) => r.status)).toEqual([401, 401, 401, 401, 401, 401]);
+    expect(await listCatalog(cuenta().negocioId)).toEqual(CATALOG);
+  });
+
+  it("los precios y datos de otro negocio no cambian", async () => {
+    const { cookie } = await crearCuenta("vecino@ejemplo.mx", { precios: false });
+    await todas(cookie);
+    expect(await listCatalog(cuenta().negocioId)).toEqual(CATALOG);
+    expect((await negocioPorId(cuenta().negocioId))?.nombre).not.toBe(negocio.nombre);
   });
 });

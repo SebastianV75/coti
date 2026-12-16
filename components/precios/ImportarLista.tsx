@@ -9,11 +9,11 @@ import { Field, FieldDescription } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import type { ConceptoVista } from "@/lib/catalog-api";
 import { CATALOG_LIMITS } from "@/lib/catalog-input";
 import { apiError } from "@/lib/client/api-error";
 import { money2 } from "@/lib/format";
 import { parseListaPegada } from "@/lib/lista-pegada";
+import type { PriceEntry } from "@/lib/types";
 
 const EJEMPLO = "Instalación de minisplit 1 ton\tservicio\t2800\tClimas\t1900";
 const VISTA_MAX = 8;
@@ -27,10 +27,10 @@ export default function ImportarLista({
   disponibles,
   onImportados,
 }: {
-  existentes: readonly ConceptoVista[];
+  existentes: readonly PriceEntry[];
   /** Cuántos conceptos caben antes de llegar al máximo. */
   disponibles: number;
-  onImportados: (nuevos: ConceptoVista[]) => void;
+  onImportados: (nuevos: PriceEntry[]) => void;
 }) {
   const uid = useId();
   const [texto, setTexto] = useState("");
@@ -58,7 +58,7 @@ export default function ImportarLista({
         return;
       }
       const { agregados, omitidos } = (await res.json()) as {
-        agregados: ConceptoVista[];
+        agregados: PriceEntry[];
         omitidos: { concepto: string; motivo: string }[];
       };
       onImportados(agregados);

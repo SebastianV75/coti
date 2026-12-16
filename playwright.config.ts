@@ -1,14 +1,5 @@
-import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-
-// E2E_PORT permite correr dos suites a la vez en la misma máquina (p. ej. varios worktrees).
-const PORT = Number(process.env.E2E_PORT) || 3202;
-const BASE_URL = `http://localhost:${PORT}`;
-
-// Carpeta de datos propia de la suite. lib/db.ts hoy lee `<cwd>/data`; si el
-// backend ya soporta COTI_DATA_DIR, apunta a esta misma carpeta, así que
-// funciona con o sin ese cambio.
-export const DATA_DIR = path.join(__dirname, "data");
+import { BASE_URL, CORREO_URL, DATABASE_URL, PORT, SESION, SMTP_PORT } from "./e2e/entorno";
 
 // Chromium con micrófono falso: permite probar la grabación de la nota de voz
 // sin hardware ni permisos interactivos.
@@ -22,7 +13,7 @@ const fakeMic = {
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./test-results",
-  // Todos los tests comparten un solo servidor y un solo data/quotes.json.
+  // Todos los tests comparten un solo servidor, una sola cuenta y una sola base.
   // Con un worker las altas y los cambios de estado no se pisan.
   fullyParallel: false,
   workers: 1,
@@ -34,6 +25,8 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL: BASE_URL,
+    // Todas las pruebas empiezan con la sesión del dueño; las del cliente usan el fixture `cliente`.
+    storageState: SESION,
     locale: "es-MX",
     timezoneId: "America/Mexico_City",
     trace: "retain-on-failure",
@@ -61,17 +54,27 @@ export default defineConfig({
   // el servidor responde sin compilar rutas bajo demanda. En dev, la primera
   // visita a cada ruta compila y hace los tests lentos e inestables, y dev
   // además agrega overlays y warnings a la consola.
-  webServer: {
-    command: `pnpm build && pnpm exec next start -p ${PORT}`,
-    url: BASE_URL,
+  webServer: [{
+    command: `node e2e/correo.mjs ${SMTP_PORT} ${new URL(CORREO_URL).port}`,
+    url: CORREO_URL,
+    reuseExistingServer: false,
+  }, {
+    command: `node e2e/crear-base.mjs && pnpm build && pnpm exec next start -p ${PORT}`,
+    // Responde 503 hasta que la base está lista.
+    url: `${BASE_URL}/api/health`,
     reuseExistingServer: false,
     timeout: 300_000,
     stdout: "ignore",
     stderr: "pipe",
     env: {
-      // Sin llave: la app corre en modo demo (lib/ai.ts demoRead), sin red externa.
+      DATABASE_URL,
+      BETTER_AUTH_SECRET: "solo-para-las-pruebas-e2e-0123456789",
+      COTI_URL_PUBLICA: BASE_URL,
+      SMTP_URL: `smtp://127.0.0.1:${SMTP_PORT}`,
+      COTI_CORREO_DE: "Coti <coti@ejemplo.mx>",
+      // Sin llave y en modo demo: la app lee la nota con reglas simples (lib/demo.ts), sin red externa.
       ANTHROPIC_API_KEY: "",
-      COTI_DATA_DIR: DATA_DIR,
+      COTI_MODO_DEMO: "true",
       NEXT_TELEMETRY_DISABLED: "1",
       PORT: String(PORT),
       // La suite hace muchos POST/PATCH seguidos desde localhost: se suben los
@@ -81,9 +84,11 @@ export default defineConfig({
       COTI_RATE_WRITE: "1000/60",
       COTI_RATE_READ: "10000/60",
       COTI_RATE_PAGE: "10000/60",
+      COTI_RATE_ACCESS: "1000/60",
+      COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY: "10000",
       COTI_MAX_AGENT_RUNS_PER_HOUR: "10000",
       COTI_MAX_AGENT_RUNS_PER_DAY: "10000",
       COTI_AGENT_QUEUE: "50",
     },
-  },
+  }],
 });

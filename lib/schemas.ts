@@ -6,7 +6,7 @@ import { STATUSES, type QuoteStatus } from "./types";
 
 /* ---------- Identificadores ---------- */
 
-/** UUID o ids sembrados ("seed-1"): solo letras, números, guion y guion bajo. Sin "/", "." ni espacios. */
+/** Ids de cotización y de concepto: solo letras, números, guion y guion bajo. Sin "/", "." ni espacios. */
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 export const idSchema = z
@@ -146,7 +146,7 @@ export type PartidaEditada = EditarPartidasBody["partidas"][number];
 /**
  * Transiciones permitidas. Mismo estado = idempotente (se permite).
  * anticipo_pagado es final. Una perdida se puede reabrir como borrador o enviada.
- * El pago se permite desde cualquier estado abierto porque el link de pago se puede compartir antes.
+ * El anticipo se puede marcar desde cualquier estado abierto: a veces el cliente deposita sin avisar.
  */
 export const TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
   borrador: ["enviada", "aceptada", "anticipo_pagado", "perdida"],

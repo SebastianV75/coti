@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CASES } from "@/evals/cases";
 import { checkCase } from "@/evals/check";
-import { setupTempData } from "./helpers";
+import { CONTEXTO, sinLlave } from "./helpers";
 
 /**
  * Los mismos casos de evals/ con la IA simulada: la respuesta del modelo es fija
  * (`simulado`) y se prueba de forma determinista el emparejamiento de precios,
  * las conversiones de unidades, los faltantes y los controles contra injection.
  */
-setupTempData();
+sinLlave();
 
 const IMG = { buffer: Buffer.from("fake"), mimeType: "image/jpeg" };
 
@@ -35,7 +35,7 @@ describe("evals con IA simulada", () => {
       });
       vi.doMock("@/lib/ai", () => ({ ...real, hasAI: () => true, analyzeJob: vi.fn(async () => read) }));
       const { runAgent } = await import("@/lib/agent");
-      const q = await runAgent({ images: c.foto ? [IMG] : [], note: c.nota });
+      const q = await runAgent({ images: c.foto ? [IMG] : [], note: c.nota }, CONTEXTO);
       const r = checkCase(c, q);
       expect(r.checks.filter((x) => !x.ok)).toEqual([]);
     });

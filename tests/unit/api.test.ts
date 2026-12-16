@@ -1,27 +1,32 @@
-import { promises as fs } from "fs";
-import path from "path";
+import { eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
-import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as quotesRoute from "@/app/api/quotes/route";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
-import { getQuote, insertQuote, updateQuote } from "@/lib/db";
+import * as aceptarRoute from "@/app/api/pagar/[id]/aceptar/route";
+import { negocioPorId } from "@/lib/business-store";
+import { getDb, setDb } from "@/lib/db/cliente";
+import { cotizaciones } from "@/lib/db/esquema";
+import { transitionQuote } from "@/lib/quote-store";
 import { MAX_PHOTO_BYTES } from "@/lib/schemas";
-import { file, makeQuote, setupTempData } from "./helpers";
+import { crearCuenta, ctxId, cuenta, file, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
 
-const ctx = setupTempData();
-const BASE = "http://localhost:3000";
+setupDb();
 
-const ctxId = (id: string) => ({ params: Promise.resolve({ id }) });
+// Dos cotizaciones de base: una con el anticipo pagado y otra enviada.
+beforeEach(async () => {
+  await guardar(makeQuote({ id: "pagada", folio: "COT-2026-0114", status: "anticipo_pagado", pagadoAt: new Date().toISOString() }));
+  await guardar(makeQuote({ id: "enviada", folio: "COT-2026-0117", status: "enviada" }));
+});
 
 function post(form: FormData | BodyInit, headers?: HeadersInit) {
-  return quotesRoute.POST(new NextRequest(`${BASE}/api/quotes`, { method: "POST", body: form, headers }));
+  return quotesRoute.POST(pedir("/api/quotes", { method: "POST", body: form, headers }));
 }
 
 function patch(id: string, body: unknown, raw = false) {
   return quoteRoute.PATCH(
-    new NextRequest(`${BASE}/api/quotes/${id}`, {
+    pedir(`/api/quotes/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: raw ? (body as string) : JSON.stringify(body),
@@ -37,14 +42,14 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("GET /api/quotes", () => {
   it("lista las cotizaciones", async () => {
-    const res = await quotesRoute.GET();
+    const res = await quotesRoute.GET(pedir("/api/quotes"));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.quotes).toHaveLength(4);
+    expect(body.quotes).toHaveLength(2);
   });
 
   it("solo trae el resumen que usa el panel de Deska: sin dirección, transcripción, partidas ni mensaje", async () => {
-    await insertQuote(
+    await guardar(
       makeQuote({
         id: "listado-1",
         folio: "COT-2026-0950",
@@ -55,7 +60,7 @@ describe("GET /api/quotes", () => {
         items: [{ descripcion: "Pintura", cantidad: 1, unidad: "m²", precioUnitario: 95, total: 95, costoUnitario: 58 }],
       })
     );
-    const { quotes } = await (await quotesRoute.GET()).json();
+    const { quotes } = await (await quotesRoute.GET(pedir("/api/quotes"))).json();
     const q = quotes.find((x: { id: string }) => x.id === "listado-1");
     expect(Object.keys(q).sort()).toEqual(
       ["anticipo", "cliente", "createdAt", "enviadaAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "trabajo"].sort()
@@ -67,18 +72,26 @@ describe("GET /api/quotes", () => {
     expect(texto).not.toContain("Calle Secreta");
 
     // El detalle sigue completo.
-    const detalle = await (await quoteRoute.GET(new NextRequest(`${BASE}/x`), ctxId("listado-1"))).json();
+    const detalle = await (await quoteRoute.GET(pedir(`/x`), ctxId("listado-1"))).json();
     expect(detalle.quote.cliente.direccion).toBe("Calle 1");
     expect(detalle.quote.transcripcion).toContain("Calle Secreta");
   });
 
   it("si la base no se puede leer responde 500 sin filtrar detalles", async () => {
-    await fs.mkdir(path.join(ctx.dir, "quotes.json"));
-    const res = await quotesRoute.GET();
+    const req = pedir("/api/quotes");
+    const db = getDb();
+    setDb({
+      ...db,
+      select: () => {
+        throw new Error('relation "cotizaciones" does not exist at postgres://coti:clave@db');
+      },
+    } as unknown as typeof db);
+    const res = await quotesRoute.GET(req);
+    setDb(db);
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(Object.keys(body)).toEqual(["error"]);
-    expect(body.error).not.toMatch(/EISDIR|quotes\.json|at /);
+    expect(body.error).not.toMatch(/relation|postgres|clave/);
   });
 });
 
@@ -96,7 +109,7 @@ describe("POST /api/quotes", () => {
     expect(body.quote.fotos).toBe(1);
     expect(body.quote.total).toBeGreaterThan(0);
 
-    const get = await quoteRoute.GET(new NextRequest(`${BASE}/api/quotes/${body.quote.id}`), ctxId(body.quote.id));
+    const get = await quoteRoute.GET(pedir(`/api/quotes/${body.quote.id}`), ctxId(body.quote.id));
     expect(get.status).toBe(200);
     expect((await get.json()).quote.folio).toBe(body.quote.folio);
   });
@@ -153,26 +166,26 @@ describe("POST /api/quotes", () => {
 
   it("no guarda nada cuando la validación falla", async () => {
     await post(new FormData());
-    const list = await (await quotesRoute.GET()).json();
-    expect(list.quotes).toHaveLength(4);
+    const list = await (await quotesRoute.GET(pedir("/api/quotes"))).json();
+    expect(list.quotes).toHaveLength(2);
   });
 });
 
 describe("GET /api/quotes/[id]", () => {
   it("devuelve una cotización existente", async () => {
-    const res = await quoteRoute.GET(new NextRequest(`${BASE}/api/quotes/seed-1`), ctxId("seed-1"));
+    const res = await quoteRoute.GET(pedir(`/api/quotes/pagada`), ctxId("pagada"));
     expect(res.status).toBe(200);
     expect((await res.json()).quote.folio).toBe("COT-2026-0114");
   });
 
   it("id inexistente → 404", async () => {
-    const res = await quoteRoute.GET(new NextRequest(`${BASE}/api/quotes/nada`), ctxId("nada"));
+    const res = await quoteRoute.GET(pedir(`/api/quotes/nada`), ctxId("nada"));
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "No encontramos esa cotización." });
   });
 
   it.each(["../data/quotes", "..%2f..%2fetc%2fpasswd", "a.b", "x".repeat(200)])("id raro %j → 400", async (bad) => {
-    const res = await quoteRoute.GET(new NextRequest(`${BASE}/api/quotes/x`), ctxId(bad));
+    const res = await quoteRoute.GET(pedir(`/api/quotes/x`), ctxId(bad));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/inválido/);
   });
@@ -180,74 +193,72 @@ describe("GET /api/quotes/[id]", () => {
 
 describe("PATCH/PUT /api/quotes/[id]", () => {
   it("rechaza con 413 un cuerpo de más de 8 KB sin cambiar nada", async () => {
-    await insertQuote(makeQuote({ id: "p-big", status: "borrador" }));
+    await guardar(makeQuote({ id: "p-big", status: "borrador" }));
     const res = await patch("p-big", { status: "enviada", relleno: "x".repeat(10_000) });
     expect(res.status).toBe(413);
-    expect((await getQuote("p-big"))?.status).toBe("borrador");
+    expect((await leer("p-big"))?.status).toBe("borrador");
   });
 
   it("cambia el estado con una transición válida", async () => {
-    await insertQuote(makeQuote({ id: "p1", status: "borrador" }));
+    await guardar(makeQuote({ id: "p1", status: "borrador" }));
     const res = await patch("p1", { status: "enviada" });
     expect(res.status).toBe(200);
     expect((await res.json()).quote.status).toBe("enviada");
   });
 
   it("registra pagadoAt al pagar el anticipo", async () => {
-    await insertQuote(makeQuote({ id: "p2", status: "aceptada" }));
+    await guardar(makeQuote({ id: "p2", status: "aceptada" }));
     const body = await (await patch("p2", { status: "anticipo_pagado" })).json();
     expect(body.quote.status).toBe("anticipo_pagado");
     expect(body.quote.pagadoAt).toBeTruthy();
   });
 
   it("PUT hace lo mismo que PATCH", async () => {
-    await insertQuote(makeQuote({ id: "p3", status: "borrador" }));
+    await guardar(makeQuote({ id: "p3", status: "borrador" }));
     const res = await quoteRoute.PUT(
-      new NextRequest(`${BASE}/api/quotes/p3`, { method: "PUT", body: JSON.stringify({ status: "perdida" }) }),
+      pedir(`/api/quotes/p3`, { method: "PUT", body: JSON.stringify({ status: "perdida" }) }),
       ctxId("p3")
     );
     expect(res.status).toBe(200);
   });
 
   it("estado no permitido → 400", async () => {
-    const res = await patch("seed-2", { status: "volando" });
+    const res = await patch("enviada", { status: "volando" });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/Estado no permitido/);
   });
 
   it("transición inválida → 400 y no cambia nada", async () => {
-    // seed-1 ya tiene el anticipo pagado
-    const res = await patch("seed-1", { status: "borrador" });
+    // Ya tiene el anticipo pagado
+    const res = await patch("pagada", { status: "borrador" });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/No se puede pasar/);
-    const after = await (await quoteRoute.GET(new NextRequest(`${BASE}/x`), ctxId("seed-1"))).json();
+    const after = await (await quoteRoute.GET(pedir(`/x`), ctxId("pagada"))).json();
     expect(after.quote.status).toBe("anticipo_pagado");
   });
 
-  it("cobrar una cotización perdida responde en palabras del cliente, sin nombres de estados", async () => {
-    await insertQuote(makeQuote({ id: "perdida-1", folio: "COT-2026-0951", status: "perdida" }));
+  it("una cotización perdida no se puede cobrar", async () => {
+    await guardar(makeQuote({ id: "perdida-1", folio: "COT-2026-0951", status: "perdida" }));
     const res = await patch("perdida-1", { status: "anticipo_pagado" });
     expect(res.status).toBe(400);
-    const { error } = await res.json();
-    expect(error).toMatch(/ya no está vigente/);
-    expect(error).not.toMatch(/No se puede pasar|"Perdida"/);
+    expect((await res.json()).error).toMatch(/No se puede pasar/);
   });
 
   it("repetir el mismo estado es idempotente", async () => {
-    const res = await patch("seed-1", { status: "anticipo_pagado" });
+    const res = await patch("pagada", { status: "anticipo_pagado" });
     expect(res.status).toBe(200);
   });
 
   it("JSON mal formado → 400", async () => {
-    const res = await patch("seed-2", "{no es json", true);
+    const res = await patch("enviada", "{no es json", true);
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/JSON válido/);
   });
 
   it("cuerpo vacío o sin estado → 400", async () => {
-    expect((await patch("seed-2", "", true)).status).toBe(400);
-    expect((await patch("seed-2", {})).status).toBe(400);
-    expect((await patch("seed-2", null)).status).toBe(400);
+    expect((await patch("enviada", "", true)).status).toBe(400);
+    expect((await patch("enviada", {})).status).toBe(400);
+    expect((await patch("enviada", null)).status).toBe(400);
   });
 
   it("id inexistente → 404; id raro → 400", async () => {
@@ -258,7 +269,7 @@ describe("PATCH/PUT /api/quotes/[id]", () => {
 
 describe("PATCH /api/quotes/[id] · posponer seguimiento", () => {
   it("mueve la fecha sin cambiar el estado", async () => {
-    await insertQuote(makeQuote({ id: "pos1", status: "enviada", followUpAt: "2020-01-01T00:00:00Z" }));
+    await guardar(makeQuote({ id: "pos1", status: "enviada", followUpAt: "2020-01-01T00:00:00Z" }));
     const res = await patch("pos1", { posponerDias: 2 });
     expect(res.status).toBe(200);
     const { quote } = await res.json();
@@ -267,7 +278,7 @@ describe("PATCH /api/quotes/[id] · posponer seguimiento", () => {
   });
 
   it("valida los días: entero entre 1 y 14", async () => {
-    await insertQuote(makeQuote({ id: "pos2", status: "enviada" }));
+    await guardar(makeQuote({ id: "pos2", status: "enviada" }));
     for (const dias of [0, -1, 15, 1.5, "2", null]) {
       const res = await patch("pos2", { posponerDias: dias });
       expect(res.status, `posponerDias=${String(dias)}`).toBe(400);
@@ -275,7 +286,7 @@ describe("PATCH /api/quotes/[id] · posponer seguimiento", () => {
   });
 
   it("una cotización que no espera respuesta no se pospone", async () => {
-    await insertQuote(makeQuote({ id: "pos3", status: "anticipo_pagado" }));
+    await guardar(makeQuote({ id: "pos3", status: "anticipo_pagado" }));
     const res = await patch("pos3", { posponerDias: 2 });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/enviada o aceptada/);
@@ -284,14 +295,6 @@ describe("PATCH /api/quotes/[id] · posponer seguimiento", () => {
   it("id inexistente → 404", async () => {
     expect((await patch("no-existe", { posponerDias: 2 })).status).toBe(404);
   });
-
-  it("las cotizaciones de ejemplo siguen protegidas: 403 con el aviso de la demo", async () => {
-    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
-    const res = await patch("seed-2", { posponerDias: 2 });
-    expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/ejemplo/);
-    vi.unstubAllEnvs();
-  });
 });
 
 describe("PATCH /api/quotes/[id] · completar datos del cliente", () => {
@@ -299,27 +302,27 @@ describe("PATCH /api/quotes/[id] · completar datos del cliente", () => {
   const sinDatos = { nombre: "", telefono: "", direccion: "" };
 
   it("guarda nombre y teléfono normalizado, quita sus faltantes y no cambia el estado", async () => {
-    await insertQuote(makeQuote({ id: "cd1", cliente: sinDatos, faltantes }));
+    await guardar(makeQuote({ id: "cd1", cliente: sinDatos, faltantes }));
     const res = await patch("cd1", { cliente: { nombre: "  Laura   Mendoza ", telefono: "33 1234 5678" } });
     expect(res.status).toBe(200);
     const { quote } = await res.json();
     expect(quote.cliente).toEqual({ nombre: "Laura Mendoza", telefono: "523312345678", direccion: "" });
     expect(quote.faltantes).toEqual(["Mide en la visita."]);
     expect(quote.status).toBe("borrador");
-    expect((await getQuote("cd1"))?.cliente.telefono).toBe("523312345678");
+    expect((await leer("cd1"))?.cliente.telefono).toBe("523312345678");
   });
 
   it("acepta solo el teléfono", async () => {
-    await insertQuote(makeQuote({ id: "cd2", cliente: { ...sinDatos, nombre: "Ana" }, faltantes: [faltantes[1]] }));
+    await guardar(makeQuote({ id: "cd2", cliente: { ...sinDatos, nombre: "Ana" }, faltantes: [faltantes[1]] }));
     const res = await patch("cd2", { cliente: { telefono: "3312345678" } });
     expect(res.status).toBe(200);
     const { quote } = await res.json();
     expect(quote.cliente.nombre).toBe("Ana");
-    expect(quote.faltantes).toEqual([]);
+    expect(quote.faltantes ?? []).toEqual([]);
   });
 
   it("datos inválidos → 400 con mensaje en español y no cambia nada", async () => {
-    await insertQuote(makeQuote({ id: "cd3", cliente: sinDatos, faltantes }));
+    await guardar(makeQuote({ id: "cd3", cliente: sinDatos, faltantes }));
     for (const [cliente, msg] of [
       [{ telefono: "123" }, /10 dígitos/],
       [{ nombre: " " }, /nombre del cliente/],
@@ -330,17 +333,17 @@ describe("PATCH /api/quotes/[id] · completar datos del cliente", () => {
       expect(res.status, JSON.stringify(cliente)).toBe(400);
       expect((await res.json()).error).toMatch(msg);
     }
-    expect((await getQuote("cd3"))?.cliente).toEqual(sinDatos);
-    expect((await getQuote("cd3"))?.faltantes).toEqual(faltantes);
+    expect((await leer("cd3"))?.cliente).toEqual(sinDatos);
+    expect((await leer("cd3"))?.faltantes).toEqual(faltantes);
   });
 
   it("una cotización con anticipo pagado o perdida no se edita", async () => {
     for (const status of ["anticipo_pagado", "perdida"]) {
-      await insertQuote(makeQuote({ id: `cd-${status}`, folio: `COT-2026-${status.length}10`, status, cliente: sinDatos }));
+      await guardar(makeQuote({ id: `cd-${status}`, folio: `COT-2026-${status.length}10`, status, cliente: sinDatos }));
       const res = await patch(`cd-${status}`, { cliente: { nombre: "Ana" } });
       expect(res.status).toBe(400);
       expect((await res.json()).error).toMatch(/anticipo pagado o perdida/);
-      expect((await getQuote(`cd-${status}`))?.cliente.nombre).toBe("");
+      expect((await leer(`cd-${status}`))?.cliente.nombre).toBe("");
     }
   });
 
@@ -350,25 +353,16 @@ describe("PATCH /api/quotes/[id] · completar datos del cliente", () => {
   });
 
   it("rechaza con 413 un cuerpo de más de 8 KB", async () => {
-    await insertQuote(makeQuote({ id: "cd4", cliente: sinDatos }));
+    await guardar(makeQuote({ id: "cd4", cliente: sinDatos }));
     const res = await patch("cd4", { cliente: { nombre: "Ana" }, relleno: "x".repeat(10_000) });
     expect(res.status).toBe(413);
-    expect((await getQuote("cd4"))?.cliente.nombre).toBe("");
-  });
-
-  it("las cotizaciones de ejemplo siguen protegidas: 403", async () => {
-    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
-    const res = await patch("seed-2", { cliente: { nombre: "Otro" } });
-    expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/ejemplo/);
-    vi.unstubAllEnvs();
-    expect((await getQuote("seed-2"))?.cliente.nombre).toBe("Roberto Salas");
+    expect((await leer("cd4"))?.cliente.nombre).toBe("");
   });
 });
 
 describe("GET /api/quotes/[id]/pdf", () => {
   it("descarga un PDF con las cabeceras correctas", async () => {
-    const res = await pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/seed-1/pdf`), ctxId("seed-1"));
+    const res = await pdfRoute.GET(pedir(`/api/quotes/pagada/pdf`), ctxId("pagada"));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/pdf");
     expect(res.headers.get("content-disposition")).toBe('inline; filename="COT-2026-0114.pdf"');
@@ -379,13 +373,13 @@ describe("GET /api/quotes/[id]/pdf", () => {
   });
 
   it("?download=1 fuerza la descarga", async () => {
-    const res = await pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/seed-1/pdf?download=1`), ctxId("seed-1"));
+    const res = await pdfRoute.GET(pedir(`/api/quotes/pagada/pdf?download=1`), ctxId("pagada"));
     expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="COT-2026-0114\.pdf"$/);
   });
 
   it("limpia el folio para la cabecera", async () => {
-    await insertQuote(makeQuote({ id: "raro", folio: 'COT "2026"\r\nX-Evil: 1/ñ' }));
-    const res = await pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/raro/pdf`), ctxId("raro"));
+    await guardar(makeQuote({ id: "raro", folio: 'COT "2026"\r\nX-Evil: 1/ñ' }));
+    const res = await pdfRoute.GET(pedir(`/api/quotes/raro/pdf`), ctxId("raro"));
     expect(res.status).toBe(200);
     const cd = res.headers.get("content-disposition")!;
     expect(cd).toMatch(/^inline; filename="[A-Za-z0-9._-]+\.pdf"$/);
@@ -393,21 +387,21 @@ describe("GET /api/quotes/[id]/pdf", () => {
   });
 
   it("id inexistente → 404 JSON limpio", async () => {
-    const res = await pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/nada/pdf`), ctxId("nada"));
+    const res = await pdfRoute.GET(pedir(`/api/quotes/nada/pdf`), ctxId("nada"));
     expect(res.status).toBe(404);
     expect(res.headers.get("content-type")).toMatch(/application\/json/);
     expect(await res.json()).toEqual({ error: "No encontramos esa cotización." });
   });
 
   it("id raro → 400", async () => {
-    const res = await pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/x/pdf`), ctxId("../../etc/passwd"));
+    const res = await pdfRoute.GET(pedir(`/api/quotes/x/pdf`), ctxId("../../etc/passwd"));
     expect(res.status).toBe(400);
   });
 });
 
 describe("GET /api/quotes/[id]/pdf con ETag", () => {
   const get = (headers: Record<string, string> = {}) =>
-    pdfRoute.GET(new NextRequest(`${BASE}/api/quotes/seed-1/pdf`, { headers }), ctxId("seed-1"));
+    pdfRoute.GET(pedir(`/api/quotes/pagada/pdf`, { headers }), ctxId("pagada"));
 
   it("manda ETag y pide revalidar en cada uso", async () => {
     const res = await get();
@@ -427,7 +421,7 @@ describe("GET /api/quotes/[id]/pdf con ETag", () => {
 
   it("si la cotización cambia, el ETag cambia y se manda el PDF completo", async () => {
     const etag = (await get()).headers.get("etag")!;
-    await updateQuote("seed-1", { status: "perdida" });
+    await getDb().update(cotizaciones).set({ status: "perdida" }).where(eq(cotizaciones.id, "pagada"));
     const res = await get({ "if-none-match": etag });
     expect(res.status).toBe(200);
     expect(res.headers.get("etag")).not.toBe(etag);
@@ -436,18 +430,159 @@ describe("GET /api/quotes/[id]/pdf con ETag", () => {
 
 describe("costos privados en la API", () => {
   it("GET de lista y de una cotización no traen costoUnitario", async () => {
-    await insertQuote(
+    await guardar(
       makeQuote({
         id: "p-costo",
         status: "borrador",
         items: [{ descripcion: "Minisplit", cantidad: 1, unidad: "servicio", precioUnitario: 3500, total: 3500, costoUnitario: 2100 }],
       })
     );
-    const uno = await (await quoteRoute.GET(new NextRequest(`${BASE}/api/quotes/p-costo`), ctxId("p-costo"))).json();
+    const uno = await (await quoteRoute.GET(pedir(`/api/quotes/p-costo`), ctxId("p-costo"))).json();
     expect(uno.quote.items[0].precioUnitario).toBe(3500);
     expect(JSON.stringify(uno)).not.toContain("costoUnitario");
-    const lista = await (await quotesRoute.GET()).json();
+    const lista = await (await quotesRoute.GET(pedir("/api/quotes"))).json();
     expect(JSON.stringify(lista)).not.toContain("costoUnitario");
-    expect((await getQuote("p-costo"))?.items[0].costoUnitario).toBe(2100);
+    expect((await leer("p-costo"))?.items[0].costoUnitario).toBe(2100);
+  });
+});
+
+describe("sin sesión", () => {
+  const sinSesion = { cookie: "" };
+
+  it("ninguna ruta del negocio responde", async () => {
+    const form = new FormData();
+    form.append("note", "pintar sala");
+    const respuestas = await Promise.all([
+      quotesRoute.GET(pedir("/api/quotes", sinSesion)),
+      quotesRoute.POST(pedir("/api/quotes", { ...sinSesion, method: "POST", body: form })),
+      quoteRoute.GET(pedir("/api/quotes/enviada", sinSesion), ctxId("enviada")),
+      quoteRoute.PATCH(pedir("/api/quotes/enviada", { ...sinSesion, method: "PATCH", body: '{"status":"perdida"}' }), ctxId("enviada")),
+      quoteRoute.DELETE(pedir("/api/quotes/enviada", { ...sinSesion, method: "DELETE" }), ctxId("enviada")),
+    ]);
+    for (const res of respuestas) {
+      expect(res.status).toBe(401);
+      expect(Object.keys(await res.json())).toEqual(["error"]);
+    }
+    expect((await leer("enviada"))?.status).toBe("enviada");
+  });
+
+  it("una cookie inventada tampoco sirve", async () => {
+    const nombre = cuenta().cookie.split("=")[0];
+    const res = await quotesRoute.GET(pedir("/api/quotes", { cookie: `${nombre}=inventada.firma` }));
+    expect(res.status).toBe(401);
+  });
+
+  it("el PDF sí abre: es el link que recibe el cliente", async () => {
+    const res = await pdfRoute.GET(pedir("/api/quotes/enviada/pdf", sinSesion), ctxId("enviada"));
+    expect(res.status).toBe(200);
+  });
+});
+
+describe("separación entre negocios", () => {
+  it("otra cuenta no ve, cambia ni borra lo que no es suyo", async () => {
+    await guardar(makeQuote({ id: "mia", folio: "COT-2026-0300" }));
+    const { cookie } = await crearCuenta("vecino@ejemplo.mx");
+
+    expect((await (await quotesRoute.GET(pedir("/api/quotes", { cookie }))).json()).quotes).toEqual([]);
+    expect((await quoteRoute.GET(pedir("/api/quotes/mia", { cookie }), ctxId("mia"))).status).toBe(404);
+    for (const cambio of [
+      { status: "enviada" },
+      { cliente: { nombre: "Intruso" } },
+      { posponerDias: 2 },
+      { partidas: [{ partida: 0, cantidad: 1 }] },
+    ]) {
+      const res = await quoteRoute.PATCH(
+        pedir("/api/quotes/mia", { cookie, method: "PATCH", body: JSON.stringify(cambio) }),
+        ctxId("mia")
+      );
+      expect(res.status, JSON.stringify(cambio)).toBe(404);
+    }
+    expect((await quoteRoute.DELETE(pedir("/api/quotes/mia", { cookie, method: "DELETE" }), ctxId("mia"))).status).toBe(404);
+
+    const mia = await leer("mia");
+    expect(mia?.status).toBe("borrador");
+    expect(mia?.cliente.nombre).toBe("Cliente Prueba");
+  });
+});
+
+describe("DELETE /api/quotes/[id]", () => {
+  const borrar = (id: string) => quoteRoute.DELETE(pedir(`/api/quotes/${id}`, { method: "DELETE" }), ctxId(id));
+
+  it("borra un borrador", async () => {
+    await guardar(makeQuote({ id: "b1" }));
+    expect((await borrar("b1")).status).toBe(200);
+    expect(await leer("b1")).toBeUndefined();
+  });
+
+  it("una que ya se mandó se conserva", async () => {
+    expect((await borrar("enviada")).status).toBe(400);
+    expect(await leer("enviada")).toBeDefined();
+  });
+
+  it("id inexistente → 404", async () => {
+    expect((await borrar("no-existe")).status).toBe(404);
+  });
+});
+
+describe("POST /api/pagar/[id]/aceptar · el cliente acepta desde su link", () => {
+  const aceptar = (id: string) =>
+    aceptarRoute.POST(pedir(`/api/pagar/${id}/aceptar`, { method: "POST", cookie: "" }), ctxId(id));
+
+  it("acepta sin cuenta, y repetirlo no cambia nada", async () => {
+    expect((await aceptar("enviada")).status).toBe(200);
+    const primera = await leer("enviada");
+    expect(primera?.status).toBe("aceptada");
+    expect(primera?.aceptadaPorCliente).toBe(true);
+    expect((await aceptar("enviada")).status).toBe(200);
+    expect((await leer("enviada"))?.aceptadaAt).toBe(primera?.aceptadaAt);
+  });
+
+  it("la respuesta no trae costos ni datos privados", async () => {
+    await guardar(
+      makeQuote({
+        id: "costo",
+        status: "enviada",
+        transcripcion: "nota privada",
+        items: [{ descripcion: "Pintura", cantidad: 1, unidad: "m²", precioUnitario: 95, total: 95, costoUnitario: 58 }],
+      })
+    );
+    const texto = JSON.stringify(await (await aceptar("costo")).json());
+    expect(texto).not.toMatch(/costo(Unitario)?"|nota privada|transcripcion/);
+  });
+
+  it("perdida o vencida → no se acepta", async () => {
+    const { vigenciaDias } = (await negocioPorId(cuenta().negocioId))!;
+    const vieja = new Date(Date.now() - (vigenciaDias + 2) * 86_400_000).toISOString();
+    await guardar(makeQuote({ id: "perdida", folio: "COT-2026-0401", status: "perdida" }));
+    await guardar(makeQuote({ id: "vencida", folio: "COT-2026-0402", status: "enviada", createdAt: vieja }));
+    for (const id of ["perdida", "vencida"]) {
+      expect((await aceptar(id)).status, id).toBe(400);
+      expect((await leer(id))?.status).not.toBe("aceptada");
+    }
+  });
+
+  it("id inexistente → 404; id raro → 400", async () => {
+    expect((await aceptar("no-existe")).status).toBe(404);
+    expect((await aceptar("../x")).status).toBe(400);
+  });
+});
+
+describe("una cotización en $0.00", () => {
+  beforeEach(async () => {
+    await guardar(makeQuote({ id: "cero", items: [], subtotal: 0, iva: 0, total: 0, anticipo: 0 }));
+  });
+
+  it("no se manda ni se acepta", async () => {
+    const res = await patch("cero", { status: "enviada" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/\$0\.00/);
+    const acepta = await aceptarRoute.POST(pedir("/api/pagar/cero/aceptar", { method: "POST", cookie: "" }), ctxId("cero"));
+    expect(acepta.status).toBe(400);
+    expect((await leer("cero"))?.status).toBe("borrador");
+  });
+
+  it("sí se puede marcar como perdida", async () => {
+    const cambio = await transitionQuote(cuenta().negocioId, "cero", "perdida", () => true);
+    expect(cambio.ok).toBe(true);
   });
 });

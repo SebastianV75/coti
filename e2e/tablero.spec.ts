@@ -1,10 +1,7 @@
 import { STATUS_LABEL } from "../lib/types";
 import { SEED } from "./seed";
-import { createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test, vencerSeguimiento } from "./base";
-import resetData from "./global-setup";
-
-// Mismo puerto que playwright.config.ts (E2E_PORT o 3202).
-const PORT = Number(process.env.E2E_PORT) || 3202;
+import { PORT, createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test, vencerSeguimiento } from "./base";
+import { resetData } from "./datos";
 
 const enviada = SEED.find((q) => q.id === "e2e-enviada")!;
 const aceptada = SEED.find((q) => q.id === "e2e-aceptada")!;
@@ -198,15 +195,15 @@ test.describe("Tablero (/)", () => {
     });
 
     test("si la API rechaza posponer, la fila se queda y se explica el motivo", async ({ page, request, allowConsole }) => {
-      allowConsole.push(/status of 403/);
+      allowConsole.push(/status of 500/);
       const q = await createQuote(request);
       await vencerSeguimiento(q.id, "enviada");
       await page.route(`**/api/quotes/${q.id}`, (route) =>
         route.request().method() === "PATCH"
           ? route.fulfill({
-              status: 403,
+              status: 500,
               contentType: "application/json",
-              body: JSON.stringify({ error: "Esta es una cotización de ejemplo y no se puede cambiar en la demo." }),
+              body: JSON.stringify({ error: "No pudimos guardar el cambio. Inténtalo otra vez." }),
             })
           : route.continue()
       );
@@ -214,7 +211,7 @@ test.describe("Tablero (/)", () => {
       const fila = page.getByTestId("seguimiento-hoy").getByRole("listitem").filter({ hasText: q.folio });
       await fila.getByRole("button", { name: /Posponer 2 días/ }).click();
       await expect(page.getByText("No se pudo posponer")).toBeVisible();
-      await expect(page.getByText("Esta es una cotización de ejemplo y no se puede cambiar en la demo.")).toBeVisible();
+      await expect(page.getByText("No pudimos guardar el cambio. Inténtalo otra vez.")).toBeVisible();
       await expect(fila).toBeVisible();
     });
   });

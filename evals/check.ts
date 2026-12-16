@@ -1,5 +1,5 @@
 import { CATALOG, categoriaKey } from "@/lib/catalog";
-import type { Quote } from "@/lib/types";
+import type { QuoteNueva } from "@/lib/quote-store";
 import type { EvalCase } from "./cases";
 
 export type Check = { nombre: string; ok: boolean; detalle: string };
@@ -13,7 +13,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * Califica una cotización contra lo esperado en un caso. Las mismas reglas sirven
  * para la corrida real y para la versión unitaria.
  */
-export function checkCase(c: EvalCase, q: Quote): CaseResult {
+export function checkCase(c: EvalCase, q: QuoteNueva): CaseResult {
   const checks: Check[] = [];
   const add = (nombre: string, ok: boolean, detalle = "") => checks.push({ nombre, ok, detalle });
   const byConcept = new Map(CATALOG.map((p) => [p.concepto, p]));

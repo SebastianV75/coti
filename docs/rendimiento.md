@@ -2,7 +2,7 @@
 
 Mediciones hechas el 11 de diciembre de 2026 sobre el build de producción (`next build` + `next start`) en modo demo (sin `ANTHROPIC_API_KEY`), con 300 cotizaciones sembradas. «Antes» y «después» son el código previo y posterior a los cambios de rendimiento.
 
-Son anteriores al rediseño «Ticket» y no se han repetido: el peso de las páginas y el JS inicial de hoy son mayores.
+Son anteriores al rediseño «Ticket» y al cambio de archivos JSON a Postgres, y no se han repetido: el peso de las páginas y el JS inicial de hoy son mayores, y los tiempos de lectura de la base ya no aplican (se quitaron los scripts que los medían).
 
 ## Lo que más pesaba
 
@@ -11,7 +11,7 @@ Son anteriores al rediseño «Ticket» y no se han repetido: el peso de las pág
 | Subida de 1 foto de 5,3 MB por 4G lento (1,6 Mb/s bajada, 750 Kb/s subida, 150 ms) | 58,8 s (foto original) | 3,4 s (foto reducida, 257 KB) | `BASE_URL=http://localhost:3204 PERF_TOOLS=<dir> node scripts/perf/compress-bench.mjs foto.jpg` |
 | Peso de cada foto que sale del celular | 334 KB (1600 px, JPEG 0,85) | 257 KB (1568 px, JPEG 0,8) | el mismo script |
 | Petición a Anthropic con 1 foto de 5,3 MB | 7,1 MB en base64: pasa el tope de 5 MB y la foto **se descartaba sin analizarse** | 0,34 MB | `lib/ai.ts` (`MAX_IMAGE_BASE64`) |
-| Lectura de la base con 300 cotizaciones (`listQuotes` / `getQuote`) | 1,41 / 1,39 ms por llamada | 0,03 / 0,02 ms | `node --experimental-strip-types scripts/perf/db-bench.mjs <db.ts> <carpeta>` |
+| Lectura de la base con 300 cotizaciones (`listQuotes` / `getQuote`) | 1,41 / 1,39 ms por llamada | 0,03 / 0,02 ms | ya no aplica |
 | `GET /api/quotes` (mediana, 300 cotizaciones) | 6,0 ms | 4,6 ms | `node scripts/perf/server-times.mjs http://localhost:3204 foto.jpg` |
 | `GET /api/quotes/[id]/pdf` repetido por el mismo cliente | 5,1–6,0 ms y 3 KB cada vez | `304` sin cuerpo y sin armar el PDF | mismo script, con `If-None-Match` |
 | Salida de Claude por cotización | repite la transcripción completa en su respuesta | ya no la repite (menos tokens de salida) | `tests/unit/ai.test.ts` |

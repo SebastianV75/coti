@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { importConcepts, listCatalog } from "@/lib/catalog-store";
-import { conProteccion } from "@/lib/catalog-api";
 import { CATALOG_LIMITS } from "@/lib/catalog-input";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { parseListaPegada } from "@/lib/lista-pegada";
 import { readJsonLimited } from "@/lib/security/body-limit";
+import { negocioDeApi } from "@/lib/sesion";
 
 export const runtime = "nodejs";
 
@@ -17,6 +17,7 @@ const MAX_BODY = 256 * 1024;
  */
 export async function POST(req: NextRequest) {
   try {
+    const negocio = await negocioDeApi(req.headers);
     const json = await readJsonLimited(req, MAX_BODY);
     const texto = json && typeof json === "object" && !Array.isArray(json) ? (json as { texto?: unknown }).texto : undefined;
     if (typeof texto !== "string" || !texto.trim()) {
@@ -29,15 +30,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const actual = await listCatalog();
+    const actual = await listCatalog(negocio.id);
     const lista = parseListaPegada(texto, { existentes: actual });
     if (!lista.validas.length) {
       throw new AppError("Ninguna fila se puede cargar. Revisa que cada una tenga concepto, unidad y precio.", 400);
     }
-    const { agregados, omitidos } = await importConcepts(lista.validas);
+    const { agregados, omitidos } = await importConcepts(negocio.id, lista.validas);
     const conErrores = lista.filas.flatMap((f) => (f.ok ? [] : [{ fila: f.fila, motivo: f.motivo }]));
     return NextResponse.json({
-      agregados: conProteccion(agregados),
+      agregados,
       omitidos: [...conErrores.map((e) => ({ concepto: `Fila ${e.fila}`, motivo: e.motivo })), ...omitidos],
     });
   } catch (err) {

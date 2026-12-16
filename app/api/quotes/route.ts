@@ -1,6 +1,8 @@
 import { paraCliente } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
-import { insertQuote, listQuotes } from "@/lib/db";
+import { insertQuote, listQuotes } from "@/lib/quote-store";
+import { listCatalog } from "@/lib/catalog-store";
+import { negocioDeApi } from "@/lib/sesion";
 import { runAgent } from "@/lib/agent";
 import { hasAI } from "@/lib/ai";
 import { AppError, toErrorResponse } from "@/lib/errors";
@@ -12,10 +14,11 @@ import { resumenListado } from "@/lib/quote-listado";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const quotes = await listQuotes();
-    // Solo el resumen que usa el panel de Deska; el detalle está en /api/quotes/[id].
+    const negocio = await negocioDeApi(req.headers);
+    const quotes = await listQuotes(negocio.id);
+    // Solo el resumen; el detalle está en /api/quotes/[id].
     return NextResponse.json({ quotes: quotes.map(resumenListado) });
   } catch (err) {
     return toErrorResponse(err, "GET /api/quotes");
@@ -24,6 +27,12 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    // Antes de leer el cuerpo: sin sesión no se suben 25 MB.
+    const negocio = await negocioDeApi(req.headers);
+    if (!hasAI() && process.env.NODE_ENV === "production" && process.env.COTI_MODO_DEMO !== "true") {
+      throw new AppError("La IA de Coti no está configurada en este momento. Inténtalo más tarde.", 503);
+    }
+
     const declared = Number(req.headers.get("content-length"));
     if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
       throw new AppError(
@@ -55,9 +64,12 @@ export async function POST(req: NextRequest) {
       ? { buffer: Buffer.from(await audio.arrayBuffer()), mimeType: normalizeMime(audio) }
       : undefined;
 
-    const quote = await guardAgentRun(() => runAgent({ images, audio: audioInput, note }));
-    // insertQuote puede reasignar el folio si otra cotización simultánea tomó el mismo.
-    const saved = await insertQuote(quote);
+    // La lista vigente se lee en cada cotización: lo que se agregó en Mis precios cuenta de inmediato.
+    const catalog = await listCatalog(negocio.id);
+    const quote = await guardAgentRun(negocio.id, () =>
+      runAgent({ images, audio: audioInput, note }, { negocio, catalog })
+    );
+    const saved = await insertQuote(negocio.id, quote);
     return NextResponse.json({ quote: paraCliente(saved), demo: !hasAI() });
   } catch (err) {
     return toErrorResponse(err, "POST /api/quotes");

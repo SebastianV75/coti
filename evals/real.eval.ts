@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
-import os from "os";
+import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CONTEXTO } from "@/tests/unit/helpers";
 import { CASES } from "./cases";
 import { checkCase, failures, table, type CaseResult } from "./check";
 
@@ -15,12 +15,9 @@ const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
 const results: CaseResult[] = [];
 const raw: Record<string, unknown> = {};
 const usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, calls: 0 };
-let dataDir = "";
 const realFetch = globalThis.fetch;
 
 beforeAll(() => {
-  dataDir = mkdtempSync(path.join(os.tmpdir(), "coti-eval-"));
-  process.env.COTI_DATA_DIR = dataDir;
   // Cuenta tokens de cada llamada a Anthropic sin tocar el código del agente.
   globalThis.fetch = async (...args: Parameters<typeof fetch>) => {
     const res = await realFetch(...args);
@@ -42,7 +39,6 @@ beforeAll(() => {
 
 afterAll(() => {
   globalThis.fetch = realFetch;
-  if (dataDir) rmSync(dataDir, { recursive: true, force: true });
   if (!results.length) return;
   const order = new Map(CASES.map((c, i) => [c.id, i]));
   results.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
@@ -61,7 +57,7 @@ describe.skipIf(!hasKey).concurrent("evals del agente contra Claude real", () =>
     it(`${c.id}: ${c.titulo}`, async () => {
       const { runAgent } = await import("@/lib/agent");
       const images = c.foto ? [{ buffer: readFileSync(path.join(process.cwd(), c.foto)), mimeType: "image/jpeg" }] : [];
-      const q = await runAgent({ images, note: c.nota });
+      const q = await runAgent({ images, note: c.nota }, CONTEXTO);
       raw[c.id] = { items: q.items, faltantes: q.faltantes, trabajo: q.trabajo, mensaje: q.mensaje, steps: q.steps };
       const r = checkCase(c, q);
       results.push(r);

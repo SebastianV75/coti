@@ -1,6 +1,7 @@
 import { paraCliente } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
-import { completarDatosCliente, editarPartidas, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/db";
+import { borrarBorrador, completarDatosCliente, editarPartidas, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/quote-store";
+import { negocioDeApi } from "@/lib/sesion";
 import { listCatalog } from "@/lib/catalog-store";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
 import {
@@ -13,17 +14,17 @@ import {
   posponerBodySchema,
 } from "@/lib/schemas";
 import { STATUS_LABEL } from "@/lib/types";
-import { assertQuoteMutable } from "@/lib/security/seed-guard";
 import { readJsonLimited } from "@/lib/security/body-limit";
 
 export const runtime = "nodejs";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(_req: NextRequest, { params }: Ctx) {
+export async function GET(req: NextRequest, { params }: Ctx) {
   try {
     const id = parseId((await params).id);
-    const quote = await getQuote(id);
+    const negocio = await negocioDeApi(req.headers);
+    const quote = await getQuote(negocio.id, id);
     if (!quote) return errorResponse("No encontramos esa cotización.", 404);
     return NextResponse.json({ quote: paraCliente(quote) });
   } catch (err) {
@@ -34,7 +35,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   try {
     const id = parseId((await params).id);
-    assertQuoteMutable(id);
+    const { id: negocioId } = await negocioDeApi(req.headers);
 
     // Un cambio de estado pesa unos bytes y 40 partidas, unos 4 KB:
     // 8 KB sobra y evita parsear cuerpos enormes.
@@ -44,7 +45,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (json && typeof json === "object" && !Array.isArray(json) && "posponerDias" in json) {
       const posponer = posponerBodySchema.safeParse(json);
       if (!posponer.success) throw new AppError(firstIssue(posponer.error), 400);
-      const moved = await posponerSeguimiento(id, posponer.data.posponerDias);
+      const moved = await posponerSeguimiento(negocioId, id, posponer.data.posponerDias);
       if (!moved.ok) {
         if (moved.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
         return errorResponse("Solo se puede posponer el seguimiento de una cotización enviada o aceptada.", 400);
@@ -56,7 +57,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (json && typeof json === "object" && !Array.isArray(json) && "cliente" in json) {
       const completar = completarDatosBodySchema.safeParse(json);
       if (!completar.success) throw new AppError(firstIssue(completar.error), 400);
-      const done = await completarDatosCliente(id, completar.data.cliente);
+      const done = await completarDatosCliente(negocioId, id, completar.data.cliente);
       if (!done.ok) {
         if (done.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
         return errorResponse("Ya no se pueden cambiar los datos de una cotización con anticipo pagado o perdida.", 400);
@@ -68,7 +69,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (json && typeof json === "object" && !Array.isArray(json) && "partidas" in json) {
       const editar = editarPartidasBodySchema.safeParse(json);
       if (!editar.success) throw new AppError(firstIssue(editar.error), 400);
-      const done = await editarPartidas(id, editar.data.partidas, await listCatalog());
+      const done = await editarPartidas(negocioId, id, editar.data.partidas, await listCatalog(negocioId));
       if (!done.ok) {
         if (done.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
         return errorResponse("Solo se pueden cambiar las partidas de una cotización en borrador o enviada.", 400);
@@ -79,12 +80,11 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const body = patchBodySchema.safeParse(json);
     if (!body.success) throw new AppError(firstIssue(body.error), 400);
 
-    const result = await transitionQuote(id, body.data.status, canTransition);
+    const result = await transitionQuote(negocioId, id, body.data.status, canTransition);
     if (!result.ok) {
       if (result.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
-      // Lo lee el cliente en la página de pago: en sus palabras, sin nombres de estados.
-      if (body.data.status === "anticipo_pagado" && result.from === "perdida") {
-        return errorResponse("Esta cotización ya no está vigente. Pídele al negocio una nueva.", 400);
+      if (result.reason === "sin_conceptos") {
+        return errorResponse("La cotización está en $0.00. Agrégale al menos un concepto antes de mandarla.", 400);
       }
       const from = result.from ? STATUS_LABEL[result.from] : "";
       return errorResponse(
@@ -99,3 +99,19 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 }
 
 export const PUT = PATCH;
+
+export async function DELETE(req: NextRequest, { params }: Ctx) {
+  try {
+    const id = parseId((await params).id);
+    const negocio = await negocioDeApi(req.headers);
+    const r = await borrarBorrador(negocio.id, id);
+    if (!r.ok) {
+      return r.reason === "not_found"
+        ? errorResponse("No encontramos esa cotización.", 404)
+        : errorResponse("Solo se borran los borradores. Si el cliente no siguió, márcala como perdida.", 400);
+    }
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return toErrorResponse(err, "DELETE /api/quotes/[id]");
+  }
+}

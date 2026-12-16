@@ -44,6 +44,18 @@ export function sumarDias(base: Date, dias: number): Date {
   return new Date(base.getTime() + dias * 86_400_000);
 }
 
+/** Último día en que vale una cotización. */
+export function venceAt(createdAt: string, vigenciaDias: number): Date {
+  return sumarDias(new Date(createdAt), vigenciaDias);
+}
+
+/** Vale el día completo de su vencimiento, en hora de México. Una fecha ilegible no vence. */
+export function yaVencio(createdAt: string, vigenciaDias: number, now: Date = new Date()): boolean {
+  const ultimo = diaMx(venceAt(createdAt, vigenciaDias));
+  const hoy = diaMx(now);
+  return ultimo !== null && hoy !== null && ultimo < hoy;
+}
+
 /** Cuándo se envió: `enviadaAt`, o la fecha de creación en cotizaciones anteriores a ese campo. */
 export function fechaEnvio(q: Pick<Quote, "createdAt"> & { enviadaAt?: string }): string {
   return q.enviadaAt && diaMx(q.enviadaAt) ? q.enviadaAt : q.createdAt;
@@ -100,9 +112,6 @@ export function pendientesDeSeguimiento(quotes: readonly Quote[], now: Date = ne
 /** Horas que espera un borrador antes de que Coti lo recuerde. */
 export const HORAS_BORRADOR_OLVIDADO = 3;
 
-/** Las cotizaciones de ejemplo de la demo ("seed-*") no se recuerdan: llenarían el tablero. */
-const ES_EJEMPLO = /^seed-/;
-
 export type BorradorOlvidado = {
   quote: Quote;
   /** Días calendario desde que se hizo (0 = hoy). */
@@ -113,14 +122,14 @@ export type BorradorOlvidado = {
 
 /**
  * Borradores que nadie mandó: hechos hace más de `HORAS_BORRADOR_OLVIDADO` horas.
- * Sin las cotizaciones de ejemplo. Los más viejos primero.
+ * Los más viejos primero.
  */
 export function borradoresOlvidados(quotes: readonly Quote[], now: Date = new Date()): BorradorOlvidado[] {
   const hoy = diaMx(now);
   if (!hoy) return [];
   const out: BorradorOlvidado[] = [];
   for (const quote of quotes) {
-    if (quote.status !== "borrador" || ES_EJEMPLO.test(quote.id)) continue;
+    if (quote.status !== "borrador") continue;
     const hecha = new Date(quote.createdAt);
     const dia = diaMx(hecha);
     if (!dia) continue;
@@ -181,7 +190,7 @@ export type RecordatorioQuote = Pick<Quote, "folio" | "status" | "total" | "anti
 
 /**
  * Mensaje de WhatsApp para dar seguimiento. Amable y corto; las cifras son las de la
- * cotización y lleva el link de pago del anticipo.
+ * cotización y lleva el link del cliente, donde acepta y ve cómo dar el anticipo.
  */
 export function recordatorioMensaje(q: RecordatorioQuote, payUrl: string): string {
   const nombre = saludoNombre(q.cliente.nombre);
@@ -192,13 +201,13 @@ export function recordatorioMensaje(q: RecordatorioQuote, payUrl: string): strin
   if (q.status === "aceptada") {
     return [
       `${hola} Gracias por aceptar ${cot}.`,
-      `Para apartar la fecha del trabajo solo falta el anticipo de ${money2(q.anticipo)} (el total es ${money2(q.total)}). Lo puedes pagar aquí: ${payUrl}`,
+      `Para apartar la fecha del trabajo solo falta el anticipo de ${money2(q.anticipo)} (el total es ${money2(q.total)}). Aquí ves la cotización y cómo darlo: ${payUrl}`,
       "Cualquier duda, con gusto te ayudo.",
     ].join("\n\n");
   }
   return [
     `${hola} Te escribo para saber si pudiste revisar ${cot}. El total es ${money2(q.total)}.`,
-    `Si tienes alguna duda o quieres ajustar algo, con gusto lo vemos. Y si ya estás de acuerdo, el anticipo de ${money2(q.anticipo)} se paga aquí: ${payUrl}`,
+    `Si tienes alguna duda o quieres ajustar algo, con gusto lo vemos. Y si ya estás de acuerdo, la puedes aceptar aquí: ${payUrl}\n\nPara apartar la fecha se da un anticipo de ${money2(q.anticipo)}.`,
     "Quedo pendiente. Gracias.",
   ].join("\n\n");
 }

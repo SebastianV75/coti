@@ -1,6 +1,6 @@
-import { CATALOG, etiquetaOficio, isSeedConcept } from "./catalog";
+import { CATALOG, etiquetaOficio } from "./catalog";
 import type { AgentRead } from "./ai";
-import { canonUnit, conceptoEnTexto, raices, type ConceptoLeido } from "./pricing";
+import { canonUnit, conceptoEnTexto, FUERA_DE_CATALOGO, matchByText, norm, raices, type ConceptoLeido } from "./pricing";
 import type { PriceEntry } from "./types";
 
 /**
@@ -8,7 +8,10 @@ import type { PriceEntry } from "./types";
  * Con nota escrita la lee con reglas simples y deterministas (sin IA): oficio por
  * palabras clave, área ("8 por 12", "unos 90 metros"), cliente y teléfono. Lo que no
  * viene en la nota se anota en faltantes en vez de inventarse. También reconoce en la nota
- * los conceptos que el negocio agregó en Mis precios (por sus palabras).
+ * los demás conceptos de Mis precios (por sus palabras).
+ *
+ * Las reglas y el ejemplo nombran los conceptos con los ids de `CATALOG`. Cada negocio guarda
+ * los suyos con otros ids, así que `delNegocio` los busca por nombre en su lista.
  */
 
 const SAMPLE: AgentRead = {
@@ -164,10 +167,20 @@ function cantidadAntes(note: string, entry: PriceEntry, area: number | null): nu
   return null;
 }
 
-/** Conceptos que agregó el negocio (no los de ejemplo) y que la nota menciona. */
+/** El mismo concepto en la lista del negocio; si no lo tiene, queda fuera de catálogo con su nombre. */
+function delNegocio(leido: ConceptoLeido, catalog: readonly PriceEntry[]): ConceptoLeido {
+  if (catalog.some((p) => p.id === leido.id)) return leido;
+  const base = CATALOG.find((p) => p.id === leido.id);
+  if (!base) return leido;
+  const entry =
+    catalog.find((p) => norm(p.concepto) === norm(base.concepto)) ?? matchByText(base.concepto, base.categoria, catalog);
+  return entry ? { ...leido, id: entry.id } : { ...leido, id: FUERA_DE_CATALOGO, descripcion: base.concepto };
+}
+
+/** Conceptos del negocio que la nota menciona. */
 function conceptosPropios(note: string, catalog: readonly PriceEntry[], area: number | null): { entry: PriceEntry; leido: ConceptoLeido }[] {
   return catalog
-    .filter((p) => !isSeedConcept(p.id) && conceptoEnTexto(p.concepto, note))
+    .filter((p) => conceptoEnTexto(p.concepto, note))
     .map((entry) => ({
       entry,
       leido: { id: entry.id, cantidad: cantidadAntes(note, entry, area), unidad: entry.unidad, fuente: "nota", descripcion: entry.concepto },
@@ -177,7 +190,10 @@ function conceptosPropios(note: string, catalog: readonly PriceEntry[], area: nu
 /** Lectura del modo demo. Determinista: la misma nota da siempre la misma cotización. */
 export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG): AgentRead {
   const text = note?.trim() ?? "";
-  if (!text) return structuredClone(SAMPLE);
+  if (!text) {
+    const sample = structuredClone(SAMPLE);
+    return { ...sample, conceptos: sample.conceptos.map((c) => delNegocio(c, catalog)) };
+  }
 
   const faltantes: string[] = [];
   const oficios = detectOficios(text);
@@ -210,14 +226,18 @@ export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG
     .filter(Boolean)
     .join(" ");
 
+  const reglas = oficios.length || !propios.length ? conceptosDemo(oficio, text, area).map((c) => delNegocio(c, catalog)) : [];
+  // Lo que ya reconocieron las reglas no se repite: las cantidades se sumarían.
+  const yaLeidos = new Set(reglas.map((c) => c.id));
+
   const nombre = cliente.nombre.split(" ")[0];
   return {
     transcripcion: text,
     cliente,
     trabajo: { oficio, descripcion, areaM2: usaArea ? area : null, notas: "", cuando: "" },
     conceptos: [
-      ...(oficios.length || !propios.length ? conceptosDemo(oficio, text, area) : []),
-      ...propios.map((p) => p.leido),
+      ...reglas,
+      ...propios.map((p) => p.leido).filter((c) => !yaLeidos.has(c.id)),
     ],
     faltantes,
     hallazgos: [],

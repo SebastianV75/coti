@@ -1,7 +1,8 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import type { Quote } from "../lib/types";
+
+export { PORT } from "./entorno";
+export { vencerSeguimiento } from "./datos";
 
 type Fixtures = {
   /** Patrones de mensajes de consola que este test permite de forma explícita. */
@@ -9,7 +10,9 @@ type Fixtures = {
   /** URLs externas que la página intentó abrir (se responden con una página vacía). */
   externalHits: string[];
   /** Falla el test si hay errores de consola, errores de página o de hidratación. */
-  consoleGuard: void;
+  consoleGuard: (context: BrowserContext) => Promise<void>;
+  /** Página de alguien sin sesión: el cliente que abre su link o quien visita Coti por primera vez. */
+  cliente: Page;
 };
 
 export const test = base.extend<Fixtures>({
@@ -23,19 +26,6 @@ export const test = base.extend<Fixtures>({
     async ({ context, allowConsole, externalHits }, use) => {
       const problems: string[] = [];
 
-      // Sin red externa: todo lo que no sea localhost se responde en local.
-      await context.route(
-        (url) => /^https?:$/.test(url.protocol) && url.hostname !== "localhost",
-        async (route) => {
-          externalHits.push(route.request().url());
-          await route.fulfill({
-            status: 200,
-            contentType: "text/html",
-            body: "<!doctype html><title>externo</title><p>Bloqueado en pruebas</p>",
-          });
-        }
-      );
-
       const watch = (page: Page) => {
         page.on("console", (msg) => {
           const text = msg.text();
@@ -47,15 +37,38 @@ export const test = base.extend<Fixtures>({
         });
         page.on("pageerror", (err) => problems.push(`[pageerror] ${err.message}`));
       };
-      context.on("page", watch);
-      for (const p of context.pages()) watch(p);
 
-      await use();
+      const vigilar = async (ctx: BrowserContext) => {
+        // Sin red externa: todo lo que no sea localhost se responde en local.
+        await ctx.route(
+          (url) => /^https?:$/.test(url.protocol) && url.hostname !== "localhost",
+          async (route) => {
+            externalHits.push(route.request().url());
+            await route.fulfill({
+              status: 200,
+              contentType: "text/html",
+              body: "<!doctype html><title>externo</title><p>Bloqueado en pruebas</p>",
+            });
+          }
+        );
+        ctx.on("page", watch);
+        for (const p of ctx.pages()) watch(p);
+      };
+      await vigilar(context);
+
+      await use(vigilar);
 
       expect(problems, "La consola del navegador debe quedar sin errores").toEqual([]);
     },
     { auto: true },
   ],
+  cliente: async ({ browser, consoleGuard }, use) => {
+    // newContext hereda las opciones del proyecto (celular o escritorio) y la sesión: la sesión se vacía.
+    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    await consoleGuard(ctx);
+    await use(await ctx.newPage());
+    await ctx.close();
+  },
 });
 
 export { expect };
@@ -97,26 +110,11 @@ export async function getQuote(request: APIRequestContext, id: string): Promise<
 
 /** Sin desbordamiento horizontal: en celular es el defecto más común. */
 export async function expectNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, "La página no debe desbordar en horizontal").toBeLessThanOrEqual(1);
 }
 
 /** Texto contiguo sin importar los saltos entre elementos (textContent no lleva espacios entre bloques). */
 export function juntos(...partes: string[]): RegExp {
   return new RegExp(partes.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
-}
-
-/**
- * Deja vencido el seguimiento de una cotización: la API no permite fechas pasadas, así que
- * se edita la base de la suite (la app vuelve a leer el archivo cuando cambia).
- */
-export async function vencerSeguimiento(id: string, status: Quote["status"] = "enviada", diasAtras = 1): Promise<void> {
-  const file = path.join(process.cwd(), "data", "quotes.json");
-  const all = JSON.parse(await fs.readFile(file, "utf8")) as Quote[];
-  const q = all.find((x) => x.id === id);
-  if (!q) throw new Error(`No existe la cotización ${id} en la base de la suite`);
-  q.status = status;
-  q.enviadaAt = new Date(Date.now() - (diasAtras + 3) * 86_400_000).toISOString();
-  q.followUpAt = new Date(Date.now() - diasAtras * 86_400_000).toISOString();
-  await fs.writeFile(file, JSON.stringify(all, null, 2), "utf8");
 }

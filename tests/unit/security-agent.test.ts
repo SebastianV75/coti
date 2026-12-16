@@ -3,44 +3,61 @@ import { AppError } from "@/lib/errors";
 import {
   BUDGET_MESSAGE,
   BUSY_MESSAGE,
-  MemoryRunLedger,
   Semaphore,
   guardAgentRun,
-  guardState,
-  setGuardState,
+  reservarCorrida,
+  semaforo,
 } from "@/lib/security/agent-guard";
 import * as quotesRoute from "@/app/api/quotes/route";
-import { NextRequest } from "next/server";
-import { setupTempData } from "./helpers";
+import { crearCuenta, cuenta, pedir, setupDb } from "./helpers";
 
 const HOUR = 3_600_000;
 
-describe("MemoryRunLedger (tope de gasto)", () => {
+const T0 = Date.now();
+const en = (ms: number) => new Date(T0 + ms);
+
+describe("reservarCorrida (tope de gasto)", () => {
+  setupDb();
+  const AMPLIO = { perBusinessDay: 100, perHour: 100, perDay: 100 };
+
   it("corta por hora y libera cuando la corrida más vieja sale de la ventana", async () => {
-    const l = new MemoryRunLedger();
-    const limits = { perHour: 2, perDay: 10 };
-    expect((await l.reserve(limits, 0)).ok).toBe(true);
-    expect((await l.reserve(limits, 1000)).ok).toBe(true);
-    const r = await l.reserve(limits, 2000);
-    expect(r).toMatchObject({ ok: false, scope: "hour" });
-    if (!r.ok) expect(r.retryAfter).toBe(Math.ceil((HOUR - 2000) / 1000));
-    expect((await l.reserve(limits, HOUR + 1)).ok).toBe(true);
+    const { negocioId } = cuenta();
+    const limits = { ...AMPLIO, perHour: 2 };
+    expect((await reservarCorrida(negocioId, limits, en(0))).ok).toBe(true);
+    expect((await reservarCorrida(negocioId, limits, en(1000))).ok).toBe(true);
+    const r = await reservarCorrida(negocioId, limits, en(2000));
+    expect(r).toMatchObject({ ok: false, scope: "hour", retryAfter: Math.ceil((HOUR - 2000) / 1000) });
+    expect((await reservarCorrida(negocioId, limits, en(HOUR + 1))).ok).toBe(true);
   });
 
   it("corta por día aunque la hora tenga lugar", async () => {
-    const l = new MemoryRunLedger();
-    const limits = { perHour: 100, perDay: 3 };
-    for (let i = 0; i < 3; i++) await l.reserve(limits, i * 2 * HOUR);
-    expect(await l.reserve(limits, 7 * HOUR)).toMatchObject({ ok: false, scope: "day" });
-    expect((await l.reserve(limits, 24 * HOUR + 1)).ok).toBe(true);
+    const { negocioId } = cuenta();
+    const limits = { ...AMPLIO, perDay: 3 };
+    for (let i = 0; i < 3; i++) await reservarCorrida(negocioId, limits, en(i * 2 * HOUR));
+    expect(await reservarCorrida(negocioId, limits, en(7 * HOUR))).toMatchObject({ ok: false, scope: "day" });
+    expect((await reservarCorrida(negocioId, limits, en(24 * HOUR + 1))).ok).toBe(true);
+  });
+
+  it("un negocio que agota lo suyo no detiene a los demás", async () => {
+    const otro = await crearCuenta("vecino@ejemplo.mx", { precios: false });
+    const limits = { ...AMPLIO, perBusinessDay: 1 };
+    expect((await reservarCorrida(cuenta().negocioId, limits, en(0))).ok).toBe(true);
+    expect(await reservarCorrida(cuenta().negocioId, limits, en(10))).toMatchObject({ ok: false, scope: "business" });
+    expect((await reservarCorrida(otro.negocioId, limits, en(20))).ok).toBe(true);
   });
 
   it("un intento rechazado no cuenta como corrida", async () => {
-    const l = new MemoryRunLedger();
-    const limits = { perHour: 1, perDay: 1 };
-    await l.reserve(limits, 0);
-    for (let i = 0; i < 5; i++) await l.reserve(limits, 10);
-    expect((await l.reserve(limits, 24 * HOUR + 1)).ok).toBe(true);
+    const { negocioId } = cuenta();
+    const limits = { perBusinessDay: 1, perHour: 1, perDay: 1 };
+    await reservarCorrida(negocioId, limits, en(0));
+    for (let i = 0; i < 5; i++) await reservarCorrida(negocioId, limits, en(10));
+    expect((await reservarCorrida(negocioId, limits, en(24 * HOUR + 1))).ok).toBe(true);
+  });
+
+  it("varias a la vez no pasan juntas el último lugar", async () => {
+    const limits = { ...AMPLIO, perHour: 3 };
+    const r = await Promise.all(Array.from({ length: 8 }, () => reservarCorrida(cuenta().negocioId, limits)));
+    expect(r.filter((x) => x.ok)).toHaveLength(3);
   });
 });
 
@@ -86,18 +103,16 @@ describe("Semaphore (concurrencia)", () => {
 });
 
 describe("guardAgentRun", () => {
-  beforeEach(() => setGuardState(null));
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    setGuardState(null);
-  });
+  setupDb();
+  afterEach(() => void vi.unstubAllEnvs());
+  const correr = <T,>(fn: () => Promise<T>) => guardAgentRun(cuenta().negocioId, fn);
 
   it("pasado el tope por hora responde 429 con mensaje amable y Retry-After", async () => {
     vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_HOUR", "2");
     const fn = vi.fn(async () => "ok");
-    await guardAgentRun(fn);
-    await guardAgentRun(fn);
-    const err = await guardAgentRun(fn).catch((e) => e);
+    await correr(fn);
+    await correr(fn);
+    const err = await correr(fn).catch((e) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err.status).toBe(429);
     expect(err.message).toBe(BUDGET_MESSAGE.hour);
@@ -119,33 +134,32 @@ describe("guardAgentRun", () => {
       running--;
       return "ok";
     };
-    const runs = [guardAgentRun(job), guardAgentRun(job), guardAgentRun(job)];
-    const rejected = await guardAgentRun(job).catch((e) => e);
+    const runs = [correr(job), correr(job), correr(job)];
+    const rejected = await correr(job).catch((e) => e);
     expect(rejected.status).toBe(503);
     expect(rejected.message).toBe(BUSY_MESSAGE);
+    await vi.waitFor(() => expect(running).toBe(2));
     open();
     await expect(Promise.all(runs)).resolves.toEqual(["ok", "ok", "ok"]);
     expect(peak).toBe(2);
-    expect(guardState().semaphore.running).toBe(0);
+    expect(semaforo().running).toBe(0);
   });
 
   it("libera el lugar aunque la corrida falle", async () => {
     vi.stubEnv("COTI_AGENT_CONCURRENCY", "1");
-    await expect(guardAgentRun(async () => Promise.reject(new Error("x")))).rejects.toThrow("x");
-    expect(guardState().semaphore.running).toBe(0);
+    await expect(correr(async () => Promise.reject(new Error("x")))).rejects.toThrow("x");
+    expect(semaforo().running).toBe(0);
   });
 });
 
 describe("POST /api/quotes con el tope agotado", () => {
-  setupTempData();
+  setupDb();
   beforeEach(() => {
-    setGuardState(null);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
-    setGuardState(null);
   });
 
   it("responde 429 { error } en español y con Retry-After, sin romper el formato", async () => {
@@ -153,7 +167,7 @@ describe("POST /api/quotes con el tope agotado", () => {
     const form = new FormData();
     form.set("note", "Pintar recámara de 20 m2");
     const res = await quotesRoute.POST(
-      new NextRequest("http://localhost:3000/api/quotes", { method: "POST", body: form })
+      pedir("/api/quotes", { method: "POST", body: form })
     );
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBeTruthy();

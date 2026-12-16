@@ -33,8 +33,6 @@ export type SeguimientoItem = {
   anticipo: number;
   /** "Enviada hace 4 días" o "La hiciste ayer y no la mandaste", ya redactado. */
   detalle: string;
-  /** Sin posponer: las cotizaciones de ejemplo (no cambian en la demo) y los borradores. */
-  bloqueada: boolean;
 };
 
 export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) {
@@ -179,7 +177,7 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
                           </a>
                         </Button>
                       )}
-                      {!item.bloqueada && (
+                      {!borrador && (
                         <Button
                           variant="ghost-muted"
                           className="px-3 sm:px-5"

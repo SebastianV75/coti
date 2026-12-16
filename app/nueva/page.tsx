@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ListPlusIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import NewQuoteClient from "@/components/NewQuoteClient";
 import PageHeader from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { listCatalog } from "@/lib/catalog-store";
+import { ejemploPara } from "@/lib/plantillas";
+import { requireNegocio } from "@/lib/sesion";
 
 export const metadata: Metadata = { title: "Nueva cotización" };
+export const dynamic = "force-dynamic";
 
-export default function NuevaPage() {
+export default async function NuevaPage() {
+  const negocio = await requireNegocio();
+  const catalogo = await listCatalog(negocio.id);
   return (
     <>
       <TopBar active="nueva" />
@@ -24,7 +34,27 @@ export default function NuevaPage() {
             </>
           }
         />
-        <NewQuoteClient />
+        {catalogo.length === 0 ? (
+          /* Sin precios, la cotización saldría en ceros: primero la lista. */
+          <Empty className="w-full bg-card py-14 shadow-md">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <ListPlusIcon />
+              </EmptyMedia>
+              <EmptyTitle as="h2">Primero carga tus precios</EmptyTitle>
+              <EmptyDescription>
+                Coti solo cotiza con los conceptos de tu lista. Con uno ya puedes empezar.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button asChild size="lg">
+                <Link href="/precios">Ir a Mis precios</Link>
+              </Button>
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <NewQuoteClient ejemplo={ejemploPara(catalogo)} />
+        )}
       </main>
     </>
   );

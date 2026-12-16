@@ -13,7 +13,7 @@ import {
 } from "@/lib/security/request-policy";
 
 /**
- * Primera barrera para la demo pública: bloquea escrituras desde otros sitios (CSRF)
+ * Primera barrera: bloquea escrituras desde otros sitios (CSRF)
  * y limita la tasa por IP. Más estricto para crear cotizaciones (gasta IA), más
  * suelto para lecturas. El tope global de gasto y la concurrencia del agente viven
  * en la ruta (lib/security/agent-guard.ts), porque necesitan saber cuándo termina la corrida.

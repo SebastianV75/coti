@@ -1,27 +1,24 @@
-import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import { addConcept } from "@/lib/catalog-store";
 import { CATALOG } from "@/lib/catalog";
-import { getQuote, insertQuote } from "@/lib/db";
 import { aplicarPartidas, preguntasDeCantidad, quitarFaltantesResueltos } from "@/lib/editar-partidas";
 import { AppError } from "@/lib/errors";
 import { calcularTotales } from "@/lib/pricing";
 import { MAX_PARTIDAS, editarPartidasBodySchema } from "@/lib/schemas";
 import type { LineItem } from "@/lib/types";
-import { makeQuote, setupTempData } from "./helpers";
+import { ctxId, cuenta, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
 
-setupTempData();
-const BASE = "http://localhost:3000";
+setupDb();
 
 function patch(id: string, body: unknown) {
   return quoteRoute.PATCH(
-    new NextRequest(`${BASE}/api/quotes/${id}`, {
+    pedir(`/api/quotes/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),
-    { params: Promise.resolve({ id }) }
+    ctxId(id)
   );
 }
 
@@ -172,8 +169,8 @@ describe("preguntasDeCantidad", () => {
 
 describe("PATCH /api/quotes/[id] · editar partidas", () => {
   it("guarda en borrador, recalcula y la respuesta no trae costos", async () => {
-    const malla = await addConcept({ categoria: "Impermeabilización", concepto: "Malla de refuerzo", unidad: "m²", precio: 60, costo: 25 });
-    await insertQuote(base());
+    const malla = await addConcept(cuenta().negocioId, { categoria: "Impermeabilización", concepto: "Malla de refuerzo", unidad: "m²", precio: 60, costo: 25 });
+    await guardar(base());
     const res = await patch("ed-1", { partidas: [{ partida: 1, cantidad: 78 }, { conceptoId: malla.id, cantidad: 10 }] });
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -181,40 +178,33 @@ describe("PATCH /api/quotes/[id] · editar partidas", () => {
     expect(body.quote).toMatchObject({ subtotal: 16980, iva: 2716.8, total: 19696.8, anticipo: 9848.4 });
 
     // Lo guardado sí conserva los costos: la ganancia estimada del dueño se recalcula sola.
-    const saved = await getQuote("ed-1");
+    const saved = await leer("ed-1");
     expect(saved?.items.map((i) => i.costoUnitario)).toEqual([120, 25]);
     expect(saved?.total).toBe(19696.8);
   });
 
   it("aplica en enviada", async () => {
-    await insertQuote({ ...base(), status: "enviada" });
+    await guardar({ ...base(), status: "enviada" });
     expect((await patch("ed-1", { partidas: [{ partida: 0, cantidad: 1 }] })).status).toBe(200);
   });
 
   it("no aplica en aceptada, anticipo pagado ni perdida", async () => {
     for (const status of ["aceptada", "anticipo_pagado", "perdida"] as const) {
       const id = `ed-${status}`;
-      await insertQuote({ ...base(), id, status });
+      await guardar({ ...base(), id, status });
       const res = await patch(id, { partidas: [{ partida: 0, cantidad: 1 }] });
       expect(res.status, status).toBe(400);
       expect((await res.json()).error).toMatch(/borrador o enviada/);
-      expect((await getQuote(id))?.total).toBe(22167.6);
+      expect((await leer(id))?.total).toBe(22167.6);
     }
   });
 
   it("rechaza precios del cliente e ids desconocidos sin cambiar nada", async () => {
-    await insertQuote(base());
+    await guardar(base());
     expect((await patch("ed-1", { partidas: [{ partida: 0, cantidad: 1, precioUnitario: 1 }] })).status).toBe(400);
     const res = await patch("ed-1", { partidas: [{ conceptoId: "inventado", cantidad: 1 }] });
     expect(res.status).toBe(400);
-    expect((await getQuote("ed-1"))?.total).toBe(22167.6);
-  });
-
-  it("las cotizaciones de ejemplo siguen protegidas", async () => {
-    vi.stubEnv("COTI_PROTECT_SEEDS", "true");
-    const res = await patch("seed-2", { partidas: [{ partida: 0, cantidad: 1 }] });
-    expect(res.status).toBe(403);
-    expect((await getQuote("seed-2"))?.items).toHaveLength(2);
+    expect((await leer("ed-1"))?.total).toBe(22167.6);
   });
 
   it("404 si no existe", async () => {

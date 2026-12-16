@@ -1,0 +1,44 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import Bienvenida from "@/components/bienvenida/Bienvenida";
+import BotonSalir from "@/components/BotonSalir";
+import Cabecera from "@/components/Cabecera";
+import { CONDICIONES_INICIALES } from "@/lib/business";
+import { sesionActual } from "@/lib/sesion";
+
+export const metadata: Metadata = { title: "Primeros pasos" };
+export const dynamic = "force-dynamic";
+
+export default async function BienvenidaPage() {
+  const sesion = await sesionActual();
+  if (!sesion) redirect("/entrar");
+  if (sesion.negocio?.bienvenida) redirect("/");
+
+  const n = sesion.negocio;
+  const perfil = {
+    nombre: n?.nombre ?? "",
+    responsable: n?.responsable ?? "",
+    telefono: n?.telefono ?? "",
+    ciudad: n?.ciudad ?? "",
+    giro: n?.giro ?? "",
+    rfc: n?.rfc ?? "",
+    correo: n?.correo ?? "",
+    vigenciaDias: String(n?.vigenciaDias ?? CONDICIONES_INICIALES.vigenciaDias),
+    condicionesPago: n?.condicionesPago ?? CONDICIONES_INICIALES.condicionesPago,
+    garantia: n?.garantia ?? CONDICIONES_INICIALES.garantia,
+    banco: n?.banco ?? "",
+    clabe: n?.clabe ?? "",
+    titular: n?.titular ?? "",
+  };
+
+  return (
+    <>
+      <Cabecera>
+        <BotonSalir variant="ghost-muted" />
+      </Cabecera>
+      <main id="contenido" className="mx-auto w-full max-w-[680px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+        <Bienvenida inicial={perfil} pasoInicial={n ? 1 : 0} />
+      </main>
+    </>
+  );
+}

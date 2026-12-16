@@ -1,42 +1,51 @@
+import { asc, gt, sql } from "drizzle-orm";
+import { getDb } from "../db/cliente";
+import { corridas } from "../db/esquema";
 import { AppError } from "../errors";
 import { securityConfig } from "./config";
 
 /**
  * Protege las corridas del agente (transcripción + IA + PDF):
- * - Tope global de gasto: máximo de corridas por hora y por día (ventanas móviles).
+ * - Tope de gasto: por negocio en 24 horas, y de toda la app por hora y por día. Se cuenta
+ *   en Postgres, así un reinicio o un deploy no lo pone en ceros.
  * - Concurrencia: pocas corridas a la vez y una cola corta con tiempo máximo de espera,
- *   para que la transcripción no sature la máquina.
- *
- * El tope se guarda detrás de `RunLedger` para poder cambiarlo por Redis si la app
- * corre en varias instancias. La concurrencia es por proceso a propósito: protege la CPU
- * de esta máquina.
+ *   para que la transcripción no sature la máquina. Es por proceso a propósito.
  */
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-export type Reservation = { ok: true } | { ok: false; scope: "hour" | "day"; retryAfter: number };
+type Alcance = "business" | "hour" | "day";
+export type Reservation = { ok: true } | { ok: false; scope: Alcance; retryAfter: number };
+export type RunLimits = { perBusinessDay: number; perHour: number; perDay: number };
 
-export interface RunLedger {
-  /** Comprueba los topes y, si caben, apunta una corrida en el mismo paso. */
-  reserve(limits: { perHour: number; perDay: number }, now?: number): Promise<Reservation>;
-}
+/** Comprueba los topes y, si caben, apunta una corrida en la misma transacción. */
+export async function reservarCorrida(negocioId: string, limits: RunLimits, now = new Date()): Promise<Reservation> {
+  return getDb().transaction(async (tx) => {
+    // Candado hasta el fin de la transacción: dos corridas a la vez no pasan juntas el último lugar.
+    await tx.execute(sql`select pg_advisory_xact_lock(7264842)`);
+    const filas = await tx
+      .select({ negocioId: corridas.negocioId, t: corridas.createdAt })
+      .from(corridas)
+      .where(gt(corridas.createdAt, new Date(now.getTime() - DAY)))
+      .orderBy(asc(corridas.createdAt));
+    const dia = filas.map((f) => f.t.getTime());
+    const hora = dia.filter((t) => t > now.getTime() - HOUR);
+    const propias = filas.filter((f) => f.negocioId === negocioId).map((f) => f.t.getTime());
 
-export class MemoryRunLedger implements RunLedger {
-  private runs: number[] = [];
-
-  async reserve(limits: { perHour: number; perDay: number }, now = Date.now()): Promise<Reservation> {
-    this.runs = this.runs.filter((t) => t > now - DAY);
-    const lastHour = this.runs.filter((t) => t > now - HOUR);
-    if (this.runs.length >= limits.perDay) {
-      return { ok: false, scope: "day", retryAfter: secondsUntil(this.runs, this.runs.length - limits.perDay, DAY, now) };
+    const topes: [Alcance, number[], number, number][] = [
+      ["business", propias, limits.perBusinessDay, DAY],
+      ["day", dia, limits.perDay, DAY],
+      ["hour", hora, limits.perHour, HOUR],
+    ];
+    for (const [scope, runs, max, ventana] of topes) {
+      if (runs.length >= max) {
+        return { ok: false, scope, retryAfter: secondsUntil(runs, runs.length - max, ventana, now.getTime()) };
+      }
     }
-    if (lastHour.length >= limits.perHour) {
-      return { ok: false, scope: "hour", retryAfter: secondsUntil(lastHour, lastHour.length - limits.perHour, HOUR, now) };
-    }
-    this.runs.push(now);
+    await tx.insert(corridas).values({ negocioId, createdAt: now });
     return { ok: true };
-  }
+  });
 }
 
 /** Segundos hasta que la corrida `index` (en orden cronológico) salga de la ventana. */
@@ -92,32 +101,21 @@ export class Semaphore {
   }
 }
 
-export const BUDGET_MESSAGE = {
-  hour:
-    "Coti ya armó muchas cotizaciones en la última hora y pausó la IA para cuidar el presupuesto de la demo. Vuelve a intentarlo en unos minutos; mientras, puedes revisar las cotizaciones de ejemplo.",
-  day: "Coti llegó al límite de cotizaciones con IA de hoy en esta demo. Vuelve a intentarlo más tarde; mientras, puedes revisar las cotizaciones de ejemplo.",
-} as const;
+export const BUDGET_MESSAGE: Record<Alcance, string> = {
+  business: "Llegaste al máximo de cotizaciones con IA por día. Mañana puedes armar más; las que ya tienes siguen disponibles.",
+  hour: "Coti está recibiendo muchas cotizaciones y pausó la IA un momento. Vuelve a intentarlo en unos minutos.",
+  day: "Coti llegó a su límite de cotizaciones con IA de hoy. Vuelve a intentarlo más tarde.",
+};
 
 export const BUSY_MESSAGE =
   "Coti está armando otras cotizaciones en este momento. Espera un minuto y vuelve a intentarlo.";
 
-type GuardState = { ledger: RunLedger; semaphore: Semaphore };
+// En globalThis para que todas las copias del módulo (y la recarga en desarrollo) compartan el semáforo.
+const KEY = Symbol.for("coti.security.semaforo");
+type GlobalConSemaforo = typeof globalThis & { [KEY]?: Semaphore };
 
-// En globalThis para que todas las copias del módulo (y la recarga en desarrollo) compartan el estado.
-const KEY = Symbol.for("coti.security.agentGuard");
-type GlobalWithGuard = typeof globalThis & { [KEY]?: GuardState };
-
-export function guardState(): GuardState {
-  const g = globalThis as GlobalWithGuard;
-  g[KEY] ??= { ledger: new MemoryRunLedger(), semaphore: new Semaphore() };
-  return g[KEY];
-}
-
-/** Cambia el almacenamiento del tope (p. ej. Redis) o reinicia el estado en pruebas. */
-export function setGuardState(state: Partial<GuardState> | null): void {
-  const g = globalThis as GlobalWithGuard;
-  if (state === null) delete g[KEY];
-  else g[KEY] = { ...guardState(), ...state };
+export function semaforo(): Semaphore {
+  return ((globalThis as GlobalConSemaforo)[KEY] ??= new Semaphore());
 }
 
 /**
@@ -125,15 +123,18 @@ export function setGuardState(state: Partial<GuardState> | null): void {
  * Lanza AppError 429 (tope) o 503 (ocupado) con Retry-After y un mensaje en español.
  * La corrida se cuenta cuando obtiene lugar, aunque luego falle: la IA pudo cobrar igual.
  */
-export async function guardAgentRun<T>(fn: () => Promise<T>): Promise<T> {
+export async function guardAgentRun<T>(negocioId: string, fn: () => Promise<T>): Promise<T> {
   const { agent } = securityConfig();
-  const { ledger, semaphore } = guardState();
 
-  const release = await semaphore.acquire(agent.concurrency, agent.queue, agent.queueTimeoutMs);
+  const release = await semaforo().acquire(agent.concurrency, agent.queue, agent.queueTimeoutMs);
   if (!release) throw new AppError(BUSY_MESSAGE, 503, { "Retry-After": "30" });
 
   try {
-    const r = await ledger.reserve({ perHour: agent.maxPerHour, perDay: agent.maxPerDay });
+    const r = await reservarCorrida(negocioId, {
+      perBusinessDay: agent.maxPerBusinessDay,
+      perHour: agent.maxPerHour,
+      perDay: agent.maxPerDay,
+    });
     if (!r.ok) throw new AppError(BUDGET_MESSAGE[r.scope], 429, { "Retry-After": String(r.retryAfter) });
     return await fn();
   } finally {

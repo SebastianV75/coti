@@ -64,8 +64,8 @@ describe("parseQuota y securityConfig", () => {
     const c = securityConfig({ NODE_ENV: "production" });
     expect(c.trustProxy).toBe(true);
     expect(c.rate.create).toEqual({ limit: 8, windowMs: 600_000 });
-    expect(c.agent).toMatchObject({ maxPerHour: 40, maxPerDay: 300, concurrency: 2 });
-    expect(c.protectSeeds).toBe(true);
+    expect(c.agent).toMatchObject({ maxPerBusinessDay: 30, maxPerHour: 40, maxPerDay: 300, concurrency: 2 });
+    expect(c.rate.access).toEqual({ limit: 20, windowMs: 600_000 });
   });
 
   it("fuera de producción no confía en las cabeceras del proxy salvo que se pida", () => {
@@ -102,6 +102,10 @@ describe("clientIp", () => {
 describe("classify", () => {
   it("separa crear, escribir, leer y páginas; /api/health y OPTIONS no se limitan", () => {
     expect(classify("POST", "/api/quotes")).toBe("create");
+    expect(classify("POST", "/api/acceso/codigo")).toBe("access");
+    expect(classify("POST", "/api/acceso/entrar")).toBe("access");
+    expect(classify("POST", "/api/acceso/salir")).toBe("write");
+    expect(classify("POST", "/api/pagar/abc/aceptar")).toBe("write");
     expect(classify("PATCH", "/api/quotes/abc")).toBe("write");
     expect(classify("PUT", "/api/quotes/abc")).toBe("write");
     expect(classify("GET", "/api/quotes")).toBe("read");
@@ -170,6 +174,13 @@ describe("middleware", () => {
     const ip = { "x-forwarded-for": "198.51.100.1" };
     for (let i = 0; i < 3; i++) expect((await middleware(req("GET", "/api/quotes", ip))).status).toBe(200);
     expect((await middleware(req("GET", "/api/quotes", ip))).status).toBe(429);
+  });
+
+  it("entrar tiene su propio límite contra intentos de adivinar el código", async () => {
+    vi.stubEnv("COTI_RATE_ACCESS", "2/600");
+    const ip = { "x-forwarded-for": "198.51.100.9" };
+    for (let i = 0; i < 2; i++) expect((await middleware(req("POST", "/api/acceso/entrar", ip))).status).toBe(200);
+    expect((await middleware(req("POST", "/api/acceso/codigo", ip))).status).toBe(429);
   });
 
   it("/api/health nunca se limita", async () => {

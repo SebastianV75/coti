@@ -1,9 +1,9 @@
 import type { PriceEntry } from "./types";
 
 /**
- * "Mis precios": lista que Coti usa para cotizar. Cada negocio carga la suya desde
- * /precios (se guarda en `catalog.json`, ver lib/catalog-store.ts). Esta es la lista con
- * la que arranca la app: precios de mercado de Guadalajara (jul-dic 2026) para la demo.
+ * Lista de ejemplo, con precios de mercado de Guadalajara (jul-dic 2026). La usan el modo
+ * demo (sus reglas nombran estos conceptos), los evals y las pruebas. Cada negocio cotiza con
+ * la suya, que carga en /bienvenida y cambia en /precios (ver lib/catalog-store.ts).
  * Los costos son de ejemplo (margen de 30 a 45 %) para que cada cotización muestre la ganancia
  * estimada. Nunca llegan al cliente (`paraCliente` en lib/ganancia.ts) ni al modelo
  * (`catalogContext` en lib/ai.ts solo manda id, categoría, concepto y unidad).
@@ -25,13 +25,6 @@ export const CATALOG: PriceEntry[] = [
   { id: "alb-muro-block", categoria: "Albañilería", concepto: "Muro de block (12 cm)", unidad: "m²", precio: 620, costo: 420 },
   { id: "alb-firme", categoria: "Albañilería", concepto: "Firme de concreto de 10 cm", unidad: "m²", precio: 540, costo: 360 },
 ];
-
-/** Ids de los conceptos sembrados: en la demo pública no se editan ni se borran. */
-export const SEED_CONCEPT_IDS: ReadonlySet<string> = new Set(CATALOG.map((p) => p.id));
-
-export function isSeedConcept(id: string): boolean {
-  return SEED_CONCEPT_IDS.has(id);
-}
 
 /** Oficios de las primeras versiones. Las cotizaciones viejas guardan estos slugs en `trabajo.oficio`. */
 export const OFICIO_LABEL: Record<string, string> = {

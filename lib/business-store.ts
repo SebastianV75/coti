@@ -1,48 +1,54 @@
-import path from "path";
-import { dataDir } from "./db";
-import { readJsonFileSync, serialQueue, statStampSync, writeJsonAtomic } from "./json-file";
-import { negocioInputSchema, type NegocioInput } from "./negocio-input";
-import { assertBusinessEditable } from "./security/catalog-guard";
+import { eq } from "drizzle-orm";
+import type { BusinessProfile } from "./business";
+import { getDb } from "./db/cliente";
+import { negocios } from "./db/esquema";
+import type { NegocioInput } from "./negocio-input";
 
-/**
- * Datos del negocio guardados desde la app en `negocio.json` (dataDir()). Solo existe si
- * alguien los guardó: sin archivo, lib/business.ts usa el entorno y los valores por defecto.
- */
+/** Un negocio guardado: su perfil, de quién es y si ya terminó los primeros pasos. */
+export type Negocio = BusinessProfile & { id: string; bienvenida: boolean };
 
-export type SavedBusiness = Partial<NegocioInput>;
+type Fila = typeof negocios.$inferSelect;
 
-export function businessFile(): string {
-  return path.join(dataDir(), "negocio.json");
+function aNegocio(f: Fila): Negocio {
+  return {
+    id: f.id,
+    bienvenida: f.bienvenidaAt !== null,
+    nombre: f.nombre,
+    responsable: f.responsable,
+    telefono: f.telefono,
+    ciudad: f.ciudad,
+    giro: f.giro,
+    rfc: f.rfc,
+    correo: f.correo,
+    vigenciaDias: f.vigenciaDias,
+    condicionesPago: f.condicionesPago,
+    garantia: f.garantia,
+    banco: f.banco,
+    clabe: f.clabe,
+    titular: f.titular,
+  };
 }
 
-let cache: { file: string; stamp: string; data: SavedBusiness } | null = null;
-
-/**
- * Lectura síncrona: la usan componentes del servidor y el PDF a través de getBusiness().
- * Se relee solo si el archivo cambió. Un archivo dañado o con datos inválidos se ignora.
- */
-export function readSavedBusiness(): SavedBusiness {
-  const file = businessFile();
-  const stamp = statStampSync(file);
-  if (!stamp) {
-    cache = null;
-    return {};
-  }
-  if (cache && cache.file === file && cache.stamp === stamp) return cache.data;
-  const parsed = negocioInputSchema.partial().safeParse(readJsonFileSync(file) ?? {});
-  const data: SavedBusiness = parsed.success ? parsed.data : {};
-  cache = { file, stamp, data };
-  return data;
+export async function negocioDeUsuario(userId: string): Promise<Negocio | undefined> {
+  const [f] = await getDb().select().from(negocios).where(eq(negocios.userId, userId)).limit(1);
+  return f && aNegocio(f);
 }
 
-const chain = serialQueue();
+export async function negocioPorId(id: string): Promise<Negocio | undefined> {
+  const [f] = await getDb().select().from(negocios).where(eq(negocios.id, id)).limit(1);
+  return f && aNegocio(f);
+}
 
-/** Guarda los datos ya validados con `negocioInputSchema`. Con la protección de la demo activa lanza 403. */
-export async function saveBusiness(input: NegocioInput): Promise<SavedBusiness> {
-  assertBusinessEditable();
-  return chain(async () => {
-    await writeJsonAtomic(businessFile(), input);
-    cache = null;
-    return input;
-  });
+/** Crea el negocio de la cuenta o actualiza el que ya tiene. `input` viene de `negocioInputSchema`. */
+export async function saveBusiness(userId: string, input: NegocioInput): Promise<Negocio> {
+  const [f] = await getDb()
+    .insert(negocios)
+    .values({ ...input, userId })
+    .onConflictDoUpdate({ target: negocios.userId, set: input })
+    .returning();
+  return aNegocio(f);
+}
+
+export async function terminarBienvenida(negocioId: string): Promise<void> {
+  await getDb().update(negocios).set({ bienvenidaAt: new Date() }).where(eq(negocios.id, negocioId));
 }

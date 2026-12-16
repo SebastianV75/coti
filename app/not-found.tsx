@@ -16,15 +16,15 @@ export default function NotFound() {
             </EmptyMedia>
             <EmptyTitle as="h1">No encontramos esta página</EmptyTitle>
             <EmptyDescription>
-              Puede que la cotización se haya borrado o que el enlace esté incompleto. Revisa el
-              enlace o vuelve a tus cotizaciones.
+              Puede que la cotización se haya borrado o que el enlace esté incompleto. Si te lo mandaron,
+              pídelo otra vez.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button asChild size="lg">
               <Link href="/">
                 <ArrowLeftIcon data-icon="inline-start" />
-                Ir a mis cotizaciones
+                Ir al inicio
               </Link>
             </Button>
           </EmptyContent>
