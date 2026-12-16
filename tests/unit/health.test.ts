@@ -6,7 +6,7 @@ import { setupDb } from "./helpers";
 setupDb();
 
 beforeEach(() => {
-  for (const k of ["ANTHROPIC_API_KEY", "GROQ_API_KEY", "COTI_STT", "SMTP_URL"]) vi.stubEnv(k, "");
+  for (const k of ["ANTHROPIC_API_KEY", "GROQ_API_KEY", "COTI_STT", "SMTP_URL", "RESEND_API_KEY"]) vi.stubEnv(k, "");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
