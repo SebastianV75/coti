@@ -159,7 +159,7 @@ const TYPE: [string, string, string, string][] = [
   ["type-body", "16 / 1.55 / 400", "Texto corrido", "Espera la respuesta del cliente."],
   ["type-body-sm", "15 / 1.5 / 400", "Texto de apoyo", "La azotea, el muro, la fuga."],
   ["type-caption", "14 / 1.45 / 400", "Notas y ayudas", "Tarda unos segundos."],
-  ["type-micro", "13 / 1.4 / 400", "Lo más chico permitido", "Pago de prueba · no se cobra dinero real"],
+  ["type-micro", "13 / 1.4 / 400", "Lo más chico permitido", "El trato y el pago son directamente con el negocio"],
   ["type-label", "14 / 1.4 / 600", "Etiqueta de campo", "Número de tarjeta"],
   ["type-eyebrow", "13 / 1.3 / 500 · Plex Mono", "Sección", "Tu negocio, en orden"],
   ["type-code", "13 / 1.4 / 500 · Plex Mono", "Folios, medidas, herramientas", "COT-2026-0118 · 80 m² · leer_fotos 1.2s"],
@@ -450,7 +450,7 @@ export default function SistemaPage() {
                 <Button size="icon" variant="outline" aria-label="Agregar">
                   <PlusIcon />
                 </Button>
-                <Button className="w-full">Cobrar anticipo · {money2(1234567.89)}</Button>
+                <Button className="w-full">Acepto la cotización · {money2(1234567.89)}</Button>
               </div>
             </Demo>
           </div>
@@ -556,7 +556,7 @@ export default function SistemaPage() {
               </Alert>
               <Alert variant="muted" role="note">
                 <InfoIcon />
-                <AlertDescription>Pago de prueba para el demo. No se cobra dinero real.</AlertDescription>
+                <AlertDescription>El costo y el margen solo los ves tú.</AlertDescription>
               </Alert>
             </div>
             <div className="flex flex-col gap-4">
@@ -691,7 +691,7 @@ export default function SistemaPage() {
                   <span className="type-label">Anticipo para arrancar (50%)</span>
                   <span className="type-amount">{money2(617283.95)}</span>
                 </div>
-                <Button size="lg" className="w-full">Cobrar anticipo</Button>
+                <Button size="lg" className="w-full">Acepto la cotización</Button>
               </CardContent>
             </Card>
           </div>

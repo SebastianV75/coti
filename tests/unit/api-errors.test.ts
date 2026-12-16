@@ -1,9 +1,8 @@
-import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiError } from "@/lib/errors";
-import { setupTempData } from "./helpers";
+import { pedir, setupDb } from "./helpers";
 
-setupTempData();
+setupDb();
 
 const runAgent = vi.fn();
 vi.mock("@/lib/agent", () => ({ runAgent: (...a: unknown[]) => runAgent(...a) }));
@@ -18,7 +17,7 @@ async function postNote() {
   const { POST } = await import("@/app/api/quotes/route");
   const form = new FormData();
   form.append("note", "pintar");
-  return POST(new NextRequest("http://localhost/api/quotes", { method: "POST", body: form }));
+  return POST(pedir("/api/quotes", { method: "POST", body: form }));
 }
 
 describe("errores del agente en POST /api/quotes", () => {
@@ -47,6 +46,6 @@ describe("errores del agente en POST /api/quotes", () => {
     runAgent.mockRejectedValue(new AiError("falló", 502));
     await postNote();
     const { GET } = await import("@/app/api/quotes/route");
-    expect((await (await GET()).json()).quotes).toHaveLength(4);
+    expect((await (await GET(pedir("/api/quotes"))).json()).quotes).toHaveLength(0);
   });
 });

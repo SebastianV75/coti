@@ -1,0 +1,277 @@
+import { and, desc, eq, sql } from "drizzle-orm";
+import { ESTADOS_SIN_COMPLETAR, quitarFaltantes } from "./cliente";
+import { getDb, type Ejecutor } from "./db/cliente";
+import { cotizaciones, negocios } from "./db/esquema";
+import { aplicarPartidas, partidasEditables } from "./editar-partidas";
+import type { PartidaEditada } from "./schemas";
+import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias, yaVencio } from "./seguimiento";
+import type { PriceEntry, Quote } from "./types";
+
+/**
+ * Cotizaciones en Postgres. Todas las funciones piden el negocio: la cotización de otro
+ * negocio se comporta como si no existiera. La excepción es `getQuotePublica`, para el
+ * link del cliente, donde el id (un UUID al azar) es el permiso.
+ */
+
+type Fila = typeof cotizaciones.$inferSelect;
+
+/** Cotización recién armada: el folio lo pone la base al guardarla. */
+export type QuoteNueva = Omit<Quote, "folio">;
+
+export type Cambio =
+  | { ok: true; quote: Quote }
+  | { ok: false; reason: "not_found" | "invalid" | "sin_conceptos"; from?: Quote["status"] };
+
+function aQuote(f: Fila): Quote {
+  return {
+    id: f.id,
+    folio: f.folio,
+    createdAt: f.createdAt.toISOString(),
+    status: f.status,
+    cliente: f.cliente,
+    trabajo: f.trabajo,
+    items: f.items,
+    subtotal: f.subtotal,
+    iva: f.iva,
+    total: f.total,
+    anticipo: f.anticipo,
+    transcripcion: f.transcripcion,
+    mensaje: f.mensaje,
+    steps: f.steps,
+    ...(f.faltantes ? { faltantes: f.faltantes } : {}),
+    followUpAt: f.followUpAt.toISOString(),
+    ...(f.enviadaAt ? { enviadaAt: f.enviadaAt.toISOString() } : {}),
+    ...(f.aceptadaAt ? { aceptadaAt: f.aceptadaAt.toISOString() } : {}),
+    ...(f.aceptadaPorCliente ? { aceptadaPorCliente: true } : {}),
+    ...(f.pagadoAt ? { pagadoAt: f.pagadoAt.toISOString() } : {}),
+    fotos: f.fotos,
+    origen: f.origen,
+  };
+}
+
+/**
+ * Postgres no guarda el carácter nulo ni medio emoji (lo que deja un `slice` a la mitad).
+ * Uno solo en la nota o en la respuesta de la IA haría fallar el guardado completo.
+ */
+export function textoGuardable<T>(v: T): T {
+  if (typeof v === "string") return v.replace(/\u0000/g, "").replace(/\p{Surrogate}/gu, "") as T;
+  if (Array.isArray(v)) return v.map(textoGuardable) as T;
+  if (v && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, textoGuardable(x)])) as T;
+  }
+  return v;
+}
+
+const aFecha = (iso: string | undefined) => (iso ? new Date(iso) : null);
+
+function aFila(q: Quote, negocioId: string): typeof cotizaciones.$inferInsert {
+  const limpia = textoGuardable(q);
+  return {
+    id: limpia.id,
+    negocioId,
+    folio: limpia.folio,
+    status: limpia.status,
+    createdAt: new Date(limpia.createdAt),
+    enviadaAt: aFecha(limpia.enviadaAt),
+    followUpAt: new Date(limpia.followUpAt),
+    aceptadaAt: aFecha(limpia.aceptadaAt),
+    aceptadaPorCliente: limpia.aceptadaPorCliente ?? false,
+    pagadoAt: aFecha(limpia.pagadoAt),
+    cliente: limpia.cliente,
+    trabajo: limpia.trabajo,
+    items: limpia.items,
+    steps: limpia.steps,
+    faltantes: limpia.faltantes?.length ? limpia.faltantes : null,
+    subtotal: limpia.subtotal,
+    iva: limpia.iva,
+    total: limpia.total,
+    anticipo: limpia.anticipo,
+    transcripcion: limpia.transcripcion,
+    mensaje: limpia.mensaje,
+    fotos: limpia.fotos,
+    origen: limpia.origen,
+  };
+}
+
+const esDe = (negocioId: string, id: string) => and(eq(cotizaciones.negocioId, negocioId), eq(cotizaciones.id, id));
+
+export function folioDe(numero: number, fecha = new Date()): string {
+  return `COT-${fecha.getFullYear()}-${String(numero).padStart(4, "0")}`;
+}
+
+export async function listQuotes(negocioId: string): Promise<Quote[]> {
+  const filas = await getDb()
+    .select()
+    .from(cotizaciones)
+    .where(eq(cotizaciones.negocioId, negocioId))
+    .orderBy(desc(cotizaciones.createdAt));
+  return filas.map(aQuote);
+}
+
+export async function getQuote(negocioId: string, id: string): Promise<Quote | undefined> {
+  const [f] = await getDb().select().from(cotizaciones).where(esDe(negocioId, id)).limit(1);
+  return f && aQuote(f);
+}
+
+/** Para el link del cliente, el PDF y sus imágenes: basta el id. Devuelve también de qué negocio es. */
+export async function getQuotePublica(id: string): Promise<{ quote: Quote; negocioId: string } | undefined> {
+  const [f] = await getDb().select().from(cotizaciones).where(eq(cotizaciones.id, id)).limit(1);
+  return f && { quote: aQuote(f), negocioId: f.negocioId };
+}
+
+/** Guarda la cotización con el siguiente folio del negocio. Dos simultáneas nunca comparten folio. */
+export async function insertQuote(negocioId: string, nueva: QuoteNueva): Promise<Quote> {
+  return getDb().transaction(async (tx) => {
+    const [n] = await tx
+      .update(negocios)
+      .set({ ultimoFolio: sql`${negocios.ultimoFolio} + 1` })
+      .where(eq(negocios.id, negocioId))
+      .returning({ folio: negocios.ultimoFolio });
+    if (!n) throw new Error(`El negocio ${negocioId} no existe`);
+    const [f] = await tx
+      .insert(cotizaciones)
+      .values(aFila({ ...nueva, folio: folioDe(n.folio) }, negocioId))
+      .returning();
+    return aQuote(f);
+  });
+}
+
+/**
+ * Lee la cotización bloqueada, decide el cambio y lo guarda en una sola transacción: entre
+ * revisar el estado y escribir no se cuela otro cambio. `cambiar` devuelve null si no procede.
+ */
+async function conCandado(
+  donde: ReturnType<typeof esDe>,
+  cambiar: (q: Quote) => Partial<Quote> | "sin_conceptos" | null
+): Promise<Cambio> {
+  return getDb().transaction(async (tx: Ejecutor) => {
+    const [f] = await tx.select().from(cotizaciones).where(donde).limit(1).for("update");
+    if (!f) return { ok: false as const, reason: "not_found" as const };
+    const actual = aQuote(f);
+    const cambios = cambiar(actual);
+    if (!cambios) return { ok: false as const, reason: "invalid" as const, from: actual.status };
+    if (cambios === "sin_conceptos") return { ok: false as const, reason: "sin_conceptos" as const, from: actual.status };
+    if (!Object.keys(cambios).length) return { ok: true as const, quote: actual };
+    const [g] = await tx
+      .update(cotizaciones)
+      .set(aFila({ ...actual, ...cambios }, f.negocioId))
+      .where(eq(cotizaciones.id, f.id))
+      .returning();
+    return { ok: true as const, quote: aQuote(g) };
+  });
+}
+
+/** Una cotización en $0.00 no se manda ni se acepta: primero lleva al menos un concepto. */
+const PIDEN_CONCEPTOS: readonly Quote["status"][] = ["enviada", "aceptada", "anticipo_pagado"];
+
+/** Cambia el estado si `allow` lo permite. El mismo estado es idempotente. */
+export async function transitionQuote(
+  negocioId: string,
+  id: string,
+  next: Quote["status"],
+  allow: (from: Quote["status"], to: Quote["status"]) => boolean
+): Promise<Cambio> {
+  return conCandado(esDe(negocioId, id), (q) => {
+    if (!allow(q.status, next)) return null;
+    if (q.status === next) return {};
+    if (PIDEN_CONCEPTOS.includes(next) && !q.items.length) return "sin_conceptos";
+    const now = new Date();
+    return {
+      status: next,
+      ...(next === "anticipo_pagado" ? { pagadoAt: now.toISOString() } : {}),
+      // El seguimiento cuenta desde que se manda y, de nuevo, desde que se acepta.
+      ...(next === "enviada"
+        ? { enviadaAt: now.toISOString(), followUpAt: sumarDias(now, DIAS_SEGUIMIENTO).toISOString() }
+        : {}),
+      ...(next === "aceptada"
+        ? { aceptadaAt: now.toISOString(), followUpAt: sumarDias(now, DIAS_SEGUIMIENTO_ACEPTADA).toISOString() }
+        : {}),
+      // Se reabrió: la aceptación anterior ya no cuenta.
+      ...(next === "borrador" || next === "enviada" ? { aceptadaAt: undefined, aceptadaPorCliente: undefined } : {}),
+    };
+  });
+}
+
+/**
+ * El cliente acepta desde su link. Repetirlo (doble toque, volver a abrir) no cambia nada,
+ * y una cotización perdida o vencida ya no se puede aceptar.
+ */
+export async function aceptarPorCliente(id: string): Promise<Cambio> {
+  const [negocio] = await getDb()
+    .select({ vigenciaDias: negocios.vigenciaDias })
+    .from(cotizaciones)
+    .innerJoin(negocios, eq(negocios.id, cotizaciones.negocioId))
+    .where(eq(cotizaciones.id, id))
+    .limit(1);
+  if (!negocio) return { ok: false, reason: "not_found" };
+  return conCandado(eq(cotizaciones.id, id), (q) => {
+    if (q.status === "aceptada" || q.status === "anticipo_pagado") return {};
+    if (q.status === "perdida" || yaVencio(q.createdAt, negocio.vigenciaDias)) return null;
+    if (!q.items.length) return "sin_conceptos";
+    const now = new Date();
+    return {
+      status: "aceptada",
+      aceptadaAt: now.toISOString(),
+      aceptadaPorCliente: true,
+      followUpAt: sumarDias(now, DIAS_SEGUIMIENTO_ACEPTADA).toISOString(),
+    };
+  });
+}
+
+/** Borra una cotización que no se ha mandado. Las demás ya las vio el cliente y se conservan. */
+export async function borrarBorrador(negocioId: string, id: string): Promise<{ ok: true } | { ok: false; reason: "not_found" | "invalid" }> {
+  const [f] = await getDb()
+    .delete(cotizaciones)
+    .where(and(esDe(negocioId, id), eq(cotizaciones.status, "borrador")))
+    .returning({ id: cotizaciones.id });
+  if (f) return { ok: true };
+  return { ok: false, reason: (await getQuote(negocioId, id)) ? "invalid" : "not_found" };
+}
+
+/** Mueve el seguimiento `dias` días a partir de ahora. Solo si espera respuesta o anticipo. */
+export async function posponerSeguimiento(negocioId: string, id: string, dias: number): Promise<Cambio> {
+  return conCandado(esDe(negocioId, id), (q) =>
+    ESTADOS_SEGUIMIENTO.includes(q.status) ? { followUpAt: sumarDias(new Date(), dias).toISOString() } : null
+  );
+}
+
+/**
+ * Guarda el nombre y/o el teléfono del cliente que la nota no traía y quita de `faltantes`
+ * las frases que los pedían. No aplica a cotizaciones con anticipo pagado ni perdidas.
+ * Los datos ya deben venir validados y normalizados (ver completarDatosBodySchema).
+ */
+export async function completarDatosCliente(
+  negocioId: string,
+  id: string,
+  datos: { nombre?: string; telefono?: string }
+): Promise<Cambio> {
+  return conCandado(esDe(negocioId, id), (q) => {
+    if (ESTADOS_SIN_COMPLETAR.includes(q.status)) return null;
+    return {
+      cliente: {
+        ...q.cliente,
+        ...(datos.nombre !== undefined ? { nombre: datos.nombre } : {}),
+        ...(datos.telefono !== undefined ? { telefono: datos.telefono } : {}),
+      },
+      faltantes: quitarFaltantes(q.faltantes, {
+        nombre: datos.nombre !== undefined,
+        telefono: datos.telefono !== undefined,
+      }),
+    };
+  });
+}
+
+/**
+ * Reemplaza las partidas (ver lib/editar-partidas.ts) y recalcula los totales. Solo en
+ * borrador o enviada: aceptada ya tiene un monto acordado. Los datos inválidos lanzan AppError 400.
+ */
+export async function editarPartidas(
+  negocioId: string,
+  id: string,
+  partidas: readonly PartidaEditada[],
+  catalog: readonly PriceEntry[]
+): Promise<Cambio> {
+  return conCandado(esDe(negocioId, id), (q) =>
+    partidasEditables(q.status) ? aplicarPartidas(q, partidas, catalog) : null
+  );
+}

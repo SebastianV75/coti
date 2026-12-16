@@ -14,7 +14,8 @@ import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { compressImages } from "@/lib/client/compress-image";
 import { cn } from "@/lib/utils";
 import Folio from "@/components/Folio";
-import { EJEMPLO } from "@/components/ejemplo-nueva";
+import { EJEMPLO_MEDIOS } from "@/components/ejemplo-nueva";
+import type { EjemploNueva } from "@/lib/plantillas";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,8 @@ class ApiFailure extends Error {
 /** Hubo respuesta, pero no se pudo leer (un 502 del proxy, una página HTML…). */
 const RESPUESTA_ILEGIBLE = "Coti no respondió bien. Inténtalo en un momento y toca “Generar cotización” otra vez.";
 
-export default function NewQuoteClient() {
+/** `ejemplo`: un trabajo del oficio del negocio, para que la prueba salga con sus precios. */
+export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | null }) {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [audio, setAudio] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -210,26 +212,31 @@ export default function NewQuoteClient() {
   // El ejemplo usa la misma ruta que las fotos y la nota del usuario (compressImages,
   // el mismo audio, el mismo POST): solo cambia de dónde salen los archivos.
   const loadExample = async () => {
+    if (!ejemplo) return;
     setError(null);
     setLimited(false);
     setLoadingExample(true);
     try {
-      const [foto, nota] = await Promise.all([fetch(EJEMPLO.foto.url), fetch(EJEMPLO.audio.url)]);
-      if (!foto.ok || !nota.ok) throw new Error("ejemplo no disponible");
-      const photo = new File([await foto.blob()], EJEMPLO.foto.nombre, { type: EJEMPLO.foto.tipo });
-      const voice = new Blob([await nota.blob()], { type: "audio/webm" });
-
       setPhotos([]);
-      await addFiles([photo]);
-      setVoice(voice);
-      setSeconds(EJEMPLO.audio.segundos);
+      if (ejemplo.conMedios) {
+        const { foto, audio: voz } = EJEMPLO_MEDIOS;
+        const [imagen, nota] = await Promise.all([fetch(foto.url), fetch(voz.url)]);
+        if (!imagen.ok || !nota.ok) throw new Error("ejemplo no disponible");
+        const photo = new File([await imagen.blob()], foto.nombre, { type: foto.tipo });
+        const voice = new Blob([await nota.blob()], { type: "audio/webm" });
+        await addFiles([photo]);
+        setVoice(voice);
+        setSeconds(voz.segundos);
+      } else {
+        resetAudio();
+      }
       setAviso(null);
-      setNote(EJEMPLO.nota);
+      setNote(ejemplo.nota);
       setExample(true);
       // Que se vea lo cargado y el botón de generar quede a mano (sobre todo en celular).
       enfocarGenerar();
     } catch {
-      setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Probar con un ejemplo”.");
+      setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Usar el ejemplo”.");
     } finally {
       setLoadingExample(false);
     }
@@ -336,7 +343,7 @@ export default function NewQuoteClient() {
     <div className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
       {/* Formulario */}
       <div className="flex flex-col gap-4">
-        <section
+        {ejemplo && <section
           aria-labelledby="ejemplo-titulo"
           /* Cupón recortable: plano y punteado, para no competir con los tres pasos. En celular, una sola línea. */
           className="flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-dashed border-primary/45 bg-primary-soft/60 py-2 pl-3 pr-2 sm:gap-4 sm:p-5"
@@ -349,15 +356,15 @@ export default function NewQuoteClient() {
                   "Ejemplo cargado"
                 ) : (
                   <>
-                    <span className="sm:hidden">¿Sin azotea?</span>
-                    <span className="max-sm:hidden">¿No tienes una azotea a la mano?</span>
+                    <span className="sm:hidden">¿Primera vez?</span>
+                    <span className="max-sm:hidden">¿Primera vez? Prueba con un ejemplo</span>
                   </>
                 )}
               </h2>
               <p className="type-caption text-muted-foreground max-sm:hidden">
                 {example
-                  ? `Una azotea con grietas en Zapopan: una foto y una nota de voz de ${EJEMPLO.audio.segundos} s. Revisa lo de abajo y toca “Generar cotización”.`
-                  : "Carga una foto y una nota de ejemplo y mira cómo sale el ticket."}
+                  ? "Revisa lo de abajo y toca “Generar cotización”. Es una prueba: después la puedes borrar."
+                  : "Cargamos un trabajo inventado para que veas cómo sale con tus precios."}
               </p>
             </div>
           </div>
@@ -386,7 +393,7 @@ export default function NewQuoteClient() {
               <ButtonFaces
                 active={loadingExample ? "busy" : "idle"}
                 faces={{
-                  idle: "Probar con un ejemplo",
+                  idle: "Usar el ejemplo",
                   busy: (
                     <>
                       <Spinner />
@@ -397,7 +404,7 @@ export default function NewQuoteClient() {
               />
             </Button>
           )}
-        </section>
+        </section>}
 
         <Card>
           <CardHeader>
@@ -799,7 +806,18 @@ function TicketImpreso({ quote, ref }: { quote: Quote; ref: React.Ref<HTMLDivEle
               <span className="tnum font-semibold text-foreground">{money2(quote.anticipo)}</span>
             </p>
 
-            <EnviarDesdeTicket quote={quote} />
+            {quote.items.length > 0 ? (
+              <EnviarDesdeTicket quote={quote} />
+            ) : (
+              <div className="mt-4 flex flex-col gap-2">
+                <p className="type-body-sm text-muted-foreground">
+                  No reconocí ninguno de tus conceptos. Agrégalos y la puedes mandar.
+                </p>
+                <Button asChild size="lg" className="w-full">
+                  <Link href={`/cotizacion/${quote.id}`}>Agregar los conceptos</Link>
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>

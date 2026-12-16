@@ -1,7 +1,9 @@
 # Scripts de instalación de dependencias: pnpm los bloquea si no se aprueban aquí.
+# esbuild: solo revisa su binario, que ya viene con el paquete de cada plataforma.
 # onnxruntime-node: su postinstall baja las librerías CUDA/TensorRT (~250 MB) que Coti no usa.
 # protobufjs: su postinstall solo avisa de versiones.
 allowBuilds:
+  esbuild: false
   onnxruntime-node: false
   protobufjs: false
 

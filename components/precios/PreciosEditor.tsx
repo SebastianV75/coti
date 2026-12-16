@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { LockIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import ConceptoForm from "@/components/precios/ConceptoForm";
 import ImportarLista from "@/components/precios/ImportarLista";
@@ -16,14 +16,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { categoriaKey, categoriasDe } from "@/lib/catalog";
-import type { ConceptoVista } from "@/lib/catalog-api";
 import { margenDe, type ConceptoInput } from "@/lib/catalog-input";
 import { apiError } from "@/lib/client/api-error";
 import { money, money2 } from "@/lib/format";
+import type { PriceEntry } from "@/lib/types";
 
 const conceptosTexto = (n: number) => `${n} ${n === 1 ? "concepto" : "conceptos"}`;
 
@@ -35,7 +34,7 @@ export default function PreciosEditor({
   inicial,
   maximo,
 }: {
-  inicial: ConceptoVista[];
+  inicial: PriceEntry[];
   maximo: number;
 }) {
   const [conceptos, setConceptos] = useState(inicial);
@@ -60,8 +59,8 @@ export default function PreciosEditor({
       body: JSON.stringify(datos),
     });
     if (!res.ok) return apiError(res, "No se pudo guardar el concepto. Intenta de nuevo.");
-    const { concepto } = (await res.json()) as { concepto: ConceptoVista };
-    setConceptos((prev) => [...prev, { ...concepto, protegido: false }]);
+    const { concepto } = (await res.json()) as { concepto: PriceEntry };
+    setConceptos((prev) => [...prev, concepto]);
     toast.success(`Agregaste «${concepto.concepto}» en ${concepto.categoria}.`);
     return null;
   }
@@ -73,14 +72,14 @@ export default function PreciosEditor({
       body: JSON.stringify(datos),
     });
     if (!res.ok) return apiError(res, "No se pudieron guardar los cambios. Intenta de nuevo.");
-    const { concepto } = (await res.json()) as { concepto: ConceptoVista };
-    setConceptos((prev) => prev.map((p) => (p.id === id ? { ...concepto, protegido: p.protegido } : p)));
+    const { concepto } = (await res.json()) as { concepto: PriceEntry };
+    setConceptos((prev) => prev.map((p) => (p.id === id ? concepto : p)));
     setEditando(null);
     toast.success("Cambios guardados.");
     return null;
   }
 
-  async function borrar(p: ConceptoVista) {
+  async function borrar(p: PriceEntry) {
     setBorrando(p.id);
     try {
       const res = await fetch(`/api/catalogo/${encodeURIComponent(p.id)}`, { method: "DELETE" });
@@ -195,7 +194,7 @@ function FilaConcepto({
   onEditar,
   onBorrar,
 }: {
-  p: ConceptoVista;
+  p: PriceEntry;
   borrando: boolean;
   onEditar: () => void;
   onBorrar: () => void;
@@ -223,48 +222,39 @@ function FilaConcepto({
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        {p.protegido ? (
-          <Badge variant="neutral" title="Concepto de ejemplo de la demo: no se edita ni se borra.">
-            <LockIcon aria-hidden />
-            De ejemplo
-          </Badge>
-        ) : (
-          <>
-            <Button type="button" variant="ghost-muted" size="xs" className="hit-44" onClick={onEditar} aria-label={`Editar ${p.concepto}`}>
-              <PencilIcon data-icon="inline-start" aria-hidden />
-              Editar
+        <Button type="button" variant="ghost-muted" size="xs" className="hit-44" onClick={onEditar} aria-label={`Editar ${p.concepto}`}>
+          <PencilIcon data-icon="inline-start" aria-hidden />
+          Editar
+        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button
+              type="button"
+              variant="destructive-ghost"
+              size="xs"
+              className="hit-44"
+              disabled={borrando}
+              aria-label={`Borrar ${p.concepto}`}
+            >
+              <Trash2Icon data-icon="inline-start" aria-hidden />
+              Borrar
             </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button
-                  type="button"
-                  variant="destructive-ghost"
-                  size="xs"
-                  className="hit-44"
-                  disabled={borrando}
-                  aria-label={`Borrar ${p.concepto}`}
-                >
-                  <Trash2Icon data-icon="inline-start" aria-hidden />
-                  Borrar
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>¿Borrar «{p.concepto}»?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Coti ya no lo usará en cotizaciones nuevas. Las cotizaciones que ya hiciste no cambian.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction variant="destructive" onClick={onBorrar}>
-                    Borrar concepto
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </>
-        )}
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Borrar «{p.concepto}»?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Coti ya no lo usará en cotizaciones nuevas. Las cotizaciones que ya hiciste no cambian.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={onBorrar}>
+                Borrar concepto
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </li>
   );

@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
     // a un chunk de ~80 KB que cargaba cada página.
     optimizePackageImports: ["radix-ui"],
   },
-  // Seguridad y CORS (solo lecturas desde otros orígenes): lib/security/headers.ts
+  // Cabeceras de seguridad: lib/security/headers.ts
   async headers() {
     return headerRules();
   },

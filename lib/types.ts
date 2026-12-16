@@ -67,6 +67,9 @@ export type Quote = {
   followUpAt: string;
   /** Cuándo se mandó al cliente. Falta en cotizaciones anteriores: se usa `createdAt`. */
   enviadaAt?: string;
+  /** Cuándo se aceptó, y si la aceptó el cliente desde su link. */
+  aceptadaAt?: string;
+  aceptadaPorCliente?: boolean;
   pagadoAt?: string;
   fotos: number;
   origen: "agente" | "manual";

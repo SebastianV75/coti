@@ -64,7 +64,9 @@ export default function EditarPartidas({
 }) {
   const router = useRouter();
   const uid = useId();
-  const [abierto, setAbierto] = useState(false);
+  // Sin partidas no hay nada que corregir: empieza abierto, listo para agregar.
+  const vacia = items.length === 0;
+  const [abierto, setAbierto] = useState(vacia);
   const [filas, setFilas] = useState<Fila[]>(() => filasDe(items));
   const [nuevo, setNuevo] = useState("");
   const [invalidas, setInvalidas] = useState<Set<string>>(new Set());
@@ -200,7 +202,7 @@ export default function EditarPartidas({
       >
         <div className="flex flex-col gap-1">
           <h2 id={`${uid}-titulo`} ref={tituloRef} tabIndex={-1} className="type-heading text-foreground outline-none">
-            Editar partidas
+            {vacia ? "Agrega los conceptos" : "Editar partidas"}
           </h2>
           <p className="type-body-sm text-muted-foreground">
             Los precios salen de Mis precios; Coti recalcula el total al guardar.
@@ -209,7 +211,9 @@ export default function EditarPartidas({
 
         {filas.length === 0 ? (
           <p className="type-body-sm rounded-xl border border-dashed border-input px-3 py-3 text-muted-foreground">
-            Deja al menos una partida: agrega un concepto de Mis precios.
+            {vacia
+              ? "No reconocí ninguno de tus conceptos en la nota. Elige abajo los que lleva el trabajo."
+              : "Deja al menos una partida: agrega un concepto de Mis precios."}
           </p>
         ) : (
           <ul className="flex flex-col divide-y rounded-xl border">
@@ -291,9 +295,11 @@ export default function EditarPartidas({
         )}
 
         <div className="flex gap-2">
-          <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={cerrar}>
-            Cancelar
-          </Button>
+          {!vacia && (
+            <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={cerrar}>
+              Cancelar
+            </Button>
+          )}
           <Button type="submit" className="flex-1" disabled={busy || filas.length === 0}>
             {busy ? (
               <>

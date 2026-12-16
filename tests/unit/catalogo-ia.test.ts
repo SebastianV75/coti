@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { analyzeJob, demoRead, inputSchemaFor, normalizeRead, systemPrompt, toolSchema } from "@/lib/ai";
 import { runAgent } from "@/lib/agent";
 import { CATALOG } from "@/lib/catalog";
-import { addConcept } from "@/lib/catalog-store";
+import { addConcept, listCatalog } from "@/lib/catalog-store";
 import { conceptoInputSchema } from "@/lib/catalog-input";
 import { FUERA_DE_CATALOGO, UNIDADES, priceConcepts } from "@/lib/pricing";
 import type { PriceEntry } from "@/lib/types";
-import { setupTempData } from "./helpers";
+import { setupDb, cuenta, NEGOCIO } from "./helpers";
 
 const MINISPLIT: PriceEntry = {
   id: "instalacion-de-minisplit-1-ton-a1b2c3",
@@ -160,7 +160,7 @@ describe("precios con un concepto nuevo en una categoría nueva", () => {
 });
 
 describe("modo demo con el catálogo guardado", () => {
-  setupTempData();
+  setupDb();
 
   it("sin nota sigue dando la cotización de ejemplo", () => {
     expect(demoRead(undefined, CATALOGO).conceptos.map((c) => c.id)).toEqual(demoRead().conceptos.map((c) => c.id));
@@ -175,9 +175,13 @@ describe("modo demo con el catálogo guardado", () => {
 
   it("el agente cotiza con el concepto agregado desde Mis precios y guarda su costo", async () => {
     await addConcept(
+      cuenta().negocioId,
       conceptoInputSchema.parse({ concepto: MINISPLIT.concepto, categoria: "Climas", unidad: "servicio", precio: 2837, costo: 1913 })
     );
-    const q = await runAgent({ images: [], note: "Instalación de un minisplit de 1 ton para Juan Pérez, tel 33 1234 5678" });
+    const q = await runAgent({ images: [], note: "Instalación de un minisplit de 1 ton para Juan Pérez, tel 33 1234 5678" }, {
+      negocio: NEGOCIO,
+      catalog: await listCatalog(cuenta().negocioId),
+    });
     expect(q.trabajo.oficio).toBe("Climas");
     expect(q.items).toEqual([
       expect.objectContaining({ descripcion: MINISPLIT.concepto, precioUnitario: 2837, costoUnitario: 1913 }),

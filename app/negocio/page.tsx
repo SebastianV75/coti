@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import TopBar from "@/components/TopBar";
+import PageHeader from "@/components/PageHeader";
+import BotonSalir from "@/components/BotonSalir";
+import NegocioForm from "@/components/negocio/NegocioForm";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireNegocio, sesionActual } from "@/lib/sesion";
+
+export const metadata: Metadata = { title: "Mi negocio" };
+export const dynamic = "force-dynamic";
+
+export default async function NegocioPage() {
+  const negocio = await requireNegocio();
+  const correo = (await sesionActual())?.usuario.correo;
+
+  return (
+    <>
+      <TopBar active="negocio" />
+      <main id="contenido" className="mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+        <PageHeader eyebrow="Mi negocio" title="Lo que ve tu cliente de ti." />
+        <NegocioForm inicial={negocio} />
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">Tu cuenta</CardTitle>
+            <CardDescription className="break-words">Entraste con {correo}. No hay contraseña: cada vez te mandamos un código.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <BotonSalir />
+          </CardContent>
+        </Card>
+      </main>
+    </>
+  );
+}

@@ -163,12 +163,11 @@ describe("whatsapp", () => {
 });
 
 describe("borradoresOlvidados", () => {
-  it("incluye los borradores de más de 3 horas, sin los de ejemplo, los más viejos primero", () => {
+  it("incluye los borradores de más de 3 horas, los más viejos primero", () => {
     const quotes = [
       q({ id: "reciente", status: "borrador", createdAt: "2026-12-12T14:00:00Z" }), // hace 2 h
       q({ id: "manana", status: "borrador", createdAt: "2026-12-12T12:30:00Z" }), // hace 3.5 h
       q({ id: "ayer", status: "borrador", createdAt: "2026-12-11T20:00:00Z" }),
-      q({ id: "seed-1", status: "borrador", createdAt: "2026-12-01T16:00:00Z" }),
       q({ id: "enviada", status: "enviada", createdAt: "2026-12-01T16:00:00Z" }),
     ];
     const r = borradoresOlvidados(quotes, AHORA);

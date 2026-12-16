@@ -19,16 +19,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { cache } from "react";
-import { getQuote } from "@/lib/db";
-import { getBusiness } from "@/lib/business";
+import { getQuote } from "@/lib/quote-store";
+import { requireNegocio } from "@/lib/sesion";
 
 // Una sola lectura por petición para los metadatos y la página.
-const loadQuote = cache(getQuote);
+const loadQuote = cache(async (id: string) => getQuote((await requireNegocio()).id, id));
 import { calculoTexto, money2, longDate, relative, telefonoMx, TEXTO } from "@/lib/format";
 import { etiquetaOficio } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
-import { securityConfig } from "@/lib/security/config";
-import { isSeedQuote } from "@/lib/security/seed-guard";
 import { datosPorCompletar, faltaTelefono, quitarFaltantes } from "@/lib/cliente";
 
 export const dynamic = "force-dynamic";
@@ -55,18 +53,27 @@ export default async function QuotePage({
   const { id } = await params;
   const quote = await loadQuote(id);
   if (!quote) notFound();
-  const business = getBusiness();
-  const bloqueada = securityConfig().protectSeeds && isSeedQuote(quote.id);
-  const falta = bloqueada ? { nombre: false, telefono: false } : datosPorCompletar(quote);
-  const editable = !bloqueada && partidasEditables(quote.status);
+  const business = await requireNegocio();
+  const falta = datosPorCompletar(quote);
+  const editable = partidasEditables(quote.status);
   // Para agregar conceptos: Mis precios sin costos, que no salen del servidor.
   const catalogo = editable
-    ? (await listCatalog()).map(({ id, concepto, unidad, precio, categoria }) => ({ id, concepto, unidad, precio, categoria }))
+    ? (await listCatalog(business.id)).map(({ id, concepto, unidad, precio, categoria }) => ({ id, concepto, unidad, precio, categoria }))
     : [];
   // Cantidades que la nota no traía y que Coti puede preguntar: solo si las partidas se pueden cambiar.
   const cantidades = editable ? preguntasDeCantidad(quote.faltantes, catalogo, quote.items) : [];
   // Si Coti todavía pregunta algo, ese es el siguiente paso y el único botón azul.
   const preguntando = falta.nombre || falta.telefono || cantidades.length > 0;
+  // En $0.00 y sin cantidades que preguntar: lo primero es elegir los conceptos.
+  const pideConceptos = editable && quote.items.length === 0 && cantidades.length === 0;
+  const editor = editable && (
+    <EditarPartidas
+      quoteId={quote.id}
+      items={paraCliente(quote).items}
+      catalogo={catalogo}
+      enviada={quote.status === "enviada"}
+    />
+  );
   // Lo que pregunta la tarjeta "Coti pregunta" no se repite en la lista de la visita.
   const preguntado = new Set(cantidades.map((c) => c.faltante));
   const porConfirmar = quitarFaltantes(quote.faltantes, { nombre: true, telefono: true }).filter((f) => !preguntado.has(f));
@@ -74,7 +81,8 @@ export default async function QuotePage({
   return (
     <>
       <TopBar active="cotizaciones" cta="quiet" />
-      <main id="contenido" className="mx-auto max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 sm:pt-8">
+      {/* Clip: el sello entra más grande que su lugar y en celular sobresalía del ancho de la página. */}
+      <main id="contenido" className="overflow-x-clip mx-auto max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 sm:pt-8">
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2 h-11">
           <Link href="/">
             <ArrowLeftIcon data-icon="inline-start" />
@@ -115,9 +123,9 @@ export default async function QuotePage({
                 partidas={quote.items.map((it) => it.cantidad)}
               />
             )}
+            {pideConceptos && editor}
             <QuoteActions
               quote={paraCliente(quote)}
-              bloqueada={bloqueada}
               preguntando={preguntando}
               sinTelefono={faltaTelefono(quote.cliente)}
             />
@@ -274,14 +282,7 @@ export default async function QuotePage({
 
           {/* Lo de consulta: en celular, después del documento. */}
           <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2 lg:self-start">
-            {editable && (
-              <EditarPartidas
-                quoteId={quote.id}
-                items={paraCliente(quote).items}
-                catalogo={catalogo}
-                enviada={quote.status === "enviada"}
-              />
-            )}
+            {!pideConceptos && editor}
             <GananciaEstimada items={quote.items} />
 
             {quote.transcripcion && (

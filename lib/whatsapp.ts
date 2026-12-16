@@ -9,6 +9,12 @@ export function waLink(telefono: string, mensaje: string): string {
   return `https://wa.me/${waPhone(telefono)}?text=${encodeURIComponent(mensaje)}`;
 }
 
+/** Link para que el cliente mande su comprobante del anticipo; null si el negocio no tiene teléfono. */
+export function linkDeComprobante(telefonoNegocio: string, folio: string, anticipo: string): string | null {
+  if ((telefonoNegocio ?? "").replace(/\D/g, "").length < 10) return null;
+  return waLink(telefonoNegocio, `Hola, ya deposité el anticipo de ${anticipo} de la cotización ${folio}. Te mando el comprobante.`);
+}
+
 /** Link para que el cliente le escriba al negocio con el folio ya puesto; null si el negocio no tiene teléfono. */
 export function linkDeDuda(telefonoNegocio: string, folio: string): string | null {
   if ((telefonoNegocio ?? "").replace(/\D/g, "").length < 10) return null;

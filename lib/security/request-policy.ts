@@ -4,7 +4,7 @@ import type { Quota, SecurityConfig } from "./config";
  * Qué límite aplica a cada solicitud. Sin dependencias de Node: lo usa el middleware.
  */
 
-export type Bucket = "create" | "write" | "read" | "page";
+export type Bucket = "create" | "access" | "write" | "read" | "page";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -22,6 +22,7 @@ export function classify(method: string, pathname: string): Bucket | null {
   const m = method.toUpperCase();
   if (isExempt(pathname) || m === "OPTIONS") return null;
   if (m === "POST" && /^\/api\/quotes\/?$/.test(pathname)) return "create";
+  if (!SAFE_METHODS.has(m) && /^\/api\/acceso\/(codigo|entrar)\/?$/.test(pathname)) return "access";
   if (!SAFE_METHODS.has(m)) return "write";
   if (pathname.startsWith("/api/") || GENERATED_ASSET.test(pathname)) return "read";
   return "page";
@@ -34,6 +35,7 @@ export function quotaFor(bucket: Bucket, cfg: SecurityConfig): Quota {
 export const LIMIT_MESSAGE: Record<Bucket, string> = {
   create:
     "Vas muy rápido: ya armaste varias cotizaciones seguidas. Espera unos minutos y vuelve a intentarlo.",
+  access: "Demasiados intentos seguidos. Espera unos minutos y vuelve a intentarlo.",
   write: "Demasiados cambios seguidos. Espera un momento y vuelve a intentarlo.",
   read: "Demasiadas solicitudes seguidas. Espera un momento y vuelve a intentarlo.",
   page: "Demasiadas solicitudes seguidas. Espera un momento y vuelve a cargar la página.",

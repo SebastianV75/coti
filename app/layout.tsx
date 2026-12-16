@@ -36,11 +36,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(`${proto}://${host}`),
     title: {
-      default: "Coti — cotizaciones que se cobran solas",
+      default: "Coti — cotizaciones con fotos y nota de voz",
       template: "%s · Coti",
     },
     description:
-      "Manda una foto y una nota de voz. Coti arma la cotización, la manda por WhatsApp y cobra el anticipo.",
+      "Manda una foto y una nota de voz. Coti arma la cotización con tus precios y tú la mandas por WhatsApp.",
   };
 }
 

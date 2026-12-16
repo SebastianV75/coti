@@ -11,6 +11,10 @@ export const NEGOCIO_LIMITS = {
   giro: 120,
   condicionesPago: 600,
   garantia: 600,
+  rfc: 13,
+  correo: 120,
+  banco: 40,
+  titular: 80,
   vigenciaMin: 1,
   vigenciaMax: 365,
 } as const;
@@ -26,6 +30,25 @@ const texto = (campo: string, max: number, { requerido = true, multiline = false
         .min(requerido ? 2 : 0, `Escribe ${campo}.`)
         .max(max, `No puede pasar de ${max} caracteres.`)
     );
+
+/**
+ * Revisa una CLABE de 18 dígitos con su dígito verificador: los pesos 3, 7, 1 se repiten y
+ * se suma el último dígito de cada producto. Detecta el error de dedo antes de que el
+ * cliente intente depositar a una cuenta que no existe.
+ */
+export function clabeValida(clabe: string): boolean {
+  if (!/^\d{18}$/.test(clabe)) return false;
+  const suma = [...clabe.slice(0, 17)].reduce((s, d, i) => s + ((Number(d) * [3, 7, 1][i % 3]) % 10), 0);
+  return (10 - (suma % 10)) % 10 === Number(clabe[17]);
+}
+
+const opcional = (max: number) =>
+  z
+    .string({ invalid_type_error: "Debe ser texto." })
+    .max(max * 4, "Es demasiado largo.")
+    .transform((s) => cleanText(s, Number.MAX_SAFE_INTEGER))
+    .pipe(z.string().max(max, `No puede pasar de ${max} caracteres.`))
+    .default("");
 
 export const negocioInputSchema = z.object(
   {
@@ -48,6 +71,20 @@ export const negocioInputSchema = z.object(
         .min(NEGOCIO_LIMITS.vigenciaMin, "La vigencia es de al menos 1 día.")
         .max(NEGOCIO_LIMITS.vigenciaMax, "La vigencia no puede pasar de 365 días.")
     ),
+    rfc: opcional(NEGOCIO_LIMITS.rfc).transform((s) => s.toUpperCase()),
+    correo: opcional(NEGOCIO_LIMITS.correo).refine(
+      (s) => s === "" || z.string().email().safeParse(s).success,
+      "Revisa el correo, por ejemplo hola@minegocio.mx."
+    ),
+    banco: opcional(NEGOCIO_LIMITS.banco),
+    clabe: z
+      .string({ invalid_type_error: "La CLABE debe ser texto." })
+      .max(60, "La CLABE lleva 18 dígitos.")
+      .transform((s) => s.replace(/[\s-]/g, ""))
+      .refine((s) => s === "" || /^\d{18}$/.test(s), "La CLABE lleva 18 dígitos.")
+      .refine((s) => s === "" || !/^\d{18}$/.test(s) || clabeValida(s), "Esa CLABE no es válida. Revisa los dígitos.")
+      .default(""),
+    titular: opcional(NEGOCIO_LIMITS.titular),
   },
   { invalid_type_error: "Los datos del negocio deben ser un objeto JSON." }
 );

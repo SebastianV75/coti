@@ -34,20 +34,22 @@ export type SecurityConfig = {
     create: Quota;
     /** PATCH/PUT de estados. */
     write: Quota;
+    /** Pedir el código por correo y entrar: manda correos y admite intentos de adivinar. */
+    access: Quota;
     /** GET de la API, PDF e imágenes Open Graph. */
     read: Quota;
     /** Páginas HTML y navegación RSC. */
     page: Quota;
   };
   agent: {
+    /** Tope de cada negocio en 24 horas. Los otros dos son de toda la app. */
+    maxPerBusinessDay: number;
     maxPerHour: number;
     maxPerDay: number;
     concurrency: number;
     queue: number;
     queueTimeoutMs: number;
   };
-  /** Las cotizaciones de ejemplo (seed-*) no cambian de estado desde la API. */
-  protectSeeds: boolean;
 };
 
 export function securityConfig(env: Record<string, string | undefined> = process.env): SecurityConfig {
@@ -56,16 +58,17 @@ export function securityConfig(env: Record<string, string | undefined> = process
     rate: {
       create: parseQuota(env.COTI_RATE_CREATE, { limit: 8, windowMs: 10 * 60_000 }),
       write: parseQuota(env.COTI_RATE_WRITE, { limit: 30, windowMs: 10 * 60_000 }),
+      access: parseQuota(env.COTI_RATE_ACCESS, { limit: 20, windowMs: 10 * 60_000 }),
       read: parseQuota(env.COTI_RATE_READ, { limit: 120, windowMs: 60_000 }),
       page: parseQuota(env.COTI_RATE_PAGE, { limit: 600, windowMs: 60_000 }),
     },
     agent: {
+      maxPerBusinessDay: int(env.COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY, 30),
       maxPerHour: int(env.COTI_MAX_AGENT_RUNS_PER_HOUR, 40),
       maxPerDay: int(env.COTI_MAX_AGENT_RUNS_PER_DAY, 300),
       concurrency: int(env.COTI_AGENT_CONCURRENCY, 2, 1),
       queue: int(env.COTI_AGENT_QUEUE, 4),
       queueTimeoutMs: int(env.COTI_AGENT_QUEUE_TIMEOUT_MS, 30_000),
     },
-    protectSeeds: bool(env.COTI_PROTECT_SEEDS, true),
   };
 }

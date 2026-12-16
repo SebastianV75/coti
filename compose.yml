@@ -1,0 +1,15 @@
+# Postgres para desarrollar y para las pruebas E2E: `docker compose up -d`.
+# En producción la base la da el hosting (Coolify, Railway…) con DATABASE_URL.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: coti
+      POSTGRES_PASSWORD: coti
+      POSTGRES_DB: coti
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - coti-db:/var/lib/postgresql
+volumes:
+  coti-db:

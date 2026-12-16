@@ -1,20 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAgent } from "@/lib/agent";
-import { insertQuote, listQuotes } from "@/lib/db";
 import { CATALOG } from "@/lib/catalog";
 import { money2 } from "@/lib/format";
-import { setupTempData } from "./helpers";
+import { CONTEXTO, NEGOCIO, sinLlave } from "./helpers";
 
-setupTempData();
+sinLlave();
 
 const IMG = { buffer: Buffer.from("fake"), mimeType: "image/jpeg" };
 
 describe("agente en modo demo (sin llave)", () => {
   it("produce una cotización válida de punta a punta con los pasos nombrados", async () => {
-    const q = await runAgent({ images: [IMG, IMG], note: "" });
+    const q = await runAgent({ images: [IMG, IMG], note: "" }, CONTEXTO);
 
     expect(q.id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(q.folio).toMatch(/^COT-\d{4}-\d{4}$/);
+    // El folio lo pone la base al guardarla.
+    expect(q).not.toHaveProperty("folio");
     expect(q.status).toBe("borrador");
     expect(q.origen).toBe("agente");
     expect(q.fotos).toBe(2);
@@ -41,7 +41,7 @@ describe("agente en modo demo (sin llave)", () => {
   });
 
   it("calcula subtotal, IVA 16 %, total y anticipo 50 % con precios del catálogo", async () => {
-    const q = await runAgent({ images: [], note: "" });
+    const q = await runAgent({ images: [], note: "" }, CONTEXTO);
     expect(q.items).toHaveLength(4);
     for (const item of q.items) {
       const entry = CATALOG.find((p) => p.concepto === item.descripcion);
@@ -56,12 +56,16 @@ describe("agente en modo demo (sin llave)", () => {
     expect(new Date(q.followUpAt).getTime()).toBeGreaterThan(Date.now());
   });
 
-  it("el siguiente folio continúa tras las cotizaciones guardadas", async () => {
-    const a = await runAgent({ images: [], note: "" });
-    await insertQuote(a);
-    const b = await runAgent({ images: [], note: "" });
-    expect(Number(b.folio.split("-")[2])).toBe(Number(a.folio.split("-")[2]) + 1);
-    expect((await listQuotes()).length).toBe(5);
+  it("cobra con los precios del negocio que recibe", async () => {
+    const catalog = CATALOG.map((p) => ({ ...p, precio: p.precio * 2 }));
+    const q = await runAgent({ images: [], note: "" }, { negocio: NEGOCIO, catalog });
+    expect(q.subtotal).toBe(45440);
+  });
+
+  it("sin precios guardados no inventa conceptos", async () => {
+    const q = await runAgent({ images: [], note: "Pintar la sala, 40 metros" }, { negocio: NEGOCIO, catalog: [] });
+    expect(q.items).toEqual([]);
+    expect(q.total).toBe(0);
   });
 });
 
@@ -101,7 +105,7 @@ describe("agente con IA simulada", () => {
 
   it("redondea a centavos y respeta IVA y anticipo", async () => {
     const { runAgent } = await loadWith({ read: baseRead });
-    const q = await runAgent({ images: [IMG], note: "" });
+    const q = await runAgent({ images: [IMG], note: "" }, CONTEXTO);
     // 33.333 × 95 = 3166.635 → 3166.64 (redondeo a 2 decimales)
     expect(q.items[0].total).toBeCloseTo(3166.64, 2);
     expect(q.subtotal).toBeCloseTo(3166.64, 2);
@@ -121,14 +125,14 @@ describe("agente con IA simulada", () => {
         ],
       },
     });
-    const q = await runAgent({ images: [], note: "" });
+    const q = await runAgent({ images: [], note: "" }, CONTEXTO);
     expect(q.items.map((i) => i.descripcion)).toEqual(["Pintura vinílica interior (2 manos)"]);
     expect(q.steps.find((s) => s.id === "precios")?.status).toBe("ok");
   });
 
   it("sin conceptos válidos no adivina un concepto: lo deja por confirmar", async () => {
     const { runAgent } = await loadWith({ read: { ...baseRead, conceptos: [] } });
-    const q = await runAgent({ images: [], note: "" });
+    const q = await runAgent({ images: [], note: "" }, CONTEXTO);
     expect(q.items).toHaveLength(0);
     expect(q.faltantes?.some((f) => /No encontré conceptos/.test(f))).toBe(true);
     expect(q.steps.find((s) => s.id === "precios")?.status).toBe("warn");
@@ -138,7 +142,7 @@ describe("agente con IA simulada", () => {
     const { runAgent } = await loadWith({
       read: { ...baseRead, conceptos: [], trabajo: { ...baseRead.trabajo, areaM2: null } },
     });
-    const q = await runAgent({ images: [], note: "" });
+    const q = await runAgent({ images: [], note: "" }, CONTEXTO);
     expect(q.items).toHaveLength(0);
     expect(q.total).toBe(0);
     expect(q.steps.find((s) => s.id === "precios")?.status).toBe("warn");
@@ -153,7 +157,7 @@ describe("agente con IA simulada", () => {
       images: [IMG],
       audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" },
       note: "pintar la sala",
-    });
+    }, CONTEXTO);
     const step = q.steps.find((s) => s.id === "escuchar")!;
     expect(step.status).toBe("warn");
     expect(step.detail).toContain("No pude transcribir");
@@ -163,7 +167,7 @@ describe("agente con IA simulada", () => {
 
   it("con audio transcrito marca el paso como ok", async () => {
     const { runAgent, transcribe } = await loadWith({ read: baseRead });
-    const q = await runAgent({ images: [], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" });
+    const q = await runAgent({ images: [], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" }, CONTEXTO);
     expect(transcribe).toHaveBeenCalledOnce();
     expect(q.steps.find((s) => s.id === "escuchar")).toMatchObject({ status: "ok" });
     expect(q.transcripcion).toBe("azotea de 33.333 metros");

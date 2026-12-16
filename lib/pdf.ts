@@ -11,7 +11,7 @@ import type { Quote } from "./types";
 import { etiquetaOficio } from "./catalog";
 import { calculoTexto, longDate, money2, numero, telefonoMx, TEXTO } from "./format";
 import { quitarFaltantes } from "./cliente";
-import { getBusiness, type BusinessProfile } from "./business";
+import { urlPublica, type BusinessProfile } from "./business";
 import { totalConLetra } from "./numero-letra";
 
 // Paleta de la marca: el azul solo para acentos.
@@ -41,9 +41,9 @@ const COL_PRICE_R = 466;
 const COL_TOTAL_R = R - 8;
 
 export type PdfOptions = {
-  /** Perfil del negocio; por defecto el de lib/business.ts. */
-  business?: BusinessProfile;
-  /** URL pública de la app para el link de pago; por defecto la del perfil. */
+  /** Negocio que emite la cotización. */
+  business: BusinessProfile;
+  /** URL pública de la app para el link del cliente; por defecto la configurada. */
   baseUrl?: string;
 };
 
@@ -147,8 +147,8 @@ function wrapText(font: PDFFont, size: number, value: string, maxW: number): str
 
 type Fonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont };
 
-export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Promise<Uint8Array> {
-  const biz = options.business ?? getBusiness();
+export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<Uint8Array> {
+  const biz = options.business;
   const doc = await PDFDocument.create();
   const fonts: Fonts = {
     regular: await doc.embedFont(StandardFonts.Helvetica),
@@ -161,7 +161,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
   const expires = new Date(created.getTime() + biz.vigenciaDias * 86_400_000);
   const clienteNombre = sanitize(regular, quote.cliente?.nombre ?? "") || "Cliente";
   const oficio = etiquetaOficio(quote.trabajo?.oficio ?? "") || "Trabajo";
-  const base = (options.baseUrl ?? biz.urlPublica).replace(/\/+$/, "");
+  const base = (options.baseUrl ?? urlPublica()).replace(/\/+$/, "");
   const payUrl = base && /^[\x21-\x7e]+$/.test(quote.id) ? `${base}/pagar/${quote.id}` : "";
 
   doc.setTitle(sanitize(regular, `Cotización ${quote.folio} - ${biz.nombre}`));
@@ -372,13 +372,13 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions = {}): Pro
   putRight(regular, TEXTO.saldo, R - 14, y - 17, 8.5, MUTED);
   putRight(bold, money2(saldo), R - 14, y - 32, 12, INK);
   if (quote.status === "anticipo_pagado") {
-    // Ya pagada: el link de cobro solo confundiría a quien la vuelva a abrir.
+    // Ya pagada: el link solo confundiría a quien la vuelva a abrir.
     put(bold, "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
   } else if (payUrl) {
-    put(regular, "Paga tu anticipo en línea:", M + 18, y - 60, 8.5, MUTED);
-    link(payUrl, payUrl, M + 18 + width(regular, 8.5, "Paga tu anticipo en línea:") + 5, y - 60, 8.5);
+    put(regular, "Acepta la cotización aquí:", M + 18, y - 60, 8.5, MUTED);
+    link(payUrl, payUrl, M + 18 + width(regular, 8.5, "Acepta la cotización aquí:") + 5, y - 60, 8.5);
   } else {
-    put(regular, "Te enviamos el link de pago por WhatsApp junto con esta cotización.", M + 18, y - 60, 8.5, MUTED);
+    put(regular, "Te enviamos el link para aceptarla por WhatsApp junto con esta cotización.", M + 18, y - 60, 8.5, MUTED);
   }
   y -= boxH + 22;
 

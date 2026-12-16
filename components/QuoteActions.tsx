@@ -7,11 +7,13 @@ import {
   BanknoteIcon,
   CheckIcon,
   ChevronDownIcon,
+  EyeIcon,
   FileTextIcon,
   LinkIcon,
 } from "lucide-react";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
+import { apiError } from "@/lib/client/api-error";
 import { cambiarEstado, linkDePago, mensajeCotizacion, useOrigin } from "@/lib/client/enviar";
 import { recordatorioMensaje } from "@/lib/seguimiento";
 import { cn } from "@/lib/utils";
@@ -39,15 +41,12 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
-/** `bloqueada`: cotización de ejemplo de la demo; se puede ver y mandar, pero no cambia de estado. */
 export default function QuoteActions({
   quote,
-  bloqueada = false,
   preguntando = false,
   sinTelefono = false,
 }: {
   quote: Quote;
-  bloqueada?: boolean;
   /** Coti pide un dato arriba: WhatsApp deja de ser el botón azul hasta que se complete. */
   preguntando?: boolean;
   /** Sin teléfono, wa.me abriría un chat sin destinatario: el botón espera a que se escriba. */
@@ -55,23 +54,23 @@ export default function QuoteActions({
 }) {
   const router = useRouter();
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
-  // Lo que cambia en el servidor (el cobro se paga en otra pestaña) llega aquí al refrescar.
+  // Lo que cambia en el servidor (el cliente acepta desde su link) llega aquí al refrescar.
   const [statusServidor, setStatusServidor] = useState(quote.status);
   if (quote.status !== statusServidor) {
     setStatusServidor(quote.status);
     setStatus(quote.status);
   }
 
-  // El cobro se abre en otra pestaña: al volver, se vuelve a leer la cotización para ver si ya pagaron.
-  const esperandoPago = status === "enviada" || status === "aceptada";
+  // El cliente puede aceptar mientras esta pantalla está abierta: al volver a ella se lee otra vez.
+  const esperandoCliente = status === "borrador" || status === "enviada";
   useEffect(() => {
-    if (!esperandoPago) return;
+    if (!esperandoCliente) return;
     const alVolver = () => {
       if (document.visibilityState === "visible") router.refresh();
     };
     document.addEventListener("visibilitychange", alVolver);
     return () => document.removeEventListener("visibilitychange", alVolver);
-  }, [esperandoPago, router]);
+  }, [esperandoCliente, router]);
   const [busy, setBusy] = useState(false);
   // El marcatextos solo se dibuja cuando el estado cambia aquí, no al abrir la página.
   const initialStatus = useRef(quote.status);
@@ -101,9 +100,10 @@ export default function QuoteActions({
   async function change(next: QuoteStatus) {
     // Se revisa antes de deshabilitar el botón, que al deshabilitarse suelta el foco.
     // Solo si el foco estaba en estas acciones (enviar por WhatsApp abre otra pestaña).
-    // "Marcar perdida" vive en un diálogo fuera de este bloque y también desaparece.
+    // Los que se confirman en un diálogo quedan fuera de este bloque y también desaparecen.
     const hadFocus =
-      next === "perdida" || (actionsRef.current?.contains(document.activeElement) ?? false);
+      next === "perdida" ||
+      next === "anticipo_pagado" || (actionsRef.current?.contains(document.activeElement) ?? false);
     setBusy(true);
     const r = await cambiarEstado(quote.id, next);
     if (r.ok) {
@@ -116,15 +116,35 @@ export default function QuoteActions({
     setBusy(false);
   }
 
+  async function borrar() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/quotes/${quote.id}`, { method: "DELETE" });
+      if (res.ok) {
+        toast.success(`Borraste la cotización ${quote.folio}.`);
+        router.replace("/");
+        router.refresh();
+        return;
+      }
+      toast.error("No se pudo borrar", { description: await apiError(res, "Inténtalo otra vez.") });
+    } catch {
+      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
+    }
+    setBusy(false);
+  }
+
+  // En $0.00 no hay nada que mandar: primero se agregan los conceptos.
+  const sinConceptos = quote.items.length === 0;
+  const draft = status === "borrador";
   const sent = status === "enviada";
   const accepted = status === "aceptada";
   const paid = status === "anticipo_pagado";
   const lost = status === "perdida";
 
   const nextStep: Record<QuoteStatus, string> = {
-    borrador: "Mándasela al cliente por WhatsApp.",
-    enviada: "Dale seguimiento por WhatsApp. Cuando diga que sí, márcala como aceptada.",
-    aceptada: "Mándale el link del anticipo por WhatsApp para apartar la fecha.",
+    borrador: sinConceptos ? "Agrega los conceptos del trabajo para poder mandarla." : "Mándasela al cliente por WhatsApp.",
+    enviada: "Espera a que la acepte desde su link, o dale seguimiento por WhatsApp.",
+    aceptada: "Pídele el anticipo. Cuando te llegue el depósito, márcalo aquí.",
     anticipo_pagado: "Anticipo recibido. El trabajo quedó apartado.",
     perdida: "Esta cotización no siguió adelante.",
   };
@@ -188,9 +208,9 @@ export default function QuoteActions({
             {nextStep[status]}
           </span>
         </p>
-        {bloqueada && (
+        {accepted && quote.aceptadaPorCliente && quote.aceptadaAt && (
           <p className="type-caption text-muted-foreground">
-            Es una cotización de ejemplo: en la demo no se le cambia el estado.
+            Tu cliente la aceptó desde su link el {longDate(quote.aceptadaAt)}.
           </p>
         )}
         {quote.followUpAt && (sent || accepted) && (
@@ -202,10 +222,10 @@ export default function QuoteActions({
 
       <div ref={actionsRef} className="flex flex-col gap-2.5 p-5">
         {/* El botón principal siempre es el siguiente paso; los demás quedan como secundarios. */}
-        {!sent && !accepted && !paid && !lost && (
+        {draft && !sinConceptos && (
           <>
             {botonWa("Enviar por WhatsApp", waUrl, true, () => {
-              if (!bloqueada) void change("enviada");
+              void change("enviada");
             })}
             {avisoSinTelefono}
           </>
@@ -215,52 +235,66 @@ export default function QuoteActions({
           <>
             {botonWa("Mandar seguimiento", waSeguimiento, true)}
             {avisoSinTelefono}
-            {!bloqueada && (
-              <Button variant="outline" size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => change("aceptada")}>
-                <ButtonFaces
-                  active={busy ? "busy" : "idle"}
-                  faces={{
-                    idle: (
-                      <>
-                        <CheckIcon strokeWidth={2.5} />
-                        El cliente aceptó
-                      </>
-                    ),
-                    busy: (
-                      <>
-                        <Spinner />
-                        Guardando…
-                      </>
-                    ),
-                  }}
-                />
-              </Button>
-            )}
+            <Button variant="outline" size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => change("aceptada")}>
+              <ButtonFaces
+                active={busy ? "busy" : "idle"}
+                faces={{
+                  idle: (
+                    <>
+                      <CheckIcon strokeWidth={2.5} />
+                      Me dijo que sí
+                    </>
+                  ),
+                  busy: (
+                    <>
+                      <Spinner />
+                      Guardando…
+                    </>
+                  ),
+                }}
+              />
+            </Button>
             {botonWa("Reenviar por WhatsApp", waUrl, false)}
           </>
         )}
 
         {accepted && (
           <>
-            {botonWa("Mandar link de anticipo por WhatsApp", waSeguimiento, true)}
+            {botonWa("Pedir el anticipo por WhatsApp", waSeguimiento, true)}
             {avisoSinTelefono}
-            {/* Abre el cobro tal como lo ve el cliente: sirve para probar el pago. */}
-            <Button asChild variant="outline" size="lg" className="w-full">
-              <a href={`/pagar/${quote.id}`} target="_blank" rel="noreferrer">
+            <Confirmar
+              titulo={`¿Ya recibiste ${money2(quote.anticipo)}?`}
+              texto="Revisa el depósito en tu banco antes de marcarlo. Después ya no se puede cambiar."
+              cancelar="Todavía no"
+              accion="Sí, ya lo recibí"
+              onConfirmar={() => void change("anticipo_pagado")}
+            >
+              <Button variant="outline" size="lg" className="w-full" disabled={busy} aria-busy={busy}>
                 <BanknoteIcon data-icon="inline-start" />
-                <span className="truncate">Cobrar anticipo · {money2(quote.anticipo)}</span>
-              </a>
-            </Button>
+                Ya recibí el anticipo
+              </Button>
+            </Confirmar>
           </>
         )}
 
+        {!sinConceptos && (
         <Button asChild variant="outline" className="w-full">
           <a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">
             <FileTextIcon data-icon="inline-start" />
             Ver PDF
           </a>
         </Button>
+        )}
+        {!lost && !sinConceptos && (
+          <Button asChild variant="ghost-muted" className="h-11 w-full">
+            <a href={`/pagar/${quote.id}`} target="_blank" rel="noreferrer">
+              <EyeIcon data-icon="inline-start" />
+              Ver lo que ve tu cliente
+            </a>
+          </Button>
+        )}
 
+        {!sinConceptos && (
         <Collapsible className="mt-1 rounded-xl bg-muted inset-shadow-well">
           <CollapsibleTrigger asChild>
             <Button variant="ghost" className="w-full justify-between rounded-xl px-4 font-medium">
@@ -280,12 +314,14 @@ export default function QuoteActions({
             </div>
           </CollapsibleContent>
         </Collapsible>
+        )}
       </div>
 
       {!paid && !lost && (
         <>
           <Separator />
           <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+            {!sinConceptos && (
             <Button
               variant="ghost"
               size="sm"
@@ -294,7 +330,7 @@ export default function QuoteActions({
                 try {
                   await navigator.clipboard.writeText(payUrl);
                   setCopied(true);
-                  toast.success("Link de pago copiado", {
+                  toast.success("Link copiado", {
                     description: "Pégalo en el chat del cliente.",
                   });
                 } catch {
@@ -313,35 +349,76 @@ export default function QuoteActions({
               >
                 {copied ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <LinkIcon />}
               </span>
-              {copied ? "Link copiado" : "Copiar link de pago"}
+              {copied ? "Link copiado" : "Copiar link del cliente"}
             </Button>
-            {!bloqueada && (
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy}>
-                    Marcar perdida
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>¿Marcar como perdida?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      La cotización de {quote.cliente.nombre || "este cliente"} deja de contar en tus pendientes y ya no
-                      se puede cobrar desde aquí.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>No, dejarla así</AlertDialogCancel>
-                    <AlertDialogAction variant="destructive" onClick={() => void change("perdida")}>
-                      Sí, marcar perdida
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+            )}
+            {draft ? (
+              <Confirmar
+                titulo="¿Borrar esta cotización?"
+                texto={`Todavía no se la mandas a nadie. Se borra la ${quote.folio} y no se puede recuperar.`}
+                cancelar="No, conservarla"
+                accion="Sí, borrar"
+                destructiva
+                onConfirmar={() => void borrar()}
+              >
+                <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy}>
+                  Borrar
+                </Button>
+              </Confirmar>
+            ) : (
+              <Confirmar
+                titulo="¿Marcar como perdida?"
+                texto={`La cotización de ${quote.cliente.nombre || "este cliente"} deja de contar en tus pendientes y tu cliente ya no la puede aceptar.`}
+                cancelar="No, dejarla así"
+                accion="Sí, marcar perdida"
+                destructiva
+                onConfirmar={() => void change("perdida")}
+              >
+                <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy}>
+                  Marcar perdida
+                </Button>
+              </Confirmar>
             )}
           </div>
         </>
       )}
     </Card>
+  );
+}
+
+/** Pregunta antes de lo que no se deshace. `children` es el botón que la abre. */
+function Confirmar({
+  titulo,
+  texto,
+  cancelar,
+  accion,
+  destructiva = false,
+  onConfirmar,
+  children,
+}: {
+  titulo: string;
+  texto: string;
+  cancelar: string;
+  accion: string;
+  destructiva?: boolean;
+  onConfirmar: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{titulo}</AlertDialogTitle>
+          <AlertDialogDescription>{texto}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{cancelar}</AlertDialogCancel>
+          <AlertDialogAction variant={destructiva ? "destructive" : "default"} onClick={onConfirmar}>
+            {accion}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

@@ -3,16 +3,19 @@ import { PlusIcon } from "lucide-react";
 import Logo from "@/components/Logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { getBusiness } from "@/lib/business";
+import Cabecera from "@/components/Cabecera";
+import { sesionActual } from "@/lib/sesion";
 import { cn } from "@/lib/utils";
 
 export { default as Logo } from "@/components/Logo";
 
-type Section = "cotizaciones" | "precios" | "nueva";
+type Section = "cotizaciones" | "precios" | "negocio" | "ayuda" | "nueva";
 
 const NAV: { key: Section; href: string; label: string }[] = [
   { key: "cotizaciones", href: "/", label: "Cotizaciones" },
   { key: "precios", href: "/precios", label: "Mis precios" },
+  { key: "negocio", href: "/negocio", label: "Mi negocio" },
+  { key: "ayuda", href: "/ayuda", label: "Ayuda" },
 ];
 
 function NavLink({
@@ -30,7 +33,7 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex h-11 items-center rounded-lg font-semibold transition-[background-color,color,box-shadow] duration-150 ease-out",
-        mobile ? "flex-1 justify-center text-[0.9375rem]" : "px-3 text-sm",
+        mobile ? "flex-auto justify-center px-1 text-[0.8125rem] min-[400px]:text-sm" : "px-3 text-sm",
         active
           ? "bg-card text-foreground shadow-sm"
           : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
@@ -55,9 +58,20 @@ function initials(name: string): string {
 /**
  * `cta="quiet"`: la vista ya tiene su botón azul (el siguiente paso de la cotización,
  * por ejemplo) y "Nueva cotización" queda como secundario.
+ * Sin una cuenta lista (Ayuda o un link roto abiertos sin sesión) solo ofrece entrar.
  */
-export default function TopBar({ active, cta = "primary" }: { active?: Section; cta?: "primary" | "quiet" }) {
-  const business = getBusiness();
+export default async function TopBar({ active, cta = "primary" }: { active?: Section; cta?: "primary" | "quiet" }) {
+  const sesion = await sesionActual();
+  const negocio = sesion?.negocio?.bienvenida ? sesion.negocio : undefined;
+  if (!negocio) {
+    return (
+      <Cabecera>
+        <Button asChild variant="outline">
+          <Link href={sesion ? "/bienvenida" : "/entrar"}>{sesion ? "Terminar mi registro" : "Entrar"}</Link>
+        </Button>
+      </Cabecera>
+    );
+  }
   return (
     /* Fondo sólido: translúcido dejaba ver la consola oscura de /nueva al hacer scroll y bajaba el contraste del texto. */
     <header data-slot="topbar" className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background">
@@ -69,7 +83,7 @@ export default function TopBar({ active, cta = "primary" }: { active?: Section; 
         Saltar al contenido
       </a>
       <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-5 lg:gap-8">
           <Link href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">
             <Logo />
           </Link>
@@ -93,26 +107,26 @@ export default function TopBar({ active, cta = "primary" }: { active?: Section; 
               </Link>
             </Button>
           )}
-          {/* Cuenta al final: quién emite las cotizaciones. No es un botón, así que no lleva marco. */}
-          <div
-            className="hidden h-11 min-w-0 items-center gap-2.5 sm:flex"
-            title={`${business.nombre} · ${business.responsable}`}
+          {/* Cuenta al final: quién emite las cotizaciones. Lleva a sus datos y a cerrar sesión. */}
+          <Link
+            href="/negocio"
+            className="hidden h-11 min-w-0 items-center gap-2.5 rounded-lg px-1.5 transition-colors duration-150 hover:bg-muted md:flex"
           >
+            <span className="sr-only">Mi negocio</span>
             <Avatar aria-hidden>
               <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
-                {initials(business.responsable)}
+                {initials(negocio.responsable || negocio.nombre)}
               </AvatarFallback>
             </Avatar>
             <div className="hidden min-w-0 flex-col leading-tight lg:flex">
-              <span className="max-w-[260px] truncate text-[0.8125rem] font-semibold text-foreground">
-                {business.nombre}
+              <span className="max-w-[200px] truncate text-[0.8125rem] font-semibold text-foreground">
+                {negocio.nombre}
               </span>
-              <span className="max-w-[260px] truncate text-xs text-muted-foreground">
-                {business.responsable}
-              </span>
+              {negocio.responsable && (
+                <span className="max-w-[260px] truncate text-xs text-muted-foreground">{negocio.responsable}</span>
+              )}
             </div>
-            <span className="sr-only lg:hidden">{business.nombre}</span>
-          </div>
+          </Link>
         </div>
       </div>
 

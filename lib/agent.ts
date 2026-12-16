@@ -1,15 +1,14 @@
 import { randomUUID } from "crypto";
 import { analyzeJob, demoRead, hasAI, type AgentRead } from "./ai";
 import { transcribeAudio } from "./transcribe";
-import { nextFolio, listQuotes } from "./db";
 import { buildQuotePdf } from "./pdf";
 import { sanitizeRead } from "./security/sanitize-read";
 import { calcularTotales, priceConcepts, safeMessage } from "./pricing";
-import { listCatalog } from "./catalog-store";
 import { etiquetaOficio } from "./catalog";
-import { getBusiness } from "./business";
+import type { BusinessProfile } from "./business";
 import { money2 } from "./format";
-import type { AgentStep, LineItem, Quote } from "./types";
+import { folioDe, type QuoteNueva } from "./quote-store";
+import type { AgentStep, LineItem, PriceEntry } from "./types";
 
 export type AgentInput = {
   images: { buffer: Buffer; mimeType: string }[];
@@ -17,17 +16,21 @@ export type AgentInput = {
   note?: string;
 };
 
+/** De quién es la cotización. El agente no toca la base: recibe la lista de precios y los datos del negocio. */
+export type AgentContext = {
+  negocio: BusinessProfile;
+  catalog: readonly PriceEntry[];
+};
+
 /** Milisegundos desde `start`, medidos con el reloj de alta resolución. */
 const since = (start: number) => Math.round((performance.now() - start) * 10) / 10;
 
-export async function runAgent(input: AgentInput): Promise<Quote> {
+export async function runAgent(input: AgentInput, { negocio, catalog }: AgentContext): Promise<QuoteNueva> {
   const steps: AgentStep[] = [];
   const t = () => performance.now();
   let transcript = "";
   let read: AgentRead;
   const demo = !hasAI();
-  // El catálogo vigente se lee en cada cotización: lo que se agregó en Mis precios cuenta de inmediato.
-  const catalog = await listCatalog();
 
   if (demo) {
     // Sin llave de IA: lectura de ejemplo. El tiempo es la espera simulada, medida.
@@ -81,7 +84,6 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     }
 
     const start = t();
-    const negocio = getBusiness();
     read = await analyzeJob({
       catalog,
       negocio: { nombre: negocio.nombre, giro: negocio.giro, ciudad: negocio.ciudad },
@@ -146,13 +148,11 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     status: "ok",
   });
 
-  const existing = await listQuotes();
   const follow = new Date();
   follow.setDate(follow.getDate() + 3);
 
-  const quote: Quote = {
+  const quote: QuoteNueva = {
     id: randomUUID(),
-    folio: nextFolio(existing),
     createdAt: new Date().toISOString(),
     status: "borrador",
     cliente: read.cliente,
@@ -171,9 +171,10 @@ export async function runAgent(input: AgentInput): Promise<Quote> {
     origen: "agente",
   };
 
-  // Se arma el PDF de verdad para medirlo y comprobar que sale; la descarga lo vuelve a generar.
+  // Se arma el PDF de verdad para medirlo y comprobar que sale; la descarga lo vuelve a generar
+  // con el folio que le toque al guardarse.
   const pdfStart = t();
-  const pdf = await buildQuotePdf(quote);
+  const pdf = await buildQuotePdf({ ...quote, folio: folioDe(0) }, { business: negocio });
   steps.push({
     id: "pdf",
     tool: "pdf.generar",

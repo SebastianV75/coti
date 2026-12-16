@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { BRAND_COLORS } from "@/lib/brand";
 import { OG_SIZE, OgFrame, OgLabel, ogFonts } from "@/lib/og";
 
-export const alt = "Coti — cotizaciones que se cobran solas";
+export const alt = "Coti — cotizaciones con fotos y nota de voz";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 
@@ -21,15 +21,15 @@ export default async function OpengraphImage() {
               letterSpacing: -2,
             }}
           >
-            <span>Cotizaciones que</span>
+            <span>Cotiza antes de</span>
             <span style={{ display: "flex" }}>
               <span style={{ background: BRAND_COLORS.obra, padding: "0 14px", margin: "6px -14px 0" }}>
-                se cobran solas.
+                salir de la obra.
               </span>
             </span>
           </div>
           <div style={{ display: "flex", marginTop: 30, fontSize: 34, color: "#5d594f" }}>
-            Foto y nota de voz. Coti arma la cotización, la manda por WhatsApp y cobra el anticipo.
+            Foto y nota de voz. Coti arma la cotización con tus precios.
           </div>
         </div>
       </OgFrame>
