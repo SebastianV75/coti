@@ -1,5 +1,7 @@
 # Descripción para la entrega
 
+> Texto de la entrega del Deskathon (12 de diciembre de 2026). Describe aquella versión: ya hay cuentas, el cobro de prueba se quitó y el panel de Deska dejó de funcionar. Lo actual está en el [README](../README.md).
+
 **Coti — cotizaciones que se cobran solas**
 
 Un impermeabilizador o un plomero cotiza de noche, en una libreta o en Excel. Tarda uno o dos días en mandar el precio, se le olvida dar seguimiento y el anticipo lo cobra en efectivo cuando ya está en la obra.

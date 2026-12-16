@@ -4,36 +4,39 @@ Lo que sigue después del Deskathon. Sale de recorrer Coti como lo haría un con
 
 El tamaño es aproximado: **S** es un cambio chico, **M** toca varias pantallas, **L** es una función nueva.
 
-## Prioridades
+## Hecho
 
-Las tres primeras van en este orden porque cada una se apoya en la anterior: sin cuentas no hay a quién depositarle el cobro, y el cobro real es el que necesita un anticipo a la medida de cada oficio.
+- **Base de datos y cuentas** (diciembre de 2026). Postgres en lugar de archivos JSON; registro e inicio de sesión con un código por correo; cada negocio con sus cotizaciones, sus precios y sus datos; costos, ganancia y cambios de estado solo para el dueño; límite de uso por negocio. El cliente sigue entrando por su link, sin cuenta.
+- **Primeros pasos.** Tres pasos al crear la cuenta (datos, condiciones y precios por oficio), guía en el tablero hasta mandar la primera cotización y página de Ayuda.
+- **El cliente acepta desde su link** y ve a dónde depositar el anticipo. El dueño confirma que llegó.
+
+## Prioridades
 
 | # | Qué | Tamaño | Por qué va primero |
 |---|---|---|---|
-| 1 | [Base de datos y cuentas](#1-base-de-datos-y-cuentas--l) | L | Hoy es un solo negocio público guardado en archivos JSON. |
-| 2 | [Cobros reales con Mercado Pago o Stripe](#2-cobros-reales-con-mercado-pago-o-stripe--l) | L | Hoy el anticipo es un pago de prueba que no mueve dinero. |
+| 1 | Dominio propio | S | Hoy se entra por una dirección privada. Sin dominio no hay clientes reales ni correo con remitente propio. |
+| 2 | [Cobros reales con Mercado Pago o Stripe](#2-cobros-reales-con-mercado-pago-o-stripe--l) | L | Hoy el anticipo es por transferencia y el dueño lo marca a mano. |
 | 3 | [Anticipo configurable](#3-anticipo-configurable--sm) | S–M | Hoy el anticipo es siempre el 50 % del total. |
 
-Después siguen, sin un orden fijo, las mejoras al flujo (secciones 4 a 10).
+Antes de cobrar dinero real: aviso de privacidad, términos y un servidor que no dependa de una casa.
 
-## 1. Base de datos y cuentas · L
+Después siguen, sin un orden fijo, las mejoras al flujo.
 
-Coti ya tiene backend: las rutas de Next.js que corren en Railway reciben la foto y la nota de voz, llaman a la IA, calculan precios, arman el PDF y guardan las cotizaciones. Lo que no tiene es base de datos ni usuarios. Todo vive en tres archivos JSON en el volumen (`quotes.json`, `catalog.json` y `negocio.json`) y la demo es un solo negocio público, sin inicio de sesión.
+## 1. Pendientes de las cuentas · S–M
 
-- **Base de datos.** Postgres en el mismo proyecto de Railway en lugar de los archivos JSON. El acceso ya está concentrado en `lib/db.ts`, `lib/catalog-store.ts` y `lib/business-store.ts`, así que el cambio se queda en esos módulos.
-- **Cuentas.** Registro e inicio de sesión del contratista, por ejemplo con un código por correo o WhatsApp. Cada negocio con sus cotizaciones, sus precios y sus datos.
-- **Lo que se cierra con eso.** Solo el dueño ve costos y ganancia y cambia el estado de una cotización; hoy cualquiera con el link puede. Los límites de uso pasan a ser por cuenta, además de por IP.
-- **El cliente sigue sin cuenta.** Entra por el link de la cotización, como hoy.
-- **Migración.** Los cuatro ejemplos de la demo pasan a un negocio de demostración.
+- **Entrar con WhatsApp.** El código por WhatsApp necesita la API oficial y una plantilla aprobada; por ahora solo hay correo.
+- **Condiciones congeladas.** La garantía, las condiciones de pago y la vigencia se leen de Mi negocio al abrir la cotización: cambiarlas también cambia las que ya se aceptaron. Hay que guardar una copia en cada cotización.
+- **Borrar la cuenta** y descargar los datos desde la app.
+- **Varias personas en un negocio**, por ejemplo un ayudante que cotiza sin ver costos.
 
 ## 2. Cobros reales con Mercado Pago o Stripe · L
 
-Hoy la página de pago recorre el flujo completo con una tarjeta de prueba y marca la cotización como pagada, pero no cobra dinero real.
+Hoy el cliente ve la CLABE del negocio, deposita por su cuenta y el dueño marca el anticipo como recibido.
 
-- **Procesador real.** Mercado Pago como primera opción, porque en México acepta tarjeta, OXXO y transferencia SPEI; Stripe como alternativa. La página de pago actual se queda: solo cambia el formulario de tarjeta por el del procesador.
+- **Procesador real.** Mercado Pago como primera opción, porque en México acepta tarjeta, OXXO y transferencia SPEI; Stripe como alternativa. Va en la misma página del cliente, junto a la transferencia.
 - **El dinero llega al contratista.** Cada negocio conecta su propia cuenta (Mercado Pago o Stripe Connect) y el anticipo se deposita ahí, no en una cuenta de Coti.
-- **Estado confirmado por el procesador.** La cotización pasa a "Anticipo pagado" cuando llega la notificación (webhook) del procesador, no cuando el cliente toca el botón. Con eso también se registran pagos pendientes de OXXO o SPEI, rechazos y reembolsos.
-- **Comprobante.** El cliente recibe su comprobante y el contratista ve el pago en el tablero y en el panel de Deska.
+- **Estado confirmado por el procesador.** La cotización pasa a "Anticipo pagado" cuando llega la notificación (webhook) del procesador, no cuando alguien lo marca. Con eso también se registran pagos pendientes de OXXO o SPEI, rechazos y reembolsos.
+- **Comprobante.** El cliente recibe su comprobante y el contratista ve el pago en el tablero.
 - **Después:** factura CFDI del anticipo y del saldo.
 
 ## 3. Anticipo configurable · S–M
@@ -46,11 +49,10 @@ Hoy el anticipo es siempre el 50 % del total (`ANTICIPO` en `lib/pricing.ts`). M
 
 ## 4. El cliente participa en el flujo · M–L
 
-Hoy el contratista marca a mano que el cliente aceptó.
+El cliente ya acepta desde su link. Falta:
 
-- Botón **"Acepto"** en la página del cliente, que marca la cotización como aceptada sin que el contratista haga nada.
 - Estado **"Vista"**: saber si el cliente abrió el link y cuántas veces.
-- **Avisos** al contratista cuando el cliente abre, acepta o paga. Hoy el único aviso es el del panel de Deska cuando alguien paga el anticipo.
+- **Avisos** al contratista cuando el cliente abre, acepta o paga. Hoy solo se ve al abrir Coti.
 - Con eso, un seguimiento más útil: "La abrió 3 veces, llámale".
 
 ## 5. Ajustes de precio en la obra · M
@@ -63,7 +65,6 @@ En México se negocia en la obra. Hoy en una cotización se cambian cantidades y
 
 ## 6. Primer uso sin capturar · M–L
 
-- **"¿Qué oficio tienes?"** carga una lista base de precios de ese oficio.
 - **Importar precios desde una foto** de su lista o de una cotización vieja, con Claude leyendo la imagen, o dictarlos por voz.
 - Buscador en Mis precios.
 - **Aprender de las correcciones**: "Siempre subes este concepto a $240, ¿actualizo tu precio?".
@@ -77,7 +78,7 @@ Hoy, si la pestaña se recarga o el teléfono cierra el navegador al abrir la c�
 
 ## 8. Después del anticipo · M–L
 
-Hoy el flujo termina cuando el cliente paga el anticipo.
+Hoy el flujo termina cuando el dueño marca el anticipo.
 
 - Fecha de inicio del trabajo.
 - Recordatorio del saldo.
@@ -96,4 +97,3 @@ El contratista le manda la foto y el audio a un número de WhatsApp y recibe la 
 ## Código
 
 - Partir `components/NewQuoteClient.tsx` en componentes y hooks: carga de fotos, grabación, ejemplo, envío, avance y resultado.
-- La base de datos y las cuentas son la prioridad 1.
