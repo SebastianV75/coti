@@ -24,6 +24,7 @@ export default async function BienvenidaPage() {
     rfc: n?.rfc ?? "",
     correo: n?.correo ?? "",
     vigenciaDias: String(n?.vigenciaDias ?? CONDICIONES_INICIALES.vigenciaDias),
+    anticipoPct: String(n?.anticipoPct ?? CONDICIONES_INICIALES.anticipoPct),
     condicionesPago: n?.condicionesPago ?? CONDICIONES_INICIALES.condicionesPago,
     garantia: n?.garantia ?? CONDICIONES_INICIALES.garantia,
     banco: n?.banco ?? "",

@@ -273,14 +273,18 @@ describe("cuentas de la cotización", () => {
     expect(totalPartida(3.333, 35)).toBe(116.66);
   });
 
-  it("calcularTotales suma, agrega IVA 16 % y saca el anticipo del 50 %", () => {
-    expect(calcularTotales([{ total: 1000 }, { total: 250.5 }])).toEqual({
+  it("calcularTotales suma, agrega IVA 16 % y saca el anticipo con la regla de la cotización", () => {
+    expect(calcularTotales([{ total: 1000 }, { total: 250.5 }], { tipo: "porcentaje", valor: 50 })).toEqual({
       subtotal: 1250.5,
       iva: 200.08,
       total: 1450.58,
       anticipo: 725.29,
     });
-    expect(calcularTotales([])).toEqual({ subtotal: 0, iva: 0, total: 0, anticipo: 0 });
+    expect(calcularTotales([{ total: 1000 }], { tipo: "porcentaje", valor: 30 }).anticipo).toBe(348);
+    expect(calcularTotales([{ total: 1000 }], { tipo: "monto", valor: 500 }).anticipo).toBe(500);
+    // Un monto fijo mayor que el total se queda en el total.
+    expect(calcularTotales([{ total: 1000 }], { tipo: "monto", valor: 5000 }).anticipo).toBe(1160);
+    expect(calcularTotales([], { tipo: "monto", valor: 500 })).toEqual({ subtotal: 0, iva: 0, total: 0, anticipo: 0 });
   });
 });
 

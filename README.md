@@ -63,7 +63,7 @@ Mientras trabaja, Coti te enseña qué está haciendo en cada momento: escuchar 
 - **📸 Ve el trabajo.** Lee las fotos y detecta lo que importa para cotizar: grietas, humedad, tipo de superficie, accesos.
 - **💰 Cotiza con tus precios.** Nunca inventa cifras. Usa tu lista de precios, y si le falta un dato lo deja marcado como “por confirmar en la visita”.
 - **❓ Pregunta lo que falta.** Si no viene el nombre o el teléfono, te lo pide. Si falta la cantidad de un concepto de tu lista, puedes responder ahí mismo o dejarlo para la visita.
-- **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas con su cálculo, IVA y anticipo del 50 %.
+- **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas con su cálculo, IVA y anticipo.
 - **✏️ Te deja corregirlo.** Cambia cantidades, quita partidas o agrega conceptos de Mis precios; el servidor vuelve a calcular los totales.
 - **💬 Te ayuda a mandarlo por WhatsApp.** Puedes enviarlo desde el ticket o desde la cotización. Coti abre WhatsApp con el mensaje y el link; tú confirmas el envío.
 - **🧾 El cliente la acepta desde su link, sin crear cuenta.** Ve conceptos, importes y lo que queda por confirmar; puede descargar el PDF o escribirte una duda.
@@ -102,8 +102,7 @@ Preferimos ser claros sobre lo que ya funciona:
 
 ## Lo que sigue
 
-1. **Cobros reales con Mercado Pago o Stripe.** El anticipo se deposita en la cuenta del contratista y la cotización pasa a pagada cuando lo confirma el procesador.
-2. **Anticipo configurable.** Hoy es siempre el 50 %; cada negocio elige su porcentaje, un monto fijo o lo que cuestan los materiales.
+**Cobros reales con Mercado Pago o Stripe.** El anticipo se deposita en la cuenta del contratista y la cotización pasa a pagada cuando lo confirma el procesador.
 
 La lista completa está en la [hoja de ruta](docs/roadmap.md).
 

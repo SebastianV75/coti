@@ -71,6 +71,23 @@ describe("buildQuotePdf", () => {
     expect(plain.text).not.toContain("RFC");
   });
 
+  it("usa las condiciones guardadas y el anticipo de la cotización, no los de hoy", async () => {
+    const condiciones = { vigenciaDias: 7, condicionesPago: "Pago acordado.", garantia: "3 meses." };
+    const [a] = await pagesContent(
+      await buildQuotePdf(makeQuote({ condiciones, anticipo: 1322.4, anticipoRegla: { tipo: "porcentaje", valor: 30 } }), { business: NEGOCIO })
+    );
+    expect(a.text).toContain("7 d\xedas naturales");
+    expect(a.text).toContain("Pago acordado.");
+    expect(a.text).toContain("3 meses.");
+    expect(a.text).not.toContain(NEGOCIO.garantia);
+    expect(a.text).toContain("ARRANCAR \xb7 30%");
+    const [b] = await pagesContent(
+      await buildQuotePdf(makeQuote({ anticipo: 2000, anticipoRegla: { tipo: "monto", valor: 2000 } }), { business: NEGOCIO })
+    );
+    expect(b.text).toContain("$2,000.00");
+    expect(b.text).not.toContain("ARRANCAR \xb7");
+  });
+
   it("pone los metadatos del documento", async () => {
     const doc = await PDFDocument.load(await buildQuotePdf(makeQuote({ folio: "COT-2026-0555" }), { business: NEGOCIO }));
     expect(doc.getTitle()).toContain("COT-2026-0555");

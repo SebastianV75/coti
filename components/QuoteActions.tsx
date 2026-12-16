@@ -14,6 +14,7 @@ import {
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
+import CambiarAnticipo from "@/components/CambiarAnticipo";
 import { cambiarEstado, linkDePago, mensajeCotizacion, useOrigin } from "@/lib/client/enviar";
 import { recordatorioMensaje } from "@/lib/seguimiento";
 import { cn } from "@/lib/utils";
@@ -45,12 +46,15 @@ export default function QuoteActions({
   quote,
   preguntando = false,
   sinTelefono = false,
+  anticipo = null,
 }: {
   quote: Quote;
   /** Coti pide un dato arriba: WhatsApp deja de ser el botón azul hasta que se complete. */
   preguntando?: boolean;
   /** Sin teléfono, wa.me abriría un chat sin destinatario: el botón espera a que se escriba. */
   sinTelefono?: boolean;
+  /** Con qué se edita el anticipo; null cuando el monto ya quedó acordado o no hay total. */
+  anticipo?: { costo: number | null; condicionesPago: string } | null;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
@@ -187,10 +191,13 @@ export default function QuoteActions({
         >
           <p className="type-label flex items-center gap-1.5">
             {paid && <CheckIcon aria-hidden className="size-4" strokeWidth={2.5} />}
-            {paid ? "Anticipo cobrado" : "Anticipo para arrancar (50%)"}
+            {paid ? "Anticipo cobrado" : quote.anticipoRegla.tipo === "porcentaje"
+                ? `Anticipo para arrancar (${quote.anticipoRegla.valor}%)`
+                : "Anticipo para arrancar"}
           </p>
           <p className="type-amount break-words">{money2(quote.anticipo)}</p>
         </div>
+        {anticipo && (draft || sent) && <CambiarAnticipo quote={quote} {...anticipo} />}
       </div>
 
       {/* Corte de talón: arriba el dinero, abajo lo que toca hacer. */}

@@ -33,6 +33,7 @@ function quote(
     iva,
     total,
     anticipo: round2(total * 0.5),
+    anticipoRegla: { tipo: "porcentaje", valor: 50 },
     transcripcion: `Transcripción de ${id}.`,
     mensaje: `Hola ${cliente.nombre.split(" ")[0]}, te comparto la cotización.`,
     steps: [],

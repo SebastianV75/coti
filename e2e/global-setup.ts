@@ -26,6 +26,7 @@ export default async function globalSetup() {
       rfc: "",
       correo: "",
       vigenciaDias: 15,
+      anticipoPct: 50,
       condicionesPago: "Anticipo del 50% para arrancar; el 50% restante al terminar.",
       garantia: "12 meses en mano de obra.",
       banco: "BBVA",

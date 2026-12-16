@@ -29,6 +29,7 @@ const negocio = {
   condicionesPago: "50% de anticipo.",
   garantia: "6 meses.",
   vigenciaDias: 20,
+  anticipoPct: 50,
 };
 
 beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => undefined));

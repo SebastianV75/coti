@@ -1,4 +1,4 @@
-import { paraCliente } from "@/lib/ganancia";
+import { gananciaEstimada, paraCliente } from "@/lib/ganancia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,6 +20,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { cache } from "react";
 import { getQuote } from "@/lib/quote-store";
+import { etiquetaAnticipo } from "@/lib/anticipo";
+import { condicionesDe } from "@/lib/business";
 import { requireNegocio } from "@/lib/sesion";
 
 // Una sola lectura por petición para los metadatos y la página.
@@ -54,6 +56,8 @@ export default async function QuotePage({
   const quote = await loadQuote(id);
   if (!quote) notFound();
   const business = await requireNegocio();
+  const condiciones = condicionesDe(quote, business);
+  const costos = gananciaEstimada(quote.items);
   const falta = datosPorCompletar(quote);
   const editable = partidasEditables(quote.status);
   // Para agregar conceptos: Mis precios sin costos, que no salen del servidor.
@@ -128,6 +132,11 @@ export default async function QuotePage({
               quote={paraCliente(quote)}
               preguntando={preguntando}
               sinTelefono={faltaTelefono(quote.cliente)}
+              anticipo={
+                editable && quote.total > 0
+                  ? { costo: costos.sinCosto === 0 ? costos.costo : null, condicionesPago: condiciones.condicionesPago }
+                  : null
+              }
             />
           </div>
 
@@ -244,7 +253,7 @@ export default async function QuotePage({
                   <div className="flex min-w-0 flex-col gap-1">
                     <p className="type-eyebrow text-primary-text">Para arrancar</p>
                     <p className="type-title tnum break-words text-foreground">
-                      Anticipo 50% · {money2(quote.anticipo)}
+                      {etiquetaAnticipo(quote)} · {money2(quote.anticipo)}
                     </p>
                   </div>
                   <p className="type-micro tnum text-muted-foreground">
@@ -274,7 +283,7 @@ export default async function QuotePage({
 
                 <Separator />
                 <p className="type-micro text-muted-foreground">
-                  Cotización válida por {business.vigenciaDias} días naturales. Precios en pesos mexicanos.
+                  Cotización válida por {condiciones.vigenciaDias} días naturales. Precios en pesos mexicanos.
                 </p>
               </div>
             </section>

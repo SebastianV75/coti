@@ -14,7 +14,7 @@ Con Coti manda una foto y una nota de voz, como se lo contaría a su ayudante, y
 2. Lee las fotos: grietas, humedad, superficie.
 3. Entiende el trabajo y quién es el cliente.
 4. Busca cada concepto en la lista de precios del negocio, que cada quien carga o pega desde Excel: sirve para cualquier oficio.
-5. Calcula total, IVA y anticipo del 50 %.
+5. Calcula total, IVA y anticipo (50 % o lo que pida el negocio).
 6. Arma el PDF.
 7. Redacta el WhatsApp con el link de pago.
 

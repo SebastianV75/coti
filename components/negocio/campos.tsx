@@ -4,6 +4,7 @@ import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { contradiceAnticipo } from "@/lib/anticipo";
 import type { BusinessProfile } from "@/lib/business";
 import { apiError } from "@/lib/client/api-error";
 import { NEGOCIO_LIMITS, negocioInputSchema, type NegocioInput } from "@/lib/negocio-input";
@@ -32,7 +33,8 @@ const DEFS: Record<Campo, Def> = {
   rfc: { label: "RFC (opcional)", max: NEGOCIO_LIMITS.rfc },
   correo: { label: "Correo para tus clientes (opcional)", max: NEGOCIO_LIMITS.correo, inputMode: "email", autoComplete: "email" },
   vigenciaDias: { label: "Vigencia de la cotización (días)", max: 3, inputMode: "numeric", ayuda: "Después de esos días, tu cliente ya no la puede aceptar desde su link." },
-  condicionesPago: { label: "Condiciones de pago", max: NEGOCIO_LIMITS.condicionesPago, multiline: true },
+  anticipoPct: { label: "Anticipo (% del total)", max: 3, inputMode: "numeric", ayuda: "Para las cotizaciones nuevas. En cada una lo puedes cambiar." },
+  condicionesPago: { label: "Condiciones de pago", max: NEGOCIO_LIMITS.condicionesPago, multiline: true, ayuda: "El anticipo ya sale aparte con su importe: aquí no hace falta el porcentaje." },
   garantia: { label: "Garantía", max: NEGOCIO_LIMITS.garantia, multiline: true, ayuda: "Sale en el PDF como compromiso tuyo. Cámbiala si no es la que das." },
   banco: { label: "Banco (opcional)", max: NEGOCIO_LIMITS.banco },
   clabe: { label: "CLABE (opcional)", max: 24, inputMode: "numeric", ayuda: "18 dígitos. Tu cliente la ve en su link cuando acepta." },
@@ -40,11 +42,11 @@ const DEFS: Record<Campo, Def> = {
 };
 
 export const CAMPOS_DATOS: Campo[] = ["nombre", "responsable", "telefono", "ciudad"];
-export const CAMPOS_CONDICIONES: Campo[] = ["condicionesPago", "garantia", "vigenciaDias"];
+export const CAMPOS_CONDICIONES: Campo[] = ["anticipoPct", "vigenciaDias", "condicionesPago", "garantia"];
 export const CAMPOS_CUENTA: Campo[] = ["clabe", "banco", "titular"];
 
 export function valoresDe(b: BusinessProfile): Valores {
-  return { ...b, vigenciaDias: String(b.vigenciaDias) };
+  return { ...b, vigenciaDias: String(b.vigenciaDias), anticipoPct: String(b.anticipoPct) };
 }
 
 export const idCampo = (uid: string, campo: Campo) => `${uid}-${campo}`;
@@ -96,6 +98,10 @@ export function CamposNegocio({
         const { label, max, ayuda, multiline, inputMode, autoComplete } = DEFS[campo];
         const id = idCampo(uid, campo);
         const error = errores[campo];
+        const aviso =
+          campo === "condicionesPago" && contradiceAnticipo(valores.condicionesPago, Number(valores.anticipoPct))
+            ? `Este texto menciona un porcentaje que no es tu anticipo del ${valores.anticipoPct || 0}%. Revísalo: tu cliente lee los dos.`
+            : undefined;
         const comunes = {
           id,
           value: valores[campo],
@@ -103,7 +109,7 @@ export function CamposNegocio({
           maxLength: max,
           "aria-invalid": error ? true : undefined,
           "aria-describedby":
-            [ayuda && `${id}-ayuda`, error && `${id}-error`].filter(Boolean).join(" ") || undefined,
+            [ayuda && `${id}-ayuda`, aviso && `${id}-aviso`, error && `${id}-error`].filter(Boolean).join(" ") || undefined,
         };
         return (
           <Field key={campo} data-invalid={error ? true : undefined} className={multiline ? "sm:col-span-2" : undefined}>
@@ -114,6 +120,11 @@ export function CamposNegocio({
               <Input {...comunes} inputMode={inputMode} autoComplete={autoComplete ?? "off"} />
             )}
             {ayuda && <FieldDescription id={`${id}-ayuda`}>{ayuda}</FieldDescription>}
+            {aviso && (
+              <p id={`${id}-aviso`} role="status" className="type-caption text-warning">
+                {aviso}
+              </p>
+            )}
             {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
           </Field>
         );

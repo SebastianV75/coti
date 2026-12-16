@@ -85,7 +85,7 @@ describe("aplicarPartidas", () => {
     // Lo que ya estaba conserva su costo guardado.
     expect(r.items[0].costoUnitario).toBe(120);
     expect(r).toMatchObject({ subtotal: 18960, iva: 3033.6, total: 21993.6, anticipo: 10996.8 });
-    expect(r).toMatchObject(calcularTotales(r.items));
+    expect(r).toMatchObject(calcularTotales(r.items, base().anticipoRegla));
   });
 
   it("una partida sin cambio queda igual; con cantidad nueva pierde el cálculo de Coti", () => {
