@@ -106,7 +106,7 @@ export type PartidasEditadas = Pick<Quote, "items" | "subtotal" | "iva" | "total
  * No revisa el estado: eso lo hace quien guarda (ver editarPartidas en lib/quote-store.ts).
  */
 export function aplicarPartidas(
-  quote: Pick<Quote, "items" | "faltantes">,
+  quote: Pick<Quote, "items" | "faltantes" | "anticipoRegla">,
   partidas: readonly PartidaEditada[],
   catalog: readonly PriceEntry[]
 ): PartidasEditadas {
@@ -162,5 +162,5 @@ export function aplicarPartidas(
   }
 
   const faltantes = quitarFaltantesResueltos(quote.faltantes, resueltos, items.length > 0);
-  return { items, ...calcularTotales(items), faltantes };
+  return { items, ...calcularTotales(items, quote.anticipoRegla), faltantes };
 }

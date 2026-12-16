@@ -36,6 +36,12 @@ export type LineItem = {
   costoUnitario?: number;
 };
 
+/** De dónde sale el anticipo: un porcentaje del total o un monto fijo en pesos. */
+export type AnticipoRegla = { tipo: "porcentaje" | "monto"; valor: number };
+
+/** Lo que el negocio le promete al cliente en una cotización. */
+export type Condiciones = { vigenciaDias: number; condicionesPago: string; garantia: string };
+
 export type Quote = {
   id: string;
   folio: string;
@@ -58,6 +64,12 @@ export type Quote = {
   iva: number;
   total: number;
   anticipo: number;
+  anticipoRegla: AnticipoRegla;
+  /**
+   * Copia de las condiciones de Mi negocio al mandarla o aceptarla: cambiarlas después no toca lo
+   * que ya vio el cliente. Falta en los borradores, que usan las vigentes (ver lib/business.ts).
+   */
+  condiciones?: Condiciones;
   transcripcion: string;
   mensaje: string;
   steps: AgentStep[];

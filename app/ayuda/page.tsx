@@ -106,6 +106,14 @@ const TEMAS: { id: string; titulo: string; contenido: React.ReactNode }[] = [
           El dinero llega directo a tu banco; Coti no lo cobra ni sabe si llegó. Cuando veas el depósito, abre la
           cotización y toca <b>Ya recibí el anticipo</b>.
         </p>
+        <p>
+          El porcentaje que pides siempre se pone en{" "}
+          <Link href="/negocio#condiciones" className={enlace}>
+            Mi negocio
+          </Link>
+          . Para un solo trabajo, abre la cotización y toca <b>Cambiar anticipo</b>: puede ser otro porcentaje o un monto
+          fijo. Si ya la aceptaron, el anticipo no cambia.
+        </p>
       </>
     ),
   },

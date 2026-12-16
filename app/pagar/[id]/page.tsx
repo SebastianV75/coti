@@ -4,6 +4,7 @@ import VistaCliente from "@/components/VistaCliente";
 import { cache } from "react";
 import { getQuotePublica } from "@/lib/quote-store";
 import { negocioPorId } from "@/lib/business-store";
+import { condicionesDe } from "@/lib/business";
 import { paraCliente } from "@/lib/ganancia";
 import { longDate, money2 } from "@/lib/format";
 import { quitarFaltantes } from "@/lib/cliente";
@@ -47,7 +48,8 @@ export default async function PayPage({
   if (!r) notFound();
   const { quote, negocio } = r;
   // Las fechas se escriben aquí: en el navegador podrían salir en otra zona horaria y no coincidir al hidratar.
-  const vence = venceAt(quote.createdAt, negocio.vigenciaDias);
+  const { vigenciaDias } = condicionesDe(quote, negocio);
+  const vence = venceAt(quote.createdAt, vigenciaDias);
 
   return (
     <main id="contenido" className="flex min-h-dvh items-start justify-center bg-secondary px-4 py-8 sm:py-12">
@@ -58,7 +60,7 @@ export default async function PayPage({
         businessPhone={negocio.telefono}
         cuenta={negocio.clabe ? { clabe: negocio.clabe, banco: negocio.banco, titular: negocio.titular } : null}
         vigencia={longDate(vence.toISOString())}
-        vencida={yaVencio(quote.createdAt, negocio.vigenciaDias)}
+        vencida={yaVencio(quote.createdAt, vigenciaDias)}
         // Lo mismo que la página de la cotización: nombre y teléfono no son dudas del cliente.
         porConfirmar={quitarFaltantes(quote.faltantes, { nombre: true, telefono: true })}
       />

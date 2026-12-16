@@ -29,7 +29,7 @@ const SECCIONES: { id: string; titulo: string; descripcion: string; campos: Camp
   {
     id: "condiciones",
     titulo: "Condiciones",
-    descripcion: "Lo que le prometes al cliente. También aplica a las cotizaciones que ya mandaste.",
+    descripcion: "Lo que le prometes al cliente. Las cotizaciones que ya mandaste conservan las que tenían.",
     campos: CAMPOS_CONDICIONES,
   },
   {

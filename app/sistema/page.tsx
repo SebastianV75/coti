@@ -337,7 +337,7 @@ export default function SistemaPage() {
               <p className="type-eyebrow text-primary-text">Texto corrido</p>
               <p className="type-body">
                 Coti escucha la nota de voz, lee las fotos y busca en <strong>tus precios</strong>.
-                Arma la cotización con IVA y un anticipo del 50 %, y te la deja lista para mandar por
+                Arma la cotización con IVA y el anticipo que tú pides, y te la deja lista para mandar por
                 WhatsApp. El total siempre va en números tabulares:{" "}
                 <span className="tnum font-semibold">{money2(18420)}</span> y{" "}
                 <span className="tnum font-semibold">{money2(9210)}</span> se alinean columna con

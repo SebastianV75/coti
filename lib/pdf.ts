@@ -11,7 +11,7 @@ import type { Quote } from "./types";
 import { etiquetaOficio } from "./catalog";
 import { calculoTexto, longDate, money2, numero, telefonoMx, TEXTO } from "./format";
 import { quitarFaltantes } from "./cliente";
-import { urlPublica, type BusinessProfile } from "./business";
+import { condicionesDe, urlPublica, type BusinessProfile } from "./business";
 import { totalConLetra } from "./numero-letra";
 
 // Paleta de la marca: el azul solo para acentos.
@@ -158,7 +158,8 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   const { regular, bold, italic } = fonts;
 
   const created = validDate(quote.createdAt);
-  const expires = new Date(created.getTime() + biz.vigenciaDias * 86_400_000);
+  const { vigenciaDias, condicionesPago, garantia } = condicionesDe(quote, biz);
+  const expires = new Date(created.getTime() + vigenciaDias * 86_400_000);
   const clienteNombre = sanitize(regular, quote.cliente?.nombre ?? "") || "Cliente";
   const oficio = etiquetaOficio(quote.trabajo?.oficio ?? "") || "Trabajo";
   const base = (options.baseUrl ?? urlPublica()).replace(/\/+$/, "");
@@ -367,7 +368,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   y -= 6;
   rect(M, y - boxH, CW, boxH, ACCENT_TINT);
   rect(M, y - boxH, 4, boxH, ACCENT);
-  put(bold, "ANTICIPO PARA ARRANCAR · 50%", M + 18, y - 17, 7.5, ACCENT);
+  put(bold, quote.anticipoRegla.tipo === "porcentaje" ? `ANTICIPO PARA ARRANCAR · ${quote.anticipoRegla.valor}%` : "ANTICIPO PARA ARRANCAR", M + 18, y - 17, 7.5, ACCENT);
   put(bold, money2(quote.anticipo), M + 18, y - 40, 20, INK);
   putRight(regular, TEXTO.saldo, R - 14, y - 17, 8.5, MUTED);
   putRight(bold, money2(saldo), R - 14, y - 32, 12, INK);
@@ -440,9 +441,9 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   // ── Condiciones ───────────────────────────────────────────────────────────
   const LABEL_W = 92;
   const condiciones: [string, string][] = [
-    ["Vigencia", `Esta cotización es válida por ${biz.vigenciaDias} días naturales, hasta el ${longDate(expires.toISOString())}.`],
-    ["Forma de pago", biz.condicionesPago],
-    ["Garantía", biz.garantia],
+    ["Vigencia", `Esta cotización es válida por ${vigenciaDias} días naturales, hasta el ${longDate(expires.toISOString())}.`],
+    ["Forma de pago", condicionesPago],
+    ["Garantía", garantia],
     [
       "Precios",
       "Importes en pesos mexicanos (MXN). Los precios de cada concepto son antes de IVA; el total ya incluye el IVA del 16%.",

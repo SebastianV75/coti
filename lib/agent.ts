@@ -137,7 +137,8 @@ export async function runAgent(input: AgentInput, { negocio, catalog }: AgentCon
   });
 
   const calcStart = t();
-  const { subtotal, iva, total, anticipo } = calcularTotales(items);
+  const anticipoRegla = { tipo: "porcentaje", valor: negocio.anticipoPct } as const;
+  const { subtotal, iva, total, anticipo } = calcularTotales(items, anticipoRegla);
 
   steps.push({
     id: "calcular",
@@ -162,6 +163,7 @@ export async function runAgent(input: AgentInput, { negocio, catalog }: AgentCon
     iva,
     total,
     anticipo,
+    anticipoRegla,
     transcripcion: transcript || read.transcripcion,
     mensaje: safeMessage(read.mensaje, read.cliente.nombre, read.trabajo.descripcion),
     steps,

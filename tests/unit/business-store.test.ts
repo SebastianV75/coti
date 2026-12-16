@@ -15,6 +15,7 @@ const datos = (over: Record<string, unknown> = {}) =>
     condicionesPago: "50% de anticipo y 50% al terminar.",
     garantia: "6 meses en instalación.",
     vigenciaDias: "20",
+    anticipoPct: "30",
     ...over,
   });
 
@@ -45,6 +46,7 @@ describe("negocioInputSchema", () => {
     expect(valido({ telefono: "123" })).toBe(false);
     expect(valido({ vigenciaDias: 0 })).toBe(false);
     expect(valido({ vigenciaDias: 2.5 })).toBe(false);
+    for (const anticipoPct of [0, 101, 33.3, ""]) expect(valido({ anticipoPct }), String(anticipoPct)).toBe(false);
     expect(valido({ nombre: " " })).toBe(false);
     expect(valido({ giro: "", responsable: "" })).toBe(true);
   });

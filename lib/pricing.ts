@@ -1,6 +1,7 @@
+import { calcularAnticipo } from "./anticipo";
 import { CATALOG, categoriaKey } from "./catalog";
 import { numero, round2 } from "./format";
-import type { LineItem, PriceEntry } from "./types";
+import type { AnticipoRegla, LineItem, PriceEntry } from "./types";
 
 /**
  * Precios del agente: convierte lo que leyó la IA (o el modo demo) en partidas con
@@ -226,10 +227,9 @@ export function totalPartida(cantidad: number, precioUnitario: number): number {
 }
 
 export const IVA = 0.16;
-export const ANTICIPO = 0.5;
 
-/** Subtotal, IVA 16 %, total y anticipo 50 % de unas partidas. La única cuenta de totales de la app. */
-export function calcularTotales(items: readonly Pick<LineItem, "total">[]): {
+/** Subtotal, IVA 16 %, total y anticipo de unas partidas. La única cuenta de totales de la app. */
+export function calcularTotales(items: readonly Pick<LineItem, "total">[], regla: AnticipoRegla): {
   subtotal: number;
   iva: number;
   total: number;
@@ -238,7 +238,7 @@ export function calcularTotales(items: readonly Pick<LineItem, "total">[]): {
   const subtotal = round2(items.reduce((sum, i) => sum + i.total, 0));
   const iva = round2(subtotal * IVA);
   const total = round2(subtotal + iva);
-  return { subtotal, iva, total, anticipo: round2(total * ANTICIPO) };
+  return { subtotal, iva, total, anticipo: calcularAnticipo(total, regla) };
 }
 
 const FUENTES = ["nota", "foto", "estimado"] as const;

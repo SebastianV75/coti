@@ -21,6 +21,7 @@ function aNegocio(f: Fila): Negocio {
     rfc: f.rfc,
     correo: f.correo,
     vigenciaDias: f.vigenciaDias,
+    anticipoPct: f.anticipoPct,
     condicionesPago: f.condicionesPago,
     garantia: f.garantia,
     banco: f.banco,

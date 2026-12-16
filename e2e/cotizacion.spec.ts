@@ -21,7 +21,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(doc.getByText("Subtotal").locator("..")).toContainText(mx2(enviada.subtotal));
     await expect(doc.getByText("IVA 16%").locator("..")).toContainText(mx2(enviada.iva));
     await expect(doc.getByText("Total", { exact: true }).locator("..")).toContainText(mx2(enviada.total));
-    await expect(doc).toContainText(`Anticipo 50% · ${mx2(enviada.anticipo)}`);
+    await expect(doc).toContainText(`Anticipo del 50% · ${mx2(enviada.anticipo)}`);
 
     // Panel de acciones: total y anticipo a la vista.
     const total = page.getByText("Total con IVA").locator("..");
@@ -421,5 +421,33 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await page.goto(`/cotizacion/${borrador.id}`);
     await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toBeVisible();
     await expect(page.getByRole("form", { name: /Coti necesita/ })).toHaveCount(0);
+  });
+
+  test("cambiar el anticipo: porcentaje y monto fijo, y el cliente ve el nuevo", async ({ page, cliente, request }) => {
+    const q = await createQuote(request);
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.getByRole("button", { name: "Cambiar anticipo" }).click();
+    const form = page.getByRole("form", { name: "Cambiar anticipo" });
+    await form.getByLabel("% del total").fill("130");
+    await form.getByRole("button", { name: "Guardar" }).click();
+    await expect(form).toContainText("no puede pasar del 100%");
+
+    await form.getByLabel("% del total").fill("30");
+    await form.getByRole("button", { name: "Guardar" }).click();
+    const doc = page.getByRole("region", { name: "Documento de la cotización" });
+    const treinta = Math.round(q.total * 30) / 100;
+    await expect(doc).toContainText(`Anticipo del 30% · ${mx2(treinta)}`);
+    await expect(page.getByRole("button", { name: "Cambiar anticipo" })).toBeFocused();
+
+    await page.getByRole("button", { name: "Cambiar anticipo" }).click();
+    await form.getByLabel("Anticipo").selectOption("monto");
+    await form.getByLabel("Pesos").fill("1,500");
+    await expectNoHorizontalOverflow(page);
+    await form.getByRole("button", { name: "Guardar" }).click();
+    await expect(doc).toContainText(`Anticipo · ${mx2(1500)}`);
+
+    await cliente.goto(`/pagar/${q.id}`);
+    await expect(cliente.getByRole("heading", { name: "Anticipo para apartar la fecha" })).toBeVisible();
+    await expect(cliente.getByText(mx2(1500), { exact: true })).toBeVisible();
   });
 });

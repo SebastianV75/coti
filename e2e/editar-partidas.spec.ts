@@ -50,7 +50,7 @@ test.describe("Editar partidas (/cotizacion/[id])", () => {
     const doc = page.getByRole("region", { name: "Documento de la cotización" });
     await expect(doc.getByText("Total", { exact: true }).locator("..")).toContainText(mx2(21993.6));
     await expect(doc.getByText("Subtotal").locator("..")).toContainText(mx2(18960));
-    await expect(doc).toContainText(`Anticipo 50% · ${mx2(10996.8)}`);
+    await expect(doc).toContainText(`Anticipo del 50% · ${mx2(10996.8)}`);
     await expect(doc).toContainText("Sellado de grietas y fisuras");
     await expect(doc).not.toContainText("Limpieza y preparación de superficie");
     await expect(page.getByRole("form", { name: "Editar partidas" })).toHaveCount(0);

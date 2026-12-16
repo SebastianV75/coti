@@ -115,7 +115,7 @@ test.describe("Cada negocio ve solo lo suyo", () => {
     await page.goto("/entrar");
     await entrar(page, correoNuevo(info.project.name));
     await expect(page).toHaveURL(/\/bienvenida$/);
-    const negocio = { nombre: "Otro negocio", telefono: "33 1111 2222", ciudad: "Tepic", vigenciaDias: 15, condicionesPago: "50%", garantia: "Sin garantía", responsable: "", giro: "", rfc: "", correo: "", banco: "", clabe: "", titular: "" };
+    const negocio = { nombre: "Otro negocio", telefono: "33 1111 2222", ciudad: "Tepic", vigenciaDias: 15, anticipoPct: 50, condicionesPago: "50%", garantia: "Sin garantía", responsable: "", giro: "", rfc: "", correo: "", banco: "", clabe: "", titular: "" };
     expect((await page.request.put("/api/negocio", { data: negocio })).ok()).toBe(true);
     expect((await page.request.post("/api/bienvenida", { data: { conceptos: [] } })).ok()).toBe(true);
 

@@ -122,6 +122,7 @@ describe("primeros pasos de una cuenta nueva", () => {
     condicionesPago: "50% de anticipo.",
     garantia: "6 meses.",
     vigenciaDias: 15,
+    anticipoPct: 30,
   };
   const conceptos = [{ concepto: "Pintura interior", categoria: "Pintura", unidad: "m²", precio: 95 }];
 

@@ -1,11 +1,15 @@
 import { and, desc, eq, sql } from "drizzle-orm";
+import { calcularAnticipo } from "./anticipo";
+import { condicionesDe } from "./business";
 import { ESTADOS_SIN_COMPLETAR, quitarFaltantes } from "./cliente";
 import { getDb, type Ejecutor } from "./db/cliente";
 import { cotizaciones, negocios } from "./db/esquema";
 import { aplicarPartidas, partidasEditables } from "./editar-partidas";
+import { AppError } from "./errors";
+import { money2 } from "./format";
 import type { PartidaEditada } from "./schemas";
 import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias, yaVencio } from "./seguimiento";
-import type { PriceEntry, Quote } from "./types";
+import type { AnticipoRegla, Condiciones, PriceEntry, Quote } from "./types";
 
 /**
  * Cotizaciones en Postgres. Todas las funciones piden el negocio: la cotización de otro
@@ -35,6 +39,8 @@ function aQuote(f: Fila): Quote {
     iva: f.iva,
     total: f.total,
     anticipo: f.anticipo,
+    anticipoRegla: f.anticipoRegla,
+    ...(f.condiciones ? { condiciones: f.condiciones } : {}),
     transcripcion: f.transcripcion,
     mensaje: f.mensaje,
     steps: f.steps,
@@ -86,6 +92,8 @@ function aFila(q: Quote, negocioId: string): typeof cotizaciones.$inferInsert {
     iva: limpia.iva,
     total: limpia.total,
     anticipo: limpia.anticipo,
+    anticipoRegla: limpia.anticipoRegla,
+    condiciones: limpia.condiciones ?? null,
     transcripcion: limpia.transcripcion,
     mensaje: limpia.mensaje,
     fotos: limpia.fotos,
@@ -139,22 +147,32 @@ export async function insertQuote(negocioId: string, nueva: QuoteNueva): Promise
 /**
  * Lee la cotización bloqueada, decide el cambio y lo guarda en una sola transacción: entre
  * revisar el estado y escribir no se cuela otro cambio. `cambiar` devuelve null si no procede.
+ *
+ * Aquí también se congelan las condiciones: al dejar de ser borrador la cotización se queda con
+ * las que tiene el negocio en ese momento, y si vuelve a borrador las suelta.
  */
 async function conCandado(
   donde: ReturnType<typeof esDe>,
-  cambiar: (q: Quote) => Partial<Quote> | "sin_conceptos" | null
+  cambiar: (q: Quote, condiciones: Condiciones) => Partial<Quote> | "sin_conceptos" | null
 ): Promise<Cambio> {
   return getDb().transaction(async (tx: Ejecutor) => {
     const [f] = await tx.select().from(cotizaciones).where(donde).limit(1).for("update");
     if (!f) return { ok: false as const, reason: "not_found" as const };
     const actual = aQuote(f);
-    const cambios = cambiar(actual);
+    const [negocio] = await tx
+      .select({ vigenciaDias: negocios.vigenciaDias, condicionesPago: negocios.condicionesPago, garantia: negocios.garantia })
+      .from(negocios)
+      .where(eq(negocios.id, f.negocioId));
+    const condiciones = condicionesDe(actual, negocio);
+    const cambios = cambiar(actual, condiciones);
     if (!cambios) return { ok: false as const, reason: "invalid" as const, from: actual.status };
     if (cambios === "sin_conceptos") return { ok: false as const, reason: "sin_conceptos" as const, from: actual.status };
     if (!Object.keys(cambios).length) return { ok: true as const, quote: actual };
+    const nueva: Quote = { ...actual, ...cambios };
+    nueva.condiciones = nueva.status === "borrador" ? undefined : condiciones;
     const [g] = await tx
       .update(cotizaciones)
-      .set(aFila({ ...actual, ...cambios }, f.negocioId))
+      .set(aFila(nueva, f.negocioId))
       .where(eq(cotizaciones.id, f.id))
       .returning();
     return { ok: true as const, quote: aQuote(g) };
@@ -197,16 +215,9 @@ export async function transitionQuote(
  * y una cotización perdida o vencida ya no se puede aceptar.
  */
 export async function aceptarPorCliente(id: string): Promise<Cambio> {
-  const [negocio] = await getDb()
-    .select({ vigenciaDias: negocios.vigenciaDias })
-    .from(cotizaciones)
-    .innerJoin(negocios, eq(negocios.id, cotizaciones.negocioId))
-    .where(eq(cotizaciones.id, id))
-    .limit(1);
-  if (!negocio) return { ok: false, reason: "not_found" };
-  return conCandado(eq(cotizaciones.id, id), (q) => {
+  return conCandado(eq(cotizaciones.id, id), (q, { vigenciaDias }) => {
     if (q.status === "aceptada" || q.status === "anticipo_pagado") return {};
-    if (q.status === "perdida" || yaVencio(q.createdAt, negocio.vigenciaDias)) return null;
+    if (q.status === "perdida" || yaVencio(q.createdAt, vigenciaDias)) return null;
     if (!q.items.length) return "sin_conceptos";
     const now = new Date();
     return {
@@ -274,4 +285,15 @@ export async function editarPartidas(
   return conCandado(esDe(negocioId, id), (q) =>
     partidasEditables(q.status) ? aplicarPartidas(q, partidas, catalog) : null
   );
+}
+
+/** Cambia cuánto se pide de anticipo. Mismos estados que las partidas: aceptada ya tiene un monto acordado. */
+export async function cambiarAnticipo(negocioId: string, id: string, regla: AnticipoRegla): Promise<Cambio> {
+  return conCandado(esDe(negocioId, id), (q) => {
+    if (!partidasEditables(q.status)) return null;
+    if (regla.tipo === "monto" && regla.valor > q.total) {
+      throw new AppError(`El anticipo no puede pasar del total (${money2(q.total)}).`, 400);
+    }
+    return { anticipoRegla: regla, anticipo: calcularAnticipo(q.total, regla) };
+  });
 }

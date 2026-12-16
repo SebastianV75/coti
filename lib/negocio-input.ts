@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ANTICIPO_PCT_MAX, ANTICIPO_PCT_MIN } from "./anticipo";
 import { cleanPhone, cleanText } from "./security/sanitize-read";
 
 /** Datos del negocio que se editan desde la app. Compartido por el formulario y la API (sin Node). */
@@ -70,6 +71,14 @@ export const negocioInputSchema = z.object(
         .int("La vigencia debe ser un número entero de días.")
         .min(NEGOCIO_LIMITS.vigenciaMin, "La vigencia es de al menos 1 día.")
         .max(NEGOCIO_LIMITS.vigenciaMax, "La vigencia no puede pasar de 365 días.")
+    ),
+    anticipoPct: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v),
+      z
+        .number({ required_error: "Falta el anticipo.", invalid_type_error: "El anticipo debe ser un porcentaje." })
+        .int("El anticipo debe ser un porcentaje sin decimales.")
+        .min(ANTICIPO_PCT_MIN, "El anticipo es de al menos 1%.")
+        .max(ANTICIPO_PCT_MAX, "El anticipo no puede pasar del 100%.")
     ),
     rfc: opcional(NEGOCIO_LIMITS.rfc).transform((s) => s.toUpperCase()),
     correo: opcional(NEGOCIO_LIMITS.correo).refine(

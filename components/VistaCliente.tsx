@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, FileTextIcon, MessageCircleQuestionMarkIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Quote, QuoteStatus } from "@/lib/types";
+import { etiquetaAnticipo } from "@/lib/anticipo";
 import { money2, TEXTO, unidadPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import Logo from "@/components/Logo";
@@ -175,7 +176,7 @@ export default function VistaCliente({
               </>
             ) : (
               <>
-                <h2 className="type-caption text-console-muted">Anticipo del 50% para apartar la fecha</h2>
+                <h2 className="type-caption text-console-muted">{etiquetaAnticipo(quote)} para apartar la fecha</h2>
                 <p className="type-amount-xl mt-1 break-words">{money2(quote.anticipo)}</p>
                 <p className="type-caption tnum text-console-muted">
                   de un total de {money2(quote.total)} · {TEXTO.saldo}: {money2(saldo)}

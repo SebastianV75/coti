@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { ANTICIPO_PCT_MAX, ANTICIPO_PCT_MIN } from "./anticipo";
 import { AppError } from "./errors";
 import { normalizarNombre, normalizarTelefono } from "./cliente";
+import { round2 } from "./format";
 import { MAX_DIAS_POSPONER } from "./seguimiento";
 import { STATUSES, type QuoteStatus } from "./types";
 
@@ -142,6 +144,37 @@ export const editarPartidasBodySchema = z
 
 export type EditarPartidasBody = z.infer<typeof editarPartidasBodySchema>;
 export type PartidaEditada = EditarPartidasBody["partidas"][number];
+
+/** Cambiar el anticipo: porcentaje entero del total o monto en pesos. El tope del monto es el total y lo revisa la tienda. */
+export const anticipoBodySchema = z
+  .object(
+    {
+      anticipo: z.discriminatedUnion(
+        "tipo",
+        [
+          z.object({
+            tipo: z.literal("porcentaje"),
+            valor: z
+              .number({ required_error: "Falta el porcentaje.", invalid_type_error: "El porcentaje debe ser un número." })
+              .int("El porcentaje va sin decimales.")
+              .min(ANTICIPO_PCT_MIN, "El anticipo es de al menos 1%.")
+              .max(ANTICIPO_PCT_MAX, "El anticipo no puede pasar del 100%."),
+          }),
+          z.object({
+            tipo: z.literal("monto"),
+            valor: z
+              .number({ required_error: "Falta el monto.", invalid_type_error: "El monto debe ser un número." })
+              .finite("El monto debe ser un número.")
+              .transform(round2)
+              .refine((n) => n > 0, "El monto debe ser mayor que cero."),
+          }),
+        ],
+        { errorMap: (_, ctx) => ({ message: ctx.defaultError === "Required" ? "Falta el anticipo." : "El anticipo es un porcentaje o un monto." }) }
+      ),
+    },
+    { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo anticipo." }
+  )
+  .strict("Solo se manda el anticipo.");
 
 /**
  * Transiciones permitidas. Mismo estado = idempotente (se permite).

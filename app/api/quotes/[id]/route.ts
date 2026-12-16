@@ -1,10 +1,11 @@
 import { paraCliente } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
-import { borrarBorrador, completarDatosCliente, editarPartidas, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/quote-store";
+import { borrarBorrador, cambiarAnticipo, completarDatosCliente, editarPartidas, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/quote-store";
 import { negocioDeApi } from "@/lib/sesion";
 import { listCatalog } from "@/lib/catalog-store";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
 import {
+  anticipoBodySchema,
   canTransition,
   completarDatosBodySchema,
   editarPartidasBodySchema,
@@ -73,6 +74,18 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       if (!done.ok) {
         if (done.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
         return errorResponse("Solo se pueden cambiar las partidas de una cotización en borrador o enviada.", 400);
+      }
+      return NextResponse.json({ quote: paraCliente(done.quote) });
+    }
+
+    // Cambiar cuánto se pide de anticipo: el importe lo calcula el servidor.
+    if (json && typeof json === "object" && !Array.isArray(json) && "anticipo" in json) {
+      const anticipo = anticipoBodySchema.safeParse(json);
+      if (!anticipo.success) throw new AppError(firstIssue(anticipo.error), 400);
+      const done = await cambiarAnticipo(negocioId, id, anticipo.data.anticipo);
+      if (!done.ok) {
+        if (done.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
+        return errorResponse("Solo se puede cambiar el anticipo de una cotización en borrador o enviada.", 400);
       }
       return NextResponse.json({ quote: paraCliente(done.quote) });
     }

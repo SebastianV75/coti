@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { AgentStep, LineItem, Quote } from "../types";
+import type { AgentStep, AnticipoRegla, Condiciones, LineItem, Quote } from "../types";
 
 /**
  * Tablas de Coti en Postgres. Los cambios se hacen aquí y luego `pnpm db:generar`
@@ -108,6 +108,7 @@ export const negocios = pgTable("negocios", {
   condicionesPago: text("condiciones_pago").notNull(),
   garantia: text("garantia").notNull(),
   vigenciaDias: integer("vigencia_dias").notNull(),
+  anticipoPct: integer("anticipo_pct").notNull().default(50),
   /** Datos para que el cliente deposite el anticipo. Vacíos: la página del cliente no los muestra. */
   banco: text("banco").notNull().default(""),
   clabe: text("clabe").notNull().default(""),
@@ -163,6 +164,9 @@ export const cotizaciones = pgTable(
     iva: dinero("iva").notNull(),
     total: dinero("total").notNull(),
     anticipo: dinero("anticipo").notNull(),
+    anticipoRegla: jsonb("anticipo_regla").$type<AnticipoRegla>().notNull().default({ tipo: "porcentaje", valor: 50 }),
+    /** Copia de las condiciones del negocio. Vacía en los borradores. */
+    condiciones: jsonb("condiciones").$type<Condiciones>(),
     transcripcion: text("transcripcion").notNull(),
     mensaje: text("mensaje").notNull(),
     fotos: integer("fotos").notNull(),
