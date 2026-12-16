@@ -29,6 +29,8 @@ function bool(raw: string | undefined, fallback: boolean): boolean {
 export type SecurityConfig = {
   /** Si se confía en x-real-ip / x-forwarded-for (solo detrás de un proxy que los reescribe). */
   trustProxy: boolean;
+  /** Única cabecera de la que se toma la IP, si el proxy usa una propia (Cloudflare). */
+  ipHeader?: string;
   rate: {
     /** POST /api/quotes: lo que gasta IA y CPU. */
     create: Quota;
@@ -55,6 +57,7 @@ export type SecurityConfig = {
 export function securityConfig(env: Record<string, string | undefined> = process.env): SecurityConfig {
   return {
     trustProxy: bool(env.COTI_TRUST_PROXY, env.NODE_ENV === "production"),
+    ipHeader: env.COTI_CABECERA_IP?.trim().toLowerCase() || undefined,
     rate: {
       create: parseQuota(env.COTI_RATE_CREATE, { limit: 8, windowMs: 10 * 60_000 }),
       write: parseQuota(env.COTI_RATE_WRITE, { limit: 30, windowMs: 10 * 60_000 }),

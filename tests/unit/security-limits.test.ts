@@ -89,6 +89,14 @@ describe("clientIp", () => {
     expect(clientIp(h({ "x-forwarded-for": "basura" }), true)).toBe("unknown");
   });
 
+  it("con una cabecera propia del proxy ignora las que puede escribir el visitante", () => {
+    const { ipHeader } = securityConfig({ COTI_CABECERA_IP: "CF-Connecting-IP" });
+    const falsas = { "x-real-ip": "6.6.6.6", "x-forwarded-for": "6.6.6.7, 9.9.9.9" };
+    expect(clientIp(h({ ...falsas, "cf-connecting-ip": "9.9.9.9" }), true, ipHeader)).toBe("9.9.9.9");
+    expect(clientIp(h(falsas), true, ipHeader)).toBe("unknown");
+    expect(securityConfig({}).ipHeader).toBeUndefined();
+  });
+
   it("normaliza IPv4 con puerto, IPv4 mapeada e IPv6 por /64", () => {
     expect(normalizeIp("1.2.3.4:5678")).toBe("1.2.3.4");
     expect(normalizeIp("::ffff:1.2.3.4")).toBe("1.2.3.4");

@@ -8,6 +8,10 @@
  * x-forwarded-for. Sin proxy de confianza, todos comparten la clave "direct" y el
  * límite global sigue protegiendo.
  *
+ * Cloudflare no reescribe esas dos: deja pasar la x-real-ip del visitante y agrega la IP al
+ * final de x-forwarded-for. Detrás de su túnel se define `COTI_CABECERA_IP=cf-connecting-ip`,
+ * que sí fija Cloudflare, y entonces solo se lee esa.
+ *
  * IPv6 se agrupa por /64: un atacante suele controlar un /64 entero y podría
  * rotar direcciones para saltarse el límite.
  */
@@ -43,8 +47,9 @@ export function normalizeIp(raw: string): string | null {
   return null;
 }
 
-export function clientIp(headers: Headers, trustProxy: boolean): string {
+export function clientIp(headers: Headers, trustProxy: boolean, header?: string): string {
   if (!trustProxy) return "direct";
+  if (header) return normalizeIp(headers.get(header) ?? "") ?? "unknown";
   const real = headers.get("x-real-ip");
   if (real) {
     const ip = normalizeIp(real);

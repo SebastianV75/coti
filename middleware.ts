@@ -45,7 +45,7 @@ export async function middleware(req: NextRequest) {
 
   const cfg = securityConfig();
   const { limit, windowMs } = quotaFor(bucket, cfg);
-  const ip = clientIp(req.headers, cfg.trustProxy);
+  const ip = clientIp(req.headers, cfg.trustProxy, cfg.ipHeader);
   const result = await store.hit(`${bucket}:${ip}`, limit, windowMs);
 
   if (!result.ok) {
