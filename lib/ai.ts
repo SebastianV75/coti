@@ -213,7 +213,14 @@ function quienEs(negocio: NegocioPrompt): string {
   return `Eres Coti, el asistente de cotizaciones ${de}, en ${ciudad}.`;
 }
 
-const tiene = (catalog: readonly PriceEntry[], id: string) => catalog.some((p) => p.id === id);
+/**
+ * Se compara por nombre: en cada negocio los conceptos tienen su propio id, aunque vengan de la
+ * misma plantilla.
+ */
+const tiene = (catalog: readonly PriceEntry[], idDeEjemplo: string) => {
+  const concepto = CATALOG.find((p) => p.id === idDeEjemplo)?.concepto;
+  return catalog.some((p) => p.concepto === concepto);
+};
 
 /** Reglas que solo aplican si el negocio conserva esos conceptos de ejemplo. */
 function reglasDeEjemplo(catalog: readonly PriceEntry[]): string {
