@@ -26,14 +26,14 @@ Obligatorias:
 | `DATABASE_URL` | `postgres://usuario:clave@servidor:5432/base` |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32`. Firma las sesiones: cambiarla cierra la de todos. Distinta en cada ambiente. |
 | `COTI_URL_PUBLICA` | La dirección con la que se entra, con `https://`. La usan las cookies de sesión y el link del PDF. En Railway se toma del dominio del servicio. |
-| `SMTP_URL` | Servidor de correo para los códigos de acceso. Sin ella nadie puede entrar. |
+| `RESEND_API_KEY` o `SMTP_URL` | Correo para los códigos de acceso. Sin una de las dos nadie puede entrar. Ver [Correo](#correo). |
 | `ANTHROPIC_API_KEY` | `sk-ant-…`. Sin ella no se puede cotizar. |
 
 Opcionales:
 
 | Nombre | Nota |
 |---|---|
-| `COTI_CORREO_DE` | Remitente: `Coti <hola@ejemplo.mx>`. |
+| `COTI_CORREO_DE` | Remitente: `Coti <hola@ejemplo.mx>`. Obligatoria con Resend. |
 | `GROQ_API_KEY` y `COTI_STT=groq` | Transcripción de la nota de voz en la nube. Recomendado: responde en segundos y no gasta memoria del servidor. |
 | `ANTHROPIC_MODEL` | Por defecto `claude-sonnet-5-5`. |
 | `COTI_MODO_DEMO=true` | Deja cotizar sin llave de Anthropic, con reglas simples. Solo para pruebas. |
@@ -54,15 +54,21 @@ Límites de gasto y abuso (el valor es el que se usa si no se definen):
 
 Aparte, fijar un tope mensual en la consola de Anthropic y en la de Groq.
 
-### Correo con Gmail
+### Correo
 
-Sirve para empezar (Google limita a unos 500 correos por día):
+**Resend** (recomendado, y lo que hay que usar en Railway: sus planes Free y Hobby bloquean SMTP):
+
+1. Verificar un dominio propio en <https://resend.com/domains> con los registros DNS que indica. Sin dominio,
+   Resend solo manda correos a la dirección de la propia cuenta.
+2. Crear una llave con permiso de envío.
+3. `RESEND_API_KEY=re_…` y `COTI_CORREO_DE=Coti <hola@tudominio.mx>`.
+
+**Gmail por SMTP**, para empezar sin dominio donde SMTP esté permitido, como un servidor propio (Google limita
+a unos 500 correos por día):
 
 1. Activar la verificación en dos pasos de la cuenta.
 2. Crear una contraseña de aplicación en <https://myaccount.google.com/apppasswords>.
 3. `SMTP_URL=smtps://cuenta%40gmail.com:contraseñadeaplicación@smtp.gmail.com:465` (la arroba va como `%40` y la contraseña sin espacios).
-
-Con dominio propio conviene un servicio de envío (Resend, Amazon SES, Postmark): solo cambia `SMTP_URL`.
 
 ## Coolify
 
@@ -112,7 +118,9 @@ Para recuperar una base: `docker exec -i <contenedor> pg_restore --no-owner --cl
 1. **New Project** → **Deploy from GitHub repo**. [`railway.json`](../railway.json) ya indica el Dockerfile y el healthcheck.
 2. En el mismo proyecto, **Create** → **Database** → **PostgreSQL**.
 3. En el servicio de Coti, variable `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`, y las demás obligatorias.
-4. **Settings** → **Networking** → **Generate Domain**.
+4. Correo con Resend (ver [Correo](#correo)) y `COTI_STT=groq`: así Coti no necesita volumen. El plan Free permite
+   un solo volumen y lo usa Postgres.
+5. **Settings** → **Networking** → **Generate Domain**.
 
 No agregar `PORT` ni `HOSTNAME`: los resuelve Railway.
 
@@ -134,7 +142,7 @@ curl https://<dominio>/api/health
 ```
 
 - `db: "error"` (HTTP 503) → la base no responde o no tiene las tablas.
-- `correo: false` → falta `SMTP_URL`: nadie puede entrar.
+- `correo: false` → falta `RESEND_API_KEY` con `COTI_CORREO_DE`, o `SMTP_URL`: nadie puede entrar.
 - `ai: false` → falta `ANTHROPIC_API_KEY`.
 
 ## Transcripción de la nota de voz
