@@ -838,7 +838,13 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [enviada, setEnviada] = useState(false);
+  const [recienGuardado, setRecienGuardado] = useState(false);
   const enviarRef = useRef<HTMLAnchorElement | null>(null);
+
+  // El campo desaparece al guardar: el foco pasa al botón que lo reemplaza.
+  useEffect(() => {
+    if (recienGuardado) enviarRef.current?.focus();
+  }, [recienGuardado]);
 
   const payUrl = linkDePago(useOrigin(), quote.id);
   const href = waLink(telefono, mensajeCotizacion(quote, payUrl));
@@ -863,8 +869,7 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
       if (res.ok) {
         const data = (await res.json()) as { quote: Quote };
         setTelefono(data.quote.cliente.telefono);
-        // El campo desaparece: el foco pasa al botón que lo reemplaza.
-        requestAnimationFrame(() => enviarRef.current?.focus());
+        setRecienGuardado(true);
       } else {
         setError(await apiError(res, "No se pudo guardar el teléfono. Inténtalo otra vez."));
       }
