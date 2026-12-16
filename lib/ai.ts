@@ -268,6 +268,7 @@ Cómo elegir conceptos
 1. Usa solo ids del catálogo. Elige un id cuando el concepto corresponde a lo que se pidió o a lo que el trabajo necesita según las fotos. Fíjate en el texto del concepto, no solo en la categoría.
 2. Si piden algo que no tiene concepto en el catálogo, usa id "${FUERA_DE_CATALOGO}" con una descripción breve y su cantidad si la hay. No lo cambies por un concepto parecido que sea otra cosa.
 3. No agregues trabajos que nadie pidió.${reglasDeEjemplo(catalog)}
+   Nunca dejes fuera el trabajo principal. Si el catálogo tiene varias opciones para lo mismo (otro sistema, material o calidad) y no dicen cuál, cotiza una sola: la primera que aparece en el catálogo, con su cantidad. Anota en faltantes cuál usaste y que se confirme.
 
 Cantidades y unidades
 4. Da cada cantidad en la unidad del concepto en el catálogo y repite esa unidad en "unidad". Convierte tú: "6 por 9" o "6x9" son 54 m²; en superficies "metros" a secas son m²; en grietas o tramos son metros lineales (ml); si solo te dan centímetros de un tramo usa unidad "cm" y el sistema convierte. No conviertas horas a días ni piezas a lotes: si la unidad dicha no es la del concepto, pon la cantidad como la dijeron con su unidad y el sistema lo marca para revisar. Si dan varias cantidades para el mismo concepto, súmalas.

@@ -80,6 +80,8 @@ describe("schema y prompt armados con el catálogo vigente", () => {
 
   it("el prompt lista los conceptos como datos, sin precios ni costos, y sin texto que cierre etiquetas", () => {
     const p = systemPrompt(CATALOGO, { nombre: "Climas del Bajío", giro: "Climas y refrigeración", ciudad: "León" });
+    // Vale para cualquier lista de precios, no solo para la de ejemplo.
+    expect(p).toContain("Nunca dejes fuera el trabajo principal");
     expect(p).toContain(MINISPLIT.id);
     expect(p).toContain("Instalación de minisplit 1 ton");
     expect(p).toContain("Climas del Bajío");
