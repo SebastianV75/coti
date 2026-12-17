@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { MessageSquareQuoteIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useRefrescar } from "@/lib/client/refrescar";
@@ -373,11 +373,16 @@ export default function EditarCotizacion({
   useLayoutEffect(() => {
     if (window.location.hash !== ANCLA_EDITAR) return;
     setAbierto(true);
-    requestAnimationFrame(() => {
-      window.history.replaceState(null, "", window.location.pathname);
-      tituloRef.current?.focus();
-    });
+    requestAnimationFrame(() => window.history.replaceState(null, "", window.location.pathname));
   }, []);
+
+  // El foco se mueve cuando el título o el botón ya están en la página.
+  const estaba = useRef(abierto);
+  useEffect(() => {
+    if (estaba.current === abierto) return;
+    estaba.current = abierto;
+    (abierto ? tituloRef : abrirRef).current?.focus();
+  }, [abierto]);
 
   const campoId = (c: Campo) => `${uid}-${c}`;
   // Vacía desde el principio: se pueden corregir los datos y dejar los conceptos para después.
@@ -390,13 +395,9 @@ export default function EditarCotizacion({
     setErrores({});
     p.reiniciar();
     setAbierto(true);
-    requestAnimationFrame(() => tituloRef.current?.focus());
   }
 
-  function cerrar() {
-    setAbierto(false);
-    requestAnimationFrame(() => abrirRef.current?.focus());
-  }
+  const cerrar = () => setAbierto(false);
 
   function escribir(campo: Campo, valor: string) {
     setDatos((d) => ({ ...d, [campo]: valor }));
