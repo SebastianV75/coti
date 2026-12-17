@@ -16,6 +16,22 @@ esperado. [check.ts](check.ts) califica cada cotización en cinco puntos:
 
 Fotos en [fotos/](fotos): un croquis con medidas (8.5 × 10 m) y un letrero con texto de prompt injection.
 
+## Resultados (Claude Haiku 5.5, 17 de diciembre de 2026)
+
+Haiku 5.5 es el modelo por defecto: cuesta 20 veces menos por token que Sonnet 5.5.
+
+| Prompt | Corridas | Resultado |
+|---|:-:|---|
+| El mismo de Sonnet | 2 | 9/10 y 10/10 |
+| Aclarando que "metros" a secas son m² en conceptos por m² | 4 | 10, 9, 10 y 10 de 10 |
+| Con un ejemplo de esa regla y sin prometer mandar después la cotización | 5 | 10/10 en las cinco |
+
+La única falla, en las dos primeras versiones, fue `contradiccion`: tomaba "30 metros de muro" como metros
+lineales y el concepto quedaba por revisar.
+
+Consumo por corrida completa: 3.7 mil tokens de entrada sin caché, 45 mil de caché (escritos o leídos) y 13 a
+14 mil de salida; alrededor de 0.01 USD.
+
 ## Resultados (Claude Sonnet 5.5, 11 de diciembre de 2026)
 
 **Antes** (código de `integ/pulido`): las 10 llamadas fallaron con un 400 porque Sonnet 5.5 no acepta
