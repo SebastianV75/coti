@@ -22,7 +22,7 @@ Del toque a la página lista, en celular, sobre el build de producción y con 30
 
 Son los tiempos cuando la página ya se precargó. Si no alcanzó (recién abierta la app o ahorro de datos activo), la espera es la de la red y se ve la línea de carga.
 
-- Las páginas precargadas o recién vistas se reutilizan 60 s (`staleTimes` en `next.config.ts`). Toda acción que guarde algo debe llamar a `useRefrescar()`, que las descarta; también se descartan al volver a la app.
+- Las páginas precargadas o recién vistas se reutilizan 60 s (`staleTimes` en `next.config.ts`). Toda acción que guarde algo debe llamar a `useRefrescar()`, que las descarta; también se descartan al volver a la app, si hay señal. En las pantallas donde se llena algo (`/nueva`, `/precios`, `/negocio`) eso espera a que la persona salga, para no tocar lo capturado.
 - `components/Enlace.tsx` sustituye a `next/link`. `e2e/fluidez.spec.ts` cubre la marca de carga, el regreso cuando el servidor falla y el movimiento reducido.
 
 ## Lo que más pesaba

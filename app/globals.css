@@ -351,6 +351,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Con el celular de lado, la muesca no tapa el contenido. De pie vale 0. */
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
   /* En celular: sin el destello gris del navegador al tocar ni la espera por un doble toque.
      Cada control muestra su propia respuesta al presionarlo. */

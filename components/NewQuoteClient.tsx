@@ -47,6 +47,14 @@ const PASOS_PREVIOS = [
   "Dejártela lista para mandar por WhatsApp",
 ];
 
+/**
+ * Lo capturado y sin generar. Vive fuera del componente para que siga ahí si la persona va a
+ * revisar un precio y regresa; al recargar la página o cambiar de cuenta se borra.
+ */
+type Captura = { photos: Photo[]; audio: Blob | null; audioUrl: string | null; seconds: number; note: string; example: boolean };
+const VACIA: Captura = { photos: [], audio: null, audioUrl: null, seconds: 0, note: "", example: false };
+let captura = VACIA;
+
 /** Límite de la nota escrita; el servidor recorta lo que pase de aquí (lib/schemas.ts). */
 const NOTA_MAX = 2000;
 
@@ -65,12 +73,12 @@ const RESPUESTA_ILEGIBLE = "Coti no respondió bien. Inténtalo en un momento y 
 
 /** `ejemplo`: un trabajo del oficio del negocio, para que la prueba salga con sus precios. */
 export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | null }) {
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const [audio, setAudio] = useState<Blob | null>(null);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [note, setNote] = useState("");
+  const [photos, setPhotos] = useState(captura.photos);
+  const [audio, setAudio] = useState(captura.audio);
+  const [audioUrl, setAudioUrl] = useState(captura.audioUrl);
+  const [note, setNote] = useState(captura.note);
   const [recording, setRecording] = useState(false);
-  const [seconds, setSeconds] = useState(0);
+  const [seconds, setSeconds] = useState(captura.seconds);
   const [dragging, setDragging] = useState(false);
 
   const [phase, setPhase] = useState<"idle" | "working" | "done" | "error">("idle");
@@ -81,7 +89,7 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
   const [error, setError] = useState<string | null>(null);
   // Si la API frenó la solicitud por límite de uso (429/503): esperar en vez de reintentar ya.
   const [limited, setLimited] = useState(false);
-  const [example, setExample] = useState(false);
+  const [example, setExample] = useState(captura.example);
   const [loadingExample, setLoadingExample] = useState(false);
   // Archivos que no eran imágenes: se avisa en vez de ignorarlos callados.
   const [aviso, setAviso] = useState<string | null>(null);
@@ -132,8 +140,13 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audio]);
 
+  const montada = useRef(false);
   useEffect(() => {
+    montada.current = true;
     return () => {
+      montada.current = false;
+      // Salir a media grabación la termina: el micrófono se apaga y lo grabado se conserva.
+      recorder.current?.stop();
       if (timer.current) clearInterval(timer.current);
       if (reveal.current) clearInterval(reveal.current);
     };
@@ -181,9 +194,14 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
       };
       mr.onstop = () => {
         const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
-        recienGrabada.current = true;
-        setVoice(new Blob(chunks.current, { type }));
+        const voz = new Blob(chunks.current, { type });
         stream.getTracks().forEach((t) => t.stop());
+        if (!montada.current) {
+          captura = { ...captura, audio: voz, audioUrl: URL.createObjectURL(voz) };
+          return;
+        }
+        recienGrabada.current = true;
+        setVoice(voz);
       };
       mr.start();
       setExample(false);
@@ -299,6 +317,7 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
         );
       }
 
+      captura = VACIA;
       setQuote(data.quote);
       refrescar();
       setDemo(Boolean(data.demo));
@@ -334,7 +353,13 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
   const busy = phase === "working";
   const firmaActual = [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#");
   // Ya se armó con esto mismo: otro toque solo crearía un duplicado.
-  const yaGenerada = phase === "done" && firmaGenerada === firmaActual;
+  const generada = firmaGenerada === firmaActual;
+  const yaGenerada = phase === "done" && generada;
+
+  // Lo que ya se volvió cotización no se conserva: la próxima empieza en blanco.
+  useEffect(() => {
+    captura = generada ? VACIA : { photos, audio, audioUrl, seconds, note, example };
+  }, [generada, photos, audio, audioUrl, seconds, note, example]);
 
   // En celular, con algo cargado, "Generar" se queda pegado abajo mientras se llena el formulario.
   const barraFija = ready && !yaGenerada;

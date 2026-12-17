@@ -48,7 +48,7 @@ Límites de gasto y abuso (el valor es el que se usa si no se definen):
 | `COTI_MAX_AGENT_RUNS_PER_DAY` | `300` | Lo mismo, por día. |
 | `COTI_AGENT_CONCURRENCY` | `2` | Cotizaciones al mismo tiempo; `COTI_AGENT_QUEUE` (4) esperan turno. |
 | `COTI_RATE_ACCESS` | `20/600` | Códigos e intentos de entrar por IP: `límite/segundos`. |
-| `COTI_RATE_CREATE` | `8/600` | Cotizaciones nuevas por IP. También `COTI_RATE_WRITE`, `COTI_RATE_READ` y `COTI_RATE_PAGE`. |
+| `COTI_RATE_CREATE` | `8/600` | Cotizaciones nuevas por IP. También `COTI_RATE_WRITE` (cambios a datos, `120/600`), `COTI_RATE_READ` y `COTI_RATE_PAGE`. |
 | `COTI_TRUST_PROXY` | `true` en producción | Toma la IP del cliente de `X-Real-IP` / `X-Forwarded-For`. |
 | `COTI_CABECERA_IP` | vacío | Toma la IP solo de esta cabecera. Detrás de Cloudflare es obligatoria: `cf-connecting-ip`, porque las otras dos las puede escribir el visitante. |
 | `COTI_ALLOWED_ORIGINS` | vacío | Orígenes extra, separados por coma, que pueden escribir en la API. |

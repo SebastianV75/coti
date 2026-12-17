@@ -4,9 +4,23 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
 import { direccion, EASE_OUT, movimientoReducido, PESTANAS } from "@/lib/client/movimiento";
 import { useRefrescar } from "@/lib/client/refrescar";
-import { ahorraDatos, cuandoLibre, precarga, VIGENCIA_PRECARGA_S } from "@/lib/client/precarga";
+import { ahorraDatos, cuandoLibre, pedir, precarga, VIGENCIA_PRECARGA_S } from "@/lib/client/precarga";
 
 const SECCIONES = [...PESTANAS, "/nueva"];
+
+/** Pantallas donde se está llenando algo: lo nuevo del servidor puede esperar a que salgan de ahí. */
+const CAPTURA = ["/nueva", "/precios", "/negocio"];
+let refrescarAlSalir = false;
+
+/**
+ * Si `router.refresh()` no alcanza el servidor, Next recarga la página completa y, sin señal, la
+ * cambia por el error del navegador. Por eso se pregunta antes.
+ */
+const hayServidor = () =>
+  fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then(
+    (r) => r.ok,
+    () => false
+  );
 
 /** Última página vista. Vive fuera del componente porque cada página monta su propia barra. */
 let anterior: string | null = null;
@@ -28,12 +42,19 @@ export default function Navegacion() {
   const refrescar = useRefrescar();
 
   useEffect(() => {
-    const alVolver = () => {
-      if (document.visibilityState === "visible") refrescar();
+    if (refrescarAlSalir && !CAPTURA.includes(ruta)) {
+      refrescarAlSalir = false;
+      refrescar();
+    }
+    const alVolver = async () => {
+      if (document.visibilityState !== "visible") return;
+      // Abrir la cámara o la galería también es salir y volver: ahí no se toca la página.
+      if (CAPTURA.includes(ruta)) refrescarAlSalir = true;
+      else if (await hayServidor()) refrescar();
     };
     document.addEventListener("visibilitychange", alVolver);
     return () => document.removeEventListener("visibilitychange", alVolver);
-  }, [refrescar]);
+  }, [ruta, refrescar]);
 
   useEffect(() => {
     if (ahorraDatos()) return;
@@ -41,7 +62,7 @@ export default function Navegacion() {
     // Las que siguen vigentes no se vuelven a pedir.
     const precargar = () => {
       ultima = Date.now();
-      for (const s of SECCIONES) if (s !== ruta) router.prefetch(s);
+      for (const s of SECCIONES) if (s !== ruta) pedir(router, s);
     };
     const cancelar = cuandoLibre(precargar);
     precarga.renovar = precargar;
