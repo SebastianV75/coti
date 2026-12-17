@@ -17,6 +17,20 @@ arrancar) y el endpoint `GET /api/health`.
 GitHub Actions construye la imagen en cada push a esas ramas
 ([`imagen.yml`](../.github/workflows/imagen.yml)). El servidor solo la descarga.
 
+### De una rama a producción
+
+| Momento | Qué se revisa |
+|---|---|
+| En la rama, antes de integrarla a `dev` | `pnpm typecheck`, `pnpm lint`, `pnpm test` y las E2E de lo que cambió: `E2E_PORT=<libre> pnpm test:e2e e2e/<archivo>.spec.ts` |
+| Push a `dev` | [`ci.yml`](../.github/workflows/ci.yml): tipos, lint, unitarias y build |
+| PR de `dev` a `main` | Lo mismo y todas las E2E ([`e2e.yml`](../.github/workflows/e2e.yml)) |
+| Push a `main` | Nada más: se publica lo que ya pasó en el PR |
+
+`main` está protegida en GitHub: solo recibe PR, con las dos revisiones en verde, y la regla también vale para el
+dueño del repo. El PR se fusiona con «Create a merge commit»: con squash, `dev` y `main` dejarían de compartir historia.
+
+Si dos ramas se integran a `dev` casi al mismo tiempo, la revisión de la primera se cancela; la última incluye a las dos.
+
 ## Variables
 
 Obligatorias:
