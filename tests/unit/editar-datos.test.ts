@@ -60,7 +60,7 @@ describe("editarCotizacionBodySchema · datos", () => {
 
 describe("cambiarNombreEnMensaje", () => {
   it.each([
-    ["Hola Laura, te comparto la cotización.", "Laura Mendoza", "Lorena Mendoza", "Hola Lorena, te comparto la cotización."],
+    ["Hola Laura, le comparto la cotización.", "Laura Mendoza", "Lorena Mendoza", "Hola Lorena, le comparto la cotización."],
     ["Hola Laura Mendoza, gracias.", "Laura Mendoza", "Lorena Díaz", "Hola Lorena Díaz, gracias."],
     ["Hola Sr. Pérez, gracias.", "Sr. Pérez", "Mario Pérez", "Hola Mario Pérez, gracias."],
     ["Hola Ana, pinto la ventana.", "Ana", "Eva", "Hola Eva, pinto la ventana."],

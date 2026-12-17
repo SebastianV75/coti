@@ -51,7 +51,7 @@ const leida = {
   ],
   faltantes: [],
   hallazgos: [],
-  mensaje: "Hola Juan, te comparto la cotización.",
+  mensaje: "Hola Juan, le comparto la cotización.",
 };
 
 describe("schema y prompt armados con el catálogo vigente", () => {

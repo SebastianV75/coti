@@ -29,7 +29,7 @@ export async function generateMetadata({
   const r = await loadQuote(id);
   if (!r) return { title: "Cotización no encontrada", robots: { index: false, follow: false } };
   const title = `Cotización ${r.quote.folio} · ${r.negocio.nombre}`;
-  const description = `Total ${money2(r.quote.total)} con IVA. Ábrela para ver los conceptos y aceptarla.`;
+  const description = `Total ${money2(r.quote.total)} con IVA. Ábrala para ver los conceptos y aceptarla.`;
   return {
     title,
     description,

@@ -73,9 +73,9 @@ export default function VistaCliente({
     try {
       const res = await fetch(`/api/pagar/${quote.id}/aceptar`, { method: "POST" });
       if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
-      else setError(await apiError(res, "No se pudo registrar tu respuesta. Inténtalo otra vez."));
+      else setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
     } catch {
-      setError("Revisa tu conexión e inténtalo otra vez.");
+      setError("Revise su conexión e inténtelo otra vez.");
     } finally {
       setBusy(false);
     }
@@ -97,7 +97,7 @@ export default function VistaCliente({
                 <Folio>{quote.folio}</Folio>
               </p>
               <h1 id="cotizacion-titulo" className="type-title break-words text-foreground">
-                {trabajo ? `Tu cotización de ${minuscula(trabajo)}` : "Tu cotización"}
+                {trabajo ? `Su cotización de ${minuscula(trabajo)}` : "Su cotización"}
               </h1>
             </div>
 
@@ -193,7 +193,7 @@ export default function VistaCliente({
                   Esta cotización ya no está vigente
                 </p>
                 <p className="type-body text-muted-foreground">
-                  Si todavía quieres el trabajo, pídele a{" "}
+                  Si todavía quiere el trabajo, pídale a{" "}
                   <strong className="font-semibold text-foreground">{businessName}</strong> una cotización nueva.
                 </p>
                 {duda && (
@@ -212,7 +212,7 @@ export default function VistaCliente({
                   Anticipo recibido
                 </p>
                 <p className="type-body text-muted-foreground">
-                  <strong className="font-semibold text-foreground">{businessName}</strong> ya recibió tu anticipo. Tu
+                  <strong className="font-semibold text-foreground">{businessName}</strong> ya recibió su anticipo. Su
                   trabajo quedó apartado.
                 </p>
               </div>
@@ -225,12 +225,12 @@ export default function VistaCliente({
                     className={cn("sello mb-3 text-[1.75rem] text-info", recienAceptada && "animate-stamp [animation-delay:80ms]")}
                   />
                   <p ref={listoRef} tabIndex={-1} role="status" className="type-title text-foreground outline-none">
-                    Aceptaste la cotización
+                    Usted aceptó la cotización
                   </p>
                   <p className="type-body text-muted-foreground">
                     {cuenta
-                      ? "Para apartar la fecha, deposita el anticipo a esta cuenta."
-                      : `${businessName} te dirá cómo dar el anticipo para apartar la fecha.`}
+                      ? "Para apartar la fecha, deposite el anticipo a esta cuenta."
+                      : `${businessName} le dirá cómo dar el anticipo para apartar la fecha.`}
                   </p>
                 </div>
                 {cuenta && <DatosCuenta cuenta={cuenta} negocio={businessName} folio={quote.folio} />}
@@ -248,7 +248,7 @@ export default function VistaCliente({
                 {error && (
                   <Alert variant="destructive">
                     <TriangleAlertIcon />
-                    <AlertTitle>No se guardó tu respuesta</AlertTitle>
+                    <AlertTitle>No se guardó su respuesta</AlertTitle>
                     <AlertDescription>{error}</AlertDescription>
                   </Alert>
                 )}
@@ -259,7 +259,7 @@ export default function VistaCliente({
                 <p className="type-caption text-center text-muted-foreground">
                   {quote.items.length === 0
                     ? `${businessName} todavía está preparando esta cotización.`
-                    : `Todavía no pagas nada. Después te decimos cómo dar el anticipo a ${businessName}.`}
+                    : `Todavía no paga nada. Después le decimos cómo dar el anticipo a ${businessName}.`}
                 </p>
               </>
             )}
@@ -270,7 +270,7 @@ export default function VistaCliente({
       <p className="type-micro text-center text-muted-foreground">
         Hecha con Coti. El trato y el pago son directamente con {businessName}.{" "}
         <a href="/privacidad#cliente" className="font-semibold text-foreground underline underline-offset-2">
-          Cómo se usan tus datos
+          Cómo se usan sus datos
         </a>
       </p>
     </div>
@@ -320,7 +320,7 @@ function DatosCuenta({ cuenta, negocio, folio }: { cuenta: Cuenta; negocio: stri
               setCopiada(true);
               toast.success("CLABE copiada");
             } catch {
-              toast.error("No se pudo copiar", { description: "Mantén presionada la CLABE para copiarla." });
+              toast.error("No se pudo copiar", { description: "Mantenga presionada la CLABE para copiarla." });
             }
           }}
         >

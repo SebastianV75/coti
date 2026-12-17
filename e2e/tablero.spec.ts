@@ -144,7 +144,7 @@ test.describe("Tablero (/)", () => {
       const url = new URL((await wa.getAttribute("href"))!);
       expect(url.origin + url.pathname).toBe(`https://wa.me/${enviada.cliente.telefono}`);
       const texto = url.searchParams.get("text")!;
-      expect(texto).toContain("Hola Roberto, ¿cómo estás?");
+      expect(texto).toContain("Hola Roberto, ¿cómo está?");
       expect(texto).toContain(`la cotización ${enviada.folio} de pintura de casa completa por dentro`);
       expect(texto).toContain(`El total es ${mx2(enviada.total)}`);
       expect(texto).toContain(`anticipo de ${mx2(enviada.anticipo)}`);
@@ -164,7 +164,7 @@ test.describe("Tablero (/)", () => {
       const url = new URL((await wa.getAttribute("href"))!);
       expect(url.pathname).toBe(`/${aceptada.cliente.telefono}`);
       const texto = url.searchParams.get("text")!;
-      expect(texto).toContain("Hola Casa Ferretera del Sur, ¿cómo estás?");
+      expect(texto).toContain("Hola Casa Ferretera del Sur, ¿cómo está?");
       expect(texto).toContain("Gracias por aceptar");
       expect(texto).toContain(`solo falta el anticipo de ${mx2(aceptada.anticipo)}`);
       expect(texto).toContain(`http://localhost:${PORT}/pagar/${aceptada.id}`);

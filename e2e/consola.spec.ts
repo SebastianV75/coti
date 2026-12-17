@@ -13,14 +13,14 @@ const PAGINAS: { ruta: string; titulo: string | RegExp; soloLector?: boolean }[]
   { ruta: "/ayuda", titulo: "Cómo se usa Coti" },
   { ruta: "/cotizacion/e2e-enviada", titulo: /Roberto Salas/ },
   { ruta: "/cotizacion/e2e-pagada", titulo: /Laura Mendoza/ },
-  { ruta: "/pagar/e2e-aceptada", titulo: /^Tu cotización de / },
+  { ruta: "/pagar/e2e-aceptada", titulo: /^Su cotización de / },
 ];
 
 /** Lo que se abre sin cuenta. */
 const PUBLICAS: { ruta: string; titulo: string | RegExp }[] = [
   { ruta: "/", titulo: /./ },
   { ruta: "/entrar", titulo: "Entra o crea tu cuenta" },
-  { ruta: "/pagar/e2e-enviada", titulo: /^Tu cotización de / },
+  { ruta: "/pagar/e2e-enviada", titulo: /^Su cotización de / },
 ];
 
 async function visitar(page: Page, ruta: string, titulo: string | RegExp, soloLector = false) {
