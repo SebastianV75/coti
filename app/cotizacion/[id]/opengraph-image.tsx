@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getQuotePublica } from "@/lib/quote-store";
 import { money2 } from "@/lib/format";
-import { OG_SIZE, OG_TONES, OgFrame, OgLabel, OgStamp, ogFonts } from "@/lib/og";
+import { OG_SIZE, OG_TONES, OgFrame, OgLabel, OgStamp, ogFonts, ogMontoSize } from "@/lib/og";
 
 export const alt = "Cotización de Coti";
 export const size = OG_SIZE;
@@ -18,7 +18,7 @@ export default async function QuoteOg({ params }: { params: Promise<{ id: string
         {q ? (
           <div style={{ display: "flex", flexDirection: "column" }}>
             <OgLabel tone="paper">{`Cotización para ${q.cliente.nombre}`}</OgLabel>
-            <div style={{ display: "flex", fontFamily: "Display", fontSize: 150, lineHeight: 1, marginTop: 14 }}>
+            <div style={{ display: "flex", fontFamily: "Display", fontSize: ogMontoSize(money2(q.total), 150), lineHeight: 1, marginTop: 14 }}>
               {money2(q.total)}
             </div>
             <div style={{ display: "flex", alignItems: "baseline", marginTop: 18, fontSize: 36 }}>

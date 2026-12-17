@@ -1,4 +1,5 @@
 import { TriangleAlertIcon } from "lucide-react";
+import Contenedor from "@/components/Contenedor";
 import Cabecera from "@/components/Cabecera";
 import PageHeader from "@/components/PageHeader";
 import { PieDePagina } from "@/components/Presentacion";
@@ -12,7 +13,7 @@ export default function PaginaLegal({ titulo, temas, borrador }: { titulo: strin
   return (
     <>
       <Cabecera />
-      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <Contenedor as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10">
         <PageHeader eyebrow={`Actualizado el ${LEGAL_ACTUALIZADO}`} title={titulo} />
         {borrador && (
           <Alert variant="destructive">
@@ -22,7 +23,7 @@ export default function PaginaLegal({ titulo, temas, borrador }: { titulo: strin
           </Alert>
         )}
         <Temas temas={temas} />
-      </main>
+      </Contenedor>
       <PieDePagina />
     </>
   );

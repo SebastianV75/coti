@@ -20,6 +20,13 @@ const config = [
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    // Un solo camino para `cn`. `shadcn add` lo importa de "cn": hay que cambiarlo al agregar un componente.
+    files: ["app/**", "components/**"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [{ name: "cn", message: "Importa cn de @/lib/utils." }] }],
+    },
+  },
+  {
     // Los fixtures de Playwright usan un parámetro llamado `use` que no es un hook de React.
     files: ["e2e/**"],
     rules: { "react-hooks/rules-of-hooks": "off" },

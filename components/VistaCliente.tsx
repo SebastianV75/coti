@@ -304,7 +304,7 @@ function DatosCuenta({ cuenta, negocio, folio }: { cuenta: Cuenta; negocio: stri
         <dl className="min-w-0">
           <dt className="type-eyebrow text-muted-foreground">CLABE</dt>
           {/* En grupos para revisarla contra la app del banco; al copiar van los 18 dígitos juntos. */}
-          <dd className="type-code tnum text-[0.9375rem] font-semibold text-foreground">
+          <dd className="type-body-sm tnum font-mono font-semibold text-foreground">
             {cuenta.clabe.replace(/^(\d{3})(\d{3})(\d{11})(\d)$/, "$1 $2 $3 $4")}
           </dd>
         </dl>

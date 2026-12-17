@@ -1,4 +1,5 @@
 import { ArrowRightIcon, MicIcon } from "lucide-react";
+import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import Cabecera from "@/components/Cabecera";
 import Ruler from "@/components/Ruler";
@@ -39,7 +40,7 @@ export default function Presentacion() {
           </Enlace>
         </Button>
       </Cabecera>
-      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-16 px-4 pb-20 pt-8 sm:gap-24 sm:px-6 sm:pt-16">
+      <Contenedor as="main" id="contenido" className="flex flex-col gap-16 pb-20 pt-8 sm:gap-24 sm:pt-16">
         <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16">
           <div className="flex flex-col items-start gap-5">
             <h1 className="type-display text-balance text-foreground">Manda la cotización antes de salir de la obra.</h1>
@@ -117,7 +118,7 @@ export default function Presentacion() {
             ))}
           </ol>
         </section>
-      </main>
+      </Contenedor>
       <PieDePagina />
     </>
   );
@@ -132,7 +133,7 @@ const ENLACES = [
 export function PieDePagina() {
   return (
     <footer className="border-t-[1.5px] border-dashed border-cut">
-      <div className="type-micro mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-muted-foreground sm:px-6">
+      <Contenedor className="type-micro flex flex-wrap items-center justify-between gap-3 py-6 text-muted-foreground">
         <span>Coti · Hecho en México</span>
         <nav aria-label="Más sobre Coti" className="flex flex-wrap gap-x-5">
           {ENLACES.map(([href, texto]) => (
@@ -141,7 +142,7 @@ export function PieDePagina() {
             </Enlace>
           ))}
         </nav>
-      </div>
+      </Contenedor>
     </footer>
   );
 }

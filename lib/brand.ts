@@ -1,7 +1,7 @@
 /*
  * Marca de Coti: un solo origen para el logo de la app, el ícono y las
  * imágenes para compartir. Los trazos salen de Archivo ExtraBold al 75 % de
- * ancho (la misma fuente de los títulos), convertidos a curvas para que el
+ * ancho, convertidos a curvas para que el
  * logo se vea igual aunque la fuente no haya cargado.
  * Se regenera con scripts/marca.py.
  */

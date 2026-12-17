@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
@@ -184,7 +185,7 @@ export default function AyudaPage() {
   return (
     <>
       <TopBar active="ayuda" />
-      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <Contenedor as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10">
         <PageHeader eyebrow="Ayuda" title="Cómo se usa Coti" />
         <Temas temas={TEMAS}>
           <div>
@@ -193,7 +194,7 @@ export default function AyudaPage() {
             </Button>
           </div>
         </Temas>
-      </main>
+      </Contenedor>
     </>
   );
 }
