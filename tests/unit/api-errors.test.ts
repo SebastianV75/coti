@@ -21,16 +21,18 @@ async function postNote() {
 }
 
 describe("errores del agente en POST /api/quotes", () => {
-  it("una falla de la IA llega como 502 con su mensaje útil", async () => {
+  it("una falla de la IA llega como 500 con su mensaje útil (Cloudflare reemplaza el cuerpo de un 502)", async () => {
     runAgent.mockRejectedValue(new AiError("La IA está saturada en este momento.", 502));
     const res = await postNote();
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "La IA está saturada en este momento." });
   });
 
-  it("un timeout llega como 504", async () => {
+  it("un timeout también llega como 500 con su mensaje", async () => {
     runAgent.mockRejectedValue(new AiError("La IA tardó demasiado.", 504));
-    expect((await postNote()).status).toBe(504);
+    const res = await postNote();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "La IA tardó demasiado." });
   });
 
   it("un error inesperado es 500 con mensaje genérico, sin stack ni detalles", async () => {

@@ -14,11 +14,11 @@ export class AppError extends Error {
   }
 }
 
-/** Falla de la IA o de un servicio externo (502 si respondió mal, 504 si tardó demasiado). */
+/** Falla de la IA o de un servicio externo (502 si respondió mal, 503 si no está disponible, 504 si tardó demasiado). */
 export class AiError extends AppError {
   /** true si repetir la llamada una vez tiene sentido (saturación, 5xx, red). */
   readonly retryable: boolean;
-  constructor(message: string, status: 502 | 504 = 502, retryable = false) {
+  constructor(message: string, status: 502 | 503 | 504 = 502, retryable = false) {
     super(message, status);
     this.name = "AiError";
     this.retryable = retryable;
@@ -30,9 +30,13 @@ export const INTERNAL_MESSAGE = "Algo salió mal de nuestro lado. Inténtalo de 
 /**
  * Respuesta de error uniforme: `{ error: string }`. Con `Response` y no `NextResponse`: lib/schemas.ts
  * llega al navegador, y `next/server` sumaba 26 kB a la pantalla de cotización.
+ *
+ * 502 y 504 salen como 500: Cloudflare cambia el cuerpo de esos dos por su propia página y la
+ * persona no vería el mensaje.
  */
 export function errorResponse(message: string, status: number, headers?: Record<string, string>) {
-  return Response.json({ error: message }, { status, headers });
+  const visible = status === 502 || status === 504 ? 500 : status;
+  return Response.json({ error: message }, { status: visible, headers });
 }
 
 /** Convierte cualquier excepción en una respuesta segura (sin stack ni rutas internas). */

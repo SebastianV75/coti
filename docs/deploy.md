@@ -173,12 +173,18 @@ entrar) y se cambia el dominio.
 
 ```bash
 curl https://<dominio>/api/health
-# {"ok":true,"version":"0.1.0","ai":true,"stt":"groq","db":"ok","correo":true}
+# {"ok":true,"version":"0.1.0","ai":true,"aiEstado":"ok","stt":"groq","db":"ok","correo":true}
 ```
 
 - `db: "error"` (HTTP 503) → la base no responde o no tiene las tablas.
 - `correo: false` → falta `RESEND_API_KEY` con `COTI_CORREO_DE`, o `SMTP_URL`: nadie puede entrar.
-- `ai: false` → falta `ANTHROPIC_API_KEY`.
+- `ai: false` → la IA no sirve o no se sabe; `aiEstado` dice por qué:
+  - `sin_llave`: falta `ANTHROPIC_API_KEY`.
+  - `llave_rechazada`: Anthropic no la acepta (vencida, revocada o mal copiada). Hay que cambiarla y redesplegar.
+  - `sin_comprobar`: no hubo respuesta clara de Anthropic; se vuelve a intentar al minuto.
+
+La llave buena se revisa cada 10 minutos. No se revisa si la cuenta tiene saldo: esa falla sale en los logs
+como `[coti] Anthropic <código>: …` al generar una cotización.
 
 ## Transcripción de la nota de voz
 

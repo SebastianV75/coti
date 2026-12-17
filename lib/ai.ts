@@ -309,11 +309,12 @@ type AnthropicResponse = {
 };
 
 function aiHttpError(status: number, apiMessage?: string): AiError {
-  if (status === 401 || status === 403) return new AiError("La llave de Anthropic no es válida o no tiene permiso.", 502);
+  console.error(`[coti] Anthropic ${status}: ${apiMessage ?? "sin detalle"}`);
+  // Quien cotiza no puede arreglar la llave: el motivo queda en el log. Con 503 la pantalla pide esperar.
+  if (status === 401 || status === 403) return new AiError("La IA de Coti no está disponible en este momento. Inténtalo más tarde.", 503);
   if (status === 413) return new AiError("Las fotos pesan demasiado para la IA. Manda menos fotos o más ligeras.", 502);
   if (status === 429 || status === 529) return new AiError("La IA está saturada en este momento. Espera un minuto e inténtalo de nuevo.", 502, true);
   if (status >= 500) return new AiError("El servicio de IA no respondió bien. Inténtalo de nuevo en un momento.", 502, true);
-  console.error(`[coti] Anthropic ${status}: ${apiMessage ?? ""}`);
   return new AiError("La IA no pudo procesar esta solicitud. Revisa las fotos e inténtalo de nuevo.", 502);
 }
 
@@ -332,6 +333,7 @@ async function callAnthropic(key: string, body: string): Promise<AnthropicRespon
     });
   } catch (err) {
     const name = (err as Error)?.name;
+    console.error("[coti] Anthropic no contestó:", err instanceof Error ? err.message : err);
     if (name === "TimeoutError" || name === "AbortError") {
       throw new AiError("La IA tardó demasiado en responder. Inténtalo de nuevo.", 504);
     }
