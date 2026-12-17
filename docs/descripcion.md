@@ -26,7 +26,7 @@ El cliente recibe un enlace donde primero puede revisar los conceptos, los impor
 
 El tablero muestra a quién dar seguimiento hoy y rescata los borradores que llevan más de tres horas sin enviar. El botón principal cambia según el estado: enviar, dar seguimiento o mandar el link del anticipo. Coti también vive dentro de Deska: un panel enseña lo que está por cobrar y permite abrir cada cotización.
 
-Hecho en Guadalajara para el Deskathon 2026.
+Hecho en México para el Deskathon 2026.
 
 - Demo: https://coti-production-a6833b8d.up.railway.app
 - Video: https://youtu.be/GceApRGYkM0

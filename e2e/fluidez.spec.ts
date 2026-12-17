@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./base";
 import { cambiarDesdeOtroLado, resetData } from "./datos";
 
@@ -92,5 +93,70 @@ test.describe("Respuesta inmediata", () => {
     await expect(page).toHaveURL(/\/precios$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { movidos: number }).movidos)).toBe(0);
+  });
+
+  test.describe("sin señal", () => {
+    // Las peticiones que ya iban en camino al cortar la red.
+    test.use({ allowConsole: [/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/] });
+
+    test("volver a la app sin señal no cambia la página", async ({ page, context }) => {
+      await page.goto("/");
+      await context.setOffline(true);
+      const fallo = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/health"));
+      await page.evaluate(() => {
+        (window as unknown as { viva: boolean }).viva = true;
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await fallo;
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => (window as unknown as { viva?: boolean }).viva)).toBe(true);
+      await expect(page.locator("li[data-status]").first()).toBeVisible();
+      await context.setOffline(false);
+    });
+  });
+});
+
+test.describe("Lo capturado en Nueva cotización", () => {
+  const irYVolver = async (page: Page) => {
+    await page.getByRole("navigation").getByRole("link", { name: "Mis precios" }).click();
+    await expect(page).toHaveURL(/\/precios$/);
+    await page.getByRole("link", { name: "Nueva cotización" }).click();
+    await expect(page).toHaveURL(/\/nueva$/);
+  };
+
+  test("sigue ahí al ir a otra sección y regresar; al generar se vacía", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await irYVolver(page);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
+
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(page.getByRole("link", { name: /Revisar y editar/ })).toBeVisible({ timeout: 20_000 });
+    await irYVolver(page);
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+  });
+
+  test("salir a media grabación apaga el micrófono y conserva la nota de voz", async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const { stream } = new AudioContext().createMediaStreamDestination();
+        (window as unknown as { micro: MediaStream }).micro = stream;
+        return stream;
+      };
+    });
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText("Grabando 0:01")).toBeVisible();
+    await page.getByRole("navigation").getByRole("link", { name: "Mis precios" }).click();
+    await expect(page).toHaveURL(/\/precios$/);
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { micro: MediaStream }).micro.getTracks().map((t) => t.readyState)))
+      .toEqual(["ended"]);
+    await page.getByRole("link", { name: "Nueva cotización" }).click();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
   });
 });

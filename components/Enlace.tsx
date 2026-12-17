@@ -3,7 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { cuandoLibre } from "@/lib/client/precarga";
+import { cuandoLibre, pedir } from "@/lib/client/precarga";
 
 /**
  * Enlace entre pantallas de la app. Las páginas se arman en cada petición, así que sin esto
@@ -22,7 +22,7 @@ export default function Enlace({
   ...props
 }: Omit<React.ComponentProps<typeof Link>, "href" | "prefetch"> & { href: string; pronto?: boolean }) {
   const router = useRouter();
-  useEffect(() => (pronto ? cuandoLibre(() => router.prefetch(href)) : undefined), [pronto, href, router]);
+  useEffect(() => (pronto ? cuandoLibre(() => pedir(router, href)) : undefined), [pronto, href, router]);
 
   return (
     <Link
@@ -30,11 +30,11 @@ export default function Enlace({
       prefetch={false}
       onMouseEnter={(e) => {
         onMouseEnter?.(e);
-        router.prefetch(href);
+        pedir(router, href);
       }}
       onTouchStart={(e) => {
         onTouchStart?.(e);
-        router.prefetch(href);
+        pedir(router, href);
       }}
       {...props}
     >

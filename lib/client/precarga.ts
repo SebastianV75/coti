@@ -4,6 +4,14 @@ export const VIGENCIA_PRECARGA_S = 60;
 /** La barra de arriba deja aquí cómo volver a precargar las secciones (components/Navegacion.tsx). */
 export const precarga: { renovar: (() => void) | null } = { renovar: null };
 
+/**
+ * Pide una página por adelantado. Sin red no se intenta: Next recuerda la falla y, al volver la
+ * señal, ese enlace recargaría toda la app.
+ */
+export function pedir(router: { prefetch: (href: string) => void }, href: string): void {
+  if (navigator.onLine) router.prefetch(href);
+}
+
 /** Corre `fn` cuando el navegador termina de pintar (Safari no tiene requestIdleCallback). Devuelve cómo cancelarlo. */
 export function cuandoLibre(fn: () => void): () => void {
   if ("requestIdleCallback" in window) {
