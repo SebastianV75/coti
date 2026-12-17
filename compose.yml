@@ -1,5 +1,5 @@
 # Postgres para desarrollar y para las pruebas E2E: `docker compose up -d`.
-# En producción la base la da el hosting (Coolify, Railway…) con DATABASE_URL.
+# En producción la base la da el hosting (Coolify) con DATABASE_URL.
 services:
   db:
     image: postgres:18-alpine

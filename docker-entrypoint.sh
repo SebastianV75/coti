@@ -1,5 +1,5 @@
 #!/bin/sh
-# Los volúmenes nuevos (Railway, docker -v) suelen montarse como root. Se
+# Los volúmenes nuevos (docker -v) suelen montarse como root. Se
 # arregla el dueño de la carpeta de datos y el proceso baja al usuario "node".
 set -e
 

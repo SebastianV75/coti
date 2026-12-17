@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de Coti para la nube (Coolify, Railway u otro hosting de contenedores). Necesita
+# Imagen de Coti para la nube (Coolify u otro hosting de contenedores). Necesita
 # Postgres (DATABASE_URL): las migraciones de drizzle/ se aplican al arrancar.
 # No incluye modelos de Whisper: con GROQ_API_KEY no hacen falta, y sin ella
 # se descargan bajo demanda a /data/.cache (conviene un volumen ahí).

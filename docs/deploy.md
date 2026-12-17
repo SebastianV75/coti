@@ -39,7 +39,7 @@ Obligatorias:
 |---|---|
 | `DATABASE_URL` | `postgres://usuario:clave@servidor:5432/base` |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32`. Firma las sesiones: cambiarla cierra la de todos. Distinta en cada ambiente. |
-| `COTI_URL_PUBLICA` | La dirección con la que se entra, con `https://`. La usan las cookies de sesión y el link del PDF. En Railway se toma del dominio del servicio. |
+| `COTI_URL_PUBLICA` | La dirección con la que se entra, con `https://`. La usan las cookies de sesión y el link del PDF. |
 | `RESEND_API_KEY` o `SMTP_URL` | Correo para los códigos de acceso. Sin una de las dos nadie puede entrar. Ver [Correo](#correo). |
 | `ANTHROPIC_API_KEY` | `sk-ant-…`. Sin ella no se puede cotizar. |
 
@@ -72,7 +72,7 @@ Aparte, fijar un tope mensual en la consola de Anthropic y en la de Groq.
 
 ### Correo
 
-**Resend** (recomendado, y lo que hay que usar en Railway: sus planes Free y Hobby bloquean SMTP):
+**Resend** (recomendado; sirve aunque el hosting bloquee SMTP):
 
 1. Verificar un dominio propio en <https://resend.com/domains> con los registros DNS que indica. Sin dominio,
    Resend solo manda correos a la dirección de la propia cuenta.
@@ -161,17 +161,6 @@ COTI_BASES="pruebas=contenedor-base-pruebas produccion=contenedor-base-produccio
 SSH, los conserva 90 días y avisa si el último tiene más de 3 días.
 
 Para recuperar una base: `docker exec -i <contenedor> pg_restore --no-owner --clean --if-exists -U <usuario> -d <base> < archivo.dump`.
-
-## Railway
-
-1. **New Project** → **Deploy from GitHub repo**. [`railway.json`](../railway.json) ya indica el Dockerfile y el healthcheck.
-2. En el mismo proyecto, **Create** → **Database** → **PostgreSQL**.
-3. En el servicio de Coti, variable `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`, y las demás obligatorias.
-4. Correo con Resend (ver [Correo](#correo)) y `COTI_STT=groq`: así Coti no necesita volumen. El plan Free permite
-   un solo volumen y lo usa Postgres.
-5. **Settings** → **Networking** → **Generate Domain**.
-
-No agregar `PORT` ni `HOSTNAME`: los resuelve Railway.
 
 ## Mudarse de hosting
 

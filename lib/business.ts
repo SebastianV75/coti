@@ -42,7 +42,7 @@ export function condicionesDe(quote: Pick<Quote, "condiciones">, negocio: Condic
 
 /** URL pública de la app, sin barra final. Vacía si no se conoce. */
 export function urlPublica(env: Record<string, string | undefined> = process.env): string {
-  const raw = env.COTI_URL_PUBLICA?.trim() || env.RAILWAY_PUBLIC_DOMAIN?.trim() || "";
+  const raw = env.COTI_URL_PUBLICA?.trim() || "";
   if (!raw) return "";
   const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   return withScheme.replace(/\/+$/, "");
