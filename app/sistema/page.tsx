@@ -11,6 +11,7 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
+import Contenedor from "@/components/Contenedor";
 import Logo from "@/components/Logo";
 import StatusBadge from "@/components/StatusBadge";
 import PageHeader from "@/components/PageHeader";
@@ -45,6 +46,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -53,7 +55,7 @@ import type { QuoteStatus } from "@/lib/types";
 import { money2 } from "@/lib/format";
 import { ColorPair } from "./_components/color-pair";
 import { StateMatrix, previewState } from "./_components/state-matrix";
-import { CollapsibleDemo, ConfirmDemo, ToastDemo } from "./_components/demos";
+import { ButtonFacesDemo, CollapsibleDemo, ConfirmDemo, ToastDemo } from "./_components/demos";
 
 export const metadata: Metadata = {
   title: "Sistema de diseño",
@@ -109,7 +111,7 @@ const BORDERS: [string, string, string][] = [
 
 const PALETTE: { group: string; items: [string, string][] }[] = [
   {
-    group: "Cal y asfalto",
+    group: "Papel y tinta",
     items: [
       ["paper-50", "Tarjeta"],
       ["paper-100", "Página"],
@@ -119,13 +121,13 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
       ["paper-400", "Línea"],
       ["stone-500", "Borde de campo"],
       ["stone-600", "Texto secundario"],
-      ["ink-900", "Asfalto"],
+      ["ink-900", "Tinta"],
       ["ink-950", "Consola"],
       ["obra-300", "Amarillo de obra"],
     ],
   },
   {
-    group: "Terracota",
+    group: "Azul eléctrico",
     items: [
       ["cobalt-50", "Sobre azul"],
       ["cobalt-100", "Marca suave"],
@@ -151,9 +153,9 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
 ];
 
 const TYPE: [string, string, string, string][] = [
-  ["type-display", "34–52 / 0.98 / 800 · ancho 72%", "Saludo del tablero", "Buenas tardes, Sebastián."],
-  ["type-title-lg", "28–38 / 1.02 / 800 · ancho 75%", "Título de pantalla", "Cuéntale el trabajo a Coti."],
-  ["type-title", "20 / 1.25 / 700 · ancho 90%", "Título de diálogo", "¿Marcar como perdida?"],
+  ["type-display", "34–52 / 0.98 / 800", "Título de portada", "Cotiza antes de salir de la obra."],
+  ["type-title-lg", "28–38 / 1.02 / 800", "Título de pantalla", "Cuéntale el trabajo a Coti."],
+  ["type-title", "20 / 1.25 / 700", "Título de diálogo", "¿Marcar como perdida?"],
   ["type-heading", "17 / 1.35 / 650", "Título de tarjeta", "Fotos del trabajo"],
   ["type-body-lg", "17 / 1.55 / 400", "Introducción", "Coti toma estos números y no inventa otros."],
   ["type-body", "16 / 1.55 / 400", "Texto corrido", "Espera la respuesta del cliente."],
@@ -161,28 +163,28 @@ const TYPE: [string, string, string, string][] = [
   ["type-caption", "14 / 1.45 / 400", "Notas y ayudas", "Tarda unos segundos."],
   ["type-micro", "13 / 1.4 / 400", "Lo más chico permitido", "El trato y el pago son directamente con el negocio"],
   ["type-label", "14 / 1.4 / 600", "Etiqueta de campo", "Número de tarjeta"],
-  ["type-eyebrow", "13 / 1.3 / 500 · Plex Mono", "Sección", "Tu negocio, en orden"],
-  ["type-code", "13 / 1.4 / 500 · Plex Mono", "Folios, medidas, herramientas", "COT-2026-0118 · 80 m² · leer_fotos 1.2s"],
-  ["type-amount-xl", "36–48 / 1 / 800 · ancho 78% · tabular", "Total de la cotización", "$1,234,567.89"],
-  ["type-amount", "28 / 1.05 / 750 · ancho 80% · tabular", "Cifras del tablero", "$48,720"],
+  ["type-eyebrow", "13 / 1.3 / 500 · Geist Mono", "Sección", "Tu negocio, en orden"],
+  ["type-code", "13 / 1.4 / 500 · Geist Mono", "Folios, medidas, herramientas", "COT-2026-0118 · 80 m² · leer_fotos 1.2s"],
+  ["type-amount-xl", "36–48 / 1 / 800 · tabular", "Total de la cotización", "$1,234,567.89"],
+  ["type-amount", "28 / 1.05 / 750 · tabular", "Cifras del tablero", "$48,720"],
 ];
 
 const RADII: [string, string, string][] = [
-  ["rounded-sm", "6 px", "Folio, miniaturas"],
-  ["rounded-md", "8 px", "Badges de estado, filas"],
-  ["rounded-lg", "10 px", "Botones chicos"],
-  ["rounded-xl", "12 px", "Botones, campos, avisos"],
-  ["rounded-2xl", "16 px", "Tarjetas, diálogos"],
-  ["rounded-3xl", "20 px", "Consola"],
+  ["rounded-sm", "4 px", "Sellos de estado"],
+  ["rounded-md", "6 px", "Tickets, miniaturas"],
+  ["rounded-lg", "6 px", "Botones chicos"],
+  ["rounded-xl", "8 px", "Botones, campos, avisos"],
+  ["rounded-2xl", "10 px", "Tarjetas, diálogos"],
+  ["rounded-3xl", "12 px", "Consola"],
   ["rounded-4xl", "Círculo", "Botón de grabar"],
 ];
 
 const SHADOWS: [string, string][] = [
-  ["shadow-xs", "Campos y botón outline"],
-  ["shadow-sm", "Botones con relleno"],
+  ["shadow-xs", "Filo mínimo"],
+  ["shadow-sm", "Pestaña activa, globo de mensaje"],
   ["shadow-md", "Tarjetas"],
   ["shadow-lg", "Tarjeta destacada"],
-  ["shadow-xl", "Diálogos, avisos y checkout"],
+  ["shadow-xl", "Diálogos y avisos"],
 ];
 
 const BUTTON_VARIANTS = [
@@ -208,7 +210,7 @@ export default function SistemaPage() {
   return (
     <div className="min-h-screen">
       <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-[1120px] flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+        <Contenedor className="flex flex-col gap-6 py-8 sm:py-12">
           <Logo />
           <PageHeader
             eyebrow="Sistema de diseño · v1"
@@ -223,10 +225,10 @@ export default function SistemaPage() {
               </Button>
             ))}
           </nav>
-        </div>
+        </Contenedor>
       </header>
 
-      <main className="mx-auto flex max-w-[1120px] flex-col gap-16 px-4 py-12 sm:px-6">
+      <Contenedor as="main" className="flex flex-col gap-16 py-12">
         <Section id="personalidad" title="Personalidad" lead="Para quien cotiza con el celular en la mano, a pleno sol y a veces con guantes.">
           <div className="grid gap-4 md:grid-cols-3">
             {[
@@ -256,7 +258,7 @@ export default function SistemaPage() {
           </div>
         </Section>
 
-        <Section id="marca" title="Marca" lead="“coti” en Archivo condensada, como rótulo, y un punto cuadrado: el remate de una cotización terminada. Siempre se usa el componente Logo o los archivos de public/brand, nunca texto escrito.">
+        <Section id="marca" title="Marca" lead="“coti” dibujado como rótulo y un punto cuadrado: el remate de una cotización terminada. Siempre se usa el componente Logo o los archivos de public/brand, nunca texto escrito.">
           <div className="grid gap-4 md:grid-cols-3">
             <Demo title="Sobre papel" note="Tinta con punto azul. Es la versión de todos los días.">
               <Logo />
@@ -317,7 +319,7 @@ export default function SistemaPage() {
           </div>
         </Section>
 
-        <Section id="tipografia" title="Tipografía" lead="Archivo, de Omnibus-Type, en dos anchos: condensada y gruesa para títulos y montos, normal para leer. IBM Plex Mono para folios, medidas y etiquetas. Nada por debajo de 13 px.">
+        <Section id="tipografia" title="Tipografía" lead="Geist gruesa y apretada para títulos y montos, normal para leer. Geist Mono para folios, medidas y etiquetas. Nada por debajo de 13 px.">
           <Card className="py-0">
             <div className="flex flex-col divide-y">
               {TYPE.map(([token, spec, use, sample]) => (
@@ -383,11 +385,11 @@ export default function SistemaPage() {
 
         <Section id="motivos" title="Motivos del oficio" lead="Tres detalles que hacen que Coti se vea de la obra y no de una app genérica. Se usan poco y siempre en el mismo lugar.">
           <div className="grid gap-4 md:grid-cols-3">
-            <Demo title="Cinta métrica" note="Arriba del documento y de la consola. Coti mide antes de cotizar.">
+            <Demo title="Línea de corte" note="Guiones como los de la impresión térmica. Separa partes del ticket.">
               <Ruler />
               <Ruler className="text-foreground" />
             </Demo>
-            <Demo title="Folio como sello" note="El folio siempre en Plex Mono, enmarcado como sello de talonario.">
+            <Demo title="Folio" note="Siempre en Geist Mono y azul, sin marco: el marco es de los sellos de estado.">
               <Folio>COT-2026-0118</Folio>
               <Folio>COT-2026-0004</Folio>
             </Demo>
@@ -408,7 +410,7 @@ export default function SistemaPage() {
           </Card>
         </Section>
 
-        <Section id="botones" title="Botones" lead="Un solo botón azul por vista: el siguiente paso. Todos miden 48 px o más.">
+        <Section id="botones" title="Botones" lead="Un solo botón azul por vista: el siguiente paso. El tamaño normal mide 48 px.">
           <Card>
             <CardContent className="flex flex-col gap-3">
               <StateMatrix
@@ -450,6 +452,7 @@ export default function SistemaPage() {
                 <Button size="icon" variant="outline" aria-label="Agregar">
                   <PlusIcon />
                 </Button>
+                <ButtonFacesDemo />
                 <Button className="w-full">Acepto la cotización · {money2(1234567.89)}</Button>
               </div>
             </Demo>
@@ -526,6 +529,14 @@ export default function SistemaPage() {
                     id="s-nota"
                     placeholder="Ej. El cliente es Roberto, su cel es 33 1677 2210 y quiere que sea para el viernes."
                   />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="s-unidad">Unidad (NativeSelect)</FieldLabel>
+                  <NativeSelect id="s-unidad" defaultValue="m2">
+                    <option value="m2">m²</option>
+                    <option value="ml">metro lineal</option>
+                    <option value="pieza">pieza</option>
+                  </NativeSelect>
                 </Field>
                 <div className="flex items-center gap-3">
                   <Label htmlFor="s-label">Etiqueta suelta</Label>
@@ -696,7 +707,7 @@ export default function SistemaPage() {
             </Card>
           </div>
         </Section>
-      </main>
+      </Contenedor>
     </div>
   );
 }

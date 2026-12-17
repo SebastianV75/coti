@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { MessageSquareQuoteIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ChevronDownIcon, MessageSquareQuoteIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useRefrescar } from "@/lib/client/refrescar";
 import { apiError } from "@/lib/client/api-error";
 import { parseMonto } from "@/lib/catalog-input";
@@ -13,6 +13,7 @@ import type { LineItem, PriceEntry, Quote } from "@/lib/types";
 import ListaViva from "@/components/ListaViva";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -481,13 +482,23 @@ export default function EditarCotizacion({
             </div>
 
             {quote.transcripcion && (
-              <details className="rounded-xl bg-muted px-3.5 inset-shadow-well">
-                <summary className="type-label flex min-h-11 cursor-pointer items-center gap-2 text-muted-foreground">
-                  <MessageSquareQuoteIcon aria-hidden className="size-4" />
-                  Ver lo que le contaste a Coti
-                </summary>
-                <blockquote className="type-body-sm break-words pb-3 text-foreground">“{quote.transcripcion}”</blockquote>
-              </details>
+              <Collapsible className="rounded-xl bg-muted inset-shadow-well">
+                <CollapsibleTrigger asChild>
+                  <Button type="button" variant="ghost" className="w-full justify-between rounded-xl px-3.5 font-medium">
+                    <span className="flex items-center gap-2">
+                      <MessageSquareQuoteIcon aria-hidden className="text-muted-foreground" />
+                      Ver lo que le contaste a Coti
+                    </span>
+                    <ChevronDownIcon
+                      data-icon="inline-end"
+                      className="text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/button:rotate-180"
+                    />
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <blockquote className="type-body-sm break-words px-3.5 pb-3 text-foreground">“{quote.transcripcion}”</blockquote>
+                </CollapsibleContent>
+              </Collapsible>
             )}
 
             <div className="grid gap-8 lg:grid-cols-2">

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { RotateCcwIcon, TriangleAlertIcon } from "lucide-react";
+import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import Logo from "@/components/Logo";
 import { Button } from "@/components/ui/button";
@@ -21,13 +22,13 @@ export default function Error({
   return (
     <>
       <header className="border-b-[1.5px] border-dashed border-cut">
-        <div className="mx-auto flex h-16 max-w-[1120px] items-center px-4 sm:px-6">
+        <Contenedor className="flex h-16 items-center">
           <Enlace href="/" aria-label="Coti, ir al inicio">
             <Logo />
           </Enlace>
-        </div>
+        </Contenedor>
       </header>
-      <main id="contenido" className="mx-auto flex max-w-[1120px] px-4 pb-24 pt-10 sm:px-6 sm:pt-16">
+      <Contenedor as="main" id="contenido" className="flex pb-24 pt-10 sm:pt-16">
         <Empty className="w-full bg-card py-14 shadow-md">
           <EmptyHeader>
             <EmptyMedia variant="icon" className="bg-destructive-soft text-destructive">
@@ -48,7 +49,7 @@ export default function Error({
             </Button>
           </EmptyContent>
         </Empty>
-      </main>
+      </Contenedor>
     </>
   );
 }

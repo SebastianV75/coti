@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { InfoIcon } from "lucide-react";
+import Contenedor from "@/components/Contenedor";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
 import PreciosEditor from "@/components/precios/PreciosEditor";
@@ -18,7 +19,7 @@ export default async function PreciosPage() {
   return (
     <>
       <TopBar active="precios" />
-      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-7 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <Contenedor as="main" id="contenido" className="flex flex-col gap-7 pb-24 pt-6 sm:pt-10">
         <PageHeader
           eyebrow="Mis precios"
           title="Lo que Coti usa para cotizar."
@@ -34,7 +35,7 @@ export default async function PreciosPage() {
             cliente.
           </AlertDescription>
         </Alert>
-      </main>
+      </Contenedor>
     </>
   );
 }

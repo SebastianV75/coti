@@ -201,6 +201,15 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
+  /* Ancho de página (components/Contenedor.tsx). */
+  --container-pagina: 1120px;
+
+  /* Tamaños de letra para los componentes de ui/; las pantallas usan type-*. `xs` es 13 px, el mínimo. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5;
+
   /* Escala de radios: cada paso tiene un uso. */
   --radius-sm: 4px; /* acentos pequeños, miniaturas */
   --radius-md: 6px; /* elementos de menú, celdas */
@@ -425,7 +434,6 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 
 /* ---- Motivos del oficio ---- */
 
-/* Cinta métrica: marcas cada 6 px y una más larga cada 30 px. */
 /* Línea de corte del ticket: guiones como los de la impresión térmica. */
 @utility bg-ruler {
   background-image: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 11px);

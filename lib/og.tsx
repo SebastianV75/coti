@@ -16,13 +16,13 @@ const FONT_DIR = join(process.cwd(), "assets/fonts");
 type OgFont = { name: string; data: Buffer; weight: 400 | 500 | 600 | 800; style: "normal" };
 let fonts: Promise<OgFont[]> | undefined;
 
-/** Archivo condensada para títulos y montos, Archivo para texto y Plex Mono para folios. */
+/** Geist gruesa para títulos y montos, normal para texto y Geist Mono para folios. Instancias fijas de app/fonts: ImageResponse no lee woff2. */
 export function ogFonts(): Promise<OgFont[]> {
   fonts ??= Promise.all([
-    readFile(join(FONT_DIR, "Archivo-CondensadaExtraBold.ttf")),
-    readFile(join(FONT_DIR, "Archivo-Regular.ttf")),
-    readFile(join(FONT_DIR, "Archivo-SemiBold.ttf")),
-    readFile(join(FONT_DIR, "IBMPlexMono-Medium.ttf")),
+    readFile(join(FONT_DIR, "Geist-ExtraBold.ttf")),
+    readFile(join(FONT_DIR, "Geist-Regular.ttf")),
+    readFile(join(FONT_DIR, "Geist-SemiBold.ttf")),
+    readFile(join(FONT_DIR, "GeistMono-Medium.ttf")),
   ]).then(([display, regular, semibold, mono]) => [
     { name: "Display", data: display, weight: 800, style: "normal" },
     { name: "Body", data: regular, weight: 400, style: "normal" },
@@ -52,6 +52,9 @@ export const OG_TONES = {
     dot: C.blueLight,
   },
 } as const;
+
+/** Tamaño de letra para un monto: hasta $999,999.99 (11 caracteres) cabe completo; más largo, se reduce. */
+export const ogMontoSize = (monto: string, base: number) => Math.round(base * Math.min(1, 11 / monto.length));
 
 export type OgTone = keyof typeof OG_TONES;
 

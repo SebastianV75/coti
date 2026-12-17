@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 /*
@@ -9,7 +9,7 @@ import { Slot } from "radix-ui"
  * cobrado). El texto lleva el significado; el color lo refuerza.
  */
 const badgeVariants = cva(
-  "group/badge inline-flex h-7 w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-sm border-[1.5px] border-transparent px-2 font-mono text-[0.8125rem] font-semibold tracking-[0.04em] whitespace-nowrap uppercase tabular-nums transition-colors data-[dot=true]:before:size-2.5 data-[dot=true]:before:shrink-0 data-[dot=true]:before:rounded-[2px] data-[dot=true]:before:bg-current data-[dot=true]:before:content-[''] [&>svg]:pointer-events-none [&>svg]:size-3.5!",
+  "group/badge inline-flex h-7 w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-sm border-[1.5px] border-transparent px-2 font-mono text-xs font-semibold tracking-[0.04em] whitespace-nowrap uppercase tabular-nums transition-colors data-[dot=true]:before:size-2.5 data-[dot=true]:before:shrink-0 data-[dot=true]:before:rounded-[2px] data-[dot=true]:before:bg-current data-[dot=true]:before:content-[''] [&>svg]:pointer-events-none [&>svg]:size-3.5!",
   {
     variants: {
       variant: {

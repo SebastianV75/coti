@@ -1,4 +1,5 @@
 import { ArrowLeftIcon, SearchXIcon } from "lucide-react";
+import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ export default function NotFound() {
   return (
     <>
       <TopBar cta="quiet" />
-      <main id="contenido" className="mx-auto flex max-w-[1120px] px-4 pb-24 pt-10 sm:px-6 sm:pt-16">
+      <Contenedor as="main" id="contenido" className="flex pb-24 pt-10 sm:pt-16">
         <Empty className="w-full bg-card py-14 shadow-md">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -29,7 +30,7 @@ export default function NotFound() {
             </Button>
           </EmptyContent>
         </Empty>
-      </main>
+      </Contenedor>
     </>
   );
 }

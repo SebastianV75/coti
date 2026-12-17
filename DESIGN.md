@@ -1,0 +1,94 @@
+# Diseño de Coti
+
+Reglas para construir o cambiar cualquier pantalla. Los valores viven en [`app/globals.css`](app/globals.css) y se ven funcionando en `/sistema`. Si este archivo y el CSS no coinciden, manda el CSS y se corrige este archivo.
+
+## Marca: Ticket
+
+La cotización es un comprobante: papel hueso, tinta negra, un solo azul eléctrico, cifras grandes y líneas de corte punteadas.
+
+Quien la usa cotiza con el celular en la mano, a pleno sol y a veces con guantes. Por eso:
+
+- **Un paso por pantalla.** Un solo botón azul por vista: lo que sigue. Lo demás es `outline` o `ghost`.
+- **Táctil.** Botones y campos de 48 px; áreas táctiles de 44 px como mínimo (`hit-44` en controles compactos).
+- **Contraste AA.** Texto a 4.5:1, bordes de control y foco a 3:1.
+- **Español llano.** "Mándasela por WhatsApp", no "Compartir recurso". Los errores dicen qué hacer.
+
+Solo hay modo claro.
+
+## Tokens
+
+Los componentes usan roles (`bg-card`, `text-muted-foreground`), nunca primitivos (`--cobalt-500`), colores de Tailwind ni valores hex.
+
+| Rol | Uso |
+|---|---|
+| `background` / `card` / `muted` | Página / tarjeta / zona hundida |
+| `foreground` / `muted-foreground` | Texto / texto secundario |
+| `primary` | Siguiente paso. Como texto: `primary-text` |
+| `inverse` | Tinta sólida |
+| `highlight` | Amarillo de obra, solo en "Qué sigue" (`mark-highlight`) |
+| `success`, `warning`, `info`, `destructive` | Estados; cada uno con su `-soft` |
+| `border` / `input` / `cut` | Línea decorativa / borde de control / guiones del ticket |
+| `console-*` | Consola oscura de `/nueva` |
+
+Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](components/StatusBadge.tsx) y siempre llevan su nombre.
+
+**Tipografía.** Geist para leer, títulos y montos; Geist Mono para folios, medidas y etiquetas. Nada por debajo de 13 px.
+
+- Pantallas: `type-display`, `type-title-lg`, `type-title`, `type-heading`, `type-body-lg`, `type-body`, `type-body-sm`, `type-caption`, `type-micro`, `type-label`, `type-eyebrow`, `type-code`.
+- Montos: `type-amount-xl`, `type-amount`. Cualquier cifra que se compara lleva `tnum`.
+- `text-xs` (13 px), `text-sm` (14), `text-base` (16) y `text-lg` (17) son para los componentes de `ui/`.
+
+**Radios.** `sm` 4 px sellos · `md` 6 tickets y miniaturas · `lg` 6 botones chicos · `xl` 8 botones, campos y avisos · `2xl` 10 tarjetas y diálogos · `3xl` 12 consola.
+
+**Elevación.** `shadow-md` tarjeta, `shadow-lg` tarjeta destacada, `shadow-xl` diálogos y avisos. `key` da relieve a los botones e `inset-shadow-well` hunde campos y filtros.
+
+**Movimiento.** `ease-out` para entrar y responder, `ease-in-out` para mover en pantalla, nunca `ease-in`. Presionar 150–160 ms, menús y avisos 200 ms. Todo respeta `prefers-reduced-motion`.
+
+**Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta.
+
+## Componentes
+
+| Carpeta | Qué va |
+|---|---|
+| `components/ui/` | Básicos de shadcn (estilo `radix-maia`) adaptados a Coti. No conocen el negocio |
+| `components/` | Piezas propias que usan varias pantallas |
+| `components/<tema>/` | Piezas de una sola función: `precios`, `negocio`, `bienvenida` |
+
+Antes de crear algo, revisa si ya existe:
+
+| Necesitas | Usa |
+|---|---|
+| Ancho y márgenes de página | `Contenedor` |
+| Encabezado de pantalla | `PageHeader` |
+| Barra superior | `TopBar` con sesión, `Cabecera` sin sesión |
+| Enlace interno | `Enlace`, que marca la espera |
+| Acción | `Button`; si cambia de texto al guardar, `ButtonFaces` |
+| Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |
+| Error de un campo | `FieldError`, con `aria-invalid` en el campo |
+| Detalle escondido | `Collapsible`, no `<details>` |
+| Confirmar algo que no se deshace | `AlertDialog`, no `window.confirm` |
+| Aviso dentro de la página / flotante | `Alert` / `toast` |
+| Lista vacía | `Empty` |
+| Espera | `Skeleton` con la forma del contenido; `Spinner` dentro del botón |
+| Estado, folio | `StatusBadge`, `Folio` |
+| Lista que agrega o quita filas | `ListaViva` |
+| Tomar o subir fotos | `ZonaFotos` |
+
+### Agregar uno de shadcn
+
+1. `pnpm dlx shadcn@latest add <nombre>`. No sobrescribas los que ya existen: tienen cambios de Coti.
+2. Importa `cn` de `@/lib/utils` (lo revisa ESLint).
+3. Ajusta alto táctil, radios y foco. Un campo nuevo usa `controlClass` de `components/ui/control.ts`.
+4. Agrégalo a `/sistema` con sus estados.
+
+## Evitar
+
+- Dos botones azules en la misma vista.
+- Color como única señal de un estado.
+- `<button>`, `<input>` o `<select>` nativos con estilos propios si hay un componente que sirve.
+- Tamaños sueltos como `text-[15px]`. Excepciones actuales: los 15 px de `Button`, `Card` y los avisos, el sello grande de `/pagar` y el código de acceso.
+- Degradados, brillos y sombras grises.
+
+## Antes de terminar
+
+`pnpm lint`, `pnpm typecheck` y `pnpm test`. Si cambió la interfaz, también `pnpm test:e2e`, que incluye accesibilidad en escritorio y celular.

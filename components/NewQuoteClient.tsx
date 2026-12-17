@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRightIcon, PencilIcon, CameraIcon, CheckIcon, CircleAlertIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, PencilIcon, CheckIcon, CircleAlertIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { useRefrescar } from "@/lib/client/refrescar";
 import Enlace from "@/components/Enlace";
 import type { AgentStep, Quote } from "@/lib/types";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import Folio from "@/components/Folio";
 import { EJEMPLO_MEDIOS } from "@/components/ejemplo-nueva";
 import type { EjemploNueva } from "@/lib/plantillas";
+import ZonaFotos from "@/components/ZonaFotos";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -79,7 +80,6 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
   const [note, setNote] = useState(captura.note);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(captura.seconds);
-  const [dragging, setDragging] = useState(false);
 
   const [phase, setPhase] = useState<"idle" | "working" | "done" | "error">("idle");
   const [waitIndex, setWaitIndex] = useState(0);
@@ -445,47 +445,11 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
             <CardDescription>La azotea, el muro, la fuga. Lo que le tomarías a tu ayudante.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <label
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                addFiles(e.dataTransfer.files);
-              }}
-              className={cn(
-                "group/drop flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed px-4 py-4 text-center sm:py-7 inset-shadow-well transition-[border-color,background-color,scale] duration-200 ease-out active:scale-[0.99] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring",
-                dragging
-                  ? "border-primary bg-primary-soft"
-                  : "border-input bg-muted hover:border-foreground/60"
-              )}
-            >
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                className="sr-only"
-                onChange={(e) => {
-                  if (e.target.files) void addFiles(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              <span
-                className={cn(
-                  "key mb-2 flex size-12 items-center justify-center rounded-xl bg-card text-primary-text transition-[scale,translate,box-shadow] duration-150 ease-out group-active/drop:key-down",
-                  dragging ? "scale-110" : "group-hover/drop:scale-105"
-                )}
-              >
-                <CameraIcon aria-hidden className="size-5" />
-              </span>
-              <span className="type-body font-semibold text-foreground">
-                {photos.length > 0 ? "Agregar otra foto" : "Tomar o subir foto"}
-              </span>
-              <span className="type-caption text-muted-foreground">Hasta 6 fotos</span>
-            </label>
+            <ZonaFotos
+              titulo={photos.length > 0 ? "Agregar otra foto" : "Tomar o subir foto"}
+              nota="Hasta 6 fotos"
+              onArchivos={(archivos) => void addFiles(archivos)}
+            />
 
             {aviso && (
               <Alert role="status" className="animate-rise">

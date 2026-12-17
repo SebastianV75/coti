@@ -1,3 +1,4 @@
+import Contenedor from "@/components/Contenedor";
 import Cambio from "@/components/Cambio";
 import Enlace from "@/components/Enlace";
 import { gananciaEstimada, paraCliente } from "@/lib/ganancia";
@@ -305,7 +306,7 @@ export default async function QuotePage({
     <>
       <TopBar active="cotizaciones" cta="quiet" />
       {/* Clip: el sello entra más grande que su lugar y en celular sobresalía del ancho de la página. */}
-      <main id="contenido" className="overflow-x-clip mx-auto max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 sm:pt-8">
+      <Contenedor as="main" id="contenido" className="overflow-x-clip pb-24 pt-4 sm:pt-8">
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2 h-11">
           <Enlace href="/">
             <ArrowLeftIcon data-icon="inline-start" />
@@ -323,7 +324,7 @@ export default async function QuotePage({
             {cuerpo}
           </>
         )}
-      </main>
+      </Contenedor>
     </>
   );
 }

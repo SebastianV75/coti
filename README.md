@@ -170,6 +170,7 @@ drizzle/      Migraciones de la base
 deska-panel/  Panel para Deska (versión del Deskathon)
 tests/, e2e/  Pruebas unitarias y de navegador
 evals/        Casos para medir las respuestas de la IA
+DESIGN.md     Reglas de diseño: marca, tokens y componentes (se ven en /sistema)
 docs/         Capturas, despliegue y material de la entrega
 ```
 
