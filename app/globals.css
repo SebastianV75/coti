@@ -351,6 +351,23 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Con el celular de lado, la muesca no tapa el contenido. De pie vale 0. */
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  /* En celular: sin el destello gris del navegador al tocar ni la espera por un doble toque.
+     Cada control muestra su propia respuesta al presionarlo. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a,
+  button,
+  label,
+  summary,
+  select {
+    touch-action: manipulation;
+  }
+  a[href]:not([data-slot="button"], .group, [data-pestana]):active {
+    opacity: 0.65;
   }
   ::selection {
     background: var(--primary-soft);
@@ -363,6 +380,30 @@
 :is(a[href], button, summary, label, [role="button"], [role="tab"], [tabindex]):is(:focus-visible, [data-preview~="focus"]) {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
+}
+
+/*
+ * Página en camino: la línea de corte de la barra se llena de izquierda a derecha. Espera
+ * 120 ms para no parpadear cuando la página ya estaba lista. Lo marca components/Enlace.tsx.
+ */
+[data-slot="topbar"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -2.5px;
+  height: 3px;
+  background: var(--primary);
+  transform-origin: left;
+  scale: 0 1;
+  opacity: 0;
+  pointer-events: none;
+}
+html:has([data-pendiente]) [data-slot="topbar"]::after {
+  animation: en-camino 6s var(--ease-out) 120ms forwards;
+}
+@keyframes en-camino {
+  from { scale: 0 1; opacity: 1; }
+  to { scale: 0.92 1; opacity: 1; }
 }
 
 /* Movimiento reducido: se quita el desplazamiento y la escala, no la información.
@@ -676,6 +717,24 @@
 }
 @utility animate-fade-in {
   animation: fade-in 0.2s var(--ease-out) both;
+}
+
+/* Un dato que cambió sube a su lugar (components/Cambio.tsx). */
+@keyframes cambio {
+  from { opacity: 0; transform: translateY(40%); }
+}
+@utility animate-cambio {
+  animation: cambio 0.28s var(--ease-out) both;
+}
+
+/* Código equivocado: el campo se niega con dos vaivenes cortos. */
+@keyframes no {
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
+}
+@utility animate-no {
+  animation: no 0.3s var(--ease-out);
 }
 
 @keyframes pulse-dot {

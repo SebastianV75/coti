@@ -1,13 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useRefrescar } from "@/lib/client/refrescar";
 import { apiError } from "@/lib/client/api-error";
 import { parseMonto } from "@/lib/catalog-input";
 import { money2 } from "@/lib/format";
 import type { LineItem, PriceEntry, Quote } from "@/lib/types";
+import ListaViva from "@/components/ListaViva";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
@@ -62,7 +63,7 @@ export default function EditarPartidas({
   /** El cliente ya tiene la versión anterior: al guardar se le recuerda reenviarla. */
   enviada?: boolean;
 }) {
-  const router = useRouter();
+  const refrescar = useRefrescar();
   const uid = useId();
   // Sin partidas no hay nada que corregir: empieza abierto, listo para agregar.
   const vacia = items.length === 0;
@@ -160,7 +161,7 @@ export default function EditarPartidas({
             : `Nuevo total: ${money2(quote.total)}.`,
         });
         cerrar();
-        router.refresh();
+        refrescar();
       } else {
         toast.error("No se pudieron guardar las partidas", {
           description: await apiError(res, "Inténtalo otra vez."),
@@ -193,7 +194,7 @@ export default function EditarPartidas({
   }
 
   return (
-    <Card size="sm">
+    <Card size="sm" className={vacia ? undefined : "animate-rise"}>
       <form
         onSubmit={guardar}
         noValidate
@@ -216,12 +217,15 @@ export default function EditarPartidas({
               : "Deja al menos una partida: agrega un concepto de Mis precios."}
           </p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border">
-            {filas.map((f) => {
+          <ListaViva
+            className="flex flex-col divide-y rounded-xl border"
+            items={filas}
+            clave={(f) => f.key}
+            fila={(f) => {
               const id = inputId(f);
               const mala = invalidas.has(f.key);
               return (
-                <li key={f.key} className="flex flex-col gap-2 px-3 py-3">
+                <div className="flex flex-col gap-2 px-3 py-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <Label htmlFor={id} className="type-body-sm break-words text-foreground">
@@ -259,10 +263,10 @@ export default function EditarPartidas({
                     <span className="type-caption text-muted-foreground">{f.unidad}</span>
                   </div>
                   {mala && <FieldError id={`${id}-error`}>Escribe una cantidad mayor que cero.</FieldError>}
-                </li>
+                </div>
               );
-            })}
-          </ul>
+            }}
+          />
         )}
 
         {disponibles.length > 0 && (

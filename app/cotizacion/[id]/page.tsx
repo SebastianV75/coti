@@ -1,6 +1,7 @@
+import Cambio from "@/components/Cambio";
+import Enlace from "@/components/Enlace";
 import { gananciaEstimada, paraCliente } from "@/lib/ganancia";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, MessageSquareQuoteIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
@@ -88,10 +89,10 @@ export default async function QuotePage({
       {/* Clip: el sello entra más grande que su lugar y en celular sobresalía del ancho de la página. */}
       <main id="contenido" className="overflow-x-clip mx-auto max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 sm:pt-8">
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2 h-11">
-          <Link href="/">
+          <Enlace href="/">
             <ArrowLeftIcon data-icon="inline-start" />
             Todas las cotizaciones
-          </Link>
+          </Enlace>
         </Button>
 
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
@@ -100,7 +101,9 @@ export default async function QuotePage({
               <h1 className="type-title-lg min-w-0 break-words text-foreground">
                 {quote.cliente.nombre || "Cliente sin nombre"}
               </h1>
-              <StatusBadge status={quote.status} />
+              <Cambio valor={quote.status}>
+                <StatusBadge status={quote.status} />
+              </Cambio>
             </div>
             <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
               <Folio>{quote.folio}</Folio>

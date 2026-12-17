@@ -9,7 +9,7 @@ export const contentType = "image/png";
 export default async function OpengraphImage() {
   return new ImageResponse(
     (
-      <OgFrame tone="paper" corner={<OgLabel tone="paper">Hecho en Guadalajara</OgLabel>}>
+      <OgFrame tone="paper" corner={<OgLabel tone="paper">Hecho en México</OgLabel>}>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div
             style={{

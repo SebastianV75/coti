@@ -8,7 +8,7 @@
 
 [Demo del Deskathon](https://coti-production-a6833b8d.up.railway.app) · [Ver el video (2 min)](https://youtu.be/GceApRGYkM0) · [Cómo funciona](#cómo-funciona) · [Probarlo en tu equipo](#probarlo-en-tu-equipo)
 
-Hecho en Guadalajara para el **Deskathon 2026** · Temática *“Agentes para todos”*
+Hecho en México para el **Deskathon 2026** · Temática *“Agentes para todos”*
 
 ![Tablero de Coti con cotizaciones, anticipos cobrados y tasa de cierre](docs/screenshot.png)
 
@@ -183,6 +183,6 @@ El código está bajo licencia [MIT](LICENSE). Las tipografías de `assets/fonts
 
 <div align="center">
 
-**Coti** · Hecho en Guadalajara para el Deskathon 2026
+**Coti** · Hecho en México para el Deskathon 2026
 
 </div>

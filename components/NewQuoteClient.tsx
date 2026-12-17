@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowRightIcon, CameraIcon, CheckIcon, CircleAlertIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { useRefrescar } from "@/lib/client/refrescar";
+import Enlace from "@/components/Enlace";
 import type { AgentStep, Quote } from "@/lib/types";
 import { money2 } from "@/lib/format";
 import { faltaTelefono, normalizarTelefono } from "@/lib/cliente";
@@ -46,6 +47,14 @@ const PASOS_PREVIOS = [
   "Dejártela lista para mandar por WhatsApp",
 ];
 
+/**
+ * Lo capturado y sin generar. Vive fuera del componente para que siga ahí si la persona va a
+ * revisar un precio y regresa; al recargar la página o cambiar de cuenta se borra.
+ */
+type Captura = { photos: Photo[]; audio: Blob | null; audioUrl: string | null; seconds: number; note: string; example: boolean };
+const VACIA: Captura = { photos: [], audio: null, audioUrl: null, seconds: 0, note: "", example: false };
+let captura = VACIA;
+
 /** Límite de la nota escrita; el servidor recorta lo que pase de aquí (lib/schemas.ts). */
 const NOTA_MAX = 2000;
 
@@ -64,12 +73,12 @@ const RESPUESTA_ILEGIBLE = "Coti no respondió bien. Inténtalo en un momento y 
 
 /** `ejemplo`: un trabajo del oficio del negocio, para que la prueba salga con sus precios. */
 export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | null }) {
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const [audio, setAudio] = useState<Blob | null>(null);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [note, setNote] = useState("");
+  const [photos, setPhotos] = useState(captura.photos);
+  const [audio, setAudio] = useState(captura.audio);
+  const [audioUrl, setAudioUrl] = useState(captura.audioUrl);
+  const [note, setNote] = useState(captura.note);
   const [recording, setRecording] = useState(false);
-  const [seconds, setSeconds] = useState(0);
+  const [seconds, setSeconds] = useState(captura.seconds);
   const [dragging, setDragging] = useState(false);
 
   const [phase, setPhase] = useState<"idle" | "working" | "done" | "error">("idle");
@@ -80,13 +89,14 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
   const [error, setError] = useState<string | null>(null);
   // Si la API frenó la solicitud por límite de uso (429/503): esperar en vez de reintentar ya.
   const [limited, setLimited] = useState(false);
-  const [example, setExample] = useState(false);
+  const [example, setExample] = useState(captura.example);
   const [loadingExample, setLoadingExample] = useState(false);
   // Archivos que no eran imágenes: se avisa en vez de ignorarlos callados.
   const [aviso, setAviso] = useState<string | null>(null);
   // Con qué fotos, audio y nota se armó la última cotización: sin cambios no se vuelve a generar.
   const [firmaGenerada, setFirmaGenerada] = useState<string | null>(null);
 
+  const refrescar = useRefrescar();
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -130,8 +140,13 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audio]);
 
+  const montada = useRef(false);
   useEffect(() => {
+    montada.current = true;
     return () => {
+      montada.current = false;
+      // Salir a media grabación la termina: el micrófono se apaga y lo grabado se conserva.
+      recorder.current?.stop();
       if (timer.current) clearInterval(timer.current);
       if (reveal.current) clearInterval(reveal.current);
     };
@@ -179,9 +194,14 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
       };
       mr.onstop = () => {
         const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
-        recienGrabada.current = true;
-        setVoice(new Blob(chunks.current, { type }));
+        const voz = new Blob(chunks.current, { type });
         stream.getTracks().forEach((t) => t.stop());
+        if (!montada.current) {
+          captura = { ...captura, audio: voz, audioUrl: URL.createObjectURL(voz) };
+          return;
+        }
+        recienGrabada.current = true;
+        setVoice(voz);
       };
       mr.start();
       setExample(false);
@@ -297,7 +317,9 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
         );
       }
 
+      captura = VACIA;
       setQuote(data.quote);
+      refrescar();
       setDemo(Boolean(data.demo));
       setFirmaGenerada(firma);
 
@@ -331,7 +353,13 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
   const busy = phase === "working";
   const firmaActual = [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#");
   // Ya se armó con esto mismo: otro toque solo crearía un duplicado.
-  const yaGenerada = phase === "done" && firmaGenerada === firmaActual;
+  const generada = firmaGenerada === firmaActual;
+  const yaGenerada = phase === "done" && generada;
+
+  // Lo que ya se volvió cotización no se conserva: la próxima empieza en blanco.
+  useEffect(() => {
+    captura = generada ? VACIA : { photos, audio, audioUrl, seconds, note, example };
+  }, [generada, photos, audio, audioUrl, seconds, note, example]);
 
   // En celular, con algo cargado, "Generar" se queda pegado abajo mientras se llena el formulario.
   const barraFija = ready && !yaGenerada;
@@ -621,7 +649,7 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
             "flex flex-col gap-3 sm:flex-row sm:items-center",
             // Barra pegada abajo en celular; respeta la zona del gesto de inicio del iPhone.
             barraFija &&
-              "max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
+              "max-sm:animate-rise max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
           )}
         >
           <Button
@@ -762,9 +790,9 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
 
         <p className="type-caption px-1 text-muted-foreground">
           Coti no inventa precios: usa tu catálogo de{" "}
-          <Link href="/precios" className="font-semibold text-foreground underline underline-offset-2">
+          <Enlace href="/precios" className="font-semibold text-foreground underline underline-offset-2">
             Mis precios
-          </Link>
+          </Enlace>
           . Si falta un dato, lo deja anotado para la visita.
         </p>
       </aside>
@@ -814,7 +842,7 @@ function TicketImpreso({ quote, ref }: { quote: Quote; ref: React.Ref<HTMLDivEle
                   No reconocí ninguno de tus conceptos. Agrégalos y la puedes mandar.
                 </p>
                 <Button asChild size="lg" className="w-full">
-                  <Link href={`/cotizacion/${quote.id}`}>Agregar los conceptos</Link>
+                  <Enlace href={`/cotizacion/${quote.id}`}>Agregar los conceptos</Enlace>
                 </Button>
               </div>
             )}
@@ -840,6 +868,7 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
   const [enviada, setEnviada] = useState(false);
   const [recienGuardado, setRecienGuardado] = useState(false);
   const enviarRef = useRef<HTMLAnchorElement | null>(null);
+  const refrescar = useRefrescar();
 
   // El campo desaparece al guardar: el foco pasa al botón que lo reemplaza.
   useEffect(() => {
@@ -869,6 +898,7 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
       if (res.ok) {
         const data = (await res.json()) as { quote: Quote };
         setTelefono(data.quote.cliente.telefono);
+        refrescar();
         setRecienGuardado(true);
       } else {
         setError(await apiError(res, "No se pudo guardar el teléfono. Inténtalo otra vez."));
@@ -891,9 +921,11 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
             rel="noreferrer"
             onClick={async () => {
               if (enviada) return;
+              setEnviada(true);
               const r = await cambiarEstado(quote.id, "enviada");
-              if (r.ok) setEnviada(true);
-              else toast.error(r.titulo, { description: r.detalle });
+              if (r.ok) return refrescar();
+              setEnviada(false);
+              toast.error(r.titulo, { description: r.detalle });
             }}
           >
             <WhatsAppIcon data-icon="inline-start" />
@@ -932,15 +964,15 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
         </form>
       )}
       {enviada && (
-        <p role="status" className="type-caption text-center text-muted-foreground">
+        <p role="status" className="animate-rise type-caption text-center text-muted-foreground">
           Quedó como enviada. Coti te recuerda darle seguimiento.
         </p>
       )}
       <Button asChild variant="ghost-muted" className="h-11 w-full">
-        <Link href={`/cotizacion/${quote.id}`}>
+        <Enlace href={`/cotizacion/${quote.id}`} pronto>
           Revisar y editar
           <ArrowRightIcon data-icon="inline-end" />
-        </Link>
+        </Enlace>
       </Button>
     </div>
   );

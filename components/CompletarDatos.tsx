@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { PencilLineIcon } from "lucide-react";
+import { useRefrescar } from "@/lib/client/refrescar";
 import type { Quote } from "@/lib/types";
 import type { PreguntaCantidad } from "@/lib/editar-partidas";
 import { normalizarNombre, normalizarTelefono } from "@/lib/cliente";
@@ -48,7 +48,7 @@ export default function CompletarDatos({
   /** Cantidad de cada partida actual: se mandan igual para conservarlas al agregar las nuevas. */
   partidas?: number[];
 }) {
-  const router = useRouter();
+  const refrescar = useRefrescar();
   const uid = useId();
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -138,7 +138,7 @@ export default function CompletarDatos({
         });
         setValores({});
       }
-      router.refresh();
+      refrescar();
     } catch {
       toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
     } finally {

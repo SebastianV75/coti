@@ -268,7 +268,10 @@ export default function VistaCliente({
       </div>
 
       <p className="type-micro text-center text-muted-foreground">
-        Hecha con Coti. El trato y el pago son directamente con {businessName}.
+        Hecha con Coti. El trato y el pago son directamente con {businessName}.{" "}
+        <a href="/privacidad#cliente" className="font-semibold text-foreground underline underline-offset-2">
+          Cómo se usan tus datos
+        </a>
       </p>
     </div>
   );
@@ -321,7 +324,13 @@ function DatosCuenta({ cuenta, negocio, folio }: { cuenta: Cuenta; negocio: stri
             }
           }}
         >
-          {copiada ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <CopyIcon />}
+          <span
+            key={copiada ? "ok" : "copiar"}
+            aria-hidden
+            className="flex transition-[opacity,scale,filter] duration-200 ease-out starting:scale-50 starting:opacity-0 starting:blur-[2px]"
+          >
+            {copiada ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <CopyIcon />}
+          </span>
         </Button>
       </div>
       <dl className="flex flex-col gap-3">

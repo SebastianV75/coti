@@ -60,7 +60,7 @@ export function securityConfig(env: Record<string, string | undefined> = process
     ipHeader: env.COTI_CABECERA_IP?.trim().toLowerCase() || undefined,
     rate: {
       create: parseQuota(env.COTI_RATE_CREATE, { limit: 8, windowMs: 10 * 60_000 }),
-      write: parseQuota(env.COTI_RATE_WRITE, { limit: 30, windowMs: 10 * 60_000 }),
+      write: parseQuota(env.COTI_RATE_WRITE, { limit: 120, windowMs: 10 * 60_000 }),
       access: parseQuota(env.COTI_RATE_ACCESS, { limit: 20, windowMs: 10 * 60_000 }),
       read: parseQuota(env.COTI_RATE_READ, { limit: 120, windowMs: 60_000 }),
       page: parseQuota(env.COTI_RATE_PAGE, { limit: 600, windowMs: 60_000 }),

@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useRefrescar } from "@/lib/client/refrescar";
 import { anticipoDeCosto, contradiceAnticipo } from "@/lib/anticipo";
 import { parseMonto } from "@/lib/catalog-input";
 import { apiError } from "@/lib/client/api-error";
@@ -27,7 +27,7 @@ export default function CambiarAnticipo({
   costo: number | null;
   condicionesPago: string;
 }) {
-  const router = useRouter();
+  const refrescar = useRefrescar();
   const uid = useId();
   const [abierto, setAbierto] = useState(false);
   const [tipo, setTipo] = useState<AnticipoRegla["tipo"]>(quote.anticipoRegla.tipo);
@@ -82,7 +82,7 @@ export default function CambiarAnticipo({
             quote.status === "enviada" ? "El cliente tiene el anticipo anterior: reenvíasela por WhatsApp." : undefined,
         });
         setAbierto(false);
-        router.refresh();
+        refrescar();
       } else {
         setError(await apiError(res, "No se pudo guardar. Inténtalo otra vez."));
       }
@@ -103,7 +103,7 @@ export default function CambiarAnticipo({
 
   const describe = [contradice && `${uid}-aviso`, error && `${uid}-error`].filter(Boolean).join(" ") || undefined;
   return (
-    <form onSubmit={guardar} noValidate aria-label="Cambiar anticipo" className="flex flex-col gap-3 rounded-xl border p-4">
+    <form onSubmit={guardar} noValidate aria-label="Cambiar anticipo" className="animate-rise flex flex-col gap-3 rounded-xl border p-4">
       <div className="grid grid-cols-2 gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor={`${uid}-tipo`}>Anticipo</Label>

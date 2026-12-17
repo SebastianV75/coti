@@ -10,14 +10,14 @@ El tamaño es aproximado: **S** es un cambio chico, **M** toca varias pantallas,
 - **Primeros pasos.** Tres pasos al crear la cuenta (datos, condiciones y precios por oficio), guía en el tablero hasta mandar la primera cotización y página de Ayuda.
 - **Condiciones congeladas.** Al mandar o aceptar una cotización se guarda una copia de la vigencia, la forma de pago y la garantía: cambiarlas en Mi negocio ya no toca lo que el cliente vio.
 - **Anticipo configurable.** Cada negocio pone su porcentaje y en cada cotización se puede cambiar por otro porcentaje o un monto fijo, por ejemplo lo que cuesta el trabajo.
+- **Dominio y correo propios.** Producción en <https://coti.sebasval.dev>, con los códigos enviados desde ese dominio.
 - **El cliente acepta desde su link** y ve a dónde depositar el anticipo. El dueño confirma que llegó.
 
 ## Prioridades
 
 | # | Qué | Tamaño | Por qué va primero |
 |---|---|---|---|
-| 1 | Dominio propio | S | Hoy se entra por una dirección privada. Sin dominio no hay clientes reales ni correo con remitente propio. |
-| 2 | [Cobros reales con Mercado Pago o Stripe](#2-cobros-reales-con-mercado-pago-o-stripe--l) | L | Hoy el anticipo es por transferencia y el dueño lo marca a mano. |
+| 1 | [Cobros reales con Mercado Pago o Stripe](#2-cobros-reales-con-mercado-pago-o-stripe--l) | L | Hoy el anticipo es por transferencia y el dueño lo marca a mano. |
 
 Antes de cobrar dinero real: aviso de privacidad, términos y un servidor que no dependa de una casa.
 

@@ -19,6 +19,8 @@ const PAGINAS = [
 const PAGINAS_PUBLICAS = [
   { nombre: "portada", ruta: "/" },
   { nombre: "entrar", ruta: "/entrar" },
+  { nombre: "privacidad", ruta: "/privacidad" },
+  { nombre: "terminos", ruta: "/terminos" },
   { nombre: "pagar-enviada", ruta: "/pagar/e2e-enviada" },
   { nombre: "pagar-aceptada", ruta: "/pagar/e2e-aceptada" },
 ];

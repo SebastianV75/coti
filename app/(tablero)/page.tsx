@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { ChevronRightIcon } from "lucide-react";
+import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
 import FiltroCotizaciones from "@/components/FiltroCotizaciones";
@@ -122,12 +122,14 @@ export default async function Home() {
 
                 {/* Borde arriba de cada fila y -1 px de margen: la línea divisoria sigue bien aunque el filtro oculte filas. */}
                 <ul className="-mt-px">
-                  {recientes.map((q) => (
+                  {recientes.map((q, i) => (
                     <li key={q.id} data-status={q.status} className="border-t-[1.5px] border-dashed border-cut">
-                      <Link
+                      <Enlace
                         href={`/cotizacion/${q.id}`}
+                        // Las de hasta arriba son las que más se abren: quedan listas antes de tocarlas.
+                        pronto={i < 3}
                         /* La barra azul marca la fila bajo el puntero o con foco; al presionar, la fila se hunde. */
-                        className="group relative block px-4 py-4 transition-[background-color,box-shadow] duration-120 ease-out before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-primary before:opacity-0 before:transition-opacity before:duration-120 hover:bg-muted hover:before:opacity-100 focus-visible:-outline-offset-3! focus-visible:before:opacity-100 active:bg-secondary active:inset-shadow-well sm:px-6 lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_170px_80px_20px] lg:items-center lg:gap-4"
+                        className="group relative block px-4 py-4 transition-[background-color,box-shadow] duration-120 ease-out before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-primary before:opacity-0 before:transition-opacity before:duration-120 hover:bg-muted hover:before:opacity-100 focus-visible:-outline-offset-3! focus-visible:before:opacity-100 active:bg-secondary active:inset-shadow-well has-data-pendiente:bg-secondary has-data-pendiente:before:opacity-100 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_170px_80px_20px] lg:items-center lg:gap-4"
                       >
                         {/* Celular: nombre y total en la misma línea; estado, anticipo y fecha abajo. */}
                         <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
@@ -184,7 +186,7 @@ export default async function Home() {
                           aria-hidden
                           className="hidden size-5 text-muted-foreground transition-[translate,color] duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-foreground lg:block"
                         />
-                      </Link>
+                      </Enlace>
                     </li>
                   ))}
                 </ul>

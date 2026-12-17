@@ -13,6 +13,7 @@ import {
   type Errores,
   type Valores,
 } from "@/components/negocio/campos";
+import ListaViva from "@/components/ListaViva";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -53,7 +54,10 @@ export default function Bienvenida({ inicial, pasoInicial }: { inicial: Valores;
           <li key={p} aria-current={i === paso ? "step" : undefined} className="flex flex-1 flex-col gap-1.5">
             <span
               aria-hidden
-              className={cn("h-1.5 rounded-full transition-colors duration-200", i <= paso ? "bg-primary" : "bg-border")}
+              className={cn(
+                "h-1.5 overflow-hidden rounded-full bg-border before:block before:size-full before:origin-left before:rounded-full before:bg-primary before:transition-[scale] before:duration-300 before:ease-out",
+                i > paso && "before:scale-x-0"
+              )}
             />
             <span className={cn("type-micro", i === paso ? "font-semibold text-foreground" : "text-muted-foreground")}>
               {i + 1}. {p}
@@ -297,12 +301,13 @@ function PasoPrecios({ tituloRef, onAtras }: { tituloRef: React.Ref<HTMLHeadingE
             <strong className="font-semibold">Cambia estos precios por los tuyos.</strong> Son números de muestra: no
             vienen de un estudio de mercado.
           </p>
-          <ul
+          <ListaViva
             aria-label="Conceptos y precios"
             className="divide-y-[1.5px] divide-dashed divide-cut rounded-2xl bg-card shadow-md"
-          >
-            {lineas.map((l) => (
-              <li key={l.clave} className="flex items-center gap-2 py-2.5 pl-4 pr-1.5 sm:pl-6 sm:pr-3">
+            items={lineas}
+            clave={(l) => l.clave}
+            fila={(l) => (
+              <div className="flex items-center gap-2 py-2.5 pl-4 pr-1.5 sm:pl-6 sm:pr-3">
                 <label htmlFor={`${uid}-${l.clave}`} className="flex min-w-0 flex-1 flex-col">
                   <span className="type-body-sm break-words text-foreground">{l.concepto}</span>
                   <span className="type-code text-muted-foreground">por {l.unidad}</span>
@@ -333,9 +338,9 @@ function PasoPrecios({ tituloRef, onAtras }: { tituloRef: React.Ref<HTMLHeadingE
                 >
                   <XIcon />
                 </Button>
-              </li>
-            ))}
-          </ul>
+              </div>
+            )}
+          />
           <p className="type-caption text-muted-foreground">
             Después puedes agregar más, poner tus costos o pegar tu lista de Excel en Mis precios.
           </p>

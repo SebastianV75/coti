@@ -34,6 +34,7 @@ Opcionales:
 | Nombre | Nota |
 |---|---|
 | `COTI_CORREO_DE` | Remitente: `Coti <hola@ejemplo.mx>`. Obligatoria con Resend. |
+| `COTI_RESPONSABLE`, `COTI_RESPONSABLE_DOMICILIO` y `COTI_RESPONSABLE_CORREO` | Quién aparece en el aviso de privacidad y los términos. Obligatorias antes de abrir Coti a otros: si falta una, las dos páginas salen como borrador. |
 | `GROQ_API_KEY` y `COTI_STT=groq` | Transcripción de la nota de voz en la nube. Recomendado: responde en segundos y no gasta memoria del servidor. |
 | `ANTHROPIC_MODEL` | Por defecto `claude-sonnet-5-5`. |
 | `COTI_MODO_DEMO=true` | Deja cotizar sin llave de Anthropic, con reglas simples. Solo para pruebas. |
@@ -47,7 +48,7 @@ Límites de gasto y abuso (el valor es el que se usa si no se definen):
 | `COTI_MAX_AGENT_RUNS_PER_DAY` | `300` | Lo mismo, por día. |
 | `COTI_AGENT_CONCURRENCY` | `2` | Cotizaciones al mismo tiempo; `COTI_AGENT_QUEUE` (4) esperan turno. |
 | `COTI_RATE_ACCESS` | `20/600` | Códigos e intentos de entrar por IP: `límite/segundos`. |
-| `COTI_RATE_CREATE` | `8/600` | Cotizaciones nuevas por IP. También `COTI_RATE_WRITE`, `COTI_RATE_READ` y `COTI_RATE_PAGE`. |
+| `COTI_RATE_CREATE` | `8/600` | Cotizaciones nuevas por IP. También `COTI_RATE_WRITE` (cambios a datos, `120/600`), `COTI_RATE_READ` y `COTI_RATE_PAGE`. |
 | `COTI_TRUST_PROXY` | `true` en producción | Toma la IP del cliente de `X-Real-IP` / `X-Forwarded-For`. |
 | `COTI_CABECERA_IP` | vacío | Toma la IP solo de esta cabecera. Detrás de Cloudflare es obligatoria: `cf-connecting-ip`, porque las otras dos las puede escribir el visitante. |
 | `COTI_ALLOWED_ORIGINS` | vacío | Orígenes extra, separados por coma, que pueden escribir en la API. |
@@ -77,6 +78,25 @@ a unos 500 correos por día):
 2. Una aplicación por ambiente, de tipo **Docker Image**, con la etiqueta de su rama y las variables de arriba.
    `DATABASE_URL` usa la dirección interna que da Coolify.
 3. Healthcheck en `/api/health`.
+
+### Publicar con Cloudflare Tunnel
+
+Producción está en <https://coti.sebasval.dev>. El túnel (`cloudflared`, servicio de systemd) sale del servidor
+hacia Cloudflare: no se abren puertos ni se expone la IP. Cloudflare pone el certificado.
+
+1. `cloudflared tunnel login` y `cloudflared tunnel create rem-sebas`.
+2. En `/etc/cloudflared/config.yml`, un bloque por proyecto antes del `http_status:404` final:
+
+   ```yaml
+   ingress:
+     - hostname: coti.sebasval.dev
+       service: http://127.0.0.1:3000
+     - service: http_status:404
+   ```
+
+3. `cloudflared tunnel route dns rem-sebas coti.sebasval.dev` crea el registro DNS, y
+   `sudo systemctl restart cloudflared` aplica la configuración.
+4. En Coti, `COTI_URL_PUBLICA=https://coti.sebasval.dev` y `COTI_CABECERA_IP=cf-connecting-ip`.
 
 ### Despliegue automático y respaldos
 
