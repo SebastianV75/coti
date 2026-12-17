@@ -1,0 +1,200 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import PaginaLegal, { enlaceLegal } from "@/components/PaginaLegal";
+import type { Tema } from "@/components/Temas";
+import { responsable } from "@/lib/legal";
+
+export const dynamic = "force-dynamic";
+
+export function generateMetadata(): Metadata {
+  return {
+    title: "Aviso de privacidad",
+    description: "Qué datos guarda Coti, para qué los usa, con quién los comparte y cómo pedir que los borre.",
+    ...(responsable() ? {} : { robots: { index: false } }),
+  };
+}
+
+export default function PrivacidadPage() {
+  const r = responsable();
+  const correo = r ? (
+    <a href={`mailto:${r.correo}`} className={enlaceLegal}>
+      {r.correo}
+    </a>
+  ) : (
+    <b>[correo de contacto]</b>
+  );
+
+  const temas: Tema[] = [
+    {
+      id: "responsable",
+      titulo: "Quién es responsable",
+      contenido: (
+        <>
+          <p>
+            <b>{r?.nombre ?? "[nombre del responsable]"}</b>, con domicilio en {r?.domicilio ?? "[domicilio]"}, es
+            responsable de los datos personales que Coti recaba de quienes tienen una cuenta. También atiende las
+            solicitudes sobre esos datos, en {correo}.
+          </p>
+          <p>
+            Los datos que un negocio pone de sus propios clientes son responsabilidad de ese negocio. Coti los trata por su
+            cuenta, solo para hacer y mostrar la cotización.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "datos",
+      titulo: "Qué datos usamos",
+      contenido: (
+        <>
+          <dl>
+            <dt>De tu cuenta</dt>
+            <dd>Tu correo, las fechas en que entras, la dirección IP y el tipo de navegador.</dd>
+            <dt>De tu negocio</dt>
+            <dd>Nombre, responsable, WhatsApp, ciudad, giro, RFC y correo, además de tus condiciones, precios y costos.</dd>
+            <dt>Datos financieros</dt>
+            <dd>Si los pones, tu CLABE, tu banco y el titular de la cuenta. No pedimos tarjetas ni contraseñas del banco.</dd>
+            <dt>De tus cotizaciones</dt>
+            <dd>
+              Nombre y teléfono del cliente, dirección y descripción del trabajo, conceptos, montos y el texto de tu nota de
+              voz o escrita.
+            </dd>
+          </dl>
+          <p>
+            <b>Las fotos y el audio no se guardan.</b> Se usan para armar la cotización y después solo queda el texto de la
+            nota y cuántas fotos mandaste.
+          </p>
+          <p>
+            No pedimos datos sensibles, como salud, religión u opiniones políticas. No los pongas en tus notas ni en tus
+            fotos.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "finalidades",
+      titulo: "Para qué los usamos",
+      contenido: (
+        <>
+          <p>Todos estos usos son necesarios para darte el servicio:</p>
+          <ul>
+            <li>Crear tu cuenta y mandarte el código para entrar.</li>
+            <li>Armar tus cotizaciones, el PDF y la página que ve tu cliente.</li>
+            <li>Mostrarle a tu cliente a dónde depositar el anticipo, si pusiste tu CLABE. Requiere tu consentimiento.</li>
+            <li>Recordarte a quién dar seguimiento.</li>
+            <li>Evitar abusos, corregir fallas y responderte si nos escribes.</li>
+          </ul>
+          <p>No usamos tus datos para publicidad y no los vendemos.</p>
+        </>
+      ),
+    },
+    {
+      id: "terceros",
+      titulo: "Con quién los compartimos",
+      contenido: (
+        <>
+          <p>Coti usa estos servicios, que reciben solo lo que necesitan para su parte. Varios procesan los datos fuera de México, por ejemplo en Estados Unidos:</p>
+          <dl>
+            <dt>Anthropic</dt>
+            <dd>
+              La inteligencia artificial que arma la cotización. Recibe las fotos, el texto de la nota, los nombres de tus
+              conceptos y el nombre, giro y ciudad de tu negocio. No recibe tus precios ni tus costos.
+            </dd>
+            <dt>Groq</dt>
+            <dd>Convierte la nota de voz en texto. Recibe el audio.</dd>
+            <dt>Resend</dt>
+            <dd>Manda los códigos para entrar. Recibe tu correo.</dd>
+            <dt>Cloudflare</dt>
+            <dd>Conecta el sitio con internet y lo protege. Pasa por ahí todo lo que mandas y recibes.</dd>
+          </dl>
+          <p>
+            <b>Tu cliente</b> ve en su link los datos de tu negocio y, cuando acepta, tu cuenta para depositar. Cualquiera
+            que tenga ese link lo puede abrir.
+          </p>
+          <p>Fuera de eso, solo entregamos datos si una autoridad competente lo ordena conforme a la ley.</p>
+        </>
+      ),
+    },
+    {
+      id: "cliente",
+      titulo: "Si recibiste una cotización",
+      contenido: (
+        <>
+          <p>
+            El negocio que te cotizó puso en Coti tu nombre, tu teléfono y los datos del trabajo. Coti guarda también la
+            fecha en que aceptas. No necesitas cuenta y no usamos tus datos para nada más.
+          </p>
+          <p>
+            Para corregirlos o borrarlos, pídeselo a ese negocio. También puedes escribirnos a {correo} con el folio de la
+            cotización y le pasamos tu solicitud.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "derechos",
+      titulo: "Ver, corregir o borrar tus datos",
+      contenido: (
+        <>
+          <p>
+            Puedes pedir acceso a tus datos, corregirlos, cancelarlos u oponerte a su uso (derechos ARCO), limitar cómo los
+            usamos o retirar tu consentimiento. Es gratis. Muchos los cambias tú en Mi negocio y Mis precios; para lo demás:
+          </p>
+          <ol>
+            <li>
+              Escribe a {correo} <b>desde el correo de tu cuenta</b>. Di tu nombre, qué datos y qué quieres que hagamos. Si
+              es una corrección, pon el dato correcto.
+            </li>
+            <li>Podemos pedirte una identificación para confirmar que eres tú, o la de quien te representa.</li>
+            <li>
+              Te contestamos en un máximo de 20 días hábiles. Si procede, lo hacemos dentro de los 15 días hábiles
+              siguientes.
+            </li>
+          </ol>
+          <p>
+            Si retiras el consentimiento para datos que el servicio necesita, como tu correo, tendremos que cerrar tu
+            cuenta. Si no te contestamos o no estás de acuerdo, puedes acudir a la Secretaría Anticorrupción y Buen
+            Gobierno.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "conservacion",
+      titulo: "Cuánto tiempo los guardamos",
+      contenido: (
+        <p>
+          Mientras tengas tu cuenta. Si pides borrarla, quitamos tus datos, tus precios y tus cotizaciones, y los links que
+          mandaste dejan de funcionar. Las copias de respaldo se borran en un máximo de 90 días. Solo conservamos más tiempo
+          lo que la ley nos obligue.
+        </p>
+      ),
+    },
+    {
+      id: "cookies",
+      titulo: "Cookies",
+      contenido: (
+        <p>
+          Coti usa una cookie para mantener tu sesión abierta, hasta 60 días. No usamos cookies de publicidad ni de
+          estadísticas.
+        </p>
+      ),
+    },
+    {
+      id: "cambios",
+      titulo: "Cambios a este aviso",
+      contenido: (
+        <p>
+          Publicamos los cambios en esta página, con su fecha. Si cambia para qué usamos tus datos o con quién los
+          compartimos, te avisamos antes al correo de tu cuenta. Lee también los{" "}
+          <Link href="/terminos" className={enlaceLegal}>
+            Términos de uso
+          </Link>
+          .
+        </p>
+      ),
+    },
+  ];
+
+  return <PaginaLegal titulo="Aviso de privacidad" temas={temas} borrador={!r} />;
+}

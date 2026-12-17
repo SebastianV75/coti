@@ -34,6 +34,7 @@ Opcionales:
 | Nombre | Nota |
 |---|---|
 | `COTI_CORREO_DE` | Remitente: `Coti <hola@ejemplo.mx>`. Obligatoria con Resend. |
+| `COTI_RESPONSABLE`, `COTI_RESPONSABLE_DOMICILIO` y `COTI_RESPONSABLE_CORREO` | Quién aparece en el aviso de privacidad y los términos. Obligatorias antes de abrir Coti a otros: si falta una, las dos páginas salen como borrador. |
 | `GROQ_API_KEY` y `COTI_STT=groq` | Transcripción de la nota de voz en la nube. Recomendado: responde en segundos y no gasta memoria del servidor. |
 | `ANTHROPIC_MODEL` | Por defecto `claude-sonnet-5-5`. |
 | `COTI_MODO_DEMO=true` | Deja cotizar sin llave de Anthropic, con reglas simples. Solo para pruebas. |

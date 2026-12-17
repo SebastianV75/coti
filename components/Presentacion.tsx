@@ -121,14 +121,24 @@ export default function Presentacion() {
   );
 }
 
+const ENLACES = [
+  ["/ayuda", "Cómo se usa"],
+  ["/privacidad", "Privacidad"],
+  ["/terminos", "Términos"],
+] as const;
+
 export function PieDePagina() {
   return (
     <footer className="border-t-[1.5px] border-dashed border-cut">
       <div className="type-micro mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-muted-foreground sm:px-6">
         <span>Coti · Hecho en Guadalajara</span>
-        <Link href="/ayuda" className="-my-3 py-3 font-semibold text-foreground underline underline-offset-2">
-          Cómo se usa
-        </Link>
+        <nav aria-label="Más sobre Coti" className="flex flex-wrap gap-x-5">
+          {ENLACES.map(([href, texto]) => (
+            <Link key={href} href={href} className="-my-3 py-3 font-semibold text-foreground underline underline-offset-2">
+              {texto}
+            </Link>
+          ))}
+        </nav>
       </div>
     </footer>
   );

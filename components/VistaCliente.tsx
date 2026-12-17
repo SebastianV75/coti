@@ -268,7 +268,10 @@ export default function VistaCliente({
       </div>
 
       <p className="type-micro text-center text-muted-foreground">
-        Hecha con Coti. El trato y el pago son directamente con {businessName}.
+        Hecha con Coti. El trato y el pago son directamente con {businessName}.{" "}
+        <a href="/privacidad#cliente" className="font-semibold text-foreground underline underline-offset-2">
+          Cómo se usan tus datos
+        </a>
       </p>
     </div>
   );

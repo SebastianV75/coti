@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
+import Temas, { type Tema } from "@/components/Temas";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 const enlace = "font-semibold text-foreground underline underline-offset-2";
 
-const TEMAS: { id: string; titulo: string; contenido: React.ReactNode }[] = [
+const TEMAS: Tema[] = [
   {
     id: "cotizar",
     titulo: "Hacer una cotización",
@@ -144,6 +145,23 @@ const TEMAS: { id: string; titulo: string; contenido: React.ReactNode }[] = [
     ),
   },
   {
+    id: "datos",
+    titulo: "Tus datos y tu cuenta",
+    contenido: (
+      <p>
+        Coti no guarda las fotos ni el audio. En el{" "}
+        <Link href="/privacidad" className={enlace}>
+          Aviso de privacidad
+        </Link>{" "}
+        dice qué sí guarda, con quién lo comparte y cómo pedir que se borre. Las reglas para usar Coti están en los{" "}
+        <Link href="/terminos" className={enlace}>
+          Términos de uso
+        </Link>
+        .
+      </p>
+    ),
+  },
+  {
     id: "problemas",
     titulo: "Si algo no funciona",
     contenido: (
@@ -167,39 +185,13 @@ export default function AyudaPage() {
       <TopBar active="ayuda" />
       <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
         <PageHeader eyebrow="Ayuda" title="Cómo se usa Coti" />
-        <div className="grid items-start gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14">
-          <nav aria-label="Temas" className="lg:sticky lg:top-24">
-            <ul className="flex flex-col border-y-[1.5px] border-dashed border-cut py-2">
-              {TEMAS.map((t) => (
-                <li key={t.id}>
-                  <a
-                    href={`#${t.id}`}
-                    className="type-body-sm flex min-h-11 items-center text-muted-foreground hover:text-foreground lg:min-h-9"
-                  >
-                    {t.titulo}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="flex max-w-[640px] flex-col gap-10">
-            {TEMAS.map((t) => (
-              <section key={t.id} id={t.id} aria-labelledby={`${t.id}-titulo`} className="flex scroll-mt-32 flex-col gap-3">
-                <h2 id={`${t.id}-titulo`} className="type-title text-foreground">
-                  {t.titulo}
-                </h2>
-                <div className="type-body flex flex-col gap-3 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground [&_dd]:mb-4 [&_dt]:font-semibold [&_dt]:text-foreground [&_li]:pl-1 [&_ol]:flex [&_ol]:list-decimal [&_ol]:flex-col [&_ol]:gap-2 [&_ol]:pl-5 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5">
-                  {t.contenido}
-                </div>
-              </section>
-            ))}
-            <div>
-              <Button asChild size="lg">
-                <Link href="/nueva">Hacer una cotización</Link>
-              </Button>
-            </div>
+        <Temas temas={TEMAS}>
+          <div>
+            <Button asChild size="lg">
+              <Link href="/nueva">Hacer una cotización</Link>
+            </Button>
           </div>
-        </div>
+        </Temas>
       </main>
     </>
   );

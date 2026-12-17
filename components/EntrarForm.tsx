@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
@@ -158,6 +159,20 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
         {busy && <Spinner data-icon="inline-start" />}
         {enviado ? "Entrar" : "Mandarme el código"}
       </Button>
+
+      {!enviado && (
+        <p className="type-caption text-center text-muted-foreground">
+          Usamos tu correo para tu cuenta. Al continuar aceptas los{" "}
+          <Link href="/terminos" className="font-semibold text-foreground underline underline-offset-2">
+            Términos de uso
+          </Link>{" "}
+          y el{" "}
+          <Link href="/privacidad" className="font-semibold text-foreground underline underline-offset-2">
+            Aviso de privacidad
+          </Link>
+          .
+        </p>
+      )}
 
       {enviado && (
         <div className="flex flex-col items-center gap-1">
