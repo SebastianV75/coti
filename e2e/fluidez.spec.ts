@@ -101,6 +101,8 @@ test.describe("Respuesta inmediata", () => {
 
     test("volver a la app sin señal no cambia la página", async ({ page, context }) => {
       await page.goto("/");
+      // Con la red cortada a media carga, la página nunca llega a escuchar el regreso a la app.
+      await page.waitForLoadState("networkidle");
       await context.setOffline(true);
       const fallo = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/health"));
       await page.evaluate(() => {

@@ -108,6 +108,14 @@ export async function getQuote(request: APIRequestContext, id: string): Promise<
   return ((await res.json()) as { quote: Quote }).quote;
 }
 
+/**
+ * Estado guardado después de un clic. La pantalla lo muestra antes de que el servidor responda,
+ * así que leer la API una sola vez puede traer todavía el estado anterior.
+ */
+export async function expectEstado(request: APIRequestContext, id: string, status: Quote["status"]) {
+  await expect.poll(async () => (await getQuote(request, id)).status).toBe(status);
+}
+
 /** Sin desbordamiento horizontal: en celular es el defecto más común. */
 export async function expectNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
