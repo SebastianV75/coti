@@ -5,7 +5,7 @@ import { BRAND_COLORS as C, WORDMARK } from "@/lib/brand";
 
 /*
  * Piezas comunes de las imágenes para compartir (WhatsApp, redes): las mismas
- * fuentes, colores y la cinta métrica de la app, para que el link se vea como
+ * fuentes, colores y la línea de corte de la app, para que el link se vea como
  * Coti y no como una tarjeta genérica.
  */
 
@@ -37,8 +37,7 @@ export const OG_TONES = {
     background: C.paper,
     foreground: C.ink,
     muted: "#5d594f",
-    tick: "#cfc9bc",
-    accent: C.blue,
+    cut: "#c9c3b3",
     accentText: "#2333cc",
     dot: C.blue,
   },
@@ -46,8 +45,7 @@ export const OG_TONES = {
     background: "#0d0d0c",
     foreground: "#eeece6",
     muted: "#aeaaa0",
-    tick: "#3a3833",
-    accent: C.blueLight,
+    cut: "#3a3833",
     accentText: C.blueLight,
     dot: C.blueLight,
   },
@@ -73,42 +71,21 @@ export function OgWordmark({ height, tone }: { height: number; tone: OgTone }) {
   );
 }
 
-/** Cinta métrica del talonario: una marca cada 12 px, más larga cada 5 y cada 10. */
-function Ruler({ color }: { color: string }) {
-  const ticks = Array.from({ length: 1200 / 12 + 1 }, (_, i) => i);
+/** Línea de corte del ticket: los mismos guiones que Ruler en la app, a escala de la imagen. */
+function Corte({ color }: { color: string }) {
   return (
-    <div style={{ display: "flex", alignItems: "flex-start", height: 28, width: "100%" }}>
-      {ticks.map((i) => (
-        <div
-          key={i}
-          style={{
-            width: 2,
-            marginRight: 10,
-            height: i % 10 === 0 ? 28 : i % 5 === 0 ? 18 : 10,
-            background: color,
-          }}
-        />
+    <div style={{ display: "flex", width: "100%", height: 4, overflow: "hidden" }}>
+      {Array.from({ length: 44 }, (_, i) => (
+        <div key={i} style={{ width: 13, height: 4, marginRight: 11, flexShrink: 0, background: color }} />
       ))}
     </div>
   );
 }
 
-/** Sello de folio, igual al de la cotización en la app. */
-export function OgStamp({ children, tone }: { children: ReactNode; tone: OgTone }) {
-  const t = OG_TONES[tone];
+/** Folio en mono y azul, sin marco, como en la app. */
+export function OgFolio({ children, tone }: { children: ReactNode; tone: OgTone }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        fontFamily: "Mono",
-        fontSize: 26,
-        color: t.accentText,
-        border: `3px solid ${t.accent}`,
-        borderRadius: 10,
-        padding: "8px 16px",
-        letterSpacing: 1,
-      }}
-    >
+    <div style={{ display: "flex", fontFamily: "Mono", fontSize: 30, letterSpacing: 1, color: OG_TONES[tone].accentText }}>
       {children}
     </div>
   );
@@ -136,19 +113,21 @@ export function OgFrame({
         fontFamily: "Body",
       }}
     >
-      <Ruler color={t.tick} />
       <div
         style={{
           flex: 1,
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "44px 72px 64px",
+          padding: "60px 72px 64px",
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <OgWordmark height={64} tone={tone} />
-          {corner}
+        <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <OgWordmark height={64} tone={tone} />
+            {corner}
+          </div>
+          <Corte color={t.cut} />
         </div>
         {children}
       </div>
