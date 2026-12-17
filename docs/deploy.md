@@ -98,33 +98,47 @@ hacia Cloudflare: no se abren puertos ni se expone la IP. Cloudflare pone el cer
    `sudo systemctl restart cloudflared` aplica la configuración.
 4. En Coti, `COTI_URL_PUBLICA=https://coti.sebasval.dev` y `COTI_CABECERA_IP=cf-connecting-ip`.
 
-### Despliegue automático y respaldos
+### Despliegue automático
 
-Dos tareas de systemd en el servidor, en [`scripts/servidor`](../scripts/servidor):
+Cada push a `dev` o `main` corre [`imagen.yml`](../.github/workflows/imagen.yml):
 
-- `coti-desplegar.timer`: cada 2 minutos compara la imagen publicada en GHCR con la última que desplegó. Si
-  cambió, le pide a Coolify que la despliegue. El servidor no recibe conexiones de GitHub.
-- `coti-respaldo.timer`: cada noche saca un `pg_dump` de cada base, revisa que se pueda leer y conserva 14 por
-  ambiente en `/var/backups/coti`.
+1. GitHub construye la imagen y la publica en GHCR con la etiqueta de la rama.
+2. Cuando ya está publicada, GitHub le avisa a Coolify: `POST https://coolify.sebasval.dev/api/v1/deploy`, con un token
+   y el uuid de la aplicación de esa rama.
+3. Coolify descarga la imagen y reemplaza el contenedor.
+
+El túnel solo deja pasar esa ruta; el panel sigue en la red privada. En `/etc/cloudflared/config.yml`:
+
+```yaml
+- hostname: coolify.sebasval.dev
+  path: ^/api/v1/deploy$
+  service: http://127.0.0.1:8000
+```
+
+En GitHub (Settings → Secrets and variables → Actions):
+
+- Secreto `COOLIFY_TOKEN`: token de la API de Coolify con permiso `deploy` nada más.
+- Variables `COOLIFY_APP_MAIN` y `COOLIFY_APP_DEV`: uuid de cada aplicación.
+
+Para repetir un despliegue: volver a correr el trabajo «Avisar a Coolify», o Redeploy en el panel.
+
+### Respaldos
+
+`coti-respaldo.timer`, en [`scripts/servidor`](../scripts/servidor), saca cada noche un `pg_dump` de cada base, revisa
+que se pueda leer y conserva 14 por ambiente en `/var/backups/coti`.
 
 ```bash
 sudo install -d /usr/local/lib/coti /etc/coti
 sudo install -d -m 2750 -g "$USER" /var/backups/coti
-sudo install -m 755 scripts/servidor/{desplegar,respaldo}.sh /usr/local/lib/coti/
-sudo install -m 644 scripts/servidor/*.{service,timer} /etc/systemd/system/
+sudo install -m 755 scripts/servidor/respaldo.sh /usr/local/lib/coti/
+sudo install -m 644 scripts/servidor/coti-respaldo.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now coti-desplegar.timer coti-respaldo.timer
+sudo systemctl enable --now coti-respaldo.timer
 ```
 
-Antes de activarlas, crear los dos archivos de configuración con permisos `600`:
+Antes de activarla, crear el archivo de configuración con permisos `600`:
 
 ```bash
-# /etc/coti/desplegar.env
-COOLIFY_URL=http://127.0.0.1:8000
-COOLIFY_TOKEN="token con permiso deploy"
-COTI_IMAGEN=sebastianv75/coti
-COTI_APPS="dev=uuid-app-pruebas main=uuid-app-produccion"
-
 # /etc/coti/respaldo.env
 COTI_BASES="pruebas=contenedor-base-pruebas produccion=contenedor-base-produccion"
 ```
