@@ -129,7 +129,10 @@ test.describe("Mi negocio (/negocio)", () => {
     await expect(cliente.getByText(`Banco ${info.project.name}`)).toBeVisible();
 
     await form.getByLabel("Banco (opcional)").fill("BBVA");
+    // Sin esperar la respuesta, la recarga puede llegar antes que el guardado.
+    const guardado = page.waitForResponse((r) => r.request().method() !== "GET" && r.url().includes("/api/") && r.ok());
     await form.getByRole("button", { name: "Guardar datos" }).click();
+    await guardado;
     await page.reload();
     await expect(form.getByLabel("Banco (opcional)")).toHaveValue("BBVA");
   });

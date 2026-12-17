@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ListPlusIcon } from "lucide-react";
+import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import NewQuoteClient from "@/components/NewQuoteClient";
 import PageHeader from "@/components/PageHeader";
@@ -48,7 +48,7 @@ export default async function NuevaPage() {
             </EmptyHeader>
             <EmptyContent>
               <Button asChild size="lg">
-                <Link href="/precios">Ir a Mis precios</Link>
+                <Enlace href="/precios">Ir a Mis precios</Enlace>
               </Button>
             </EmptyContent>
           </Empty>

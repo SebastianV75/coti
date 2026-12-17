@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { ArrowRightIcon, MicIcon } from "lucide-react";
+import Enlace from "@/components/Enlace";
 import Cabecera from "@/components/Cabecera";
 import Ruler from "@/components/Ruler";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,9 @@ export default function Presentacion() {
     <>
       <Cabecera>
         <Button asChild variant="outline">
-          <Link href="/entrar">Entrar</Link>
+          <Enlace href="/entrar" pronto>
+            Entrar
+          </Enlace>
         </Button>
       </Cabecera>
       <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-16 px-4 pb-20 pt-8 sm:gap-24 sm:px-6 sm:pt-16">
@@ -46,10 +48,10 @@ export default function Presentacion() {
               WhatsApp.
             </p>
             <Button asChild size="lg" className="max-sm:w-full">
-              <Link href="/entrar">
+              <Enlace href="/entrar">
                 Crear mi cuenta
                 <ArrowRightIcon data-icon="inline-end" />
-              </Link>
+              </Enlace>
             </Button>
             <p className="type-caption text-muted-foreground">Solo necesitas tu correo.</p>
           </div>
@@ -134,9 +136,9 @@ export function PieDePagina() {
         <span>Coti · Hecho en Guadalajara</span>
         <nav aria-label="Más sobre Coti" className="flex flex-wrap gap-x-5">
           {ENLACES.map(([href, texto]) => (
-            <Link key={href} href={href} className="-my-3 py-3 font-semibold text-foreground underline underline-offset-2">
+            <Enlace key={href} href={href} className="-my-3 py-3 font-semibold text-foreground underline underline-offset-2">
               {texto}
-            </Link>
+            </Enlace>
           ))}
         </nav>
       </div>

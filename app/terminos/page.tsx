@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Enlace from "@/components/Enlace";
 import PaginaLegal, { enlaceLegal } from "@/components/PaginaLegal";
 import type { Tema } from "@/components/Temas";
 import { responsable } from "@/lib/legal";
@@ -94,9 +94,9 @@ export default function TerminosPage() {
         <p>
           Pon solo los datos que necesitas para cotizar y que tu cliente te dio para eso. Tú eres responsable de ellos y de
           atender lo que te pida sobre sus datos. Coti los usa como explica el{" "}
-          <Link href="/privacidad" className={enlaceLegal}>
+          <Enlace href="/privacidad" className={enlaceLegal}>
             Aviso de privacidad
-          </Link>
+          </Enlace>
           .
         </p>
       ),

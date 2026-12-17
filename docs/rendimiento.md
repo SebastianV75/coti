@@ -4,6 +4,27 @@ Mediciones hechas el 11 de diciembre de 2026 sobre el build de producción (`nex
 
 Son anteriores al rediseño «Ticket» y al cambio de archivos JSON a Postgres, y no se han repetido: el peso de las páginas y el JS inicial de hoy son mayores, y los tiempos de lectura de la base ya no aplican (se quitaron los scripts que los medían).
 
+## Respuesta al tocar (16 de diciembre de 2026)
+
+En producción el servidor arma cada página en 13–35 ms, pero la respuesta tarda 290–400 ms en llegar: casi toda la espera es red. Por eso la app pide las secciones antes de que se toquen y muestra los cambios sin esperar al servidor.
+
+Del toque a la página lista, en celular, sobre el build de producción y con 300 ms de red simulada:
+
+| Recorrido | Antes | Después |
+|---|---|---|
+| Cotizaciones → Mis precios | 678 ms | 29 ms |
+| Mis precios → Mi negocio | 625 ms | 9 ms |
+| Mi negocio → Cotizaciones | 325 ms | 10 ms |
+| Cotizaciones → una cotización | 661 ms | 13 ms |
+| Una cotización → Cotizaciones | 325 ms | 8 ms |
+| Cotizaciones → Nueva cotización | 642 ms | 7 ms |
+| «Me dijo que sí» → siguiente paso | 318 ms | 5 ms |
+
+Son los tiempos cuando la página ya se precargó. Si no alcanzó (recién abierta la app o ahorro de datos activo), la espera es la de la red y se ve la línea de carga.
+
+- Las páginas precargadas o recién vistas se reutilizan 60 s (`staleTimes` en `next.config.ts`). Toda acción que guarde algo debe llamar a `useRefrescar()`, que las descarta; también se descartan al volver a la app.
+- `components/Enlace.tsx` sustituye a `next/link`. `e2e/fluidez.spec.ts` cubre la marca de carga, el regreso cuando el servidor falla y el movimiento reducido.
+
 ## Lo que más pesaba
 
 | Medición | Antes | Después | Cómo se reproduce |

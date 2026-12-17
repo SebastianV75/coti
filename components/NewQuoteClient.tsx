@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowRightIcon, CameraIcon, CheckIcon, CircleAlertIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { useRefrescar } from "@/lib/client/refrescar";
+import Enlace from "@/components/Enlace";
 import type { AgentStep, Quote } from "@/lib/types";
 import { money2 } from "@/lib/format";
 import { faltaTelefono, normalizarTelefono } from "@/lib/cliente";
@@ -87,6 +88,7 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
   // Con qué fotos, audio y nota se armó la última cotización: sin cambios no se vuelve a generar.
   const [firmaGenerada, setFirmaGenerada] = useState<string | null>(null);
 
+  const refrescar = useRefrescar();
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -298,6 +300,7 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
       }
 
       setQuote(data.quote);
+      refrescar();
       setDemo(Boolean(data.demo));
       setFirmaGenerada(firma);
 
@@ -621,7 +624,7 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
             "flex flex-col gap-3 sm:flex-row sm:items-center",
             // Barra pegada abajo en celular; respeta la zona del gesto de inicio del iPhone.
             barraFija &&
-              "max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
+              "max-sm:animate-rise max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
           )}
         >
           <Button
@@ -762,9 +765,9 @@ export default function NewQuoteClient({ ejemplo }: { ejemplo: EjemploNueva | nu
 
         <p className="type-caption px-1 text-muted-foreground">
           Coti no inventa precios: usa tu catálogo de{" "}
-          <Link href="/precios" className="font-semibold text-foreground underline underline-offset-2">
+          <Enlace href="/precios" className="font-semibold text-foreground underline underline-offset-2">
             Mis precios
-          </Link>
+          </Enlace>
           . Si falta un dato, lo deja anotado para la visita.
         </p>
       </aside>
@@ -814,7 +817,7 @@ function TicketImpreso({ quote, ref }: { quote: Quote; ref: React.Ref<HTMLDivEle
                   No reconocí ninguno de tus conceptos. Agrégalos y la puedes mandar.
                 </p>
                 <Button asChild size="lg" className="w-full">
-                  <Link href={`/cotizacion/${quote.id}`}>Agregar los conceptos</Link>
+                  <Enlace href={`/cotizacion/${quote.id}`}>Agregar los conceptos</Enlace>
                 </Button>
               </div>
             )}
@@ -840,6 +843,7 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
   const [enviada, setEnviada] = useState(false);
   const [recienGuardado, setRecienGuardado] = useState(false);
   const enviarRef = useRef<HTMLAnchorElement | null>(null);
+  const refrescar = useRefrescar();
 
   // El campo desaparece al guardar: el foco pasa al botón que lo reemplaza.
   useEffect(() => {
@@ -869,6 +873,7 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
       if (res.ok) {
         const data = (await res.json()) as { quote: Quote };
         setTelefono(data.quote.cliente.telefono);
+        refrescar();
         setRecienGuardado(true);
       } else {
         setError(await apiError(res, "No se pudo guardar el teléfono. Inténtalo otra vez."));
@@ -891,9 +896,11 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
             rel="noreferrer"
             onClick={async () => {
               if (enviada) return;
+              setEnviada(true);
               const r = await cambiarEstado(quote.id, "enviada");
-              if (r.ok) setEnviada(true);
-              else toast.error(r.titulo, { description: r.detalle });
+              if (r.ok) return refrescar();
+              setEnviada(false);
+              toast.error(r.titulo, { description: r.detalle });
             }}
           >
             <WhatsAppIcon data-icon="inline-start" />
@@ -932,15 +939,15 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
         </form>
       )}
       {enviada && (
-        <p role="status" className="type-caption text-center text-muted-foreground">
+        <p role="status" className="animate-rise type-caption text-center text-muted-foreground">
           Quedó como enviada. Coti te recuerda darle seguimiento.
         </p>
       )}
       <Button asChild variant="ghost-muted" className="h-11 w-full">
-        <Link href={`/cotizacion/${quote.id}`}>
+        <Enlace href={`/cotizacion/${quote.id}`} pronto>
           Revisar y editar
           <ArrowRightIcon data-icon="inline-end" />
-        </Link>
+        </Enlace>
       </Button>
     </div>
   );

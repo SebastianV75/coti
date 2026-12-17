@@ -216,7 +216,7 @@ function FieldError({
     <div
       role="alert"
       data-slot="field-error"
-      className={cn("type-caption font-medium text-destructive", className)}
+      className={cn("animate-fade-in type-caption font-medium text-destructive", className)}
       {...props}
     >
       {content}

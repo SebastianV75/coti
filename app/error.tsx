@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
 import { RotateCcwIcon, TriangleAlertIcon } from "lucide-react";
+import Enlace from "@/components/Enlace";
 import Logo from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -22,9 +22,9 @@ export default function Error({
     <>
       <header className="border-b-[1.5px] border-dashed border-cut">
         <div className="mx-auto flex h-16 max-w-[1120px] items-center px-4 sm:px-6">
-          <Link href="/" aria-label="Coti, ir al inicio">
+          <Enlace href="/" aria-label="Coti, ir al inicio">
             <Logo />
-          </Link>
+          </Enlace>
         </div>
       </header>
       <main id="contenido" className="mx-auto flex max-w-[1120px] px-4 pb-24 pt-10 sm:px-6 sm:pt-16">
@@ -44,7 +44,7 @@ export default function Error({
               Intentar otra vez
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Link href="/">Ir a mis cotizaciones</Link>
+              <Enlace href="/">Ir a mis cotizaciones</Enlace>
             </Button>
           </EmptyContent>
         </Empty>

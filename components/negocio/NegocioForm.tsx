@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   CAMPOS_CONDICIONES,
@@ -14,6 +13,7 @@ import {
   type Campo,
   type Errores,
 } from "@/components/negocio/campos";
+import { useRefrescar } from "@/lib/client/refrescar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
@@ -45,7 +45,7 @@ const TODOS = SECCIONES.flatMap((s) => s.campos);
 /** "Mi negocio": los datos que salen en el encabezado, la cotización, el PDF y el link del cliente. */
 export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
   const uid = useId();
-  const router = useRouter();
+  const refrescar = useRefrescar();
   const [v, setV] = useState(() => valoresDe(inicial));
   const [errores, setErrores] = useState<Errores>({});
   const [busy, setBusy] = useState(false);
@@ -60,7 +60,7 @@ export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
     if (form) return setErrores({ form });
     setErrores({});
     toast.success("Datos del negocio guardados.");
-    router.refresh();
+    refrescar();
   }
 
   return (

@@ -11,9 +11,12 @@ import {
   FileTextIcon,
   LinkIcon,
 } from "lucide-react";
+import { CIERRE_DIALOGO_MS } from "@/lib/client/movimiento";
+import { useRefrescar } from "@/lib/client/refrescar";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
+import Cambio from "@/components/Cambio";
 import CambiarAnticipo from "@/components/CambiarAnticipo";
 import { cambiarEstado, linkDePago, mensajeCotizacion, useOrigin } from "@/lib/client/enviar";
 import { recordatorioMensaje } from "@/lib/seguimiento";
@@ -57,24 +60,16 @@ export default function QuoteActions({
   anticipo?: { costo: number | null; condicionesPago: string } | null;
 }) {
   const router = useRouter();
+  const refrescar = useRefrescar();
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
-  // Lo que cambia en el servidor (el cliente acepta desde su link) llega aquí al refrescar.
+  // Lo que cambia en el servidor (el cliente acepta desde su link) llega aquí al refrescar;
+  // Navegacion refresca al volver a la app.
   const [statusServidor, setStatusServidor] = useState(quote.status);
   if (quote.status !== statusServidor) {
     setStatusServidor(quote.status);
     setStatus(quote.status);
   }
 
-  // El cliente puede aceptar mientras esta pantalla está abierta: al volver a ella se lee otra vez.
-  const esperandoCliente = status === "borrador" || status === "enviada";
-  useEffect(() => {
-    if (!esperandoCliente) return;
-    const alVolver = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    document.addEventListener("visibilitychange", alVolver);
-    return () => document.removeEventListener("visibilitychange", alVolver);
-  }, [esperandoCliente, router]);
   const [busy, setBusy] = useState(false);
   // El marcatextos solo se dibuja cuando el estado cambia aquí, no al abrir la página.
   const initialStatus = useRef(quote.status);
@@ -108,13 +103,17 @@ export default function QuoteActions({
     const hadFocus =
       next === "perdida" ||
       next === "anticipo_pagado" || (actionsRef.current?.contains(document.activeElement) ?? false);
+    // El siguiente paso sale de inmediato; si el servidor no lo guarda, se regresa y se avisa.
+    const antes = status;
     setBusy(true);
+    focusNext.current = hadFocus;
+    setStatus(next);
     const r = await cambiarEstado(quote.id, next);
     if (r.ok) {
-      focusNext.current = hadFocus;
-      setStatus(next);
-      router.refresh();
+      refrescar();
     } else {
+      focusNext.current = hadFocus;
+      setStatus(antes);
       toast.error(r.titulo, { description: r.detalle });
     }
     setBusy(false);
@@ -127,7 +126,7 @@ export default function QuoteActions({
       if (res.ok) {
         toast.success(`Borraste la cotización ${quote.folio}.`);
         router.replace("/");
-        router.refresh();
+        refrescar();
         return;
       }
       toast.error("No se pudo borrar", { description: await apiError(res, "Inténtalo otra vez.") });
@@ -181,11 +180,13 @@ export default function QuoteActions({
     <Card className="gap-0 py-0 shadow-lg">
       <div className="flex flex-col gap-3 p-5">
         <p className="type-eyebrow text-muted-foreground">Total con IVA</p>
-        <p className="type-amount-xl break-words text-foreground">{money2(quote.total)}</p>
+        <p className="type-amount-xl break-words text-foreground">
+          <Cambio valor={quote.total}>{money2(quote.total)}</Cambio>
+        </p>
 
         <div
           className={cn(
-            "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3",
+            "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 transition-colors duration-300",
             paid ? "bg-success-soft text-success" : "bg-primary-soft text-primary-soft-foreground"
           )}
         >
@@ -195,7 +196,9 @@ export default function QuoteActions({
                 ? `Anticipo para arrancar (${quote.anticipoRegla.valor}%)`
                 : "Anticipo para arrancar"}
           </p>
-          <p className="type-amount break-words">{money2(quote.anticipo)}</p>
+          <p className="type-amount break-words">
+            <Cambio valor={quote.anticipo}>{money2(quote.anticipo)}</Cambio>
+          </p>
         </div>
         {anticipo && (draft || sent) && <CambiarAnticipo quote={quote} {...anticipo} />}
       </div>
@@ -421,7 +424,11 @@ function Confirmar({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelar}</AlertDialogCancel>
-          <AlertDialogAction variant={destructiva ? "destructive" : "default"} onClick={onConfirmar}>
+          {/* El cambio se ve de inmediato y quita este botón de la pantalla: espera a que el diálogo se cierre. */}
+          <AlertDialogAction
+            variant={destructiva ? "destructive" : "default"}
+            onClick={() => setTimeout(onConfirmar, CIERRE_DIALOGO_MS)}
+          >
             {accion}
           </AlertDialogAction>
         </AlertDialogFooter>

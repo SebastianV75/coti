@@ -1,11 +1,12 @@
-import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 import Logo from "@/components/Logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import Cabecera from "@/components/Cabecera";
+import Enlace from "@/components/Enlace";
+import Navegacion from "@/components/Navegacion";
+import Pestanas from "@/components/Pestanas";
 import { sesionActual } from "@/lib/sesion";
-import { cn } from "@/lib/utils";
 
 export { default as Logo } from "@/components/Logo";
 
@@ -17,32 +18,6 @@ const NAV: { key: Section; href: string; label: string }[] = [
   { key: "negocio", href: "/negocio", label: "Mi negocio" },
   { key: "ayuda", href: "/ayuda", label: "Ayuda" },
 ];
-
-function NavLink({
-  item,
-  active,
-  mobile = false,
-}: {
-  item: (typeof NAV)[number];
-  active: boolean;
-  mobile?: boolean;
-}) {
-  return (
-    <Link
-      href={item.href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex h-11 items-center rounded-lg font-semibold transition-[background-color,color,box-shadow] duration-150 ease-out",
-        mobile ? "flex-auto justify-center px-1 text-[0.8125rem] min-[400px]:text-sm" : "px-3 text-sm",
-        active
-          ? "bg-card text-foreground shadow-sm"
-          : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
-      )}
-    >
-      {item.label}
-    </Link>
-  );
-}
 
 /** Iniciales de la persona responsable ("Sebastián Valenzuela" → "SV"). */
 function initials(name: string): string {
@@ -67,7 +42,7 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
     return (
       <Cabecera>
         <Button asChild variant="outline">
-          <Link href={sesion ? "/bienvenida" : "/entrar"}>{sesion ? "Terminar mi registro" : "Entrar"}</Link>
+          <Enlace href={sesion ? "/bienvenida" : "/entrar"}>{sesion ? "Terminar mi registro" : "Entrar"}</Enlace>
         </Button>
       </Cabecera>
     );
@@ -75,6 +50,7 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
   return (
     /* Fondo sólido: translúcido dejaba ver la consola oscura de /nueva al hacer scroll y bajaba el contraste del texto. */
     <header data-slot="topbar" className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background">
+      <Navegacion />
       {/* Absolute y no fixed: Next avisa de auto-scroll si el primer elemento es fixed. */}
       <a
         href="#contenido"
@@ -84,14 +60,10 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
       </a>
       <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
         <div className="flex items-center gap-5 lg:gap-8">
-          <Link href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">
+          <Enlace href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">
             <Logo />
-          </Link>
-          <nav aria-label="Principal" className="hidden items-center gap-1 sm:flex">
-            {NAV.map((n) => (
-              <NavLink key={n.key} item={n} active={active === n.key} />
-            ))}
-          </nav>
+          </Enlace>
+          <Pestanas items={NAV} active={active} className="hidden items-center gap-1 sm:flex" />
         </div>
 
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -101,14 +73,14 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
               variant={cta === "primary" ? "default" : "outline"}
               className="px-4 has-data-[icon=inline-start]:pl-3.5"
             >
-              <Link href="/nueva">
+              <Enlace href="/nueva">
                 <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
                 Nueva cotización
-              </Link>
+              </Enlace>
             </Button>
           )}
           {/* Cuenta al final: quién emite las cotizaciones. Lleva a sus datos y a cerrar sesión. */}
-          <Link
+          <Enlace
             href="/negocio"
             className="hidden h-11 min-w-0 items-center gap-2.5 rounded-lg px-1.5 transition-colors duration-150 hover:bg-muted md:flex"
           >
@@ -126,17 +98,13 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
                 <span className="max-w-[260px] truncate text-xs text-muted-foreground">{negocio.responsable}</span>
               )}
             </div>
-          </Link>
+          </Enlace>
         </div>
       </div>
 
       {/* En celular, las secciones quedan como pestañas grandes debajo del logo. */}
       <div className="mx-auto max-w-[1120px] px-4 pb-2.5 sm:hidden">
-        <nav aria-label="Principal" className="flex gap-1 rounded-xl bg-muted p-1 inset-shadow-well">
-          {NAV.map((n) => (
-            <NavLink key={n.key} item={n} active={active === n.key} mobile />
-          ))}
-        </nav>
+        <Pestanas items={NAV} active={active} mobile className="flex gap-1 rounded-xl bg-muted p-1 inset-shadow-well" />
       </div>
     </header>
   );
