@@ -78,6 +78,25 @@ a unos 500 correos por día):
    `DATABASE_URL` usa la dirección interna que da Coolify.
 3. Healthcheck en `/api/health`.
 
+### Publicar con Cloudflare Tunnel
+
+Producción está en <https://coti.sebasval.dev>. El túnel (`cloudflared`, servicio de systemd) sale del servidor
+hacia Cloudflare: no se abren puertos ni se expone la IP. Cloudflare pone el certificado.
+
+1. `cloudflared tunnel login` y `cloudflared tunnel create rem-sebas`.
+2. En `/etc/cloudflared/config.yml`, un bloque por proyecto antes del `http_status:404` final:
+
+   ```yaml
+   ingress:
+     - hostname: coti.sebasval.dev
+       service: http://127.0.0.1:3000
+     - service: http_status:404
+   ```
+
+3. `cloudflared tunnel route dns rem-sebas coti.sebasval.dev` crea el registro DNS, y
+   `sudo systemctl restart cloudflared` aplica la configuración.
+4. En Coti, `COTI_URL_PUBLICA=https://coti.sebasval.dev` y `COTI_CABECERA_IP=cf-connecting-ip`.
+
 ### Despliegue automático y respaldos
 
 Dos tareas de systemd en el servidor, en [`scripts/servidor`](../scripts/servidor):
