@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Enlace from "@/components/Enlace";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { gananciaEstimada } from "@/lib/ganancia";
 import { money2 } from "@/lib/format";
@@ -23,9 +23,9 @@ export default function GananciaEstimada({ items }: { items: LineItem[] }) {
         {g.conCosto === 0 ? (
           <p className="type-body-sm text-muted-foreground">
             Ningún concepto de esta cotización tiene costo. Captúralo en{" "}
-            <Link href="/precios" className="font-medium text-primary-text underline underline-offset-4">
+            <Enlace href="/precios" className="font-medium text-primary-text underline underline-offset-4">
               tu lista de precios
-            </Link>{" "}
+            </Enlace>{" "}
             y las próximas cotizaciones te dirán cuánto ganas.
           </p>
         ) : (

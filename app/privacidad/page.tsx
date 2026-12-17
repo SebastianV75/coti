@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Enlace from "@/components/Enlace";
 import PaginaLegal, { enlaceLegal } from "@/components/PaginaLegal";
 import type { Tema } from "@/components/Temas";
 import { responsable } from "@/lib/legal";
@@ -187,9 +187,9 @@ export default function PrivacidadPage() {
         <p>
           Publicamos los cambios en esta página, con su fecha. Si cambia para qué usamos tus datos o con quién los
           compartimos, te avisamos antes al correo de tu cuenta. Lee también los{" "}
-          <Link href="/terminos" className={enlaceLegal}>
+          <Enlace href="/terminos" className={enlaceLegal}>
             Términos de uso
-          </Link>
+          </Enlace>
           .
         </p>
       ),

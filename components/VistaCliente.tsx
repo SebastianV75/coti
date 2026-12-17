@@ -324,7 +324,13 @@ function DatosCuenta({ cuenta, negocio, folio }: { cuenta: Cuenta; negocio: stri
             }
           }}
         >
-          {copiada ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <CopyIcon />}
+          <span
+            key={copiada ? "ok" : "copiar"}
+            aria-hidden
+            className="flex transition-[opacity,scale,filter] duration-200 ease-out starting:scale-50 starting:opacity-0 starting:blur-[2px]"
+          >
+            {copiada ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <CopyIcon />}
+          </span>
         </Button>
       </div>
       <dl className="flex flex-col gap-3">

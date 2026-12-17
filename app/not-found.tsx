@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { ArrowLeftIcon, SearchXIcon } from "lucide-react";
+import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -22,10 +22,10 @@ export default function NotFound() {
           </EmptyHeader>
           <EmptyContent>
             <Button asChild size="lg">
-              <Link href="/">
+              <Enlace href="/">
                 <ArrowLeftIcon data-icon="inline-start" />
                 Ir al inicio
-              </Link>
+              </Enlace>
             </Button>
           </EmptyContent>
         </Empty>

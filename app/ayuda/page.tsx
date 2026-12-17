@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
 import Temas, { type Tema } from "@/components/Temas";
@@ -68,9 +68,9 @@ const TEMAS: Tema[] = [
         </p>
         <p>
           Los precios se cambian en{" "}
-          <Link href="/precios" className={enlace}>
+          <Enlace href="/precios" className={enlace}>
             Mis precios
-          </Link>{" "}
+          </Enlace>{" "}
           y aplican a las cotizaciones nuevas.
         </p>
       </>
@@ -98,9 +98,9 @@ const TEMAS: Tema[] = [
       <>
         <p>
           Pon tu CLABE en{" "}
-          <Link href="/negocio#cuenta" className={enlace}>
+          <Enlace href="/negocio#cuenta" className={enlace}>
             Mi negocio
-          </Link>
+          </Enlace>
           . Cuando tu cliente acepta, su link le muestra a dónde depositar y un botón para mandarte el comprobante.
         </p>
         <p>
@@ -109,9 +109,9 @@ const TEMAS: Tema[] = [
         </p>
         <p>
           El porcentaje que pides siempre se pone en{" "}
-          <Link href="/negocio#condiciones" className={enlace}>
+          <Enlace href="/negocio#condiciones" className={enlace}>
             Mi negocio
-          </Link>
+          </Enlace>
           . Para un solo trabajo, abre la cotización y toca <b>Cambiar anticipo</b>: puede ser otro porcentaje o un monto
           fijo. Si ya la aceptaron, el anticipo no cambia.
         </p>
@@ -150,13 +150,13 @@ const TEMAS: Tema[] = [
     contenido: (
       <p>
         Coti no guarda las fotos ni el audio. En el{" "}
-        <Link href="/privacidad" className={enlace}>
+        <Enlace href="/privacidad" className={enlace}>
           Aviso de privacidad
-        </Link>{" "}
+        </Enlace>{" "}
         dice qué sí guarda, con quién lo comparte y cómo pedir que se borre. Las reglas para usar Coti están en los{" "}
-        <Link href="/terminos" className={enlace}>
+        <Enlace href="/terminos" className={enlace}>
           Términos de uso
-        </Link>
+        </Enlace>
         .
       </p>
     ),
@@ -188,7 +188,7 @@ export default function AyudaPage() {
         <Temas temas={TEMAS}>
           <div>
             <Button asChild size="lg">
-              <Link href="/nueva">Hacer una cotización</Link>
+              <Enlace href="/nueva">Hacer una cotización</Enlace>
             </Button>
           </div>
         </Temas>

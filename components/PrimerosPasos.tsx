@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { CheckIcon } from "lucide-react";
+import Enlace from "@/components/Enlace";
 import { Button } from "@/components/ui/button";
 import type { Quote } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,7 @@ export default function PrimerosPasos({ conPrecios, quotes }: { conPrecios: bool
             </div>
             {i === actual && p.href && (
               <Button asChild className="shrink-0">
-                <Link href={p.href}>{p.accion}</Link>
+                <Enlace href={p.href}>{p.accion}</Enlace>
               </Button>
             )}
           </li>
@@ -81,9 +81,9 @@ export default function PrimerosPasos({ conPrecios, quotes }: { conPrecios: bool
       </ol>
       <p className="type-caption border-t-[1.5px] border-dashed border-cut px-5 py-3.5 text-muted-foreground sm:px-6">
         ¿Dudas?{" "}
-        <Link href="/ayuda" className="font-semibold text-foreground underline underline-offset-2">
+        <Enlace href="/ayuda" className="font-semibold text-foreground underline underline-offset-2">
           Mira cómo se usa Coti
-        </Link>
+        </Enlace>
       </p>
     </section>
   );

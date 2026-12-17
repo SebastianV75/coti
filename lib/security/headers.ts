@@ -72,6 +72,11 @@ export function headerRules(env: Record<string, string | undefined> = process.en
   const csp = contentSecurityPolicy({ dev, frameAncestors: frameAncestors(env) });
   return [
     {
+      // Foto y nota de ejemplo de la portada: casi nunca cambian, y Next las manda sin caché.
+      source: "/ejemplo/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
+    },
+    {
       // Todo menos la API lleva CSP (un PDF o JSON no la necesita y algunos visores de PDF fallan con ella).
       source: "/((?!api/).*)",
       headers: [...baseSecurityHeaders(), { key: "Content-Security-Policy", value: csp }],

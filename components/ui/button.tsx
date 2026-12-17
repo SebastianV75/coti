@@ -6,10 +6,11 @@ import { Slot } from "radix-ui"
 /*
  * Botón de Coti: una tecla con relieve. 48 px por defecto: se usa con el pulgar y
  * a veces con guantes. Un solo `default` (azul) por vista: es el siguiente paso.
+ * Como enlace, se queda presionado mientras llega la página (components/Enlace.tsx).
  * Deshabilitado queda plano y hundido; ocupado (`aria-busy`) conserva su color.
  */
 const raised =
-  "key active:not-aria-[haspopup]:key-down disabled:not-aria-busy:translate-y-0.5 disabled:not-aria-busy:border-transparent disabled:not-aria-busy:bg-muted disabled:not-aria-busy:text-muted-foreground disabled:not-aria-busy:shadow-none disabled:not-aria-busy:inset-shadow-well"
+  "key active:not-aria-[haspopup]:key-down has-data-pendiente:key-down disabled:not-aria-busy:translate-y-0.5 disabled:not-aria-busy:border-transparent disabled:not-aria-busy:bg-muted disabled:not-aria-busy:text-muted-foreground disabled:not-aria-busy:shadow-none disabled:not-aria-busy:inset-shadow-well"
 const flat =
   "active:not-aria-[haspopup]:scale-[0.97] disabled:not-aria-busy:opacity-50"
 

@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BellRingIcon, CircleCheckBigIcon, ClockIcon, FilePenLineIcon, SendIcon } from "lucide-react";
+import { useRefrescar } from "@/lib/client/refrescar";
+import Enlace from "@/components/Enlace";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,8 +36,7 @@ export type SeguimientoItem = {
 };
 
 export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState<string | null>(null);
+  const refrescar = useRefrescar();
   const [pospuestas, setPospuestas] = useState<ReadonlySet<string>>(new Set());
   // Fila que se está cerrando: se queda montada lo que dura la animación y luego sale de la lista.
   const [saliendo, setSaliendo] = useState<ReadonlySet<string>>(new Set());
@@ -50,7 +49,15 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
   const porAtender = visibles.filter((i) => !saliendo.has(i.id)).length;
 
   async function posponer(item: SeguimientoItem) {
-    setBusy(item.id);
+    // La fila se cierra al tocar; si el servidor no lo guarda, vuelve y se avisa.
+    setSaliendo((prev) => new Set(prev).add(item.id));
+    const cerrar = setTimeout(() => setPospuestas((prev) => new Set(prev).add(item.id)), SALIDA_MS);
+    const regresar = () => {
+      clearTimeout(cerrar);
+      const sin = (prev: ReadonlySet<string>) => new Set([...prev].filter((id) => id !== item.id));
+      setSaliendo(sin);
+      setPospuestas(sin);
+    };
     try {
       const res = await fetch(`/api/quotes/${item.id}`, {
         method: "PATCH",
@@ -59,21 +66,19 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
       });
       if (res.ok) {
         const data = (await res.json()) as { quote?: { followUpAt?: string } };
-        setSaliendo((prev) => new Set(prev).add(item.id));
-        setTimeout(() => setPospuestas((prev) => new Set(prev).add(item.id)), SALIDA_MS);
         toast.success(`Seguimiento de ${item.cliente} pospuesto`, {
           description: data.quote?.followUpAt
             ? `Te lo recordamos el ${longDate(data.quote.followUpAt)}.`
             : `Te lo recordamos en ${DIAS_POSPONER} días.`,
         });
-        router.refresh();
+        refrescar();
       } else {
+        regresar();
         toast.error("No se pudo posponer", { description: await apiError(res, "Inténtalo otra vez.") });
       }
     } catch {
+      regresar();
       toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
-    } finally {
-      setBusy(null);
     }
   }
 
@@ -129,12 +134,12 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
                   <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6">
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <div className="flex items-start justify-between gap-3 sm:justify-start">
-                        <Link
+                        <Enlace
                           href={`/cotizacion/${item.id}`}
                           className="type-heading -my-3 min-w-0 truncate py-3 text-foreground hover:underline"
                         >
                           {item.cliente}
-                        </Link>
+                        </Enlace>
                         <span className="type-heading tnum shrink-0 text-foreground sm:hidden">
                           {money2(item.total)}
                         </span>
@@ -159,10 +164,10 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
                     <div className="flex shrink-0 items-center gap-2">
                       {borrador ? (
                         <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
-                          <Link href={`/cotizacion/${item.id}`} aria-label={`Terminar y mandar la cotización de ${item.cliente}`}>
+                          <Enlace href={`/cotizacion/${item.id}`} aria-label={`Terminar y mandar la cotización de ${item.cliente}`}>
                             <SendIcon data-icon="inline-start" />
                             Terminar y mandar
-                          </Link>
+                          </Enlace>
                         </Button>
                       ) : (
                         <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
@@ -181,7 +186,6 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
                         <Button
                           variant="ghost-muted"
                           className="px-3 sm:px-5"
-                          disabled={busy === item.id}
                           aria-label={`Posponer ${DIAS_POSPONER} días el seguimiento de ${item.cliente}`}
                           onClick={() => void posponer(item)}
                         >

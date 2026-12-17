@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import Enlace from "@/components/Enlace";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { correoSchema } from "@/lib/acceso-input";
 import { apiError } from "@/lib/client/api-error";
+import { cn } from "@/lib/utils";
 
 const DIGITOS = 6;
 /** Segundos antes de ofrecer otro código: lo que suele tardar un correo. */
@@ -109,7 +110,7 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
       </div>
 
       {enviado ? (
-        <Field key="codigo" data-invalid={error ? true : undefined}>
+        <Field key="codigo" className="animate-rise" data-invalid={error ? true : undefined}>
           <Label htmlFor="codigo">Código</Label>
           <Input
             ref={campo}
@@ -120,7 +121,7 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
             readOnly={busy}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "acceso-error" : "codigo-ayuda"}
-            className="tnum h-14 text-center text-2xl font-semibold tracking-[0.4em]"
+            className={cn("tnum h-14 text-center text-2xl font-semibold tracking-[0.4em]", error && "animate-no")}
             onChange={(e) => {
               const v = e.target.value.replace(/\D/g, "").slice(0, DIGITOS);
               setCodigo(v);
@@ -163,13 +164,13 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
       {!enviado && (
         <p className="type-caption text-center text-muted-foreground">
           Usamos tu correo para tu cuenta. Al continuar aceptas los{" "}
-          <Link href="/terminos" className="font-semibold text-foreground underline underline-offset-2">
+          <Enlace href="/terminos" className="font-semibold text-foreground underline underline-offset-2">
             Términos de uso
-          </Link>{" "}
+          </Enlace>{" "}
           y el{" "}
-          <Link href="/privacidad" className="font-semibold text-foreground underline underline-offset-2">
+          <Enlace href="/privacidad" className="font-semibold text-foreground underline underline-offset-2">
             Aviso de privacidad
-          </Link>
+          </Enlace>
           .
         </p>
       )}

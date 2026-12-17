@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
+import ListaViva from "@/components/ListaViva";
 import ConceptoForm from "@/components/precios/ConceptoForm";
 import ImportarLista from "@/components/precios/ImportarLista";
 import {
@@ -20,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { categoriaKey, categoriasDe } from "@/lib/catalog";
 import { margenDe, type ConceptoInput } from "@/lib/catalog-input";
+import { CIERRE_DIALOGO_MS } from "@/lib/client/movimiento";
+import { useRefrescar } from "@/lib/client/refrescar";
 import { apiError } from "@/lib/client/api-error";
 import { money, money2 } from "@/lib/format";
 import type { PriceEntry } from "@/lib/types";
@@ -39,7 +42,7 @@ export default function PreciosEditor({
 }) {
   const [conceptos, setConceptos] = useState(inicial);
   const [editando, setEditando] = useState<string | null>(null);
-  const [borrando, setBorrando] = useState<string | null>(null);
+  const refrescar = useRefrescar();
 
   const categorias = useMemo(() => categoriasDe(conceptos), [conceptos]);
   const grupos = useMemo(
@@ -61,6 +64,7 @@ export default function PreciosEditor({
     if (!res.ok) return apiError(res, "No se pudo guardar el concepto. Intenta de nuevo.");
     const { concepto } = (await res.json()) as { concepto: PriceEntry };
     setConceptos((prev) => [...prev, concepto]);
+    refrescar();
     toast.success(`Agregaste «${concepto.concepto}» en ${concepto.categoria}.`);
     return null;
   }
@@ -75,22 +79,28 @@ export default function PreciosEditor({
     const { concepto } = (await res.json()) as { concepto: PriceEntry };
     setConceptos((prev) => prev.map((p) => (p.id === id ? concepto : p)));
     setEditando(null);
+    refrescar();
     toast.success("Cambios guardados.");
     return null;
   }
 
   async function borrar(p: PriceEntry) {
-    setBorrando(p.id);
+    // La fila se cierra al confirmar; si el servidor no la borra, vuelve a su lugar y se avisa.
+    const lugar = conceptos.findIndex((x) => x.id === p.id);
+    setConceptos((prev) => prev.filter((x) => x.id !== p.id));
+    const regresar = () => setConceptos((prev) => [...prev.slice(0, lugar), p, ...prev.slice(lugar)]);
     try {
       const res = await fetch(`/api/catalogo/${encodeURIComponent(p.id)}`, { method: "DELETE" });
       if (!res.ok) {
+        regresar();
         toast.error(await apiError(res, "No se pudo borrar el concepto. Intenta de nuevo."));
         return;
       }
-      setConceptos((prev) => prev.filter((x) => x.id !== p.id));
       toast.success(`Borraste «${p.concepto}».`);
-    } finally {
-      setBorrando(null);
+      refrescar();
+    } catch {
+      regresar();
+      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
     }
   }
 
@@ -126,7 +136,10 @@ export default function PreciosEditor({
         <ImportarLista
           existentes={conceptos}
           disponibles={Math.max(0, maximo - conceptos.length)}
-          onImportados={(nuevos) => setConceptos((prev) => [...prev, ...nuevos])}
+          onImportados={(nuevos) => {
+            setConceptos((prev) => [...prev, ...nuevos]);
+            refrescar();
+          }}
         />
       </div>
 
@@ -155,10 +168,16 @@ export default function PreciosEditor({
                     {conceptosTexto(items.length)}
                   </CardAction>
                 </CardHeader>
-                <ul className="divide-y">
-                  {items.map((p) =>
+                <ListaViva
+                  className="divide-y"
+                  items={items}
+                  clave={(p) => p.id}
+                  propsDe={(p) =>
+                    editando === p.id ? {} : { "data-testid": "concepto", "data-concepto-id": p.id }
+                  }
+                  fila={(p) =>
                     editando === p.id ? (
-                      <li key={p.id} className="px-4 py-4 sm:px-6">
+                      <div className="animate-rise px-4 py-4 sm:px-6">
                         <ConceptoForm
                           nombre={`Editar ${p.concepto}`}
                           inicial={p}
@@ -167,18 +186,12 @@ export default function PreciosEditor({
                           enviar={(datos) => guardar(p.id, datos)}
                           onCancel={() => setEditando(null)}
                         />
-                      </li>
+                      </div>
                     ) : (
-                      <FilaConcepto
-                        key={p.id}
-                        p={p}
-                        borrando={borrando === p.id}
-                        onEditar={() => setEditando(p.id)}
-                        onBorrar={() => borrar(p)}
-                      />
+                      <FilaConcepto p={p} onEditar={() => setEditando(p.id)} onBorrar={() => borrar(p)} />
                     )
-                  )}
-                </ul>
+                  }
+                />
               </Card>
             ))}
           </div>
@@ -190,18 +203,16 @@ export default function PreciosEditor({
 
 function FilaConcepto({
   p,
-  borrando,
   onEditar,
   onBorrar,
 }: {
   p: PriceEntry;
-  borrando: boolean;
   onEditar: () => void;
   onBorrar: () => void;
 }) {
   const margen = p.costo !== undefined ? margenDe(p.costo, p.precio) : null;
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:px-6" data-testid="concepto" data-concepto-id={p.id}>
+    <div className="flex flex-col gap-2 px-4 py-3 sm:px-6">
       <div className="flex items-start justify-between gap-4">
         <span className="flex min-w-0 flex-col gap-1">
           <span className="type-body-sm min-w-0 break-words text-foreground">{p.concepto}</span>
@@ -233,7 +244,6 @@ function FilaConcepto({
               variant="destructive-ghost"
               size="xs"
               className="hit-44"
-              disabled={borrando}
               aria-label={`Borrar ${p.concepto}`}
             >
               <Trash2Icon data-icon="inline-start" aria-hidden />
@@ -249,13 +259,14 @@ function FilaConcepto({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={onBorrar}>
+              {/* Espera a que el diálogo se cierre: si no, taparía la fila mientras se va. */}
+              <AlertDialogAction variant="destructive" onClick={() => setTimeout(onBorrar, CIERRE_DIALOGO_MS)}>
                 Borrar concepto
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
       </div>
-    </li>
+    </div>
   );
 }

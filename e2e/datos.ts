@@ -52,6 +52,11 @@ async function cambiar(id: string, set: Partial<typeof cotizaciones.$inferInsert
 
 const haceDias = (n: number) => new Date(Date.now() - n * 86_400_000);
 
+/** El estado cambia sin que esta pantalla se entere, como cuando el cliente acepta desde su link. */
+export async function cambiarDesdeOtroLado(id: string, status: Quote["status"]): Promise<void> {
+  await cambiar(id, { status });
+}
+
 /** Deja vencido el seguimiento de una cotización: la API no permite fechas pasadas. */
 export async function vencerSeguimiento(id: string, status: Quote["status"] = "enviada", diasAtras = 1): Promise<void> {
   await cambiar(id, { status, enviadaAt: haceDias(diasAtras + 3), followUpAt: haceDias(diasAtras) });
