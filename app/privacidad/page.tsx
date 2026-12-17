@@ -117,16 +117,16 @@ export default function PrivacidadPage() {
     },
     {
       id: "cliente",
-      titulo: "Si recibiste una cotización",
+      titulo: "Si recibió una cotización",
       contenido: (
         <>
           <p>
-            El negocio que te cotizó puso en Coti tu nombre, tu teléfono y los datos del trabajo. Coti guarda también la
-            fecha en que aceptas. No necesitas cuenta y no usamos tus datos para nada más.
+            El negocio que le cotizó puso en Coti su nombre, su teléfono y los datos del trabajo. Coti guarda también la
+            fecha en que acepta. No necesita cuenta y no usamos sus datos para nada más.
           </p>
           <p>
-            Para corregirlos o borrarlos, pídeselo a ese negocio. También puedes escribirnos a {correo} con el folio de la
-            cotización y le pasamos tu solicitud.
+            Para corregirlos o borrarlos, pídaselo a ese negocio. También puede escribirnos a {correo} con el folio de la
+            cotización y le pasamos su solicitud.
           </p>
         </>
       ),

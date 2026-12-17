@@ -291,7 +291,7 @@ export function safeMessage(mensaje: string, nombre: string, descripcion: string
 export function mensajeEstandar(nombre: string, descripcion: string): string {
   const hola = nombre.trim() ? `Hola ${nombre.trim().split(" ")[0]}` : "Hola";
   const trabajo = descripcion.trim() ? ` de ${descripcion.trim().charAt(0).toLowerCase()}${descripcion.trim().slice(1)}` : "";
-  return `${hola}, gracias por la confianza. Te comparto la cotización${trabajo}. Quedo pendiente de cualquier duda.`;
+  return `${hola}, gracias por la confianza. Le comparto la cotización${trabajo}. Quedo pendiente de cualquier duda.`;
 }
 
 /* ---------- emparejamiento ---------- */

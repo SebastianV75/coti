@@ -201,14 +201,14 @@ describe("buildQuotePdf", () => {
     it("dice «Anticipo pagado» y ya no ofrece el link de pago", async () => {
       const [p1] = await pagesContent(await buildQuotePdf(q, { business: NEGOCIO, baseUrl: "https://coti.example.com" }));
       expect(p1.text).toContain("Anticipo pagado");
-      expect(p1.text).not.toContain("Acepta la cotización aquí");
+      expect(p1.text).not.toContain("Acepte la cotización aquí");
       expect(p1.text).not.toContain("/pagar/");
       expect(p1.text).not.toContain("link para aceptarla por WhatsApp");
     });
 
     it("sin pagar, sigue el link para aceptar", async () => {
       const [p1] = await pagesContent(await buildQuotePdf({ ...q, status: "aceptada" }, { business: NEGOCIO, baseUrl: "https://coti.example.com" }));
-      expect(p1.text).toContain("Acepta la cotización aquí");
+      expect(p1.text).toContain("Acepte la cotización aquí");
       expect(p1.text).toContain("https://coti.example.com/pagar/pagada-1");
       expect(p1.text).not.toContain("Anticipo pagado");
     });

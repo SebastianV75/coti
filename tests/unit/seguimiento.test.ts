@@ -109,7 +109,7 @@ describe("recordatorioMensaje", () => {
 
   it("enviada: saluda por nombre, usa las cifras de la cotización y lleva el link de pago", () => {
     const m = recordatorioMensaje({ ...base, status: "enviada" }, url);
-    expect(m).toContain("Hola Roberto, ¿cómo estás?");
+    expect(m).toContain("Hola Roberto, ¿cómo está?");
     expect(m).toContain("la cotización COT-2026-0121 de pintura de casa completa por dentro");
     expect(m).toContain("$29,823.60");
     expect(m).toContain("$14,911.80");
@@ -137,7 +137,7 @@ describe("recordatorioMensaje", () => {
     expect(saludoNombre("Ana Karen Ríos")).toBe("Ana");
     expect(saludoNombre("  ")).toBe("");
     const m = recordatorioMensaje({ ...base, status: "enviada", cliente: { nombre: "" } }, url);
-    expect(m.startsWith("Hola, ¿cómo estás?")).toBe(true);
+    expect(m.startsWith("Hola, ¿cómo está?")).toBe(true);
   });
 
   it("recorta una descripción muy larga", () => {

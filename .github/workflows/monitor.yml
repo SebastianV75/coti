@@ -1,0 +1,42 @@
+# Revisa producción desde fuera de la casa: si se va la luz o el internet del servidor,
+# un monitor dentro de Coolify caería con él. Si falla, GitHub manda un correo por la corrida fallida.
+name: Monitor
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Revisar coti.sebasval.dev
+        env:
+          URL: https://coti.sebasval.dev/api/health
+        run: |
+          # Tres intentos separados por 30 s para no avisar por un corte de segundos.
+          for intento in 1 2 3; do
+            codigo=$(curl -sS -m 20 -o salud.json -w '%{http_code}' "$URL" || true)
+            if [ "$codigo" = 200 ] && jq -e '.ok == true and .aiEstado == "ok" and .correo == true' salud.json >/dev/null 2>&1; then
+              echo "Producción sana: $(cat salud.json)"
+              exit 0
+            fi
+            echo "Intento $intento: HTTP $codigo $(head -c 300 salud.json 2>/dev/null)"
+            [ "$intento" = 3 ] || sleep 30
+          done
+          {
+            echo "### Coti no responde bien"
+            echo "HTTP $codigo"
+            echo '```json'
+            head -c 1000 salud.json 2>/dev/null || echo "sin respuesta"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

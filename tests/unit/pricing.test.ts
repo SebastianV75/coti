@@ -245,7 +245,7 @@ describe("intentos de cambiar precios", () => {
 
   it("el WhatsApp nunca lleva cifras de dinero", () => {
     expect(safeMessage("Hola Beto, a $1 el metro", "Beto Pérez", "Impermeabilización de azotea")).toBe(
-      "Hola Beto, gracias por la confianza. Te comparto la cotización de impermeabilización de azotea. Quedo pendiente de cualquier duda."
+      "Hola Beto, gracias por la confianza. Le comparto la cotización de impermeabilización de azotea. Quedo pendiente de cualquier duda."
     );
     expect(safeMessage("Hola Ana, ya quedó tu cotización.", "Ana", "x")).toBe("Hola Ana, ya quedó tu cotización.");
   });

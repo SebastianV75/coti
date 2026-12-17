@@ -194,20 +194,20 @@ export type RecordatorioQuote = Pick<Quote, "folio" | "status" | "total" | "anti
  */
 export function recordatorioMensaje(q: RecordatorioQuote, payUrl: string): string {
   const nombre = saludoNombre(q.cliente.nombre);
-  const hola = nombre ? `Hola ${nombre}, ¿cómo estás?` : "Hola, ¿cómo estás?";
+  const hola = nombre ? `Hola ${nombre}, ¿cómo está?` : "Hola, ¿cómo está?";
   const trabajo = trabajoCorto(q.trabajo.descripcion);
   const cot = trabajo ? `la cotización ${q.folio} de ${trabajo}` : `la cotización ${q.folio}`;
 
   if (q.status === "aceptada") {
     return [
       `${hola} Gracias por aceptar ${cot}.`,
-      `Para apartar la fecha del trabajo solo falta el anticipo de ${money2(q.anticipo)} (el total es ${money2(q.total)}). Aquí ves la cotización y cómo darlo: ${payUrl}`,
-      "Cualquier duda, con gusto te ayudo.",
+      `Para apartar la fecha del trabajo solo falta el anticipo de ${money2(q.anticipo)} (el total es ${money2(q.total)}). Aquí puede ver la cotización y cómo darlo: ${payUrl}`,
+      "Cualquier duda, con gusto le ayudo.",
     ].join("\n\n");
   }
   return [
-    `${hola} Te escribo para saber si pudiste revisar ${cot}. El total es ${money2(q.total)}.`,
-    `Si tienes alguna duda o quieres ajustar algo, con gusto lo vemos. Y si ya estás de acuerdo, la puedes aceptar aquí: ${payUrl}\n\nPara apartar la fecha se da un anticipo de ${money2(q.anticipo)}.`,
+    `${hola} Le escribo para saber si pudo revisar ${cot}. El total es ${money2(q.total)}.`,
+    `Si tiene alguna duda o quiere ajustar algo, con gusto lo vemos. Y si ya está de acuerdo, la puede aceptar aquí: ${payUrl}\n\nPara apartar la fecha se da un anticipo de ${money2(q.anticipo)}.`,
     "Quedo pendiente. Gracias.",
   ].join("\n\n");
 }
