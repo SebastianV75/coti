@@ -20,7 +20,7 @@ Con Coti manda una foto y una nota de voz, como se lo contaría a su ayudante, y
 
 **La IA interpreta; los precios no los decide ella.** Claude mira las fotos, entiende la nota y escribe el mensaje. Los precios salen de la lista del negocio y las cuentas las hace el código. Lo que no está en la lista, o no se puede medir, queda marcado como pendiente. Si falta el nombre o el teléfono del cliente, Coti lo pregunta antes de enviar.
 
-Antes de mandar, el contratista puede corregir las cantidades, quitar partidas o agregar conceptos de su lista. Si falta una cantidad de un concepto conocido, Coti la pregunta en la cotización; lo que no se sabe queda para la visita. El WhatsApp se abre desde el ticket recién creado o desde la cotización, y el contratista confirma el envío.
+Antes de mandar, el contratista puede corregir las cantidades, quitar partidas, agregar conceptos de su lista y cambiar los datos del cliente y del trabajo. Si falta una cantidad de un concepto conocido, Coti la pregunta en la cotización; lo que no se sabe queda para la visita. El WhatsApp se abre desde el ticket recién creado o desde la cotización, y el contratista confirma el envío.
 
 El cliente recibe un enlace donde primero puede revisar los conceptos, los importes y lo que queda por confirmar; también puede descargar el PDF o escribir una duda. Después puede apartar el trabajo con el anticipo (pago de prueba en la demo; no se cobra dinero real).
 

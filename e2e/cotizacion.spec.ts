@@ -1,5 +1,5 @@
 import { SEED } from "./seed";
-import { PORT, createQuote, expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
+import { PORT, createQuote, expect, expectEstado, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
 
 const enviada = SEED.find((q) => q.id === "e2e-enviada")!;
 const borrador = SEED.find((q) => q.id === "e2e-borrador")!;
@@ -109,7 +109,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
 
     await expect(main.getByText("Enviada", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
-    expect((await getQuote(request, q.id)).status).toBe("enviada");
+    await expectEstado(request, q.id, "enviada");
 
     await page.getByRole("button", { name: "Me dijo que sí" }).click();
     await expect(main.getByText("Aceptada", { exact: true })).toBeVisible();
@@ -117,7 +117,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(page.getByRole("link", { name: "Pedir el anticipo por WhatsApp" })).toBeVisible();
     // La marcó el dueño, no el cliente.
     await expect(page.getByText(/Tu cliente la aceptó desde su link/)).toHaveCount(0);
-    expect((await getQuote(request, q.id)).status).toBe("aceptada");
+    await expectEstado(request, q.id, "aceptada");
 
     // El estado persiste al recargar.
     await page.reload();
@@ -133,7 +133,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Sí, ya lo recibí" }).click();
     await expect(page.getByText("Anticipo cobrado")).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    expect((await getQuote(request, q.id)).status).toBe("anticipo_pagado");
+    await expectEstado(request, q.id, "anticipo_pagado");
   });
 
   test("un borrador se puede borrar, con confirmación", async ({ page, request, allowConsole }) => {
@@ -183,7 +183,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(page.getByText("Esta cotización no siguió adelante.")).toBeVisible();
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Marcar perdida" })).toHaveCount(0);
-    expect((await getQuote(request, q.id)).status).toBe("perdida");
+    await expectEstado(request, q.id, "perdida");
   });
 
   test("si la API rechaza el cambio de estado muestra su mensaje", async ({ page, request, allowConsole }) => {

@@ -17,6 +17,20 @@ arrancar) y el endpoint `GET /api/health`.
 GitHub Actions construye la imagen en cada push a esas ramas
 ([`imagen.yml`](../.github/workflows/imagen.yml)). El servidor solo la descarga.
 
+### De una rama a producción
+
+| Momento | Qué se revisa |
+|---|---|
+| En la rama, antes de integrarla a `dev` | `pnpm typecheck`, `pnpm lint`, `pnpm test` y las E2E de lo que cambió: `E2E_PORT=<libre> pnpm test:e2e e2e/<archivo>.spec.ts` |
+| Push a `dev` | [`ci.yml`](../.github/workflows/ci.yml): tipos, lint, unitarias y build |
+| PR de `dev` a `main` | Lo mismo y todas las E2E ([`e2e.yml`](../.github/workflows/e2e.yml)) |
+| Push a `main` | Nada más: se publica lo que ya pasó en el PR |
+
+`main` está protegida en GitHub: solo recibe PR, con las dos revisiones en verde, y la regla también vale para el
+dueño del repo. El PR se fusiona con «Create a merge commit»: con squash, `dev` y `main` dejarían de compartir historia.
+
+Si dos ramas se integran a `dev` casi al mismo tiempo, la revisión de la primera se cancela; la última incluye a las dos.
+
 ## Variables
 
 Obligatorias:
@@ -173,12 +187,18 @@ entrar) y se cambia el dominio.
 
 ```bash
 curl https://<dominio>/api/health
-# {"ok":true,"version":"0.1.0","ai":true,"stt":"groq","db":"ok","correo":true}
+# {"ok":true,"version":"0.1.0","ai":true,"aiEstado":"ok","stt":"groq","db":"ok","correo":true}
 ```
 
 - `db: "error"` (HTTP 503) → la base no responde o no tiene las tablas.
 - `correo: false` → falta `RESEND_API_KEY` con `COTI_CORREO_DE`, o `SMTP_URL`: nadie puede entrar.
-- `ai: false` → falta `ANTHROPIC_API_KEY`.
+- `ai: false` → la IA no sirve o no se sabe; `aiEstado` dice por qué:
+  - `sin_llave`: falta `ANTHROPIC_API_KEY`.
+  - `llave_rechazada`: Anthropic no la acepta (vencida, revocada o mal copiada). Hay que cambiarla y redesplegar.
+  - `sin_comprobar`: no hubo respuesta clara de Anthropic; se vuelve a intentar al minuto.
+
+La llave buena se revisa cada 10 minutos. No se revisa si la cuenta tiene saldo: esa falla sale en los logs
+como `[coti] Anthropic <código>: …` al generar una cotización.
 
 ## Transcripción de la nota de voz
 

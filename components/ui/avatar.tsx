@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { Avatar as AvatarPrimitive } from "radix-ui"
 
 function Avatar({
@@ -48,7 +48,7 @@ function AvatarFallback({
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        "flex size-full items-center justify-center rounded-full bg-secondary text-[0.8125rem] font-semibold text-neutral-soft-foreground group-data-[size=sm]/avatar:text-xs",
+        "flex size-full items-center justify-center rounded-full bg-secondary text-xs font-semibold text-neutral-soft-foreground",
         className
       )}
       {...props}

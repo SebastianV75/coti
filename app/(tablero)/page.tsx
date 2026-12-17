@@ -1,4 +1,5 @@
 import { ChevronRightIcon } from "lucide-react";
+import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
@@ -76,7 +77,7 @@ export default async function Home() {
   return (
     <>
       <TopBar active="cotizaciones" cta={quotes.some((q) => q.status !== "borrador") ? "primary" : "quiet"} />
-      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
+      <Contenedor as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-8">
         <h1 className="sr-only">Tablero de cotizaciones</h1>
 
         <PrimerosPasos conPrecios={catalogo.length > 0} quotes={quotes} />
@@ -199,7 +200,7 @@ export default async function Home() {
             </Card>
           </>
         )}
-      </main>
+      </Contenedor>
 
       <PieDePagina />
     </>

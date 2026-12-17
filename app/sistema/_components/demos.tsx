@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronDownIcon, LinkIcon, XCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ButtonFaces } from "@/components/ui/button-faces";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,6 +41,16 @@ export function ToastDemo() {
         Aviso de error
       </Button>
     </div>
+  );
+}
+
+/* El ancho no cambia entre caras: el botón no brinca al guardar. */
+export function ButtonFacesDemo() {
+  const [guardado, setGuardado] = useState(false);
+  return (
+    <Button variant="outline" onClick={() => setGuardado((v) => !v)}>
+      <ButtonFaces active={guardado ? "listo" : "guardar"} faces={{ guardar: "Guardar cambios", listo: "Guardado" }} />
+    </Button>
   );
 }
 

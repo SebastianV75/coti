@@ -65,7 +65,7 @@ export default function Pestanas({
             onNavigate={() => setTocada(n.key)}
             className={cn(
               "relative flex h-11 items-center rounded-lg font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",
-              mobile ? "flex-auto justify-center px-1 text-[0.8125rem] min-[400px]:text-sm" : "px-3 text-sm",
+              mobile ? "flex-auto justify-center px-1 text-xs min-[400px]:text-sm" : "px-3 text-sm",
               on ? "text-foreground" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
             )}
           >

@@ -101,6 +101,8 @@ test.describe("Respuesta inmediata", () => {
 
     test("volver a la app sin señal no cambia la página", async ({ page, context }) => {
       await page.goto("/");
+      // Con la red cortada a media carga, la página nunca llega a escuchar el regreso a la app.
+      await page.waitForLoadState("networkidle");
       await context.setOffline(true);
       const fallo = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/health"));
       await page.evaluate(() => {
@@ -134,7 +136,7 @@ test.describe("Lo capturado en Nueva cotización", () => {
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
-    await expect(page.getByRole("link", { name: /Revisar y editar/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible({ timeout: 20_000 });
     await irYVolver(page);
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);

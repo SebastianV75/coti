@@ -64,7 +64,7 @@ Mientras trabaja, Coti te enseña qué está haciendo en cada momento: escuchar 
 - **💰 Cotiza con tus precios.** Nunca inventa cifras. Usa tu lista de precios, y si le falta un dato lo deja marcado como “por confirmar en la visita”.
 - **❓ Pregunta lo que falta.** Si no viene el nombre o el teléfono, te lo pide. Si falta la cantidad de un concepto de tu lista, puedes responder ahí mismo o dejarlo para la visita.
 - **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas con su cálculo, IVA y anticipo.
-- **✏️ Te deja corregirlo.** Cambia cantidades, quita partidas o agrega conceptos de Mis precios; el servidor vuelve a calcular los totales.
+- **✏️ Te deja corregirlo.** Con **Editar cotización** cambia cantidades, quita o agrega conceptos de Mis precios y corrige los datos del cliente y del trabajo; el servidor vuelve a calcular los totales.
 - **💬 Te ayuda a mandarlo por WhatsApp.** Puedes enviarlo desde el ticket o desde la cotización. Coti abre WhatsApp con el mensaje y el link; tú confirmas el envío.
 - **🧾 El cliente la acepta desde su link, sin crear cuenta.** Ve conceptos, importes y lo que queda por confirmar; puede descargar el PDF o escribirte una duda.
 - **💳 El anticipo llega directo a tu banco.** Al aceptar, el cliente ve tu CLABE y te manda su comprobante. Coti no toca ese dinero: tú confirmas cuando llegó.
@@ -170,6 +170,7 @@ drizzle/      Migraciones de la base
 deska-panel/  Panel para Deska (versión del Deskathon)
 tests/, e2e/  Pruebas unitarias y de navegador
 evals/        Casos para medir las respuestas de la IA
+DESIGN.md     Reglas de diseño: marca, tokens y componentes (se ven en /sistema)
 docs/         Capturas, despliegue y material de la entrega
 ```
 

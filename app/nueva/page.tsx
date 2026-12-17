@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ListPlusIcon } from "lucide-react";
+import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import NewQuoteClient from "@/components/NewQuoteClient";
@@ -19,7 +20,7 @@ export default async function NuevaPage() {
   return (
     <>
       <TopBar active="nueva" />
-      <main id="contenido" className="mx-auto flex max-w-[1120px] flex-col gap-4 px-4 pb-24 pt-5 sm:gap-6 sm:px-6 sm:pt-10">
+      <Contenedor as="main" id="contenido" className="flex flex-col gap-4 pb-24 pt-5 sm:gap-6 sm:pt-10">
         <PageHeader
           eyebrow="Nueva cotización"
           title="Cuéntale el trabajo a Coti."
@@ -55,7 +56,7 @@ export default async function NuevaPage() {
         ) : (
           <NewQuoteClient ejemplo={ejemploPara(catalogo)} />
         )}
-      </main>
+      </Contenedor>
     </>
   );
 }

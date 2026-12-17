@@ -1,4 +1,5 @@
 import { PlusIcon } from "lucide-react";
+import Contenedor from "@/components/Contenedor";
 import Logo from "@/components/Logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -58,7 +59,7 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
       >
         Saltar al contenido
       </a>
-      <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
+      <Contenedor className="flex h-14 items-center justify-between gap-3 sm:h-16">
         <div className="flex items-center gap-5 lg:gap-8">
           <Enlace href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">
             <Logo />
@@ -91,21 +92,21 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
               </AvatarFallback>
             </Avatar>
             <div className="hidden min-w-0 flex-col leading-tight lg:flex">
-              <span className="max-w-[200px] truncate text-[0.8125rem] font-semibold text-foreground">
+              <span className="max-w-[200px] truncate type-micro font-semibold text-foreground">
                 {negocio.nombre}
               </span>
               {negocio.responsable && (
-                <span className="max-w-[260px] truncate text-xs text-muted-foreground">{negocio.responsable}</span>
+                <span className="max-w-[260px] truncate type-micro text-muted-foreground">{negocio.responsable}</span>
               )}
             </div>
           </Enlace>
         </div>
-      </div>
+      </Contenedor>
 
       {/* En celular, las secciones quedan como pestañas grandes debajo del logo. */}
-      <div className="mx-auto max-w-[1120px] px-4 pb-2.5 sm:hidden">
+      <Contenedor className="pb-2.5 sm:hidden">
         <Pestanas items={NAV} active={active} mobile className="flex gap-1 rounded-xl bg-muted p-1 inset-shadow-well" />
-      </div>
+      </Contenedor>
     </header>
   );
 }

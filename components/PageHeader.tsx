@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/* Encabezado de pantalla: sección, título en serif y una línea que dice qué hacer. */
+/* Encabezado de pantalla: sección, título y una línea que dice qué hacer. */
 export default function PageHeader({
   eyebrow,
   title,

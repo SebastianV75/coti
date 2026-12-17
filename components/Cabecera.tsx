@@ -1,3 +1,4 @@
+import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import Logo from "@/components/Logo";
 
@@ -11,12 +12,12 @@ export default function Cabecera({ children }: { children?: React.ReactNode }) {
       >
         Saltar al contenido
       </a>
-      <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
+      <Contenedor className="flex h-14 items-center justify-between gap-3 sm:h-16">
         <Enlace href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">
           <Logo />
         </Enlace>
         {children && <div className="flex items-center gap-2">{children}</div>}
-      </div>
+      </Contenedor>
     </header>
   );
 }

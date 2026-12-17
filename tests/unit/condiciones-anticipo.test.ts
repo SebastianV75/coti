@@ -6,7 +6,7 @@ import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import { anticipoDeCosto, contradiceAnticipo, etiquetaAnticipo } from "@/lib/anticipo";
 import { CONDICIONES_INICIALES } from "@/lib/business";
 import { saveBusiness } from "@/lib/business-store";
-import { aceptarPorCliente, cambiarAnticipo, editarPartidas, transitionQuote } from "@/lib/quote-store";
+import { aceptarPorCliente, cambiarAnticipo, editarCotizacion, transitionQuote } from "@/lib/quote-store";
 import { canTransition } from "@/lib/schemas";
 import { NEGOCIO, crearCuenta, ctxId, cuenta, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
 
@@ -74,10 +74,10 @@ describe("cambiar el anticipo", () => {
   it("al corregir partidas, el porcentaje se recalcula y el monto se queda", async () => {
     await guardar(makeQuote({ id: "a" }));
     await cambiarAnticipo(yo(), "a", { tipo: "porcentaje", valor: 30 });
-    await editarPartidas(yo(), "a", [{ partida: 0, cantidad: 20 }], []);
+    await editarCotizacion(yo(), "a", { partidas: [{ partida: 0, cantidad: 20 }] }, []);
     expect(await leer("a")).toMatchObject({ total: 2204, anticipo: 661.2 });
     await cambiarAnticipo(yo(), "a", { tipo: "monto", valor: 1000 });
-    await editarPartidas(yo(), "a", [{ partida: 0, cantidad: 40 }], []);
+    await editarCotizacion(yo(), "a", { partidas: [{ partida: 0, cantidad: 40 }] }, []);
     expect(await leer("a")).toMatchObject({ total: 4408, anticipo: 1000 });
   });
 

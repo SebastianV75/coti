@@ -52,7 +52,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(consola.getByText("Cotización lista")).toBeVisible();
     const folio = ((await consola.getByText(/^COT-\d{4}-\d{4}$/).textContent()) ?? "").trim();
 
-    await consola.getByRole("link", { name: /Revisar y editar/ }).click();
+    await consola.getByRole("link", { name: /Ver la cotización completa/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: /Laura Mendoza/ })).toBeVisible();
     await expect(page.getByText(folio).first()).toBeVisible();
@@ -84,7 +84,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     expect(cuerpo).toContain('name="photos"');
 
     await esperarCotizacion(page);
-    await page.getByRole("link", { name: /Revisar y editar/ }).click();
+    await page.getByRole("link", { name: /Ver la cotización completa/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\//);
   });
 
@@ -100,7 +100,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(generar).toBeEnabled();
     await generar.click();
     await esperarCotizacion(page);
-    await page.getByRole("link", { name: /Revisar y editar/ }).click();
+    await page.getByRole("link", { name: /Ver la cotización completa/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\//);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
@@ -132,7 +132,7 @@ test.describe("Nueva cotización (/nueva)", () => {
 
     const consola = await esperarCotizacion(page);
     await expect(consola.getByText("Cotización lista")).toBeVisible();
-    await consola.getByRole("link", { name: /Revisar y editar/ }).click();
+    await consola.getByRole("link", { name: /Ver la cotización completa/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: /Ricardo Ortega/ })).toBeVisible();
 
@@ -232,7 +232,7 @@ test.describe("Nueva cotización (/nueva)", () => {
 
 test.describe("Nueva cotización: mandarla desde el ticket", () => {
   async function idDelTicket(page: Page) {
-    const href = await page.getByRole("link", { name: /Revisar y editar/ }).getAttribute("href");
+    const href = await page.getByRole("link", { name: /Ver la cotización completa/ }).getAttribute("href");
     return href!.split("/").pop()!;
   }
 
