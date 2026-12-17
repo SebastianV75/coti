@@ -376,14 +376,14 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     const url = new URL((await seguimiento.getAttribute("href"))!);
     expect(url.pathname).toBe(`/${enviada.cliente.telefono}`);
     const texto = url.searchParams.get("text")!;
-    expect(texto).toContain(`Te escribo para saber si pudiste revisar la cotización ${enviada.folio}`);
+    expect(texto).toContain(`Le escribo para saber si pudo revisar la cotización ${enviada.folio}`);
     expect(texto).toContain(`http://localhost:${PORT}/pagar/${enviada.id}`);
     // Reenviar y marcar aceptada siguen a la mano.
     await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Me dijo que sí" })).toBeVisible();
     // El mensaje que se ve desplegado es el mismo que se manda.
     await page.getByText("Ver el mensaje de WhatsApp").click();
-    await expect(page.getByText(/Te escribo para saber si pudiste revisar/)).toBeVisible();
+    await expect(page.getByText(/Le escribo para saber si pudo revisar/)).toBeVisible();
   });
 
   test("aceptada: el botón principal pide el anticipo con el link del cliente", async ({ page }) => {

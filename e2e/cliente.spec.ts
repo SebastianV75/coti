@@ -17,8 +17,8 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     const q = await enviada(request);
     await cliente.goto(`/pagar/${q.id}`);
 
-    const resumen = cliente.getByRole("region", { name: /^Tu cotización de / });
-    await expect(resumen.getByRole("heading", { level: 1, name: /^Tu cotización de / })).toBeVisible();
+    const resumen = cliente.getByRole("region", { name: /^Su cotización de / });
+    await expect(resumen.getByRole("heading", { level: 1, name: /^Su cotización de / })).toBeVisible();
     await expect(resumen).toContainText("Impermeabilizaciones Valenzuela");
     await expect(resumen).toContainText(q.folio);
     const conceptos = resumen.getByRole("list", { name: "Conceptos" }).getByRole("listitem");
@@ -55,7 +55,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
 
     await cliente.goto(`/pagar/${q.id}`);
     await cliente.getByRole("button", { name: "Acepto la cotización" }).click();
-    const listo = cliente.getByRole("status").filter({ hasText: "Aceptaste la cotización" });
+    const listo = cliente.getByRole("status").filter({ hasText: "Usted aceptó la cotización" });
     await expect(listo).toBeFocused();
 
     // La CLABE se lee en grupos y se copia con los 18 dígitos juntos.
@@ -76,7 +76,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
 
     // Al recargar sigue aceptada, sin pedirlo otra vez.
     await cliente.reload();
-    await expect(cliente.getByText("Aceptaste la cotización")).toBeVisible();
+    await expect(cliente.getByText("Usted aceptó la cotización")).toBeVisible();
     await expect(cliente.getByRole("button", { name: "Acepto la cotización" })).toHaveCount(0);
 
     // La pantalla del dueño, que seguía abierta, se entera al volver a ella.
@@ -116,7 +116,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     );
     await cliente.goto(`/pagar/${q.id}`);
     await cliente.getByRole("button", { name: "Acepto la cotización" }).click();
-    const alerta = cliente.getByRole("alert").filter({ hasText: "No se guardó tu respuesta" });
+    const alerta = cliente.getByRole("alert").filter({ hasText: "No se guardó su respuesta" });
     await expect(alerta).toContainText("Coti no está disponible en este momento.");
     await expect(cliente.getByRole("button", { name: "Acepto la cotización" })).toBeEnabled();
     expect((await getQuote(request, q.id)).status).toBe("enviada");
@@ -140,7 +140,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
 
   test("ya pagada, dice que se recibió y no pide nada", async ({ cliente }) => {
     await cliente.goto("/pagar/e2e-pagada");
-    await expect(cliente.getByRole("heading", { level: 1, name: /^Tu cotización de impermeabilización/ })).toBeVisible();
+    await expect(cliente.getByRole("heading", { level: 1, name: /^Su cotización de impermeabilización/ })).toBeVisible();
     await expect(cliente.getByRole("status").filter({ hasText: "Anticipo recibido" })).toBeVisible();
     await expect(cliente.getByText("Saldo al terminar el trabajo").first()).toBeVisible();
     await expect(cliente.getByRole("button", { name: "Acepto la cotización" })).toHaveCount(0);
@@ -153,7 +153,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     const pdf = await cliente.request.get(`/api/quotes/${q.id}/pdf`);
     expect(pdf.headers()["content-type"]).toContain("application/pdf");
 
-    const esperado = `Total ${mx2(q.total)} con IVA. Ábrela para ver los conceptos y aceptarla.`;
+    const esperado = `Total ${mx2(q.total)} con IVA. Ábrala para ver los conceptos y aceptarla.`;
     await expect(cliente.locator('meta[name="description"]')).toHaveAttribute("content", esperado);
     await expect(cliente.locator('meta[property="og:description"]')).toHaveAttribute("content", esperado);
     await expect(cliente.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);

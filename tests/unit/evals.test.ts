@@ -30,7 +30,7 @@ describe("evals con IA simulada", () => {
         cliente: { nombre: "", telefono: "", direccion: "" },
         faltantes: [],
         hallazgos: [],
-        mensaje: "Hola, te comparto la cotización.",
+        mensaje: "Hola, le comparto la cotización.",
         ...c.simulado,
       });
       vi.doMock("@/lib/ai", () => ({ ...real, hasAI: () => true, analyzeJob: vi.fn(async () => read) }));

@@ -42,7 +42,7 @@ const SAMPLE: AgentRead = {
     "Mancha de humedad junto al tinaco",
   ],
   mensaje:
-    "Hola Laura, gracias por la confianza. Te comparto la cotización de la impermeabilización de la azotea, con limpieza, sellado de grietas y el refuerzo junto al tinaco. Quedo pendiente de cualquier duda.",
+    "Hola Laura, gracias por la confianza. Le comparto la cotización de la impermeabilización de la azotea, con limpieza, sellado de grietas y el refuerzo junto al tinaco. Quedo pendiente de cualquier duda.",
 };
 
 const plain = (s: string) =>
@@ -241,6 +241,6 @@ export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG
     ],
     faltantes,
     hallazgos: [],
-    mensaje: `Hola${nombre ? ` ${nombre}` : ""}, gracias por la confianza. Te comparto la cotización de ${descripcion.charAt(0).toLowerCase()}${descripcion.slice(1)}. Quedo pendiente de cualquier duda.`,
+    mensaje: `Hola${nombre ? ` ${nombre}` : ""}, gracias por la confianza. Le comparto la cotización de ${descripcion.charAt(0).toLowerCase()}${descripcion.slice(1)}. Quedo pendiente de cualquier duda.`,
   };
 }

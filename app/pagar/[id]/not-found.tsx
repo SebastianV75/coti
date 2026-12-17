@@ -20,8 +20,8 @@ export default function PagoNoEncontrado() {
             </EmptyMedia>
             <EmptyTitle as="h1">No encontramos esta página</EmptyTitle>
             <EmptyDescription>
-              Puede que el link esté incompleto o que la cotización ya no exista. Pídele a quien te
-              la mandó que te comparta el link otra vez.
+              Puede que el link esté incompleto o que la cotización ya no exista. Pídale a quien se
+              la mandó que le comparta el link otra vez.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

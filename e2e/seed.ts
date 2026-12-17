@@ -35,7 +35,7 @@ function quote(
     anticipo: round2(total * 0.5),
     anticipoRegla: { tipo: "porcentaje", valor: 50 },
     transcripcion: `Transcripción de ${id}.`,
-    mensaje: `Hola ${cliente.nombre.split(" ")[0]}, te comparto la cotización.`,
+    mensaje: `Hola ${cliente.nombre.split(" ")[0]}, le comparto la cotización.`,
     steps: [],
     followUpAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
     ...(status === "anticipo_pagado" ? { pagadoAt: createdAt } : {}),
