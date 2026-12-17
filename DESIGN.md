@@ -52,7 +52,7 @@ Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](com
 |---|---|
 | `components/ui/` | Básicos de shadcn (estilo `radix-maia`) adaptados a Coti. No conocen el negocio |
 | `components/` | Piezas propias que usan varias pantallas |
-| `components/<tema>/` | Piezas de una sola función: `precios`, `negocio`, `bienvenida` |
+| `components/<tema>/` | Piezas de una sola función: `nueva`, `editar`, `precios`, `negocio`, `bienvenida` |
 
 Antes de crear algo, revisa si ya existe:
 
