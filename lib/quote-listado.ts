@@ -1,9 +1,8 @@
 import type { Quote } from "./types";
 
 /**
- * Lo que trae cada cotización en `GET /api/quotes`: lo que lee el panel de Deska
- * (deska-panel/app.js y seguimiento.js) y nada más. La dirección, la transcripción, las
- * partidas y el mensaje se quedan en `GET /api/quotes/[id]`. Sin costos: no hay partidas.
+ * Lo que trae cada cotización en `GET /api/quotes`: un resumen. La dirección, la
+ * transcripción, las partidas y el mensaje se quedan en `GET /api/quotes/[id]`. Sin costos: no hay partidas.
  */
 export type QuoteResumen = Pick<
   Quote,

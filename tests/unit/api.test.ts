@@ -48,7 +48,7 @@ describe("GET /api/quotes", () => {
     expect(body.quotes).toHaveLength(2);
   });
 
-  it("solo trae el resumen que usa el panel de Deska: sin dirección, transcripción, partidas ni mensaje", async () => {
+  it("solo trae el resumen: sin dirección, transcripción, partidas ni mensaje", async () => {
     await guardar(
       makeQuote({
         id: "listado-1",

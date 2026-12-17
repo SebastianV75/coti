@@ -31,7 +31,7 @@ describe("cabeceras de seguridad", () => {
     expect(csp).toContain("img-src 'self' data: blob:");
     expect(csp).toContain("media-src 'self' blob:");
     expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("frame-ancestors 'self' https://deska.dev https://*.deska.dev");
+    expect(csp).toMatch(/frame-ancestors 'self'(;|$)/);
     expect(csp).not.toContain("unsafe-eval");
     expect(find(rules, page, "X-Content-Type-Options")).toBe("nosniff");
     expect(find(rules, page, "Referrer-Policy")).toBe("strict-origin-when-cross-origin");
@@ -50,7 +50,7 @@ describe("cabeceras de seguridad", () => {
       "https://a.example",
       "https://b.example",
     ]);
-    expect(frameAncestors({})).toContain("https://deska.dev");
+    expect(frameAncestors({})).toEqual([]);
   });
 
   it("API: ninguna ruta se puede leer desde otro sitio", () => {

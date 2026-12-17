@@ -22,15 +22,15 @@
     <text x="76" y="367" font-size="58" font-weight="700" letter-spacing="-2.5">lista para mandar.</text>
     <text x="80" y="419" font-size="20" fill="#565861">Coti entiende el trabajo y usa tus precios.</text>
     <text x="80" y="448" font-size="20" fill="#565861">PDF y WhatsApp listos desde el celular.</text>
-    <rect x="80" y="500" width="446" height="48" rx="24" fill="#fff" stroke="#dedee3"/>
+    <rect x="80" y="500" width="390" height="48" rx="24" fill="#fff" stroke="#dedee3"/>
     <text x="104" y="530" font-size="13" font-weight="700" letter-spacing="1.1" fill="#343642">CLAUDE</text>
     <circle cx="183" cy="524" r="3" fill="#2b3df0"/>
     <text x="198" y="530" font-size="13" font-weight="700" letter-spacing="1.1" fill="#343642">WHATSAPP</text>
     <circle cx="302" cy="524" r="3" fill="#2b3df0"/>
     <text x="317" y="530" font-size="13" font-weight="700" letter-spacing="1.1" fill="#343642">PDF</text>
     <circle cx="363" cy="524" r="3" fill="#2b3df0"/>
-    <text x="378" y="530" font-size="13" font-weight="700" letter-spacing="1.1" fill="#343642">PAGO DE PRUEBA</text>
-    <text x="80" y="593" font-size="14" fill="#747680">Hecho en México · Deskathon 2026</text>
+    <text x="378" y="530" font-size="13" font-weight="700" letter-spacing="1.1" fill="#343642">ANTICIPO</text>
+    <text x="80" y="593" font-size="14" fill="#747680">Hecho en México</text>
   </g>
 
   <!-- Al abrirlo desde docs/, la captura del tablero aparece desde screenshot.png. -->

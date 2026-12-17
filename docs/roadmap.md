@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Lo que sigue después del Deskathon. Sale de recorrer Coti como lo haría un contratista en la obra, desde el celular, y de ver qué le falta para que cotizar, mandar y cobrar funcione con negocios y dinero reales.
+Lo que sigue para Coti. Sale de recorrer Coti como lo haría un contratista en la obra, desde el celular, y de ver qué le falta para que cotizar, mandar y cobrar funcione con negocios y dinero reales.
 
 El tamaño es aproximado: **S** es un cambio chico, **M** toca varias pantallas, **L** es una función nueva.
 
