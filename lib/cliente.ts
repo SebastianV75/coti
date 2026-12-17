@@ -8,6 +8,11 @@ import type { Quote } from "./types";
 /** Estados en los que ya no tiene sentido pedir datos al contratista. */
 export const ESTADOS_SIN_COMPLETAR: readonly Quote["status"][] = ["anticipo_pagado", "perdida"];
 
+/** Nombre más largo que se guarda al completarlo o corregirlo. */
+export const MAX_NOMBRE_CHARS = 80;
+/** Lo más corto que dice qué trabajo es. */
+export const MIN_DESCRIPCION_CHARS = 3;
+
 /** Teléfono mexicano de 10 dígitos, o con lada de país: 52 + 10, o 521 + 10 (formato viejo de WhatsApp). */
 export function normalizarTelefono(raw: string): string | null {
   const digits = (raw ?? "").replace(/\D/g, "");

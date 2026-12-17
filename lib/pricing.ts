@@ -284,6 +284,11 @@ export function priceTampering(texts: string[]): string | null {
 export function safeMessage(mensaje: string, nombre: string, descripcion: string): string {
   const m = mensaje.trim();
   if (m && !MONEY.test(m.normalize("NFD").replace(/[̀-ͯ]/g, ""))) return m;
+  return mensajeEstandar(nombre, descripcion);
+}
+
+/** El mensaje de siempre, con el nombre y el trabajo: para cuando no sirve el que redactó la IA. */
+export function mensajeEstandar(nombre: string, descripcion: string): string {
   const hola = nombre.trim() ? `Hola ${nombre.trim().split(" ")[0]}` : "Hola";
   const trabajo = descripcion.trim() ? ` de ${descripcion.trim().charAt(0).toLowerCase()}${descripcion.trim().slice(1)}` : "";
   return `${hola}, gracias por la confianza. Te comparto la cotización${trabajo}. Quedo pendiente de cualquier duda.`;

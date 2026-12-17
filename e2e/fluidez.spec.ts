@@ -134,7 +134,7 @@ test.describe("Lo capturado en Nueva cotización", () => {
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
-    await expect(page.getByRole("link", { name: /Revisar y editar/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible({ timeout: 20_000 });
     await irYVolver(page);
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);

@@ -107,7 +107,7 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
-    await expect(page.getByRole("link", { name: /Revisar y editar/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
     comprobar("nueva-lista", info.project.name, await revisar(page), info);
   });
 
@@ -117,7 +117,7 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
     comprobar("nueva-ejemplo", info.project.name, await revisar(page), info);
     await page.getByRole("button", { name: "Generar cotización" }).click();
-    await expect(page.getByRole("link", { name: /Revisar y editar/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
     comprobar("nueva-ejemplo-lista", info.project.name, await revisar(page), info);
   });
 
@@ -127,10 +127,10 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     comprobar("cotizacion-mensaje", info.project.name, await revisar(page), info);
   });
 
-  test("cotizacion: editor de partidas abierto", async ({ page }, info) => {
+  test("cotizacion: editor abierto", async ({ page }, info) => {
     await page.goto("/cotizacion/e2e-borrador");
-    await page.getByRole("button", { name: "Editar partidas" }).click();
-    await expect(page.getByRole("heading", { name: "Editar partidas" })).toBeFocused();
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    await expect(page.getByRole("heading", { name: "Editar cotización" })).toBeFocused();
     comprobar("cotizacion-editor", info.project.name, await revisar(page), info);
   });
 

@@ -103,7 +103,7 @@ export type PartidasEditadas = Pick<Quote, "items" | "subtotal" | "iva" | "total
 /**
  * Aplica la edición a una cotización y devuelve lo que cambia. Lanza AppError 400 si una
  * partida o un concepto no existe, si se repite o si una cantidad rebasa el tope de su unidad.
- * No revisa el estado: eso lo hace quien guarda (ver editarPartidas en lib/quote-store.ts).
+ * No revisa el estado: eso lo hace quien guarda (ver editarCotizacion en lib/quote-store.ts).
  */
 export function aplicarPartidas(
   quote: Pick<Quote, "items" | "faltantes" | "anticipoRegla">,

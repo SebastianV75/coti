@@ -4,10 +4,11 @@ import { condicionesDe } from "./business";
 import { ESTADOS_SIN_COMPLETAR, quitarFaltantes } from "./cliente";
 import { getDb, type Ejecutor } from "./db/cliente";
 import { cotizaciones, negocios } from "./db/esquema";
+import { aplicarDatos } from "./editar-datos";
 import { aplicarPartidas, partidasEditables } from "./editar-partidas";
 import { AppError } from "./errors";
 import { money2 } from "./format";
-import type { PartidaEditada } from "./schemas";
+import type { EditarCotizacionBody } from "./schemas";
 import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias, yaVencio } from "./seguimiento";
 import type { AnticipoRegla, Condiciones, PriceEntry, Quote } from "./types";
 
@@ -273,18 +274,21 @@ export async function completarDatosCliente(
 }
 
 /**
- * Reemplaza las partidas (ver lib/editar-partidas.ts) y recalcula los totales. Solo en
- * borrador o enviada: aceptada ya tiene un monto acordado. Los datos inválidos lanzan AppError 400.
+ * Guarda lo que corrigió el dueño: las partidas, con sus totales (lib/editar-partidas.ts), y los
+ * datos del cliente y del trabajo (lib/editar-datos.ts). Todo o nada. Solo en borrador o enviada:
+ * aceptada ya es un acuerdo. Los datos inválidos lanzan AppError 400.
  */
-export async function editarPartidas(
+export async function editarCotizacion(
   negocioId: string,
   id: string,
-  partidas: readonly PartidaEditada[],
+  { partidas, datos }: EditarCotizacionBody,
   catalog: readonly PriceEntry[]
 ): Promise<Cambio> {
-  return conCandado(esDe(negocioId, id), (q) =>
-    partidasEditables(q.status) ? aplicarPartidas(q, partidas, catalog) : null
-  );
+  return conCandado(esDe(negocioId, id), (q) => {
+    if (!partidasEditables(q.status)) return null;
+    const conDatos = datos ? aplicarDatos(q, datos) : {};
+    return { ...conDatos, ...(partidas ? aplicarPartidas({ ...q, ...conDatos }, partidas, catalog) : {}) };
+  });
 }
 
 /** Cambia cuánto se pide de anticipo. Mismos estados que las partidas: aceptada ya tiene un monto acordado. */

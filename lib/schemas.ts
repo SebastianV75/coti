@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { ANTICIPO_PCT_MAX, ANTICIPO_PCT_MIN } from "./anticipo";
 import { AppError } from "./errors";
-import { normalizarNombre, normalizarTelefono } from "./cliente";
+import { MAX_NOMBRE_CHARS, MIN_DESCRIPCION_CHARS, normalizarNombre, normalizarTelefono } from "./cliente";
 import { round2 } from "./format";
+import { TEXT_LIMITS, cleanText } from "./security/sanitize-read";
 import { MAX_DIAS_POSPONER } from "./seguimiento";
 import { STATUSES, type QuoteStatus } from "./types";
 
@@ -49,38 +50,34 @@ export const posponerBodySchema = z.object(
   { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo posponerDias." }
 );
 
-/**
- * Completar los datos del cliente que la nota no traía. Al menos uno de los dos.
- * El teléfono se valida y se normaliza a 52 + 10 dígitos (lo que espera wa.me).
- */
-export const MAX_NOMBRE_CHARS = 80;
+const nombreSchema = z
+  .string({ invalid_type_error: "El nombre debe ser texto." })
+  .transform(normalizarNombre)
+  .pipe(
+    z
+      .string()
+      .min(2, "Escribe el nombre del cliente.")
+      .max(MAX_NOMBRE_CHARS, `El nombre no puede pasar de ${MAX_NOMBRE_CHARS} caracteres.`)
+  );
 
+/** Se guarda como 52 + 10 dígitos (lo que espera wa.me). */
+const telefonoSchema = z.string({ invalid_type_error: "El teléfono debe ser texto." }).transform((raw, ctx) => {
+  const tel = normalizarTelefono(raw);
+  if (!tel) {
+    ctx.addIssue({ code: "custom", message: "Escribe el teléfono a 10 dígitos, por ejemplo 33 1234 5678." });
+    return z.NEVER;
+  }
+  return tel;
+});
+
+/** Completar los datos del cliente que la nota no traía. Al menos uno de los dos. */
 export const completarDatosBodySchema = z.object(
   {
     cliente: z
       .object(
         {
-          nombre: z
-            .string({ invalid_type_error: "El nombre debe ser texto." })
-            .transform(normalizarNombre)
-            .pipe(
-              z
-                .string()
-                .min(2, "Escribe el nombre del cliente.")
-                .max(MAX_NOMBRE_CHARS, `El nombre no puede pasar de ${MAX_NOMBRE_CHARS} caracteres.`)
-            )
-            .optional(),
-          telefono: z
-            .string({ invalid_type_error: "El teléfono debe ser texto." })
-            .transform((raw, ctx) => {
-              const tel = normalizarTelefono(raw);
-              if (!tel) {
-                ctx.addIssue({ code: "custom", message: "Escribe el teléfono a 10 dígitos, por ejemplo 33 1234 5678." });
-                return z.NEVER;
-              }
-              return tel;
-            })
-            .optional(),
+          nombre: nombreSchema.optional(),
+          telefono: telefonoSchema.optional(),
         },
         { required_error: "Faltan los datos del cliente.", invalid_type_error: "Los datos del cliente deben ser un objeto." }
       )
@@ -94,7 +91,7 @@ export const completarDatosBodySchema = z.object(
 export type CompletarDatosBody = z.infer<typeof completarDatosBodySchema>;
 
 /**
- * Editar las partidas de una cotización. El cliente manda solo qué partida se queda
+ * Las partidas al editar una cotización. El cliente manda solo qué partida se queda
  * (por su posición) o qué concepto de Mis precios se agrega (por su id), con su cantidad.
  * Nunca precios: el objeto es estricto y rechaza cualquier otro campo. El tope por unidad
  * y la existencia de cada partida o concepto se revisan en el servidor (lib/editar-partidas.ts).
@@ -130,20 +127,60 @@ const partidaEditadaSchema = z
     message: "Cada partida lleva la partida que ya estaba o el concepto que se agrega, no las dos.",
   });
 
-export const editarPartidasBodySchema = z
+/** Texto que escribe el dueño: sin caracteres de control ni espacios de más. */
+const textoEditado = (campo: string, max: number, { multiline = false } = {}) =>
+  z
+    .string({ invalid_type_error: `${campo}: escribe texto.` })
+    .max(max, `${campo}: máximo ${max} caracteres.`)
+    .transform((s) => cleanText(s, max, { multiline }));
+
+/** Corregir lo que Coti entendió del cliente y del trabajo. Solo van los campos que cambian. */
+const datosEditadosSchema = z
   .object(
     {
+      cliente: z
+        .object({
+          nombre: nombreSchema.optional(),
+          telefono: telefonoSchema.optional(),
+          direccion: textoEditado("Dirección", TEXT_LIMITS.direccion).optional(),
+        })
+        .strict("Ese dato del cliente no se puede cambiar.")
+        .optional(),
+      trabajo: z
+        .object({
+          descripcion: textoEditado("Trabajo", TEXT_LIMITS.descripcion)
+            .refine((s) => s.length >= MIN_DESCRIPCION_CHARS, "Escribe qué trabajo es.")
+            .optional(),
+          cuando: textoEditado("Inicio", TEXT_LIMITS.cuando).optional(),
+          notas: textoEditado("Notas", TEXT_LIMITS.notas, { multiline: true }).optional(),
+        })
+        .strict("Ese dato del trabajo no se puede cambiar.")
+        .optional(),
+    },
+    { invalid_type_error: "Los datos deben ser un objeto." }
+  )
+  .strict("Solo se cambian los datos del cliente y del trabajo.");
+
+export type DatosEditados = z.infer<typeof datosEditadosSchema>;
+
+/** Editar la cotización: las partidas, los datos o las dos cosas en un solo guardado. */
+export const editarCotizacionBodySchema = z
+  .object(
+    {
+      datos: datosEditadosSchema.optional(),
       partidas: z
         .array(partidaEditadaSchema, { invalid_type_error: "Las partidas deben ser una lista." })
         .min(1, "La cotización necesita al menos una partida.")
-        .max(MAX_PARTIDAS, `Máximo ${MAX_PARTIDAS} partidas por cotización.`),
+        .max(MAX_PARTIDAS, `Máximo ${MAX_PARTIDAS} partidas por cotización.`)
+        .optional(),
     },
-    { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo partidas." }
+    { invalid_type_error: "El cuerpo debe ser un objeto JSON con las partidas o los datos." }
   )
-  .strict("Solo se mandan las partidas.");
+  .strict("Solo se mandan las partidas y los datos.")
+  .refine((b) => b.datos !== undefined || b.partidas !== undefined, { message: "Manda las partidas o los datos que cambian." });
 
-export type EditarPartidasBody = z.infer<typeof editarPartidasBodySchema>;
-export type PartidaEditada = EditarPartidasBody["partidas"][number];
+export type EditarCotizacionBody = z.infer<typeof editarCotizacionBodySchema>;
+export type PartidaEditada = NonNullable<EditarCotizacionBody["partidas"]>[number];
 
 /** Cambiar el anticipo: porcentaje entero del total o monto en pesos. El tope del monto es el total y lo revisa la tienda. */
 export const anticipoBodySchema = z

@@ -63,8 +63,9 @@ const TEMAS: Tema[] = [
     contenido: (
       <>
         <p>
-          Abre la cotización. Ahí puedes cambiar cantidades, quitar conceptos o agregar otros de tu lista, mientras sea
-          borrador o ya la hayas mandado. Cuando el cliente la acepta, las cantidades ya no cambian.
+          Toca <b>Editar cotización</b>, en el ticket recién hecho o al abrirla. Puedes cambiar cantidades, quitar o
+          agregar conceptos de tu lista y corregir los datos del cliente y del trabajo. Se puede mientras sea borrador o
+          ya la hayas mandado; cuando el cliente la acepta, ya no cambia.
         </p>
         <p>
           Los precios se cambian en{" "}
@@ -171,7 +172,7 @@ const TEMAS: Tema[] = [
         <dt>No graba el micrófono</dt>
         <dd>Dale permiso al navegador para usarlo, o escribe la nota.</dd>
         <dt>Coti entendió mal una medida</dt>
-        <dd>Corrígela en la cotización. Las cantidades que calculó dicen de dónde salieron.</dd>
+        <dd>Corrígela con Editar cotización. Las cantidades que calculó dicen de dónde salieron.</dd>
         <dt>La cotización salió sin conceptos</dt>
         <dd>Agrega a Mis precios los trabajos que mencionas y vuelve a generarla.</dd>
       </dl>

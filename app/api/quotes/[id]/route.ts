@@ -1,6 +1,6 @@
 import { paraCliente } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
-import { borrarBorrador, cambiarAnticipo, completarDatosCliente, editarPartidas, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/quote-store";
+import { borrarBorrador, cambiarAnticipo, completarDatosCliente, editarCotizacion, getQuote, posponerSeguimiento, transitionQuote } from "@/lib/quote-store";
 import { negocioDeApi } from "@/lib/sesion";
 import { listCatalog } from "@/lib/catalog-store";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
@@ -8,7 +8,7 @@ import {
   anticipoBodySchema,
   canTransition,
   completarDatosBodySchema,
-  editarPartidasBodySchema,
+  editarCotizacionBodySchema,
   firstIssue,
   parseId,
   patchBodySchema,
@@ -66,14 +66,14 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       return NextResponse.json({ quote: paraCliente(done.quote) });
     }
 
-    // Corregir las partidas: cantidades, quitar o agregar conceptos de Mis precios. Nunca precios.
-    if (json && typeof json === "object" && !Array.isArray(json) && "partidas" in json) {
-      const editar = editarPartidasBodySchema.safeParse(json);
+    // Editar la cotización: partidas (cantidades, quitar o agregar conceptos; nunca precios) y datos del cliente y del trabajo.
+    if (json && typeof json === "object" && !Array.isArray(json) && ("partidas" in json || "datos" in json)) {
+      const editar = editarCotizacionBodySchema.safeParse(json);
       if (!editar.success) throw new AppError(firstIssue(editar.error), 400);
-      const done = await editarPartidas(negocioId, id, editar.data.partidas, await listCatalog(negocioId));
+      const done = await editarCotizacion(negocioId, id, editar.data, editar.data.partidas ? await listCatalog(negocioId) : []);
       if (!done.ok) {
         if (done.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
-        return errorResponse("Solo se pueden cambiar las partidas de una cotización en borrador o enviada.", 400);
+        return errorResponse("Solo se puede editar una cotización en borrador o enviada.", 400);
       }
       return NextResponse.json({ quote: paraCliente(done.quote) });
     }
