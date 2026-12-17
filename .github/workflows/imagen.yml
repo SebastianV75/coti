@@ -2,7 +2,7 @@ name: Imagen Docker
 
 # Construye la imagen de Coti y la publica en GitHub Container Registry
 # (ghcr.io/sebastianv75/coti), con la etiqueta de la rama y la del commit.
-# El servidor con Coolify solo descarga la imagen: no compila Next.
+# Después le avisa a Coolify, que solo descarga la imagen: no compila Next.
 on:
   push:
     branches: [main, dev]
@@ -45,3 +45,24 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  desplegar:
+    name: Avisar a Coolify
+    needs: imagen
+    if: github.ref_name == 'main' || github.ref_name == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          APP: ${{ github.ref_name == 'main' && vars.COOLIFY_APP_MAIN || vars.COOLIFY_APP_DEV }}
+        run: |
+          : "${COOLIFY_TOKEN:?}" "${APP:?}"
+          # El token va por la entrada estándar para que no se vea en la lista de procesos.
+          respuesta=$(curl -sS --fail-with-body --max-time 30 --retry 3 -X POST -K - \
+            -H 'Content-Type: application/json' -d "{\"uuid\":\"$APP\"}" \
+            https://coolify.sebasval.dev/api/v1/deploy \
+            <<<"header = \"Authorization: Bearer $COOLIFY_TOKEN\"") || { echo "$respuesta"; exit 1; }
+          jq -er '.deployments[0].deployment_uuid' <<<"$respuesta" >/dev/null || { echo "$respuesta"; exit 1; }
+          echo "Coolify recibió el aviso."
