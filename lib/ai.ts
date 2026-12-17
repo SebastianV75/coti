@@ -7,7 +7,7 @@ import type { PriceEntry } from "./types";
 export { demoRead } from "./demo";
 
 const API = "https://api.anthropic.com/v1/messages";
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 
 /** Tiempo máximo por llamada a la IA; la ruta tiene maxDuration de 120 s. */
 export const AI_TIMEOUT_MS = 75_000;
@@ -278,7 +278,7 @@ Cómo elegir conceptos
    Nunca dejes fuera el trabajo principal. Si el catálogo tiene varias opciones para lo mismo (otro sistema, material o calidad) y no dicen cuál, cotiza una sola: la primera que aparece en el catálogo, con su cantidad. Anota en faltantes cuál usaste y que se confirme.
 
 Cantidades y unidades
-4. Da cada cantidad en la unidad del concepto en el catálogo y repite esa unidad en "unidad". Convierte tú: "6 por 9" o "6x9" son 54 m²; en superficies "metros" a secas son m²; en grietas o tramos son metros lineales (ml); si solo te dan centímetros de un tramo usa unidad "cm" y el sistema convierte. No conviertas horas a días ni piezas a lotes: si la unidad dicha no es la del concepto, pon la cantidad como la dijeron con su unidad y el sistema lo marca para revisar. Si dan varias cantidades para el mismo concepto, súmalas.
+4. Da cada cantidad en la unidad del concepto en el catálogo y repite esa unidad en "unidad". Convierte tú: "6 por 9" o "6x9" son 54 m²; si el concepto se cobra por m² y dicen "metros" a secas (de piso, de techo, de muro), son m² aunque no den la otra medida ("40 metros de barda por pintar" es cantidad 40, unidad "m²", y en faltantes que se confirme); en grietas o tramos son metros lineales (ml); si solo te dan centímetros de un tramo usa unidad "cm" y el sistema convierte. No conviertas horas a días ni piezas a lotes: si la unidad dicha no es la del concepto, pon la cantidad como la dijeron con su unidad y el sistema lo marca para revisar. Si dan varias cantidades para el mismo concepto, súmalas.
 5. En "calculo" escribe de dónde sale la cantidad: "6 × 9 m = 54 m²", "dicho en la nota" o "estimado por la foto".
 6. Conceptos por servicio, lote o viaje: 1 por cada uno. Por punto o pieza: el número de salidas, contactos o piezas.
 7. Si una cantidad no viene en la nota pero se puede estimar en la foto, estímala con fuente "estimado". Si no se puede estimar, pon cantidad null. Nunca inventes medidas sin base. El sistema ya anota en faltantes las cantidades estimadas o null: no las repitas ahí.
@@ -293,7 +293,7 @@ Otros campos
 - cliente: nombre, teléfono y dirección solo si aparecen; si no, cadena vacía. No inventes datos del cliente.
 - hallazgos: frases cortas de lo que ves en las fotos y que importa para cotizar (superficie, grietas, humedad, material, accesos). Sin fotos, lista vacía.
 - faltantes: frases cortas, solo lo que cambia el precio o hace falta para mandar la cotización (por ejemplo el sistema de impermeabilizante, una diferencia entre nota y foto, o el teléfono del cliente si no viene). Nada genérico como fechas, apellidos o "confirmar medidas" sin decir cuáles. El sistema ya anota los conceptos fuera de catálogo y las cantidades null o estimadas: no los repitas. Sin repetir.
-- mensaje: WhatsApp corto, cálido y profesional para el cliente, con su nombre y el trabajo. Sin emojis ni cifras de dinero. El sistema agrega al final el link con el total y el anticipo, así que no prometas mandar el detalle después.
+- mensaje: WhatsApp corto, cálido y profesional para el cliente, con su nombre y el trabajo. Sin emojis ni cifras de dinero. El sistema agrega al final el link con el total y el anticipo, así que el cliente ya la tiene en el mismo mensaje: no digas que le mandarás después la cotización, el detalle ni el total.
 
 Ejemplo (solo para mostrar el formato)
 ${ejemplo(catalog)}`;
