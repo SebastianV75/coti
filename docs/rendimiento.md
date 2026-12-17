@@ -38,7 +38,7 @@ Son los tiempos cuando la página ya se precargó. Si no alcanzó (recién abier
 | Salida de Claude por cotización | repite la transcripción completa en su respuesta | ya no la repite (menos tokens de salida) | `tests/unit/ai.test.ts` |
 | Primera nota de voz si no hay Hex | descarga y carga de Whisper dentro de la petición: 33 s la primera vez (descarga), 0,55 s con el modelo en disco | se hace al arrancar, en segundo plano | `lib/transcribe.ts` (`warmUpTranscription`), `instrumentation.ts` |
 
-El primer renglón es el que importa: la foto original no cabía ni en el tope de Anthropic. La app ya reducía las fotos en `NewQuoteClient`; el módulo nuevo `lib/client/compress-image.ts` lo hace sin perder todo el lote si un archivo falla, respeta la orientación EXIF (comprobado con una foto con orientación 6), no recomprime lo que ya es pequeño y procesa de dos en dos para no agotar la memoria.
+El primer renglón es el que importa: la foto original no cabía ni en el tope de Anthropic. La app ya reducía las fotos en la pantalla de nueva cotización; el módulo nuevo `lib/client/compress-image.ts` lo hace sin perder todo el lote si un archivo falla, respeta la orientación EXIF (comprobado con una foto con orientación 6), no recomprime lo que ya es pequeño y procesa de dos en dos para no agotar la memoria.
 
 ## Lo que ya estaba bien
 

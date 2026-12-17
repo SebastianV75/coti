@@ -3,7 +3,7 @@ import { ListPlusIcon } from "lucide-react";
 import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
-import NewQuoteClient from "@/components/NewQuoteClient";
+import NuevaCotizacion from "@/components/nueva/NuevaCotizacion";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -54,7 +54,7 @@ export default async function NuevaPage() {
             </EmptyContent>
           </Empty>
         ) : (
-          <NewQuoteClient ejemplo={ejemploPara(catalogo)} />
+          <NuevaCotizacion ejemplo={ejemploPara(catalogo)} />
         )}
       </Contenedor>
     </>

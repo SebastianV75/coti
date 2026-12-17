@@ -85,7 +85,3 @@ Hoy el flujo termina cuando el dueño marca el anticipo.
 ## 9. Coti como contacto de WhatsApp · L
 
 El contratista le manda la foto y el audio a un número de WhatsApp y recibe la cotización lista para reenviar. No hay app que abrir.
-
-## Código
-
-- Partir `components/NewQuoteClient.tsx` en componentes y hooks: carga de fotos, grabación, ejemplo, envío, avance y resultado.
