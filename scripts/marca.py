@@ -1,7 +1,7 @@
 """
 Genera la marca de Coti desde Archivo ExtraBold al 75 % de ancho.
 
-Escribe lib/brand.ts, app/icon.svg, deska-panel/icon.svg, public/brand/*.svg
+Escribe lib/brand.ts, app/icon.svg, public/brand/*.svg
 y, en la carpeta de trabajo, full.svg y maskable.svg (fuente de apple-icon.png
 y de los PNG de public/brand, que se exportan a 180, 192 y 512 px).
 
@@ -61,7 +61,6 @@ os.makedirs(S+'/brand', exist_ok=True)
 open(S+'/brand/full.svg','w').write(mark_svg(rx=0))            # apple/png a sangre
 open(S+'/brand/maskable.svg','w').write(mark_svg(rx=0, inset=0.78))  # zona segura Android
 open(W+'/app/icon.svg','w').write(mark_svg())
-open(W+'/deska-panel/icon.svg','w').write(mark_svg())
 ts = f'''/*
  * Marca de Coti: un solo origen para el logo de la app, el ícono y las
  * imágenes para compartir. Los trazos salen de Archivo ExtraBold al 75 % de

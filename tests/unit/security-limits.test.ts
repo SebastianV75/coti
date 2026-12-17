@@ -143,7 +143,7 @@ describe("isCrossSiteWrite", () => {
     expect(
       isCrossSiteWrite("POST", h({ origin: "https://coti.app", host: "localhost:3000", "x-forwarded-host": "coti.app" }))
     ).toBe(false);
-    expect(isCrossSiteWrite("POST", h({ origin: "https://deska.dev", host: "coti.app" }), ["https://deska.dev"])).toBe(
+    expect(isCrossSiteWrite("POST", h({ origin: "https://socio.example", host: "coti.app" }), ["https://socio.example"])).toBe(
       false
     );
     // Sin Origin (curl o servidor a servidor): pasa y el límite de tasa se encarga.

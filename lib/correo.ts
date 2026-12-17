@@ -3,8 +3,8 @@ import { AppError } from "./errors";
 
 /**
  * Dos formas de mandar correo. Con las dos configuradas se usa Resend.
- * - `RESEND_API_KEY`: API de Resend por HTTPS. Es la que sirve en Railway, que bloquea SMTP
- *   en sus planes Free y Hobby. Pide `COTI_CORREO_DE` con un dominio verificado en Resend.
+ * - `RESEND_API_KEY`: API de Resend por HTTPS. Sirve aunque el hosting
+ *   bloquee SMTP. Pide `COTI_CORREO_DE` con un dominio verificado en Resend.
  * - `SMTP_URL`: cualquier servidor SMTP: smtps://usuario:clave@servidor:465
  */
 
