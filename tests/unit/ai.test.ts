@@ -145,12 +145,13 @@ describe("analyzeJob", () => {
     expect(r.hallazgos.at(-1)).toMatch(/1 foto no se analizó/);
   });
 
-  it("llave inválida → AiError 502 sin filtrar detalles", async () => {
+  it("llave inválida → AiError 503 sin filtrar detalles", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { message: "invalid x-api-key sk-secret" } }), { status: 401 })));
     const err = await analyzeJob(input).catch((e) => e);
     expect(err).toBeInstanceOf(AiError);
-    expect(err.status).toBe(502);
-    expect(err.message).not.toContain("sk-secret");
+    expect(err.status).toBe(503);
+    expect(err.message).not.toMatch(/sk-secret|llave|Anthropic/);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("Anthropic 401"));
   });
 
   it("reintenta una vez ante saturación (429) y luego tiene éxito", async () => {
