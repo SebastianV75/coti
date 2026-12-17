@@ -3,7 +3,7 @@
  *
  * Criterio: las cabeceras x-real-ip / x-forwarded-for las puede escribir cualquiera,
  * así que solo se usan si `trustProxy` es true, es decir, cuando la app corre detrás
- * de un proxy que las reescribe (Railway, Vercel, Tailscale Funnel). Se prefiere
+ * de un proxy que las reescribe (Vercel, Tailscale Funnel). Se prefiere
  * x-real-ip (el proxy la fija con la IP que vio) y si no está, el primer valor de
  * x-forwarded-for. Sin proxy de confianza, todos comparten la clave "direct" y el
  * límite global sigue protegiendo.

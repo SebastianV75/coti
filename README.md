@@ -6,9 +6,7 @@
 
 **Manda una foto y una nota de voz. Coti arma la cotización y deja listo el WhatsApp para enviarla.**
 
-[Demo del Deskathon](https://coti-production-a6833b8d.up.railway.app) · [Ver el video (2 min)](https://youtu.be/GceApRGYkM0) · [Cómo funciona](#cómo-funciona) · [Probarlo en tu equipo](#probarlo-en-tu-equipo)
-
-Hecho en México para el **Deskathon 2026** · Temática *“Agentes para todos”*
+[Entrar a Coti](https://coti.sebasval.dev) · [Cómo funciona](#cómo-funciona) · [Probarlo en tu equipo](#probarlo-en-tu-equipo)
 
 ![Tablero de Coti con cotizaciones, anticipos cobrados y tasa de cierre](docs/screenshot.png)
 
@@ -80,13 +78,7 @@ En **Mis precios** agregas, editas y borras tus conceptos (con su unidad, precio
 
 Si anotas tu costo, Coti te sugiere el precio con el margen que elijas y muestra la ganancia estimada en la cotización. El costo y la ganancia no se incluyen en el PDF, el mensaje de WhatsApp ni el link del cliente. En **Mi negocio** pones el nombre, el teléfono, las condiciones de pago, la garantía y la cuenta para el anticipo.
 
-## Panel de Deska
-
-La versión del Deskathon incluía un panel para [Deska](https://deska.dev), en [`deska-panel/`](deska-panel). Leía las cotizaciones de la demo pública sin iniciar sesión; desde que hay cuentas eso ya no es posible y **el panel no funciona con esta versión**.
-
-## Qué es real y qué es de demostración
-
-Preferimos ser claros sobre lo que ya funciona:
+## Qué funciona hoy
 
 | Parte | Estado |
 |---|---|
@@ -167,11 +159,10 @@ app/          Pantallas (portada, registro, tablero, cotizaciones, link del clie
 components/   Componentes de la interfaz
 lib/          El agente, la IA, la transcripción, los precios y el PDF
 drizzle/      Migraciones de la base
-deska-panel/  Panel para Deska (versión del Deskathon)
 tests/, e2e/  Pruebas unitarias y de navegador
 evals/        Casos para medir las respuestas de la IA
 DESIGN.md     Reglas de diseño: marca, tokens y componentes (se ven en /sistema)
-docs/         Capturas, despliegue y material de la entrega
+docs/         Capturas, despliegue, rendimiento y hoja de ruta
 ```
 
 </details>
@@ -184,6 +175,6 @@ El código está bajo licencia [MIT](LICENSE). Las tipografías de `assets/fonts
 
 <div align="center">
 
-**Coti** · Hecho en México para el Deskathon 2026
+**Coti** · Hecho en México
 
 </div>

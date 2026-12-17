@@ -270,7 +270,7 @@ export default function SistemaPage() {
                 <Logo tone="paper" size="sm" />
               </div>
             </Demo>
-            <Demo title="Ícono" note="“c.” blanca sobre tinta, con el punto azul. Pantalla de inicio, pestaña y Deska.">
+            <Demo title="Ícono" note="“c.” blanca sobre tinta, con el punto azul. Pantalla de inicio y pestaña.">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/coti-icono.svg" alt="Ícono de Coti" width={72} height={72} />
               {/* eslint-disable-next-line @next/next/no-img-element */}

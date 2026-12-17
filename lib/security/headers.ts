@@ -6,12 +6,9 @@
 type Header = { key: string; value: string };
 type HeaderRule = { source: string; headers: Header[] };
 
-/** Orígenes que pueden embeber Coti en un iframe (Deska). Separados por espacio o coma. */
-export const DEFAULT_FRAME_ANCESTORS = ["https://deska.dev", "https://*.deska.dev"];
-
+/** Otros sitios que pueden mostrar Coti en un iframe, separados por espacio o coma. Por defecto, ninguno. */
 export function frameAncestors(env: Record<string, string | undefined> = process.env): string[] {
-  const custom = env.COTI_FRAME_ANCESTORS?.split(/[\s,]+/).filter(Boolean);
-  return custom?.length ? custom : DEFAULT_FRAME_ANCESTORS;
+  return env.COTI_FRAME_ANCESTORS?.split(/[\s,]+/).filter(Boolean) ?? [];
 }
 
 /**
@@ -22,7 +19,7 @@ export function frameAncestors(env: Record<string, string | undefined> = process
  * plugins, <base> y envío de formularios afuera.
  */
 export function contentSecurityPolicy(opts: { dev?: boolean; frameAncestors?: string[] } = {}): string {
-  const ancestors = ["'self'", ...(opts.frameAncestors ?? DEFAULT_FRAME_ANCESTORS)];
+  const ancestors = ["'self'", ...(opts.frameAncestors ?? [])];
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", ...(opts.dev ? ["'unsafe-eval'"] : [])],
