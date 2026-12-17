@@ -1,4 +1,4 @@
-import { createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test } from "./base";
+import { createQuote, expect, expectEstado, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test } from "./base";
 import { envejecer } from "./datos";
 import type { APIRequestContext } from "@playwright/test";
 
@@ -93,6 +93,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     await expect(page.getByText("Anticipo recibido. El trabajo quedó apartado.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
+    await expectEstado(request, q.id, "anticipo_pagado");
     const guardada = await getQuote(request, q.id);
     expect(guardada).toMatchObject({ status: "anticipo_pagado", aceptadaPorCliente: true });
     expect(guardada.pagadoAt).toBeTruthy();
