@@ -57,7 +57,7 @@ test.describe("Cuenta nueva", () => {
     await page.getByRole("button", { name: "Usar el ejemplo" }).click();
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
     await page.getByRole("button", { name: "Generar cotización" }).click();
-    await page.getByRole("link", { name: /Revisar y editar/ }).click();
+    await page.getByRole("link", { name: /Ver la cotización completa/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
 
     // Sale con el precio que se acaba de escribir y el primer folio del negocio.

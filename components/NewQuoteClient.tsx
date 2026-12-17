@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRightIcon, CameraIcon, CheckIcon, CircleAlertIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, PencilIcon, CameraIcon, CheckIcon, CircleAlertIcon, MicIcon, RotateCcwIcon, SquareIcon, TicketIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { useRefrescar } from "@/lib/client/refrescar";
 import Enlace from "@/components/Enlace";
 import type { AgentStep, Quote } from "@/lib/types";
@@ -968,9 +968,15 @@ function EnviarDesdeTicket({ quote }: { quote: Quote }) {
           Quedó como enviada. Coti te recuerda darle seguimiento.
         </p>
       )}
+      <Button asChild variant="outline" className="h-11 w-full">
+        <Enlace href={`/cotizacion/${quote.id}#editar`} pronto>
+          <PencilIcon data-icon="inline-start" />
+          Editar cotización
+        </Enlace>
+      </Button>
       <Button asChild variant="ghost-muted" className="h-11 w-full">
         <Enlace href={`/cotizacion/${quote.id}`} pronto>
-          Revisar y editar
+          Ver la cotización completa
           <ArrowRightIcon data-icon="inline-end" />
         </Enlace>
       </Button>

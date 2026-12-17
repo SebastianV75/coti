@@ -5,7 +5,7 @@ import { CATALOG } from "@/lib/catalog";
 import { aplicarPartidas, preguntasDeCantidad, quitarFaltantesResueltos } from "@/lib/editar-partidas";
 import { AppError } from "@/lib/errors";
 import { calcularTotales } from "@/lib/pricing";
-import { MAX_PARTIDAS, editarPartidasBodySchema } from "@/lib/schemas";
+import { MAX_PARTIDAS, editarCotizacionBodySchema } from "@/lib/schemas";
 import type { LineItem } from "@/lib/types";
 import { ctxId, cuenta, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
 
@@ -42,11 +42,11 @@ const faltantes = [
 const base = () => makeQuote({ id: "ed-1", items, subtotal: 19110, iva: 3057.6, total: 22167.6, anticipo: 11083.8, faltantes });
 
 const issue = (body: unknown) => {
-  const r = editarPartidasBodySchema.safeParse(body);
+  const r = editarCotizacionBodySchema.safeParse(body);
   return r.success ? null : r.error.issues[0]?.message;
 };
 
-describe("editarPartidasBodySchema", () => {
+describe("editarCotizacionBodySchema", () => {
   it("acepta partidas existentes y conceptos nuevos con su cantidad", () => {
     expect(issue({ partidas: [{ partida: 0, cantidad: 10 }, { conceptoId: "imp-grietas", cantidad: 12.5 }] })).toBeNull();
   });
