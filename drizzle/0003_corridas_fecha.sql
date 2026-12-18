@@ -1,0 +1,1 @@
+CREATE INDEX "corridas_fecha_idx" ON "corridas" USING btree ("created_at");

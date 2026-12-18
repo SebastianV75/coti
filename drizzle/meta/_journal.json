@@ -22,6 +22,13 @@
       "when": 1797554092064,
       "tag": "0002_suscripciones_push",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797612403338,
+      "tag": "0003_corridas_fecha",
+      "breakpoints": true
     }
   ]
 }
