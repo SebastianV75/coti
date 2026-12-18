@@ -2,7 +2,7 @@ import { TriangleAlertIcon } from "lucide-react";
 import Contenedor from "@/components/Contenedor";
 import Cabecera from "@/components/Cabecera";
 import PageHeader from "@/components/PageHeader";
-import { PieDePagina } from "@/components/Presentacion";
+import PieDePagina from "@/components/PieDePagina";
 import Temas, { type Tema } from "@/components/Temas";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { LEGAL_ACTUALIZADO } from "@/lib/legal";

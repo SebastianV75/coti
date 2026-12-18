@@ -42,9 +42,9 @@ Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](com
 
 **Elevación.** `shadow-md` tarjeta, `shadow-lg` tarjeta destacada, `shadow-xl` diálogos y avisos. `key` da relieve a los botones e `inset-shadow-well` hunde campos y filtros.
 
-**Movimiento.** `ease-out` para entrar y responder, `ease-in-out` para mover en pantalla, nunca `ease-in`. Presionar 150–160 ms, menús y avisos 200 ms. Todo respeta `prefers-reduced-motion`.
+**Movimiento.** `ease-out` para entrar y responder, `ease-in-out` para mover en pantalla, nunca `ease-in`. Presionar 150–160 ms, menús y avisos 200 ms. Todo respeta `prefers-reduced-motion`. En la portada, el movimiento con el scroll usa `scroll-rise`, `scroll-tilt`, `scroll-drift`, `scroll-ticker` y `scroll-stamp` (escalonar con `--retraso`): solo mueve, gira o escala, nunca cambia la opacidad, y queda quieto sin `animation-timeline` o con movimiento reducido. Fuera de la portada no se usa.
 
-**Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta.
+**Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta. `type-hero` (tamaño según su `@container`) y la cuadrícula `bg-libreta` son solo del hero de la portada.
 
 ## Componentes
 
@@ -52,7 +52,7 @@ Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](com
 |---|---|
 | `components/ui/` | Básicos de shadcn (estilo `radix-maia`) adaptados a Coti. No conocen el negocio |
 | `components/` | Piezas propias que usan varias pantallas |
-| `components/<tema>/` | Piezas de una sola función: `nueva`, `editar`, `precios`, `negocio`, `bienvenida` |
+| `components/<tema>/` | Piezas de una sola función: `nueva`, `editar`, `precios`, `negocio`, `bienvenida`, `portada` |
 
 Antes de crear algo, revisa si ya existe:
 
@@ -61,6 +61,7 @@ Antes de crear algo, revisa si ya existe:
 | Ancho y márgenes de página | `Contenedor` |
 | Encabezado de pantalla | `PageHeader` |
 | Barra superior | `TopBar` con sesión, `Cabecera` sin sesión |
+| Pie de página | `PieDePagina`: sus enlaces cambian con la sesión; `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
 | Enlace interno | `Enlace`, que marca la espera |
 | Acción | `Button`; si cambia de texto al guardar, `ButtonFaces` |
 | Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |

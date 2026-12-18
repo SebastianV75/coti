@@ -262,6 +262,15 @@
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
+/* Solo el hero de la portada: el título más grande de Coti. */
+/* Va dentro de un @container: crece con el ancho de su columna, no con el de la pantalla. */
+@utility type-hero {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 15cqi, 6rem);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.055em;
+}
 @utility type-title-lg {
   font-family: var(--font-display);
   font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.375rem);
@@ -462,6 +471,15 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   -webkit-mask-composite: source-in;
   mask: var(--hole) top left / 18px 100% round no-repeat, var(--hole-b) bottom left / 18px 100% round no-repeat;
   mask-composite: intersect;
+}
+
+/* Hoja de libreta cuadriculada: donde se cotizaba antes. Solo el hero de la portada. */
+@utility bg-libreta {
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
 }
 
 /* Arrancado abajo en zigzag: el ticket que sale de la impresora. */
@@ -777,4 +795,54 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 [data-filtro="anticipo_pagado"] [data-status]:not([data-status="anticipo_pagado"]),
 [data-filtro="perdida"] [data-status]:not([data-status="perdida"]) {
   display: none;
+}
+
+/*
+ * Movimiento con el scroll (portada). Lo mueve el propio scroll, sin JavaScript: si el navegador
+ * no lo sabe hacer o la persona pidió menos movimiento, todo queda quieto en su lugar.
+ * Solo se mueve (translate, rotate, scale): la opacidad no cambia, así el texto siempre se lee.
+ * `--retraso` (0–30) atrasa la entrada de un elemento respecto a sus hermanos.
+ */
+@keyframes scroll-rise {
+  from { translate: 0 2.5rem; scale: 0.97; }
+}
+@keyframes scroll-tilt {
+  from { translate: 0 4rem; rotate: 4deg; }
+}
+@keyframes scroll-drift {
+  to { translate: 0 -10%; }
+}
+@keyframes scroll-ticker {
+  from { translate: 4% 0; }
+  to { translate: -38% 0; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-rise {
+      animation: scroll-rise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--retraso, 0) * 1%) entry calc(85% + var(--retraso, 0) * 1%);
+    }
+    .scroll-tilt {
+      animation: scroll-tilt linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+    }
+    .scroll-drift {
+      animation: scroll-drift linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+    .scroll-ticker {
+      animation: scroll-ticker linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+    /* El sello cae cuando el papel llega a la mitad de la pantalla. */
+    .scroll-stamp {
+      animation: stamp linear both;
+      animation-timeline: view();
+      animation-range: entry 80% cover 45%;
+    }
+  }
 }
