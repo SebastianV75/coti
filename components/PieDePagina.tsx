@@ -26,14 +26,6 @@ const SIN_SESION: Liga[] = [
   { href: "/entrar", texto: "Entrar o crear cuenta" },
 ];
 
-const CON_SESION: Liga[] = [
-  { href: "/", texto: "Cotizaciones" },
-  { href: "/nueva", texto: "Nueva cotización" },
-  { href: "/precios", texto: "Mis precios" },
-  { href: "/negocio", texto: "Mi negocio" },
-  { href: "/ayuda", texto: "Ayuda" },
-];
-
 const LEGAL: Liga[] = [
   { href: "/privacidad", texto: "Aviso de privacidad" },
   { href: "/terminos", texto: "Términos de uso" },
@@ -57,7 +49,7 @@ const TONO = {
 
 /**
  * Pie de las pantallas con lectura larga: portada, tablero, ayuda y textos legales.
- * Los enlaces cambian con la sesión para que ninguno lleve a una página que no aplica.
+ * Con sesión es una sola franja: las pantallas del dueño ya están en las pestañas de arriba.
  * `portada`: en tinta, con el remate de ticket, la marca a todo lo ancho y el crédito de la foto.
  */
 export default async function PieDePagina({ portada = false }: { portada?: boolean }) {
@@ -77,7 +69,7 @@ export default async function PieDePagina({ portada = false }: { portada?: boole
           Coti
         </h2>
         <ul className="type-body-sm flex flex-col">
-          {(conCuenta ? CON_SESION : SIN_SESION).map((l) => (
+          {SIN_SESION.map((l) => (
             <li key={l.href}>
               <Enlace href={l.href} className={liga}>
                 {l.texto}
@@ -128,6 +120,39 @@ export default async function PieDePagina({ portada = false }: { portada?: boole
       </a>
     </p>
   );
+
+  if (!portada && conCuenta) {
+    return (
+      <footer className={cn("mt-auto", t.pie)}>
+        <Contenedor className="flex flex-col gap-x-6 gap-y-2 py-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className={cn("type-micro", t.texto)}>Coti · Hecho en México</p>
+          <nav aria-label="Ayuda y legal">
+            <ul className="type-caption flex flex-wrap gap-x-5">
+              {[{ href: "/ayuda", texto: "Ayuda" }, ...LEGAL].map((l) => (
+                <li key={l.href}>
+                  <Enlace href={l.href} className={liga}>
+                    {l.texto}
+                  </Enlace>
+                </li>
+              ))}
+              {contacto && (
+                <li>
+                  <a href={`mailto:${contacto}`} className={cn(liga, "break-all")}>
+                    Contacto
+                  </a>
+                </li>
+              )}
+              <li>
+                <a href={REPOSITORIO} target="_blank" rel="noreferrer" className={liga}>
+                  GitHub
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </Contenedor>
+      </footer>
+    );
+  }
 
   if (!portada) {
     return (

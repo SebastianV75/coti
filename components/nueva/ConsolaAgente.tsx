@@ -39,7 +39,12 @@ export default function ConsolaAgente({
     phase === "done" ? "Listo" : busy ? "Trabajando" : phase === "error" ? "Se detuvo" : "Agente Coti";
 
   return (
-    <aside ref={ref} className="flex scroll-mt-32 flex-col gap-3 lg:sticky lg:top-24" aria-live="polite">
+    <aside
+      ref={ref}
+      // En celular, antes de generar, la consola solo empujaría el botón hacia abajo: aparece al empezar.
+      className={cn("flex scroll-mt-32 flex-col gap-3 lg:sticky lg:top-24", phase === "idle" && "max-lg:hidden")}
+      aria-live="polite"
+    >
       <div className="overflow-hidden rounded-2xl bg-console text-console-foreground shadow-lg">
         <div className="flex items-center justify-between gap-3 border-b border-console-line px-5 py-4">
           <div className="flex items-center gap-2.5">

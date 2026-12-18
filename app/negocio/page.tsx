@@ -26,7 +26,7 @@ export default async function NegocioPage() {
         <Card>
           <CardHeader>
             <CardTitle as="h2">Tu cuenta</CardTitle>
-            <CardDescription className="break-words">Entraste con {correo}. No hay contraseña: cada vez te mandamos un código.</CardDescription>
+            <CardDescription className="break-words">Entraste con {correo}, sin contraseña.</CardDescription>
           </CardHeader>
           <CardContent>
             <BotonSalir />

@@ -21,7 +21,7 @@ export default function PasoVoz({
         <StepTitle n={2} done={audio !== null}>
           Nota de voz
         </StepTitle>
-        <CardDescription>Qué es, cuánto mide, para cuándo y cualquier detalle que importe.</CardDescription>
+        <CardDescription>Qué es, cuánto mide y para cuándo.</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex items-center gap-4 rounded-xl bg-muted px-4 py-4 inset-shadow-well">
@@ -91,10 +91,7 @@ export default function PasoVoz({
                 </p>
               </div>
             ) : (
-              <div className="flex flex-col gap-0.5">
-                <p className="type-body font-semibold text-foreground">Toca el micrófono y habla</p>
-                <p className="type-caption text-muted-foreground">Coti la escucha y saca los datos.</p>
-              </div>
+              <p className="type-body font-semibold text-foreground">Toca el micrófono y habla</p>
             )}
           </div>
         </div>

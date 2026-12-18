@@ -23,7 +23,7 @@ export default async function PreciosPage() {
         <PageHeader
           eyebrow="Mis precios"
           title="Lo que Coti usa para cotizar."
-          description="Tu lista de conceptos, con unidad y precio. Coti solo cotiza con estos números: lo que no esté aquí queda pendiente para la visita."
+          description="Coti solo cotiza con esta lista. Lo que no esté aquí queda para la visita."
         />
 
         <PreciosEditor inicial={conceptos} maximo={CATALOG_LIMITS.maxConceptos} />
@@ -31,8 +31,7 @@ export default async function PreciosPage() {
         <Alert variant="muted" role="note">
           <InfoIcon />
           <AlertDescription>
-            El costo y el margen solo los ves tú: no salen en el PDF, en el mensaje de WhatsApp ni en el link del
-            cliente.
+            El costo y el margen solo los ves tú: tu cliente nunca los ve.
           </AlertDescription>
         </Alert>
       </Contenedor>

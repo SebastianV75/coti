@@ -9,7 +9,7 @@ import Presentacion from "@/components/Presentacion";
 import PieDePagina from "@/components/PieDePagina";
 import PrimerosPasos from "@/components/PrimerosPasos";
 import InvitarInstalar from "@/components/pwa/InvitarInstalar";
-import { Card, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { listCatalog } from "@/lib/catalog-store";
 import { listQuotes } from "@/lib/quote-store";
@@ -98,7 +98,7 @@ export default async function Home() {
                 tone="warning"
                 pendiente={porCobrar > 0}
               />
-              <Stat label="Anticipos cobrados" value={money2(cobrado)} note="que marcaste como recibidos" tone="success" />
+              <Stat label="Anticipos cobrados" value={money2(cobrado)} note="ya en tu cuenta" tone="success" />
               <Stat label="Total cotizado" value={money2(cotizado)} note={valido.length === 1 ? "1 cotización vigente" : `${valido.length} cotizaciones vigentes`} />
               <Stat
                 label="Trabajos ganados"
@@ -110,7 +110,6 @@ export default async function Home() {
             <Card className="gap-0 py-0" data-testid="cotizaciones">
               <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
                 <CardTitle as="h2">Cotizaciones</CardTitle>
-                <CardDescription>Toca una para verla, corregirla o mandarla.</CardDescription>
                 <CardAction className="type-code self-center text-muted-foreground">
                   {quotes.length} en total
                 </CardAction>
