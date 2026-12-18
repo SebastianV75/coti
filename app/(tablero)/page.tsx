@@ -7,6 +7,7 @@ import FiltroCotizaciones from "@/components/FiltroCotizaciones";
 import SeguimientoHoy, { type SeguimientoItem } from "@/components/SeguimientoHoy";
 import Presentacion, { PieDePagina } from "@/components/Presentacion";
 import PrimerosPasos from "@/components/PrimerosPasos";
+import InvitarInstalar from "@/components/pwa/InvitarInstalar";
 import { Card, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { listCatalog } from "@/lib/catalog-store";
@@ -79,6 +80,8 @@ export default async function Home() {
       <TopBar active="cotizaciones" cta={quotes.some((q) => q.status !== "borrador") ? "primary" : "quiet"} />
       <Contenedor as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-8">
         <h1 className="sr-only">Tablero de cotizaciones</h1>
+
+        <InvitarInstalar />
 
         <PrimerosPasos conPrecios={catalogo.length > 0} quotes={quotes} />
 
