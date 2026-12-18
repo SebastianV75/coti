@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LogOutIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { desactivarAvisos } from "@/lib/client/avisos";
 
 /** Cierra la sesión. Recarga completa: así no queda ninguna pantalla de la cuenta en memoria. */
 export default function BotonSalir({
@@ -18,6 +19,8 @@ export default function BotonSalir({
   async function salir() {
     setBusy(true);
     try {
+      // Sin sesión este equipo no debe seguir recibiendo avisos de la cuenta. Con tope: nunca impide salir.
+      await Promise.race([desactivarAvisos().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
       const res = await fetch("/api/acceso/salir", { method: "POST" });
       if (!res.ok) throw new Error();
       window.location.assign("/");

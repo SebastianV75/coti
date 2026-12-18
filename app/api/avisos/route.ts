@@ -1,0 +1,39 @@
+import { NextRequest, NextResponse } from "next/server";
+import { configAvisos } from "@/lib/avisos-config";
+import { bajaSchema, suscripcionSchema } from "@/lib/avisos-input";
+import { borrarSuscripcion, guardarSuscripcion } from "@/lib/avisos-store";
+import { AppError, toErrorResponse } from "@/lib/errors";
+import { firstIssue } from "@/lib/schemas";
+import { readJsonLimited } from "@/lib/security/body-limit";
+import { negocioDeApi } from "@/lib/sesion";
+
+export const runtime = "nodejs";
+
+const MAX_BYTES = 4 * 1024;
+
+/** Activa los avisos en este equipo (o actualiza sus llaves). */
+export async function POST(req: NextRequest) {
+  try {
+    const negocio = await negocioDeApi(req.headers);
+    if (!configAvisos()) throw new AppError("Los avisos no están disponibles en este momento.", 503);
+    const body = suscripcionSchema.safeParse(await readJsonLimited(req, MAX_BYTES));
+    if (!body.success) throw new AppError(firstIssue(body.error), 400);
+    await guardarSuscripcion(negocio.id, body.data);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return toErrorResponse(err, "POST /api/avisos");
+  }
+}
+
+/** Apaga los avisos en este equipo. */
+export async function DELETE(req: NextRequest) {
+  try {
+    const negocio = await negocioDeApi(req.headers);
+    const body = bajaSchema.safeParse(await readJsonLimited(req, MAX_BYTES));
+    if (!body.success) throw new AppError(firstIssue(body.error), 400);
+    await borrarSuscripcion(negocio.id, body.data.endpoint);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return toErrorResponse(err, "DELETE /api/avisos");
+  }
+}
