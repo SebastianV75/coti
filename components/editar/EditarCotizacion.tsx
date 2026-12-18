@@ -134,7 +134,8 @@ export default function EditarCotizacion({
       </div>
 
       {abierto && (
-        <Card className="animate-rise mt-6">
+        /* overflow-clip y no hidden: hidden haría de la tarjeta un contenedor de scroll y la barra de Guardar no se pegaría. */
+        <Card className="animate-rise mt-6 overflow-clip">
           <form
             onSubmit={guardar}
             noValidate
@@ -187,7 +188,8 @@ export default function EditarCotizacion({
               <CamposDatos uid={uid} campoId={campoId} datos={datos} errores={errores} escribir={escribir} />
             </div>
 
-            <div className="flex gap-2 sm:justify-end">
+            {/* En celular el formulario es largo: Guardar queda pegado abajo, como en /negocio. */}
+            <div className="flex gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-(--card-spacing) max-sm:border-t max-sm:bg-card/95 max-sm:px-(--card-spacing) max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm sm:justify-end">
               <Button
                 type="button"
                 variant="outline"

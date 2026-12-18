@@ -140,6 +140,18 @@ test.describe("Editar cotización (/cotizacion/[id])", () => {
     await expect(editor).toHaveCount(0);
   });
 
+  test("en celular Guardar queda a la mano mientras se llena el formulario", async ({ page, request }, info) => {
+    test.skip(info.project.name !== "celular", "La barra fija es solo del celular");
+    const quote = await createQuote(request);
+    await page.goto(`/cotizacion/${quote.id}#editar`);
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    // Arriba del formulario, Guardar ya se ve sin bajar hasta el final.
+    await expect(page.getByRole("heading", { name: "Editar cotización" })).toBeFocused();
+    await expect(editor.getByRole("button", { name: "Guardar" })).toBeInViewport();
+    await editor.getByLabel("Dirección").scrollIntoViewIfNeeded();
+    await expect(editor.getByRole("button", { name: "Guardar" })).toBeInViewport();
+  });
+
   test("una cotización aceptada no se edita", async ({ page }) => {
     await page.goto("/cotizacion/e2e-aceptada#editar");
     await expect(page.getByRole("region", { name: "Documento de la cotización" })).toBeVisible();

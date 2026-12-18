@@ -394,8 +394,9 @@
 }
 
 /* Foco visible y grueso: se ve a pleno sol. Sin capa para ganarle a outline-none.
-   Los campos usan su propio anillo. */
-:is(a[href], button, summary, label, [role="button"], [role="tab"], [tabindex]):is(:focus-visible, [data-preview~="focus"]) {
+   Los campos usan su propio anillo. Lo que solo recibe el foco por código (tabindex="-1", como
+   el título de un formulario que se abre) no lleva anillo: nadie llegó ahí con el teclado. */
+:is(a[href], button, summary, label, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):is(:focus-visible, [data-preview~="focus"]) {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
