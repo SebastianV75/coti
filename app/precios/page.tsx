@@ -19,7 +19,7 @@ export default async function PreciosPage() {
   return (
     <>
       <TopBar active="precios" />
-      <Contenedor as="main" id="contenido" className="flex flex-col gap-7 pb-24 pt-6 sm:pt-10">
+      <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-7 pb-24 pt-6 sm:pt-10">
         <PageHeader
           eyebrow="Mis precios"
           title="Lo que Coti usa para cotizar."

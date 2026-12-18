@@ -153,6 +153,7 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
 ];
 
 const TYPE: [string, string, string, string][] = [
+  ["type-hero", "40–96 / 0.92 / 800", "Solo el hero de la portada", "Foto + nota de voz"],
   ["type-display", "34–52 / 0.98 / 800", "Título de portada", "Cotiza antes de salir de la obra."],
   ["type-title-lg", "28–38 / 1.02 / 800", "Título de pantalla", "Cuéntale el trabajo a Coti."],
   ["type-title", "20 / 1.25 / 700", "Título de diálogo", "¿Marcar como perdida?"],

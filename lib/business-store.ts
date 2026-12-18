@@ -41,6 +41,12 @@ export async function negocioPorId(id: string): Promise<Negocio | undefined> {
 }
 
 /** Crea el negocio de la cuenta o actualiza el que ya tiene. `input` viene de `negocioInputSchema`. */
+/** El usuario dueño de un negocio. */
+export async function duenoDe(negocioId: string): Promise<string | undefined> {
+  const [f] = await getDb().select({ userId: negocios.userId }).from(negocios).where(eq(negocios.id, negocioId)).limit(1);
+  return f?.userId;
+}
+
 export async function saveBusiness(userId: string, input: NegocioInput): Promise<Negocio> {
   const [f] = await getDb()
     .insert(negocios)

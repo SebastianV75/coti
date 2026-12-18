@@ -79,6 +79,11 @@ export function headerRules(env: Record<string, string | undefined> = process.en
       headers: [...baseSecurityHeaders(), { key: "Content-Security-Policy", value: csp }],
     },
     {
+      // El service worker de los avisos: el navegador revisa en cada visita si cambió.
+      source: "/sw.js",
+      headers: [{ key: "Cache-Control", value: "no-cache" }],
+    },
+    {
       // Sin CORS: toda la API pide la sesión, que no viaja desde otro sitio.
       source: "/api/:path*",
       headers: baseSecurityHeaders(),

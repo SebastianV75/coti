@@ -54,7 +54,7 @@ test.describe("Respuesta inmediata", () => {
       }
     );
     await page.goto("/");
-    await page.getByRole("navigation").getByRole("link", { name: "Mi negocio" }).click();
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
     await expect(page.locator("[data-pendiente]")).toHaveCount(1);
     await expect(page).toHaveURL("/");
     const linea = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-slot="topbar"]')!, "::after").opacity);
@@ -69,11 +69,11 @@ test.describe("Respuesta inmediata", () => {
     await page.goto("/");
     const fila = page.locator("li[data-status]").filter({ has: page.locator('a[href="/cotizacion/e2e-enviada"]') });
     await expect(fila).toHaveAttribute("data-status", "enviada");
-    await page.getByRole("navigation").getByRole("link", { name: "Ayuda" }).click();
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Ayuda" }).click();
     await expect(page).toHaveURL(/\/ayuda$/);
     await cambiarDesdeOtroLado("e2e-enviada", "aceptada");
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await page.getByRole("navigation").getByRole("link", { name: "Cotizaciones" }).click();
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Cotizaciones" }).click();
     await expect(fila).toHaveAttribute("data-status", "aceptada");
   });
 
@@ -89,7 +89,7 @@ test.describe("Respuesta inmediata", () => {
         return original.call(this, k, o);
       };
     });
-    await page.getByRole("navigation").getByRole("link", { name: "Mis precios" }).click();
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis precios" }).click();
     await expect(page).toHaveURL(/\/precios$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { movidos: number }).movidos)).toBe(0);
@@ -120,7 +120,7 @@ test.describe("Respuesta inmediata", () => {
 
 test.describe("Lo capturado en Nueva cotización", () => {
   const irYVolver = async (page: Page) => {
-    await page.getByRole("navigation").getByRole("link", { name: "Mis precios" }).click();
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis precios" }).click();
     await expect(page).toHaveURL(/\/precios$/);
     await page.getByRole("link", { name: "Nueva cotización" }).click();
     await expect(page).toHaveURL(/\/nueva$/);
@@ -153,7 +153,7 @@ test.describe("Lo capturado en Nueva cotización", () => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Grabar nota de voz" }).click();
     await expect(page.getByText("Grabando 0:01")).toBeVisible();
-    await page.getByRole("navigation").getByRole("link", { name: "Mis precios" }).click();
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis precios" }).click();
     await expect(page).toHaveURL(/\/precios$/);
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { micro: MediaStream }).micro.getTracks().map((t) => t.readyState)))

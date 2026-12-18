@@ -20,7 +20,7 @@ export default async function NuevaPage() {
   return (
     <>
       <TopBar active="nueva" />
-      <Contenedor as="main" id="contenido" className="flex flex-col gap-4 pb-24 pt-5 sm:gap-6 sm:pt-10">
+      <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-4 pb-24 pt-5 sm:gap-6 sm:pt-10">
         <PageHeader
           eyebrow="Nueva cotización"
           title="Cuéntale el trabajo a Coti."

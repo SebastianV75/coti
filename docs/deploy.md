@@ -52,6 +52,8 @@ Opcionales:
 | `GROQ_API_KEY` y `COTI_STT=groq` | Transcripción de la nota de voz en la nube. Recomendado: responde en segundos y no gasta memoria del servidor. |
 | `ANTHROPIC_MODEL` | Por defecto `claude-haiku-5-5`. `claude-sonnet-5-5` también funciona, pero cuesta unas 20 veces más por token. |
 | `COTI_MODO_DEMO=true` | Deja cotizar sin llave de Anthropic, con reglas simples. Solo para pruebas. |
+| `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` | Activan los [avisos al celular](#avisos-al-celular). |
+| `VAPID_SUBJECT` | Contacto para el servicio push (`mailto:…` o `https://…`). Si falta, se usa `COTI_URL_PUBLICA`. |
 
 Límites de gasto y abuso (el valor es el que se usa si no se definen):
 
@@ -70,6 +72,24 @@ Límites de gasto y abuso (el valor es el que se usa si no se definen):
 
 Aparte, fijar un tope mensual en la consola de Anthropic y en la de Groq.
 
+### PostHog
+
+Analítica, grabación de sesiones y errores, **solo en producción**: la imagen `dev` se construye sin llave y no
+manda nada.
+
+| Nombre | Dónde | Valor |
+|---|---|---|
+| `POSTHOG_KEY` | GitHub, variable del repo | Llave (`phc_…`) del proyecto de PostHog. La usa la imagen `main`. |
+| `POSTHOG_IA_CONTENIDO` | Coolify, opcional | Apagado si no se define: van modelo, tokens, costo, latencia y errores. Con `1` van además el prompt y la respuesta de la IA, con datos del cliente. Producción no la lleva. |
+
+La llave entra al construir (`NEXT_PUBLIC_POSTHOG_KEY`): después de crear o cambiar la variable en GitHub hay que
+volver a correr [`imagen.yml`](../.github/workflows/imagen.yml) sobre `main`. Ponerla en Coolify no sirve.
+
+El navegador habla con `/ingest`, que [`next.config.ts`](../next.config.ts) reenvía a PostHog sin la cookie de
+sesión. Las grabaciones ocultan los campos y todo lo marcado con la clase `ph-mask`: una pantalla nueva con datos
+de cotizaciones, clientes o del negocio tiene que llevarla. En el panel de PostHog hay que activar
+*Session replay* en el proyecto.
+
 ### Correo
 
 **Resend** (recomendado; sirve aunque el hosting bloquee SMTP):
@@ -85,6 +105,19 @@ a unos 500 correos por día):
 1. Activar la verificación en dos pasos de la cuenta.
 2. Crear una contraseña de aplicación en <https://myaccount.google.com/apppasswords>.
 3. `SMTP_URL=smtps://cuenta%40gmail.com:contraseñadeaplicación@smtp.gmail.com:465` (la arroba va como `%40` y la contraseña sin espacios).
+
+## Avisos al celular
+
+Cuando un cliente acepta desde su link, Coti le manda al dueño un aviso push. El dueño lo activa en cada equipo,
+en **Mi negocio**; en iPhone y iPad primero tiene que agregar Coti a la pantalla de inicio.
+
+1. Generar las llaves una vez por ambiente: `pnpm exec web-push generate-vapid-keys`.
+2. Ponerlas en `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` y redesplegar. Se leen al arrancar, no al construir la imagen.
+3. Guardarlas junto con `BETTER_AUTH_SECRET`: si se cambian, cada quien tiene que volver a activar los avisos.
+
+Sin las llaves no aparece el botón y todo lo demás funciona igual. El servidor necesita salir por HTTPS a los servicios
+push (`fcm.googleapis.com`, `jmt17.google.com`, `*.push.apple.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`). Si un aviso no
+sale, el motivo queda en los logs como `[coti] no se pudo mandar un aviso push: …`.
 
 ## Coolify
 

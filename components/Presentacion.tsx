@@ -1,38 +1,71 @@
-import { ArrowRightIcon, MicIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon } from "lucide-react";
 import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import Cabecera from "@/components/Cabecera";
+import Folio from "@/components/Folio";
+import PieDePagina from "@/components/PieDePagina";
 import Ruler from "@/components/Ruler";
+import LinkCliente from "@/components/portada/LinkCliente";
+import Pasos from "@/components/portada/Pasos";
+import TicketMuestra from "@/components/portada/TicketMuestra";
 import { Button } from "@/components/ui/button";
-import { money2 } from "@/lib/format";
 
-/** El ticket de muestra: mismas cuentas que haría Coti con 96 m² (8 × 12). */
-const PARTIDAS = [
-  { concepto: "Limpieza de superficie", cantidad: "96 m²", total: 3360 },
-  { concepto: "Impermeabilizante acrílico", cantidad: "96 m²", total: 20160 },
-  { concepto: "Refuerzo junto al tinaco", cantidad: "1 servicio", total: 1450 },
-];
-const TOTAL = PARTIDAS.reduce((s, p) => s + p.total, 0) * 1.16;
+const OFICIOS = ["Impermeabilización", "Pintura", "Plomería", "Electricidad", "Albañilería"];
 
-const PASOS = [
+const DATOS_HERO = ["Hoy es gratis", "Sin contraseña", "Sin instalar nada"];
+
+const AL_CLIENTE = [
+  "No ve tus costos ni tu ganancia.",
+  "El anticipo llega directo a tu banco: Coti no toca ese dinero.",
+  "Cuando veas el depósito, marcas el anticipo como recibido.",
+];
+
+/** Lo que trae la cuenta, como renglones de una nota de remisión. */
+const INCLUYE = [
+  ["Cotización con fotos y nota de voz", "Hasta 6 fotos. El audio se pasa a texto y no se guarda."],
+  ["Tu lista de precios", "Una lista para empezar por oficio. También pegas la tuya desde Excel o Google Sheets."],
+  ["PDF con folio", "Datos del cliente, conceptos con su cálculo, IVA y anticipo."],
+  ["Mensaje de WhatsApp", "Ya escrito y con el link. Tú lo revisas y lo mandas."],
+  ["Link para tu cliente", "La acepta sin crear cuenta y ve a dónde depositar el anticipo."],
+  ["Seguimiento de hoy", "Quién no contesta en 3 días y quién aceptó y no ha dado el anticipo en 2."],
+  ["Ganancia estimada", "Si anotas tu costo. Solo la ves tú."],
+  ["Tablero", "Cuánto cotizaste, cuánto cobraste, cuánto falta y cuántos trabajos cierras."],
+] as const;
+
+const PREGUNTAS = [
   {
-    titulo: "Le cuentas el trabajo",
-    texto: "Tomas fotos y grabas una nota de voz: qué es, cuánto mide y para quién.",
+    p: "¿Cuánto cuesta?",
+    r: "Hoy Coti es gratis, con un límite de cotizaciones por día. Si algún día tiene costo, te avisamos antes y tú decides si sigues.",
   },
   {
-    titulo: "Coti arma la cotización",
-    texto: "Saca las cantidades, les pone tus precios y hace el PDF. Lo que no sabe, lo deja anotado para la visita.",
+    p: "¿Tengo que instalar algo?",
+    r: "No. Coti abre en el navegador del celular o de la computadora. Entras con tu correo y un código que te llega ahí.",
   },
   {
-    titulo: "Tu cliente la acepta",
-    texto: "Se la mandas por WhatsApp. Abre el link, la acepta y ve a qué cuenta depositar el anticipo.",
+    p: "¿Coti inventa precios?",
+    r: "No. Solo cotiza con los conceptos de tu lista. Si el trabajo pide algo que no está, lo deja en “Por confirmar en la visita”.",
+  },
+  {
+    p: "¿Y si entiende mal una medida?",
+    r: "Revisas la cotización antes de mandarla y la corriges con Editar cotización. Cada cantidad dice de dónde salió.",
+  },
+  {
+    p: "¿Qué pasa con mis fotos y mis audios?",
+    r: "Coti no los guarda: lee las fotos, pasa el audio a texto y se queda solo con la cotización.",
+    liga: { href: "/privacidad", texto: "Lee el aviso de privacidad" },
+  },
+  {
+    p: "¿Coti cobra el anticipo por mí?",
+    r: "No. Tu cliente deposita directo a tu cuenta y te manda su comprobante por WhatsApp. Tú marcas cuando llegó.",
   },
 ];
+
+const CREAR = "Crear mi cuenta gratis";
 
 /** Portada para quien todavía no entra. */
 export default function Presentacion() {
   return (
-    <>
+    <div className="flex min-h-svh flex-col">
       <Cabecera>
         <Button asChild variant="outline">
           <Enlace href="/entrar" pronto>
@@ -40,109 +73,248 @@ export default function Presentacion() {
           </Enlace>
         </Button>
       </Cabecera>
-      <Contenedor as="main" id="contenido" className="flex flex-col gap-16 pb-20 pt-8 sm:gap-24 sm:pt-16">
-        <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16">
-          <div className="flex flex-col items-start gap-5">
-            <h1 className="type-display text-balance text-foreground">Manda la cotización antes de salir de la obra.</h1>
-            <p className="type-body-lg max-w-[46ch] text-muted-foreground">
-              Toma fotos, graba una nota de voz y Coti arma la cotización con tus precios. Tú la revisas y la mandas por
-              WhatsApp.
+
+      <main id="contenido" className="flex flex-col">
+        {/* Hero: la cuenta que hace Coti, para quién es y qué sale. Fondo de libreta: de ahí viene la cotización. */}
+        <section aria-labelledby="titulo" className="bg-libreta border-b-[1.5px] border-dashed border-cut">
+          <Contenedor className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-14 pb-16 pt-12 sm:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-16">
+            <div className="@container flex min-w-0 flex-col items-start gap-8">
+              <p className="type-eyebrow flex items-center gap-2 text-primary-text">
+                <span aria-hidden className="size-2 rounded-[2px] bg-primary" />
+                Para oficios en México
+              </p>
+              {/* Una suma de ticket: foto más nota de voz da la cotización. Los signos cuelgan al margen en pantallas anchas. */}
+              <h1 id="titulo" className="type-hero w-fit max-w-full text-foreground">
+                <span className="animate-rise block">Foto</span>{" "}
+                <span className="animate-rise block [animation-delay:90ms]">
+                  <Signo>+</Signo>nota de voz
+                </span>{" "}
+                <span className="animate-rise mt-[0.12em] block border-t-[0.06em] border-double border-foreground pt-[0.1em] text-primary-text [animation-delay:180ms]">
+                  <Signo>=</Signo>cotización.
+                </span>
+              </h1>
+              <div className="flex flex-col gap-3">
+                <p className="type-title max-w-[30ch] text-balance text-foreground">Manda la cotización antes de salir de la obra.</p>
+                <p className="type-body-lg max-w-[50ch] text-muted-foreground">
+                  Para impermeabilizadores, pintores, plomeros, electricistas y albañiles que cotizan desde el celular.
+                  Coti arma la cotización con tus precios: el PDF, el mensaje de WhatsApp y un link donde tu cliente la
+                  acepta.
+                </p>
+              </div>
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+                <Button asChild size="lg" className="max-sm:w-full">
+                  <Enlace href="/entrar">
+                    {CREAR}
+                    <ArrowRightIcon data-icon="inline-end" />
+                  </Enlace>
+                </Button>
+                <Button asChild size="lg" variant="ghost" className="max-sm:w-full">
+                  <a href="#como-funciona">Ver cómo funciona</a>
+                </Button>
+              </div>
+              <ul className="type-caption flex flex-col gap-x-5 gap-y-1.5 text-muted-foreground sm:flex-row sm:flex-wrap">
+                {DATOS_HERO.map((d) => (
+                  <li key={d} className="flex items-center gap-1.5">
+                    <CheckIcon aria-hidden className="size-4 text-success" strokeWidth={2.5} />
+                    {d}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Al bajar, el ticket se queda un poco atrás: sube más despacio que la página. */}
+            <div className="scroll-drift">
+              <TicketMuestra />
+            </div>
+          </Contenedor>
+        </section>
+
+        {/* Los oficios que ya traen lista de precios. La cinta corre de lado con el scroll. */}
+        <section aria-labelledby="oficios" className="overflow-hidden bg-inverse py-10 text-inverse-foreground sm:py-14">
+          <Contenedor>
+            <h2 id="oficios" className="type-eyebrow text-console-muted">
+              Ya trae listas de precios para
+            </h2>
+          </Contenedor>
+          <ul className="sr-only">
+            {OFICIOS.map((o) => (
+              <li key={o}>{o}</li>
+            ))}
+          </ul>
+          <div aria-hidden className="scroll-ticker type-display mt-5 flex w-max items-center gap-[0.45em] whitespace-nowrap pl-4 sm:pl-6">
+            {[...OFICIOS, ...OFICIOS].map((o, i) => (
+              <span key={i} className="flex items-center gap-[0.45em]">
+                <span className={i % 2 ? "text-console-muted" : "text-console-foreground"}>{o}</span>
+                <span className="size-[0.22em] rounded-[0.04em] bg-console-active" />
+              </span>
+            ))}
+          </div>
+          <Contenedor>
+            <p className="type-body mt-6 max-w-[52ch] text-console-muted">
+              Y las categorías que tú agregues. Los precios de muestra los cambias por los tuyos, o pegas tu lista desde
+              Excel o Google Sheets.
             </p>
-            <Button asChild size="lg" className="max-sm:w-full">
+          </Contenedor>
+        </section>
+
+        <Seccion id="como-funciona" titulo="Cómo funciona" bajada="Tú pones el trabajo y tus precios. Coti hace el papeleo.">
+          <Pasos />
+        </Seccion>
+
+        <section aria-labelledby="cliente" className="overflow-hidden bg-muted inset-shadow-well">
+          <Contenedor className="grid grid-cols-[minmax(0,1fr)] items-center gap-12 py-16 sm:py-24 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-20">
+            <div className="flex flex-col items-start gap-5">
+              <p className="type-eyebrow text-primary-text">El link de tu cliente</p>
+              <h2 id="cliente" className="type-title-lg max-w-[18ch] text-foreground">
+                Tu cliente la acepta desde su celular.
+              </h2>
+              <p className="type-body-lg max-w-[46ch] text-muted-foreground">
+                Sin crear cuenta ni descargar nada. Ve los conceptos y el total, baja el PDF y toca{" "}
+                <b className="font-semibold text-foreground">Acepto la cotización</b>. Después ve tu cuenta para el anticipo
+                y te manda su comprobante por WhatsApp.
+              </p>
+              <ul className="flex flex-col gap-3">
+                {AL_CLIENTE.map((t) => (
+                  <li key={t} className="type-body flex gap-3 text-foreground">
+                    <CheckIcon aria-hidden className="mt-1 size-4 shrink-0 text-success" strokeWidth={2.5} />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="scroll-tilt">
+              <LinkCliente />
+            </div>
+          </Contenedor>
+        </section>
+
+        <Seccion
+          id="incluye"
+          titulo="Qué incluye tu cuenta"
+          bajada="Lo que hace falta para cotizar, mandar la cotización y dar seguimiento, desde el primer día."
+        >
+          <div className="ticket-shadow mx-auto w-full max-w-[760px]">
+            <div className="edge-perforated rounded-md bg-card px-5 pb-9 pt-10 sm:px-10">
+              <div className="flex items-baseline justify-between gap-4">
+                <p className="type-eyebrow text-muted-foreground">Nota de remisión</p>
+                <Folio>TU-CUENTA</Folio>
+              </div>
+              <Ruler className="mt-4" />
+              <ul className="mt-2 flex flex-col">
+                {INCLUYE.map(([concepto, detalle]) => (
+                  <li
+                    key={concepto}
+                    className="scroll-rise flex flex-col gap-1 border-b-[1.5px] border-dashed border-cut py-4 last:border-b-0 sm:flex-row sm:items-baseline sm:gap-6"
+                  >
+                    <div className="flex min-w-0 flex-1 items-baseline gap-2 sm:max-w-[46%]">
+                      <h3 className="type-heading text-foreground">{concepto}</h3>
+                      <span aria-hidden className="leader sm:hidden" />
+                      <span className="type-code shrink-0 text-success sm:hidden">Incluido</span>
+                    </div>
+                    <p className="type-body-sm flex-1 text-muted-foreground">{detalle}</p>
+                    <span className="type-code hidden shrink-0 text-success sm:inline">Incluido</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="relative mt-2 flex flex-col gap-1 border-t-[2px] border-foreground pt-5 sm:flex-row sm:items-end sm:justify-between">
+                <span
+                  aria-hidden
+                  data-sello="Gratis"
+                  className="sello scroll-stamp absolute left-24 top-6 text-success sm:left-28"
+                />
+                <div>
+                  <p className="type-eyebrow text-muted-foreground">Total hoy</p>
+                  <p className="type-amount-xl mt-1 text-foreground">$0</p>
+                </div>
+                <p className="type-caption max-w-[36ch] text-muted-foreground sm:text-right">
+                  Gratis, con un límite de cotizaciones por día. Si algún día cuesta, te avisamos antes.
+                </p>
+              </div>
+            </div>
+          </div>
+        </Seccion>
+
+        <Seccion id="preguntas" titulo="Preguntas antes de empezar">
+          <dl className="grid border-t-[1.5px] border-dashed border-cut md:grid-cols-2 md:gap-x-10">
+            {PREGUNTAS.map(({ p, r, liga }) => (
+              <div key={p} className="flex flex-col gap-1.5 border-b-[1.5px] border-dashed border-cut py-5">
+                <dt className="type-heading text-foreground">{p}</dt>
+                <dd className="type-body-sm text-muted-foreground">
+                  {r}
+                  {liga && (
+                    <>
+                      {" "}
+                      <Enlace href={liga.href} className="font-semibold text-foreground underline underline-offset-2">
+                        {liga.texto}
+                      </Enlace>
+                      .
+                    </>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Seccion>
+
+        {/* Cierre: la misma acción del hero, al final de la lectura. */}
+        <section aria-labelledby="empezar" className="bg-inverse text-inverse-foreground">
+          <Contenedor className="flex flex-col items-start gap-6 py-16 sm:py-20 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+            <div className="flex flex-col gap-4">
+              <h2 id="empezar" className="type-title-lg max-w-[20ch]">
+                Tu próxima cotización, lista antes de subirte a la camioneta.
+              </h2>
+              <p className="type-body-lg max-w-[50ch] text-console-muted">
+                Crea tu cuenta con tu correo y elige tus oficios: Coti te carga una lista de precios para empezar, que
+                cambias por los tuyos.
+              </p>
+            </div>
+            <Button asChild size="lg" className="shrink-0 max-sm:w-full">
               <Enlace href="/entrar">
-                Crear mi cuenta
+                {CREAR}
                 <ArrowRightIcon data-icon="inline-end" />
               </Enlace>
             </Button>
-            <p className="type-caption text-muted-foreground">Solo necesitas tu correo.</p>
-          </div>
-
-          {/* Ejemplo: lo que entra (foto y nota) y lo que sale (el ticket). */}
-          <figure className="flex flex-col" aria-label="Ejemplo: una foto y una nota de voz se convierten en una cotización">
-            <div className="relative z-10 mx-5 -mb-5 flex items-center gap-3 rounded-2xl bg-inverse p-3 text-inverse-foreground shadow-lg">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/ejemplo/azotea-mini.jpg"
-                alt="Azotea con grietas"
-                width={72}
-                height={72}
-                className="size-[72px] shrink-0 rounded-lg object-cover"
-              />
-              <p className="type-caption flex min-w-0 gap-2">
-                <MicIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-                “La azotea mide como 8 por 12, tiene grietas y se filtra junto al tinaco.”
-              </p>
-            </div>
-            <div className="ticket-shadow">
-              <div className="edge-perforated rounded-md bg-card px-5 pb-7 pt-10 sm:px-6">
-                <Ruler className="text-primary" />
-                <ul className="mt-5 flex flex-col gap-2.5">
-                  {PARTIDAS.map((p) => (
-                    <li key={p.concepto} className="flex items-baseline gap-2">
-                      <span className="type-caption min-w-0 text-foreground">
-                        {p.concepto} <span className="type-code whitespace-nowrap text-muted-foreground">{p.cantidad}</span>
-                      </span>
-                      <span aria-hidden className="leader" />
-                      <span className="type-caption tnum shrink-0 font-medium text-foreground">{money2(p.total)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-5 border-t-[1.5px] border-dashed border-cut pt-4">
-                  <p className="type-eyebrow text-muted-foreground">Total con IVA</p>
-                  <p className="type-amount-xl mt-1 text-foreground">{money2(TOTAL)}</p>
-                  <p className="type-caption mt-1 text-muted-foreground">
-                    Anticipo para arrancar: <span className="tnum font-semibold text-foreground">{money2(TOTAL / 2)}</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-            <figcaption className="type-micro mt-3 text-center text-muted-foreground">Ejemplo con precios de muestra</figcaption>
-          </figure>
+          </Contenedor>
         </section>
+      </main>
 
-        <section aria-labelledby="como-funciona" className="flex flex-col gap-6">
-          <h2 id="como-funciona" className="type-title-lg text-foreground">
-            Cómo funciona
-          </h2>
-          <ol className="grid divide-y-[1.5px] divide-dashed divide-cut border-y-[1.5px] border-dashed border-cut lg:grid-cols-3 lg:divide-x-[1.5px] lg:divide-y-0">
-            {PASOS.map((p, i) => (
-              <li key={p.titulo} className="flex gap-3 py-5 lg:px-6 lg:first:pl-0 lg:last:pr-0">
-                <span aria-hidden className="type-code pt-0.5 text-primary-text">
-                  {i + 1}
-                </span>
-                <div className="flex flex-col gap-1">
-                  <h3 className="type-heading text-foreground">{p.titulo}</h3>
-                  <p className="type-body-sm text-muted-foreground">{p.texto}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-      </Contenedor>
-      <PieDePagina />
-    </>
+      <PieDePagina portada />
+    </div>
   );
 }
 
-const ENLACES = [
-  ["/ayuda", "Cómo se usa"],
-  ["/privacidad", "Privacidad"],
-  ["/terminos", "Términos"],
-] as const;
-
-export function PieDePagina() {
+/** Signo de la suma del hero: en mono, colgado al margen desde xl para que las palabras queden alineadas. */
+function Signo({ children }: { children: React.ReactNode }) {
   return (
-    <footer className="border-t-[1.5px] border-dashed border-cut">
-      <Contenedor className="type-micro flex flex-wrap items-center justify-between gap-3 py-6 text-muted-foreground">
-        <span>Coti · Hecho en México</span>
-        <nav aria-label="Más sobre Coti" className="flex flex-wrap gap-x-5">
-          {ENLACES.map(([href, texto]) => (
-            <Enlace key={href} href={href} className="-my-3 py-3 font-semibold text-foreground underline underline-offset-2">
-              {texto}
-            </Enlace>
-          ))}
-        </nav>
+    <span className="font-mono font-normal text-muted-foreground xl:-ml-[0.8em] xl:inline-block xl:w-[0.8em]">
+      {children}
+      <span className="font-sans"> </span>
+    </span>
+  );
+}
+
+function Seccion({
+  id,
+  titulo,
+  bajada,
+  children,
+}: {
+  id: string;
+  titulo: string;
+  bajada?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="scroll-mt-4">
+      <Contenedor className="flex flex-col gap-10 py-16 sm:py-24">
+        <div className="flex flex-col gap-3">
+          <h2 id={id} className="type-title-lg max-w-[22ch] text-foreground">
+            {titulo}
+          </h2>
+          {bajada && <p className="type-body-lg max-w-[52ch] text-muted-foreground">{bajada}</p>}
+        </div>
+        {children}
       </Contenedor>
-    </footer>
+    </section>
   );
 }

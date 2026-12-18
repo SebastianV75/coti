@@ -101,7 +101,7 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
           {enviado ? (
             <>
               Mandamos un código de {DIGITOS} números a{" "}
-              <strong className="break-all font-semibold text-foreground">{correo}</strong>. Vence en {minutos} minutos.
+              <strong className="ph-mask break-all font-semibold text-foreground">{correo}</strong>. Vence en {minutos} minutos.
             </>
           ) : (
             "Escribe tu correo y te mandamos un código. No necesitas contraseña."

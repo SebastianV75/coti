@@ -44,7 +44,7 @@ Hoy el cliente ve la CLABE del negocio, deposita por su cuenta y el dueño marca
 El cliente ya acepta desde su link. Falta:
 
 - Estado **"Vista"**: saber si el cliente abrió el link y cuántas veces.
-- **Avisos** al contratista cuando el cliente abre, acepta o paga. Hoy solo se ve al abrir Coti.
+- **Más avisos** al contratista: cuando el cliente abre la cotización o paga. Hoy llega aviso al aceptar.
 - Con eso, un seguimiento más útil: "La abrió 3 veces, llámale".
 
 ## 4. Ajustes de precio en la obra · M

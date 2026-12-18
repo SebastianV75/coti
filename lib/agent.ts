@@ -20,12 +20,14 @@ export type AgentInput = {
 export type AgentContext = {
   negocio: BusinessProfile;
   catalog: readonly PriceEntry[];
+  /** Id del usuario que cotiza, para atribuir la llamada a la IA en PostHog. Sin él no se reporta. */
+  usuarioId?: string;
 };
 
 /** Milisegundos desde `start`, medidos con el reloj de alta resolución. */
 const since = (start: number) => Math.round((performance.now() - start) * 10) / 10;
 
-export async function runAgent(input: AgentInput, { negocio, catalog }: AgentContext): Promise<QuoteNueva> {
+export async function runAgent(input: AgentInput, { negocio, catalog, usuarioId }: AgentContext): Promise<QuoteNueva> {
   const steps: AgentStep[] = [];
   const t = () => performance.now();
   let transcript = "";
@@ -93,6 +95,8 @@ export async function runAgent(input: AgentInput, { negocio, catalog }: AgentCon
       })),
       transcript,
       note: input.note,
+      // Una corrida del agente es un turno: un trace por cotización.
+      observe: usuarioId ? { traceId: randomUUID(), distinctId: usuarioId } : undefined,
     });
     // Una sola llamada a Claude mira las fotos, extrae los datos y redacta el mensaje.
     steps.push({

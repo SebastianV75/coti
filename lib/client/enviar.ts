@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { money2 } from "@/lib/format";
 import type { Quote, QuoteStatus } from "@/lib/types";
+import { registrar } from "./analitica";
 import { apiError } from "./api-error";
 
 /**
@@ -40,7 +41,10 @@ export async function cambiarEstado(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
-    if (res.ok) return { ok: true };
+    if (res.ok) {
+      registrar("quote_status_changed", { status });
+      return { ok: true };
+    }
     return { ok: false, titulo: "No se pudo guardar el cambio", detalle: await apiError(res, "Inténtalo otra vez.") };
   } catch {
     return { ok: false, titulo: "Sin conexión", detalle: "Revisa tu internet e inténtalo otra vez." };
