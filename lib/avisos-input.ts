@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mensajes } from "./zod-mensajes";
 
 /**
  * Lo que manda el navegador al activar los avisos. El `endpoint` es una dirección a la que el
@@ -32,20 +33,20 @@ export function esServicioPush(endpoint: string): boolean {
 
 const INVALIDA = "Este navegador mandó una suscripción que Coti no reconoce.";
 
-const endpoint = z.string({ required_error: INVALIDA, invalid_type_error: INVALIDA }).max(2048, INVALIDA).refine(esServicioPush, INVALIDA);
+const endpoint = z.string(mensajes(INVALIDA)).max(2048, INVALIDA).refine(esServicioPush, INVALIDA);
 
 const llave = (bytes: number) =>
   z
-    .string({ required_error: INVALIDA, invalid_type_error: INVALIDA })
+    .string(mensajes(INVALIDA))
     .max(200, INVALIDA)
     .regex(/^[A-Za-z0-9_-]+={0,2}$/, INVALIDA)
     .refine((v) => Buffer.from(v, "base64url").length === bytes, INVALIDA);
 
 export const suscripcionSchema = z.object(
-  { endpoint, keys: z.object({ p256dh: llave(65), auth: llave(16) }, { required_error: INVALIDA, invalid_type_error: INVALIDA }) },
-  { required_error: INVALIDA, invalid_type_error: INVALIDA }
+  { endpoint, keys: z.object({ p256dh: llave(65), auth: llave(16) }, mensajes(INVALIDA)) },
+  mensajes(INVALIDA)
 );
 
-export const bajaSchema = z.object({ endpoint }, { required_error: INVALIDA, invalid_type_error: INVALIDA });
+export const bajaSchema = z.object({ endpoint }, mensajes(INVALIDA));
 
 export type Suscripcion = z.infer<typeof suscripcionSchema>;
