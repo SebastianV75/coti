@@ -3,7 +3,7 @@ import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
-import FiltroCotizaciones from "@/components/FiltroCotizaciones";
+import FiltroCotizaciones, { type FilaBuscable } from "@/components/FiltroCotizaciones";
 import SeguimientoHoy, { type SeguimientoItem } from "@/components/SeguimientoHoy";
 import Presentacion from "@/components/Presentacion";
 import PieDePagina from "@/components/PieDePagina";
@@ -47,8 +47,11 @@ export default async function Home() {
   const cierre = cerradas.length ? Math.round((ganadas.length / cerradas.length) * 100) : 0;
 
   const recientes = quotes.slice(0, MAX_ROWS);
-  const conteo: Partial<Record<(typeof quotes)[number]["status"], number>> = {};
-  for (const q of recientes) conteo[q.status] = (conteo[q.status] ?? 0) + 1;
+  const filas: FilaBuscable[] = recientes.map((q) => ({
+    id: q.id,
+    status: q.status,
+    texto: [q.cliente.nombre, q.folio, OFICIO_LABEL[q.trabajo.oficio] || q.trabajo.oficio, q.trabajo.descripcion].join(" "),
+  }));
   const pendientes = pendientesDeSeguimiento(quotes);
   const seguimiento: SeguimientoItem[] = pendientes.map(({ quote: q, diasDesdeEnvio }) => ({
     id: q.id,
@@ -115,7 +118,7 @@ export default async function Home() {
                 </CardAction>
               </CardHeader>
 
-              <FiltroCotizaciones conteo={conteo} total={recientes.length}>
+              <FiltroCotizaciones filas={filas}>
                 <div className="type-eyebrow hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_170px_80px_20px] gap-4 border-b-[1.5px] border-dashed border-cut px-6 py-2.5 text-muted-foreground lg:grid">
                   <span>Cliente y trabajo</span>
                   <span>Total</span>
@@ -127,7 +130,7 @@ export default async function Home() {
                 {/* Borde arriba de cada fila y -1 px de margen: la línea divisoria sigue bien aunque el filtro oculte filas. */}
                 <ul className="-mt-px">
                   {recientes.map((q, i) => (
-                    <li key={q.id} data-status={q.status} className="border-t-[1.5px] border-dashed border-cut">
+                    <li key={q.id} data-status={q.status} data-id={q.id} className="border-t-[1.5px] border-dashed border-cut">
                       <Enlace
                         href={`/cotizacion/${q.id}`}
                         // Las de hasta arriba son las que más se abren: quedan listas antes de tocarlas.
