@@ -288,9 +288,14 @@ test.describe("Nueva cotización: mandarla desde el ticket", () => {
 });
 
 test.describe("Nueva cotización: avisos y límites", () => {
-  test("antes de generar, los pasos van en infinitivo", async ({ page }) => {
+  test("antes de generar, los pasos van en infinitivo", async ({ page }, info) => {
     await page.goto("/nueva");
     const consola = page.getByRole("complementary");
+    // En celular la consola aparece hasta generar: no empuja el botón hacia abajo.
+    if (info.project.name === "celular") {
+      await expect(consola).toBeHidden();
+      return;
+    }
     await expect(consola.getByText("Escuchar la nota de voz")).toBeVisible();
     await expect(consola.getByText("Armar el PDF")).toBeVisible();
     await expect(consola.getByText("Escuchando la nota de voz")).toHaveCount(0);
