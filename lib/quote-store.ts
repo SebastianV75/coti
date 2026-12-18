@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { calcularAnticipo } from "./anticipo";
 import { condicionesDe } from "./business";
 import { ESTADOS_SIN_COMPLETAR, quitarFaltantes } from "./cliente";
@@ -8,6 +9,7 @@ import { aplicarDatos } from "./editar-datos";
 import { aplicarPartidas, partidasEditables } from "./editar-partidas";
 import { AppError } from "./errors";
 import { money2 } from "./format";
+import type { QuoteResumen } from "./quote-listado";
 import type { EditarCotizacionBody } from "./schemas";
 import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias, yaVencio } from "./seguimiento";
 import type { AnticipoRegla, Condiciones, PriceEntry, Quote } from "./types";
@@ -108,13 +110,51 @@ export function folioDe(numero: number, fecha = new Date()): string {
   return `COT-${fecha.getFullYear()}-${String(numero).padStart(4, "0")}`;
 }
 
-export async function listQuotes(negocioId: string): Promise<Quote[]> {
+/** Texto de una llave de un jsonb; vacío si falta. */
+const textoDe = (columna: AnyPgColumn, llave: string) => sql<string>`coalesce(${columna}->>${llave}, '')`;
+
+/**
+ * Las cotizaciones del negocio para el tablero y `GET /api/quotes`, de la más nueva a la más vieja.
+ * Solo el resumen: las partidas, los pasos, la transcripción y el mensaje (las dos terceras partes
+ * de cada fila) se quedan en la base.
+ */
+export async function listResumen(negocioId: string): Promise<QuoteResumen[]> {
   const filas = await getDb()
-    .select()
+    .select({
+      id: cotizaciones.id,
+      folio: cotizaciones.folio,
+      createdAt: cotizaciones.createdAt,
+      status: cotizaciones.status,
+      nombre: textoDe(cotizaciones.cliente, "nombre"),
+      telefono: textoDe(cotizaciones.cliente, "telefono"),
+      oficio: textoDe(cotizaciones.trabajo, "oficio"),
+      descripcion: textoDe(cotizaciones.trabajo, "descripcion"),
+      subtotal: cotizaciones.subtotal,
+      iva: cotizaciones.iva,
+      total: cotizaciones.total,
+      anticipo: cotizaciones.anticipo,
+      followUpAt: cotizaciones.followUpAt,
+      enviadaAt: cotizaciones.enviadaAt,
+      pagadoAt: cotizaciones.pagadoAt,
+    })
     .from(cotizaciones)
     .where(eq(cotizaciones.negocioId, negocioId))
     .orderBy(desc(cotizaciones.createdAt));
-  return filas.map(aQuote);
+  return filas.map((f) => ({
+    id: f.id,
+    folio: f.folio,
+    createdAt: f.createdAt.toISOString(),
+    status: f.status,
+    cliente: { nombre: f.nombre, telefono: f.telefono },
+    trabajo: { oficio: f.oficio, descripcion: f.descripcion },
+    subtotal: f.subtotal,
+    iva: f.iva,
+    total: f.total,
+    anticipo: f.anticipo,
+    followUpAt: f.followUpAt.toISOString(),
+    ...(f.enviadaAt ? { enviadaAt: f.enviadaAt.toISOString() } : {}),
+    ...(f.pagadoAt ? { pagadoAt: f.pagadoAt.toISOString() } : {}),
+  }));
 }
 
 export async function getQuote(negocioId: string, id: string): Promise<Quote | undefined> {

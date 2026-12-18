@@ -188,7 +188,12 @@ export const corridas = pgTable(
       .references(() => negocios.id, { onDelete: "cascade" }),
     createdAt: fecha("created_at").notNull().defaultNow(),
   },
-  (t) => [index("corridas_negocio_idx").on(t.negocioId, t.createdAt)]
+  (t) => [
+    index("corridas_negocio_idx").on(t.negocioId, t.createdAt),
+    // El tope de gasto lee las corridas de las últimas 24 horas de toda la app; sin este índice
+    // recorre la tabla completa, que crece con cada cotización y no se limpia.
+    index("corridas_fecha_idx").on(t.createdAt),
+  ]
 );
 
 /**
