@@ -6,13 +6,16 @@ import {
   MAX_PHOTO_BYTES,
   TRANSITIONS,
   STATUSES,
+  anticipoBodySchema,
   canTransition,
   completarDatosBodySchema,
   normalizeMime,
   parseId,
   parseQuoteForm,
   patchBodySchema,
+  posponerBodySchema,
 } from "@/lib/schemas";
+import { pedirCodigoSchema } from "@/lib/acceso-input";
 import { AppError } from "@/lib/errors";
 import { file } from "./helpers";
 
@@ -215,5 +218,26 @@ describe("completarDatosBodySchema", () => {
     expect(mensaje({ nombre: 5 })).toMatch(/texto/);
     expect(mensaje({ telefono: 3312345678 })).toMatch(/texto/);
     expect(completarDatosBodySchema.safeParse(null).success).toBe(false);
+  });
+});
+
+describe("mensajes de error (zod 4)", () => {
+  const primero = (r: { success: boolean; error?: { issues: { message: string }[] } }) => r.error?.issues[0]?.message;
+
+  it("distingue el valor que falta del que llega con otro tipo", () => {
+    expect(primero(posponerBodySchema.safeParse({}))).toBe("Falta cuántos días posponer.");
+    expect(primero(posponerBodySchema.safeParse({ posponerDias: "3" }))).toBe("Los días deben ser un número.");
+    expect(primero(posponerBodySchema.safeParse("x"))).toBe("El cuerpo debe ser un objeto JSON con el campo posponerDias.");
+    expect(primero(pedirCodigoSchema.safeParse({}))).toBe("Escribe tu correo.");
+  });
+
+  it("anticipo: falta, tipo desconocido, campos de más y números fuera de rango", () => {
+    expect(primero(anticipoBodySchema.safeParse({}))).toBe("Falta el anticipo.");
+    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "otro", valor: 1 } }))).toBe("El anticipo es un porcentaje o un monto.");
+    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "monto", valor: 10 }, total: 1 }))).toBe("Solo se manda el anticipo.");
+    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "porcentaje" } }))).toBe("Falta el porcentaje.");
+    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "porcentaje", valor: 1.5 } }))).toBe("El porcentaje va sin decimales.");
+    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "monto", valor: Infinity } }))).toBe("El monto debe ser un número.");
+    expect(anticipoBodySchema.parse({ anticipo: { tipo: "monto", valor: 10.005 } })).toEqual({ anticipo: { tipo: "monto", valor: 10.01 } });
   });
 });
