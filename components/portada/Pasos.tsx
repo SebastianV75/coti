@@ -28,7 +28,12 @@ export default function Pasos() {
   return (
     <ol className="grid gap-5 lg:grid-cols-3">
       {PASOS.map((p, i) => (
-        <li key={p.titulo} className="flex flex-col overflow-hidden rounded-2xl bg-card shadow-md">
+        <li
+          key={p.titulo}
+          // Con el scroll suben uno tras otro, de izquierda a derecha.
+          style={{ "--retraso": i * 12 } as React.CSSProperties}
+          className="scroll-rise flex flex-col overflow-hidden rounded-2xl bg-card shadow-md"
+        >
           <div aria-hidden className="flex h-44 items-center justify-center bg-muted px-5 inset-shadow-well">
             {p.muestra}
           </div>

@@ -75,54 +75,85 @@ export default function Presentacion() {
       </Cabecera>
 
       <main id="contenido" className="flex flex-col">
-        {/* Hero: qué es, para quién y qué sale. */}
-        <Contenedor className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-12 pb-16 pt-10 sm:pt-14 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16 lg:py-14">
-          <div className="flex flex-col items-start gap-6">
-            <p className="type-eyebrow text-primary-text">Cotizaciones para oficios</p>
-            <h1 className="type-display max-w-[14ch] text-foreground">Manda la cotización antes de salir de la obra.</h1>
-            <p className="type-body-lg max-w-[48ch] text-muted-foreground">
-              Para impermeabilizadores, pintores, plomeros, electricistas y albañiles que cotizan desde el celular. Tomas
-              fotos, grabas una nota de voz y Coti arma la cotización con tus precios:{" "}
-              <span className="text-foreground">el PDF, el mensaje de WhatsApp y un link donde tu cliente la acepta.</span>
-            </p>
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-              <Button asChild size="lg" className="max-sm:w-full">
-                <Enlace href="/entrar">
-                  {CREAR}
-                  <ArrowRightIcon data-icon="inline-end" />
-                </Enlace>
-              </Button>
-              <Button asChild size="lg" variant="ghost" className="max-sm:w-full">
-                <a href="#como-funciona">Ver cómo funciona</a>
-              </Button>
+        {/* Hero: la cuenta que hace Coti, para quién es y qué sale. Fondo de libreta: de ahí viene la cotización. */}
+        <section aria-labelledby="titulo" className="bg-libreta border-b-[1.5px] border-dashed border-cut">
+          <Contenedor className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-14 pb-16 pt-12 sm:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-16">
+            <div className="@container flex min-w-0 flex-col items-start gap-8">
+              <p className="type-eyebrow flex items-center gap-2 text-primary-text">
+                <span aria-hidden className="size-2 rounded-[2px] bg-primary" />
+                Para oficios en México
+              </p>
+              {/* Una suma de ticket: foto más nota de voz da la cotización. Los signos cuelgan al margen en pantallas anchas. */}
+              <h1 id="titulo" className="type-hero w-fit max-w-full text-foreground">
+                <span className="animate-rise block">Foto</span>{" "}
+                <span className="animate-rise block [animation-delay:90ms]">
+                  <Signo>+</Signo>nota de voz
+                </span>{" "}
+                <span className="animate-rise mt-[0.12em] block border-t-[0.06em] border-double border-foreground pt-[0.1em] text-primary-text [animation-delay:180ms]">
+                  <Signo>=</Signo>cotización.
+                </span>
+              </h1>
+              <div className="flex flex-col gap-3">
+                <p className="type-title max-w-[30ch] text-balance text-foreground">Manda la cotización antes de salir de la obra.</p>
+                <p className="type-body-lg max-w-[50ch] text-muted-foreground">
+                  Para impermeabilizadores, pintores, plomeros, electricistas y albañiles que cotizan desde el celular.
+                  Coti arma la cotización con tus precios: el PDF, el mensaje de WhatsApp y un link donde tu cliente la
+                  acepta.
+                </p>
+              </div>
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+                <Button asChild size="lg" className="max-sm:w-full">
+                  <Enlace href="/entrar">
+                    {CREAR}
+                    <ArrowRightIcon data-icon="inline-end" />
+                  </Enlace>
+                </Button>
+                <Button asChild size="lg" variant="ghost" className="max-sm:w-full">
+                  <a href="#como-funciona">Ver cómo funciona</a>
+                </Button>
+              </div>
+              <ul className="type-caption flex flex-col gap-x-5 gap-y-1.5 text-muted-foreground sm:flex-row sm:flex-wrap">
+                {DATOS_HERO.map((d) => (
+                  <li key={d} className="flex items-center gap-1.5">
+                    <CheckIcon aria-hidden className="size-4 text-success" strokeWidth={2.5} />
+                    {d}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul className="type-caption flex flex-col gap-x-5 gap-y-1.5 text-muted-foreground sm:flex-row sm:flex-wrap">
-              {DATOS_HERO.map((d) => (
-                <li key={d} className="flex items-center gap-1.5">
-                  <CheckIcon aria-hidden className="size-4 text-success" strokeWidth={2.5} />
-                  {d}
-                </li>
-              ))}
-            </ul>
-          </div>
 
-          <TicketMuestra />
-        </Contenedor>
+            {/* Al bajar, el ticket se queda un poco atrás: sube más despacio que la página. */}
+            <div className="scroll-drift">
+              <TicketMuestra />
+            </div>
+          </Contenedor>
+        </section>
 
-        {/* Los oficios que ya traen lista de precios para empezar. */}
-        <section aria-labelledby="oficios" className="border-y-[1.5px] border-dashed border-cut bg-card">
-          <Contenedor className="flex flex-col gap-3 py-5 lg:flex-row lg:items-center lg:gap-8">
-            <h2 id="oficios" className="type-eyebrow shrink-0 text-muted-foreground">
-              Listas de precios para empezar
+        {/* Los oficios que ya traen lista de precios. La cinta corre de lado con el scroll. */}
+        <section aria-labelledby="oficios" className="overflow-hidden bg-inverse py-10 text-inverse-foreground sm:py-14">
+          <Contenedor>
+            <h2 id="oficios" className="type-eyebrow text-console-muted">
+              Ya trae listas de precios para
             </h2>
-            <ul className="flex flex-1 flex-wrap items-center gap-2">
-              {OFICIOS.map((o) => (
-                <li key={o} className="type-label rounded-sm border-[1.5px] border-foreground px-2.5 py-1 text-foreground">
-                  {o}
-                </li>
-              ))}
-              <li className="type-label px-1 py-1 text-muted-foreground">y las categorías que tú agregues</li>
-            </ul>
+          </Contenedor>
+          <ul className="sr-only">
+            {OFICIOS.map((o) => (
+              <li key={o}>{o}</li>
+            ))}
+          </ul>
+          <div aria-hidden className="scroll-ticker type-display mt-5 flex w-max items-center gap-[0.45em] whitespace-nowrap pl-4 sm:pl-6">
+            {[...OFICIOS, ...OFICIOS].map((o, i) => (
+              <span key={i} className="flex items-center gap-[0.45em]">
+                <span className={i % 2 ? "text-console-muted" : "text-console-foreground"}>{o}</span>
+                <span className="size-[0.22em] rounded-[0.04em] bg-console-active" />
+              </span>
+            ))}
+          </div>
+          <Contenedor>
+            <p className="type-body mt-6 max-w-[52ch] text-console-muted">
+              Y las categorías que tú agregues. Los precios de muestra los cambias por los tuyos, o pegas tu lista desde
+              Excel o Google Sheets.
+            </p>
           </Contenedor>
         </section>
 
@@ -130,7 +161,7 @@ export default function Presentacion() {
           <Pasos />
         </Seccion>
 
-        <section aria-labelledby="cliente" className="bg-muted inset-shadow-well">
+        <section aria-labelledby="cliente" className="overflow-hidden bg-muted inset-shadow-well">
           <Contenedor className="grid grid-cols-[minmax(0,1fr)] items-center gap-12 py-16 sm:py-24 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-20">
             <div className="flex flex-col items-start gap-5">
               <p className="type-eyebrow text-primary-text">El link de tu cliente</p>
@@ -151,7 +182,9 @@ export default function Presentacion() {
                 ))}
               </ul>
             </div>
-            <LinkCliente />
+            <div className="scroll-tilt">
+              <LinkCliente />
+            </div>
           </Contenedor>
         </section>
 
@@ -171,7 +204,7 @@ export default function Presentacion() {
                 {INCLUYE.map(([concepto, detalle]) => (
                   <li
                     key={concepto}
-                    className="flex flex-col gap-1 border-b-[1.5px] border-dashed border-cut py-4 last:border-b-0 sm:flex-row sm:items-baseline sm:gap-6"
+                    className="scroll-rise flex flex-col gap-1 border-b-[1.5px] border-dashed border-cut py-4 last:border-b-0 sm:flex-row sm:items-baseline sm:gap-6"
                   >
                     <div className="flex min-w-0 flex-1 items-baseline gap-2 sm:max-w-[46%]">
                       <h3 className="type-heading text-foreground">{concepto}</h3>
@@ -183,7 +216,12 @@ export default function Presentacion() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-2 flex flex-col gap-1 border-t-[2px] border-foreground pt-5 sm:flex-row sm:items-end sm:justify-between">
+              <div className="relative mt-2 flex flex-col gap-1 border-t-[2px] border-foreground pt-5 sm:flex-row sm:items-end sm:justify-between">
+                <span
+                  aria-hidden
+                  data-sello="Gratis"
+                  className="sello scroll-stamp absolute left-24 top-6 text-success sm:left-28"
+                />
                 <div>
                   <p className="type-eyebrow text-muted-foreground">Total hoy</p>
                   <p className="type-amount-xl mt-1 text-foreground">$0</p>
@@ -240,8 +278,18 @@ export default function Presentacion() {
         </section>
       </main>
 
-      <PieDePagina creditoFoto />
+      <PieDePagina portada />
     </div>
+  );
+}
+
+/** Signo de la suma del hero: en mono, colgado al margen desde xl para que las palabras queden alineadas. */
+function Signo({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="font-mono font-normal text-muted-foreground xl:-ml-[0.8em] xl:inline-block xl:w-[0.8em]">
+      {children}
+      <span className="font-sans"> </span>
+    </span>
   );
 }
 

@@ -26,8 +26,16 @@ const PAGINAS_PUBLICAS = [
 ];
 
 async function revisar(page: Page): Promise<Result[]> {
-  // A media transición, el contraste medido no es el que se ve al final.
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+  // A media transición, el contraste medido no es el que se ve al final. Las que mueve el scroll
+  // no terminan solas (y no tocan la opacidad): solo se esperan las de tiempo.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline === document.timeline && a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => {}))
+    )
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
