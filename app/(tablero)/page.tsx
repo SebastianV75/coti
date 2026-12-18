@@ -12,7 +12,7 @@ import InvitarInstalar from "@/components/pwa/InvitarInstalar";
 import { Card, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { listCatalog } from "@/lib/catalog-store";
-import { listQuotes } from "@/lib/quote-store";
+import { listResumen } from "@/lib/quote-store";
 import { money2, shortDate } from "@/lib/format";
 import { OFICIO_LABEL } from "@/lib/catalog";
 import { borradoresOlvidados, detalleBorrador, estadoDeSeguimiento, pendientesDeSeguimiento } from "@/lib/seguimiento";
@@ -27,7 +27,7 @@ export default async function Home() {
   // La raíz es la portada para quien no ha entrado y el tablero para quien sí.
   if (!(await sesionActual())) return <Presentacion />;
   const negocio = await requireNegocio();
-  const [quotes, catalogo] = await Promise.all([listQuotes(negocio.id), listCatalog(negocio.id)]);
+  const [quotes, catalogo] = await Promise.all([listResumen(negocio.id), listCatalog(negocio.id)]);
 
   const valido = quotes.filter((q) => q.status !== "perdida");
   const cotizado = valido.reduce((s, q) => s + q.total, 0);

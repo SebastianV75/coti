@@ -5,7 +5,7 @@ import {
   folioDe,
   getQuotePublica,
   insertQuote,
-  listQuotes,
+  listResumen,
   posponerSeguimiento,
   textoGuardable,
   transitionQuote,
@@ -26,11 +26,38 @@ describe("guardar y leer", () => {
     expect(await leer("no-existe")).toBeUndefined();
   });
 
-  it("listQuotes ordena de la más nueva a la más vieja", async () => {
+  it("listResumen ordena de la más nueva a la más vieja", async () => {
     await guardar(makeQuote({ id: "vieja", createdAt: "2026-01-01T00:00:00.000Z" }));
     await guardar(makeQuote({ id: "nueva", createdAt: "2026-03-01T00:00:00.000Z" }));
     await guardar(makeQuote({ id: "media", createdAt: "2026-02-01T00:00:00.000Z" }));
-    expect((await listQuotes(yo())).map((q) => q.id)).toEqual(["nueva", "media", "vieja"]);
+    expect((await listResumen(yo())).map((q) => q.id)).toEqual(["nueva", "media", "vieja"]);
+  });
+
+  it("listResumen trae del renglón lo mismo que la cotización completa, sin lo demás", async () => {
+    const enviada = await insertQuote(
+      yo(),
+      makeQuote({ id: "enviada", status: "enviada", enviadaAt: "2026-02-02T10:00:00.000Z", fotos: 2 })
+    );
+    const pagada = await insertQuote(yo(), makeQuote({ id: "pagada", status: "anticipo_pagado", pagadoAt: "2026-02-03T10:00:00.000Z" }));
+    const esperado = (q: typeof enviada) => ({
+      id: q.id,
+      folio: q.folio,
+      createdAt: q.createdAt,
+      status: q.status,
+      cliente: { nombre: q.cliente.nombre, telefono: q.cliente.telefono },
+      trabajo: { oficio: q.trabajo.oficio, descripcion: q.trabajo.descripcion },
+      subtotal: q.subtotal,
+      iva: q.iva,
+      total: q.total,
+      anticipo: q.anticipo,
+      followUpAt: q.followUpAt,
+      ...(q.enviadaAt ? { enviadaAt: q.enviadaAt } : {}),
+      ...(q.pagadoAt ? { pagadoAt: q.pagadoAt } : {}),
+    });
+    const lista = await listResumen(yo());
+    // toStrictEqual: tampoco aparecen llaves de más ni con undefined.
+    expect(lista.find((q) => q.id === "enviada")).toStrictEqual(esperado(enviada));
+    expect(lista.find((q) => q.id === "pagada")).toStrictEqual(esperado(pagada));
   });
 
   it("un carácter nulo o medio emoji no hacen fallar el guardado", async () => {
@@ -69,7 +96,7 @@ describe("cada negocio ve solo lo suyo", () => {
   it("leer y cambiar una cotización ajena es como si no existiera", async () => {
     await guardar(makeQuote({ id: "mia" }));
     const { negocioId: otro } = await crearCuenta("vecino@ejemplo.mx", { precios: false });
-    expect(await listQuotes(otro)).toEqual([]);
+    expect(await listResumen(otro)).toEqual([]);
     expect(await transitionQuote(otro, "mia", "enviada", canTransition)).toMatchObject({ ok: false, reason: "not_found" });
     expect(await completarDatosCliente(otro, "mia", { nombre: "X" })).toMatchObject({ ok: false, reason: "not_found" });
     // El link del cliente sí la encuentra, y dice de qué negocio es.

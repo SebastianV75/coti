@@ -73,8 +73,11 @@ export function fechaSeguimiento(
   return Number.isNaN(envio.getTime()) ? null : sumarDias(envio, DIAS_SEGUIMIENTO);
 }
 
-export type Pendiente = {
-  quote: Quote;
+/** Lo que hace falta de una cotización para el seguimiento: basta el resumen del tablero. */
+type ParaSeguimiento = Pick<Quote, "status" | "createdAt" | "followUpAt"> & { enviadaAt?: string };
+
+export type Pendiente<Q extends ParaSeguimiento = Quote> = {
+  quote: Q;
   /** Días calendario desde el envío (0 = hoy). */
   diasDesdeEnvio: number;
   /** Días calendario que lleva vencido el seguimiento (0 = toca hoy). */
@@ -86,10 +89,10 @@ export type Pendiente = {
  * cuya fecha de seguimiento ya llegó (el día de México de la fecha es hoy o anterior).
  * Las más atrasadas van primero.
  */
-export function pendientesDeSeguimiento(quotes: readonly Quote[], now: Date = new Date()): Pendiente[] {
+export function pendientesDeSeguimiento<Q extends ParaSeguimiento>(quotes: readonly Q[], now: Date = new Date()): Pendiente<Q>[] {
   const hoy = diaMx(now);
   if (!hoy) return [];
-  const out: { pendiente: Pendiente; cuando: number }[] = [];
+  const out: { pendiente: Pendiente<Q>; cuando: number }[] = [];
   for (const quote of quotes) {
     if (!ESTADOS_SEGUIMIENTO.includes(quote.status)) continue;
     const cuando = fechaSeguimiento(quote);
@@ -112,8 +115,8 @@ export function pendientesDeSeguimiento(quotes: readonly Quote[], now: Date = ne
 /** Horas que espera un borrador antes de que Coti lo recuerde. */
 export const HORAS_BORRADOR_OLVIDADO = 3;
 
-export type BorradorOlvidado = {
-  quote: Quote;
+export type BorradorOlvidado<Q extends ParaSeguimiento = Quote> = {
+  quote: Q;
   /** Días calendario desde que se hizo (0 = hoy). */
   dias: number;
   /** Horas completas desde que se hizo. */
@@ -124,10 +127,10 @@ export type BorradorOlvidado = {
  * Borradores que nadie mandó: hechos hace más de `HORAS_BORRADOR_OLVIDADO` horas.
  * Los más viejos primero.
  */
-export function borradoresOlvidados(quotes: readonly Quote[], now: Date = new Date()): BorradorOlvidado[] {
+export function borradoresOlvidados<Q extends ParaSeguimiento>(quotes: readonly Q[], now: Date = new Date()): BorradorOlvidado<Q>[] {
   const hoy = diaMx(now);
   if (!hoy) return [];
-  const out: BorradorOlvidado[] = [];
+  const out: BorradorOlvidado<Q>[] = [];
   for (const quote of quotes) {
     if (quote.status !== "borrador") continue;
     const hecha = new Date(quote.createdAt);
