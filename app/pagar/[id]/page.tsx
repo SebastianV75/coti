@@ -52,7 +52,7 @@ export default async function PayPage({
   const vence = venceAt(quote.createdAt, vigenciaDias);
 
   return (
-    <main id="contenido" className="flex min-h-dvh items-start justify-center bg-secondary px-4 py-8 sm:py-12">
+    <main id="contenido" className="ph-mask flex min-h-dvh items-start justify-center bg-secondary px-4 py-8 sm:py-12">
       {/* Sin costos: este componente se serializa al navegador del cliente. */}
       <VistaCliente
         quote={paraCliente(quote)}

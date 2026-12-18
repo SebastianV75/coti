@@ -2,7 +2,7 @@ import { paraCliente } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
 import { insertQuote, listQuotes } from "@/lib/quote-store";
 import { listCatalog } from "@/lib/catalog-store";
-import { negocioDeApi } from "@/lib/sesion";
+import { negocioDeApi, usuarioYNegocioDeApi } from "@/lib/sesion";
 import { runAgent } from "@/lib/agent";
 import { hasAI } from "@/lib/ai";
 import { AppError, toErrorResponse } from "@/lib/errors";
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     // Antes de leer el cuerpo: sin sesión no se suben 25 MB.
-    const negocio = await negocioDeApi(req.headers);
+    const { usuario, negocio } = await usuarioYNegocioDeApi(req.headers);
     if (!hasAI() && process.env.NODE_ENV === "production" && process.env.COTI_MODO_DEMO !== "true") {
       throw new AppError("La IA de Coti no está configurada en este momento. Inténtalo más tarde.", 503);
     }
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     // La lista vigente se lee en cada cotización: lo que se agregó en Mis precios cuenta de inmediato.
     const catalog = await listCatalog(negocio.id);
     const quote = await guardAgentRun(negocio.id, () =>
-      runAgent({ images, audio: audioInput, note }, { negocio, catalog })
+      runAgent({ images, audio: audioInput, note }, { negocio, catalog, usuarioId: usuario.id })
     );
     const saved = await insertQuote(negocio.id, quote);
     return NextResponse.json({ quote: paraCliente(saved), demo: !hasAI() });

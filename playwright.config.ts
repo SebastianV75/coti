@@ -76,6 +76,8 @@ export default defineConfig({
       ANTHROPIC_API_KEY: "",
       COTI_MODO_DEMO: "true",
       NEXT_TELEMETRY_DISABLED: "1",
+      // Las pruebas no mandan analítica, aunque haya una llave en .env.
+      NEXT_PUBLIC_POSTHOG_KEY: "",
       PORT: String(PORT),
       // La suite hace muchos POST/PATCH seguidos desde localhost: se suben los
       // límites de lib/security solo aquí. Los valores por defecto de producción no cambian.

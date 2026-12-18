@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LogOutIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { olvidarUsuario } from "@/lib/client/analitica";
 
 /** Cierra la sesión. Recarga completa: así no queda ninguna pantalla de la cuenta en memoria. */
 export default function BotonSalir({
@@ -20,6 +21,7 @@ export default function BotonSalir({
     try {
       const res = await fetch("/api/acceso/salir", { method: "POST" });
       if (!res.ok) throw new Error();
+      olvidarUsuario();
       window.location.assign("/");
     } catch {
       setBusy(false);

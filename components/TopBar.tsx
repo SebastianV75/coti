@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import Cabecera from "@/components/Cabecera";
 import Enlace from "@/components/Enlace";
+import Identificar from "@/components/Identificar";
 import Navegacion from "@/components/Navegacion";
 import Pestanas from "@/components/Pestanas";
 import { sesionActual } from "@/lib/sesion";
@@ -42,6 +43,7 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
   if (!negocio) {
     return (
       <Cabecera>
+        {sesion && <Identificar usuarioId={sesion.usuario.id} />}
         <Button asChild variant="outline">
           <Enlace href={sesion ? "/bienvenida" : "/entrar"}>{sesion ? "Terminar mi registro" : "Entrar"}</Enlace>
         </Button>
@@ -52,6 +54,7 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
     /* Fondo sólido: translúcido dejaba ver la consola oscura de /nueva al hacer scroll y bajaba el contraste del texto. */
     <header data-slot="topbar" className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background">
       <Navegacion />
+      {sesion && <Identificar usuarioId={sesion.usuario.id} />}
       {/* Absolute y no fixed: Next avisa de auto-scroll si el primer elemento es fixed. */}
       <a
         href="#contenido"
@@ -83,7 +86,7 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
           {/* Cuenta al final: quién emite las cotizaciones. Lleva a sus datos y a cerrar sesión. */}
           <Enlace
             href="/negocio"
-            className="hidden h-11 min-w-0 items-center gap-2.5 rounded-lg px-1.5 transition-colors duration-150 hover:bg-muted md:flex"
+            className="ph-mask hidden h-11 min-w-0 items-center gap-2.5 rounded-lg px-1.5 transition-colors duration-150 hover:bg-muted md:flex"
           >
             <span className="sr-only">Mi negocio</span>
             <Avatar aria-hidden>
