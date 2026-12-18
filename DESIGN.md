@@ -12,6 +12,7 @@ Quien la usa cotiza con el celular en la mano, a pleno sol y a veces con guantes
 - **Táctil.** Botones y campos de 48 px; áreas táctiles de 44 px como mínimo (`hit-44` en controles compactos).
 - **Contraste AA.** Texto a 4.5:1, bordes de control y foco a 3:1.
 - **Español llano.** "Mándasela por WhatsApp", no "Compartir recurso". Los errores dicen qué hacer.
+- **Poco texto.** Una línea de ayuda como máximo por tarjeta o campo, y solo si evita un error, explica un estado o es legal. Lo que se usa poco (pegar una lista, la transcripción, el mensaje de WhatsApp) va cerrado en un `Collapsible`.
 
 Solo hay modo claro.
 
@@ -61,9 +62,10 @@ Antes de crear algo, revisa si ya existe:
 | Ancho y márgenes de página | `Contenedor` |
 | Encabezado de pantalla | `PageHeader` |
 | Barra superior | `TopBar` con sesión, `Cabecera` sin sesión |
-| Pie de página | `PieDePagina`: sus enlaces cambian con la sesión; `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
+| Pie de página | `PieDePagina`: con sesión es una franja con ayuda y lo legal (las pantallas ya están en las pestañas); `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
 | Enlace interno | `Enlace`, que marca la espera |
-| Acción | `Button`; si cambia de texto al guardar, `ButtonFaces` |
+| Acción | `Button`; si cambia de texto al guardar, `ButtonFaces`. Las de consulta de una cotización (PDF, vista del cliente, reenviar) van en una fila de atajos, no apiladas |
+| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`), como en `/nueva` y `/negocio` |
 | Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |
 | Error de un campo | `FieldError`, con `aria-invalid` en el campo |
 | Detalle escondido | `Collapsible`, no `<details>` |

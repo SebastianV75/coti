@@ -55,10 +55,12 @@ test.describe("Portada (/ sin sesión)", () => {
 });
 
 test.describe("Pie con sesión", () => {
-  test("lleva a las pantallas del dueño, no a la portada", async ({ page }) => {
+  test("es una franja con ayuda y lo legal, sin repetir las pestañas ni llevar a la portada", async ({ page }) => {
     await page.goto("/");
     const pie = page.getByRole("contentinfo");
-    await expect(pie.getByRole("link", { name: "Nueva cotización" })).toBeVisible();
+    await expect(pie.getByRole("link", { name: "Ayuda" })).toBeVisible();
+    await expect(pie.getByRole("link", { name: "Aviso de privacidad" })).toBeVisible();
+    await expect(pie.getByRole("link", { name: "Nueva cotización" })).toHaveCount(0);
     await expect(pie.getByRole("link", { name: "Cómo funciona" })).toHaveCount(0);
     await revisarPie(page);
   });

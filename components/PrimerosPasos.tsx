@@ -14,21 +14,21 @@ export default function PrimerosPasos({ conPrecios, quotes }: { conPrecios: bool
     {
       listo: conPrecios,
       titulo: "Carga tus precios",
-      texto: "Coti solo cotiza con tu lista. Agrega conceptos uno por uno o pega tu lista de Excel.",
+      texto: "Coti solo cotiza con tu lista. Agrégalos o pega tu lista de Excel.",
       href: "/precios",
       accion: "Ir a Mis precios",
     },
     {
       listo: quotes.length > 0,
       titulo: "Haz tu primera cotización",
-      texto: "Manda fotos y una nota de voz de un trabajo real, o usa el ejemplo para ver cómo sale.",
+      texto: "Fotos y una nota de voz de un trabajo real, o el ejemplo.",
       href: "/nueva",
       accion: "Hacer una cotización",
     },
     {
       listo: mandada,
       titulo: "Mándala por WhatsApp",
-      texto: "Tu cliente recibe un link: ve la cotización, baja el PDF y la acepta desde su celular.",
+      texto: "Tu cliente la ve y la acepta desde su celular.",
       href: quotes[0] ? `/cotizacion/${quotes[0].id}` : undefined,
       accion: "Abrir la cotización",
     },
@@ -68,7 +68,8 @@ export default function PrimerosPasos({ conPrecios, quotes }: { conPrecios: bool
                   {p.titulo}
                   {p.listo && <span className="sr-only"> (listo)</span>}
                 </h3>
-                {!p.listo && <p className="type-caption max-w-[56ch] text-muted-foreground">{p.texto}</p>}
+                {/* Solo el paso que toca lleva explicación: los demás se leen por su título. */}
+                {i === actual && <p className="type-caption max-w-[56ch] text-muted-foreground">{p.texto}</p>}
               </div>
             </div>
             {i === actual && p.href && (

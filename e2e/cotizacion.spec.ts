@@ -113,7 +113,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
 
     await page.getByRole("button", { name: "Me dijo que sí" }).click();
     await expect(main.getByText("Aceptada", { exact: true })).toBeVisible();
-    await expect(page.getByText("Pídele el anticipo. Cuando te llegue el depósito, márcalo aquí.")).toBeVisible();
+    await expect(page.getByText("Pídele el anticipo y márcalo cuando llegue.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Pedir el anticipo por WhatsApp" })).toBeVisible();
     // La marcó el dueño, no el cliente.
     await expect(page.getByText(/Tu cliente la aceptó desde su link/)).toHaveCount(0);
@@ -370,7 +370,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
 
   test("enviada: el botón principal manda el seguimiento, no la cotización otra vez", async ({ page }) => {
     await page.goto(`/cotizacion/${enviada.id}`);
-    await expect(page.getByText("Espera a que la acepte desde su link, o dale seguimiento por WhatsApp.")).toBeVisible();
+    await expect(page.getByText("Espera su respuesta o mándale un recordatorio.")).toBeVisible();
     const seguimiento = page.getByRole("link", { name: "Mandar seguimiento" });
     await expect(seguimiento).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     const url = new URL((await seguimiento.getAttribute("href"))!);
@@ -395,7 +395,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     expect(texto).toContain(`Gracias por aceptar la cotización ${aceptada.folio}`);
     expect(texto).toContain(`anticipo de ${mx2(aceptada.anticipo)}`);
     expect(texto).toContain(`http://localhost:${PORT}/pagar/${aceptada.id}`);
-    await expect(page.getByRole("link", { name: "Ver lo que ve tu cliente" })).toHaveAttribute("href", `/pagar/${aceptada.id}`);
+    await expect(page.getByRole("link", { name: "Vista del cliente" })).toHaveAttribute("href", `/pagar/${aceptada.id}`);
   });
 
   test("sin conceptos no se puede mandar: primero se agregan", async ({ page, request }) => {
@@ -403,7 +403,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     expect(q.items).toHaveLength(0);
     await page.goto(`/cotizacion/${q.id}`);
     await expect(page.getByText("Agrega los conceptos del trabajo para poder mandarla.")).toBeVisible();
-    for (const nombre of [/WhatsApp/, "Ver PDF", "Ver lo que ve tu cliente"]) {
+    for (const nombre of [/WhatsApp/, "Ver PDF", "Vista del cliente"]) {
       await expect(page.getByRole("link", { name: nombre })).toHaveCount(0);
     }
     expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "enviada" } })).status()).toBe(400);

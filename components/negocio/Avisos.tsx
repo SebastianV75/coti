@@ -53,7 +53,7 @@ export default function Avisos({ clavePublica }: { clavePublica: string }) {
     <Card id="avisos" className="scroll-mt-32">
       <CardHeader>
         <CardTitle as="h2">Avisos al celular</CardTitle>
-        <CardDescription>Te avisamos cuando tu cliente acepta una cotización desde su link, aunque Coti esté cerrada.</CardDescription>
+        <CardDescription>Te avisamos cuando un cliente acepta, aunque Coti esté cerrada.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-3">
         {estado === null && <Skeleton className="h-12 w-full sm:w-48" />}
@@ -79,7 +79,7 @@ export default function Avisos({ clavePublica }: { clavePublica: string }) {
           <Alert variant="warning">
             <TriangleAlertIcon />
             <AlertTitle>Tu navegador tiene bloqueados los avisos de Coti</AlertTitle>
-            <AlertDescription>Permite las notificaciones de Coti en los ajustes de tu navegador o celular y vuelve a abrir esta pantalla.</AlertDescription>
+            <AlertDescription>Permítelos en los ajustes del navegador o del celular y vuelve a abrir esta pantalla.</AlertDescription>
           </Alert>
         )}
         {estado === "instalar-primero" && (

@@ -14,33 +14,37 @@ import {
   type Errores,
 } from "@/components/negocio/campos";
 import { useRefrescar } from "@/lib/client/refrescar";
+import { ChevronDownIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import type { BusinessProfile } from "@/lib/business";
 
-const SECCIONES: { id: string; titulo: string; descripcion: string; campos: Campo[] }[] = [
+const SECCIONES: { id: string; titulo: string; descripcion: string; campos: Campo[]; extra?: Campo[] }[] = [
   {
     id: "datos",
     titulo: "Datos",
-    descripcion: "Salen en cada cotización, en el PDF y en el link de tu cliente.",
-    campos: [...CAMPOS_DATOS, "giro", "rfc", "correo"],
+    descripcion: "Salen en el PDF y en el link de tu cliente.",
+    campos: CAMPOS_DATOS,
+    // Opcionales que casi nadie llena: cerrados hasta que se necesitan.
+    extra: ["giro", "rfc", "correo"],
   },
   {
     id: "condiciones",
     titulo: "Condiciones",
-    descripcion: "Lo que le prometes al cliente. Las cotizaciones que ya mandaste conservan las que tenían.",
+    descripcion: "Las cotizaciones que ya mandaste no cambian.",
     campos: CAMPOS_CONDICIONES,
   },
   {
     id: "cuenta",
     titulo: "Cuenta para el anticipo",
-    descripcion: "Cuando tu cliente acepta, su link le muestra a dónde depositar. Coti no toca ese dinero.",
+    descripcion: "Tu cliente la ve al aceptar. Coti no toca ese dinero.",
     campos: CAMPOS_CUENTA,
   },
 ];
 
-const TODOS = SECCIONES.flatMap((s) => s.campos);
+const TODOS = SECCIONES.flatMap((s) => [...s.campos, ...(s.extra ?? [])]);
 
 /** "Mi negocio": los datos que salen en el encabezado, la cotización, el PDF y el link del cliente. */
 export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
@@ -49,6 +53,7 @@ export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
   const [v, setV] = useState(() => valoresDe(inicial));
   const [errores, setErrores] = useState<Errores>({});
   const [busy, setBusy] = useState(false);
+  const [masDatos, setMasDatos] = useState(false);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -81,6 +86,33 @@ export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
                 errores={errores}
                 onCambio={(campo, valor) => setV((prev) => ({ ...prev, [campo]: valor }))}
               />
+              {s.extra && (
+                // Abierto si ya tienen algo o si alguno trae error: nada queda escondido.
+                <Collapsible
+                  open={masDatos || s.extra.some((c) => v[c].trim() || errores[c])}
+                  onOpenChange={setMasDatos}
+                  className="mt-4"
+                >
+                  <CollapsibleTrigger asChild>
+                    <Button type="button" variant="ghost-muted" size="sm" className="-ml-3 h-11">
+                      Giro, RFC y correo (opcional)
+                      <ChevronDownIcon
+                        data-icon="inline-end"
+                        className="transition-[rotate] duration-200 ease-out group-data-[state=open]/button:rotate-180"
+                      />
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="pt-2">
+                    <CamposNegocio
+                      uid={uid}
+                      campos={s.extra}
+                      valores={v}
+                      errores={errores}
+                      onCambio={(campo, valor) => setV((prev) => ({ ...prev, [campo]: valor }))}
+                    />
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
             </fieldset>
           </CardContent>
         </Card>
@@ -90,7 +122,8 @@ export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
           {errores.form}
         </p>
       )}
-      <div>
+      {/* En celular el formulario es largo: guardar se queda a la mano, pegado abajo. */}
+      <div className="max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm">
         <Button type="submit" disabled={busy} aria-busy={busy} className="max-sm:w-full">
           {busy && <Spinner data-icon="inline-start" />}
           {busy ? "Guardando…" : "Guardar datos"}

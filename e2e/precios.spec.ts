@@ -81,6 +81,9 @@ test.describe("Mis precios (/precios)", () => {
     const b = `Mantenimiento de minisplit ${info.project.name}`;
     await page.goto("/precios");
 
+    // Pegar una lista se usa poco: está cerrada hasta que se abre.
+    await expect(page.getByLabel("Lista para pegar")).toBeHidden();
+    await page.getByRole("button", { name: /Pegar una lista/ }).click();
     const lista = page.getByLabel("Lista para pegar");
     await lista.fill(
       [
