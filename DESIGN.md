@@ -47,6 +47,8 @@ Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](com
 
 **Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta. `type-hero` (tamaño según su `@container`) y la cuadrícula `bg-libreta` son solo del hero de la portada.
 
+**Hero de la portada.** Primero de qué trata, luego cómo: el `h1` dice "Cotizaciones en un dos por tres." y la suma "Foto + nota de voz = cotización." va debajo como texto (`type-title-lg`, `type-display` desde `sm`). `type-hero` está calculado para que el título quepa en dos renglones desde 360 px; "dos por tres." no se parte. A 390 × 844 el primer pantallazo llega hasta los checks. El bloque va en tres grupos (qué es, qué te da, qué haces) con poco aire dentro de cada uno y más entre ellos. "Cotización" se dice una vez por renglón: el subtítulo la retoma con "Mándala".
+
 ## Componentes
 
 | Carpeta | Qué va |

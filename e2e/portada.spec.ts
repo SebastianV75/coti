@@ -21,8 +21,9 @@ async function revisarPie(page: Page) {
 test.describe("Portada (/ sin sesión)", () => {
   test("dice qué es, para quién, y lleva a crear la cuenta", async ({ cliente: page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Foto + nota de voz = cotización.");
-    await expect(page.getByText("Manda la cotización antes de salir de la obra.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cotizaciones en un dos por tres.");
+    await expect(page.getByText("Foto + nota de voz = cotización.")).toBeVisible();
+    await expect(page.getByText("Mándala antes de salir de la obra.")).toBeVisible();
     await expect(page.getByText(/impermeabilizadores, pintores, plomeros, electricistas y albañiles/)).toBeVisible();
     for (const id of ["como-funciona", "cliente", "incluye", "preguntas", "empezar", "oficios"]) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
