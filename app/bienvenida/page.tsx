@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Bienvenida from "@/components/bienvenida/Bienvenida";
 import BotonSalir from "@/components/BotonSalir";
+import Identificar from "@/components/Identificar";
 import Cabecera from "@/components/Cabecera";
 import { CONDICIONES_INICIALES } from "@/lib/business";
 import { sesionActual } from "@/lib/sesion";
@@ -35,9 +36,10 @@ export default async function BienvenidaPage() {
   return (
     <>
       <Cabecera>
+        <Identificar usuarioId={sesion.usuario.id} />
         <BotonSalir variant="ghost-muted" />
       </Cabecera>
-      <main id="contenido" className="mx-auto w-full max-w-[680px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <main id="contenido" className="ph-mask mx-auto w-full max-w-[680px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
         <Bienvenida inicial={perfil} pasoInicial={n ? 1 : 0} />
       </main>
     </>

@@ -16,6 +16,7 @@ import { useRefrescar } from "@/lib/client/refrescar";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
+import { registrar } from "@/lib/client/analitica";
 import Cambio from "@/components/Cambio";
 import CambiarAnticipo from "@/components/CambiarAnticipo";
 import { cambiarEstado, linkDePago, mensajeCotizacion, useOrigin } from "@/lib/client/enviar";
@@ -339,6 +340,7 @@ export default function QuoteActions({
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(payUrl);
+                  registrar("quote_link_copied");
                   setCopied(true);
                   toast.success("Link copiado", {
                     description: "Pégalo en el chat del cliente.",

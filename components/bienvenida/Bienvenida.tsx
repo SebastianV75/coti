@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { conceptoInputSchema } from "@/lib/catalog-input";
+import { registrar } from "@/lib/client/analitica";
 import { apiError } from "@/lib/client/api-error";
 import { PLANTILLAS } from "@/lib/plantillas";
 import { cn } from "@/lib/utils";
@@ -249,7 +250,11 @@ function PasoPrecios({ tituloRef, onAtras }: { tituloRef: React.Ref<HTMLHeadingE
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ conceptos: leidas.map((x) => x.r.data) }),
       });
-      if (res.ok) return window.location.assign("/");
+      if (res.ok) {
+        // sendBeacon: la página se va enseguida y el envío no se cancela.
+        registrar("onboarding_completed", { prices_count: conPrecios.length }, { send_instantly: true, transport: "sendBeacon" });
+        return window.location.assign("/");
+      }
       setError(await apiError(res, "No se pudieron guardar los precios. Intenta de nuevo."));
     } catch {
       setError("Revisa tu internet e inténtalo otra vez. Lo que elegiste sigue aquí.");

@@ -24,6 +24,16 @@ const nextConfig: NextConfig = {
     // acepta desde su link.
     staleTimes: { static: VIGENCIA_PRECARGA_S, dynamic: VIGENCIA_PRECARGA_S },
   },
+  // PostHog por el mismo origen (instrumentation-client.ts). middleware.ts les quita la cookie.
+  async rewrites() {
+    return [
+      { source: "/ingest/static/:path*", destination: "https://us-assets.i.posthog.com/static/:path*" },
+      { source: "/ingest/array/:path*", destination: "https://us-assets.i.posthog.com/array/:path*" },
+      { source: "/ingest/:path*", destination: "https://us.i.posthog.com/:path*" },
+    ];
+  },
+  // Las rutas de PostHog terminan en "/": sin esto Next las redirige.
+  skipTrailingSlashRedirect: true,
   // Cabeceras de seguridad: lib/security/headers.ts
   async headers() {
     return headerRules();

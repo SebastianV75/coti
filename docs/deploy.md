@@ -72,6 +72,24 @@ Límites de gasto y abuso (el valor es el que se usa si no se definen):
 
 Aparte, fijar un tope mensual en la consola de Anthropic y en la de Groq.
 
+### PostHog
+
+Analítica, grabación de sesiones y errores, **solo en producción**: la imagen `dev` se construye sin llave y no
+manda nada.
+
+| Nombre | Dónde | Valor |
+|---|---|---|
+| `POSTHOG_KEY` | GitHub, variable del repo | Llave (`phc_…`) del proyecto de PostHog. La usa la imagen `main`. |
+| `POSTHOG_IA_CONTENIDO` | Coolify, opcional | Apagado si no se define: van modelo, tokens, costo, latencia y errores. Con `1` van además el prompt y la respuesta de la IA, con datos del cliente. Producción no la lleva. |
+
+La llave entra al construir (`NEXT_PUBLIC_POSTHOG_KEY`): después de crear o cambiar la variable en GitHub hay que
+volver a correr [`imagen.yml`](../.github/workflows/imagen.yml) sobre `main`. Ponerla en Coolify no sirve.
+
+El navegador habla con `/ingest`, que [`next.config.ts`](../next.config.ts) reenvía a PostHog sin la cookie de
+sesión. Las grabaciones ocultan los campos y todo lo marcado con la clase `ph-mask`: una pantalla nueva con datos
+de cotizaciones, clientes o del negocio tiene que llevarla. En el panel de PostHog hay que activar
+*Session replay* en el proyecto.
+
 ### Correo
 
 **Resend** (recomendado; sirve aunque el hosting bloquee SMTP):

@@ -2,7 +2,9 @@
 # esbuild: solo revisa su binario, que ya viene con el paquete de cada plataforma.
 # onnxruntime-node: su postinstall baja las librerías CUDA/TensorRT (~250 MB) que Coti no usa.
 # protobufjs: su postinstall solo avisa de versiones.
+# core-js (lo trae posthog-js): su postinstall solo imprime un pedido de donativos.
 allowBuilds:
+  core-js: false
   esbuild: false
   onnxruntime-node: false
   protobufjs: false
@@ -10,3 +12,8 @@ allowBuilds:
 # next 15 trae postcss 8.4.x, con un aviso de seguridad.
 overrides:
   next>postcss: ^8.5.23
+
+# posthog-js trae instrucciones para agentes de IA; no se instalan en el repo.
+permissions:
+  posthog-js:
+    skills: false

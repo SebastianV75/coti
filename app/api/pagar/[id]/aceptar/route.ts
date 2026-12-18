@@ -1,7 +1,8 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { avisarNegocio, avisoDeAceptada } from "@/lib/avisos";
-import { negocioDeUsuario } from "@/lib/business-store";
+import { duenoDe, negocioDeUsuario } from "@/lib/business-store";
 import { errorResponse, toErrorResponse } from "@/lib/errors";
+import { getPostHogServer } from "@/lib/posthog-server";
 import { aceptarPorCliente } from "@/lib/quote-store";
 import { parseId } from "@/lib/schemas";
 import { usuarioDe } from "@/lib/sesion";
@@ -12,7 +13,8 @@ export const runtime = "nodejs";
 /** El cliente acepta desde su link, sin cuenta: el id de la cotización es un UUID al azar. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const r = await aceptarPorCliente(parseId((await params).id));
+    const id = parseId((await params).id);
+    const r = await aceptarPorCliente(id);
     if (!r.ok) {
       if (r.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
       return r.reason === "sin_conceptos"
@@ -37,13 +39,21 @@ function enSegundoPlano(tarea: () => Promise<void>) {
   }
 }
 
-/** Si quien tocó "Acepto" es el propio dueño probando su link, no hay nada que avisarle. */
+/** Si quien tocó "Acepto" es el propio dueño probando su link, no hay nada que avisarle ni que medir. */
 async function avisarAlDueno(headers: Headers, negocioId: string, quote: Quote) {
   try {
     const usuario = headers.get("cookie") ? await usuarioDe(headers) : null;
     if (usuario && (await negocioDeUsuario(usuario.id))?.id === negocioId) return;
     await avisarNegocio(negocioId, avisoDeAceptada(quote));
+    await medirAceptada(negocioId);
   } catch (err) {
     console.error("[coti] no se pudo preparar el aviso de cotización aceptada:", err);
   }
+}
+
+/** Se le anota al dueño, para que el embudo siga siendo suyo. Del cliente no va nada. */
+async function medirAceptada(negocioId: string) {
+  const posthog = getPostHogServer();
+  const dueno = posthog && (await duenoDe(negocioId));
+  if (dueno) posthog.capture({ distinctId: dueno, event: "quote_accepted_by_client" });
 }

@@ -41,6 +41,9 @@ jobs:
           context: .
           platforms: linux/amd64
           push: true
+          # Analítica solo en producción: la imagen de dev sale sin llave y no manda nada a PostHog.
+          build-args: |
+            NEXT_PUBLIC_POSTHOG_KEY=${{ github.ref_name == 'main' && vars.POSTHOG_KEY || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

@@ -34,6 +34,13 @@ function reject(req: NextRequest, status: number, message: string, headers: Reco
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // El proxy de PostHog (next.config.ts) no lleva la sesión ni gasta los límites de la app.
+  if (pathname.startsWith("/ingest/")) {
+    const headers = new Headers(req.headers);
+    headers.delete("cookie");
+    headers.delete("authorization");
+    return NextResponse.next({ request: { headers } });
+  }
   if (isExempt(pathname)) return NextResponse.next();
 
   if (isCrossSiteWrite(req.method, req.headers, allowedOrigins())) {
@@ -55,8 +62,10 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Todo menos archivos estáticos (los sirve Next sin costo).
+  // Todo menos archivos estáticos (los sirve Next sin costo). /ingest va completo, también
+  // lo que parezca archivo, para que ninguna petición a PostHog salga con la cookie.
   matcher: [
+    "/ingest/:path*",
     "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|webmanifest|woff2?)$).*)",
   ],
 };

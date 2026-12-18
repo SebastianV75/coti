@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { registrar, tipoDeError } from "@/lib/client/analitica";
 import { useRefrescar } from "@/lib/client/refrescar";
 import type { AgentStep, Quote } from "@/lib/types";
 import { VACIA, guardarCaptura, type Foto } from "@/components/nueva/captura";
@@ -108,6 +109,13 @@ export function useGenerar({
         );
       }
 
+      registrar("quote_generated", {
+        photos_count: photos.length,
+        has_audio: Boolean(audio),
+        has_text: Boolean(note.trim()),
+        items_count: data.quote.items.length,
+        demo: Boolean(data.demo),
+      });
       guardarCaptura(VACIA);
       setQuote(data.quote);
       refrescar();
@@ -127,6 +135,8 @@ export function useGenerar({
       }, 250);
     } catch (e) {
       clearInterval(wait);
+      const status = e instanceof ApiFailure ? e.status : undefined;
+      registrar("quote_generation_failed", { error_type: tipoDeError(status), status });
       if (e instanceof ApiFailure) {
         // La API ya dice qué pasó y, si hay que esperar, cuánto: se muestra tal cual.
         const hayQueEsperar = e.status === 429 || e.status === 503;
