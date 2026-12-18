@@ -33,7 +33,9 @@ export async function POST(req: NextRequest) {
       });
 
     const negocio = await negocioDeUsuario(response.user.id);
-    const res = NextResponse.json({ destino: negocio?.bienvenida ? "/" : "/bienvenida" });
+    const res = NextResponse.json({
+      destino: negocio?.bienvenida ? "/" : "/bienvenida",
+    });
     for (const c of headers.getSetCookie()) res.headers.append("set-cookie", c);
     return res;
   } catch (err) {

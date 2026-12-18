@@ -3,6 +3,7 @@ import { CATALOG, OFICIO_LABEL, categoriaKey, categoriasDe } from "./catalog";
 import { AiError } from "./errors";
 import { FUERA_DE_CATALOGO, UNIDADES, type ConceptoLeido } from "./pricing";
 import { promptText } from "./security/catalog-prompt";
+import { captureGeneration, type AiObservation } from "./ai-observability";
 import type { PriceEntry } from "./types";
 export { demoRead } from "./demo";
 
@@ -305,6 +306,13 @@ type ContentBlock =
 
 type AnthropicResponse = {
   content?: { type: string; name?: string; input?: unknown; text?: string }[];
+  stop_reason?: string;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    cache_read_input_tokens?: number;
+    cache_creation_input_tokens?: number;
+  };
   error?: { message?: string };
 };
 
@@ -318,8 +326,10 @@ function aiHttpError(status: number, apiMessage?: string): AiError {
   return new AiError("La IA no pudo procesar esta solicitud. Revisa las fotos e inténtalo de nuevo.", 502);
 }
 
-async function callAnthropic(key: string, body: string): Promise<AnthropicResponse> {
+async function callAnthropic(key: string, body: string, obs?: AiObservation): Promise<AnthropicResponse> {
   let res: Response;
+  const started = performance.now();
+  const generacion = { model: MODEL, maxTokens: 8000 };
   try {
     res = await fetch(API, {
       method: "POST",
@@ -334,6 +344,11 @@ async function callAnthropic(key: string, body: string): Promise<AnthropicRespon
   } catch (err) {
     const name = (err as Error)?.name;
     console.error("[coti] Anthropic no contestó:", err instanceof Error ? err.message : err);
+    captureGeneration(obs, {
+      ...generacion,
+      latencyMs: performance.now() - started,
+      error: err instanceof Error ? err.message : String(err),
+    });
     if (name === "TimeoutError" || name === "AbortError") {
       throw new AiError("La IA tardó demasiado en responder. Inténtalo de nuevo.", 504);
     }
@@ -346,6 +361,15 @@ async function callAnthropic(key: string, body: string): Promise<AnthropicRespon
   } catch {
     /* respuesta sin JSON válido */
   }
+  captureGeneration(obs, {
+    ...generacion,
+    latencyMs: performance.now() - started,
+    httpStatus: res.status,
+    content: data?.content,
+    usage: data?.usage,
+    stopReason: data?.stop_reason,
+    ...(res.ok ? {} : { error: data?.error?.message ?? `HTTP ${res.status}` }),
+  });
   if (!res.ok) throw aiHttpError(res.status, data?.error?.message);
   if (!data) throw new AiError("La IA respondió con un formato inesperado. Inténtalo de nuevo.", 502);
   return data;
@@ -368,6 +392,8 @@ export async function analyzeJob(input: {
   /** Catálogo vigente del negocio; sin él se usa la lista de ejemplo. */
   catalog?: readonly PriceEntry[];
   negocio?: NegocioPrompt;
+  /** Turno y usuario para AI Observability; sin él no se reporta la llamada. */
+  observe?: { traceId: string; distinctId: string };
 }): Promise<AgentRead> {
   const catalog = input.catalog ?? CATALOG;
   const key = process.env.ANTHROPIC_API_KEY;
@@ -398,11 +424,24 @@ ${input.note && input.note !== input.transcript ? `<nota_escrita>\n${notaComoDat
 Entrega la cotización con la herramienta entregar_cotizacion.`,
   });
 
+  const system = systemPrompt(catalog, input.negocio);
+  // Para PostHog: el mismo prompt, con las fotos (base64) cambiadas por un marcador.
+  const obs: AiObservation | undefined = input.observe && {
+    ...input.observe,
+    input: [
+      { role: "system", content: system },
+      {
+        role: "user",
+        content: content.map((b) => (b.type === "image" ? { type: "text", text: "[foto omitida]" } : b)),
+      },
+    ],
+  };
+
   const body = JSON.stringify({
     model: MODEL,
     // Holgura para el razonamiento adaptativo del modelo más la llamada al tool.
     max_tokens: 8000,
-    system: [{ type: "text", text: systemPrompt(catalog, input.negocio), cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
     tools: [
       {
         name: "entregar_cotizacion",
@@ -419,11 +458,11 @@ Entrega la cotización con la herramienta entregar_cotizacion.`,
   // Un reintento ante saturación o error 5xx; los demás errores no mejoran al repetir.
   let data: AnthropicResponse;
   try {
-    data = await callAnthropic(key, body);
+    data = await callAnthropic(key, body, obs);
   } catch (err) {
     if (!(err instanceof AiError && err.retryable)) throw err;
     await new Promise((r) => setTimeout(r, 1500));
-    data = await callAnthropic(key, body);
+    data = await callAnthropic(key, body, obs);
   }
 
   const tool = data.content?.find((b) => b.type === "tool_use" && b.name === "entregar_cotizacion");

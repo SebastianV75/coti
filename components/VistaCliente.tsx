@@ -72,8 +72,9 @@ export default function VistaCliente({
     setError(null);
     try {
       const res = await fetch(`/api/pagar/${quote.id}/aceptar`, { method: "POST" });
-      if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
-      else setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
+      if (res.ok) {
+        setStatus(((await res.json()) as { status: QuoteStatus }).status);
+      } else setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
     } catch {
       setError("Revise su conexión e inténtelo otra vez.");
     } finally {

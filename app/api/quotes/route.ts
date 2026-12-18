@@ -2,7 +2,7 @@ import { paraCliente } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
 import { insertQuote, listQuotes } from "@/lib/quote-store";
 import { listCatalog } from "@/lib/catalog-store";
-import { negocioDeApi } from "@/lib/sesion";
+import { negocioDeApi, usuarioYNegocioDeApi } from "@/lib/sesion";
 import { runAgent } from "@/lib/agent";
 import { hasAI } from "@/lib/ai";
 import { AppError, toErrorResponse } from "@/lib/errors";
@@ -10,6 +10,7 @@ import { MAX_BODY_BYTES, normalizeMime, parseQuoteForm } from "@/lib/schemas";
 import { guardAgentRun } from "@/lib/security/agent-guard";
 import { readFormDataLimited } from "@/lib/security/body-limit";
 import { resumenListado } from "@/lib/quote-listado";
+import { logPostHog } from "@/lib/posthog-logs";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -26,9 +27,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const inicio = Date.now();
   try {
     // Antes de leer el cuerpo: sin sesión no se suben 25 MB.
-    const negocio = await negocioDeApi(req.headers);
+    const { usuario, negocio } = await usuarioYNegocioDeApi(req.headers);
     if (!hasAI() && process.env.NODE_ENV === "production" && process.env.COTI_MODO_DEMO !== "true") {
       throw new AppError("La IA de Coti no está configurada en este momento. Inténtalo más tarde.", 503);
     }
@@ -67,11 +69,26 @@ export async function POST(req: NextRequest) {
     // La lista vigente se lee en cada cotización: lo que se agregó en Mis precios cuenta de inmediato.
     const catalog = await listCatalog(negocio.id);
     const quote = await guardAgentRun(negocio.id, () =>
-      runAgent({ images, audio: audioInput, note }, { negocio, catalog })
+      runAgent({ images, audio: audioInput, note }, { negocio, catalog, usuarioId: usuario.id })
     );
     const saved = await insertQuote(negocio.id, quote);
+    logPostHog("info", "quote_generation_completed", {
+      posthogDistinctId: usuario.id,
+      endpoint: "/api/quotes",
+      photos_count: images.length,
+      has_audio: Boolean(audioInput),
+      items_count: saved.items.length,
+      demo: !hasAI(),
+      duration_ms: Date.now() - inicio,
+    });
     return NextResponse.json({ quote: paraCliente(saved), demo: !hasAI() });
   } catch (err) {
+    logPostHog("error", "quote_generation_failed", {
+      endpoint: "/api/quotes",
+      error_type: err instanceof Error ? err.name : "unknown",
+      status_code: err instanceof AppError ? err.status : 500,
+      duration_ms: Date.now() - inicio,
+    });
     return toErrorResponse(err, "POST /api/quotes");
   }
 }

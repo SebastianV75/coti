@@ -36,8 +36,14 @@ export async function usuarioDeApi(h: Headers): Promise<Usuario> {
   return usuario;
 }
 
-export async function negocioDeApi(h: Headers): Promise<Negocio> {
-  const negocio = await negocioDeUsuario((await usuarioDeApi(h)).id);
+/** Como `negocioDeApi`, pero también devuelve quién es el usuario. */
+export async function usuarioYNegocioDeApi(h: Headers): Promise<{ usuario: Usuario; negocio: Negocio }> {
+  const usuario = await usuarioDeApi(h);
+  const negocio = await negocioDeUsuario(usuario.id);
   if (!negocio) throw new AppError("Primero guarda los datos de tu negocio.", 409);
-  return negocio;
+  return { usuario, negocio };
+}
+
+export async function negocioDeApi(h: Headers): Promise<Negocio> {
+  return (await usuarioYNegocioDeApi(h)).negocio;
 }

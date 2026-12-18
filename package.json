@@ -18,6 +18,10 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/exporter-logs-otlp-http": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-logs": "^3.2.0",
     "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -27,6 +31,7 @@
     "nodemailer": "^10.6.7",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
+    "posthog-node": "^6.10.1",
     "radix-ui": "^1.8.4",
     "react": "19.1.10",
     "react-dom": "19.1.10",
