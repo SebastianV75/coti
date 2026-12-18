@@ -79,8 +79,10 @@ export default async function QuotePage({
   const preguntado = new Set(cantidades.map((c) => c.faltante));
   const porConfirmar = quitarFaltantes(quote.faltantes, { nombre: true, telefono: true }).filter((f) => !preguntado.has(f));
 
+  // El key evita el aviso de React en dev: este elemento nace en el servidor y EditarCotizacion
+  // (cliente) lo pinta junto al botón Editar, y React lo valida como si viniera en una lista.
   const encabezado = (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div key="encabezado" className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="type-title-lg min-w-0 break-words text-foreground">
           {quote.cliente.nombre || "Cliente sin nombre"}
