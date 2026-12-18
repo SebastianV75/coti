@@ -8,8 +8,7 @@ import Enlace from "@/components/Enlace";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiError } from "@/lib/client/api-error";
 import { longDate, money2 } from "@/lib/format";
 import { DIAS_POSPONER, recordatorioMensaje } from "@/lib/seguimiento";
@@ -84,16 +83,11 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
 
   return (
     <Card className="gap-0 py-0" data-testid="seguimiento-hoy">
-      <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
+      <CardHeader className={cn("py-4 sm:py-5", visibles.length > 0 && "border-b [.border-b]:pb-4 sm:[.border-b]:pb-5")}>
         <CardTitle as="h2" className="flex items-center gap-2">
           <BellRingIcon aria-hidden className="size-5 text-primary-text" />
           Seguimiento de hoy
         </CardTitle>
-        <CardDescription>
-          {porAtender > 0
-            ? "Ya esperaste. Un mensaje a tiempo cierra el trabajo."
-            : "Nadie está esperando tu mensaje."}
-        </CardDescription>
         {porAtender > 0 && (
           <CardAction className="self-center">
             <Badge variant="warning" className="tnum">{porAtender} por atender</Badge>
@@ -102,18 +96,17 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
       </CardHeader>
 
       {visibles.length === 0 ? (
-        <Empty className={cn("border-0 py-8", pospuestas.size > 0 && "animate-fade-in")}>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <CircleCheckBigIcon />
-            </EmptyMedia>
-            <EmptyTitle>Al día. Nadie espera tu mensaje</EmptyTitle>
-            <EmptyDescription>
-              Cuando una cotización enviada o aceptada pase unos días sin respuesta, o una que hiciste se
-              quede sin mandar, aparece aquí lista para atender.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        /* Al día: una línea basta. Lo que tenga días sin respuesta aparece aquí solo. */
+        <p
+          role="status"
+          className={cn(
+            "type-body-sm -mt-1 flex items-center gap-2 px-4 pb-4 text-muted-foreground sm:px-6 sm:pb-5",
+            pospuestas.size > 0 && "animate-fade-in"
+          )}
+        >
+          <CircleCheckBigIcon aria-hidden className="size-4 shrink-0 text-success" />
+          Al día: nadie espera tu mensaje.
+        </p>
       ) : (
         <ul className="divide-y-[1.5px] divide-dashed divide-cut">
           {visibles.map((item) => {
