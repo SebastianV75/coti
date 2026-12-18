@@ -28,11 +28,32 @@ test.describe("Mis precios (/precios)", () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test("el buscador filtra la lista por concepto o categoría", async ({ page }) => {
+    await page.goto("/precios");
+    const buscar = page.getByRole("searchbox", { name: "Buscar en tu lista" });
+    await buscar.fill("plomeria");
+    await expect(page.getByRole("heading", { level: 3, name: "Plomería", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 3, name: "Pintura", exact: true })).toHaveCount(0);
+
+    await buscar.fill("esmalte");
+    await expect(page.getByTestId("concepto")).toHaveCount(1);
+    await expect(page.getByTestId("concepto")).toContainText("Pintura de esmalte en herrería");
+
+    await buscar.fill("zzz");
+    await expect(page.getByText("Nada en tu lista se llama «zzz».")).toBeVisible();
+    await page.getByRole("button", { name: "Borrar la búsqueda" }).click();
+    await expect(buscar).toHaveValue("");
+    await expect(page.getByRole("heading", { level: 3, name: "Pintura", exact: true })).toBeVisible();
+  });
+
   test("agrega un concepto en una categoría nueva, lo edita y lo borra", async ({ page }, info) => {
     const categoria = `Climas ${info.project.name}`;
     const concepto = `Instalación de minisplit 1 ton ${info.project.name}`;
     await page.goto("/precios");
 
+    // Con la lista llena, agregar queda cerrado para que la lista se vea primero.
+    await expect(page.getByRole("form", { name: "Agregar concepto" })).toHaveCount(0);
+    await page.getByRole("button", { name: /Agregar un concepto/ }).click();
     const alta = page.getByRole("form", { name: "Agregar concepto" });
     await alta.getByLabel("Concepto", { exact: true }).fill(concepto);
     await alta.getByLabel("Categoría", { exact: true }).fill(categoria);
