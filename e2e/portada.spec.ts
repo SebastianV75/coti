@@ -65,3 +65,21 @@ test.describe("Pie con sesión", () => {
     await revisarPie(page);
   });
 });
+
+test.describe("Ayuda", () => {
+  test("los temas se abren uno por uno y el ancla abre el suyo", async ({ page }) => {
+    await page.goto("/ayuda");
+    const tema = (nombre: string) => page.getByRole("button", { name: nombre, exact: true });
+    // El primero llega abierto; los demás cerrados para ver la lista completa.
+    await expect(tema("Hacer una cotización")).toHaveAttribute("aria-expanded", "true");
+    await expect(tema("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByText(/Coti no lo cobra ni sabe si llegó/)).toHaveCount(0);
+
+    await tema("Si algo no funciona").click();
+    await expect(page.getByText("No me llega el código para entrar")).toBeVisible();
+
+    await page.goto("/ayuda#anticipo");
+    await expect(tema("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "true");
+    await expectNoHorizontalOverflow(page);
+  });
+});
