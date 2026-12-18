@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { mensajes } from "@/lib/zod-mensajes";
 import { terminarBienvenida } from "@/lib/business-store";
 import { CATALOG_LIMITS, conceptoInputSchema } from "@/lib/catalog-input";
 import { importConcepts } from "@/lib/catalog-store";
@@ -13,11 +14,11 @@ export const runtime = "nodejs";
 const bodySchema = z.object(
   {
     conceptos: z
-      .array(z.unknown(), { required_error: "Faltan los precios.", invalid_type_error: "Los precios deben ser una lista." })
+      .array(z.unknown(), mensajes("Los precios deben ser una lista.", "Faltan los precios."))
       .max(CATALOG_LIMITS.maxFilasImportacion, "Son demasiados conceptos de una vez.")
       .pipe(z.array(conceptoInputSchema)),
   },
-  { invalid_type_error: "El cuerpo debe ser un objeto JSON." }
+  mensajes("El cuerpo debe ser un objeto JSON.")
 );
 
 /** Último paso de /bienvenida: guarda los precios elegidos (puede ser ninguno) y abre la app. */
