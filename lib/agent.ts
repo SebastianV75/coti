@@ -8,6 +8,7 @@ import { etiquetaOficio } from "./catalog";
 import type { BusinessProfile } from "./business";
 import { money2 } from "./format";
 import { folioDe, type QuoteNueva } from "./quote-store";
+import { DIAS_SEGUIMIENTO, sumarDias } from "./seguimiento";
 import type { AgentStep, LineItem, PriceEntry } from "./types";
 
 export type AgentInput = {
@@ -153,9 +154,6 @@ export async function runAgent(input: AgentInput, { negocio, catalog, usuarioId 
     status: "ok",
   });
 
-  const follow = new Date();
-  follow.setDate(follow.getDate() + 3);
-
   const quote: QuoteNueva = {
     id: randomUUID(),
     createdAt: new Date().toISOString(),
@@ -172,7 +170,7 @@ export async function runAgent(input: AgentInput, { negocio, catalog, usuarioId 
     mensaje: safeMessage(read.mensaje, read.cliente.nombre, read.trabajo.descripcion),
     steps,
     ...(faltantes.length ? { faltantes: [...new Set(faltantes)] } : {}),
-    followUpAt: follow.toISOString(),
+    followUpAt: sumarDias(new Date(), DIAS_SEGUIMIENTO).toISOString(),
     fotos: input.images.length,
     origen: "agente",
   };
