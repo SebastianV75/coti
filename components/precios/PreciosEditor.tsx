@@ -18,7 +18,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { categoriaKey, categoriasDe } from "@/lib/catalog";
 import { margenDe, type ConceptoInput } from "@/lib/catalog-input";
 import { CIERRE_DIALOGO_MS } from "@/lib/client/movimiento";
@@ -106,16 +106,13 @@ export default function PreciosEditor({
 
   return (
     <div className="flex flex-col gap-7">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle as="h2" className="flex items-center gap-2">
               <PlusIcon aria-hidden className="size-4 text-muted-foreground" />
               Agregar un concepto
             </CardTitle>
-            <CardDescription>
-              Si la categoría no existe, se crea al guardar. Coti solo cotiza con lo que está en esta lista.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             {lleno ? (

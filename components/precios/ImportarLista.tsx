@@ -1,10 +1,11 @@
 "use client";
 
 import { useDeferredValue, useId, useMemo, useState } from "react";
-import { CircleAlertIcon, CircleCheckIcon, ClipboardPasteIcon } from "lucide-react";
+import { ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, ClipboardPasteIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldDescription } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -35,6 +36,7 @@ export default function ImportarLista({
   const uid = useId();
   const [texto, setTexto] = useState("");
   const [busy, setBusy] = useState(false);
+  const [abierta, setAbierta] = useState(false);
   const diferido = useDeferredValue(texto);
   const lista = useMemo(
     () => (diferido.trim() ? parseListaPegada(diferido, { existentes }) : null),
@@ -80,17 +82,26 @@ export default function ImportarLista({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-2">
-          <ClipboardPasteIcon aria-hidden className="size-4 text-muted-foreground" />
-          Pegar una lista
-        </CardTitle>
-        <CardDescription>
-          Copia las columnas desde Excel o Google Sheets: concepto, unidad, precio y, si quieres, categoría y costo.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    // Cerrada por defecto: se usa una vez, al empezar. Con algo pegado se queda abierta.
+    <Collapsible asChild open={abierta || texto.length > 0} onOpenChange={setAbierta}>
+    <Card className="gap-0 py-2.5 sm:py-3">
+      <CollapsibleTrigger asChild>
+        <Button variant="ghost" className="mx-2 h-auto justify-between rounded-xl px-3 py-2.5 text-left whitespace-normal sm:mx-4">
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="type-heading flex items-center gap-2 text-foreground">
+              <ClipboardPasteIcon aria-hidden className="size-4 text-muted-foreground" />
+              Pegar una lista
+            </span>
+            <span className="type-caption font-normal text-muted-foreground">Desde Excel o Google Sheets</span>
+          </span>
+          <ChevronDownIcon
+            data-icon="inline-end"
+            className="text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/button:rotate-180"
+          />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+      <CardContent className="flex flex-col gap-4 pt-4 pb-3">
         <Field>
           <Label htmlFor={`${uid}-texto`}>Lista para pegar</Label>
           <Textarea
@@ -104,8 +115,8 @@ export default function ImportarLista({
             aria-describedby={`${uid}-ayuda`}
           />
           <FieldDescription id={`${uid}-ayuda`}>
-            Una fila por concepto, hasta {CATALOG_LIMITS.maxFilasImportacion}. Si la primera fila trae nombres de
-            columna, se detectan solos. Sin categoría, va a «General».
+            Columnas: concepto, unidad, precio y, si quieres, categoría y costo. Hasta{" "}
+            {CATALOG_LIMITS.maxFilasImportacion} filas.
           </FieldDescription>
         </Field>
 
@@ -191,6 +202,8 @@ export default function ImportarLista({
           </Button>
         </div>
       </CardContent>
+      </CollapsibleContent>
     </Card>
+    </Collapsible>
   );
 }
