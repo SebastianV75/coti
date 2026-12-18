@@ -154,7 +154,7 @@ export async function insertQuote(negocioId: string, nueva: QuoteNueva): Promise
  */
 async function conCandado(
   donde: ReturnType<typeof esDe>,
-  cambiar: (q: Quote, condiciones: Condiciones) => Partial<Quote> | "sin_conceptos" | null
+  cambiar: (q: Quote, condiciones: Condiciones, negocioId: string) => Partial<Quote> | "sin_conceptos" | null
 ): Promise<Cambio> {
   return getDb().transaction(async (tx: Ejecutor) => {
     const [f] = await tx.select().from(cotizaciones).where(donde).limit(1).for("update");
@@ -165,7 +165,7 @@ async function conCandado(
       .from(negocios)
       .where(eq(negocios.id, f.negocioId));
     const condiciones = condicionesDe(actual, negocio);
-    const cambios = cambiar(actual, condiciones);
+    const cambios = cambiar(actual, condiciones, f.negocioId);
     if (!cambios) return { ok: false as const, reason: "invalid" as const, from: actual.status };
     if (cambios === "sin_conceptos") return { ok: false as const, reason: "sin_conceptos" as const, from: actual.status };
     if (!Object.keys(cambios).length) return { ok: true as const, quote: actual };
@@ -214,12 +214,16 @@ export async function transitionQuote(
 /**
  * El cliente acepta desde su link. Repetirlo (doble toque, volver a abrir) no cambia nada,
  * y una cotización perdida o vencida ya no se puede aceptar.
+ *
+ * `avisarA` es el negocio al que hay que avisarle: solo viene cuando la aceptó esta llamada.
  */
-export async function aceptarPorCliente(id: string): Promise<Cambio> {
-  return conCandado(eq(cotizaciones.id, id), (q, { vigenciaDias }) => {
+export async function aceptarPorCliente(id: string): Promise<Cambio & { avisarA?: string }> {
+  let avisarA: string | undefined;
+  const cambio = await conCandado(eq(cotizaciones.id, id), (q, { vigenciaDias }, negocioId) => {
     if (q.status === "aceptada" || q.status === "anticipo_pagado") return {};
     if (q.status === "perdida" || yaVencio(q.createdAt, vigenciaDias)) return null;
     if (!q.items.length) return "sin_conceptos";
+    avisarA = negocioId;
     const now = new Date();
     return {
       status: "aceptada",
@@ -228,6 +232,7 @@ export async function aceptarPorCliente(id: string): Promise<Cambio> {
       followUpAt: sumarDias(now, DIAS_SEGUIMIENTO_ACEPTADA).toISOString(),
     };
   });
+  return { ...cambio, avisarA };
 }
 
 /** Borra una cotización que no se ha mandado. Las demás ya las vio el cliente y se conservan. */

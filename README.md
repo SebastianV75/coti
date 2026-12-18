@@ -90,7 +90,7 @@ Si anotas tu costo, Coti te sugiere el precio con el margen que elijas y muestra
 | Mensaje de WhatsApp | ✅ Se abre WhatsApp con el mensaje ya escrito; lo envías tú |
 | El cliente acepta desde su link | ✅ Funciona, sin cuenta |
 | Cobro del anticipo | ✋ Por transferencia a tu cuenta; tú marcas cuándo llegó. El cobro con tarjeta, OXXO o SPEI es la siguiente prioridad de la [hoja de ruta](docs/roadmap.md) |
-| Avisos al celular | ⏳ Todavía no: los pendientes se ven al abrir Coti |
+| Avisos al celular | ✅ Cuando el cliente acepta; los recordatorios de seguimiento se ven al abrir Coti |
 
 ## Lo que sigue
 

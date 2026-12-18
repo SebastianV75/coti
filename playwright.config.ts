@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import webpush from "web-push";
 import { BASE_URL, CORREO_URL, DATABASE_URL, PORT, SESION, SMTP_PORT } from "./e2e/entorno";
 
 // Chromium con micrófono falso: permite probar la grabación de la nota de voz
@@ -9,6 +10,9 @@ const fakeMic = {
     "--use-fake-ui-for-media-stream",
   ],
 };
+
+// Llaves de avisos de usar y tirar: nada se manda (ninguna prueba deja un equipo suscrito al aceptar).
+const vapid = webpush.generateVAPIDKeys();
 
 export default defineConfig({
   testDir: "./e2e",
@@ -72,6 +76,9 @@ export default defineConfig({
       COTI_URL_PUBLICA: BASE_URL,
       SMTP_URL: `smtp://127.0.0.1:${SMTP_PORT}`,
       COTI_CORREO_DE: "Coti <coti@ejemplo.mx>",
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
+      VAPID_SUBJECT: "mailto:coti@ejemplo.mx",
       // Sin llave y en modo demo: la app lee la nota con reglas simples (lib/demo.ts), sin red externa.
       ANTHROPIC_API_KEY: "",
       COTI_MODO_DEMO: "true",

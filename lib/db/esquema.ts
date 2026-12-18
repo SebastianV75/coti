@@ -190,3 +190,21 @@ export const corridas = pgTable(
   },
   (t) => [index("corridas_negocio_idx").on(t.negocioId, t.createdAt)]
 );
+
+/**
+ * Equipos donde el dueño activó los avisos push (lib/avisos.ts). El `endpoint` lo da el navegador y
+ * es único por equipo: volver a activarlos, aun desde otra cuenta, reemplaza la fila.
+ */
+export const suscripcionesPush = pgTable(
+  "suscripciones_push",
+  {
+    endpoint: text("endpoint").primaryKey(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: fecha("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("suscripciones_push_negocio_idx").on(t.negocioId, t.createdAt)]
+);

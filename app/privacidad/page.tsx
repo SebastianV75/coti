@@ -59,6 +59,11 @@ export default function PrivacidadPage() {
               Nombre y teléfono del cliente, dirección y descripción del trabajo, conceptos, montos y el texto de tu nota de
               voz o escrita.
             </dd>
+            <dt>De los avisos al celular</dt>
+            <dd>
+              Solo si los activas: la dirección que tu navegador crea para recibirlos en ese equipo. Se borra cuando los
+              desactivas o cierras sesión.
+            </dd>
           </dl>
           <p>
             <b>Las fotos y el audio no se guardan.</b> Se usan para armar la cotización y después solo queda el texto de la
@@ -110,6 +115,11 @@ export default function PrivacidadPage() {
               grabaciones ocultan los campos y el contenido de las cotizaciones. Recibe el identificador de la cuenta,
               sin correo ni nombre, la dirección IP, el tipo de navegador, lo que se hace en la pantalla y, de cada
               cotización con IA, el modelo, su costo y lo que tardó.
+            </dd>
+            <dt>Google, Apple, Mozilla o Microsoft</dt>
+            <dd>
+              Según tu navegador, entregan los avisos al celular que actives. El contenido va cifrado: nombre del cliente,
+              folio y montos.
             </dd>
             <dt>Cloudflare</dt>
             <dd>Conecta el sitio con internet y lo protege. Pasa por ahí todo lo que mandas y recibes.</dd>
@@ -185,7 +195,8 @@ export default function PrivacidadPage() {
       contenido: (
         <p>
           Coti usa una cookie para mantener tu sesión abierta, hasta 60 días. PostHog guarda en tu navegador una cookie y
-          datos locales, hasta un año, para medir el uso y unir las visitas. No usamos cookies de publicidad.
+          datos locales, hasta un año, para medir el uso y unir las visitas. No usamos cookies de publicidad. Si cierras la
+          invitación para instalar Coti, tu navegador lo recuerda.
         </p>
       ),
     },

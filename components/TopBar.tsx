@@ -8,6 +8,7 @@ import Enlace from "@/components/Enlace";
 import Identificar from "@/components/Identificar";
 import Navegacion from "@/components/Navegacion";
 import Pestanas from "@/components/Pestanas";
+import CapturarInstalacion from "@/components/pwa/CapturarInstalacion";
 import { sesionActual } from "@/lib/sesion";
 
 export { default as Logo } from "@/components/Logo";
@@ -55,6 +56,7 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
     <header data-slot="topbar" className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background">
       <Navegacion />
       {sesion && <Identificar usuarioId={sesion.usuario.id} />}
+      <CapturarInstalacion />
       {/* Absolute y no fixed: Next avisa de auto-scroll si el primer elemento es fixed. */}
       <a
         href="#contenido"

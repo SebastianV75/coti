@@ -15,6 +15,13 @@
       "when": 1797439656857,
       "tag": "0001_condiciones_y_anticipo",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797554092064,
+      "tag": "0002_suscripciones_push",
+      "breakpoints": true
     }
   ]
 }
