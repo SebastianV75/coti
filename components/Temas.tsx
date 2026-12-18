@@ -1,5 +1,9 @@
 export type Tema = { id: string; titulo: string; contenido: React.ReactNode };
 
+/** Estilo del texto de cada tema: listas, negritas y definiciones. */
+export const PROSA =
+  "type-body flex flex-col gap-3 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground [&_dd]:mb-4 [&_dt]:font-semibold [&_dt]:text-foreground [&_li]:pl-1 [&_ol]:flex [&_ol]:list-decimal [&_ol]:flex-col [&_ol]:gap-2 [&_ol]:pl-5 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5";
+
 /** Texto largo por temas, con su índice: Ayuda, aviso de privacidad y términos. */
 export default function Temas({ temas, children }: { temas: Tema[]; children?: React.ReactNode }) {
   return (
@@ -24,7 +28,7 @@ export default function Temas({ temas, children }: { temas: Tema[]; children?: R
             <h2 id={`${t.id}-titulo`} className="type-title text-foreground">
               {t.titulo}
             </h2>
-            <div className="type-body flex flex-col gap-3 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground [&_dd]:mb-4 [&_dt]:font-semibold [&_dt]:text-foreground [&_li]:pl-1 [&_ol]:flex [&_ol]:list-decimal [&_ol]:flex-col [&_ol]:gap-2 [&_ol]:pl-5 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5">
+            <div className={PROSA}>
               {t.contenido}
             </div>
           </section>

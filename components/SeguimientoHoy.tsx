@@ -90,7 +90,11 @@ export default function SeguimientoHoy({ items }: { items: SeguimientoItem[] }) 
         </CardTitle>
         {porAtender > 0 && (
           <CardAction className="self-center">
-            <Badge variant="warning" className="tnum">{porAtender} por atender</Badge>
+            {/* En celular solo el número: con el texto completo, el título se partía en dos líneas. */}
+            <Badge variant="warning" className="tnum">
+              {porAtender}
+              <span className="max-sm:sr-only"> por atender</span>
+            </Badge>
           </CardAction>
         )}
       </CardHeader>

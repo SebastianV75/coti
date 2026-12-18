@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ChevronDownIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import ListaViva from "@/components/ListaViva";
 import ConceptoForm from "@/components/precios/ConceptoForm";
@@ -19,7 +19,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
 import { categoriaKey, categoriasDe } from "@/lib/catalog";
+import { coincide } from "@/lib/buscar";
 import { margenDe, type ConceptoInput } from "@/lib/catalog-input";
 import { CIERRE_DIALOGO_MS } from "@/lib/client/movimiento";
 import { useRefrescar } from "@/lib/client/refrescar";
@@ -28,6 +31,9 @@ import { money, money2 } from "@/lib/format";
 import type { PriceEntry } from "@/lib/types";
 
 const conceptosTexto = (n: number) => `${n} ${n === 1 ? "concepto" : "conceptos"}`;
+
+/** Con más conceptos que estos, la lista ya no cabe en una pantalla y aparece el buscador. */
+const BUSCAR_DESDE = 8;
 
 /**
  * Lista editable de "Mis precios", agrupada por categoría. El estado vive aquí: cada
@@ -42,17 +48,30 @@ export default function PreciosEditor({
 }) {
   const [conceptos, setConceptos] = useState(inicial);
   const [editando, setEditando] = useState<string | null>(null);
+  // Con la lista vacía, agregar es lo único que hay que hacer: abierto. Con lista, lo que más se
+  // hace es revisar o corregir un precio: el formulario queda cerrado para que la lista se vea.
+  const [agregando, setAgregando] = useState(inicial.length === 0);
+  const [busqueda, setBusqueda] = useState("");
   const refrescar = useRefrescar();
 
   const categorias = useMemo(() => categoriasDe(conceptos), [conceptos]);
+  const buscador = conceptos.length > BUSCAR_DESDE;
+  const termino = buscador ? busqueda.trim() : "";
   const grupos = useMemo(
     () =>
-      categorias.map((categoria) => ({
-        categoria,
-        items: conceptos.filter((p) => categoriaKey(p.categoria) === categoriaKey(categoria)),
-      })),
-    [categorias, conceptos]
+      categorias
+        .map((categoria) => ({
+          categoria,
+          items: conceptos.filter(
+            (p) =>
+              categoriaKey(p.categoria) === categoriaKey(categoria) &&
+              coincide(`${p.concepto} ${p.categoria}`, termino)
+          ),
+        }))
+        .filter((g) => g.items.length > 0),
+    [categorias, conceptos, termino]
   );
+  const encontrados = grupos.reduce((n, g) => n + g.items.length, 0);
   const lleno = conceptos.length >= maximo;
 
   async function agregar(datos: ConceptoInput): Promise<string | null> {
@@ -107,28 +126,44 @@ export default function PreciosEditor({
   return (
     <div className="flex flex-col gap-7">
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle as="h2" className="flex items-center gap-2">
-              <PlusIcon aria-hidden className="size-4 text-muted-foreground" />
-              Agregar un concepto
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {lleno ? (
-              <p className="type-body-sm text-muted-foreground">
-                Llegaste al máximo de {maximo} conceptos. Borra alguno para agregar otro.
-              </p>
-            ) : (
-              <ConceptoForm
-                nombre="Agregar concepto"
-                categorias={categorias}
-                textoBoton="Agregar a mi lista"
-                enviar={agregar}
-              />
-            )}
-          </CardContent>
-        </Card>
+        <Collapsible asChild open={agregando} onOpenChange={setAgregando}>
+          <Card className="gap-0 py-2.5 sm:py-3">
+            <CollapsibleTrigger asChild>
+              <Button
+                variant="ghost"
+                className="mx-2 h-auto justify-between rounded-xl px-3 py-2.5 text-left whitespace-normal sm:mx-4"
+              >
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="type-heading flex items-center gap-2 text-foreground">
+                    <PlusIcon aria-hidden className="size-4 text-muted-foreground" />
+                    Agregar un concepto
+                  </span>
+                  <span className="type-caption font-normal text-muted-foreground">Uno por uno, con su precio</span>
+                </span>
+                <ChevronDownIcon
+                  data-icon="inline-end"
+                  className="text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/button:rotate-180"
+                />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <CardContent className="pt-4 pb-3">
+                {lleno ? (
+                  <p className="type-body-sm text-muted-foreground">
+                    Llegaste al máximo de {maximo} conceptos. Borra alguno para agregar otro.
+                  </p>
+                ) : (
+                  <ConceptoForm
+                    nombre="Agregar concepto"
+                    categorias={categorias}
+                    textoBoton="Agregar a mi lista"
+                    enviar={agregar}
+                  />
+                )}
+              </CardContent>
+            </CollapsibleContent>
+          </Card>
+        </Collapsible>
 
         <ImportarLista
           existentes={conceptos}
@@ -151,10 +186,37 @@ export default function PreciosEditor({
           </p>
         </div>
 
-        {grupos.length === 0 ? (
+        {buscador && (
+          <div className="relative">
+            <SearchIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              aria-label="Buscar en tu lista"
+              placeholder="Buscar concepto o categoría"
+              enterKeyHint="search"
+              autoComplete="off"
+              className="pl-10"
+            />
+          </div>
+        )}
+        <p role="status" className="sr-only">
+          {termino ? `${encontrados} ${encontrados === 1 ? "concepto encontrado" : "conceptos encontrados"}` : ""}
+        </p>
+
+        {conceptos.length === 0 ? (
           <p className="type-body-sm text-muted-foreground">
             Todavía no hay conceptos. Agrega el primero o pega tu lista.
           </p>
+        ) : grupos.length === 0 ? (
+          <div className="flex flex-col items-start gap-2 rounded-2xl bg-muted px-4 py-4 inset-shadow-well">
+            <p className="type-body-sm text-foreground">Nada en tu lista se llama «{busqueda.trim()}».</p>
+            <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => setBusqueda("")}>
+              <XIcon data-icon="inline-start" />
+              Borrar la búsqueda
+            </Button>
+          </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {grupos.map(({ categoria, items }) => (

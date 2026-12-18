@@ -75,6 +75,40 @@ test.describe("Tablero (/)", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  test("el buscador encuentra por cliente, folio o trabajo y explica cuando no hay nada", async ({ page, request }) => {
+    // Con cinco no hace falta buscar; con seis ya no caben en una pantalla del celular.
+    await page.goto("/");
+    if ((await listQuotes(request)).length <= 5) {
+      await expect(page.getByRole("searchbox", { name: "Buscar cotización" })).toHaveCount(0);
+      await createQuote(request);
+      await page.reload();
+    }
+    const lista = page.getByTestId("cotizaciones");
+    const buscar = lista.getByRole("searchbox", { name: "Buscar cotización" });
+    const filas = lista.getByRole("listitem").filter({ visible: true });
+
+    // Sin acentos y en cualquier orden.
+    await buscar.fill("pintura roberto");
+    await expect(filas).toHaveCount(1);
+    await expect(filas.first()).toContainText(enviada.cliente.nombre);
+    await expect(lista.getByRole("button", { name: /^Todas/ })).toContainText("1");
+
+    await buscar.fill(aceptada.folio);
+    await expect(filas).toHaveCount(1);
+    await expect(filas.first()).toContainText(aceptada.cliente.nombre);
+
+    await buscar.fill("plomeria");
+    await expect(filas.first()).toContainText("Ana Karen Ríos");
+
+    await buscar.fill("no existe nadie así");
+    await expect(filas).toHaveCount(0);
+    await expect(lista.getByText("Ninguna cotización coincide con «no existe nadie así».")).toBeVisible();
+    await lista.getByRole("button", { name: "Borrar la búsqueda" }).click();
+    await expect(buscar).toHaveValue("");
+    expect(await filas.count()).toBeGreaterThan(5);
+    await expectNoHorizontalOverflow(page);
+  });
+
   test.describe("Seguimiento de hoy", () => {
     test("lista las enviadas y aceptadas con el seguimiento vencido, con cuánto hace que se enviaron", async ({ page }) => {
       await page.goto("/");

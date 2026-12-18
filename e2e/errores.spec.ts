@@ -58,3 +58,19 @@ test("ninguna ruta de la API se abre a otros orígenes", async ({ request }) => 
   });
   expect(escritura.status()).toBe(403);
 });
+
+test.describe("Sin señal", () => {
+  test("avisa en la barra y se quita al volver la conexión", async ({ page, context, allowConsole }) => {
+    // La precarga de las otras secciones que iba en camino falla al cortar la red: es lo esperado.
+    allowConsole.push(/Failed to fetch RSC payload/);
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const aviso = page.getByText(/Sin señal\./);
+    await expect(aviso).toHaveCount(0);
+    await context.setOffline(true);
+    await expect(aviso).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Sin señal." })).toContainText("guárdalo cuando vuelva");
+    await context.setOffline(false);
+    await expect(aviso).toHaveCount(0);
+  });
+});

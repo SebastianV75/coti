@@ -226,7 +226,10 @@ export default function QuoteActions({
         )}
         {quote.followUpAt && (sent || accepted) && (
           <p className="type-caption text-muted-foreground">
-            Te lo recordamos el {longDate(quote.followUpAt)}.
+            {/* Una fecha que ya pasó no se promete: se dice que ya toca. */}
+            {Date.parse(quote.followUpAt) <= Date.now()
+              ? `Le toca seguimiento desde el ${longDate(quote.followUpAt)}.`
+              : `Te lo recordamos el ${longDate(quote.followUpAt)}.`}
           </p>
         )}
       </div>
