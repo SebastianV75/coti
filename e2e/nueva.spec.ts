@@ -32,7 +32,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await page.goto("/nueva");
     const generar = page.getByRole("button", { name: "Generar cotización" });
     await expect(generar).toBeDisabled();
-    await expect(page.getByText("Agrega al menos una foto, una nota de voz o una nota escrita.")).toBeVisible();
+    await expect(page.getByText("Agrega una foto, una nota de voz o una nota escrita.")).toBeVisible();
 
     await page.getByLabel("Tomar o subir foto").setInputFiles(FOTO);
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
@@ -105,7 +105,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
-  test("Usar el ejemplo: carga foto, nota de voz y nota, corre el agente y llega a la cotización", async ({ page }) => {
+  test("Usar el ejemplo: carga foto, nota de voz y nota, corre el agente y llega a la cotización", async ({ page }, info) => {
     await page.goto("/nueva");
     await expect(page.getByRole("heading", { name: /¿Primera vez\?/ })).toBeVisible();
     const generar = page.getByRole("button", { name: "Generar cotización" });
@@ -120,7 +120,10 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.locator("audio")).toHaveCount(1);
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue(/Ricardo Ortega.*8 por 12/);
     await expect(generar).toBeEnabled();
-    await expect(page.getByText("Cuando le des generar", { exact: false })).toBeVisible();
+    // La consola explica lo que va a hacer en escritorio; en celular aparece hasta generar.
+    const plan = page.getByText("Cuando le des generar", { exact: false });
+    if (info.project.name === "celular") await expect(plan).toBeHidden();
+    else await expect(plan).toBeVisible();
 
     // Es el flujo de siempre: el mismo POST con foto, audio y nota.
     const peticion = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/quotes");

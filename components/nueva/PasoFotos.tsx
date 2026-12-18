@@ -3,7 +3,7 @@ import ZonaFotos from "@/components/ZonaFotos";
 import type { Foto } from "@/components/nueva/captura";
 import { StepTitle } from "@/components/nueva/Paso";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 
 export default function PasoFotos({
   photos,
@@ -25,7 +25,6 @@ export default function PasoFotos({
         <CardAction>
           <span className="type-code tnum text-muted-foreground">{photos.length}/6</span>
         </CardAction>
-        <CardDescription>La azotea, el muro, la fuga. Lo que le tomarías a tu ayudante.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <ZonaFotos

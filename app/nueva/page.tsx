@@ -24,16 +24,8 @@ export default async function NuevaPage() {
         <PageHeader
           eyebrow="Nueva cotización"
           title="Cuéntale el trabajo a Coti."
-          description={
-            // En celular, una línea: la foto y el micrófono tienen que caber en la primera pantalla.
-            <>
-              <span className="sm:hidden">Foto, nota de voz y listo.</span>
-              <span className="max-sm:hidden">
-                Toma fotos y graba una nota como se lo dirías a tu ayudante. Coti saca medidas, precios y el PDF, y
-                te lo deja listo para mandar.
-              </span>
-            </>
-          }
+          // En celular sin subtítulo: la foto y el micrófono tienen que caber en la primera pantalla.
+          description={<span className="max-sm:hidden">Fotos y una nota de voz, como se lo dirías a tu ayudante.</span>}
         />
         {catalogo.length === 0 ? (
           /* Sin precios, la cotización saldría en ceros: primero la lista. */

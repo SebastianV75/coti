@@ -57,7 +57,9 @@ export default function NuevaCotizacion({ ejemplo }: { ejemplo: EjemploNueva | n
     note,
     firma: [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#"),
     onEmpezar() {
-      if (apilado()) consoleRef.current?.scrollIntoView({ behavior: desplazar(), block: "start" });
+      // La consola se muestra en celular hasta que empieza: se baja a ella ya pintada.
+      if (apilado())
+        requestAnimationFrame(() => consoleRef.current?.scrollIntoView({ behavior: desplazar(), block: "start" }));
     },
   });
   const { phase, error, generada, generar, setError, limpiarError } = generacion;
@@ -192,7 +194,7 @@ export default function NuevaCotizacion({ ejemplo }: { ejemplo: EjemploNueva | n
                 ? "Ya está lista. Cambia las fotos o las notas para armar otra."
                 : ready
                 ? "Tarda unos segundos."
-                : "Agrega al menos una foto, una nota de voz o una nota escrita."}
+                : "Agrega una foto, una nota de voz o una nota escrita."}
           </p>
         </div>
       </div>
