@@ -147,8 +147,8 @@ export default function QuoteActions({
 
   const nextStep: Record<QuoteStatus, string> = {
     borrador: sinConceptos ? "Agrega los conceptos del trabajo para poder mandarla." : "Mándasela al cliente por WhatsApp.",
-    enviada: "Espera a que la acepte desde su link, o dale seguimiento por WhatsApp.",
-    aceptada: "Pídele el anticipo. Cuando te llegue el depósito, márcalo aquí.",
+    enviada: "Espera su respuesta o mándale un recordatorio.",
+    aceptada: "Pídele el anticipo y márcalo cuando llegue.",
     anticipo_pagado: "Anticipo recibido. El trabajo quedó apartado.",
     perdida: "Esta cotización no siguió adelante.",
   };
@@ -226,7 +226,7 @@ export default function QuoteActions({
         )}
         {quote.followUpAt && (sent || accepted) && (
           <p className="type-caption text-muted-foreground">
-            Coti te recuerda darle seguimiento el {longDate(quote.followUpAt)}.
+            Te lo recordamos el {longDate(quote.followUpAt)}.
           </p>
         )}
       </div>
@@ -265,7 +265,6 @@ export default function QuoteActions({
                 }}
               />
             </Button>
-            {botonWa("Reenviar por WhatsApp", waUrl, false)}
           </>
         )}
 
@@ -288,21 +287,20 @@ export default function QuoteActions({
           </>
         )}
 
+        {/* Atajos: lo que se consulta de vez en cuando, en una sola fila para no apilar botones. */}
         {!sinConceptos && (
-        <Button asChild variant="outline" className="w-full">
-          <a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">
-            <FileTextIcon data-icon="inline-start" />
-            Ver PDF
-          </a>
-        </Button>
-        )}
-        {!lost && !sinConceptos && (
-          <Button asChild variant="ghost-muted" className="h-11 w-full">
-            <a href={`/pagar/${quote.id}`} target="_blank" rel="noreferrer">
-              <EyeIcon data-icon="inline-start" />
-              Ver lo que ve tu cliente
-            </a>
-          </Button>
+          <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
+            {sent && (
+              <Atajo
+                href={sinTelefono ? undefined : waUrl}
+                etiqueta="Reenviar"
+                nombre="Reenviar por WhatsApp"
+                icono={<WhatsAppIcon />}
+              />
+            )}
+            <Atajo href={`/api/quotes/${quote.id}/pdf`} etiqueta="Ver PDF" icono={<FileTextIcon />} />
+            {!lost && <Atajo href={`/pagar/${quote.id}`} etiqueta="Vista del cliente" icono={<EyeIcon />} />}
+          </div>
         )}
 
         {!sinConceptos && (
@@ -395,6 +393,40 @@ export default function QuoteActions({
         </>
       )}
     </Card>
+  );
+}
+
+/**
+ * Acción de consulta: icono arriba y texto corto abajo, para que tres quepan en una fila del celular.
+ * Sin `href` queda desactivada (WhatsApp sin teléfono). `nombre` alarga el texto para lector de pantalla.
+ */
+function Atajo({
+  href,
+  etiqueta,
+  nombre,
+  icono,
+}: {
+  href?: string;
+  etiqueta: string;
+  nombre?: string;
+  icono: React.ReactNode;
+}) {
+  const clase = "h-auto min-h-16 w-full min-w-0 flex-col gap-1 px-2 py-2.5 whitespace-normal text-center leading-tight";
+  if (!href) {
+    return (
+      <Button variant="outline" size="sm" className={clase} disabled aria-label={nombre} aria-describedby="wa-sin-telefono">
+        {icono}
+        {etiqueta}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="outline" size="sm" className={clase}>
+      <a href={href} target="_blank" rel="noreferrer" aria-label={nombre}>
+        {icono}
+        {etiqueta}
+      </a>
+    </Button>
   );
 }
 

@@ -22,11 +22,11 @@ export default function GananciaEstimada({ items }: { items: LineItem[] }) {
       <CardContent className="flex flex-col gap-2">
         {g.conCosto === 0 ? (
           <p className="type-body-sm text-muted-foreground">
-            Ningún concepto de esta cotización tiene costo. Captúralo en{" "}
+            Anota tus costos en{" "}
             <Enlace href="/precios" className="font-medium text-primary-text underline underline-offset-4">
-              tu lista de precios
+              Mis precios
             </Enlace>{" "}
-            y las próximas cotizaciones te dirán cuánto ganas.
+            para ver cuánto ganas.
           </p>
         ) : (
           <>
@@ -42,8 +42,7 @@ export default function GananciaEstimada({ items }: { items: LineItem[] }) {
             </p>
             {g.sinCosto > 0 && (
               <p className="type-caption text-muted-foreground">
-                {g.sinCosto === 1 ? "1 concepto no tiene costo" : `${g.sinCosto} conceptos no tienen costo`} y no
-                cuenta{g.sinCosto === 1 ? "" : "n"} aquí.
+                {g.sinCosto === 1 ? "1 concepto sin costo no cuenta" : `${g.sinCosto} conceptos sin costo no cuentan`} aquí.
               </p>
             )}
           </>
