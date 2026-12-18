@@ -3,6 +3,7 @@ import Contenedor from "@/components/Contenedor";
 import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
+import PieDePagina from "@/components/PieDePagina";
 import Temas, { type Tema } from "@/components/Temas";
 import { Button } from "@/components/ui/button";
 
@@ -195,6 +196,7 @@ export default function AyudaPage() {
           </div>
         </Temas>
       </Contenedor>
+      <PieDePagina />
     </>
   );
 }

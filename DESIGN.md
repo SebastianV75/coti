@@ -52,7 +52,7 @@ Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](com
 |---|---|
 | `components/ui/` | Básicos de shadcn (estilo `radix-maia`) adaptados a Coti. No conocen el negocio |
 | `components/` | Piezas propias que usan varias pantallas |
-| `components/<tema>/` | Piezas de una sola función: `nueva`, `editar`, `precios`, `negocio`, `bienvenida` |
+| `components/<tema>/` | Piezas de una sola función: `nueva`, `editar`, `precios`, `negocio`, `bienvenida`, `portada` |
 
 Antes de crear algo, revisa si ya existe:
 
@@ -61,6 +61,7 @@ Antes de crear algo, revisa si ya existe:
 | Ancho y márgenes de página | `Contenedor` |
 | Encabezado de pantalla | `PageHeader` |
 | Barra superior | `TopBar` con sesión, `Cabecera` sin sesión |
+| Pie de página | `PieDePagina`: sus enlaces cambian con la sesión; `creditoFoto` donde se ve la foto del ejemplo |
 | Enlace interno | `Enlace`, que marca la espera |
 | Acción | `Button`; si cambia de texto al guardar, `ButtonFaces` |
 | Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |
