@@ -22,41 +22,41 @@ const AL_CLIENTE = [
 
 /** Lo que trae la cuenta, como renglones de una nota de remisión. */
 const INCLUYE = [
-  ["Cotización con fotos y nota de voz", "Hasta 6 fotos. El audio se pasa a texto y no se guarda."],
-  ["Tu lista de precios", "Una lista para empezar por oficio. También pegas la tuya desde Excel o Google Sheets."],
+  ["Fotos y nota de voz", "Hasta 6 fotos. El audio se pasa a texto y no se guarda."],
+  ["Tu lista de precios", "Una para empezar por oficio, o pegas la tuya desde Excel o Google Sheets."],
   ["PDF con folio", "Datos del cliente, conceptos con su cálculo, IVA y anticipo."],
   ["Mensaje de WhatsApp", "Ya escrito y con el link. Tú lo revisas y lo mandas."],
   ["Link para tu cliente", "La acepta sin crear cuenta y ve a dónde depositar el anticipo."],
-  ["Seguimiento de hoy", "Quién no contesta en 3 días y quién aceptó y no ha dado el anticipo en 2."],
+  ["Seguimiento de hoy", "Quién lleva 3 días sin contestar y quién aceptó pero lleva 2 sin dar anticipo."],
   ["Ganancia estimada", "Si anotas tu costo. Solo la ves tú."],
-  ["Tablero", "Cuánto cotizaste, cuánto cobraste, cuánto falta y cuántos trabajos cierras."],
+  ["Tablero", "Lo cotizado, lo cobrado, lo que falta y cuántos trabajos cierras."],
 ] as const;
 
 const PREGUNTAS = [
   {
     p: "¿Cuánto cuesta?",
-    r: "Hoy Coti es gratis, con un límite de cotizaciones por día. Si algún día tiene costo, te avisamos antes y tú decides si sigues.",
+    r: "Hoy es gratis, con un límite de cotizaciones por día. Si algún día cuesta, te avisamos antes y tú decides si sigues.",
   },
   {
     p: "¿Tengo que instalar algo?",
-    r: "No. Coti abre en el navegador del celular o de la computadora. Entras con tu correo y un código que te llega ahí.",
+    r: "No. Abre en el navegador del celular o la computadora. Entras con tu correo y un código que te llega ahí.",
   },
   {
     p: "¿Coti inventa precios?",
-    r: "No. Solo cotiza con los conceptos de tu lista. Si el trabajo pide algo que no está, lo deja en “Por confirmar en la visita”.",
+    r: "No. Solo usa los conceptos de tu lista. Lo que no esté queda en “Por confirmar en la visita”.",
   },
   {
     p: "¿Y si entiende mal una medida?",
-    r: "Revisas la cotización antes de mandarla y la corriges con Editar cotización. Cada cantidad dice de dónde salió.",
+    r: "La revisas antes de mandarla y la corriges con Editar cotización. Cada cantidad dice de dónde salió.",
   },
   {
     p: "¿Qué pasa con mis fotos y mis audios?",
-    r: "Coti no los guarda: lee las fotos, pasa el audio a texto y se queda solo con la cotización.",
+    r: "No se guardan: Coti lee las fotos, pasa el audio a texto y se queda solo con la cotización.",
     liga: { href: "/privacidad", texto: "Lee el aviso de privacidad" },
   },
   {
     p: "¿Coti cobra el anticipo por mí?",
-    r: "No. Tu cliente deposita directo a tu cuenta y te manda su comprobante por WhatsApp. Tú marcas cuando llegó.",
+    r: "No. Tu cliente te deposita directo y te manda su comprobante por WhatsApp. Tú marcas cuando llegó.",
   },
 ];
 
@@ -77,49 +77,60 @@ export default function Presentacion() {
       <main id="contenido" className="flex flex-col">
         {/* Hero: la cuenta que hace Coti, para quién es y qué sale. Fondo de libreta: de ahí viene la cotización. */}
         <section aria-labelledby="titulo" className="bg-libreta border-b-[1.5px] border-dashed border-cut">
-          <Contenedor className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-14 pb-16 pt-12 sm:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-16">
-            <div className="@container flex min-w-0 flex-col items-start gap-8">
-              <p className="type-eyebrow flex items-center gap-2 text-primary-text">
-                <span aria-hidden className="size-2 rounded-[2px] bg-primary" />
-                Para oficios en México
-              </p>
-              {/* Una suma de ticket: foto más nota de voz da la cotización. Los signos cuelgan al margen en pantallas anchas. */}
-              <h1 id="titulo" className="type-hero w-fit max-w-full text-foreground">
-                <span className="animate-rise block">Foto</span>{" "}
-                <span className="animate-rise block [animation-delay:90ms]">
-                  <Signo>+</Signo>nota de voz
-                </span>{" "}
-                <span className="animate-rise mt-[0.12em] block border-t-[0.06em] border-double border-foreground pt-[0.1em] text-primary-text [animation-delay:180ms]">
-                  <Signo>=</Signo>cotización.
-                </span>
-              </h1>
-              <div className="flex flex-col gap-3">
-                <p className="type-title max-w-[30ch] text-balance text-foreground">Manda la cotización antes de salir de la obra.</p>
-                <p className="type-body-lg max-w-[50ch] text-muted-foreground">
-                  Para impermeabilizadores, pintores, plomeros, electricistas y albañiles que cotizan desde el celular.
-                  Coti arma la cotización con tus precios: el PDF, el mensaje de WhatsApp y un link donde tu cliente la
-                  acepta.
+          <Contenedor className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-14 pb-16 pt-9 sm:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-16">
+            {/* Tres bloques: qué es (eyebrow, título y suma), qué te da y qué haces. Dentro de cada uno, menos aire. */}
+            <div className="@container flex min-w-0 flex-col items-start gap-7 sm:gap-9">
+              <div className="flex max-w-full flex-col items-start gap-4 sm:gap-5">
+                <p className="type-eyebrow flex items-center gap-2 text-primary-text">
+                  <span aria-hidden className="size-2 rounded-[2px] bg-primary" />
+                  Para oficios en México
+                </p>
+                {/* Primero de qué trata. "dos por tres." no se parte: en pantallas muy angostas baja completo. */}
+                <h1 id="titulo" className="type-hero animate-rise max-w-full text-foreground">
+                  <span className="block">Cotizaciones</span>{" "}
+                  <span className="block">
+                    en un <span className="whitespace-nowrap">dos por tres.</span>
+                  </span>
+                </h1>
+                {/* Luego cómo: una suma de ticket. Los signos cuelgan al margen en pantallas anchas. */}
+                <p className="type-title-lg sm:type-display mt-1 w-fit max-w-full text-foreground sm:mt-2">
+                  <span className="animate-rise block [animation-delay:90ms]">Foto</span>{" "}
+                  <span className="animate-rise block [animation-delay:150ms]">
+                    <Signo>+</Signo>nota de voz
+                  </span>{" "}
+                  <span className="animate-rise mt-[0.12em] block border-t-[0.06em] border-double border-foreground pt-[0.1em] text-primary-text [animation-delay:210ms]">
+                    <Signo>=</Signo>cotización.
+                  </span>
                 </p>
               </div>
-              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-                <Button asChild size="lg" className="max-sm:w-full">
-                  <Enlace href="/entrar">
-                    {CREAR}
-                    <ArrowRightIcon data-icon="inline-end" />
-                  </Enlace>
-                </Button>
-                <Button asChild size="lg" variant="ghost" className="max-sm:w-full">
-                  <a href="#como-funciona">Ver cómo funciona</a>
-                </Button>
+              <div className="flex flex-col gap-2">
+                <p className="type-title text-balance text-foreground">Mándala antes de salir de la obra.</p>
+                <p className="type-body-lg max-w-[48ch] text-muted-foreground">
+                  Para impermeabilizadores, pintores, plomeros, electricistas y albañiles. Coti usa tus precios y te da el
+                  PDF, el mensaje de WhatsApp y un link para que tu cliente la acepte.
+                </p>
               </div>
-              <ul className="type-caption flex flex-col gap-x-5 gap-y-1.5 text-muted-foreground sm:flex-row sm:flex-wrap">
-                {DATOS_HERO.map((d) => (
-                  <li key={d} className="flex items-center gap-1.5">
-                    <CheckIcon aria-hidden className="size-4 text-success" strokeWidth={2.5} />
-                    {d}
-                  </li>
-                ))}
-              </ul>
+              <div className="flex w-full flex-col gap-4 sm:w-auto">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+                  <Button asChild size="lg" className="max-sm:w-full">
+                    <Enlace href="/entrar">
+                      {CREAR}
+                      <ArrowRightIcon data-icon="inline-end" />
+                    </Enlace>
+                  </Button>
+                  <Button asChild size="lg" variant="ghost" className="max-sm:w-full">
+                    <a href="#como-funciona">Ver cómo funciona</a>
+                  </Button>
+                </div>
+                <ul className="type-caption flex flex-row flex-wrap justify-center gap-x-4 gap-y-1.5 text-muted-foreground sm:justify-start sm:gap-x-5">
+                  {DATOS_HERO.map((d) => (
+                    <li key={d} className="flex items-center gap-1.5">
+                      <CheckIcon aria-hidden className="size-4 text-success" strokeWidth={2.5} />
+                      {d}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
 
             {/* Al bajar, el ticket se queda un poco atrás: sube más despacio que la página. */}
@@ -191,7 +202,7 @@ export default function Presentacion() {
         <Seccion
           id="incluye"
           titulo="Qué incluye tu cuenta"
-          bajada="Lo que hace falta para cotizar, mandar la cotización y dar seguimiento, desde el primer día."
+          bajada="Todo para cotizar, mandar y dar seguimiento desde el primer día."
         >
           <div className="ticket-shadow mx-auto w-full max-w-[760px]">
             <div className="edge-perforated rounded-md bg-card px-5 pb-9 pt-10 sm:px-10">
@@ -227,7 +238,7 @@ export default function Presentacion() {
                   <p className="type-amount-xl mt-1 text-foreground">$0</p>
                 </div>
                 <p className="type-caption max-w-[36ch] text-muted-foreground sm:text-right">
-                  Gratis, con un límite de cotizaciones por día. Si algún día cuesta, te avisamos antes.
+                  Con un límite de cotizaciones por día.
                 </p>
               </div>
             </div>
