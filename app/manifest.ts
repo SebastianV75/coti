@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Coti — cotizaciones con fotos y nota de voz",
+    name: "Coti — cotizaciones en un dos por tres",
     short_name: "Coti",
     description: "Cotiza con fotos y voz usando tus precios, y manda la cotización por WhatsApp.",
     start_url: "/",

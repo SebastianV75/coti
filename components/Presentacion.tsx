@@ -83,16 +83,22 @@ export default function Presentacion() {
                 <span aria-hidden className="size-2 rounded-[2px] bg-primary" />
                 Para oficios en México
               </p>
-              {/* Una suma de ticket: foto más nota de voz da la cotización. Los signos cuelgan al margen en pantallas anchas. */}
-              <h1 id="titulo" className="type-hero w-fit max-w-full text-foreground">
-                <span className="animate-rise block">Foto</span>{" "}
-                <span className="animate-rise block [animation-delay:90ms]">
-                  <Signo>+</Signo>nota de voz
-                </span>{" "}
-                <span className="animate-rise mt-[0.12em] block border-t-[0.06em] border-double border-foreground pt-[0.1em] text-primary-text [animation-delay:180ms]">
-                  <Signo>=</Signo>cotización.
+              {/* Primero de qué trata; luego cómo se hace. */}
+              <h1 id="titulo" className="type-hero animate-rise max-w-full text-foreground">
+                <span className="block">Cotizaciones</span> <span className="block">
+                  en un <span className="whitespace-nowrap">dos por tres.</span>
                 </span>
               </h1>
+              {/* Una suma de ticket: foto más nota de voz da la cotización. Los signos cuelgan al margen en pantallas anchas. */}
+              <p className="type-display w-fit max-w-full text-foreground">
+                <span className="animate-rise block [animation-delay:90ms]">Foto</span>{" "}
+                <span className="animate-rise block [animation-delay:150ms]">
+                  <Signo>+</Signo>nota de voz
+                </span>{" "}
+                <span className="animate-rise mt-[0.12em] block border-t-[0.06em] border-double border-foreground pt-[0.1em] text-primary-text [animation-delay:210ms]">
+                  <Signo>=</Signo>cotización.
+                </span>
+              </p>
               <div className="flex flex-col gap-3">
                 <p className="type-title max-w-[30ch] text-balance text-foreground">Manda la cotización antes de salir de la obra.</p>
                 <p className="type-body-lg max-w-[50ch] text-muted-foreground">

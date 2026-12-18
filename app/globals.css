@@ -266,7 +266,7 @@
 /* Va dentro de un @container: crece con el ancho de su columna, no con el de la pantalla. */
 @utility type-hero {
   font-family: var(--font-display);
-  font-size: clamp(2.5rem, 15cqi, 6rem);
+  font-size: clamp(2.75rem, 10.5cqi, 5rem);
   font-weight: 800;
   line-height: 0.92;
   letter-spacing: -0.055em;
