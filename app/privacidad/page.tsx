@@ -59,6 +59,11 @@ export default function PrivacidadPage() {
               Nombre y teléfono del cliente, dirección y descripción del trabajo, conceptos, montos y el texto de tu nota de
               voz o escrita.
             </dd>
+            <dt>De los avisos al celular</dt>
+            <dd>
+              Solo si los activas: la dirección que tu navegador crea para recibirlos en ese equipo. Se borra cuando los
+              desactivas o cierras sesión.
+            </dd>
           </dl>
           <p>
             <b>Las fotos y el audio no se guardan.</b> Se usan para armar la cotización y después solo queda el texto de la
@@ -104,6 +109,11 @@ export default function PrivacidadPage() {
             <dd>Convierte la nota de voz en texto. Recibe el audio.</dd>
             <dt>Resend</dt>
             <dd>Manda los códigos para entrar. Recibe tu correo.</dd>
+            <dt>Google, Apple, Mozilla o Microsoft</dt>
+            <dd>
+              Según tu navegador, entregan los avisos al celular que actives. El contenido va cifrado: nombre del cliente,
+              folio y montos.
+            </dd>
             <dt>Cloudflare</dt>
             <dd>Conecta el sitio con internet y lo protege. Pasa por ahí todo lo que mandas y recibes.</dd>
           </dl>
@@ -176,7 +186,7 @@ export default function PrivacidadPage() {
       contenido: (
         <p>
           Coti usa una cookie para mantener tu sesión abierta, hasta 60 días. No usamos cookies de publicidad ni de
-          estadísticas.
+          estadísticas. Si cierras la invitación para instalar Coti, tu navegador lo recuerda.
         </p>
       ),
     },

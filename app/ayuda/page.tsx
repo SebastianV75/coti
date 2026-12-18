@@ -5,6 +5,7 @@ import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
 import Temas, { type Tema } from "@/components/Temas";
 import { Button } from "@/components/ui/button";
+import { configAvisos } from "@/lib/avisos-config";
 
 export const metadata: Metadata = {
   title: "Ayuda",
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 const enlace = "font-semibold text-foreground underline underline-offset-2";
 
-const TEMAS: Tema[] = [
+const temas = (avisos: boolean): Tema[] => [
   {
     id: "cotizar",
     titulo: "Hacer una cotización",
@@ -126,7 +127,17 @@ const TEMAS: Tema[] = [
     contenido: (
       <p>
         Si un cliente no contesta en 3 días, o aceptó y no ha dado el anticipo en 2, aparece en{" "}
-        <b>Seguimiento de hoy</b> con un mensaje listo. Los avisos se ven al abrir Coti: todavía no te llegan al celular.
+        <b>Seguimiento de hoy</b> con un mensaje listo. Esos recordatorios se ven al abrir Coti.
+        {avisos && (
+          <>
+            {" "}
+            Cuando un cliente acepta desde su link, te puede llegar un aviso al celular: actívalo en{" "}
+            <Enlace href="/negocio#avisos" className={enlace}>
+              Mi negocio
+            </Enlace>
+            . En iPhone, primero agrega Coti a tu pantalla de inicio.
+          </>
+        )}
       </p>
     ),
   },
@@ -187,7 +198,7 @@ export default function AyudaPage() {
       <TopBar active="ayuda" />
       <Contenedor as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10">
         <PageHeader eyebrow="Ayuda" title="Cómo se usa Coti" />
-        <Temas temas={TEMAS}>
+        <Temas temas={temas(configAvisos() !== null)}>
           <div>
             <Button asChild size="lg">
               <Enlace href="/nueva">Hacer una cotización</Enlace>
