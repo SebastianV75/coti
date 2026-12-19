@@ -19,7 +19,7 @@ export default function PageHeader({
   return (
     <div className={cn("flex flex-wrap items-end justify-between gap-x-6 gap-y-4", className)}>
       <div className="flex min-w-0 max-w-[620px] flex-col gap-2">
-        {eyebrow && <p className="type-eyebrow text-primary-text">{eyebrow}</p>}
+        {eyebrow && <p className="type-label text-muted-foreground">{eyebrow}</p>}
         <h1
           className={cn(
             "min-w-0 break-words text-foreground",

@@ -78,10 +78,10 @@ export default function Presentacion() {
         {/* Hero: la cuenta que hace Coti, para quién es y qué sale. Fondo de libreta: de ahí viene la cotización. */}
         <section aria-labelledby="titulo" className="bg-libreta border-b-[1.5px] border-dashed border-cut">
           <Contenedor className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-14 pb-16 pt-9 sm:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-16">
-            {/* Tres bloques: qué es (eyebrow, título y suma), qué te da y qué haces. Dentro de cada uno, menos aire. */}
+            {/* Tres bloques: qué es (etiqueta, título y suma), qué te da y qué haces. Dentro de cada uno, menos aire. */}
             <div className="@container flex min-w-0 flex-col items-start gap-7 sm:gap-9">
               <div className="flex max-w-full flex-col items-start gap-4 sm:gap-5">
-                <p className="type-eyebrow flex items-center gap-2 text-primary-text">
+                <p className="type-label flex items-center gap-2 text-muted-foreground">
                   <span aria-hidden className="size-2 rounded-[2px] bg-primary" />
                   Para oficios en México
                 </p>
@@ -143,7 +143,7 @@ export default function Presentacion() {
         {/* Los oficios que ya traen lista de precios. La cinta corre de lado con el scroll. */}
         <section aria-labelledby="oficios" className="overflow-hidden bg-inverse py-10 text-inverse-foreground sm:py-14">
           <Contenedor>
-            <h2 id="oficios" className="type-eyebrow text-console-muted">
+            <h2 id="oficios" className="type-label text-console-muted">
               Ya trae listas de precios para
             </h2>
           </Contenedor>
@@ -175,7 +175,7 @@ export default function Presentacion() {
         <section aria-labelledby="cliente" className="overflow-hidden bg-muted inset-shadow-well">
           <Contenedor className="grid grid-cols-[minmax(0,1fr)] items-center gap-12 py-16 sm:py-24 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-20">
             <div className="flex flex-col items-start gap-5">
-              <p className="type-eyebrow text-primary-text">El link de tu cliente</p>
+              <p className="type-label text-muted-foreground">El link de tu cliente</p>
               <h2 id="cliente" className="type-title-lg max-w-[18ch] text-foreground">
                 Tu cliente la acepta desde su celular.
               </h2>
