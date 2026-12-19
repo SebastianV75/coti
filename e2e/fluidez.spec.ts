@@ -119,10 +119,17 @@ test.describe("Respuesta inmediata", () => {
 });
 
 test.describe("Lo capturado en Nueva cotización", () => {
+  /** Salir de /nueva: por las pestañas en escritorio y por "volver" en celular, donde /nueva no tiene barra de secciones. */
+  const salir = (page: Page) =>
+    page
+      .getByRole("navigation", { name: "Principal" })
+      .getByRole("link", { name: "Mis precios" })
+      .or(page.getByRole("link", { name: "Todas las cotizaciones" }))
+      .click();
   const irYVolver = async (page: Page) => {
-    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis precios" }).click();
-    await expect(page).toHaveURL(/\/precios$/);
-    await page.getByRole("link", { name: "Nueva cotización" }).click();
+    await salir(page);
+    await expect(page).toHaveURL(/\/(precios)?$/);
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
     await expect(page).toHaveURL(/\/nueva$/);
   };
 
@@ -153,12 +160,12 @@ test.describe("Lo capturado en Nueva cotización", () => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Grabar nota de voz" }).click();
     await expect(page.getByText("Grabando 0:01")).toBeVisible();
-    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis precios" }).click();
-    await expect(page).toHaveURL(/\/precios$/);
+    await salir(page);
+    await expect(page).toHaveURL(/\/(precios)?$/);
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { micro: MediaStream }).micro.getTracks().map((t) => t.readyState)))
       .toEqual(["ended"]);
-    await page.getByRole("link", { name: "Nueva cotización" }).click();
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
     await expect(page.getByText(/Nota grabada/)).toBeVisible();
   });
 });

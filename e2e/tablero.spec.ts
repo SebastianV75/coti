@@ -72,7 +72,8 @@ test.describe("Tablero (/)", () => {
     await expect(page).toHaveURL(/\/nueva$/);
     await expect(page.getByRole("heading", { level: 1, name: "Cuéntale el trabajo a Coti." })).toBeVisible();
 
-    await page.getByRole("link", { name: "Coti, inicio" }).click();
+    // En celular, /nueva cambia el logo por "volver".
+    await page.getByRole("link", { name: "Coti, inicio" }).or(page.getByRole("link", { name: "Todas las cotizaciones" })).click();
     await expect(page).toHaveURL(/\/$/);
   });
 

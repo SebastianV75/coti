@@ -22,8 +22,7 @@ export default async function PreciosPage() {
       <TopBar active="precios" cta={conceptos.length > 0 ? "primary" : "quiet"} />
       <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-7 pb-24 pt-6 sm:pt-10">
         <PageHeader
-          eyebrow="Mis precios"
-          title="Lo que Coti usa para cotizar."
+          title="Mis precios"
           description="Coti solo cotiza con esta lista. Lo que no esté aquí queda para la visita."
         />
 

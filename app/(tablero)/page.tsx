@@ -82,8 +82,12 @@ export default async function Home() {
 
   return (
     <>
-      <TopBar active="cotizaciones" cta={quotes.some((q) => q.status !== "borrador") ? "primary" : "quiet"} />
-      <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-8 pb-24 pt-6 sm:pt-8">
+      <TopBar
+        active="cotizaciones"
+        titulo="Cotizaciones"
+        cta={quotes.some((q) => q.status !== "borrador") ? "primary" : "quiet"}
+      />
+      <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-6 pb-24 pt-5 sm:gap-8 sm:pt-8">
         <h1 className="sr-only">Tablero de cotizaciones</h1>
 
         <InvitarInstalar />

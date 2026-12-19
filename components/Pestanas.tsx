@@ -13,16 +13,19 @@ const DURACION = 220;
  */
 let cambio: { de?: string; a?: string; inicio: number } = { inicio: 0 };
 
-/** Las secciones de la app. La tocada se marca de inmediato, sin esperar a que llegue su página. */
+/**
+ * Las secciones de la app. La tocada se marca de inmediato, sin esperar a que llegue su página.
+ * `barra`: la barra de abajo del celular, con el ícono sobre el nombre, al alcance del pulgar.
+ */
 export default function Pestanas({
   items,
   active,
-  mobile = false,
+  barra = false,
   className,
 }: {
-  items: { key: string; href: string; label: string }[];
+  items: { key: string; href: string; label: string; icon?: React.ReactNode }[];
   active?: string;
-  mobile?: boolean;
+  barra?: boolean;
   className?: string;
 }) {
   const [tocada, setTocada] = useState<string | null>(null);
@@ -64,13 +67,26 @@ export default function Pestanas({
             aria-current={n.key === active ? "page" : undefined}
             onNavigate={() => setTocada(n.key)}
             className={cn(
-              "relative flex h-11 items-center rounded-lg font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",
-              mobile ? "flex-auto justify-center px-1 text-xs min-[400px]:text-sm" : "px-3 text-sm",
-              on ? "text-foreground" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
+              "relative flex items-center font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",
+              barra
+                ? "group/pestana min-h-14 flex-1 flex-col justify-center gap-0.5 text-xs [-webkit-touch-callout:none]"
+                : "h-11 rounded-lg px-3 text-sm",
+              on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              !barra && !on && "hover:bg-card/60"
             )}
           >
-            {on && (
-              <span aria-hidden data-fondo="" className="absolute inset-0 -z-10 origin-left rounded-lg bg-card shadow-sm" />
+            {barra ? (
+              /* El fondo va detrás del ícono, como una ficha: se ve con el pulgar encima del nombre. */
+              <span className="relative isolate flex h-8 w-14 items-center justify-center">
+                {on && (
+                  <span aria-hidden data-fondo="" className="absolute inset-0 -z-10 rounded-full bg-primary-soft" />
+                )}
+                <span aria-hidden className={cn("[&_svg]:size-[22px]", on && "text-primary-soft-foreground")}>
+                  {n.icon}
+                </span>
+              </span>
+            ) : (
+              on && <span aria-hidden data-fondo="" className="absolute inset-0 -z-10 origin-left rounded-lg bg-card shadow-sm" />
             )}
             {n.label}
           </Enlace>

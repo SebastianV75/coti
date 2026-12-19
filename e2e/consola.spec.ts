@@ -8,9 +8,9 @@ import { expect, expectNoHorizontalOverflow, test } from "./base";
 const PAGINAS: { ruta: string; titulo: string | RegExp; soloLector?: boolean }[] = [
   { ruta: "/", titulo: "Tablero de cotizaciones", soloLector: true },
   { ruta: "/nueva", titulo: "Cuéntale el trabajo a Coti." },
-  { ruta: "/precios", titulo: "Lo que Coti usa para cotizar." },
-  { ruta: "/negocio", titulo: "Lo que ve tu cliente de ti." },
-  { ruta: "/ayuda", titulo: "Cómo se usa Coti" },
+  { ruta: "/precios", titulo: "Mis precios" },
+  { ruta: "/negocio", titulo: "Mi negocio" },
+  { ruta: "/ayuda", titulo: "Ayuda" },
   { ruta: "/cotizacion/e2e-enviada", titulo: /Roberto Salas/ },
   { ruta: "/cotizacion/e2e-pagada", titulo: /Laura Mendoza/ },
   { ruta: "/pagar/e2e-aceptada", titulo: /^Su cotización de / },
