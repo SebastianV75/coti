@@ -6,7 +6,7 @@ import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import { anticipoDeCosto, contradiceAnticipo, etiquetaAnticipo } from "@/lib/anticipo";
 import { CONDICIONES_INICIALES } from "@/lib/business";
 import { saveBusiness } from "@/lib/business-store";
-import { aceptarPorCliente, cambiarAnticipo, editarCotizacion, transitionQuote } from "@/lib/quote-store";
+import { aceptarPorCliente, cambiarAnticipo, editarCotizacion, transitionQuote, versionCliente } from "@/lib/quote-store";
 import { canTransition } from "@/lib/schemas";
 import { NEGOCIO, crearCuenta, ctxId, cuenta, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
 
@@ -49,8 +49,10 @@ describe("condiciones congeladas", () => {
     await guardar(makeQuote({ id: "sin-mandar", folio: "COT-2026-0901", createdAt: hace(8) }));
     await pasar("mandada", "enviada");
     await cambiarNegocio();
-    expect((await aceptarPorCliente("mandada")).ok).toBe(true);
-    expect((await aceptarPorCliente("sin-mandar")).ok).toBe(false);
+    const mandada = (await leer("mandada"))!;
+    expect((await aceptarPorCliente("mandada", versionCliente(mandada))).ok).toBe(true);
+    const sinMandar = (await leer("sin-mandar"))!;
+    expect((await aceptarPorCliente("sin-mandar", versionCliente(sinMandar))).ok).toBe(false);
   });
 });
 

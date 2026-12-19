@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, FileTextIcon, MessageCircleQuestionMarkIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
-import type { Quote, QuoteStatus } from "@/lib/types";
+import type { QuoteStatus } from "@/lib/types";
+import type { QuoteCliente } from "@/lib/ganancia";
 import { etiquetaAnticipo } from "@/lib/anticipo";
 import { money2, TEXTO, unidadPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
@@ -28,6 +29,7 @@ export type Cuenta = { clabe: string; banco: string; titular: string };
  */
 export default function VistaCliente({
   quote,
+  version,
   businessName,
   businessPhone,
   cuenta,
@@ -35,7 +37,9 @@ export default function VistaCliente({
   vencida,
   porConfirmar,
 }: {
-  quote: Quote;
+  quote: QuoteCliente;
+  /** Huella de esta versión (versionCliente): si el negocio la cambió, el servidor no la acepta. */
+  version: string;
   businessName: string;
   /** Teléfono del negocio para "Tengo una duda". Vacío: no se ofrece. */
   businessPhone: string;
@@ -71,7 +75,11 @@ export default function VistaCliente({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/pagar/${quote.id}/aceptar`, { method: "POST" });
+      const res = await fetch(`/api/pagar/${quote.id}/aceptar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version }),
+      });
       if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
       else setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
     } catch {

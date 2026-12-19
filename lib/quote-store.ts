@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { calcularAnticipo } from "./anticipo";
@@ -8,6 +9,7 @@ import { cotizaciones, negocios } from "./db/esquema";
 import { aplicarDatos } from "./editar-datos";
 import { aplicarPartidas, partidasEditables } from "./editar-partidas";
 import { AppError } from "./errors";
+import { paraCliente } from "./ganancia";
 import { money2 } from "./format";
 import type { QuoteResumen } from "./quote-listado";
 import type { EditarCotizacionBody } from "./schemas";
@@ -27,7 +29,7 @@ export type QuoteNueva = Omit<Quote, "folio">;
 
 export type Cambio =
   | { ok: true; quote: Quote }
-  | { ok: false; reason: "not_found" | "invalid" | "sin_conceptos"; from?: Quote["status"] };
+  | { ok: false; reason: "not_found" | "invalid" | "sin_conceptos" | "cambio"; from?: Quote["status"] };
 
 function aQuote(f: Fila): Quote {
   return {
@@ -194,7 +196,7 @@ export async function insertQuote(negocioId: string, nueva: QuoteNueva): Promise
  */
 async function conCandado(
   donde: ReturnType<typeof esDe>,
-  cambiar: (q: Quote, condiciones: Condiciones, negocioId: string) => Partial<Quote> | "sin_conceptos" | null
+  cambiar: (q: Quote, condiciones: Condiciones, negocioId: string) => Partial<Quote> | "sin_conceptos" | "cambio" | null
 ): Promise<Cambio> {
   return getDb().transaction(async (tx: Ejecutor) => {
     const [f] = await tx.select().from(cotizaciones).where(donde).limit(1).for("update");
@@ -207,7 +209,7 @@ async function conCandado(
     const condiciones = condicionesDe(actual, negocio);
     const cambios = cambiar(actual, condiciones, f.negocioId);
     if (!cambios) return { ok: false as const, reason: "invalid" as const, from: actual.status };
-    if (cambios === "sin_conceptos") return { ok: false as const, reason: "sin_conceptos" as const, from: actual.status };
+    if (cambios === "sin_conceptos" || cambios === "cambio") return { ok: false as const, reason: cambios, from: actual.status };
     if (!Object.keys(cambios).length) return { ok: true as const, quote: actual };
     const nueva: Quote = { ...actual, ...cambios };
     nueva.condiciones = nueva.status === "borrador" ? undefined : condiciones;
@@ -252,17 +254,29 @@ export async function transitionQuote(
 }
 
 /**
- * El cliente acepta desde su link. Repetirlo (doble toque, volver a abrir) no cambia nada,
- * y una cotización perdida o vencida ya no se puede aceptar.
+ * Huella de lo que ve el cliente en su link (conceptos, montos, anticipo, descripción). La página
+ * la manda al aceptar: si el negocio cambió la cotización mientras tanto, ya no coincide.
+ */
+export function versionCliente(q: Quote): string {
+  return createHash("sha256").update(JSON.stringify({ ...paraCliente(q), status: undefined })).digest("base64url");
+}
+
+/**
+ * El cliente acepta desde su link. Repetirlo (doble toque, volver a abrir) no cambia nada.
+ * Solo se acepta una cotización enviada, vigente y en la versión que vio el cliente (`version`,
+ * ver versionCliente): un borrador o una cotización que el negocio cambió después no.
+ * Ya aceptada, el negocio no puede cambiar partidas ni anticipo, así que lo guardado es lo aceptado.
  *
  * `avisarA` es el negocio al que hay que avisarle: solo viene cuando la aceptó esta llamada.
  */
-export async function aceptarPorCliente(id: string): Promise<Cambio & { avisarA?: string }> {
+export async function aceptarPorCliente(id: string, version: string): Promise<Cambio & { avisarA?: string }> {
   let avisarA: string | undefined;
   const cambio = await conCandado(eq(cotizaciones.id, id), (q, { vigenciaDias }, negocioId) => {
     if (q.status === "aceptada" || q.status === "anticipo_pagado") return {};
     if (q.status === "perdida" || yaVencio(q.createdAt, vigenciaDias)) return null;
-    if (!q.items.length) return "sin_conceptos";
+    // Borrador o sin conceptos: el negocio todavía la prepara.
+    if (q.status !== "enviada" || !q.items.length) return "sin_conceptos";
+    if (version !== versionCliente(q)) return "cambio";
     avisarA = negocioId;
     const now = new Date();
     return {

@@ -1,7 +1,7 @@
 import Contenedor from "@/components/Contenedor";
 import Cambio from "@/components/Cambio";
 import Enlace from "@/components/Enlace";
-import { gananciaEstimada, paraCliente } from "@/lib/ganancia";
+import { gananciaEstimada, sinCostos } from "@/lib/ganancia";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, ChevronDownIcon, MessageSquareQuoteIcon } from "lucide-react";
@@ -119,7 +119,7 @@ export default async function QuotePage({
         )}
         {pideConceptos && conceptos}
         <QuoteActions
-          quote={paraCliente(quote)}
+          quote={sinCostos(quote)}
           preguntando={preguntando}
           sinTelefono={faltaTelefono(quote.cliente)}
           anticipo={
@@ -324,7 +324,7 @@ export default async function QuotePage({
         </Button>
 
         {editable ? (
-          <EditarCotizacion quote={paraCliente(quote)} catalogo={catalogo} encabezado={encabezado}>
+          <EditarCotizacion quote={sinCostos(quote)} catalogo={catalogo} encabezado={encabezado}>
             {cuerpo}
           </EditarCotizacion>
         ) : (

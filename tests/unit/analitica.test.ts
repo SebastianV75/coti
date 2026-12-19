@@ -30,6 +30,28 @@ describe("lo que se quita antes de mandar a PostHog", () => {
     expect(ocultar("class", "ph-mask")).toBe("ph-mask");
   });
 
+  it("tapa en la grabación el id de la cotización en atributos como data-id", () => {
+    expect(ocultarAtributo("data-id", ID, COTI)).toBe(":id");
+    expect(ocultarAtributo("id", `fila-${ID}`, COTI)).toBe("fila-:id");
+    expect(ocultarAtributo("data-state", "open", COTI)).toBe("open");
+  });
+
+  it("quita el id de la URL en los eventos de la grabación sin comprimir (meta) y deja los comprimidos", () => {
+    const comprimido = { type: 2, cv: "2024-10", data: "H4sIAAAA" };
+    const limpio = limpiarPropiedades({
+      $snapshot_data: [
+        { type: 4, data: { href: `${COTI}/pagar/${ID}`, width: 390, height: 844 }, timestamp: 1 },
+        { type: 5, data: { tag: "$url_changed", payload: { href: `${COTI}/cotizacion/${ID}` } }, timestamp: 2 },
+        comprimido,
+      ],
+    });
+    const eventos = limpio.$snapshot_data as unknown as { data: { href?: string; payload?: { href: string } } }[];
+    expect(eventos[0].data.href).toBe(`${COTI}/pagar/:id`);
+    expect(eventos[1].data.payload?.href).toBe(`${COTI}/cotizacion/:id`);
+    expect(eventos[2]).toBe(comprimido);
+    expect(JSON.stringify(limpio)).not.toContain(ID);
+  });
+
   it("clasifica la falla al generar", () => {
     expect([undefined, 429, 503, 500, 409, 200].map(tipoDeError)).toEqual([
       "network",

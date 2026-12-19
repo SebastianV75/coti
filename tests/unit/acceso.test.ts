@@ -98,6 +98,38 @@ describe("entrar con código", () => {
     expect(correos).toHaveLength(6);
   });
 
+  describe("cupo de códigos", () => {
+    beforeEach(() => vi.stubEnv("COTI_TRUST_PROXY", "1"));
+    afterEach(() => vi.unstubAllEnvs());
+    const desde = (ip: string, correo: string) =>
+      codigoRoute.POST(
+        pedir("/api/acceso/codigo", {
+          method: "POST",
+          body: JSON.stringify({ correo }),
+          headers: { "content-type": "application/json", "x-real-ip": ip },
+          cookie: "",
+        })
+      );
+
+    it("un extraño que agota su cupo no le bloquea los códigos al dueño del correo", async () => {
+      for (let i = 0; i < 6; i++) expect((await desde("203.0.113.9", "victima@ejemplo.mx")).status).toBe(200);
+      expect((await desde("203.0.113.9", "victima@ejemplo.mx")).status).toBe(429);
+      expect((await desde("198.51.100.7", "victima@ejemplo.mx")).status).toBe(200);
+    });
+
+    it("un mismo buzón tiene tope aunque las peticiones lleguen de muchas IPs", async () => {
+      for (let i = 0; i < 20; i++) expect((await desde(`203.0.113.${i}`, "buzon2@ejemplo.mx")).status).toBe(200);
+      expect((await desde("198.51.100.99", "buzon2@ejemplo.mx")).status).toBe(429);
+    });
+
+    it("los alias con +etiqueta y puntos de Gmail cuentan para el mismo buzón, y el correo va a lo escrito", async () => {
+      const alias = ["v.ictima@gmail.com", "victima+1@gmail.com", "vic.tima+x@googlemail.com", "victima@gmail.com", "VICTIMA+2@gmail.com", "v.i.c.t.i.m.a@gmail.com"];
+      for (const a of alias) expect((await desde("203.0.113.50", a)).status).toBe(200);
+      expect((await desde("203.0.113.50", "victima+7@gmail.com")).status).toBe(429);
+      expect(correos[1].para).toBe("victima+1@gmail.com");
+    });
+  });
+
   it("correo o código mal escritos → 400", async () => {
     expect((await pedirCodigo("no-es-correo")).status).toBe(400);
     expect((await conCodigo("a@ejemplo.mx", "12")).status).toBe(400);

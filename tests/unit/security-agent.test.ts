@@ -9,6 +9,9 @@ import {
   semaforo,
 } from "@/lib/security/agent-guard";
 import * as quotesRoute from "@/app/api/quotes/route";
+import { getDb } from "@/lib/db/cliente";
+import { negocios } from "@/lib/db/esquema";
+import { eq } from "drizzle-orm";
 import { crearCuenta, cuenta, pedir, setupDb } from "./helpers";
 
 const HOUR = 3_600_000;
@@ -54,6 +57,39 @@ describe("reservarCorrida (tope de gasto)", () => {
     expect((await reservarCorrida(negocioId, limits, en(24 * HOUR + 1))).ok).toBe(true);
   });
 
+  const conHistorial = (negocioId: string) =>
+    getDb().update(negocios).set({ createdAt: new Date(T0 - 30 * 24 * HOUR) }).where(eq(negocios.id, negocioId));
+
+  it("un negocio no se lleva todo el tope por hora de la app", async () => {
+    const otro = await crearCuenta("vecino2@ejemplo.mx", { precios: false });
+    const limits = { ...AMPLIO, perHour: 10, perBusinessHour: 3 };
+    for (let i = 0; i < 3; i++) expect((await reservarCorrida(cuenta().negocioId, limits, en(i))).ok).toBe(true);
+    expect(await reservarCorrida(cuenta().negocioId, limits, en(10))).toMatchObject({ ok: false, scope: "businessHour" });
+    expect((await reservarCorrida(otro.negocioId, limits, en(20))).ok).toBe(true);
+    expect((await reservarCorrida(cuenta().negocioId, limits, en(HOUR + 10))).ok).toBe(true);
+  });
+
+  it("un negocio nuevo tiene un tope diario menor que uno con historial", async () => {
+    const viejo = await crearCuenta("viejo@ejemplo.mx", { precios: false });
+    await conHistorial(viejo.negocioId);
+    const limits = { ...AMPLIO, perBusinessDay: 5, perNewBusinessDay: 2 };
+    for (let i = 0; i < 2; i++) expect((await reservarCorrida(cuenta().negocioId, limits, en(i))).ok).toBe(true);
+    expect(await reservarCorrida(cuenta().negocioId, limits, en(10))).toMatchObject({ ok: false, scope: "business" });
+    for (let i = 0; i < 5; i++) expect((await reservarCorrida(viejo.negocioId, limits, en(20 + i))).ok).toBe(true);
+  });
+
+  it("cuentas nuevas, juntas, no agotan el tope de la app para los negocios con historial", async () => {
+    const nuevas = [cuenta(), await crearCuenta("nueva1@ejemplo.mx", { precios: false }), await crearCuenta("nueva2@ejemplo.mx", { precios: false })];
+    const viejo = await crearCuenta("viejo2@ejemplo.mx", { precios: false });
+    await conHistorial(viejo.negocioId);
+    const limits = { ...AMPLIO, perHour: 10, newBusinessShare: 0.5 };
+    let pasaron = 0;
+    for (let i = 0; i < 12; i++) if ((await reservarCorrida(nuevas[i % 3].negocioId, limits, en(i))).ok) pasaron++;
+    expect(pasaron).toBe(5);
+    expect(await reservarCorrida(nuevas[0].negocioId, limits, en(50))).toMatchObject({ ok: false, scope: "hour" });
+    for (let i = 0; i < 5; i++) expect((await reservarCorrida(viejo.negocioId, limits, en(60 + i))).ok).toBe(true);
+  });
+
   it("varias a la vez no pasan juntas el último lugar", async () => {
     const limits = { ...AMPLIO, perHour: 3 };
     const r = await Promise.all(Array.from({ length: 8 }, () => reservarCorrida(cuenta().negocioId, limits)));
@@ -93,6 +129,32 @@ describe("Semaphore (concurrencia)", () => {
     }
   });
 
+  it("tope por dueño: cuenta activas y en cola, y se libera al terminar o al vencer la espera", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = new Semaphore();
+      const a1 = await s.acquire(1, 5, 1000, "a", 2);
+      const a2 = s.acquire(1, 5, 1000, "a", 2);
+      expect(await s.acquire(1, 5, 1000, "a", 2)).toBeNull();
+      const b = s.acquire(1, 5, 1000, "b", 2);
+      expect(s.queued).toBe(2);
+      a1!();
+      const a2r = await a2;
+      expect(a2r).toBeTypeOf("function");
+      // "a" tiene una activa: le cabe otra en cola.
+      const a3 = s.acquire(1, 5, 1000, "a", 2);
+      expect(s.queued).toBe(2);
+      vi.advanceTimersByTime(1001);
+      expect(await a3).toBeNull();
+      expect(await b).toBeNull();
+      a2r!();
+      expect(s.running).toBe(0);
+      expect(await s.acquire(1, 5, 1000, "a", 2)).toBeTypeOf("function");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("liberar dos veces no descuadra el contador", async () => {
     const s = new Semaphore();
     const r = await s.acquire(1, 0, 10);
@@ -104,6 +166,11 @@ describe("Semaphore (concurrencia)", () => {
 
 describe("guardAgentRun", () => {
   setupDb();
+  // Estas pruebas miden los topes de toda la app con un solo negocio nuevo.
+  beforeEach(() => {
+    vi.stubEnv("COTI_AGENT_NEW_BUSINESS_PCT", "100");
+    vi.stubEnv("COTI_AGENT_PER_BUSINESS", "10");
+  });
   afterEach(() => void vi.unstubAllEnvs());
   const correr = <T,>(fn: () => Promise<T>) => guardAgentRun(cuenta().negocioId, fn);
 
@@ -142,6 +209,25 @@ describe("guardAgentRun", () => {
     open();
     await expect(Promise.all(runs)).resolves.toEqual(["ok", "ok", "ok"]);
     expect(peak).toBe(2);
+    expect(semaforo().running).toBe(0);
+  });
+
+  it("un negocio no acapara los lugares ni la cola: el siguiente de otro negocio sí entra", async () => {
+    vi.stubEnv("COTI_AGENT_PER_BUSINESS", "2");
+    const otro = await crearCuenta("otro-slot@ejemplo.mx", { precios: false });
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const job = async () => {
+      await gate;
+      return "ok";
+    };
+    const mias = [correr(job), correr(job)];
+    const tercera = await correr(job).catch((e) => e);
+    expect(tercera.status).toBe(503);
+    const delOtro = guardAgentRun(otro.negocioId, job);
+    await vi.waitFor(() => expect(semaforo().running + semaforo().queued).toBe(3));
+    open();
+    await expect(Promise.all([...mias, delOtro])).resolves.toEqual(["ok", "ok", "ok"]);
     expect(semaforo().running).toBe(0);
   });
 

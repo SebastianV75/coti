@@ -60,6 +60,10 @@ Límites de gasto y abuso (el valor es el que se usa si no se definen):
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY` | `30` | Cotizaciones con IA por negocio en 24 horas. |
+| `COTI_MAX_AGENT_RUNS_PER_BUSINESS_HOUR` | `10` | Cotizaciones con IA por negocio en una hora. |
+| `COTI_MAX_AGENT_RUNS_PER_NEW_BUSINESS_DAY` | `10` | Tope en 24 horas de un negocio con menos de 7 días. |
+| `COTI_AGENT_NEW_BUSINESS_PCT` | `50` | Porcentaje de los topes por hora y por día de la app que pueden usar, entre todos, los negocios nuevos. |
+| `COTI_AGENT_PER_BUSINESS` | `2` | Cotizaciones de un mismo negocio corriendo o en cola a la vez. |
 | `COTI_MAX_AGENT_RUNS_PER_HOUR` | `40` | Cotizaciones con IA por hora, sumando a todos. |
 | `COTI_MAX_AGENT_RUNS_PER_DAY` | `300` | Lo mismo, por día. |
 | `COTI_AGENT_CONCURRENCY` | `2` | Cotizaciones al mismo tiempo; `COTI_AGENT_QUEUE` (4) esperan turno. |

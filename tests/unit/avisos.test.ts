@@ -1,12 +1,11 @@
 import webpush, { type PushSubscription } from "web-push";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as avisosRoute from "@/app/api/avisos/route";
-import * as aceptarRoute from "@/app/api/pagar/[id]/aceptar/route";
 import { avisarNegocio, avisoDeAceptada } from "@/lib/avisos";
 import { configAvisos } from "@/lib/avisos-config";
 import { esServicioPush } from "@/lib/avisos-input";
 import { guardarSuscripcion, MAX_EQUIPOS, suscripcionesDe } from "@/lib/avisos-store";
-import { crearCuenta, ctxId, cuenta, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
+import { aceptarComoCliente, crearCuenta, cuenta, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
 
 // `after` de Next solo existe dentro de una petición real: aquí se juntan las tareas para esperarlas.
 const pendientes: (() => Promise<unknown>)[] = [];
@@ -54,8 +53,7 @@ const api = (method: "POST" | "DELETE", body: unknown, cookie?: string) =>
   );
 
 const enviada = () => guardar(makeQuote({ id: "enviada", folio: "COT-2026-0117", status: "enviada" }));
-const aceptar = (cookie = "") =>
-  aceptarRoute.POST(pedir("/api/pagar/enviada/aceptar", { method: "POST", cookie }), ctxId("enviada"));
+const aceptar = (cookie = "") => aceptarComoCliente("enviada", { cookie });
 
 describe("llaves VAPID", () => {
   const completas = { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };

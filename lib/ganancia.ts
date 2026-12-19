@@ -36,11 +36,33 @@ export function gananciaEstimada(items: readonly LineItem[]): Ganancia {
   };
 }
 
+/** Lo único que ve el cliente en su link: la página se serializa entera a su navegador. */
+export type QuoteCliente = Pick<Quote, "id" | "folio" | "status" | "subtotal" | "iva" | "total" | "anticipo" | "anticipoRegla"> & {
+  trabajo: Pick<Quote["trabajo"], "descripcion">;
+  items: Pick<LineItem, "descripcion" | "cantidad" | "unidad" | "total">[];
+};
+
 /**
- * Copia de la cotización para lo que ve el cliente (página de pago, imágenes para compartir):
- * sin costos. La ganancia se calcula con ellos, así que sin costos tampoco hay ganancia.
+ * Copia para la página del cliente con solo los campos que muestra (lista explícita): sin costos,
+ * transcripción, pasos del agente ni datos de contacto. Un campo nuevo de Quote no se cuela.
  */
-export function paraCliente(quote: Quote): Quote {
+export function paraCliente(q: Quote): QuoteCliente {
+  return {
+    id: q.id,
+    folio: q.folio,
+    status: q.status,
+    trabajo: { descripcion: q.trabajo.descripcion },
+    items: q.items.map(({ descripcion, cantidad, unidad, total }) => ({ descripcion, cantidad, unidad, total })),
+    subtotal: q.subtotal,
+    iva: q.iva,
+    total: q.total,
+    anticipo: q.anticipo,
+    anticipoRegla: q.anticipoRegla,
+  };
+}
+
+/** Copia para las pantallas del dueño: todo menos los costos (no salen del servidor). */
+export function sinCostos(quote: Quote): Quote {
   return {
     ...quote,
     items: quote.items.map((it) => {

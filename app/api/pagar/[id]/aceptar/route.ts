@@ -5,6 +5,7 @@ import { errorResponse, toErrorResponse } from "@/lib/errors";
 import { getPostHogServer } from "@/lib/posthog-server";
 import { aceptarPorCliente } from "@/lib/quote-store";
 import { parseId } from "@/lib/schemas";
+import { readJsonLimited } from "@/lib/security/body-limit";
 import { usuarioDe } from "@/lib/sesion";
 import type { Quote } from "@/lib/types";
 
@@ -14,9 +15,15 @@ export const runtime = "nodejs";
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const id = parseId((await params).id);
-    const r = await aceptarPorCliente(id);
+    // La versión que vio el cliente (versionCliente): sin ella no se acepta a ciegas.
+    const body = (await readJsonLimited(req, 1024)) as { version?: unknown } | null;
+    const version = typeof body?.version === "string" ? body.version : "";
+    const r = await aceptarPorCliente(id, version);
     if (!r.ok) {
       if (r.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
+      if (r.reason === "cambio") {
+        return errorResponse("El negocio actualizó esta cotización. Recargue la página para ver la versión nueva antes de aceptarla.", 409);
+      }
       return r.reason === "sin_conceptos"
         ? errorResponse("El negocio todavía está preparando esta cotización. Ábrela otra vez cuando te avise.", 400)
         : errorResponse("Esta cotización ya no está vigente. Pídele al negocio una nueva.", 400);
