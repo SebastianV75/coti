@@ -178,6 +178,13 @@ describe("buildQuotePdf", () => {
       expect(solo.text).not.toContain("POR CONFIRMAR");
     });
 
+    it("no lleva los avisos del modo demo: son para el dueño", async () => {
+      const faltantes = ["La nota no trae medidas: usé 78 m² de ejemplo del demo. Mide en la visita.", "Revisar humedad en el muro"];
+      const [p1] = await pagesContent(await buildQuotePdf(makeQuote({ faltantes }), { business: NEGOCIO }));
+      expect(p1.text).toContain("Revisar humedad en el muro");
+      expect(p1.text).not.toContain("del demo");
+    });
+
     it("no aparece si no hay faltantes", async () => {
       for (const faltantes of [undefined, [], ["   "]]) {
         const [p1] = await pagesContent(await buildQuotePdf(makeQuote({ faltantes }), { business: NEGOCIO }));
