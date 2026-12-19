@@ -106,13 +106,15 @@ reviews:
           Pass if every new or changed database query in app/api or lib that reads or writes
           quotes, catalog, business settings or push subscriptions is filtered by the business id
           from the authenticated session. Fail if any such query uses only an id from the request.
-          Pass if the PR does not touch database access.
+          Pass if none of the files changed in this PR are under app/api, lib or drizzle.
+          Use the PR's changed-file list from GitHub, not the local git history, which may be shallow.
       - name: "Privacy promises"
         mode: warning
         instructions: |
           Fail if the PR starts storing photos or audio, sends catalog prices to the AI model,
           or sends personal data or quote ids to PostHog, without also updating app/privacidad.
-          Otherwise pass.
+          Otherwise pass. Pass if none of the files changed in this PR are under app, lib or components.
+          Use the PR's changed-file list from GitHub, not the local git history, which may be shallow.
 
   tools:
     # Spanish UI copy produces false positives in an English grammar checker.
