@@ -59,7 +59,7 @@ export default function ConsolaAgente({
                     : "bg-console-subtle"
               )}
             />
-            <span className="type-eyebrow text-console-foreground">{statusLabel}</span>
+            <span className="type-label text-console-foreground">{statusLabel}</span>
           </div>
           {demo && <Badge variant="console">Demo</Badge>}
         </div>
@@ -68,7 +68,7 @@ export default function ConsolaAgente({
         {phase === "done" && quote && <TicketImpreso ref={ticketRef} quote={quote} />}
 
         <div className="px-5 py-5">
-          {phase === "done" && <p className="type-eyebrow mb-4 text-console-subtle">Cómo la armé</p>}
+          {phase === "done" && <p className="type-label mb-4 text-console-muted">Cómo la armé</p>}
           {phase === "idle" && (
             <div className="flex flex-col gap-4">
               <p className="type-body text-console-foreground">
