@@ -69,7 +69,7 @@ Antes de crear algo, revisa si ya existe:
 | Pie de página | `PieDePagina`: con sesión es una franja con ayuda y lo legal (las pantallas ya están en las pestañas); `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
 | Enlace interno | `Enlace`, que marca la espera |
 | Acción | `Button`; si cambia de texto al guardar, `ButtonFaces`. Las de consulta de una cotización (PDF, vista del cliente, reenviar) van en una fila de atajos, no apiladas |
-| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`), como en `/nueva`, `/negocio` y el editor de la cotización. Dentro de una `Card`, la tarjeta lleva `overflow-clip`: con `overflow-hidden` la barra no se pega |
+| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`), como en `/nueva`, `/negocio`, `/bienvenida` y el editor de la cotización. Con `data-slot="barra-fija"` el foco de un campo con error no queda tapado por ella. Dentro de una `Card`, la tarjeta lleva `overflow-clip`: con `overflow-hidden` la barra no se pega |
 | Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |
 | Error de un campo | `FieldError`, con `aria-invalid` en el campo |
 | Detalle escondido | `Collapsible`, no `<details>` |

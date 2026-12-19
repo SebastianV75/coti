@@ -367,6 +367,12 @@
       scroll-padding-top: 5.5rem;
     }
   }
+  /* Barra de continuar pegada abajo en celular (bienvenida): el campo enfocado queda arriba de ella. */
+  html:has([data-slot="barra-fija"]) {
+    @media (width < 40rem) {
+      scroll-padding-bottom: 10rem;
+    }
+  }
   body {
     @apply bg-background text-foreground;
     /* Con el celular de lado, la muesca no tapa el contenido. De pie vale 0. */
