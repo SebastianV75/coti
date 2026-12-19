@@ -149,9 +149,11 @@ describe("recordatorioMensaje", () => {
 });
 
 describe("whatsapp", () => {
-  it("10 dígitos llevan la lada 52; 13 se dejan igual; se quitan espacios y signos", () => {
+  it("10 dígitos llevan la lada 52; el 1 de celular viejo se quita; se quitan espacios y signos", () => {
     expect(waPhone("33 1234 5678")).toBe("523312345678");
-    expect(waPhone("5213318425590")).toBe("5213318425590");
+    expect(waPhone("33-1234-5678")).toBe("523312345678");
+    expect(waPhone("5213318425590")).toBe("523318425590");
+    expect(waPhone("+52 1 33 1842 5590")).toBe("523318425590");
     expect(waPhone("+52 (33) 1842-5590")).toBe("523318425590");
   });
 
@@ -190,5 +192,8 @@ describe("linkDeDuda", () => {
     );
     expect(linkDeDuda("", "COT-2026-0001")).toBeNull();
     expect(linkDeDuda("3615", "COT-2026-0001")).toBeNull();
+    // Con la extensión pegada sería otro número: mejor sin link.
+    expect(linkDeDuda("(33) 3615-2048 ext. 5", "COT-2026-0001")).toBeNull();
+    expect(linkDeDuda("+52 1 33 3615 2048", "COT-2026-0001")).toMatch(/^https:\/\/wa\.me\/523336152048\?/);
   });
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { mensajes } from "./zod-mensajes";
 import { ANTICIPO_PCT_MAX, ANTICIPO_PCT_MIN } from "./anticipo";
+import { normalizarTelefono } from "./cliente";
 import { cleanPhone, cleanText } from "./security/sanitize-read";
 
 /** Datos del negocio que se editan desde la app. Compartido por el formulario y la API (sin Node). */
@@ -60,7 +61,8 @@ export const negocioInputSchema = z.object(
       .string(mensajes("El teléfono debe ser texto.", "Falta el teléfono."))
       .max(60, "El teléfono es demasiado largo.")
       .transform(cleanPhone)
-      .refine((t) => t.replace(/\D/g, "").length >= 8, "Escribe el teléfono del negocio, por ejemplo 33 3615 2048."),
+      // El cliente le escribe a este número por WhatsApp: una extensión pegada lo volvería otro número.
+      .refine((t) => normalizarTelefono(t) !== null, "Escribe el WhatsApp del negocio a 10 dígitos, sin extensión, por ejemplo 33 3615 2048."),
     ciudad: texto("la ciudad", NEGOCIO_LIMITS.ciudad),
     giro: texto("el giro", NEGOCIO_LIMITS.giro, { requerido: false }),
     condicionesPago: texto("las condiciones de pago", NEGOCIO_LIMITS.condicionesPago, { multiline: true }),

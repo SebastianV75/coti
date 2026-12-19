@@ -89,8 +89,9 @@ export default function VistaCliente({
     }
   }
 
+  // wrap-anywhere se hereda: un nombre larguísimo sin espacios se parte en vez de ensanchar la página.
   return (
-    <div className="flex w-full max-w-[420px] flex-col gap-4">
+    <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
       <div className="flex justify-center">
         <Logo />
       </div>
@@ -101,10 +102,10 @@ export default function VistaCliente({
           <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
             <div className="flex flex-col gap-1">
               <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-                <span className="break-words">{businessName}</span>
+                <span>{businessName}</span>
                 <Folio>{quote.folio}</Folio>
               </p>
-              <h1 id="cotizacion-titulo" className="type-title break-words text-foreground">
+              <h1 id="cotizacion-titulo" className="type-title text-foreground">
                 {trabajo ? `Su cotización de ${minuscula(trabajo)}` : "Su cotización"}
               </h1>
             </div>
@@ -116,7 +117,7 @@ export default function VistaCliente({
               {quote.items.map((it, i) => (
                 <li key={i} className="flex items-start justify-between gap-3 py-3">
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="type-body-sm break-words text-foreground">{it.descripcion}</span>
+                    <span className="type-body-sm text-foreground">{it.descripcion}</span>
                     <span className="type-code tnum text-muted-foreground">
                       {it.cantidad} {unidadPlural(it.cantidad, it.unidad)}
                     </span>
@@ -139,7 +140,7 @@ export default function VistaCliente({
                 <p className="type-eyebrow text-muted-foreground">Por confirmar en la visita</p>
                 <ul className="type-body-sm flex list-disc flex-col gap-1 pl-4 text-foreground marker:text-primary-text">
                   {porConfirmar.map((f, i) => (
-                    <li key={i} className="break-words">
+                    <li key={i}>
                       {f}
                     </li>
                   ))}
@@ -185,7 +186,7 @@ export default function VistaCliente({
             ) : (
               <>
                 <h2 className="type-caption text-console-muted">{etiquetaAnticipo(quote)} para apartar la fecha</h2>
-                <p className="type-amount-xl mt-1 break-words">{money2(quote.anticipo)}</p>
+                <p className="type-amount-xl mt-1">{money2(quote.anticipo)}</p>
                 <p className="type-caption tnum text-console-muted">
                   de un total de {money2(quote.total)} · {TEXTO.saldo}: {money2(saldo)}
                 </p>
@@ -354,7 +355,7 @@ function Dato({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="type-eyebrow text-muted-foreground">{label}</dt>
-      <dd className="type-body-sm break-words text-foreground">{value}</dd>
+      <dd className="type-body-sm text-foreground">{value}</dd>
     </div>
   );
 }
