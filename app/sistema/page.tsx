@@ -320,7 +320,7 @@ export default function SistemaPage() {
           </div>
         </Section>
 
-        <Section id="tipografia" title="Tipografía" lead="Geist gruesa y apretada para títulos y montos, normal para leer. Geist Mono para folios, medidas y etiquetas. Nada por debajo de 13 px.">
+        <Section id="tipografia" title="Tipografía" lead="Geist gruesa y apretada para títulos y montos, normal para leer. Geist Mono para folios, medidas y el rótulo del ticket. Nada por debajo de 13 px.">
           <Card className="py-0">
             <div className="flex flex-col divide-y">
               {TYPE.map(([token, spec, use, sample]) => (
@@ -337,7 +337,7 @@ export default function SistemaPage() {
           </Card>
           <Card>
             <CardContent className="flex max-w-[68ch] flex-col gap-3">
-              <p className="type-eyebrow text-primary-text">Texto corrido</p>
+              <p className="type-label text-muted-foreground">Texto corrido</p>
               <p className="type-body">
                 Coti escucha la nota de voz, lee las fotos y busca en <strong>tus precios</strong>.
                 Arma la cotización con IVA y el anticipo que tú pides, y te la deja lista para mandar por

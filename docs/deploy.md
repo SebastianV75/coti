@@ -22,9 +22,9 @@ GitHub Actions construye la imagen en cada push a esas ramas
 | Momento | Qué se revisa |
 |---|---|
 | En la rama, antes de integrarla a `dev` | `pnpm typecheck`, `pnpm lint`, `pnpm test` y las E2E de lo que cambió: `E2E_PORT=<libre> pnpm test:e2e e2e/<archivo>.spec.ts` |
-| Push a `dev` | [`ci.yml`](../.github/workflows/ci.yml): tipos, lint, unitarias y build |
+| Push a `dev` | [`ci.yml`](../.github/workflows/ci.yml): tipos, lint, unitarias y build. Si falla, no se publica ni se despliega |
 | PR de `dev` a `main` | Lo mismo y todas las E2E ([`e2e.yml`](../.github/workflows/e2e.yml)) |
-| Push a `main` | Nada más: se publica lo que ya pasó en el PR |
+| Push a `main` | Se repiten las dos sobre el commit fusionado. Si una falla, no se publica ni se despliega |
 
 `main` está protegida en GitHub: solo recibe PR, con las dos revisiones en verde, y la regla también vale para el
 dueño del repo. El PR se fusiona con «Create a merge commit»: con squash, `dev` y `main` dejarían de compartir historia.
@@ -153,7 +153,9 @@ hacia Cloudflare: no se abren puertos ni se expone la IP. Cloudflare pone el cer
 
 Cada push a `dev` o `main` corre [`imagen.yml`](../.github/workflows/imagen.yml):
 
-1. GitHub construye la imagen y la publica en GHCR con la etiqueta de la rama.
+1. GitHub corre las revisiones (en `dev`, [`ci.yml`](../.github/workflows/ci.yml); en `main`, además
+   [`e2e.yml`](../.github/workflows/e2e.yml)). Si pasan, construye la imagen y la publica en GHCR con la etiqueta de la
+   rama.
 2. Cuando ya está publicada, GitHub le avisa a Coolify: `POST https://coolify.sebasval.dev/api/v1/deploy`, con un token
    y el uuid de la aplicación de esa rama.
 3. Coolify descarga la imagen y reemplaza el contenedor.
