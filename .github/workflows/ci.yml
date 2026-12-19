@@ -1,10 +1,9 @@
 name: CI
 
-# Las pruebas de navegador van en e2e.yml, solo en el PR a main. En push a main no se repite
-# nada: main solo recibe PR con todo en verde (regla de la rama).
+# Runs on the PR to main, and from imagen.yml on every push to dev or main, before publishing.
+# No push trigger here: it would run the same checks twice.
 on:
-  push:
-    branches: [dev]
+  workflow_call:
   pull_request:
     branches: [main]
 
