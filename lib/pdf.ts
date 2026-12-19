@@ -10,7 +10,7 @@ import {
 import type { Quote } from "./types";
 import { etiquetaOficio } from "./catalog";
 import { calculoTexto, longDate, money2, numero, telefonoMx, TEXTO } from "./format";
-import { quitarFaltantes } from "./cliente";
+import { faltantesDelCliente } from "./cliente";
 import { condicionesDe, urlPublica, type BusinessProfile } from "./business";
 import { totalConLetra } from "./numero-letra";
 
@@ -384,11 +384,10 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   y -= boxH + 22;
 
   // ── Por confirmar en la visita ────────────────────────────────────────────
-  // Nombre y teléfono del cliente se piden en la app, no en la visita: no salen aquí.
-  const faltantes = quitarFaltantes(
-    (quote.faltantes ?? []).map((f) => String(f ?? "")),
-    { nombre: true, telefono: true }
-  ).filter((f) => sanitize(regular, f));
+  // El PDF es del cliente: sin nombre ni teléfono (se piden en la app) ni el aviso del demo.
+  const faltantes = faltantesDelCliente((quote.faltantes ?? []).map((f) => String(f ?? ""))).filter((f) =>
+    sanitize(regular, f)
+  );
   if (faltantes.length) {
     const textW = CW - 44;
     const wrapped = faltantes.map((f) => wrapText(regular, 9.5, f, textW));

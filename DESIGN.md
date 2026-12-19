@@ -47,7 +47,7 @@ Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](com
 
 **Movimiento.** `ease-out` para entrar y responder, `ease-in-out` para mover en pantalla, nunca `ease-in`. Presionar 150–160 ms, menús y avisos 200 ms. Todo respeta `prefers-reduced-motion`. En la portada, el movimiento con el scroll usa `scroll-rise`, `scroll-tilt`, `scroll-drift`, `scroll-ticker` y `scroll-stamp` (escalonar con `--retraso`): solo mueve, gira o escala, nunca cambia la opacidad, y queda quieto sin `animation-timeline` o con movimiento reducido. Fuera de la portada no se usa.
 
-**Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta. `type-hero` (tamaño según su `@container`) y la cuadrícula `bg-libreta` son solo del hero de la portada.
+**Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta. Lo mismo `type-eyebrow` (mono en mayúsculas): rotula el ticket; fuera de él, encabezados de pantalla, paneles y la consola, la etiqueta es `type-label` en minúsculas. `type-hero` (tamaño según su `@container`) y la cuadrícula `bg-libreta` son solo del hero de la portada.
 
 **Hero de la portada.** Primero de qué trata, luego cómo: el `h1` dice "Cotizaciones en un dos por tres." y la suma "Foto + nota de voz = cotización." va debajo como texto (`type-title-lg`, `type-display` desde `sm`). `type-hero` está calculado para que el título quepa en dos renglones desde 360 px; "dos por tres." no se parte. A 390 × 844 el primer pantallazo llega hasta los checks. El bloque va en tres grupos (qué es, qué te da, qué haces) con poco aire dentro de cada uno y más entre ellos. "Cotización" se dice una vez por renglón: el subtítulo la retoma con "Mándala".
 
@@ -69,7 +69,7 @@ Antes de crear algo, revisa si ya existe:
 | Pie de página | `PieDePagina`: con sesión es una franja con ayuda y lo legal (las pantallas ya están en las pestañas); `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
 | Enlace interno | `Enlace`, que marca la espera |
 | Acción | `Button`; si cambia de texto al guardar, `ButtonFaces`. Las de consulta de una cotización (PDF, vista del cliente, reenviar) van en una fila de atajos, no apiladas |
-| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`), como en `/nueva`, `/negocio` y el editor de la cotización. Dentro de una `Card`, la tarjeta lleva `overflow-clip`: con `overflow-hidden` la barra no se pega |
+| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`), como en `/nueva`, `/negocio`, `/bienvenida` y el editor de la cotización. Con `data-slot="barra-fija"` el foco de un campo con error no queda tapado por ella. Dentro de una `Card`, la tarjeta lleva `overflow-clip`: con `overflow-hidden` la barra no se pega |
 | Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |
 | Error de un campo | `FieldError`, con `aria-invalid` en el campo |
 | Detalle escondido | `Collapsible`, no `<details>` |

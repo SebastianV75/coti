@@ -197,7 +197,8 @@ const temas = (avisos: boolean): Tema[] => [
 export default function AyudaPage() {
   return (
     <>
-      <TopBar active="ayuda" />
+      {/* El botón azul es "Hacer una cotización", al final de la ayuda. */}
+      <TopBar active="ayuda" cta="quiet" />
       <Contenedor as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10">
         <PageHeader eyebrow="Ayuda" title="Cómo se usa Coti" />
         <TemasPlegables temas={temas(configAvisos() !== null)}>

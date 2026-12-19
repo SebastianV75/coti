@@ -2,6 +2,7 @@ import { CATALOG, etiquetaOficio } from "./catalog";
 import type { AgentRead } from "./ai";
 import { canonUnit, conceptoEnTexto, FUERA_DE_CATALOGO, matchByText, norm, raices, type ConceptoLeido } from "./pricing";
 import type { PriceEntry } from "./types";
+import { MARCA_DEMO } from "./cliente";
 
 /**
  * Modo demo (sin llave de IA). Sin nota devuelve la cotización de ejemplo de siempre.
@@ -208,7 +209,7 @@ export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG
   const usaArea = oficio in AREA_EJEMPLO;
   if (area === null && usaArea) {
     area = AREA_EJEMPLO[oficio];
-    faltantes.push(`La nota no trae medidas: usé ${area} m² de ejemplo del demo. Mide en la visita.`);
+    faltantes.push(`La nota no trae medidas: usé ${area} m² ${MARCA_DEMO}. Mide en la visita.`);
   }
 
   const parsed = parseCliente(text);
