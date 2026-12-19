@@ -362,15 +362,28 @@
   }
   /* La barra de arriba (TopBar) es fija: el foco y los anclajes quedan debajo de ella, no tapados. */
   html:has([data-slot="topbar"]) {
-    scroll-padding-top: 8rem;
-    @media (width >= 40rem) {
-      scroll-padding-top: 5.5rem;
+    scroll-padding-top: 5.5rem;
+  }
+  /*
+   * Barra de secciones abajo en celular (TopBar). --barra-app es su alto: lo que va pegado abajo
+   * (la barra de guardar, los avisos) se sube eso, y la página reserva ese espacio al final.
+   */
+  :root {
+    --barra-app: 0px;
+  }
+  html:has([data-slot="barra-app"]) {
+    @media (width < 40rem) {
+      --barra-app: calc(3.5rem + 1.5px + env(safe-area-inset-bottom, 0px));
+      scroll-padding-bottom: calc(var(--barra-app) + 1rem);
+      body {
+        padding-bottom: var(--barra-app);
+      }
     }
   }
   /* Barra de continuar pegada abajo en celular (bienvenida): el campo enfocado queda arriba de ella. */
   html:has([data-slot="barra-fija"]) {
     @media (width < 40rem) {
-      scroll-padding-bottom: 10rem;
+      scroll-padding-bottom: calc(var(--barra-app) + 10rem);
     }
   }
   body {
@@ -396,6 +409,13 @@
   ::selection {
     background: var(--primary-soft);
     color: var(--primary-soft-foreground);
+  }
+}
+
+/* Sin capa para ganarle a las utilidades del botón: el flotante de "Nueva cotización" taparía la barra de guardar. */
+@media (width < 40rem) {
+  html:has([data-slot="barra-fija"]) [data-flotante] {
+    display: none;
   }
 }
 

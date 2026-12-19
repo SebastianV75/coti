@@ -123,7 +123,11 @@ export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
         </p>
       )}
       {/* En celular el formulario es largo: guardar se queda a la mano, pegado abajo. */}
-      <div className="max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm">
+      {/* Encima de la barra de secciones (--barra-app), que ya cubre el borde de abajo del celular. */}
+      <div
+        data-slot="barra-fija"
+        className="max-sm:sticky max-sm:bottom-(--barra-app) max-sm:z-20 max-sm:-mx-4 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:py-3 max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
+      >
         <Button type="submit" disabled={busy} aria-busy={busy} className="max-sm:w-full">
           {busy && <Spinner data-icon="inline-start" />}
           {busy ? "Guardando…" : "Guardar datos"}

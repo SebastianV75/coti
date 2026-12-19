@@ -123,7 +123,7 @@ export default function EditarCotizacion({
 
   return (
     <>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
         {encabezado}
         {!abierto && (
           <Button ref={abrirRef} variant="outline" className="h-11 w-full sm:w-auto" onClick={abrir}>

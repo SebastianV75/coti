@@ -19,7 +19,7 @@ export default async function NuevaPage() {
   const catalogo = await listCatalog(negocio.id);
   return (
     <>
-      <TopBar active="nueva" />
+      <TopBar active="nueva" volver={{ href: "/", texto: "Cotizaciones", etiqueta: "Todas las cotizaciones" }} />
       <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-4 pb-24 pt-5 sm:gap-6 sm:pt-10">
         <PageHeader
           eyebrow="Nueva cotización"

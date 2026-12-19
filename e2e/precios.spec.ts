@@ -7,7 +7,7 @@ import { expect, expectNoHorizontalOverflow, mx0, mx2, test } from "./base";
 test.describe("Mis precios (/precios)", () => {
   test("muestra la lista por categoría, con unidad y precio, y cada concepto se puede cambiar", async ({ page }) => {
     await page.goto("/precios");
-    await expect(page.getByRole("heading", { level: 1, name: "Lo que Coti usa para cotizar." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Mis precios" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis precios" })).toHaveAttribute(
       "aria-current",
       "page"
