@@ -5,7 +5,7 @@ import { avisarNegocio, avisoDeAceptada } from "@/lib/avisos";
 import { configAvisos } from "@/lib/avisos-config";
 import { esServicioPush } from "@/lib/avisos-input";
 import { guardarSuscripcion, MAX_EQUIPOS, suscripcionesDe } from "@/lib/avisos-store";
-import { aceptarComoCliente, crearCuenta, ctxId, cuenta, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
+import { aceptarComoCliente, crearCuenta, cuenta, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
 
 // `after` de Next solo existe dentro de una petición real: aquí se juntan las tareas para esperarlas.
 const pendientes: (() => Promise<unknown>)[] = [];
