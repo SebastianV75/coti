@@ -97,7 +97,7 @@ describe("GET /api/quotes", () => {
 describe("POST /api/quotes", () => {
   it("crea una cotización en modo demo y la guarda", async () => {
     const form = new FormData();
-    form.append("photos", file("a.jpg", "image/jpeg"));
+    form.append("photos", new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "a.jpg", { type: "image/jpeg" }));
     form.append("audio", file("nota.webm", "audio/webm;codecs=opus"));
     form.append("note", "azotea de 78 m2");
     const res = await post(form);
@@ -114,6 +114,16 @@ describe("POST /api/quotes", () => {
     const get = await quoteRoute.GET(pedir(`/api/quotes/${body.quote.id}`), ctxId(body.quote.id));
     expect(get.status).toBe(200);
     expect((await get.json()).quote.folio).toBe(body.quote.folio);
+  });
+
+  it("rechaza un texto renombrado a .png con 400 y no guarda nada", async () => {
+    const form = new FormData();
+    form.append("photos", file("falso.png", "image/png", "no soy una foto"));
+    form.append("note", "pintar sala");
+    const res = await post(form);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/"falso\.png" no es una foto/);
+    expect((await (await quotesRoute.GET(pedir("/api/quotes"))).json()).quotes).toHaveLength(2);
   });
 
   it("dos POST simultáneos reciben folios distintos", async () => {
@@ -244,6 +254,25 @@ describe("PATCH/PUT /api/quotes/[id]", () => {
     const res = await patch("perdida-1", { status: "anticipo_pagado" });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/No se puede pasar/);
+  });
+
+  it("reabrir una perdida que ya se mandó la regresa a enviada, sin cambiar sus fechas", async () => {
+    const fechas = { enviadaAt: "2026-01-05T12:00:00.000Z", followUpAt: "2026-01-08T12:00:00.000Z" };
+    await guardar(makeQuote({ id: "reabrir-1", folio: "COT-2026-0952", status: "perdida", ...fechas }));
+    const mal = await patch("reabrir-1", { status: "borrador" });
+    expect(mal.status).toBe(400);
+    expect((await mal.json()).error).toMatch(/No se puede pasar/);
+    const res = await patch("reabrir-1", { status: "enviada" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).quote).toMatchObject({ status: "enviada", ...fechas });
+  });
+
+  it("reabrir una perdida que nunca se mandó solo la regresa a borrador", async () => {
+    await guardar(makeQuote({ id: "reabrir-2", folio: "COT-2026-0953", status: "perdida" }));
+    expect((await patch("reabrir-2", { status: "enviada" })).status).toBe(400);
+    const res = await patch("reabrir-2", { status: "borrador" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).quote.status).toBe("borrador");
   });
 
   it("repetir el mismo estado es idempotente", async () => {

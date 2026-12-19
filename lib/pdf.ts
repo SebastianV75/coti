@@ -384,7 +384,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   y -= boxH + 22;
 
   // ── Por confirmar en la visita ────────────────────────────────────────────
-  // El PDF es del cliente: sin nombre ni teléfono (se piden en la app) ni avisos del demo.
+  // El PDF es del cliente: sin nombre ni teléfono (se piden en la app) ni el aviso del demo.
   const faltantes = faltantesDelCliente((quote.faltantes ?? []).map((f) => String(f ?? ""))).filter((f) =>
     sanitize(regular, f)
   );

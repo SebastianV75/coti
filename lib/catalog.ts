@@ -4,7 +4,7 @@ import type { PriceEntry } from "./types";
  * Lista de ejemplo, con precios de mercado de Guadalajara (jul-dic 2026). La usan el modo
  * demo (sus reglas nombran estos conceptos), los evals y las pruebas. Cada negocio cotiza con
  * la suya, que carga en /bienvenida y cambia en /precios (ver lib/catalog-store.ts).
- * Los costos son de ejemplo (margen de 30 a 45 %) para que cada cotización muestre la ganancia
+ * Los costos son de ejemplo (ganancia de 30 a 45 % del precio) para que cada cotización muestre la ganancia
  * estimada. Nunca llegan al cliente (`paraCliente` y `sinCostos` en lib/ganancia.ts) ni al modelo
  * (`catalogContext` en lib/ai.ts solo manda id, categoría, concepto y unidad).
  */

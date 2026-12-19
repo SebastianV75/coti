@@ -76,10 +76,16 @@ export function quitarFaltantes(
   });
 }
 
+/** Lo que ve el cliente en lugar del aviso del demo: el área de ejemplo sí entra en el precio. */
+export const AVISO_MEDIDAS = "Las medidas se confirman en la visita.";
+
 /**
  * Lo que ve el cliente en "Por confirmar en la visita" (su página y el PDF): sin nombre ni
- * teléfono, que el dueño completa en la app, y sin los avisos del modo demo.
+ * teléfono, que el dueño completa en la app. El aviso del modo demo queda para el dueño; el
+ * cliente ve que las medidas se confirman en la visita.
  */
 export function faltantesDelCliente(faltantes: string[] | undefined): string[] {
-  return quitarFaltantes(faltantes, { nombre: true, telefono: true }).filter((f) => !f.includes(MARCA_DEMO));
+  return quitarFaltantes(faltantes, { nombre: true, telefono: true }).map((f) =>
+    f.includes(MARCA_DEMO) ? AVISO_MEDIDAS : f
+  );
 }

@@ -17,8 +17,27 @@ permissions:
   packages: write
 
 jobs:
+  # Nothing is published or deployed unless these pass on this same commit: CI always, E2E only on main.
+  # Keep these job names different from the required checks of main: a skipped job counts as passed.
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  e2e:
+    name: E2E
+    if: github.ref_name == 'main'
+    uses: ./.github/workflows/e2e.yml
+    permissions:
+      contents: read
+
   imagen:
     name: Construir y publicar
+    needs: [ci, e2e]
+    if: >-
+      !cancelled() && needs.ci.result == 'success' &&
+      (needs.e2e.result == 'success' || (github.ref_name != 'main' && needs.e2e.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -52,7 +71,10 @@ jobs:
   desplegar:
     name: Avisar a Coolify
     needs: imagen
-    if: github.ref_name == 'main' || github.ref_name == 'dev'
+    # A status function is required here, or the skipped E2E on dev would skip this job too.
+    if: >-
+      !cancelled() && needs.imagen.result == 'success' &&
+      (github.ref_name == 'main' || github.ref_name == 'dev')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

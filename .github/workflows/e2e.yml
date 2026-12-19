@@ -4,13 +4,16 @@ name: E2E
 # sobre cualquier rama (Actions > E2E > Run workflow).
 # Va en su propio archivo a propósito: si fuera un trabajo de ci.yml que se salta en dev, GitHub
 # contaría ese salto como aprobado y el PR se podría fusionar sin haberlo corrido.
+# imagen.yml also calls it on pushes to main, before publishing the production image.
 on:
+  workflow_call:
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: e2e-${{ github.ref }}
+  # github.workflow is the caller's name, so a manual run does not cancel the one gating a deploy.
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

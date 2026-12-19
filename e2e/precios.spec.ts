@@ -59,8 +59,8 @@ test.describe("Mis precios (/precios)", () => {
     await alta.getByLabel("Categoría", { exact: true }).fill(categoria);
     await alta.getByLabel("Unidad").selectOption("servicio");
     await alta.getByLabel("Costo (opcional)").fill("1900");
-    await alta.getByLabel("Margen %").fill("50");
-    // El precio sugerido sale del costo y el margen.
+    await alta.getByLabel("Aumento %").fill("50");
+    // El precio sugerido sale del costo y el aumento.
     await expect(alta.getByLabel("Precio de venta")).toHaveValue("2850");
     await alta.getByRole("button", { name: "Agregar a mi lista" }).click();
 
@@ -69,13 +69,13 @@ test.describe("Mis precios (/precios)", () => {
     const fila = page.getByTestId("concepto").filter({ has: page.getByText(concepto, { exact: true }) });
     await expect(fila).toContainText(mx0(2850));
     await expect(fila).toContainText("por servicio");
-    await expect(fila).toContainText(`Costo ${mx2(1900)} · margen 50%`);
+    await expect(fila).toContainText(`Costo ${mx2(1900)} · Ganancia ${mx2(950)} (33% del precio)`);
 
-    // Editar: al cambiar el precio se recalcula el margen.
+    // Editar: al cambiar el precio se recalcula el aumento.
     await fila.getByRole("button", { name: `Editar ${concepto}` }).click();
     const edicion = page.getByRole("form", { name: `Editar ${concepto}` });
     await edicion.getByLabel("Precio de venta").fill("3100");
-    await expect(edicion.getByLabel("Margen %")).toHaveValue("63.2");
+    await expect(edicion.getByLabel("Aumento %")).toHaveValue("63.2");
     await edicion.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Cambios guardados.")).toBeVisible();
     await expect(fila).toContainText(mx0(3100));

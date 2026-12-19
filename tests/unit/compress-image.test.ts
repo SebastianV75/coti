@@ -88,11 +88,11 @@ afterEach(() => vi.unstubAllGlobals());
 describe("compressImage", () => {
   it("reduce una foto grande a JPEG de 1568 px y la renombra", async () => {
     const out = await compressImage(fakeFile(8_000_000, "image/heic", "IMG_1.HEIC"));
-    expect(out.type).toBe("image/jpeg");
-    expect(out.name).toBe("IMG_1.jpg");
-    expect(out.size).toBe(400_000);
+    expect(out?.type).toBe("image/jpeg");
+    expect(out?.name).toBe("IMG_1.jpg");
+    expect(out?.size).toBe(400_000);
     expect(drawn).toEqual({ w: 1568, h: 1176 });
-    expect(out.lastModified).toBe(123);
+    expect(out?.lastModified).toBe(123);
   });
 
   it("pide la orientación EXIF y libera el bitmap", async () => {
@@ -110,7 +110,7 @@ describe("compressImage", () => {
     });
     const out = await compressImage(fakeFile(5_000_000));
     expect(calls).toBe(2);
-    expect(out.size).toBe(400_000);
+    expect(out?.size).toBe(400_000);
   });
 
   it("devuelve la original si ya es chica y cabe", async () => {
@@ -129,7 +129,7 @@ describe("compressImage", () => {
   it("siempre reduce si hay que bajar la resolución, aunque pese parecido", async () => {
     encodedBytes = 900_000;
     const out = await compressImage(fakeFile(800_000));
-    expect(out.size).toBe(900_000);
+    expect(out?.size).toBe(900_000);
     expect(drawn).toEqual({ w: 1568, h: 1176 });
   });
 
@@ -140,7 +140,7 @@ describe("compressImage", () => {
     expect(await compressImage(gif)).toBe(gif);
   });
 
-  it("devuelve la original si no se puede decodificar (HEIC sin soporte)", async () => {
+  it("devuelve null si no se puede decodificar (archivo renombrado, HEIC sin soporte)", async () => {
     vi.stubGlobal("createImageBitmap", async () => {
       throw new DOMException("no se puede decodificar", "InvalidStateError");
     });
@@ -154,8 +154,9 @@ describe("compressImage", () => {
       }
     );
     vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL: () => {} });
-    const file = fakeFile(6_000_000, "image/heic", "a.heic");
-    expect(await compressImage(file)).toBe(file);
+    expect(await compressImage(fakeFile(6_000_000, "image/heic", "a.heic"))).toBeNull();
+    expect(await compressImage(fakeFile(20, "image/png", "falso.png"))).toBeNull();
+    expect(await compressImage(fakeFile(20, "image/gif", "falso.gif"))).toBeNull();
   });
 
   it("devuelve la original si el navegador no produce JPEG", async () => {
@@ -188,7 +189,7 @@ describe("compressImages", () => {
     });
     const files = [1, 2, 3, 4, 5].map((n) => fakeFile(5_000_000, "image/jpeg", `f${n}.jpg`));
     const out = await compressImages(files, {}, 2);
-    expect(out.map((f) => f.name)).toEqual(["f1.jpg", "f2.jpg", "f3.jpg", "f4.jpg", "f5.jpg"]);
+    expect(out.map((f) => f?.name)).toEqual(["f1.jpg", "f2.jpg", "f3.jpg", "f4.jpg", "f5.jpg"]);
     expect(peak).toBeLessThanOrEqual(2);
   });
 
