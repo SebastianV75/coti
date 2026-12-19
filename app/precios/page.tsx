@@ -18,7 +18,8 @@ export default async function PreciosPage() {
 
   return (
     <>
-      <TopBar active="precios" />
+      {/* Con la lista vacía el formulario de agregar está abierto y su botón es el azul. */}
+      <TopBar active="precios" cta={conceptos.length > 0 ? "primary" : "quiet"} />
       <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-7 pb-24 pt-6 sm:pt-10">
         <PageHeader
           eyebrow="Mis precios"

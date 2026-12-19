@@ -45,6 +45,19 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     await expectNoHorizontalOverflow(cliente);
   });
 
+  test("el aviso del modo demo lo ve el dueño, no el cliente", async ({ page, cliente, request }) => {
+    // La nota no trae medidas: el demo usa un área de ejemplo y lo avisa en faltantes.
+    const q = await enviada(request);
+    expect(q.faltantes).toContainEqual(expect.stringMatching(/de ejemplo del demo/));
+
+    await page.goto(`/cotizacion/${q.id}`);
+    await expect(page.getByRole("region", { name: "Documento de la cotización" })).toContainText("de ejemplo del demo");
+
+    await cliente.goto(`/pagar/${q.id}`);
+    await expect(cliente.getByRole("heading", { level: 1, name: /^Su cotización de / })).toBeVisible();
+    await expect(cliente.getByText(/de ejemplo del demo/)).toHaveCount(0);
+  });
+
   test("el cliente acepta, ve a dónde depositar y el dueño marca el anticipo", async ({ page, cliente, request }) => {
     const q = await enviada(request);
     const cobradoAntes = (await listQuotes(request))

@@ -15,7 +15,7 @@ export default function GananciaEstimada({ items }: { items: LineItem[] }) {
   return (
     <Card size="sm">
       <CardHeader>
-        <p className="type-eyebrow text-muted-foreground">
+        <p className="type-label text-muted-foreground">
           Ganancia estimada · solo tú la ves
         </p>
       </CardHeader>

@@ -207,7 +207,7 @@ export default function QuoteActions({
   return (
     <Card className="gap-0 py-0 shadow-lg">
       <div className="flex flex-col gap-3 p-5">
-        <p className="type-eyebrow text-muted-foreground">Total con IVA</p>
+        <p className="type-label text-muted-foreground">Total con IVA</p>
         <p className="type-amount-xl break-words text-foreground">
           <Cambio valor={quote.total}>{money2(quote.total)}</Cambio>
         </p>
@@ -234,7 +234,7 @@ export default function QuoteActions({
       {/* Corte de talón: arriba el dinero, abajo lo que toca hacer. */}
       <div className="ticket-cut" />
       <div className="mx-3 mt-4 flex flex-col gap-1 rounded-xl bg-muted px-3 py-3.5 inset-shadow-well">
-        <p className="type-eyebrow text-muted-foreground">Qué sigue</p>
+        <p className="type-label text-muted-foreground">Qué sigue</p>
         <p aria-live="polite" className="type-body-lg text-foreground">
           <span
             key={status}

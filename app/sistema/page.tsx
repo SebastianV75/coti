@@ -164,7 +164,7 @@ const TYPE: [string, string, string, string][] = [
   ["type-caption", "14 / 1.45 / 400", "Notas y ayudas", "Tarda unos segundos."],
   ["type-micro", "13 / 1.4 / 400", "Lo más chico permitido", "El trato y el pago son directamente con el negocio"],
   ["type-label", "14 / 1.4 / 600", "Etiqueta de campo", "Número de tarjeta"],
-  ["type-eyebrow", "13 / 1.3 / 500 · Geist Mono", "Sección", "Tu negocio, en orden"],
+  ["type-eyebrow", "13 / 1.3 / 500 · Geist Mono", "Rótulo del ticket", "Concepto · Importe"],
   ["type-code", "13 / 1.4 / 500 · Geist Mono", "Folios, medidas, herramientas", "COT-2026-0118 · 80 m² · leer_fotos 1.2s"],
   ["type-amount-xl", "36–48 / 1 / 800 · tabular", "Total de la cotización", "$1,234,567.89"],
   ["type-amount", "28 / 1.05 / 750 · tabular", "Cifras del tablero", "$48,720"],
