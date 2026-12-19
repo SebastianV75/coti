@@ -107,3 +107,6 @@ export const STATUS_LABEL: Record<QuoteStatus, string> = {
   anticipo_pagado: "Anticipo pagado",
   perdida: "Perdida",
 };
+
+/** A dónde vuelve una cotización perdida al reabrirla: enviada si ya se mandó, si no borrador. */
+export const estadoAlReabrir = (q: Pick<Quote, "enviadaAt">): QuoteStatus => (q.enviadaAt ? "enviada" : "borrador");

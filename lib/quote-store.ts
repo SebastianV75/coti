@@ -14,7 +14,7 @@ import { money2 } from "./format";
 import type { QuoteResumen } from "./quote-listado";
 import type { EditarCotizacionBody } from "./schemas";
 import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, estaVencida, sumarDias, yaVencio } from "./seguimiento";
-import type { AnticipoRegla, Condiciones, PriceEntry, Quote } from "./types";
+import { estadoAlReabrir, type AnticipoRegla, type Condiciones, type PriceEntry, type Quote } from "./types";
 
 /**
  * Cotizaciones en Postgres. Todas las funciones piden el negocio: la cotización de otro
@@ -238,13 +238,16 @@ export async function transitionQuote(
   return conCandado(esDe(negocioId, id), (q) => {
     if (!allow(q.status, next)) return null;
     if (q.status === next) return {};
+    const reabre = q.status === "perdida";
+    if (reabre && next !== estadoAlReabrir(q)) return null;
     if (PIDEN_CONCEPTOS.includes(next) && !q.items.length) return "sin_conceptos";
     const now = new Date();
     return {
       status: next,
       ...(next === "anticipo_pagado" ? { pagadoAt: now.toISOString() } : {}),
       // El seguimiento cuenta desde que se manda y, de nuevo, desde que se acepta.
-      ...(next === "enviada"
+      // Reabrir no la vuelve a mandar: conserva las fechas que tenía.
+      ...(next === "enviada" && !reabre
         ? { enviadaAt: now.toISOString(), followUpAt: sumarDias(now, DIAS_SEGUIMIENTO).toISOString() }
         : {}),
       ...(next === "aceptada"

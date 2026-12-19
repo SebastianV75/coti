@@ -246,6 +246,25 @@ describe("PATCH/PUT /api/quotes/[id]", () => {
     expect((await res.json()).error).toMatch(/No se puede pasar/);
   });
 
+  it("reabrir una perdida que ya se mandó la regresa a enviada, sin cambiar sus fechas", async () => {
+    const fechas = { enviadaAt: "2026-01-05T12:00:00.000Z", followUpAt: "2026-01-08T12:00:00.000Z" };
+    await guardar(makeQuote({ id: "reabrir-1", folio: "COT-2026-0952", status: "perdida", ...fechas }));
+    const mal = await patch("reabrir-1", { status: "borrador" });
+    expect(mal.status).toBe(400);
+    expect((await mal.json()).error).toMatch(/No se puede pasar/);
+    const res = await patch("reabrir-1", { status: "enviada" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).quote).toMatchObject({ status: "enviada", ...fechas });
+  });
+
+  it("reabrir una perdida que nunca se mandó solo la regresa a borrador", async () => {
+    await guardar(makeQuote({ id: "reabrir-2", folio: "COT-2026-0953", status: "perdida" }));
+    expect((await patch("reabrir-2", { status: "enviada" })).status).toBe(400);
+    const res = await patch("reabrir-2", { status: "borrador" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).quote.status).toBe("borrador");
+  });
+
   it("repetir el mismo estado es idempotente", async () => {
     const res = await patch("pagada", { status: "anticipo_pagado" });
     expect(res.status).toBe(200);

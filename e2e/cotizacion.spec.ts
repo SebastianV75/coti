@@ -185,6 +185,21 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Marcar perdida" })).toHaveCount(0);
     await expectEstado(request, q.id, "perdida");
+
+    // Se puede deshacer: como ya se había mandado, vuelve a enviada.
+    await page.getByRole("button", { name: "Reabrir cotización" }).click();
+    await expect(main.getByText("Enviada", { exact: true })).toBeVisible();
+    await expect(abrir).toBeVisible();
+    await expectEstado(request, q.id, "enviada");
+  });
+
+  test("reabrir una perdida que nunca se mandó la regresa a borrador", async ({ page, request }) => {
+    const q = await createQuote(request);
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "perdida" } })).ok()).toBe(true);
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.getByRole("button", { name: "Reabrir cotización" }).click();
+    await expect(page.getByRole("main").getByText("Borrador", { exact: true })).toBeVisible();
+    await expectEstado(request, q.id, "borrador");
   });
 
   test("si la API rechaza el cambio de estado muestra su mensaje", async ({ page, request, allowConsole }) => {

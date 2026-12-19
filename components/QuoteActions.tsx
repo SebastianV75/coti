@@ -11,10 +11,11 @@ import {
   FileTextIcon,
   LinkIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
 } from "lucide-react";
 import { CIERRE_DIALOGO_MS } from "@/lib/client/movimiento";
 import { useRefrescar } from "@/lib/client/refrescar";
-import type { Quote, QuoteStatus } from "@/lib/types";
+import { estadoAlReabrir, type Quote, type QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import { registrar } from "@/lib/client/analitica";
@@ -339,6 +340,13 @@ export default function QuoteActions({
               </Button>
             </Confirmar>
           </>
+        )}
+
+        {lost && (
+          <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={() => void change(estadoAlReabrir(quote))}>
+            <RotateCcwIcon data-icon="inline-start" />
+            Reabrir cotización
+          </Button>
         )}
 
         {/* Atajos: lo que se consulta de vez en cuando, en una sola fila para no apilar botones. */}
