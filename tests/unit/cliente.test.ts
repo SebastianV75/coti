@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AVISO_MEDIDAS,
   datosPorCompletar,
   faltantesDelCliente,
   faltaNombre,
@@ -57,14 +58,14 @@ describe("lib/cliente", () => {
     expect(quitarFaltantes(undefined, { nombre: true })).toEqual([]);
   });
 
-  it("faltantesDelCliente quita nombre, teléfono y los avisos del demo", () => {
+  it("faltantesDelCliente quita nombre y teléfono, y cambia el aviso del demo por uno de medidas", () => {
     const faltantes = [
       "Falta el nombre del cliente.",
       "Falta el teléfono del cliente para mandarle la cotización.",
       "La nota no trae medidas: usé 78 m² de ejemplo del demo. Mide en la visita.",
       "Revisar humedad en el muro",
     ];
-    expect(faltantesDelCliente(faltantes)).toEqual(["Revisar humedad en el muro"]);
+    expect(faltantesDelCliente(faltantes)).toEqual([AVISO_MEDIDAS, "Revisar humedad en el muro"]);
     expect(faltantesDelCliente(undefined)).toEqual([]);
   });
 
