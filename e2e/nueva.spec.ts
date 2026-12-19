@@ -316,6 +316,21 @@ test.describe("Nueva cotización: avisos y límites", () => {
     await expect(generar).toBeEnabled();
   });
 
+  test("una imagen falsa se descarta y las fotos de más se cuentan", async ({ page }) => {
+    await page.goto("/nueva");
+    const zona = page.getByLabel("Tomar o subir foto");
+    const avisos = page.getByRole("status");
+
+    await zona.setInputFiles({ name: "falso.png", mimeType: "image/png", buffer: Buffer.from("no soy una foto") });
+    await expect(avisos.filter({ hasText: "“falso.png” no es una foto" })).toBeVisible();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
+
+    await zona.setInputFiles(Array<string>(8).fill(FOTO));
+    await expect(page.getByText("6/6", { exact: true })).toBeVisible();
+    await expect(avisos.filter({ hasText: "Solo caben 6 fotos; 2 no se añadieron." })).toBeVisible();
+  });
+
   test("un archivo que no es foto se avisa en vez de ignorarse", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles({ name: "presupuesto.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });

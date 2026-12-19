@@ -97,7 +97,7 @@ describe("GET /api/quotes", () => {
 describe("POST /api/quotes", () => {
   it("crea una cotización en modo demo y la guarda", async () => {
     const form = new FormData();
-    form.append("photos", file("a.jpg", "image/jpeg"));
+    form.append("photos", new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "a.jpg", { type: "image/jpeg" }));
     form.append("audio", file("nota.webm", "audio/webm;codecs=opus"));
     form.append("note", "azotea de 78 m2");
     const res = await post(form);
@@ -114,6 +114,16 @@ describe("POST /api/quotes", () => {
     const get = await quoteRoute.GET(pedir(`/api/quotes/${body.quote.id}`), ctxId(body.quote.id));
     expect(get.status).toBe(200);
     expect((await get.json()).quote.folio).toBe(body.quote.folio);
+  });
+
+  it("rechaza un texto renombrado a .png con 400 y no guarda nada", async () => {
+    const form = new FormData();
+    form.append("photos", file("falso.png", "image/png", "no soy una foto"));
+    form.append("note", "pintar sala");
+    const res = await post(form);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/"falso\.png" no es una foto/);
+    expect((await (await quotesRoute.GET(pedir("/api/quotes"))).json()).quotes).toHaveLength(2);
   });
 
   it("dos POST simultáneos reciben folios distintos", async () => {

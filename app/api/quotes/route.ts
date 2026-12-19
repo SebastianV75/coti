@@ -6,7 +6,7 @@ import { negocioDeApi, usuarioYNegocioDeApi } from "@/lib/sesion";
 import { runAgent } from "@/lib/agent";
 import { hasAI } from "@/lib/ai";
 import { AppError, toErrorResponse } from "@/lib/errors";
-import { MAX_BODY_BYTES, normalizeMime, parseQuoteForm } from "@/lib/schemas";
+import { MAX_BODY_BYTES, normalizeMime, parseQuoteForm, tipoDeImagen } from "@/lib/schemas";
 import { guardAgentRun } from "@/lib/security/agent-guard";
 import { readFormDataLimited } from "@/lib/security/body-limit";
 
@@ -53,10 +53,14 @@ export async function POST(req: NextRequest) {
     const { note, photos, audio } = parseQuoteForm(form);
 
     const images = await Promise.all(
-      photos.map(async (f) => ({
-        buffer: Buffer.from(await f.arrayBuffer()),
-        mimeType: normalizeMime(f),
-      }))
+      photos.map(async (f) => {
+        const buffer = Buffer.from(await f.arrayBuffer());
+        const mimeType = tipoDeImagen(buffer);
+        if (!mimeType) {
+          throw new AppError(`El archivo "${f.name || "sin nombre"}" no es una foto. Quítalo y sube una imagen JPG o PNG.`, 400);
+        }
+        return { buffer, mimeType };
+      })
     );
     const audioInput = audio
       ? { buffer: Buffer.from(await audio.arrayBuffer()), mimeType: normalizeMime(audio) }

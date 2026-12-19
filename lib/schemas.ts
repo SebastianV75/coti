@@ -288,6 +288,20 @@ export function normalizeMime(file: { type: string; name?: string }): string {
   return EXT_TO_MIME[ext] ?? declared;
 }
 
+/**
+ * El tipo real según los primeros bytes, o null si no es JPG, PNG, WebP ni GIF. El tipo que declara
+ * el navegador sale de la extensión: un texto renombrado a .png pasa como imagen.
+ * shortcut: solo mira la firma; para detectar un archivo truncado habría que decodificarlo (sharp).
+ */
+export function tipoDeImagen(bytes: Buffer): (typeof IMAGE_TYPES)[number] | null {
+  const firma = bytes.toString("latin1", 0, 12);
+  if (firma.startsWith("\xFF\xD8\xFF")) return "image/jpeg";
+  if (firma.startsWith("\x89PNG\r\n\x1A\n")) return "image/png";
+  if (firma.startsWith("GIF87a") || firma.startsWith("GIF89a")) return "image/gif";
+  if (firma.startsWith("RIFF") && firma.endsWith("WEBP")) return "image/webp";
+  return null;
+}
+
 const mb = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
 
 /** Los issues con `params.status` permiten distinguir 413 (demasiado grande) de 400. */

@@ -12,6 +12,7 @@ import {
   normalizeMime,
   parseId,
   parseQuoteForm,
+  tipoDeImagen,
   patchBodySchema,
   posponerBodySchema,
 } from "@/lib/schemas";
@@ -96,6 +97,24 @@ describe("normalizeMime", () => {
   it("deduce de la extensión cuando el tipo viene vacío", () => {
     expect(normalizeMime({ type: "", name: "foto.JPG" })).toBe("image/jpeg");
     expect(normalizeMime({ type: "application/octet-stream", name: "nota.m4a" })).toBe("audio/mp4");
+  });
+});
+
+describe("tipoDeImagen", () => {
+  const de = (s: string) => tipoDeImagen(Buffer.from(s, "latin1"));
+
+  it("reconoce JPG, PNG, GIF y WebP por su firma", () => {
+    expect(de("\xFF\xD8\xFF\xE0")).toBe("image/jpeg");
+    expect(de("\x89PNG\r\n\x1A\n")).toBe("image/png");
+    expect(de("GIF89a")).toBe("image/gif");
+    expect(de("RIFF\x00\x00\x00\x00WEBP")).toBe("image/webp");
+  });
+
+  it("devuelve null para lo que no es imagen", () => {
+    expect(de("no soy una foto")).toBeNull();
+    expect(de("%PDF-1.7")).toBeNull();
+    expect(de("RIFF\x00\x00\x00\x00WAVE")).toBeNull();
+    expect(de("")).toBeNull();
   });
 });
 
