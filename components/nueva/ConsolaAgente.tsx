@@ -2,7 +2,6 @@ import { CheckIcon } from "lucide-react";
 import Enlace from "@/components/Enlace";
 import TicketImpreso from "@/components/nueva/TicketImpreso";
 import { PASOS_EN_CURSO, type useGenerar } from "@/components/nueva/useGenerar";
-import type { AgentStep } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
@@ -14,14 +13,6 @@ const PASOS_PREVIOS = [
   "Armar el PDF",
   "Dejártela lista para mandar por WhatsApp",
 ];
-
-/** Duración medida del paso; si se hizo dentro de otra llamada, lo dice en vez de inventar un tiempo. */
-function stepTime(s: AgentStep): string {
-  if (s.sharedWith) return `incluido en ${s.sharedWith}`;
-  if (s.ms >= 1000) return `${(s.ms / 1000).toFixed(1)} s`;
-  if (s.ms < 1) return "<1 ms";
-  return `${Math.round(s.ms)} ms`;
-}
 
 /** El avance del agente y, al terminar, el ticket con la cotización. */
 export default function ConsolaAgente({
@@ -120,9 +111,6 @@ export default function ConsolaAgente({
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <p className="type-body font-medium text-console-foreground">{s.label}</p>
                     <p className="type-caption break-words text-console-muted">{s.detail}</p>
-                    <p className="type-code mt-0.5 text-console-subtle">
-                      {s.tool} · {stepTime(s)}
-                    </p>
                   </div>
                 </li>
               ))}

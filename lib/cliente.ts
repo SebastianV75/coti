@@ -58,6 +58,12 @@ const ES_FALTANTE_TELEFONO = (f: string) => {
   return t.includes("cliente") && /telefono|celular|whatsapp|numero/.test(t);
 };
 
+/**
+ * Cierre de los avisos que escribe el modo demo (lib/demo.ts), por ejemplo el área de ejemplo
+ * que usó: son para el dueño, no para su cliente. Las cotizaciones guardadas llevan este texto.
+ */
+export const MARCA_DEMO = "de ejemplo del demo";
+
 /** Quita de `faltantes` las frases que hablaban del dato que ya se completó. */
 export function quitarFaltantes(
   faltantes: string[] | undefined,
@@ -68,4 +74,12 @@ export function quitarFaltantes(
     if (resuelto.telefono && ES_FALTANTE_TELEFONO(f)) return false;
     return true;
   });
+}
+
+/**
+ * Lo que ve el cliente en "Por confirmar en la visita" (su página y el PDF): sin nombre ni
+ * teléfono, que el dueño completa en la app, y sin los avisos del modo demo.
+ */
+export function faltantesDelCliente(faltantes: string[] | undefined): string[] {
+  return quitarFaltantes(faltantes, { nombre: true, telefono: true }).filter((f) => !f.includes(MARCA_DEMO));
 }

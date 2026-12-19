@@ -7,7 +7,7 @@ import { negocioPorId } from "@/lib/business-store";
 import { condicionesDe } from "@/lib/business";
 import { paraCliente } from "@/lib/ganancia";
 import { longDate, money2 } from "@/lib/format";
-import { quitarFaltantes } from "@/lib/cliente";
+import { faltantesDelCliente } from "@/lib/cliente";
 import { venceAt, yaVencio } from "@/lib/seguimiento";
 
 // Una sola lectura por petición para los metadatos y la página.
@@ -62,8 +62,8 @@ export default async function PayPage({
         cuenta={negocio.clabe ? { clabe: negocio.clabe, banco: negocio.banco, titular: negocio.titular } : null}
         vigencia={longDate(vence.toISOString())}
         vencida={yaVencio(quote.createdAt, vigenciaDias)}
-        // Lo mismo que la página de la cotización: nombre y teléfono no son dudas del cliente.
-        porConfirmar={quitarFaltantes(quote.faltantes, { nombre: true, telefono: true })}
+        // Nombre y teléfono no son dudas del cliente, y los avisos del demo son solo para el dueño.
+        porConfirmar={faltantesDelCliente(quote.faltantes)}
       />
     </main>
   );
