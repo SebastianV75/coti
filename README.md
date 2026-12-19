@@ -76,7 +76,7 @@ Para cualquier negocio que cotiza por trabajo. Al crear tu cuenta eliges tus ofi
 
 En **Mis precios** agregas, editas y borras tus conceptos (con su unidad, precio y categoría), creas categorías nuevas con solo escribirlas, o pegas tu lista desde Excel o Google Sheets. Coti cotiza solo con esos números: lo que no esté en tu lista queda pendiente para la visita.
 
-Si anotas tu costo, Coti te sugiere el precio con el margen que elijas y muestra la ganancia estimada en la cotización. El costo y la ganancia no se incluyen en el PDF, el mensaje de WhatsApp ni el link del cliente. En **Mi negocio** pones el nombre, el teléfono, las condiciones de pago, la garantía y la cuenta para el anticipo.
+Si anotas tu costo, Coti te sugiere el precio con el aumento sobre el costo que elijas y muestra la ganancia en dinero y como porcentaje del precio, en Mis precios y en la cotización. El costo y la ganancia no se incluyen en el PDF, el mensaje de WhatsApp ni el link del cliente. En **Mi negocio** pones el nombre, el teléfono, las condiciones de pago, la garantía y la cuenta para el anticipo.
 
 ## Qué funciona hoy
 

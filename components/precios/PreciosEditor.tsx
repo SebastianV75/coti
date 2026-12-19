@@ -23,7 +23,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { categoriaKey, categoriasDe } from "@/lib/catalog";
 import { coincide } from "@/lib/buscar";
-import { margenDe, type ConceptoInput } from "@/lib/catalog-input";
+import type { ConceptoInput } from "@/lib/catalog-input";
+import { textoGanancia } from "@/lib/ganancia";
 import { CIERRE_DIALOGO_MS } from "@/lib/client/movimiento";
 import { useRefrescar } from "@/lib/client/refrescar";
 import { apiError } from "@/lib/client/api-error";
@@ -269,20 +270,16 @@ function FilaConcepto({
   onEditar: () => void;
   onBorrar: () => void;
 }) {
-  const margen = p.costo !== undefined ? margenDe(p.costo, p.precio) : null;
   return (
     <div className="flex flex-col gap-2 px-4 py-3 sm:px-6">
       <div className="flex items-start justify-between gap-4">
         <span className="flex min-w-0 flex-col gap-1">
           <span className="type-body-sm min-w-0 break-words text-foreground">{p.concepto}</span>
           {p.costo !== undefined && (
-            // Cada dato se parte entero: "margen" no queda en una línea y el porcentaje en otra.
+            // La ganancia baja entera a otra línea; solo se parte si no cabe en una.
             <span className="type-code flex flex-wrap gap-x-[1ch] text-muted-foreground">
-              <span className="whitespace-nowrap">
-                Costo {money2(p.costo)}
-                {margen !== null ? " ·" : ""}
-              </span>{" "}
-              {margen !== null && <span className="whitespace-nowrap">margen {margen}%</span>}
+              <span className="whitespace-nowrap">Costo {money2(p.costo)} ·</span>{" "}
+              <span>{textoGanancia(p.precio, p.costo)}</span>
             </span>
           )}
         </span>

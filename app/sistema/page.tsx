@@ -568,7 +568,7 @@ export default function SistemaPage() {
               </Alert>
               <Alert variant="muted" role="note">
                 <InfoIcon />
-                <AlertDescription>El costo y el margen solo los ves tú.</AlertDescription>
+                <AlertDescription>El costo y la ganancia solo los ves tú.</AlertDescription>
               </Alert>
             </div>
             <div className="flex flex-col gap-4">
