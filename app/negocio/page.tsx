@@ -18,7 +18,8 @@ export default async function NegocioPage() {
 
   return (
     <>
-      <TopBar active="negocio" />
+      {/* El botón azul es "Guardar datos". */}
+      <TopBar active="negocio" cta="quiet" />
       <main id="contenido" className="ph-mask mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
         <PageHeader eyebrow="Mi negocio" title="Lo que ve tu cliente de ti." />
         <NegocioForm inicial={negocio} />

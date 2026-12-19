@@ -120,7 +120,7 @@ export default async function Home() {
               </CardHeader>
 
               <FiltroCotizaciones filas={filas}>
-                <div className="type-eyebrow hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_170px_80px_20px] gap-4 border-b-[1.5px] border-dashed border-cut px-6 py-2.5 text-muted-foreground lg:grid">
+                <div className="type-label hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_170px_80px_20px] gap-4 border-b-[1.5px] border-dashed border-cut px-6 py-2.5 text-muted-foreground lg:grid">
                   <span>Cliente y trabajo</span>
                   <span>Total</span>
                   <span>Estado</span>
@@ -230,7 +230,7 @@ function Stat({
 }) {
   return (
     <div className={cn("@container flex min-w-0 flex-col gap-1.5 px-4 py-4 sm:px-6 sm:py-5", pendiente && "bg-warning-soft")}>
-      <p className="type-eyebrow text-muted-foreground">{label}</p>
+      <p className="type-label text-muted-foreground">{label}</p>
       {/* Los importes se alinean abajo aunque la etiqueta de al lado ocupe dos líneas; la nota
           reserva dos líneas en celular para que una nota larga no suba su importe.
           El tamaño se ajusta al ancho del talón para que un monto con centavos no se parta en el celular. */}
