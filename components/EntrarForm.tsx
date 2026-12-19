@@ -16,14 +16,14 @@ const DIGITOS = 6;
 const ESPERA = 30;
 const SIN_RED = "Revisa tu internet e inténtalo otra vez.";
 
-async function enviar(url: string, body: unknown): Promise<{ data?: { destino?: string }; error?: string }> {
+async function enviar(url: string, body: unknown): Promise<{ data?: { destino?: string }; error?: string; status?: number }> {
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!res.ok) return { error: await apiError(res, "Algo falló. Inténtalo otra vez.") };
+    if (!res.ok) return { error: await apiError(res, "Algo falló. Inténtalo otra vez."), status: res.status };
     return { data: await res.json() };
   } catch {
     return { error: SIN_RED };
@@ -82,6 +82,8 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
     if (r.data) return window.location.assign(r.data.destino ?? "/");
     setBusy(false);
     setError(r.error ?? null);
+    // El código murió: no hay que esperar para pedir otro.
+    if (r.status === 410) setEspera(0);
     setCodigo("");
     requestAnimationFrame(() => campo.current?.focus());
   }
