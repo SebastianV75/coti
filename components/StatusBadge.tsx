@@ -16,14 +16,17 @@ export const STATUS_TONE: Record<QuoteStatus, Tone> = {
 
 export default function StatusBadge({
   status,
+  vencida = false,
   className,
 }: {
   status: QuoteStatus;
+  /** Enviada y ya pasó su vigencia (ver estaVencida): se ve apagada, como un ticket viejo. */
+  vencida?: boolean;
   className?: string;
 }) {
   return (
-    <Badge variant={STATUS_TONE[status]} className={className}>
-      {STATUS_LABEL[status]}
+    <Badge variant={vencida ? "neutral" : STATUS_TONE[status]} className={className}>
+      {vencida ? "Vencida" : STATUS_LABEL[status]}
     </Badge>
   );
 }

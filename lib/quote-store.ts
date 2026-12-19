@@ -13,7 +13,7 @@ import { paraCliente } from "./ganancia";
 import { money2 } from "./format";
 import type { QuoteResumen } from "./quote-listado";
 import type { EditarCotizacionBody } from "./schemas";
-import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias, yaVencio } from "./seguimiento";
+import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, estaVencida, sumarDias, yaVencio } from "./seguimiento";
 import type { AnticipoRegla, Condiciones, PriceEntry, Quote } from "./types";
 
 /**
@@ -138,6 +138,8 @@ export async function listResumen(negocioId: string): Promise<QuoteResumen[]> {
       followUpAt: cotizaciones.followUpAt,
       enviadaAt: cotizaciones.enviadaAt,
       pagadoAt: cotizaciones.pagadoAt,
+      // La vigencia congelada al mandarla o, si no hay copia, la del negocio (como condicionesDe).
+      vigenciaDias: sql<number>`coalesce((${cotizaciones.condiciones}->>'vigenciaDias')::int, (select ${negocios.vigenciaDias} from ${negocios} where ${negocios.id} = ${cotizaciones.negocioId}))`,
     })
     .from(cotizaciones)
     .where(eq(cotizaciones.negocioId, negocioId))
@@ -156,6 +158,7 @@ export async function listResumen(negocioId: string): Promise<QuoteResumen[]> {
     followUpAt: f.followUpAt.toISOString(),
     ...(f.enviadaAt ? { enviadaAt: f.enviadaAt.toISOString() } : {}),
     ...(f.pagadoAt ? { pagadoAt: f.pagadoAt.toISOString() } : {}),
+    ...(estaVencida(f.status, f.createdAt.toISOString(), Number(f.vigenciaDias)) ? { vencida: true as const } : {}),
   }));
 }
 
@@ -304,6 +307,22 @@ export async function posponerSeguimiento(negocioId: string, id: string, dias: n
   return conCandado(esDe(negocioId, id), (q) =>
     ESTADOS_SEGUIMIENTO.includes(q.status) ? { followUpAt: sumarDias(new Date(), dias).toISOString() } : null
   );
+}
+
+/**
+ * Renueva una cotización enviada que ya venció: queda fechada hoy, con la misma vigencia y las
+ * mismas condiciones, y el seguimiento vuelve a contar desde hoy. El cliente puede aceptarla otra vez.
+ */
+export async function renovarVigencia(negocioId: string, id: string): Promise<Cambio> {
+  return conCandado(esDe(negocioId, id), (q, { vigenciaDias }) => {
+    if (!estaVencida(q.status, q.createdAt, vigenciaDias)) return null;
+    const now = new Date();
+    return {
+      createdAt: now.toISOString(),
+      enviadaAt: now.toISOString(),
+      followUpAt: sumarDias(now, DIAS_SEGUIMIENTO).toISOString(),
+    };
+  });
 }
 
 /**

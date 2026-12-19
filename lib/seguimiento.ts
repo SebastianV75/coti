@@ -56,6 +56,11 @@ export function yaVencio(createdAt: string, vigenciaDias: number, now: Date = ne
   return ultimo !== null && hoy !== null && ultimo < hoy;
 }
 
+/** Enviada y sin respuesta después de su vigencia: el cliente ya no la puede aceptar (ver aceptarPorCliente). */
+export function estaVencida(status: QuoteStatus, createdAt: string, vigenciaDias: number, now: Date = new Date()): boolean {
+  return status === "enviada" && yaVencio(createdAt, vigenciaDias, now);
+}
+
 /** Cuándo se envió: `enviadaAt`, o la fecha de creación en cotizaciones anteriores a ese campo. */
 export function fechaEnvio(q: Pick<Quote, "createdAt"> & { enviadaAt?: string }): string {
   return q.enviadaAt && diaMx(q.enviadaAt) ? q.enviadaAt : q.createdAt;
@@ -74,7 +79,7 @@ export function fechaSeguimiento(
 }
 
 /** Lo que hace falta de una cotización para el seguimiento: basta el resumen del tablero. */
-type ParaSeguimiento = Pick<Quote, "status" | "createdAt" | "followUpAt"> & { enviadaAt?: string };
+type ParaSeguimiento = Pick<Quote, "status" | "createdAt" | "followUpAt"> & { enviadaAt?: string; vencida?: boolean };
 
 export type Pendiente<Q extends ParaSeguimiento = Quote> = {
   quote: Q;
@@ -94,7 +99,8 @@ export function pendientesDeSeguimiento<Q extends ParaSeguimiento>(quotes: reado
   if (!hoy) return [];
   const out: { pendiente: Pendiente<Q>; cuando: number }[] = [];
   for (const quote of quotes) {
-    if (!ESTADOS_SEGUIMIENTO.includes(quote.status)) continue;
+    // Vencida: un recordatorio llevaría a un link que ya no deja aceptar; primero se renueva.
+    if (!ESTADOS_SEGUIMIENTO.includes(quote.status) || quote.vencida) continue;
     const cuando = fechaSeguimiento(quote);
     const dia = cuando && diaMx(cuando);
     if (!cuando || !dia || dia > hoy) continue;

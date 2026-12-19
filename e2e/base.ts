@@ -1,5 +1,6 @@
 import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import type { Quote } from "../lib/types";
+import type { QuoteResumen } from "../lib/quote-listado";
 
 export { PORT } from "./entorno";
 export { vencerSeguimiento } from "./datos";
@@ -96,10 +97,10 @@ export async function createQuote(request: APIRequestContext, note = "Impermeabi
   return body.quote;
 }
 
-export async function listQuotes(request: APIRequestContext): Promise<Quote[]> {
+export async function listQuotes(request: APIRequestContext): Promise<(Quote & Pick<QuoteResumen, "vencida">)[]> {
   const res = await request.get("/api/quotes");
   expect(res.ok()).toBe(true);
-  return ((await res.json()) as { quotes: Quote[] }).quotes;
+  return ((await res.json()) as { quotes: (Quote & Pick<QuoteResumen, "vencida">)[] }).quotes;
 }
 
 export async function getQuote(request: APIRequestContext, id: string): Promise<Quote> {
