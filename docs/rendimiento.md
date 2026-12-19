@@ -4,6 +4,27 @@ Mediciones hechas el 11 de diciembre de 2026 sobre el build de producción (`nex
 
 Son anteriores al rediseño «Ticket» y al cambio de archivos JSON a Postgres, y no se han repetido: el peso de las páginas y el JS inicial de hoy son mayores, y los tiempos de lectura de la base ya no aplican (se quitaron los scripts que los medían).
 
+## Servidor y base (18 de diciembre de 2026)
+
+Build de producción en modo demo, Postgres 18 local, cuenta real con sesión. «Antes» es `d9e6566` y «después», la rama `perf/rendimiento-backend`; los dos builds corrieron a la vez contra la misma base, en rondas alternadas. Mediana en ms (p95 entre paréntesis).
+
+| Medición | Antes | Después |
+|---|---|---|
+| `GET /` (tablero), 300 cotizaciones | 55–58 (64–79) | 36–41 (45–52) |
+| `GET /api/quotes`, 300 cotizaciones | 11–12 (16) | 7–8 (10–13) |
+| `GET /` (tablero), 3 000 cotizaciones | 213–218 (231–245) | 110–116 (131–135) |
+| `GET /api/quotes`, 3 000 cotizaciones | 70–73 (81–94) | 32–35 (37–43) |
+| Consulta del tope de gasto, 50 000 corridas | 4,6 (recorre la tabla) | 0,3–0,4 (índice) |
+
+Las demás rutas (`/cotizacion/[id]`, `/pagar/[id]`, el PDF, `/precios`, `PATCH`) no cambiaron: 5–17 ms.
+
+- El tablero y `GET /api/quotes` leen solo las columnas del resumen (`listResumen`). Antes traían la fila completa: con 300 cotizaciones, 725 KB por petición para usar 125 KB.
+- `corridas_fecha_idx`: el tope de gasto lee las corridas de 24 horas de toda la app y corre dentro del candado que pone en fila las cotizaciones. La tabla no se limpia, así que sin índice la consulta crecía con cada cotización.
+- `lib/format.ts` crea cada formateador de `Intl` una vez. Crear uno cuesta 22–48 µs y usarlo 0,4–0,8 µs; el tablero formatea cientos de importes y fechas.
+- Cada petición con sesión hace 2–5 consultas, sin N+1. El PDF tarda 3 ms. Lo que queda del tablero es el render de React de 50 filas (unos 38 ms de CPU por petición con `--cpu-prof`); con gzip la página pesa 25 KB.
+
+Reproducir: los pasos están al inicio de `scripts/perf/backend-bench.mjs`.
+
 ## Respuesta al tocar (16 de diciembre de 2026)
 
 En producción el servidor arma cada página en 13–35 ms, pero la respuesta tarda 290–400 ms en llegar: casi toda la espera es red. Por eso la app pide las secciones antes de que se toquen y muestra los cambios sin esperar al servidor.

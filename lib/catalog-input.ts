@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mensajes } from "./zod-mensajes";
 import { round2 } from "./format";
 import { cleanText } from "./security/sanitize-read";
 import { UNIDADES_CATALOGO, unidadCatalogo } from "./pricing";
@@ -62,7 +63,7 @@ const montoSchema = (campo: string, max: number) =>
   z.preprocess(
     (v) => (typeof v === "string" ? parseMonto(v) ?? v : v),
     z
-      .number({ required_error: `Falta el ${campo}.`, invalid_type_error: `El ${campo} debe ser un número.` })
+      .number(mensajes(`El ${campo} debe ser un número.`, `Falta el ${campo}.`))
       .finite(`El ${campo} debe ser un número.`)
       .max(max, `El ${campo} no puede pasar de $${max.toLocaleString("es-MX")}.`)
       .transform(round2)
@@ -70,7 +71,7 @@ const montoSchema = (campo: string, max: number) =>
 
 const textoSchema = (campo: string, max: number) =>
   z
-    .string({ required_error: `Falta ${campo}.`, invalid_type_error: `${campo} debe ser texto.` })
+    .string(mensajes(`${campo} debe ser texto.`, `Falta ${campo}.`))
     .max(max * 4, `${campo} es demasiado largo.`)
     // Sin < >: estos textos llegan al prompt de la IA dentro de <catalogo> (ver lib/security/catalog-prompt.ts).
     .transform((s) => cleanText(s.replace(/[<>]/g, ""), Number.MAX_SAFE_INTEGER))
@@ -86,7 +87,7 @@ export const conceptoInputSchema = z.object(
     concepto: textoSchema("el concepto", CATALOG_LIMITS.concepto),
     categoria: textoSchema("la categoría", CATALOG_LIMITS.categoria),
     unidad: z
-      .string({ required_error: "Falta la unidad.", invalid_type_error: "La unidad debe ser texto." })
+      .string(mensajes("La unidad debe ser texto.", "Falta la unidad."))
       .max(40, "Unidad no reconocida.")
       .transform((u, ctx) => {
         const canon = unidadCatalogo(u);
@@ -107,7 +108,7 @@ export const conceptoInputSchema = z.object(
       )
       .optional(),
   },
-  { invalid_type_error: "El concepto debe ser un objeto JSON." }
+  mensajes("El concepto debe ser un objeto JSON.")
 );
 
 export type ConceptoInput = z.infer<typeof conceptoInputSchema>;

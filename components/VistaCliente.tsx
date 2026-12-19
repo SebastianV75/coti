@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, FileTextIcon, MessageCircleQuestionMarkIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
-import type { Quote, QuoteStatus } from "@/lib/types";
+import type { QuoteStatus } from "@/lib/types";
+import type { QuoteCliente } from "@/lib/ganancia";
 import { etiquetaAnticipo } from "@/lib/anticipo";
 import { money2, TEXTO, unidadPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
@@ -28,6 +29,7 @@ export type Cuenta = { clabe: string; banco: string; titular: string };
  */
 export default function VistaCliente({
   quote,
+  version,
   businessName,
   businessPhone,
   cuenta,
@@ -35,7 +37,9 @@ export default function VistaCliente({
   vencida,
   porConfirmar,
 }: {
-  quote: Quote;
+  quote: QuoteCliente;
+  /** Huella de esta versión (versionCliente): si el negocio la cambió, el servidor no la acepta. */
+  version: string;
   businessName: string;
   /** Teléfono del negocio para "Tengo una duda". Vacío: no se ofrece. */
   businessPhone: string;
@@ -71,7 +75,11 @@ export default function VistaCliente({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/pagar/${quote.id}/aceptar`, { method: "POST" });
+      const res = await fetch(`/api/pagar/${quote.id}/aceptar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version }),
+      });
       if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
       else setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
     } catch {
@@ -81,8 +89,9 @@ export default function VistaCliente({
     }
   }
 
+  // wrap-anywhere se hereda: un nombre larguísimo sin espacios se parte en vez de ensanchar la página.
   return (
-    <div className="flex w-full max-w-[420px] flex-col gap-4">
+    <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
       <div className="flex justify-center">
         <Logo />
       </div>
@@ -93,10 +102,10 @@ export default function VistaCliente({
           <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
             <div className="flex flex-col gap-1">
               <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-                <span className="break-words">{businessName}</span>
+                <span>{businessName}</span>
                 <Folio>{quote.folio}</Folio>
               </p>
-              <h1 id="cotizacion-titulo" className="type-title break-words text-foreground">
+              <h1 id="cotizacion-titulo" className="type-title text-foreground">
                 {trabajo ? `Su cotización de ${minuscula(trabajo)}` : "Su cotización"}
               </h1>
             </div>
@@ -108,7 +117,7 @@ export default function VistaCliente({
               {quote.items.map((it, i) => (
                 <li key={i} className="flex items-start justify-between gap-3 py-3">
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="type-body-sm break-words text-foreground">{it.descripcion}</span>
+                    <span className="type-body-sm text-foreground">{it.descripcion}</span>
                     <span className="type-code tnum text-muted-foreground">
                       {it.cantidad} {unidadPlural(it.cantidad, it.unidad)}
                     </span>
@@ -131,7 +140,7 @@ export default function VistaCliente({
                 <p className="type-eyebrow text-muted-foreground">Por confirmar en la visita</p>
                 <ul className="type-body-sm flex list-disc flex-col gap-1 pl-4 text-foreground marker:text-primary-text">
                   {porConfirmar.map((f, i) => (
-                    <li key={i} className="break-words">
+                    <li key={i}>
                       {f}
                     </li>
                   ))}
@@ -177,7 +186,7 @@ export default function VistaCliente({
             ) : (
               <>
                 <h2 className="type-caption text-console-muted">{etiquetaAnticipo(quote)} para apartar la fecha</h2>
-                <p className="type-amount-xl mt-1 break-words">{money2(quote.anticipo)}</p>
+                <p className="type-amount-xl mt-1">{money2(quote.anticipo)}</p>
                 <p className="type-caption tnum text-console-muted">
                   de un total de {money2(quote.total)} · {TEXTO.saldo}: {money2(saldo)}
                 </p>
@@ -346,7 +355,7 @@ function Dato({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="type-eyebrow text-muted-foreground">{label}</dt>
-      <dd className="type-body-sm break-words text-foreground">{value}</dd>
+      <dd className="type-body-sm text-foreground">{value}</dd>
     </div>
   );
 }

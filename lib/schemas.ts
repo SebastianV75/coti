@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mensajes } from "./zod-mensajes";
 import { ANTICIPO_PCT_MAX, ANTICIPO_PCT_MIN } from "./anticipo";
 import { AppError } from "./errors";
 import { MAX_NOMBRE_CHARS, MIN_DESCRIPCION_CHARS, normalizarNombre, normalizarTelefono } from "./cliente";
@@ -13,7 +14,7 @@ import { STATUSES, type QuoteStatus } from "./types";
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 export const idSchema = z
-  .string({ required_error: "Falta el identificador.", invalid_type_error: "Identificador inválido." })
+  .string(mensajes("Identificador inválido.", "Falta el identificador."))
   .regex(ID_PATTERN, "Identificador inválido.");
 
 /** Valida el id de una ruta o lanza AppError 400. */
@@ -28,30 +29,34 @@ export function parseId(raw: unknown): string {
 export { STATUSES };
 
 export const statusSchema = z.enum(STATUSES, {
-  errorMap: () => ({
-    message: `Estado no permitido. Usa uno de: ${STATUSES.join(", ")}.`,
-  }),
+  error: `Estado no permitido. Usa uno de: ${STATUSES.join(", ")}.`,
 });
 
 export const patchBodySchema = z.object(
   { status: statusSchema },
-  { required_error: "Falta el estado.", invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo status." }
+  mensajes("El cuerpo debe ser un objeto JSON con el campo status.", "Falta el estado.")
 );
 
 /** Posponer el recordatorio de seguimiento: días a partir de hoy. */
 export const posponerBodySchema = z.object(
   {
     posponerDias: z
-      .number({ required_error: "Falta cuántos días posponer.", invalid_type_error: "Los días deben ser un número." })
+      .number(mensajes("Los días deben ser un número.", "Falta cuántos días posponer."))
       .int("Los días deben ser un número entero.")
       .min(1, "Pospón al menos 1 día.")
       .max(MAX_DIAS_POSPONER, `Solo se puede posponer hasta ${MAX_DIAS_POSPONER} días.`),
   },
-  { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo posponerDias." }
+  mensajes("El cuerpo debe ser un objeto JSON con el campo posponerDias.")
+);
+
+/** Renovar una cotización vencida: no lleva más datos. */
+export const renovarBodySchema = z.object(
+  { renovar: z.literal(true, "Para renovar manda renovar: true.") },
+  mensajes("El cuerpo debe ser un objeto JSON con el campo renovar.")
 );
 
 const nombreSchema = z
-  .string({ invalid_type_error: "El nombre debe ser texto." })
+  .string(mensajes("El nombre debe ser texto."))
   .transform(normalizarNombre)
   .pipe(
     z
@@ -61,7 +66,7 @@ const nombreSchema = z
   );
 
 /** Se guarda como 52 + 10 dígitos (lo que espera wa.me). */
-const telefonoSchema = z.string({ invalid_type_error: "El teléfono debe ser texto." }).transform((raw, ctx) => {
+const telefonoSchema = z.string(mensajes("El teléfono debe ser texto.")).transform((raw, ctx) => {
   const tel = normalizarTelefono(raw);
   if (!tel) {
     ctx.addIssue({ code: "custom", message: "Escribe el teléfono a 10 dígitos, por ejemplo 33 1234 5678." });
@@ -79,13 +84,13 @@ export const completarDatosBodySchema = z.object(
           nombre: nombreSchema.optional(),
           telefono: telefonoSchema.optional(),
         },
-        { required_error: "Faltan los datos del cliente.", invalid_type_error: "Los datos del cliente deben ser un objeto." }
+        mensajes("Los datos del cliente deben ser un objeto.", "Faltan los datos del cliente.")
       )
       .refine((c) => c.nombre !== undefined || c.telefono !== undefined, {
         message: "Manda al menos el nombre o el teléfono del cliente.",
       }),
   },
-  { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo cliente." }
+  mensajes("El cuerpo debe ser un objeto JSON con el campo cliente.")
 );
 
 export type CompletarDatosBody = z.infer<typeof completarDatosBodySchema>;
@@ -99,30 +104,33 @@ export type CompletarDatosBody = z.infer<typeof completarDatosBodySchema>;
 export const MAX_PARTIDAS = 40;
 
 const cantidadSchema = z
-  .number({ required_error: "Falta la cantidad.", invalid_type_error: "La cantidad debe ser un número." })
+  .number(mensajes("La cantidad debe ser un número.", "Falta la cantidad."))
   .finite("La cantidad debe ser un número.")
   .refine((n) => Math.round(n * 100) > 0, "La cantidad debe ser mayor que cero.");
 
 /** Una partida: la que ya estaba (`partida`, su posición) o un concepto nuevo (`conceptoId`), nunca las dos. */
 const partidaEditadaSchema = z
-  .object(
+  .strictObject(
     {
       partida: z
-        .number({ invalid_type_error: "Partida inválida." })
+        .number(mensajes("Partida inválida."))
         .int("Partida inválida.")
         .min(0, "Partida inválida.")
         .max(MAX_PARTIDAS * 4, "Partida inválida.")
         .optional(),
       conceptoId: z
-        .string({ invalid_type_error: "Concepto inválido." })
+        .string(mensajes("Concepto inválido."))
         .min(1, "Concepto inválido.")
         .max(80, "Concepto inválido.")
         .optional(),
       cantidad: cantidadSchema,
     },
-    { invalid_type_error: "Cada partida debe ser un objeto." }
+    mensajes(
+      "Cada partida debe ser un objeto.",
+      undefined,
+      "Cada partida lleva solo la partida o el concepto y su cantidad; nunca precios."
+    )
   )
-  .strict("Cada partida lleva solo la partida o el concepto y su cantidad; nunca precios.")
   .refine((p) => (p.partida === undefined) !== (p.conceptoId === undefined), {
     message: "Cada partida lleva la partida que ya estaba o el concepto que se agrega, no las dos.",
   });
@@ -130,88 +138,87 @@ const partidaEditadaSchema = z
 /** Texto que escribe el dueño: sin caracteres de control ni espacios de más. */
 const textoEditado = (campo: string, max: number, { multiline = false } = {}) =>
   z
-    .string({ invalid_type_error: `${campo}: escribe texto.` })
+    .string(mensajes(`${campo}: escribe texto.`))
     .max(max, `${campo}: máximo ${max} caracteres.`)
     .transform((s) => cleanText(s, max, { multiline }));
 
 /** Corregir lo que Coti entendió del cliente y del trabajo. Solo van los campos que cambian. */
-const datosEditadosSchema = z
-  .object(
-    {
-      cliente: z
-        .object({
+const datosEditadosSchema = z.strictObject(
+  {
+    cliente: z
+      .strictObject(
+        {
           nombre: nombreSchema.optional(),
           telefono: telefonoSchema.optional(),
           direccion: textoEditado("Dirección", TEXT_LIMITS.direccion).optional(),
-        })
-        .strict("Ese dato del cliente no se puede cambiar.")
-        .optional(),
-      trabajo: z
-        .object({
+        },
+        mensajes(undefined, undefined, "Ese dato del cliente no se puede cambiar.")
+      )
+      .optional(),
+    trabajo: z
+      .strictObject(
+        {
           descripcion: textoEditado("Trabajo", TEXT_LIMITS.descripcion)
             .refine((s) => s.length >= MIN_DESCRIPCION_CHARS, "Escribe qué trabajo es.")
             .optional(),
           cuando: textoEditado("Inicio", TEXT_LIMITS.cuando).optional(),
           notas: textoEditado("Notas", TEXT_LIMITS.notas, { multiline: true }).optional(),
-        })
-        .strict("Ese dato del trabajo no se puede cambiar.")
-        .optional(),
-    },
-    { invalid_type_error: "Los datos deben ser un objeto." }
-  )
-  .strict("Solo se cambian los datos del cliente y del trabajo.");
+        },
+        mensajes(undefined, undefined, "Ese dato del trabajo no se puede cambiar.")
+      )
+      .optional(),
+  },
+  mensajes("Los datos deben ser un objeto.", undefined, "Solo se cambian los datos del cliente y del trabajo.")
+);
 
 export type DatosEditados = z.infer<typeof datosEditadosSchema>;
 
 /** Editar la cotización: las partidas, los datos o las dos cosas en un solo guardado. */
 export const editarCotizacionBodySchema = z
-  .object(
+  .strictObject(
     {
       datos: datosEditadosSchema.optional(),
       partidas: z
-        .array(partidaEditadaSchema, { invalid_type_error: "Las partidas deben ser una lista." })
+        .array(partidaEditadaSchema, mensajes("Las partidas deben ser una lista."))
         .min(1, "La cotización necesita al menos una partida.")
         .max(MAX_PARTIDAS, `Máximo ${MAX_PARTIDAS} partidas por cotización.`)
         .optional(),
     },
-    { invalid_type_error: "El cuerpo debe ser un objeto JSON con las partidas o los datos." }
+    mensajes("El cuerpo debe ser un objeto JSON con las partidas o los datos.", undefined, "Solo se mandan las partidas y los datos.")
   )
-  .strict("Solo se mandan las partidas y los datos.")
   .refine((b) => b.datos !== undefined || b.partidas !== undefined, { message: "Manda las partidas o los datos que cambian." });
 
 export type EditarCotizacionBody = z.infer<typeof editarCotizacionBodySchema>;
 export type PartidaEditada = NonNullable<EditarCotizacionBody["partidas"]>[number];
 
 /** Cambiar el anticipo: porcentaje entero del total o monto en pesos. El tope del monto es el total y lo revisa la tienda. */
-export const anticipoBodySchema = z
-  .object(
-    {
-      anticipo: z.discriminatedUnion(
-        "tipo",
-        [
-          z.object({
-            tipo: z.literal("porcentaje"),
-            valor: z
-              .number({ required_error: "Falta el porcentaje.", invalid_type_error: "El porcentaje debe ser un número." })
-              .int("El porcentaje va sin decimales.")
-              .min(ANTICIPO_PCT_MIN, "El anticipo es de al menos 1%.")
-              .max(ANTICIPO_PCT_MAX, "El anticipo no puede pasar del 100%."),
-          }),
-          z.object({
-            tipo: z.literal("monto"),
-            valor: z
-              .number({ required_error: "Falta el monto.", invalid_type_error: "El monto debe ser un número." })
-              .finite("El monto debe ser un número.")
-              .transform(round2)
-              .refine((n) => n > 0, "El monto debe ser mayor que cero."),
-          }),
-        ],
-        { errorMap: (_, ctx) => ({ message: ctx.defaultError === "Required" ? "Falta el anticipo." : "El anticipo es un porcentaje o un monto." }) }
-      ),
-    },
-    { invalid_type_error: "El cuerpo debe ser un objeto JSON con el campo anticipo." }
-  )
-  .strict("Solo se manda el anticipo.");
+export const anticipoBodySchema = z.strictObject(
+  {
+    anticipo: z.discriminatedUnion(
+      "tipo",
+      [
+        z.object({
+          tipo: z.literal("porcentaje"),
+          valor: z
+            .number(mensajes("El porcentaje debe ser un número.", "Falta el porcentaje."))
+            .int("El porcentaje va sin decimales.")
+            .min(ANTICIPO_PCT_MIN, "El anticipo es de al menos 1%.")
+            .max(ANTICIPO_PCT_MAX, "El anticipo no puede pasar del 100%."),
+        }),
+        z.object({
+          tipo: z.literal("monto"),
+          valor: z
+            .number(mensajes("El monto debe ser un número.", "Falta el monto."))
+            .finite("El monto debe ser un número.")
+            .transform(round2)
+            .refine((n) => n > 0, "El monto debe ser mayor que cero."),
+        }),
+      ],
+      mensajes("El anticipo es un porcentaje o un monto.", "Falta el anticipo.")
+    ),
+  },
+  mensajes("El cuerpo debe ser un objeto JSON con el campo anticipo.", undefined, "Solo se manda el anticipo.")
+);
 
 /**
  * Transiciones permitidas. Mismo estado = idempotente (se permite).

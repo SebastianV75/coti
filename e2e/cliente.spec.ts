@@ -1,5 +1,5 @@
 import { createQuote, expect, expectEstado, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test } from "./base";
-import { envejecer } from "./datos";
+import { envejecer, renombrarNegocio } from "./datos";
 import type { APIRequestContext } from "@playwright/test";
 
 // `page` es el dueño con su sesión; `cliente`, quien abre el link que le llegó por WhatsApp.
@@ -108,6 +108,20 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     );
   });
 
+  test("un nombre de negocio largo sin espacios no ensancha la página ni tapa Acepto", async ({ cliente, request }) => {
+    const q = await enviada(request);
+    const antes = await renombrarNegocio(`Ñandú🛠️${"X".repeat(70)}`);
+    try {
+      await cliente.goto(`/pagar/${q.id}`);
+      await expectNoHorizontalOverflow(cliente);
+      await cliente.getByRole("button", { name: "Acepto la cotización" }).click();
+      await expect(cliente.getByRole("status").filter({ hasText: "Usted aceptó la cotización" })).toBeVisible();
+      await expectNoHorizontalOverflow(cliente);
+    } finally {
+      await renombrarNegocio(antes);
+    }
+  });
+
   test("si no se pudo guardar, dice por qué y deja intentar otra vez", async ({ cliente, request, allowConsole }) => {
     allowConsole.push(/status of 503/);
     const q = await enviada(request);
@@ -136,6 +150,24 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     }
     expect((await getQuote(request, vencida.id)).status).toBe("enviada");
     await expectNoHorizontalOverflow(cliente);
+  });
+
+  test("el negocio ve la vencida, la renueva y el cliente ya puede aceptarla", async ({ page, cliente, request }) => {
+    const q = await enviada(request);
+    await envejecer(q.id, 40);
+
+    await page.goto("/");
+    await expect(page.getByTestId("cotizaciones").locator(`[data-id="${q.id}"]`)).toContainText("Vencida");
+
+    await page.goto(`/cotizacion/${q.id}`);
+    await expect(page.getByText("Ya venció y tu cliente no la puede aceptar.", { exact: false })).toBeVisible();
+    await expect(page.getByText("Mandar seguimiento")).toHaveCount(0);
+    await page.getByRole("button", { name: "Renovar vigencia" }).click();
+    await expect(page.getByText("Mandar seguimiento")).toBeVisible();
+    await expect(page.getByText("Vencida")).toHaveCount(0);
+
+    await cliente.goto(`/pagar/${q.id}`);
+    await expect(cliente.getByRole("button", { name: "Acepto la cotización" })).toBeVisible();
   });
 
   test("ya pagada, dice que se recibió y no pide nada", async ({ cliente }) => {

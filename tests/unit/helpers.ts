@@ -11,7 +11,8 @@ import { saveBusiness, terminarBienvenida } from "@/lib/business-store";
 import { CATALOG } from "@/lib/catalog";
 import { getDb, setDb, type Db } from "@/lib/db/cliente";
 import * as esquema from "@/lib/db/esquema";
-import { getQuote, insertQuote } from "@/lib/quote-store";
+import { getQuote, getQuotePublica, insertQuote, versionCliente } from "@/lib/quote-store";
+import * as aceptarRoute from "@/app/api/pagar/[id]/aceptar/route";
 import type { Quote } from "@/lib/types";
 
 export const BASE = "http://localhost:3000";
@@ -129,6 +130,16 @@ export async function guardar(quote: Quote, negocioId = cuenta().negocioId): Pro
 
 /** Lee una cotización de la cuenta actual. */
 export const leer = (id: string) => getQuote(cuenta().negocioId, id);
+
+/** El cliente toca "Acepto" en su link: manda la versión que tiene en pantalla (la actual, salvo que se dé otra). */
+export async function aceptarComoCliente(id: string, { cookie = "", version }: { cookie?: string; version?: string } = {}) {
+  const r = await getQuotePublica(id);
+  const body = JSON.stringify({ version: version ?? (r ? versionCliente(r.quote) : "") });
+  return aceptarRoute.POST(
+    pedir(`/api/pagar/${id}/aceptar`, { method: "POST", body, headers: { "content-type": "application/json" }, cookie }),
+    ctxId(id)
+  );
+}
 
 export function makeQuote(over: Record<string, unknown> = {}) {
   return {

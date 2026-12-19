@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAgent } from "@/lib/agent";
 import { CATALOG } from "@/lib/catalog";
 import { money2 } from "@/lib/format";
+import { DIAS_SEGUIMIENTO } from "@/lib/seguimiento";
 import { CONTEXTO, NEGOCIO, sinLlave } from "./helpers";
 
 sinLlave();
@@ -53,7 +54,9 @@ describe("agente en modo demo (sin llave)", () => {
     expect(q.iva).toBe(3635.2);
     expect(q.total).toBe(26355.2);
     expect(q.anticipo).toBe(13177.6);
-    expect(new Date(q.followUpAt).getTime()).toBeGreaterThan(Date.now());
+    // El seguimiento es el mismo plazo que al mandarla (DIAS_SEGUIMIENTO), no un número aparte.
+    const dias = (new Date(q.followUpAt).getTime() - new Date(q.createdAt).getTime()) / 86_400_000;
+    expect(dias).toBeCloseTo(DIAS_SEGUIMIENTO, 2);
   });
 
   it("cobra con los precios del negocio que recibe", async () => {

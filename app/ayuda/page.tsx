@@ -4,7 +4,8 @@ import Enlace from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
 import PieDePagina from "@/components/PieDePagina";
-import Temas, { type Tema } from "@/components/Temas";
+import type { Tema } from "@/components/Temas";
+import TemasPlegables from "@/components/TemasPlegables";
 import { Button } from "@/components/ui/button";
 import { configAvisos } from "@/lib/avisos-config";
 
@@ -199,13 +200,13 @@ export default function AyudaPage() {
       <TopBar active="ayuda" />
       <Contenedor as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10">
         <PageHeader eyebrow="Ayuda" title="Cómo se usa Coti" />
-        <Temas temas={temas(configAvisos() !== null)}>
+        <TemasPlegables temas={temas(configAvisos() !== null)}>
           <div>
             <Button asChild size="lg">
               <Enlace href="/nueva">Hacer una cotización</Enlace>
             </Button>
           </div>
-        </Temas>
+        </TemasPlegables>
       </Contenedor>
       <PieDePagina />
     </>

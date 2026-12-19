@@ -44,6 +44,10 @@ describe("negocioInputSchema", () => {
 
   it("valida teléfono, vigencia y campos obligatorios", () => {
     expect(valido({ telefono: "123" })).toBe(false);
+    expect(valido({ telefono: "(33) 3615-2048 ext. 5" })).toBe(false);
+    expect(valido({ telefono: "33 3615 2048" })).toBe(true);
+    expect(valido({ telefono: "+52 33 3615 2048" })).toBe(true);
+    expect(valido({ telefono: "+52 1 33 3615 2048" })).toBe(true);
     expect(valido({ vigenciaDias: 0 })).toBe(false);
     expect(valido({ vigenciaDias: 2.5 })).toBe(false);
     for (const anticipoPct of [0, 101, 33.3, ""]) expect(valido({ anticipoPct }), String(anticipoPct)).toBe(false);

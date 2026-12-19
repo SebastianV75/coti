@@ -8,6 +8,7 @@ import Enlace from "@/components/Enlace";
 import Identificar from "@/components/Identificar";
 import Navegacion from "@/components/Navegacion";
 import Pestanas from "@/components/Pestanas";
+import SinConexion from "@/components/SinConexion";
 import CapturarInstalacion from "@/components/pwa/CapturarInstalacion";
 import { sesionActual } from "@/lib/sesion";
 
@@ -112,6 +113,7 @@ export default async function TopBar({ active, cta = "primary" }: { active?: Sec
       <Contenedor className="pb-2.5 sm:hidden">
         <Pestanas items={NAV} active={active} mobile className="flex gap-1 rounded-xl bg-muted p-1 inset-shadow-well" />
       </Contenedor>
+      <SinConexion />
     </header>
   );
 }

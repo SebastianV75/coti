@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import VistaCliente from "@/components/VistaCliente";
 import { cache } from "react";
-import { getQuotePublica } from "@/lib/quote-store";
+import { getQuotePublica, versionCliente } from "@/lib/quote-store";
 import { negocioPorId } from "@/lib/business-store";
 import { condicionesDe } from "@/lib/business";
 import { paraCliente } from "@/lib/ganancia";
@@ -56,6 +56,7 @@ export default async function PayPage({
       {/* Sin costos: este componente se serializa al navegador del cliente. */}
       <VistaCliente
         quote={paraCliente(quote)}
+        version={versionCliente(quote)}
         businessName={negocio.nombre}
         businessPhone={negocio.telefono}
         cuenta={negocio.clabe ? { clabe: negocio.clabe, banco: negocio.banco, titular: negocio.titular } : null}

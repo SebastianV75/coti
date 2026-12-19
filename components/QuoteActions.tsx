@@ -10,6 +10,7 @@ import {
   EyeIcon,
   FileTextIcon,
   LinkIcon,
+  RefreshCwIcon,
 } from "lucide-react";
 import { CIERRE_DIALOGO_MS } from "@/lib/client/movimiento";
 import { useRefrescar } from "@/lib/client/refrescar";
@@ -51,8 +52,11 @@ export default function QuoteActions({
   preguntando = false,
   sinTelefono = false,
   anticipo = null,
+  vencida = false,
 }: {
   quote: Quote;
+  /** Enviada y ya pasó su vigencia: el cliente no la puede aceptar hasta renovarla. */
+  vencida?: boolean;
   /** Coti pide un dato arriba: WhatsApp deja de ser el botón azul hasta que se complete. */
   preguntando?: boolean;
   /** Sin teléfono, wa.me abriría un chat sin destinatario: el botón espera a que se escriba. */
@@ -120,6 +124,26 @@ export default function QuoteActions({
     setBusy(false);
   }
 
+  async function renovar() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/quotes/${quote.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ renovar: true }),
+      });
+      if (res.ok) {
+        toast.success("Renovaste la cotización", { description: "Ya puedes mandarle el seguimiento." });
+        refrescar();
+      } else {
+        toast.error("No se pudo renovar", { description: await apiError(res, "Inténtalo otra vez.") });
+      }
+    } catch {
+      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
+    }
+    setBusy(false);
+  }
+
   async function borrar() {
     setBusy(true);
     try {
@@ -141,13 +165,16 @@ export default function QuoteActions({
   const sinConceptos = quote.items.length === 0;
   const draft = status === "borrador";
   const sent = status === "enviada";
+  const expired = sent && vencida;
   const accepted = status === "aceptada";
   const paid = status === "anticipo_pagado";
   const lost = status === "perdida";
 
   const nextStep: Record<QuoteStatus, string> = {
     borrador: sinConceptos ? "Agrega los conceptos del trabajo para poder mandarla." : "Mándasela al cliente por WhatsApp.",
-    enviada: "Espera su respuesta o mándale un recordatorio.",
+    enviada: expired
+      ? "Ya venció y tu cliente no la puede aceptar. Renuévala para mandarle el seguimiento."
+      : "Espera su respuesta o mándale un recordatorio.",
     aceptada: "Pídele el anticipo y márcalo cuando llegue.",
     anticipo_pagado: "Anticipo recibido. El trabajo quedó apartado.",
     perdida: "Esta cotización no siguió adelante.",
@@ -224,9 +251,12 @@ export default function QuoteActions({
             Tu cliente la aceptó desde su link el {longDate(quote.aceptadaAt)}.
           </p>
         )}
-        {quote.followUpAt && (sent || accepted) && (
+        {quote.followUpAt && ((sent && !expired) || accepted) && (
           <p className="type-caption text-muted-foreground">
-            Te lo recordamos el {longDate(quote.followUpAt)}.
+            {/* Una fecha que ya pasó no se promete: se dice que ya toca. */}
+            {Date.parse(quote.followUpAt) <= Date.now()
+              ? `Le toca seguimiento desde el ${longDate(quote.followUpAt)}.`
+              : `Te lo recordamos el ${longDate(quote.followUpAt)}.`}
           </p>
         )}
       </div>
@@ -244,8 +274,32 @@ export default function QuoteActions({
 
         {sent && (
           <>
-            {botonWa("Mandar seguimiento", waSeguimiento, true)}
-            {avisoSinTelefono}
+            {expired ? (
+              <Button size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => void renovar()}>
+                <ButtonFaces
+                  active={busy ? "busy" : "idle"}
+                  faces={{
+                    idle: (
+                      <>
+                        <RefreshCwIcon />
+                        Renovar vigencia
+                      </>
+                    ),
+                    busy: (
+                      <>
+                        <Spinner />
+                        Renovando…
+                      </>
+                    ),
+                  }}
+                />
+              </Button>
+            ) : (
+              <>
+                {botonWa("Mandar seguimiento", waSeguimiento, true)}
+                {avisoSinTelefono}
+              </>
+            )}
             <Button variant="outline" size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => change("aceptada")}>
               <ButtonFaces
                 active={busy ? "busy" : "idle"}
@@ -339,6 +393,8 @@ export default function QuoteActions({
                 try {
                   await navigator.clipboard.writeText(payUrl);
                   registrar("quote_link_copied");
+                  // Copiar el link es mandarlo: el cliente solo puede aceptar una cotización enviada.
+                  if (draft) void change("enviada");
                   setCopied(true);
                   toast.success("Link copiado", {
                     description: "Pégalo en el chat del cliente.",

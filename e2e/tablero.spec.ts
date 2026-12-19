@@ -1,4 +1,5 @@
 import { STATUS_LABEL } from "../lib/types";
+import { waPhone } from "../lib/whatsapp";
 import { SEED } from "./seed";
 import { PORT, createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test, vencerSeguimiento } from "./base";
 import { resetData } from "./datos";
@@ -33,7 +34,7 @@ test.describe("Tablero (/)", () => {
 
   test("las métricas coinciden con los datos", async ({ page, request }) => {
     const quotes = await listQuotes(request);
-    const valido = quotes.filter((q) => q.status !== "perdida");
+    const valido = quotes.filter((q) => q.status !== "perdida" && !q.vencida);
     const cotizado = valido.reduce((s, q) => s + q.total, 0);
     const cobrado = quotes.filter((q) => q.status === "anticipo_pagado").reduce((s, q) => s + q.anticipo, 0);
     const porCobrar = quotes.filter((q) => q.status === "aceptada").reduce((s, q) => s + q.anticipo, 0);
@@ -73,6 +74,40 @@ test.describe("Tablero (/)", () => {
 
     await page.getByRole("link", { name: "Coti, inicio" }).click();
     await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("el buscador encuentra por cliente, folio o trabajo y explica cuando no hay nada", async ({ page, request }) => {
+    // Con cinco no hace falta buscar; con seis ya no caben en una pantalla del celular.
+    await page.goto("/");
+    if ((await listQuotes(request)).length <= 5) {
+      await expect(page.getByRole("searchbox", { name: "Buscar cotización" })).toHaveCount(0);
+      await createQuote(request);
+      await page.reload();
+    }
+    const lista = page.getByTestId("cotizaciones");
+    const buscar = lista.getByRole("searchbox", { name: "Buscar cotización" });
+    const filas = lista.getByRole("listitem").filter({ visible: true });
+
+    // Sin acentos y en cualquier orden.
+    await buscar.fill("pintura roberto");
+    await expect(filas).toHaveCount(1);
+    await expect(filas.first()).toContainText(enviada.cliente.nombre);
+    await expect(lista.getByRole("button", { name: /^Todas/ })).toContainText("1");
+
+    await buscar.fill(aceptada.folio);
+    await expect(filas).toHaveCount(1);
+    await expect(filas.first()).toContainText(aceptada.cliente.nombre);
+
+    await buscar.fill("plomeria");
+    await expect(filas.first()).toContainText("Ana Karen Ríos");
+
+    await buscar.fill("no existe nadie así");
+    await expect(filas).toHaveCount(0);
+    await expect(lista.getByText("Ninguna cotización coincide con «no existe nadie así».")).toBeVisible();
+    await lista.getByRole("button", { name: "Borrar la búsqueda" }).click();
+    await expect(buscar).toHaveValue("");
+    expect(await filas.count()).toBeGreaterThan(5);
+    await expectNoHorizontalOverflow(page);
   });
 
   test.describe("Seguimiento de hoy", () => {
@@ -142,7 +177,7 @@ test.describe("Tablero (/)", () => {
       await expect(wa).toHaveText("Mandar recordatorio");
 
       const url = new URL((await wa.getAttribute("href"))!);
-      expect(url.origin + url.pathname).toBe(`https://wa.me/${enviada.cliente.telefono}`);
+      expect(url.origin + url.pathname).toBe(`https://wa.me/${waPhone(enviada.cliente.telefono)}`);
       const texto = url.searchParams.get("text")!;
       expect(texto).toContain("Hola Roberto, ¿cómo está?");
       expect(texto).toContain(`la cotización ${enviada.folio} de pintura de casa completa por dentro`);
@@ -153,7 +188,7 @@ test.describe("Tablero (/)", () => {
       const popup = page.waitForEvent("popup");
       await wa.click();
       await popup;
-      expect(externalHits.some((u) => u.startsWith(`https://wa.me/${enviada.cliente.telefono}?text=`))).toBe(true);
+      expect(externalHits.some((u) => u.startsWith(`https://wa.me/${waPhone(enviada.cliente.telefono)}?text=`))).toBe(true);
     });
 
     test("la cotización aceptada recibe un recordatorio del anticipo", async ({ page }) => {
@@ -162,7 +197,7 @@ test.describe("Tablero (/)", () => {
       const wa = fila.getByRole("link", { name: /Mandar recordatorio/ });
       await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
       const url = new URL((await wa.getAttribute("href"))!);
-      expect(url.pathname).toBe(`/${aceptada.cliente.telefono}`);
+      expect(url.pathname).toBe(`/${waPhone(aceptada.cliente.telefono)}`);
       const texto = url.searchParams.get("text")!;
       expect(texto).toContain("Hola Casa Ferretera del Sur, ¿cómo está?");
       expect(texto).toContain("Gracias por aceptar");

@@ -1,7 +1,7 @@
 import Contenedor from "@/components/Contenedor";
 import Cambio from "@/components/Cambio";
 import Enlace from "@/components/Enlace";
-import { gananciaEstimada, paraCliente } from "@/lib/ganancia";
+import { gananciaEstimada, sinCostos } from "@/lib/ganancia";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, ChevronDownIcon, MessageSquareQuoteIcon } from "lucide-react";
@@ -25,6 +25,7 @@ import { cache } from "react";
 import { getQuote } from "@/lib/quote-store";
 import { etiquetaAnticipo } from "@/lib/anticipo";
 import { condicionesDe } from "@/lib/business";
+import { estaVencida } from "@/lib/seguimiento";
 import { requireNegocio } from "@/lib/sesion";
 
 // Una sola lectura por petición para los metadatos y la página.
@@ -60,6 +61,7 @@ export default async function QuotePage({
   if (!quote) notFound();
   const business = await requireNegocio();
   const condiciones = condicionesDe(quote, business);
+  const vencida = estaVencida(quote.status, quote.createdAt, condiciones.vigenciaDias);
   const costos = gananciaEstimada(quote.items);
   const falta = datosPorCompletar(quote);
   const editable = partidasEditables(quote.status);
@@ -88,7 +90,7 @@ export default async function QuotePage({
           {quote.cliente.nombre || "Cliente sin nombre"}
         </h1>
         <Cambio valor={quote.status}>
-          <StatusBadge status={quote.status} />
+          <StatusBadge status={quote.status} vencida={vencida} />
         </Cambio>
       </div>
       <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
@@ -119,8 +121,9 @@ export default async function QuotePage({
         )}
         {pideConceptos && conceptos}
         <QuoteActions
-          quote={paraCliente(quote)}
+          quote={sinCostos(quote)}
           preguntando={preguntando}
+          vencida={vencida}
           sinTelefono={faltaTelefono(quote.cliente)}
           anticipo={
             editable && quote.total > 0
@@ -324,7 +327,7 @@ export default async function QuotePage({
         </Button>
 
         {editable ? (
-          <EditarCotizacion quote={paraCliente(quote)} catalogo={catalogo} encabezado={encabezado}>
+          <EditarCotizacion quote={sinCostos(quote)} catalogo={catalogo} encabezado={encabezado}>
             {cuerpo}
           </EditarCotizacion>
         ) : (

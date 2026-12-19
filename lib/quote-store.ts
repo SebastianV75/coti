@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { calcularAnticipo } from "./anticipo";
 import { condicionesDe } from "./business";
 import { ESTADOS_SIN_COMPLETAR, quitarFaltantes } from "./cliente";
@@ -7,9 +9,11 @@ import { cotizaciones, negocios } from "./db/esquema";
 import { aplicarDatos } from "./editar-datos";
 import { aplicarPartidas, partidasEditables } from "./editar-partidas";
 import { AppError } from "./errors";
+import { paraCliente } from "./ganancia";
 import { money2 } from "./format";
+import type { QuoteResumen } from "./quote-listado";
 import type { EditarCotizacionBody } from "./schemas";
-import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, sumarDias, yaVencio } from "./seguimiento";
+import { DIAS_SEGUIMIENTO, DIAS_SEGUIMIENTO_ACEPTADA, ESTADOS_SEGUIMIENTO, estaVencida, sumarDias, yaVencio } from "./seguimiento";
 import type { AnticipoRegla, Condiciones, PriceEntry, Quote } from "./types";
 
 /**
@@ -25,7 +29,7 @@ export type QuoteNueva = Omit<Quote, "folio">;
 
 export type Cambio =
   | { ok: true; quote: Quote }
-  | { ok: false; reason: "not_found" | "invalid" | "sin_conceptos"; from?: Quote["status"] };
+  | { ok: false; reason: "not_found" | "invalid" | "sin_conceptos" | "cambio"; from?: Quote["status"] };
 
 function aQuote(f: Fila): Quote {
   return {
@@ -108,13 +112,54 @@ export function folioDe(numero: number, fecha = new Date()): string {
   return `COT-${fecha.getFullYear()}-${String(numero).padStart(4, "0")}`;
 }
 
-export async function listQuotes(negocioId: string): Promise<Quote[]> {
+/** Texto de una llave de un jsonb; vacío si falta. */
+const textoDe = (columna: AnyPgColumn, llave: string) => sql<string>`coalesce(${columna}->>${llave}, '')`;
+
+/**
+ * Las cotizaciones del negocio para el tablero y `GET /api/quotes`, de la más nueva a la más vieja.
+ * Solo el resumen: las partidas, los pasos, la transcripción y el mensaje (las dos terceras partes
+ * de cada fila) se quedan en la base.
+ */
+export async function listResumen(negocioId: string): Promise<QuoteResumen[]> {
   const filas = await getDb()
-    .select()
+    .select({
+      id: cotizaciones.id,
+      folio: cotizaciones.folio,
+      createdAt: cotizaciones.createdAt,
+      status: cotizaciones.status,
+      nombre: textoDe(cotizaciones.cliente, "nombre"),
+      telefono: textoDe(cotizaciones.cliente, "telefono"),
+      oficio: textoDe(cotizaciones.trabajo, "oficio"),
+      descripcion: textoDe(cotizaciones.trabajo, "descripcion"),
+      subtotal: cotizaciones.subtotal,
+      iva: cotizaciones.iva,
+      total: cotizaciones.total,
+      anticipo: cotizaciones.anticipo,
+      followUpAt: cotizaciones.followUpAt,
+      enviadaAt: cotizaciones.enviadaAt,
+      pagadoAt: cotizaciones.pagadoAt,
+      // La vigencia congelada al mandarla o, si no hay copia, la del negocio (como condicionesDe).
+      vigenciaDias: sql<number>`coalesce((${cotizaciones.condiciones}->>'vigenciaDias')::int, (select ${negocios.vigenciaDias} from ${negocios} where ${negocios.id} = ${cotizaciones.negocioId}))`,
+    })
     .from(cotizaciones)
     .where(eq(cotizaciones.negocioId, negocioId))
     .orderBy(desc(cotizaciones.createdAt));
-  return filas.map(aQuote);
+  return filas.map((f) => ({
+    id: f.id,
+    folio: f.folio,
+    createdAt: f.createdAt.toISOString(),
+    status: f.status,
+    cliente: { nombre: f.nombre, telefono: f.telefono },
+    trabajo: { oficio: f.oficio, descripcion: f.descripcion },
+    subtotal: f.subtotal,
+    iva: f.iva,
+    total: f.total,
+    anticipo: f.anticipo,
+    followUpAt: f.followUpAt.toISOString(),
+    ...(f.enviadaAt ? { enviadaAt: f.enviadaAt.toISOString() } : {}),
+    ...(f.pagadoAt ? { pagadoAt: f.pagadoAt.toISOString() } : {}),
+    ...(estaVencida(f.status, f.createdAt.toISOString(), Number(f.vigenciaDias)) ? { vencida: true as const } : {}),
+  }));
 }
 
 export async function getQuote(negocioId: string, id: string): Promise<Quote | undefined> {
@@ -154,7 +199,7 @@ export async function insertQuote(negocioId: string, nueva: QuoteNueva): Promise
  */
 async function conCandado(
   donde: ReturnType<typeof esDe>,
-  cambiar: (q: Quote, condiciones: Condiciones, negocioId: string) => Partial<Quote> | "sin_conceptos" | null
+  cambiar: (q: Quote, condiciones: Condiciones, negocioId: string) => Partial<Quote> | "sin_conceptos" | "cambio" | null
 ): Promise<Cambio> {
   return getDb().transaction(async (tx: Ejecutor) => {
     const [f] = await tx.select().from(cotizaciones).where(donde).limit(1).for("update");
@@ -167,7 +212,7 @@ async function conCandado(
     const condiciones = condicionesDe(actual, negocio);
     const cambios = cambiar(actual, condiciones, f.negocioId);
     if (!cambios) return { ok: false as const, reason: "invalid" as const, from: actual.status };
-    if (cambios === "sin_conceptos") return { ok: false as const, reason: "sin_conceptos" as const, from: actual.status };
+    if (cambios === "sin_conceptos" || cambios === "cambio") return { ok: false as const, reason: cambios, from: actual.status };
     if (!Object.keys(cambios).length) return { ok: true as const, quote: actual };
     const nueva: Quote = { ...actual, ...cambios };
     nueva.condiciones = nueva.status === "borrador" ? undefined : condiciones;
@@ -212,17 +257,29 @@ export async function transitionQuote(
 }
 
 /**
- * El cliente acepta desde su link. Repetirlo (doble toque, volver a abrir) no cambia nada,
- * y una cotización perdida o vencida ya no se puede aceptar.
+ * Huella de lo que ve el cliente en su link (conceptos, montos, anticipo, descripción). La página
+ * la manda al aceptar: si el negocio cambió la cotización mientras tanto, ya no coincide.
+ */
+export function versionCliente(q: Quote): string {
+  return createHash("sha256").update(JSON.stringify({ ...paraCliente(q), status: undefined })).digest("base64url");
+}
+
+/**
+ * El cliente acepta desde su link. Repetirlo (doble toque, volver a abrir) no cambia nada.
+ * Solo se acepta una cotización enviada, vigente y en la versión que vio el cliente (`version`,
+ * ver versionCliente): un borrador o una cotización que el negocio cambió después no.
+ * Ya aceptada, el negocio no puede cambiar partidas ni anticipo, así que lo guardado es lo aceptado.
  *
  * `avisarA` es el negocio al que hay que avisarle: solo viene cuando la aceptó esta llamada.
  */
-export async function aceptarPorCliente(id: string): Promise<Cambio & { avisarA?: string }> {
+export async function aceptarPorCliente(id: string, version: string): Promise<Cambio & { avisarA?: string }> {
   let avisarA: string | undefined;
   const cambio = await conCandado(eq(cotizaciones.id, id), (q, { vigenciaDias }, negocioId) => {
     if (q.status === "aceptada" || q.status === "anticipo_pagado") return {};
     if (q.status === "perdida" || yaVencio(q.createdAt, vigenciaDias)) return null;
-    if (!q.items.length) return "sin_conceptos";
+    // Borrador o sin conceptos: el negocio todavía la prepara.
+    if (q.status !== "enviada" || !q.items.length) return "sin_conceptos";
+    if (version !== versionCliente(q)) return "cambio";
     avisarA = negocioId;
     const now = new Date();
     return {
@@ -250,6 +307,22 @@ export async function posponerSeguimiento(negocioId: string, id: string, dias: n
   return conCandado(esDe(negocioId, id), (q) =>
     ESTADOS_SEGUIMIENTO.includes(q.status) ? { followUpAt: sumarDias(new Date(), dias).toISOString() } : null
   );
+}
+
+/**
+ * Renueva una cotización enviada que ya venció: queda fechada hoy, con la misma vigencia y las
+ * mismas condiciones, y el seguimiento vuelve a contar desde hoy. El cliente puede aceptarla otra vez.
+ */
+export async function renovarVigencia(negocioId: string, id: string): Promise<Cambio> {
+  return conCandado(esDe(negocioId, id), (q, { vigenciaDias }) => {
+    if (!estaVencida(q.status, q.createdAt, vigenciaDias)) return null;
+    const now = new Date();
+    return {
+      createdAt: now.toISOString(),
+      enviadaAt: now.toISOString(),
+      followUpAt: sumarDias(now, DIAS_SEGUIMIENTO).toISOString(),
+    };
+  });
 }
 
 /**

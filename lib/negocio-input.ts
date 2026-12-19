@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { mensajes } from "./zod-mensajes";
 import { ANTICIPO_PCT_MAX, ANTICIPO_PCT_MIN } from "./anticipo";
+import { normalizarTelefono } from "./cliente";
 import { cleanPhone, cleanText } from "./security/sanitize-read";
 
 /** Datos del negocio que se editan desde la app. Compartido por el formulario y la API (sin Node). */
@@ -22,7 +24,7 @@ export const NEGOCIO_LIMITS = {
 
 const texto = (campo: string, max: number, { requerido = true, multiline = false } = {}) =>
   z
-    .string({ required_error: `Falta ${campo}.`, invalid_type_error: `${campo} debe ser texto.` })
+    .string(mensajes(`${campo} debe ser texto.`, `Falta ${campo}.`))
     .max(max * 4, `${campo} es demasiado largo.`)
     .transform((s) => cleanText(s, Number.MAX_SAFE_INTEGER, { multiline }))
     .pipe(
@@ -45,7 +47,7 @@ export function clabeValida(clabe: string): boolean {
 
 const opcional = (max: number) =>
   z
-    .string({ invalid_type_error: "Debe ser texto." })
+    .string(mensajes("Debe ser texto."))
     .max(max * 4, "Es demasiado largo.")
     .transform((s) => cleanText(s, Number.MAX_SAFE_INTEGER))
     .pipe(z.string().max(max, `No puede pasar de ${max} caracteres.`))
@@ -56,10 +58,11 @@ export const negocioInputSchema = z.object(
     nombre: texto("el nombre del negocio", NEGOCIO_LIMITS.nombre),
     responsable: texto("el responsable", NEGOCIO_LIMITS.responsable, { requerido: false }),
     telefono: z
-      .string({ required_error: "Falta el teléfono.", invalid_type_error: "El teléfono debe ser texto." })
+      .string(mensajes("El teléfono debe ser texto.", "Falta el teléfono."))
       .max(60, "El teléfono es demasiado largo.")
       .transform(cleanPhone)
-      .refine((t) => t.replace(/\D/g, "").length >= 8, "Escribe el teléfono del negocio, por ejemplo 33 3615 2048."),
+      // El cliente le escribe a este número por WhatsApp: una extensión pegada lo volvería otro número.
+      .refine((t) => normalizarTelefono(t) !== null, "Escribe el WhatsApp del negocio a 10 dígitos, sin extensión, por ejemplo 33 3615 2048."),
     ciudad: texto("la ciudad", NEGOCIO_LIMITS.ciudad),
     giro: texto("el giro", NEGOCIO_LIMITS.giro, { requerido: false }),
     condicionesPago: texto("las condiciones de pago", NEGOCIO_LIMITS.condicionesPago, { multiline: true }),
@@ -67,7 +70,7 @@ export const negocioInputSchema = z.object(
     vigenciaDias: z.preprocess(
       (v) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v),
       z
-        .number({ required_error: "Falta la vigencia.", invalid_type_error: "La vigencia debe ser un número de días." })
+        .number(mensajes("La vigencia debe ser un número de días.", "Falta la vigencia."))
         .int("La vigencia debe ser un número entero de días.")
         .min(NEGOCIO_LIMITS.vigenciaMin, "La vigencia es de al menos 1 día.")
         .max(NEGOCIO_LIMITS.vigenciaMax, "La vigencia no puede pasar de 365 días.")
@@ -75,7 +78,7 @@ export const negocioInputSchema = z.object(
     anticipoPct: z.preprocess(
       (v) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v),
       z
-        .number({ required_error: "Falta el anticipo.", invalid_type_error: "El anticipo debe ser un porcentaje." })
+        .number(mensajes("El anticipo debe ser un porcentaje.", "Falta el anticipo."))
         .int("El anticipo debe ser un porcentaje sin decimales.")
         .min(ANTICIPO_PCT_MIN, "El anticipo es de al menos 1%.")
         .max(ANTICIPO_PCT_MAX, "El anticipo no puede pasar del 100%.")
@@ -87,7 +90,7 @@ export const negocioInputSchema = z.object(
     ),
     banco: opcional(NEGOCIO_LIMITS.banco),
     clabe: z
-      .string({ invalid_type_error: "La CLABE debe ser texto." })
+      .string(mensajes("La CLABE debe ser texto."))
       .max(60, "La CLABE lleva 18 dígitos.")
       .transform((s) => s.replace(/[\s-]/g, ""))
       .refine((s) => s === "" || /^\d{18}$/.test(s), "La CLABE lleva 18 dígitos.")
@@ -95,7 +98,7 @@ export const negocioInputSchema = z.object(
       .default(""),
     titular: opcional(NEGOCIO_LIMITS.titular),
   },
-  { invalid_type_error: "Los datos del negocio deben ser un objeto JSON." }
+  mensajes("Los datos del negocio deben ser un objeto JSON.")
 );
 
 export type NegocioInput = z.infer<typeof negocioInputSchema>;

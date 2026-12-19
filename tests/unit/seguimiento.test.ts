@@ -4,6 +4,7 @@ import {
   detalleBorrador,
   DIAS_SEGUIMIENTO,
   diaMx,
+  estaVencida,
   estadoDeSeguimiento,
   fechaSeguimiento,
   haceCuanto,
@@ -29,6 +30,23 @@ describe("pendientesDeSeguimiento", () => {
       q({ id: "e", status: "perdida", followUpAt: vencida }),
     ];
     expect(pendientesDeSeguimiento(quotes, AHORA).map((p) => p.quote.id)).toEqual(["a", "b"]);
+  });
+
+  it("deja fuera las vencidas: el link del recordatorio ya no deja aceptar", () => {
+    const quotes = [
+      q({ id: "vigente", status: "enviada", followUpAt: "2026-12-10T16:00:00Z" }),
+      { ...q({ id: "vencida", status: "enviada", followUpAt: "2026-12-10T16:00:00Z" }), vencida: true },
+    ];
+    expect(pendientesDeSeguimiento(quotes, AHORA).map((p) => p.quote.id)).toEqual(["vigente"]);
+  });
+
+  it("estaVencida: solo enviadas, y vale todo el último día en hora de México", () => {
+    // Hecha el 1 de diciembre con 10 días: vale hasta el 11; el 12 ya venció.
+    expect(estaVencida("enviada", "2026-12-01T16:00:00Z", 10, AHORA)).toBe(true);
+    expect(estaVencida("enviada", "2026-12-01T16:00:00Z", 11, AHORA)).toBe(false);
+    for (const status of ["borrador", "aceptada", "anticipo_pagado", "perdida"] as const) {
+      expect(estaVencida(status, "2026-12-01T16:00:00Z", 10, AHORA), status).toBe(false);
+    }
   });
 
   it("una fecha futura todavía no cuenta; la de hoy sí, a cualquier hora del día", () => {
@@ -149,9 +167,11 @@ describe("recordatorioMensaje", () => {
 });
 
 describe("whatsapp", () => {
-  it("10 dígitos llevan la lada 52; 13 se dejan igual; se quitan espacios y signos", () => {
+  it("10 dígitos llevan la lada 52; el 1 de celular viejo se quita; se quitan espacios y signos", () => {
     expect(waPhone("33 1234 5678")).toBe("523312345678");
-    expect(waPhone("5213318425590")).toBe("5213318425590");
+    expect(waPhone("33-1234-5678")).toBe("523312345678");
+    expect(waPhone("5213318425590")).toBe("523318425590");
+    expect(waPhone("+52 1 33 1842 5590")).toBe("523318425590");
     expect(waPhone("+52 (33) 1842-5590")).toBe("523318425590");
   });
 
@@ -190,5 +210,8 @@ describe("linkDeDuda", () => {
     );
     expect(linkDeDuda("", "COT-2026-0001")).toBeNull();
     expect(linkDeDuda("3615", "COT-2026-0001")).toBeNull();
+    // Con la extensión pegada sería otro número: mejor sin link.
+    expect(linkDeDuda("(33) 3615-2048 ext. 5", "COT-2026-0001")).toBeNull();
+    expect(linkDeDuda("+52 1 33 3615 2048", "COT-2026-0001")).toMatch(/^https:\/\/wa\.me\/523336152048\?/);
   });
 });

@@ -21,8 +21,9 @@ async function revisarPie(page: Page) {
 test.describe("Portada (/ sin sesión)", () => {
   test("dice qué es, para quién, y lleva a crear la cuenta", async ({ cliente: page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Foto + nota de voz = cotización.");
-    await expect(page.getByText("Manda la cotización antes de salir de la obra.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cotizaciones en un dos por tres.");
+    await expect(page.getByText("Foto + nota de voz = cotización.")).toBeVisible();
+    await expect(page.getByText("Mándala antes de salir de la obra.")).toBeVisible();
     await expect(page.getByText(/impermeabilizadores, pintores, plomeros, electricistas y albañiles/)).toBeVisible();
     for (const id of ["como-funciona", "cliente", "incluye", "preguntas", "empezar", "oficios"]) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
@@ -63,5 +64,23 @@ test.describe("Pie con sesión", () => {
     await expect(pie.getByRole("link", { name: "Nueva cotización" })).toHaveCount(0);
     await expect(pie.getByRole("link", { name: "Cómo funciona" })).toHaveCount(0);
     await revisarPie(page);
+  });
+});
+
+test.describe("Ayuda", () => {
+  test("los temas se abren uno por uno y el ancla abre el suyo", async ({ page }) => {
+    await page.goto("/ayuda");
+    const tema = (nombre: string) => page.getByRole("button", { name: nombre, exact: true });
+    // El primero llega abierto; los demás cerrados para ver la lista completa.
+    await expect(tema("Hacer una cotización")).toHaveAttribute("aria-expanded", "true");
+    await expect(tema("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByText(/Coti no lo cobra ni sabe si llegó/)).toHaveCount(0);
+
+    await tema("Si algo no funciona").click();
+    await expect(page.getByText("No me llega el código para entrar")).toBeVisible();
+
+    await page.goto("/ayuda#anticipo");
+    await expect(tema("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "true");
+    await expectNoHorizontalOverflow(page);
   });
 });

@@ -44,6 +44,14 @@ export async function resetData(): Promise<void> {
   await db.update(negocios).set({ ultimoFolio: 105 }).where(eq(negocios.id, negocioId));
 }
 
+/** Cambia el nombre del negocio de la suite y regresa el anterior para dejarlo como estaba. */
+export async function renombrarNegocio(nombre: string): Promise<string> {
+  const id = await negocioDelDueno();
+  const [antes] = await getDb().select({ nombre: negocios.nombre }).from(negocios).where(eq(negocios.id, id));
+  await getDb().update(negocios).set({ nombre }).where(eq(negocios.id, id));
+  return antes.nombre;
+}
+
 /** Cambia lo que haga falta de una cotización sin pasar por las reglas de la API. */
 async function cambiar(id: string, set: Partial<typeof cotizaciones.$inferInsert>): Promise<void> {
   const filas = await getDb().update(cotizaciones).set(set).where(eq(cotizaciones.id, id)).returning({ id: cotizaciones.id });

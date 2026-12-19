@@ -1,6 +1,6 @@
-import { paraCliente } from "@/lib/ganancia";
+import { sinCostos } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
-import { insertQuote, listQuotes } from "@/lib/quote-store";
+import { insertQuote, listResumen } from "@/lib/quote-store";
 import { listCatalog } from "@/lib/catalog-store";
 import { negocioDeApi, usuarioYNegocioDeApi } from "@/lib/sesion";
 import { runAgent } from "@/lib/agent";
@@ -9,7 +9,6 @@ import { AppError, toErrorResponse } from "@/lib/errors";
 import { MAX_BODY_BYTES, normalizeMime, parseQuoteForm } from "@/lib/schemas";
 import { guardAgentRun } from "@/lib/security/agent-guard";
 import { readFormDataLimited } from "@/lib/security/body-limit";
-import { resumenListado } from "@/lib/quote-listado";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -17,9 +16,8 @@ export const maxDuration = 120;
 export async function GET(req: NextRequest) {
   try {
     const negocio = await negocioDeApi(req.headers);
-    const quotes = await listQuotes(negocio.id);
     // Solo el resumen; el detalle está en /api/quotes/[id].
-    return NextResponse.json({ quotes: quotes.map(resumenListado) });
+    return NextResponse.json({ quotes: await listResumen(negocio.id) });
   } catch (err) {
     return toErrorResponse(err, "GET /api/quotes");
   }
@@ -70,7 +68,8 @@ export async function POST(req: NextRequest) {
       runAgent({ images, audio: audioInput, note }, { negocio, catalog, usuarioId: usuario.id })
     );
     const saved = await insertQuote(negocio.id, quote);
-    return NextResponse.json({ quote: paraCliente(saved), demo: !hasAI() });
+    // La pantalla de nueva cotización usa los pasos, el cliente y el mensaje; la transcripción no.
+    return NextResponse.json({ quote: { ...sinCostos(saved), transcripcion: undefined }, demo: !hasAI() });
   } catch (err) {
     return toErrorResponse(err, "POST /api/quotes");
   }

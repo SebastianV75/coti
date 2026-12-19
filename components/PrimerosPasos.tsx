@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * Guía del tablero para una cuenta nueva: qué falta para mandar la primera cotización. Sale
  * de los datos guardados, así que cada paso se marca solo. Con los tres listos devuelve null.
  */
-export default function PrimerosPasos({ conPrecios, quotes }: { conPrecios: boolean; quotes: Quote[] }) {
+export default function PrimerosPasos({ conPrecios, quotes }: { conPrecios: boolean; quotes: Pick<Quote, "id" | "status">[] }) {
   const mandada = quotes.some((q) => q.status !== "borrador");
   const pasos = [
     {

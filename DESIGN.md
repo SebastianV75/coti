@@ -13,6 +13,8 @@ Quien la usa cotiza con el celular en la mano, a pleno sol y a veces con guantes
 - **Contraste AA.** Texto a 4.5:1, bordes de control y foco a 3:1.
 - **Español llano.** "Mándasela por WhatsApp", no "Compartir recurso". Los errores dicen qué hacer.
 - **Poco texto.** Una línea de ayuda como máximo por tarjeta o campo, y solo si evita un error, explica un estado o es legal. Lo que se usa poco (pegar una lista, la transcripción, el mensaje de WhatsApp) va cerrado en un `Collapsible`.
+- **Lo frecuente primero.** Si una pantalla ya tiene su lista, el formulario para agregar va cerrado (abierto solo con la lista vacía). Una lista que no cabe en una pantalla del celular lleva buscador.
+- **Mala señal es lo normal.** Sin conexión, `SinConexion` lo avisa bajo la barra y lo escrito no se pierde.
 
 Solo hay modo claro.
 
@@ -47,6 +49,8 @@ Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](com
 
 **Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta. `type-hero` (tamaño según su `@container`) y la cuadrícula `bg-libreta` son solo del hero de la portada.
 
+**Hero de la portada.** Primero de qué trata, luego cómo: el `h1` dice "Cotizaciones en un dos por tres." y la suma "Foto + nota de voz = cotización." va debajo como texto (`type-title-lg`, `type-display` desde `sm`). `type-hero` está calculado para que el título quepa en dos renglones desde 360 px; "dos por tres." no se parte. A 390 × 844 el primer pantallazo llega hasta los checks. El bloque va en tres grupos (qué es, qué te da, qué haces) con poco aire dentro de cada uno y más entre ellos. "Cotización" se dice una vez por renglón: el subtítulo la retoma con "Mándala".
+
 ## Componentes
 
 | Carpeta | Qué va |
@@ -65,13 +69,15 @@ Antes de crear algo, revisa si ya existe:
 | Pie de página | `PieDePagina`: con sesión es una franja con ayuda y lo legal (las pantallas ya están en las pestañas); `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
 | Enlace interno | `Enlace`, que marca la espera |
 | Acción | `Button`; si cambia de texto al guardar, `ButtonFaces`. Las de consulta de una cotización (PDF, vista del cliente, reenviar) van en una fila de atajos, no apiladas |
-| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`), como en `/nueva` y `/negocio` |
+| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`), como en `/nueva`, `/negocio` y el editor de la cotización. Dentro de una `Card`, la tarjeta lleva `overflow-clip`: con `overflow-hidden` la barra no se pega |
 | Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |
 | Error de un campo | `FieldError`, con `aria-invalid` en el campo |
 | Detalle escondido | `Collapsible`, no `<details>` |
 | Confirmar algo que no se deshace | `AlertDialog`, no `window.confirm` |
 | Aviso dentro de la página / flotante | `Alert` / `toast` |
 | Lista vacía | `Empty` |
+| Buscar en una lista larga | `Input type="search"` con `SearchIcon`, sin acentos ni mayúsculas (`lib/buscar.ts`), y un "Borrar la búsqueda" cuando no hay resultados |
+| Texto por temas que se consulta de vez en cuando | `TemasPlegables` (Ayuda); `Temas` con índice para lo legal |
 | Espera | `Skeleton` con la forma del contenido; `Spinner` dentro del botón |
 | Estado, folio | `StatusBadge`, `Folio` |
 | Lista que agrega o quita filas | `ListaViva` |

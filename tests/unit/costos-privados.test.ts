@@ -1,7 +1,7 @@
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, type PDFRef } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { money2 } from "@/lib/format";
-import { gananciaEstimada, paraCliente } from "@/lib/ganancia";
+import { gananciaEstimada, paraCliente, sinCostos } from "@/lib/ganancia";
 import { buildQuotePdf } from "@/lib/pdf";
 import { safeMessage } from "@/lib/pricing";
 import { recordatorioMensaje } from "@/lib/seguimiento";
@@ -61,8 +61,8 @@ describe("ganancia estimada (solo para el dueño)", () => {
     expect(gananciaEstimada([items[2]])).toMatchObject({ ganancia: 0, margenPct: null, conCosto: 0, sinCosto: 1 });
   });
 
-  it("paraCliente quita los costos sin tocar lo demás ni la cotización original", () => {
-    const c = paraCliente(quote);
+  it("sinCostos quita los costos sin tocar lo demás ni la cotización original", () => {
+    const c = sinCostos(quote);
     expect(c.items.every((i) => !("costoUnitario" in i))).toBe(true);
     expect(c.items.map((i) => i.total)).toEqual(items.map((i) => i.total));
     expect(c.total).toBe(quote.total);
@@ -137,6 +137,28 @@ describe("costos de demostración del catálogo de ejemplo", () => {
     for (const texto of [JSON.stringify(await detalle.json()), JSON.stringify(await listado.json()), pdf]) {
       expect(texto).not.toMatch(/costo|ganancia|margen/i);
       expect(texto).not.toContain(costoTotal);
+    }
+  });
+
+  it("la página de pago recibe solo lo que muestra: sin transcripción, pasos ni datos de contacto", () => {
+    const privada = makeQuote({
+      ...quote,
+      cliente: { nombre: "Laura", telefono: "3312345678", direccion: "Av. Siempre Viva 742" },
+      transcripcion: "nota privada: al cliente súbele 20%",
+      mensaje: "Hola Laura",
+      steps: [{ id: "s1", tool: "fotos", label: "Fotos", detail: "hallazgo interno", ms: 5, status: "ok" }],
+      faltantes: ["confirmar medida"],
+      trabajo: { ...quote.trabajo, notas: "notas internas" },
+    });
+    const c = paraCliente(privada);
+    expect(Object.keys(c).sort()).toEqual(
+      ["anticipo", "anticipoRegla", "folio", "id", "items", "iva", "status", "subtotal", "total", "trabajo"].sort()
+    );
+    expect(c.trabajo).toEqual({ descripcion: "Instalación de dos minisplits" });
+    expect(c.items[0]).toEqual({ descripcion: items[0].descripcion, cantidad: 2, unidad: "servicio", total: 5674 });
+    const json = JSON.stringify(c);
+    for (const dato of ["súbele", "hallazgo interno", "3312345678", "Siempre Viva", "Laura", "notas internas", "confirmar medida"]) {
+      expect(json).not.toContain(dato);
     }
   });
 
