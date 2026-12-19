@@ -108,6 +108,9 @@ describe("POST /api/quotes", () => {
     expect(body.quote.folio).toMatch(/^COT-\d{4}-\d{4}$/);
     expect(body.quote.fotos).toBe(1);
     expect(body.quote.total).toBeGreaterThan(0);
+    // La pantalla de nueva cotización no usa la transcripción: no viaja en la respuesta.
+    expect(body.quote).not.toHaveProperty("transcripcion");
+    expect(body.quote.steps.length).toBeGreaterThan(0);
 
     const get = await quoteRoute.GET(pedir(`/api/quotes/${body.quote.id}`), ctxId(body.quote.id));
     expect(get.status).toBe(200);

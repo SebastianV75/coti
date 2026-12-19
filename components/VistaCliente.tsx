@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, FileTextIcon, MessageCircleQuestionMarkIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
-import type { Quote, QuoteStatus } from "@/lib/types";
+import type { QuoteStatus } from "@/lib/types";
+import type { QuoteCliente } from "@/lib/ganancia";
 import { etiquetaAnticipo } from "@/lib/anticipo";
 import { money2, TEXTO, unidadPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
@@ -35,7 +36,7 @@ export default function VistaCliente({
   vencida,
   porConfirmar,
 }: {
-  quote: Quote;
+  quote: QuoteCliente;
   businessName: string;
   /** Teléfono del negocio para "Tengo una duda". Vacío: no se ofrece. */
   businessPhone: string;

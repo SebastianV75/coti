@@ -1,4 +1,4 @@
-import { paraCliente } from "@/lib/ganancia";
+import { sinCostos } from "@/lib/ganancia";
 import { NextRequest, NextResponse } from "next/server";
 import { insertQuote, listResumen } from "@/lib/quote-store";
 import { listCatalog } from "@/lib/catalog-store";
@@ -68,7 +68,8 @@ export async function POST(req: NextRequest) {
       runAgent({ images, audio: audioInput, note }, { negocio, catalog, usuarioId: usuario.id })
     );
     const saved = await insertQuote(negocio.id, quote);
-    return NextResponse.json({ quote: paraCliente(saved), demo: !hasAI() });
+    // La pantalla de nueva cotización usa los pasos, el cliente y el mensaje; la transcripción no.
+    return NextResponse.json({ quote: { ...sinCostos(saved), transcripcion: undefined }, demo: !hasAI() });
   } catch (err) {
     return toErrorResponse(err, "POST /api/quotes");
   }
