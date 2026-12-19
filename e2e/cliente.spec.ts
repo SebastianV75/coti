@@ -56,6 +56,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     await cliente.goto(`/pagar/${q.id}`);
     await expect(cliente.getByRole("heading", { level: 1, name: /^Su cotización de / })).toBeVisible();
     await expect(cliente.getByText(/de ejemplo del demo/)).toHaveCount(0);
+    await expect(cliente.getByText("Las medidas se confirman en la visita.")).toBeVisible();
   });
 
   test("el cliente acepta, ve a dónde depositar y el dueño marca el anticipo", async ({ page, cliente, request }) => {
