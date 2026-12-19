@@ -138,8 +138,19 @@ test.describe("Avisos al celular (Mi negocio)", () => {
     const worker = await listo;
     await expect.poll(() => registrationId).not.toBe("");
 
+    // Leer getNotifications() mientras el aviso se guarda hace que Chromium lo descarte:
+    // no se lee hasta que el worker termine de mostrarlo.
+    await worker.evaluate(() => {
+      const sw = self as unknown as { registration: ServiceWorkerRegistration; mostrado: Promise<void> };
+      const mostrar = sw.registration.showNotification.bind(sw.registration);
+      sw.mostrado = new Promise((listo) => {
+        sw.registration.showNotification = (...args) => mostrar(...args).then(listo);
+      });
+    });
+
     const aviso = { titulo: "Laura aceptó tu cotización", cuerpo: "COT-2026-0102", url: "/cotizacion/e2e-enviada", tag: "a" };
     await cdp.send("ServiceWorker.deliverPushMessage", { origin: BASE_URL, registrationId, data: JSON.stringify(aviso) });
+    await worker.evaluate(() => (self as unknown as { mostrado: Promise<void> }).mostrado);
     const mostradas = () =>
       page.evaluate(async () =>
         (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ titulo: n.title, cuerpo: n.body, url: n.data?.url }))
