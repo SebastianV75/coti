@@ -1,0 +1,21 @@
+# Configuración de CodeRabbit para Coti
+language: es
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+  path_filters:
+    - "!pnpm-lock.yaml"
+    - "!**/node_modules/**"
+    - "!**/.next/**"
+  path_instructions:
+    - path: "**/*.{ts,tsx}"
+      instructions: "Responde en español. Señala solo problemas reales de lógica, seguridad o mantenibilidad; evita comentarios de estilo que ya cubra el linter."
