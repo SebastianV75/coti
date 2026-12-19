@@ -65,7 +65,7 @@ export default async function PieDePagina({ portada = false }: { portada?: boole
   const columnas = (
     <>
       <nav aria-labelledby="pie-coti" className="flex flex-col gap-2">
-        <h2 id="pie-coti" className={cn("type-eyebrow", t.texto)}>
+        <h2 id="pie-coti" className={cn("type-label", t.texto)}>
           Coti
         </h2>
         <ul className="type-body-sm flex flex-col">
@@ -80,7 +80,7 @@ export default async function PieDePagina({ portada = false }: { portada?: boole
       </nav>
 
       <nav aria-labelledby="pie-legal" className="flex flex-col gap-2">
-        <h2 id="pie-legal" className={cn("type-eyebrow", t.texto)}>
+        <h2 id="pie-legal" className={cn("type-label", t.texto)}>
           Legal y contacto
         </h2>
         <ul className="type-body-sm flex flex-col">

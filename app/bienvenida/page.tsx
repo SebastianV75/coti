@@ -4,6 +4,7 @@ import Bienvenida from "@/components/bienvenida/Bienvenida";
 import BotonSalir from "@/components/BotonSalir";
 import Identificar from "@/components/Identificar";
 import Cabecera from "@/components/Cabecera";
+import SinConexion from "@/components/SinConexion";
 import { CONDICIONES_INICIALES } from "@/lib/business";
 import { sesionActual } from "@/lib/sesion";
 
@@ -39,7 +40,12 @@ export default async function BienvenidaPage() {
         <Identificar usuarioId={sesion.usuario.id} />
         <BotonSalir variant="ghost-muted" />
       </Cabecera>
-      <main id="contenido" className="ph-mask mx-auto w-full max-w-[680px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <SinConexion />
+      {/* En escritorio, a la derecha va la cotización que se arma mientras llena los pasos. */}
+      <main
+        id="contenido"
+        className="ph-mask mx-auto w-full max-w-[680px] px-4 pt-6 sm:px-6 sm:pb-24 sm:pt-10 lg:max-w-[1040px]"
+      >
         <Bienvenida inicial={perfil} pasoInicial={n ? 1 : 0} />
       </main>
     </>
