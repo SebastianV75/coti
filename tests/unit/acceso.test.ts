@@ -57,7 +57,7 @@ describe("entrar con código", () => {
     await pedirCodigo("unavez@ejemplo.mx");
     const codigo = codigoDe();
     expect((await conCodigo("unavez@ejemplo.mx", codigo)).status).toBe(200);
-    expect((await conCodigo("unavez@ejemplo.mx", codigo)).status).toBe(400);
+    expect((await conCodigo("unavez@ejemplo.mx", codigo)).status).toBe(410);
   });
 
   it("tras tres intentos fallidos el código deja de servir", async () => {
@@ -67,22 +67,29 @@ describe("entrar con código", () => {
     for (let i = 0; i < 3; i++) {
       const res = await conCodigo("intentos@ejemplo.mx", malo);
       expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/no es correcto/);
       expect(res.headers.getSetCookie()).toEqual([]);
     }
-    const res = await conCodigo("intentos@ejemplo.mx", codigo);
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toMatch(/Pide uno nuevo/);
+    // El 4.º agota los intentos; del 5.º en adelante el código ya no existe, ni el correcto entra.
+    for (const [intento, mensaje] of [[malo, /demasiados intentos.*Pide uno nuevo/], [malo, /ya no sirve/], [codigo, /ya no sirve/]] as const) {
+      const res = await conCodigo("intentos@ejemplo.mx", intento);
+      expect(res.status).toBe(410);
+      expect((await res.json()).error).toMatch(mensaje);
+      expect(res.headers.getSetCookie()).toEqual([]);
+    }
+    await pedirCodigo("intentos@ejemplo.mx");
+    expect((await conCodigo("intentos@ejemplo.mx", codigoDe())).status).toBe(200);
   });
 
   it("un código vencido se rechaza", async () => {
     await pedirCodigo("tarde@ejemplo.mx");
     await getDb().update(verification).set({ expiresAt: new Date(Date.now() - 1000) });
-    expect((await conCodigo("tarde@ejemplo.mx", codigoDe())).status).toBe(400);
+    expect((await conCodigo("tarde@ejemplo.mx", codigoDe())).status).toBe(410);
   });
 
   it("el código de un correo no abre otra cuenta", async () => {
     await pedirCodigo("uno@ejemplo.mx");
-    expect((await conCodigo("dueno@ejemplo.mx", codigoDe())).status).toBe(400);
+    expect((await conCodigo("dueno@ejemplo.mx", codigoDe())).status).toBe(410);
   });
 
   it("el código no se guarda en claro", async () => {
