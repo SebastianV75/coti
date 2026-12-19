@@ -13,6 +13,7 @@ import {
   type Errores,
   type Valores,
 } from "@/components/negocio/campos";
+import CotizacionEnCurso, { type Linea } from "@/components/bienvenida/CotizacionEnCurso";
 import ListaViva from "@/components/ListaViva";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,8 @@ type Paso = 0 | 1 | 2;
 export default function Bienvenida({ inicial, pasoInicial }: { inicial: Valores; pasoInicial: 0 | 1 }) {
   const [paso, setPaso] = useState<Paso>(pasoInicial);
   const [valores, setValores] = useState(inicial);
+  // Vive aquí y no en el paso 3: si la persona regresa a Condiciones, lo que eligió la espera.
+  const [lineas, setLineas] = useState<Linea[]>([]);
   const titulo = useRef<HTMLHeadingElement>(null);
   const montado = useRef(false);
 
@@ -49,58 +52,81 @@ export default function Bienvenida({ inicial, pasoInicial }: { inicial: Valores;
   const cambiar = (campo: Campo, valor: string) => setValores((prev) => ({ ...prev, [campo]: valor }));
 
   return (
-    <div className="flex flex-col gap-6">
-      <ol aria-label="Pasos" className="flex gap-2">
-        {PASOS.map((p, i) => (
-          <li key={p} aria-current={i === paso ? "step" : undefined} className="flex flex-1 flex-col gap-1.5">
-            <span
-              aria-hidden
-              className={cn(
-                "h-1.5 overflow-hidden rounded-full bg-border before:block before:size-full before:origin-left before:rounded-full before:bg-primary before:transition-[scale] before:duration-300 before:ease-out",
-                i > paso && "before:scale-x-0"
-              )}
-            />
-            <span className={cn("type-micro", i === paso ? "font-semibold text-foreground" : "text-muted-foreground")}>
-              {i + 1}. {p}
-              {i < paso && <span className="sr-only"> (listo)</span>}
-            </span>
-          </li>
-        ))}
-      </ol>
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-14">
+      <div className="flex min-w-0 flex-col gap-6">
+        <ol aria-label="Pasos" className="grid grid-cols-3 gap-2">
+          {PASOS.map((p, i) => (
+            <li key={p} aria-current={i === paso ? "step" : undefined} className="flex min-w-0 flex-col gap-2">
+              <span
+                aria-hidden
+                className={cn(
+                  "h-1.5 overflow-hidden rounded-full bg-border before:block before:size-full before:origin-left before:rounded-full before:bg-primary before:transition-[scale] before:duration-300 before:ease-out",
+                  i > paso && "before:scale-x-0"
+                )}
+              />
+              <span
+                className={cn(
+                  "type-micro flex items-center gap-1.5",
+                  i === paso ? "font-semibold text-foreground" : "text-muted-foreground"
+                )}
+              >
+                {i < paso ? (
+                  <CheckIcon aria-hidden strokeWidth={2.5} className="size-3.5 shrink-0 text-primary-text" />
+                ) : (
+                  <span aria-hidden className="type-code tnum">
+                    {i + 1}
+                  </span>
+                )}
+                {p}
+                {i < paso && <span className="sr-only"> (listo)</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
 
-      {paso === 0 && (
-        <PasoNegocio
-          key="datos"
-          tituloRef={titulo}
-          titulo="¿Quién cotiza?"
-          texto="Estos datos salen arriba de cada cotización."
-          grupos={[{ campos: CAMPOS_DATOS }]}
-          valores={valores}
-          onCambio={cambiar}
-          onListo={() => setPaso(1)}
-        />
-      )}
-      {paso === 1 && (
-        <PasoNegocio
-          key="condiciones"
-          tituloRef={titulo}
-          titulo="¿Con qué condiciones trabajas?"
-          texto="Te dejamos un texto para empezar. Léelo: es lo que le prometes a tu cliente."
-          grupos={[
-            { campos: CAMPOS_CONDICIONES },
-            {
-              campos: CAMPOS_CUENTA,
-              titulo: "Cuenta para el anticipo",
-              texto: "Tu cliente la ve cuando acepta. Puedes dejarla vacía y ponerla después en Mi negocio.",
-            },
-          ]}
-          valores={valores}
-          onCambio={cambiar}
-          onAtras={() => setPaso(0)}
-          onListo={() => setPaso(2)}
-        />
-      )}
-      {paso === 2 && <PasoPrecios tituloRef={titulo} onAtras={() => setPaso(1)} />}
+        {paso === 0 && (
+          <PasoNegocio
+            key="datos"
+            tituloRef={titulo}
+            titulo="¿Quién cotiza?"
+            texto="Estos datos salen arriba de cada cotización."
+            vista={<CotizacionEnCurso compacta paso={0} valores={valores} className="lg:hidden" />}
+            grupos={[{ campos: CAMPOS_DATOS }]}
+            valores={valores}
+            onCambio={cambiar}
+            onListo={() => setPaso(1)}
+          />
+        )}
+        {paso === 1 && (
+          <PasoNegocio
+            key="condiciones"
+            tituloRef={titulo}
+            titulo="¿Con qué condiciones trabajas?"
+            texto="Te dejamos un texto para empezar. Léelo: es lo que le prometes a tu cliente."
+            grupos={[
+              { campos: CAMPOS_CONDICIONES },
+              {
+                campos: CAMPOS_CUENTA,
+                titulo: "Cuenta para el anticipo",
+                texto: "Tu cliente la ve cuando acepta. Puedes dejarla vacía y ponerla después en Mi negocio.",
+              },
+            ]}
+            valores={valores}
+            onCambio={cambiar}
+            onAtras={() => setPaso(0)}
+            onListo={() => setPaso(2)}
+          />
+        )}
+        {paso === 2 && (
+          <PasoPrecios tituloRef={titulo} lineas={lineas} setLineas={setLineas} onAtras={() => setPaso(1)} />
+        )}
+      </div>
+      <CotizacionEnCurso
+        paso={paso}
+        valores={valores}
+        lineas={lineas}
+        className="max-lg:hidden lg:sticky lg:top-10 lg:pt-1"
+      />
     </div>
   );
 }
@@ -120,6 +146,7 @@ function PasoNegocio({
   tituloRef,
   titulo,
   texto,
+  vista,
   grupos,
   valores,
   onCambio,
@@ -129,6 +156,7 @@ function PasoNegocio({
   tituloRef: React.Ref<HTMLHeadingElement>;
   titulo: string;
   texto: string;
+  vista?: React.ReactNode;
   grupos: { campos: Campo[]; titulo?: string; texto?: string }[];
   valores: Valores;
   onCambio: (campo: Campo, valor: string) => void;
@@ -138,6 +166,12 @@ function PasoNegocio({
   const uid = useId();
   const [errores, setErrores] = useState<Errores>({});
   const [busy, setBusy] = useState(false);
+
+  // Al corregir un campo se quita su error: no sigue en rojo algo que ya está bien.
+  function cambiar(campo: Campo, valor: string) {
+    onCambio(campo, valor);
+    if (errores[campo]) setErrores((prev) => ({ ...prev, [campo]: undefined }));
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -164,17 +198,13 @@ function PasoNegocio({
               {g.titulo ?? titulo}
             </legend>
             {g.texto && <p className="type-caption clear-both pb-4 pt-1 text-muted-foreground">{g.texto}</p>}
-            <CamposNegocio uid={uid} campos={g.campos} valores={valores} errores={errores} onCambio={onCambio} />
+            <CamposNegocio uid={uid} campos={g.campos} valores={valores} errores={errores} onCambio={cambiar} />
           </fieldset>
         ))}
       </div>
-      {errores.form && (
-        <p role="alert" className="type-body-sm text-destructive">
-          {errores.form}
-        </p>
-      )}
-      <Botones onAtras={onAtras} busy={busy}>
-        <Button type="submit" size="lg" disabled={busy} aria-busy={busy} className="max-sm:w-full">
+      {vista}
+      <Botones onAtras={onAtras} busy={busy} error={errores.form}>
+        <Button type="submit" size="lg" disabled={busy} aria-busy={busy} className="max-sm:flex-1">
           {busy && <Spinner data-icon="inline-start" />}
           Continuar
         </Button>
@@ -183,26 +213,57 @@ function PasoNegocio({
   );
 }
 
-function Botones({ onAtras, busy, children }: { onAtras?: () => void; busy: boolean; children: React.ReactNode }) {
+/**
+ * Atrás y Continuar. En celular se pegan abajo, como en /negocio: el paso 2 es largo y el
+ * botón no se pierde. El error del envío va aquí mismo, junto al botón que lo causó.
+ */
+function Botones({
+  onAtras,
+  busy,
+  error,
+  children,
+}: {
+  onAtras?: () => void;
+  busy: boolean;
+  error?: string | null;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-      {onAtras ? (
-        <Button type="button" variant="ghost-muted" disabled={busy} onClick={onAtras}>
-          Atrás
-        </Button>
-      ) : (
-        <span />
+    <div
+      data-slot="barra-fija"
+      className="flex flex-col gap-3 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
+    >
+      {error && (
+        <p role="alert" className="animate-fade-in type-body-sm text-destructive">
+          {error}
+        </p>
       )}
-      {children}
+      <div className="flex items-center gap-2 sm:justify-between">
+        {onAtras ? (
+          <Button type="button" variant="ghost-muted" size="lg" disabled={busy} onClick={onAtras}>
+            Atrás
+          </Button>
+        ) : (
+          <span className="max-sm:hidden" />
+        )}
+        {children}
+      </div>
     </div>
   );
 }
 
-type Linea = { clave: string; oficio: string; concepto: string; unidad: string; precio: string };
-
-function PasoPrecios({ tituloRef, onAtras }: { tituloRef: React.Ref<HTMLHeadingElement>; onAtras: () => void }) {
+function PasoPrecios({
+  tituloRef,
+  lineas,
+  setLineas,
+  onAtras,
+}: {
+  tituloRef: React.Ref<HTMLHeadingElement>;
+  lineas: Linea[];
+  setLineas: React.Dispatch<React.SetStateAction<Linea[]>>;
+  onAtras: () => void;
+}) {
   const uid = useId();
-  const [lineas, setLineas] = useState<Linea[]>([]);
   const [malas, setMalas] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -356,20 +417,14 @@ function PasoPrecios({ tituloRef, onAtras }: { tituloRef: React.Ref<HTMLHeadingE
         </p>
       )}
 
-      {error && (
-        <p role="alert" className="type-body-sm text-destructive">
-          {error}
-        </p>
-      )}
-
-      <Botones onAtras={onAtras} busy={busy}>
+      <Botones onAtras={onAtras} busy={busy} error={error}>
         <Button
           type="submit"
           size="lg"
           variant={lineas.length ? "default" : "outline"}
           disabled={busy}
           aria-busy={busy}
-          className="max-sm:w-full"
+          className="max-sm:flex-1"
         >
           {busy && <Spinner data-icon="inline-start" />}
           {lineas.length === 0
