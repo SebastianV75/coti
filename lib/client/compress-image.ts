@@ -6,8 +6,8 @@
  * 1568 px, así que mandar más resolución solo gasta datos sin dar más detalle.
  *
  * Solo corre en el navegador (usa createImageBitmap y canvas). Nunca lanza:
- * si algo falla (HEIC sin soporte, memoria, archivo dañado) devuelve el archivo
- * original para que la subida siga.
+ * si la imagen no se puede decodificar (archivo renombrado o dañado, HEIC sin
+ * soporte) devuelve null; si falla al recodificar, devuelve el archivo original.
  */
 
 /** Lado mayor máximo: el que Claude usa como tope antes de redimensionar él mismo. */
@@ -107,16 +107,22 @@ async function encode(
   return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
 }
 
-/** Devuelve la foto reducida a JPEG, o la original si no hay ganancia o algo falla. */
-export async function compressImage(file: File, options: CompressOptions = {}): Promise<File> {
+/** Devuelve la foto reducida a JPEG, la original si no hay ganancia, o null si no es una imagen legible. */
+export async function compressImage(file: File, options: CompressOptions = {}): Promise<File | null> {
   const maxSide = options.maxSide ?? MAX_SIDE;
   const quality = options.quality ?? JPEG_QUALITY;
-  // GIF puede ser animado: no se toca. Lo que no es imagen tampoco.
-  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+  // Lo que no dice ser imagen no se toca.
+  if (!file.type.startsWith("image/")) return file;
 
-  let decoded: Decoded | undefined;
+  let decoded: Decoded;
   try {
     decoded = await decode(file);
+  } catch {
+    return null;
+  }
+  try {
+    // GIF puede ser animado: se comprueba que abre, pero no se recodifica.
+    if (file.type === "image/gif") return file;
     const { width, height, scaled } = fitWithin(decoded.width, decoded.height, maxSide);
     const light = file.type === "image/jpeg" || file.type === "image/webp";
     if (!scaled && light && file.size <= SKIP_BELOW_BYTES) return file;
@@ -129,7 +135,7 @@ export async function compressImage(file: File, options: CompressOptions = {}): 
   } catch {
     return file;
   } finally {
-    decoded?.release();
+    decoded.release();
   }
 }
 
@@ -138,8 +144,8 @@ export async function compressImages(
   files: File[],
   options: CompressOptions = {},
   concurrency: number = CONCURRENCY
-): Promise<File[]> {
-  const out = new Array<File>(files.length);
+): Promise<(File | null)[]> {
+  const out = new Array<File | null>(files.length);
   let next = 0;
   const worker = async () => {
     while (next < files.length) {
