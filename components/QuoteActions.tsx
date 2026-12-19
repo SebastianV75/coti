@@ -342,6 +342,8 @@ export default function QuoteActions({
                 try {
                   await navigator.clipboard.writeText(payUrl);
                   registrar("quote_link_copied");
+                  // Copiar el link es mandarlo: el cliente solo puede aceptar una cotización enviada.
+                  if (draft) void change("enviada");
                   setCopied(true);
                   toast.success("Link copiado", {
                     description: "Pégalo en el chat del cliente.",

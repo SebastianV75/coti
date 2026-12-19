@@ -4,13 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as quotesRoute from "@/app/api/quotes/route";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
-import * as aceptarRoute from "@/app/api/pagar/[id]/aceptar/route";
 import { negocioPorId } from "@/lib/business-store";
 import { getDb, setDb } from "@/lib/db/cliente";
 import { cotizaciones } from "@/lib/db/esquema";
-import { transitionQuote } from "@/lib/quote-store";
+import { editarCotizacion, getQuotePublica, transitionQuote, versionCliente } from "@/lib/quote-store";
 import { MAX_PHOTO_BYTES } from "@/lib/schemas";
-import { crearCuenta, ctxId, cuenta, file, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
+import { aceptarComoCliente, crearCuenta, ctxId, cuenta, file, guardar, leer, makeQuote, pedir, setupDb } from "./helpers";
 
 setupDb();
 
@@ -528,8 +527,7 @@ describe("DELETE /api/quotes/[id]", () => {
 });
 
 describe("POST /api/pagar/[id]/aceptar · el cliente acepta desde su link", () => {
-  const aceptar = (id: string) =>
-    aceptarRoute.POST(pedir(`/api/pagar/${id}/aceptar`, { method: "POST", cookie: "" }), ctxId(id));
+  const aceptar = (id: string) => aceptarComoCliente(id);
 
   it("acepta sin cuenta, y repetirlo no cambia nada", async () => {
     expect((await aceptar("enviada")).status).toBe(200);
@@ -564,6 +562,31 @@ describe("POST /api/pagar/[id]/aceptar · el cliente acepta desde su link", () =
     }
   });
 
+  it("un borrador no se acepta aunque el cliente tenga el link", async () => {
+    await guardar(makeQuote({ id: "borrador", folio: "COT-2026-0403", status: "borrador" }));
+    expect((await aceptar("borrador")).status).toBe(400);
+    expect((await leer("borrador"))?.status).toBe("borrador");
+  });
+
+  it("si el negocio cambió la cotización después de que el cliente la abrió, no se da por aceptada", async () => {
+    const vista = (await getQuotePublica("enviada"))!.quote;
+    const versionVista = versionCliente(vista);
+    // El negocio sube la cantidad mientras el cliente tiene la página abierta.
+    const editada = await editarCotizacion(cuenta().negocioId, "enviada", { partidas: [{ partida: 0, cantidad: vista.items[0].cantidad + 5 }] }, []);
+    expect(editada.ok).toBe(true);
+    const res = await aceptarComoCliente("enviada", { version: versionVista });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/Recargue/);
+    expect((await leer("enviada"))?.status).toBe("enviada");
+    // Con la versión nueva en pantalla sí se acepta.
+    expect((await aceptar("enviada")).status).toBe(200);
+  });
+
+  it("sin la versión que vio el cliente no se acepta", async () => {
+    expect((await aceptarComoCliente("enviada", { version: "" })).status).toBe(409);
+    expect((await leer("enviada"))?.status).toBe("enviada");
+  });
+
   it("id inexistente → 404; id raro → 400", async () => {
     expect((await aceptar("no-existe")).status).toBe(404);
     expect((await aceptar("../x")).status).toBe(400);
@@ -579,7 +602,7 @@ describe("una cotización en $0.00", () => {
     const res = await patch("cero", { status: "enviada" });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/\$0\.00/);
-    const acepta = await aceptarRoute.POST(pedir("/api/pagar/cero/aceptar", { method: "POST", cookie: "" }), ctxId("cero"));
+    const acepta = await aceptarComoCliente("cero");
     expect(acepta.status).toBe(400);
     expect((await leer("cero"))?.status).toBe("borrador");
   });
