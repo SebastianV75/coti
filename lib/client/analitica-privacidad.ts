@@ -8,6 +8,9 @@ const RUTA_CON_ID = /(\/(?:cotizacion|pagar|quotes)\/)[0-9a-f]{8}-[0-9a-f]{4}-[0
 
 export const sinIds = (texto: string) => texto.replace(RUTA_CON_ID, "$1:id");
 
+// Cualquier UUID suelto (data-id, key, id de un elemento): en Coti casi siempre es el de una cotización.
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
 /** Atributos que repiten texto de la pantalla (nombres de conceptos, totales en las metaetiquetas). */
 const CON_TEXTO = new Set(["aria-label", "aria-description", "title", "alt", "content", "download"]);
 const CON_URL = new Set(["href", "src", "action", "xlink:href"]);
@@ -18,7 +21,7 @@ const CON_URL = new Set(["href", "src", "action", "xlink:href"]);
  */
 export function ocultarAtributo(nombre: string, valor: string, origen: string): string {
   if (CON_TEXTO.has(nombre)) return "*";
-  if (!CON_URL.has(nombre)) return valor;
+  if (!CON_URL.has(nombre)) return valor.replace(UUID, ":id");
   try {
     return new URL(valor, origen).origin === origen ? sinIds(valor) : "*";
   } catch {
@@ -34,7 +37,16 @@ export function limpiarPropiedades<T>(valor: T): T {
   return Object.fromEntries(
     Object.entries(valor)
       .filter(([clave]) => !/title$/i.test(clave))
-      // Los mapas de calor usan la URL como clave. La grabación ya viene oculta y comprimida.
-      .map(([clave, v]) => [sinIds(clave), clave === "$snapshot_data" ? v : limpiarPropiedades(v)])
+      // Los mapas de calor usan la URL como clave.
+      .map(([clave, v]) => [sinIds(clave), clave === "$snapshot_data" ? limpiarGrabacion(v) : limpiarPropiedades(v)])
   ) as T;
+}
+
+/**
+ * La grabación ya viene oculta, pero sus eventos sin comprimir llevan la URL cruda: el meta
+ * (`data.href`) y los eventos propios del SDK. Los comprimidos (`cv`) son el DOM ya oculto.
+ */
+function limpiarGrabacion<T>(eventos: T): T {
+  if (!Array.isArray(eventos)) return eventos;
+  return eventos.map((e) => (e && typeof e === "object" && !("cv" in e) ? limpiarPropiedades(e) : e)) as T;
 }
