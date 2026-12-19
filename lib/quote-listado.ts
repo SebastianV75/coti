@@ -21,4 +21,6 @@ export type QuoteResumen = Pick<
 > & {
   cliente: Pick<Quote["cliente"], "nombre" | "telefono">;
   trabajo: Pick<Quote["trabajo"], "oficio" | "descripcion">;
+  /** Enviada y ya pasó su vigencia (ver estaVencida); solo viene cuando es cierto. */
+  vencida?: true;
 };

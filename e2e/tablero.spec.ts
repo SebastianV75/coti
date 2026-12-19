@@ -34,7 +34,7 @@ test.describe("Tablero (/)", () => {
 
   test("las métricas coinciden con los datos", async ({ page, request }) => {
     const quotes = await listQuotes(request);
-    const valido = quotes.filter((q) => q.status !== "perdida");
+    const valido = quotes.filter((q) => q.status !== "perdida" && !q.vencida);
     const cotizado = valido.reduce((s, q) => s + q.total, 0);
     const cobrado = quotes.filter((q) => q.status === "anticipo_pagado").reduce((s, q) => s + q.anticipo, 0);
     const porCobrar = quotes.filter((q) => q.status === "aceptada").reduce((s, q) => s + q.anticipo, 0);

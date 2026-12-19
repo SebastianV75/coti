@@ -49,6 +49,12 @@ export const posponerBodySchema = z.object(
   mensajes("El cuerpo debe ser un objeto JSON con el campo posponerDias.")
 );
 
+/** Renovar una cotización vencida: no lleva más datos. */
+export const renovarBodySchema = z.object(
+  { renovar: z.literal(true, "Para renovar manda renovar: true.") },
+  mensajes("El cuerpo debe ser un objeto JSON con el campo renovar.")
+);
+
 const nombreSchema = z
   .string(mensajes("El nombre debe ser texto."))
   .transform(normalizarNombre)

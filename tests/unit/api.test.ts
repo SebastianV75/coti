@@ -269,6 +269,31 @@ describe("PATCH/PUT /api/quotes/[id]", () => {
   });
 });
 
+describe("PATCH /api/quotes/[id] · renovar vencida", () => {
+  const vieja = () => new Date(Date.now() - 400 * 86_400_000).toISOString();
+
+  it("renueva una enviada vencida", async () => {
+    await guardar(makeQuote({ id: "ren1", status: "enviada", createdAt: vieja() }));
+    const res = await patch("ren1", { renovar: true });
+    expect(res.status).toBe(200);
+    const { quote } = await res.json();
+    expect(quote.status).toBe("enviada");
+    expect(Date.now() - Date.parse(quote.createdAt)).toBeLessThan(60_000);
+  });
+
+  it("una vigente o de otro estado no se renueva; el cuerpo debe traer renovar: true", async () => {
+    await guardar(makeQuote({ id: "ren2", status: "enviada" }));
+    await guardar(makeQuote({ id: "ren3", status: "aceptada", createdAt: vieja() }));
+    for (const id of ["ren2", "ren3"]) {
+      const res = await patch(id, { renovar: true });
+      expect(res.status, id).toBe(400);
+      expect((await res.json()).error).toMatch(/ya venció/);
+    }
+    expect((await patch("ren2", { renovar: "sí" })).status).toBe(400);
+    expect((await patch("no-existe", { renovar: true })).status).toBe(404);
+  });
+});
+
 describe("PATCH /api/quotes/[id] · posponer seguimiento", () => {
   it("mueve la fecha sin cambiar el estado", async () => {
     await guardar(makeQuote({ id: "pos1", status: "enviada", followUpAt: "2020-01-01T00:00:00Z" }));

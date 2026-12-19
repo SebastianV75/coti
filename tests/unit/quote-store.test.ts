@@ -7,6 +7,7 @@ import {
   insertQuote,
   listResumen,
   posponerSeguimiento,
+  renovarVigencia,
   textoGuardable,
   transitionQuote,
 } from "@/lib/quote-store";
@@ -172,6 +173,45 @@ describe("seguimiento en la base", () => {
     await guardar(makeQuote({ id: "seg-4", status: "borrador" }));
     expect(await posponerSeguimiento(yo(), "seg-4", 2)).toMatchObject({ ok: false, reason: "invalid", from: "borrador" });
     expect(await posponerSeguimiento(yo(), "no-existe", 2)).toMatchObject({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("vencidas", () => {
+  const hace = (dias: number) => new Date(Date.now() - dias * 86_400_000).toISOString();
+  const condiciones = { vigenciaDias: 15, condicionesPago: "50% al iniciar", garantia: "12 meses" };
+
+  it("listResumen marca vencidas solo las enviadas que pasaron su vigencia congelada", async () => {
+    await guardar(makeQuote({ id: "vieja", status: "enviada", createdAt: hace(40), condiciones }));
+    await guardar(makeQuote({ id: "larga", status: "enviada", createdAt: hace(40), condiciones: { ...condiciones, vigenciaDias: 60 } }));
+    await guardar(makeQuote({ id: "aceptada", status: "aceptada", createdAt: hace(40), condiciones }));
+    await guardar(makeQuote({ id: "reciente", status: "enviada", createdAt: hace(2), condiciones }));
+    const vencidas = (await listResumen(yo())).filter((q) => q.vencida).map((q) => q.id);
+    expect(vencidas).toEqual(["vieja"]);
+  });
+
+  it("sin condiciones guardadas usa la vigencia del negocio", async () => {
+    await guardar(makeQuote({ id: "sin-copia", status: "enviada", createdAt: hace(400) }));
+    expect((await listResumen(yo()))[0].vencida).toBe(true);
+  });
+
+  it("renovar la fecha hoy, conserva las condiciones y la deja aceptable otra vez", async () => {
+    await guardar(makeQuote({ id: "ren", status: "enviada", createdAt: hace(40), enviadaAt: hace(40), condiciones }));
+    const r = await renovarVigencia(yo(), "ren");
+    if (!r.ok) throw new Error("debía renovar");
+    expect(Date.now() - Date.parse(r.quote.createdAt)).toBeLessThan(60_000);
+    expect(r.quote.enviadaAt).toBe(r.quote.createdAt);
+    expect(Date.parse(r.quote.followUpAt)).toBeGreaterThan(Date.now() + 2.9 * 86_400_000);
+    expect(r.quote.condiciones).toEqual(condiciones);
+    expect(r.quote.status).toBe("enviada");
+    expect((await listResumen(yo()))[0].vencida).toBeUndefined();
+  });
+
+  it("no renueva una vigente, una de otro estado ni una que no existe", async () => {
+    await guardar(makeQuote({ id: "vigente", status: "enviada", createdAt: hace(2), condiciones }));
+    await guardar(makeQuote({ id: "perdida", status: "perdida", createdAt: hace(40), condiciones }));
+    expect(await renovarVigencia(yo(), "vigente")).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await renovarVigencia(yo(), "perdida")).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await renovarVigencia(yo(), "no-existe")).toMatchObject({ ok: false, reason: "not_found" });
   });
 });
 

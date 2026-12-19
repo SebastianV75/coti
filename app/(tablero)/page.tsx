@@ -29,7 +29,8 @@ export default async function Home() {
   const negocio = await requireNegocio();
   const [quotes, catalogo] = await Promise.all([listResumen(negocio.id), listCatalog(negocio.id)]);
 
-  const valido = quotes.filter((q) => q.status !== "perdida");
+  // Vigentes: ni perdidas ni vencidas, que el cliente ya no puede aceptar.
+  const valido = quotes.filter((q) => q.status !== "perdida" && !q.vencida);
   const cotizado = valido.reduce((s, q) => s + q.total, 0);
   const cobrado = quotes
     .filter((q) => q.status === "anticipo_pagado")
@@ -179,7 +180,7 @@ export default async function Home() {
                         </div>
 
                         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-0">
-                          <StatusBadge status={q.status} />
+                          <StatusBadge status={q.status} vencida={q.vencida} />
                           <span className="type-caption tnum text-muted-foreground lg:hidden">
                             anticipo {money2(q.anticipo)} · {shortDate(q.createdAt)}
                           </span>

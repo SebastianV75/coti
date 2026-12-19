@@ -4,6 +4,7 @@ import {
   detalleBorrador,
   DIAS_SEGUIMIENTO,
   diaMx,
+  estaVencida,
   estadoDeSeguimiento,
   fechaSeguimiento,
   haceCuanto,
@@ -29,6 +30,23 @@ describe("pendientesDeSeguimiento", () => {
       q({ id: "e", status: "perdida", followUpAt: vencida }),
     ];
     expect(pendientesDeSeguimiento(quotes, AHORA).map((p) => p.quote.id)).toEqual(["a", "b"]);
+  });
+
+  it("deja fuera las vencidas: el link del recordatorio ya no deja aceptar", () => {
+    const quotes = [
+      q({ id: "vigente", status: "enviada", followUpAt: "2026-12-10T16:00:00Z" }),
+      { ...q({ id: "vencida", status: "enviada", followUpAt: "2026-12-10T16:00:00Z" }), vencida: true },
+    ];
+    expect(pendientesDeSeguimiento(quotes, AHORA).map((p) => p.quote.id)).toEqual(["vigente"]);
+  });
+
+  it("estaVencida: solo enviadas, y vale todo el último día en hora de México", () => {
+    // Hecha el 1 de diciembre con 10 días: vale hasta el 11; el 12 ya venció.
+    expect(estaVencida("enviada", "2026-12-01T16:00:00Z", 10, AHORA)).toBe(true);
+    expect(estaVencida("enviada", "2026-12-01T16:00:00Z", 11, AHORA)).toBe(false);
+    for (const status of ["borrador", "aceptada", "anticipo_pagado", "perdida"] as const) {
+      expect(estaVencida(status, "2026-12-01T16:00:00Z", 10, AHORA), status).toBe(false);
+    }
   });
 
   it("una fecha futura todavía no cuenta; la de hoy sí, a cualquier hora del día", () => {

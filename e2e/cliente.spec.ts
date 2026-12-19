@@ -152,6 +152,24 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     await expectNoHorizontalOverflow(cliente);
   });
 
+  test("el negocio ve la vencida, la renueva y el cliente ya puede aceptarla", async ({ page, cliente, request }) => {
+    const q = await enviada(request);
+    await envejecer(q.id, 40);
+
+    await page.goto("/");
+    await expect(page.getByTestId("cotizaciones").locator(`[data-id="${q.id}"]`)).toContainText("Vencida");
+
+    await page.goto(`/cotizacion/${q.id}`);
+    await expect(page.getByText("Ya venció y tu cliente no la puede aceptar.", { exact: false })).toBeVisible();
+    await expect(page.getByText("Mandar seguimiento")).toHaveCount(0);
+    await page.getByRole("button", { name: "Renovar vigencia" }).click();
+    await expect(page.getByText("Mandar seguimiento")).toBeVisible();
+    await expect(page.getByText("Vencida")).toHaveCount(0);
+
+    await cliente.goto(`/pagar/${q.id}`);
+    await expect(cliente.getByRole("button", { name: "Acepto la cotización" })).toBeVisible();
+  });
+
   test("ya pagada, dice que se recibió y no pide nada", async ({ cliente }) => {
     await cliente.goto("/pagar/e2e-pagada");
     await expect(cliente.getByRole("heading", { level: 1, name: /^Su cotización de impermeabilización/ })).toBeVisible();
