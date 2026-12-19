@@ -1,3 +1,4 @@
+import { waPhone } from "../lib/whatsapp";
 import { SEED } from "./seed";
 import { PORT, createQuote, expect, expectEstado, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
 
@@ -66,14 +67,14 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     expect(body.subarray(-8).toString("latin1")).toContain("%%EOF");
   });
 
-  test("link de WhatsApp: teléfono de 13 dígitos y mensaje con folio, link y montos", async ({ page }) => {
+  test("link de WhatsApp: teléfono guardado con 521 sale como 52 + 10 dígitos, y mensaje con folio, link y montos", async ({ page }) => {
     await page.goto(`/cotizacion/${enviada.id}`);
     const wa = page.getByRole("link", { name: "Reenviar por WhatsApp" });
     // El origen se completa al montar: esperamos al link ya con el host de la prueba.
     await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
 
     const url = new URL((await wa.getAttribute("href"))!);
-    expect(url.origin + url.pathname).toBe(`https://wa.me/${enviada.cliente.telefono}`);
+    expect(url.origin + url.pathname).toBe(`https://wa.me/${waPhone(enviada.cliente.telefono)}`);
     const texto = url.searchParams.get("text")!;
     expect(texto).toContain(enviada.mensaje);
     expect(texto).toContain(`Aquí está la cotización ${enviada.folio}: http://localhost:${PORT}/pagar/${enviada.id}`);
@@ -105,7 +106,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     const popup = page.waitForEvent("popup");
     await page.getByRole("link", { name: "Enviar por WhatsApp" }).click();
     await popup;
-    expect(externalHits.some((u) => u.startsWith(`https://wa.me/${q.cliente.telefono}?text=`))).toBe(true);
+    expect(externalHits.some((u) => u.startsWith(`https://wa.me/${waPhone(q.cliente.telefono)}?text=`))).toBe(true);
 
     await expect(main.getByText("Enviada", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
@@ -374,7 +375,7 @@ test.describe("Cotización (/cotizacion/[id])", () => {
     const seguimiento = page.getByRole("link", { name: "Mandar seguimiento" });
     await expect(seguimiento).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     const url = new URL((await seguimiento.getAttribute("href"))!);
-    expect(url.pathname).toBe(`/${enviada.cliente.telefono}`);
+    expect(url.pathname).toBe(`/${waPhone(enviada.cliente.telefono)}`);
     const texto = url.searchParams.get("text")!;
     expect(texto).toContain(`Le escribo para saber si pudo revisar la cotización ${enviada.folio}`);
     expect(texto).toContain(`http://localhost:${PORT}/pagar/${enviada.id}`);

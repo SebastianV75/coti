@@ -1,4 +1,5 @@
 import { STATUS_LABEL } from "../lib/types";
+import { waPhone } from "../lib/whatsapp";
 import { SEED } from "./seed";
 import { PORT, createQuote, expect, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test, vencerSeguimiento } from "./base";
 import { resetData } from "./datos";
@@ -176,7 +177,7 @@ test.describe("Tablero (/)", () => {
       await expect(wa).toHaveText("Mandar recordatorio");
 
       const url = new URL((await wa.getAttribute("href"))!);
-      expect(url.origin + url.pathname).toBe(`https://wa.me/${enviada.cliente.telefono}`);
+      expect(url.origin + url.pathname).toBe(`https://wa.me/${waPhone(enviada.cliente.telefono)}`);
       const texto = url.searchParams.get("text")!;
       expect(texto).toContain("Hola Roberto, ¿cómo está?");
       expect(texto).toContain(`la cotización ${enviada.folio} de pintura de casa completa por dentro`);
@@ -187,7 +188,7 @@ test.describe("Tablero (/)", () => {
       const popup = page.waitForEvent("popup");
       await wa.click();
       await popup;
-      expect(externalHits.some((u) => u.startsWith(`https://wa.me/${enviada.cliente.telefono}?text=`))).toBe(true);
+      expect(externalHits.some((u) => u.startsWith(`https://wa.me/${waPhone(enviada.cliente.telefono)}?text=`))).toBe(true);
     });
 
     test("la cotización aceptada recibe un recordatorio del anticipo", async ({ page }) => {
@@ -196,7 +197,7 @@ test.describe("Tablero (/)", () => {
       const wa = fila.getByRole("link", { name: /Mandar recordatorio/ });
       await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
       const url = new URL((await wa.getAttribute("href"))!);
-      expect(url.pathname).toBe(`/${aceptada.cliente.telefono}`);
+      expect(url.pathname).toBe(`/${waPhone(aceptada.cliente.telefono)}`);
       const texto = url.searchParams.get("text")!;
       expect(texto).toContain("Hola Casa Ferretera del Sur, ¿cómo está?");
       expect(texto).toContain("Gracias por aceptar");

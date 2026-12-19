@@ -1,7 +1,8 @@
-/** Teléfono para wa.me: solo dígitos y, si son 10, con la lada de México (52) por delante. */
+import { normalizarTelefono } from "./cliente";
+
+/** Teléfono para wa.me: 52 + 10 dígitos si es de México (quita el 1 de celular viejo); si no, solo los dígitos. */
 export function waPhone(telefono: string): string {
-  const digits = (telefono ?? "").replace(/\D/g, "");
-  return digits.length === 10 ? `52${digits}` : digits;
+  return normalizarTelefono(telefono) ?? (telefono ?? "").replace(/\D/g, "");
 }
 
 /** Link de WhatsApp con el mensaje ya redactado. */
@@ -11,12 +12,13 @@ export function waLink(telefono: string, mensaje: string): string {
 
 /** Link para que el cliente mande su comprobante del anticipo; null si el negocio no tiene teléfono. */
 export function linkDeComprobante(telefonoNegocio: string, folio: string, anticipo: string): string | null {
-  if ((telefonoNegocio ?? "").replace(/\D/g, "").length < 10) return null;
+  // Mejor sin link que a otro número (por ejemplo, con una extensión pegada).
+  if (!normalizarTelefono(telefonoNegocio)) return null;
   return waLink(telefonoNegocio, `Hola, ya deposité el anticipo de ${anticipo} de la cotización ${folio}. Te mando el comprobante.`);
 }
 
 /** Link para que el cliente le escriba al negocio con el folio ya puesto; null si el negocio no tiene teléfono. */
 export function linkDeDuda(telefonoNegocio: string, folio: string): string | null {
-  if ((telefonoNegocio ?? "").replace(/\D/g, "").length < 10) return null;
+  if (!normalizarTelefono(telefonoNegocio)) return null;
   return waLink(telefonoNegocio, `Hola, tengo una duda sobre la cotización ${folio}.`);
 }
