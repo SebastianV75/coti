@@ -37,8 +37,8 @@ export default function GananciaEstimada({ items }: { items: LineItem[] }) {
               {money2(g.ganancia)}
             </p>
             <p className="type-caption text-muted-foreground">
-              Antes de IVA. Venta {money2(g.venta)} − costo {money2(g.costo)}
-              {g.margenPct !== null ? ` · ${g.margenPct}% de la venta` : ""}.
+              Antes de IVA. Precio {money2(g.venta)} − costo {money2(g.costo)}
+              {g.gananciaPct !== null ? ` · ${g.gananciaPct}% del precio` : ""}.
             </p>
             {g.sinCosto > 0 && (
               <p className="type-caption text-muted-foreground">

@@ -1,4 +1,4 @@
-import { round2 } from "./format";
+import { money2, round2 } from "./format";
 import type { LineItem, Quote } from "./types";
 
 export type Ganancia = {
@@ -7,11 +7,22 @@ export type Ganancia = {
   costo: number;
   /** Venta (sin IVA) de las partidas con costo. */
   venta: number;
-  /** Ganancia sobre la venta de esas partidas, en %. null si no hay venta con costo. */
-  margenPct: number | null;
+  /** `pctDelPrecio` de esas partidas. null si no hay venta con costo. */
+  gananciaPct: number | null;
   conCosto: number;
   sinCosto: number;
 };
+
+/** El único porcentaje de ganancia que se muestra: sobre el precio de venta, sin decimales. */
+export function pctDelPrecio(precio: number, costo: number): number | null {
+  return precio > 0 ? Math.round(((precio - costo) / precio) * 100) : null;
+}
+
+/** "Ganancia $15.00 (43% del precio)": lo que se gana con un precio y un costo. */
+export function textoGanancia(precio: number, costo: number): string {
+  const pct = pctDelPrecio(precio, costo);
+  return `Ganancia ${money2(round2(precio - costo))}${pct === null ? "" : ` (${pct}% del precio)`}`;
+}
 
 /** Ganancia estimada de una cotización con el costo copiado en cada partida. Solo para el dueño. */
 export function gananciaEstimada(items: readonly LineItem[]): Ganancia {
@@ -30,7 +41,7 @@ export function gananciaEstimada(items: readonly LineItem[]): Ganancia {
     ganancia: round2(venta - costo),
     costo,
     venta,
-    margenPct: venta > 0 ? Math.round(((venta - costo) / venta) * 1000) / 10 : null,
+    gananciaPct: pctDelPrecio(venta, costo),
     conCosto,
     sinCosto: items.length - conCosto,
   };

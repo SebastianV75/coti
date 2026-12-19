@@ -3,26 +3,26 @@ import { CATALOG } from "@/lib/catalog";
 import {
   CATALOG_LIMITS,
   conceptoInputSchema,
-  margenDe,
+  aumentoDe,
   parseMonto,
-  precioConMargen,
+  precioConAumento,
 } from "@/lib/catalog-input";
 import { parseListaPegada } from "@/lib/lista-pegada";
 
-describe("precio con costo y margen", () => {
-  it("el margen es sobre el costo y el precio se redondea a centavos", () => {
-    expect(precioConMargen(100, 30)).toBe(130);
-    expect(precioConMargen(1900, 47.4)).toBe(2800.6);
-    expect(precioConMargen(33.33, 10)).toBe(36.66);
-    expect(precioConMargen(500, 0)).toBe(500);
+describe("precio con costo y aumento", () => {
+  it("el aumento es sobre el costo y el precio se redondea a centavos", () => {
+    expect(precioConAumento(100, 30)).toBe(130);
+    expect(precioConAumento(1900, 47.4)).toBe(2800.6);
+    expect(precioConAumento(33.33, 10)).toBe(36.66);
+    expect(precioConAumento(500, 0)).toBe(500);
   });
 
-  it("margenDe es el inverso, con un decimal, y null sin costo", () => {
-    expect(margenDe(100, 130)).toBe(30);
-    expect(margenDe(1900, 2800)).toBe(47.4);
-    expect(margenDe(100, 90)).toBe(-10);
-    expect(margenDe(0, 100)).toBeNull();
-    expect(margenDe(undefined, 100)).toBeNull();
+  it("aumentoDe es el inverso, con un decimal, y null sin costo", () => {
+    expect(aumentoDe(100, 130)).toBe(30);
+    expect(aumentoDe(1900, 2800)).toBe(47.4);
+    expect(aumentoDe(100, 90)).toBe(-10);
+    expect(aumentoDe(0, 100)).toBeNull();
+    expect(aumentoDe(undefined, 100)).toBeNull();
   });
 
   it("parseMonto lee montos como se escriben en México o salen de Excel", () => {

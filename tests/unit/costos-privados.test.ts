@@ -1,7 +1,7 @@
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, type PDFRef } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { money2 } from "@/lib/format";
-import { gananciaEstimada, paraCliente, sinCostos } from "@/lib/ganancia";
+import { gananciaEstimada, paraCliente, pctDelPrecio, sinCostos, textoGanancia } from "@/lib/ganancia";
 import { buildQuotePdf } from "@/lib/pdf";
 import { safeMessage } from "@/lib/pricing";
 import { recordatorioMensaje } from "@/lib/seguimiento";
@@ -54,11 +54,21 @@ describe("ganancia estimada (solo para el dueño)", () => {
       ganancia: 2338.5,
       costo: 4688.5,
       venta: 7027,
-      margenPct: 33.3,
+      gananciaPct: 33,
       conCosto: 2,
       sinCosto: 1,
     });
-    expect(gananciaEstimada([items[2]])).toMatchObject({ ganancia: 0, margenPct: null, conCosto: 0, sinCosto: 1 });
+    expect(gananciaEstimada([items[2]])).toMatchObject({ ganancia: 0, gananciaPct: null, conCosto: 0, sinCosto: 1 });
+  });
+
+  it("la ganancia se dice igual en Mis precios y en la cotización: dinero y % del precio", () => {
+    expect(textoGanancia(35, 20)).toBe("Ganancia $15.00 (43% del precio)");
+    const partida = { ...items[0], cantidad: 1, total: 35, costoUnitario: 20 };
+    expect(gananciaEstimada([partida])).toMatchObject({ ganancia: 15, gananciaPct: 43 });
+    expect(pctDelPrecio(90, 100)).toBe(-11);
+    expect(pctDelPrecio(35, 0)).toBe(100);
+    expect(pctDelPrecio(0, 20)).toBeNull();
+    expect(textoGanancia(0, 20)).not.toContain("%");
   });
 
   it("sinCostos quita los costos sin tocar lo demás ni la cotización original", () => {
@@ -103,13 +113,13 @@ describe("costos de demostración del catálogo de ejemplo", () => {
   setupDb();
   const COSTOS = CATALOG.map((p) => p.costo!);
 
-  it("los 15 conceptos de ejemplo traen costo con un margen de 30 a 45 %", () => {
+  it("los 15 conceptos de ejemplo traen costo con una ganancia de 30 a 45 % del precio", () => {
     expect(CATALOG).toHaveLength(15);
     for (const p of CATALOG) {
       expect(typeof p.costo, p.id).toBe("number");
-      const margen = (p.precio - p.costo!) / p.precio;
-      expect(margen, p.id).toBeGreaterThanOrEqual(0.3);
-      expect(margen, p.id).toBeLessThanOrEqual(0.45);
+      const ganancia = (p.precio - p.costo!) / p.precio;
+      expect(ganancia, p.id).toBeGreaterThanOrEqual(0.3);
+      expect(ganancia, p.id).toBeLessThanOrEqual(0.45);
     }
   });
 

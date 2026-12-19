@@ -10,16 +10,16 @@ import { Spinner } from "@/components/ui/spinner";
 import {
   CATALOG_LIMITS,
   conceptoInputSchema,
-  margenDe,
+  aumentoDe,
   parseMonto,
-  precioConMargen,
+  precioConAumento,
   type ConceptoInput,
 } from "@/lib/catalog-input";
-import { money2 } from "@/lib/format";
+import { textoGanancia } from "@/lib/ganancia";
 import { UNIDADES_CATALOGO } from "@/lib/pricing";
 import type { PriceEntry } from "@/lib/types";
 
-type Campo = "concepto" | "categoria" | "unidad" | "precio" | "costo" | "margen";
+type Campo = "concepto" | "categoria" | "unidad" | "precio" | "costo" | "aumento";
 type Errores = Partial<Record<Campo | "form", string>>;
 
 const num = (s: string) => {
@@ -29,8 +29,8 @@ const num = (s: string) => {
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 /**
- * Alta o edición de un concepto. El precio se escribe directo o sale del costo más el
- * margen: al cambiar costo o margen se recalcula el precio; al cambiar el precio, el margen.
+ * Alta o edición de un concepto. El precio se escribe directo o sale del costo más un
+ * aumento: al cambiar costo o aumento se recalcula el precio; al cambiar el precio, el aumento.
  */
 export default function ConceptoForm({
   nombre,
@@ -57,7 +57,7 @@ export default function ConceptoForm({
     unidad: inicial?.unidad ?? "servicio",
     precio: inicial ? fmt(inicial.precio) : "",
     costo: inicial?.costo !== undefined ? fmt(inicial.costo) : "",
-    margen: inicial?.costo !== undefined ? String(margenDe(inicial.costo, inicial.precio) ?? "") : "",
+    aumento: inicial?.costo !== undefined ? String(aumentoDe(inicial.costo, inicial.precio) ?? "") : "",
   };
   const [v, setV] = useState(vacio);
   const [errores, setErrores] = useState<Errores>({});
@@ -67,14 +67,14 @@ export default function ConceptoForm({
     setV((prev) => {
       const next = { ...prev, [campo]: valor };
       const costo = num(next.costo);
-      if (campo === "costo" || campo === "margen") {
-        const margen = parseMonto(next.margen);
-        if (costo !== null && margen !== null && margen > -100) next.precio = fmt(precioConMargen(costo, margen));
+      if (campo === "costo" || campo === "aumento") {
+        const aumento = parseMonto(next.aumento);
+        if (costo !== null && aumento !== null && aumento > -100) next.precio = fmt(precioConAumento(costo, aumento));
         else if (campo === "costo" && costo !== null && num(next.precio) !== null) {
-          next.margen = String(margenDe(costo, num(next.precio)!) ?? "");
+          next.aumento = String(aumentoDe(costo, num(next.precio)!) ?? "");
         }
       } else if (campo === "precio" && costo !== null && num(next.precio) !== null) {
-        next.margen = String(margenDe(costo, num(next.precio)!) ?? "");
+        next.aumento = String(aumentoDe(costo, num(next.precio)!) ?? "");
       }
       return next;
     });
@@ -82,7 +82,7 @@ export default function ConceptoForm({
 
   const costoN = num(v.costo);
   const precioN = num(v.precio);
-  const ganaPorUnidad = costoN !== null && precioN !== null && precioN > 0 ? precioN - costoN : null;
+  const ganancia = costoN !== null && precioN !== null && precioN > 0 ? textoGanancia(precioN, costoN) : null;
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -191,19 +191,19 @@ export default function ConceptoForm({
           {errores.costo && <FieldError id={`${id("costo")}-error`}>{errores.costo}</FieldError>}
         </Field>
         <Field>
-          <Label htmlFor={id("margen")}>Margen %</Label>
+          <Label htmlFor={id("aumento")}>Aumento sobre costo %</Label>
           <Input
-            id={id("margen")}
-            value={v.margen}
-            onChange={(e) => set("margen", e.target.value)}
+            id={id("aumento")}
+            value={v.aumento}
+            onChange={(e) => set("aumento", e.target.value)}
             inputMode="decimal"
             placeholder="30"
             autoComplete="off"
             disabled={costoN === null}
-            aria-describedby={`${id("margen")}-ayuda`}
+            aria-describedby={`${id("aumento")}-ayuda`}
           />
-          <FieldDescription id={`${id("margen")}-ayuda`}>
-            {costoN === null ? "Pon el costo para usarlo." : "Sobre el costo."}
+          <FieldDescription id={`${id("aumento")}-ayuda`}>
+            {costoN === null ? "Pon el costo para usarlo." : "Precio = costo + este %."}
           </FieldDescription>
         </Field>
         <Field data-invalid={errores.precio ? true : undefined}>
@@ -219,7 +219,7 @@ export default function ConceptoForm({
             aria-describedby={describe("precio", `${id("precio")}-ayuda`)}
           />
           <FieldDescription id={`${id("precio")}-ayuda`}>
-            {ganaPorUnidad !== null ? `Ganas ${money2(ganaPorUnidad)} por ${v.unidad}.` : `Sin IVA, por ${v.unidad}.`}
+            {ganancia !== null ? `${ganancia} por ${v.unidad}.` : `Sin IVA, por ${v.unidad}.`}
           </FieldDescription>
           {errores.precio && <FieldError id={`${id("precio")}-error`}>{errores.precio}</FieldError>}
         </Field>

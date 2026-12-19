@@ -31,7 +31,7 @@ export default async function PreciosPage() {
         <Alert variant="muted" role="note">
           <InfoIcon />
           <AlertDescription>
-            El costo y el margen solo los ves tú: tu cliente nunca los ve.
+            El costo y la ganancia solo los ves tú: tu cliente nunca los ve.
           </AlertDescription>
         </Alert>
       </Contenedor>

@@ -19,7 +19,7 @@ export const CATALOG_LIMITS = {
   categoria: 40,
   precioMax: 1_000_000,
   costoMax: 1_000_000,
-  margenMax: 1000,
+  aumentoMax: 1000,
 } as const;
 
 export const CATEGORIA_POR_DEFECTO = "General";
@@ -48,13 +48,13 @@ export function parseMonto(raw: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Precio sugerido: el costo más el margen sobre el costo. 100 de costo con 30 % → 130. */
-export function precioConMargen(costo: number, margenPct: number): number {
-  return round2(costo * (1 + margenPct / 100));
+/** Precio sugerido: el costo más un porcentaje del costo. 100 de costo con 30 % → 130. */
+export function precioConAumento(costo: number, aumentoPct: number): number {
+  return round2(costo * (1 + aumentoPct / 100));
 }
 
-/** Margen sobre el costo que deja un precio. null si no hay costo con qué calcularlo. */
-export function margenDe(costo: number | null | undefined, precio: number): number | null {
+/** Aumento sobre el costo que lleva a un precio (no es la ganancia: ver lib/ganancia.ts). null sin costo. */
+export function aumentoDe(costo: number | null | undefined, precio: number): number | null {
   if (typeof costo !== "number" || !Number.isFinite(costo) || costo <= 0) return null;
   return Math.round(((precio - costo) / costo) * 1000) / 10;
 }
