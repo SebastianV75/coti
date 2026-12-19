@@ -1,5 +1,5 @@
 import { createQuote, expect, expectEstado, expectNoHorizontalOverflow, getQuote, juntos, listQuotes, mx2, test } from "./base";
-import { envejecer } from "./datos";
+import { envejecer, renombrarNegocio } from "./datos";
 import type { APIRequestContext } from "@playwright/test";
 
 // `page` es el dueño con su sesión; `cliente`, quien abre el link que le llegó por WhatsApp.
@@ -106,6 +106,20 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     await expect(page.getByRole("region", { name: "Resumen" })).toContainText(
       juntos("Anticipos cobrados", mx2(cobradoAntes + q.anticipo))
     );
+  });
+
+  test("un nombre de negocio largo sin espacios no ensancha la página ni tapa Acepto", async ({ cliente, request }) => {
+    const q = await enviada(request);
+    const antes = await renombrarNegocio(`Ñandú🛠️${"X".repeat(70)}`);
+    try {
+      await cliente.goto(`/pagar/${q.id}`);
+      await expectNoHorizontalOverflow(cliente);
+      await cliente.getByRole("button", { name: "Acepto la cotización" }).click();
+      await expect(cliente.getByRole("status").filter({ hasText: "Usted aceptó la cotización" })).toBeVisible();
+      await expectNoHorizontalOverflow(cliente);
+    } finally {
+      await renombrarNegocio(antes);
+    }
   });
 
   test("si no se pudo guardar, dice por qué y deja intentar otra vez", async ({ cliente, request, allowConsole }) => {
