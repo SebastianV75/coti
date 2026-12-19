@@ -191,7 +191,7 @@ export default function ConceptoForm({
           {errores.costo && <FieldError id={`${id("costo")}-error`}>{errores.costo}</FieldError>}
         </Field>
         <Field>
-          <Label htmlFor={id("aumento")}>Aumento sobre costo %</Label>
+          <Label htmlFor={id("aumento")}>Aumento %</Label>
           <Input
             id={id("aumento")}
             value={v.aumento}

@@ -59,7 +59,7 @@ test.describe("Mis precios (/precios)", () => {
     await alta.getByLabel("Categoría", { exact: true }).fill(categoria);
     await alta.getByLabel("Unidad").selectOption("servicio");
     await alta.getByLabel("Costo (opcional)").fill("1900");
-    await alta.getByLabel("Aumento sobre costo %").fill("50");
+    await alta.getByLabel("Aumento %").fill("50");
     // El precio sugerido sale del costo y el aumento.
     await expect(alta.getByLabel("Precio de venta")).toHaveValue("2850");
     await alta.getByRole("button", { name: "Agregar a mi lista" }).click();
@@ -75,7 +75,7 @@ test.describe("Mis precios (/precios)", () => {
     await fila.getByRole("button", { name: `Editar ${concepto}` }).click();
     const edicion = page.getByRole("form", { name: `Editar ${concepto}` });
     await edicion.getByLabel("Precio de venta").fill("3100");
-    await expect(edicion.getByLabel("Aumento sobre costo %")).toHaveValue("63.2");
+    await expect(edicion.getByLabel("Aumento %")).toHaveValue("63.2");
     await edicion.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Cambios guardados.")).toBeVisible();
     await expect(fila).toContainText(mx0(3100));
