@@ -38,13 +38,12 @@ function Shape({ path }: { path: string }) {
   if (path === "/")
     return (
       <>
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-card shadow-md lg:grid-cols-4">
-          {times(4).map((i) => (
-            <div key={i} className="flex flex-col gap-3 px-4 py-5 sm:px-6">
-              <Skeleton className="h-4 w-3/4" />
-              <Skeleton className="h-7 w-2/3" />
-            </div>
-          ))}
+        {/* "Qué sigue" first, as the dashboard: label, title, one line and its button. */}
+        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-lg sm:p-6">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-7 w-3/4 max-w-md" />
+          <Skeleton className="h-4 w-full max-w-lg" />
+          <Skeleton className="mt-1 h-14 w-full rounded-xl sm:w-60" />
         </div>
         <Rows />
       </>
