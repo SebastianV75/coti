@@ -225,7 +225,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
 
   test("the paid quote offers neither sending nor collecting", async ({ page }) => {
     await page.goto("/cotizacion/e2e-pagada");
-    await expect(page.getByRole("main").getByText("Anticipo pagado", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("main").getByText("Anticipo confirmado", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Anticipo cobrado")).toBeVisible();
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Ya recibí el anticipo" })).toHaveCount(0);

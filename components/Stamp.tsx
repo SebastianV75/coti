@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /* Only the statuses that close or commit something carry a stamp. */
 const STAMP: Partial<Record<QuoteStatus, { text: string; tone: string }>> = {
   accepted: { text: "Aceptada", tone: "text-info" },
-  deposit_paid: { text: "Anticipo pagado", tone: "text-success" },
+  deposit_paid: { text: "Anticipo confirmado", tone: "text-success" },
   lost: { text: "Perdida", tone: "text-destructive" },
 };
 
