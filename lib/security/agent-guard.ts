@@ -1,6 +1,6 @@
 import { asc, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "../db/client";
-import { agentRuns, businesses } from "../db/schema";
+import { runs, businesses } from "../db/schema";
 import { AppError } from "../errors";
 import { securityConfig } from "./config";
 
@@ -40,11 +40,11 @@ export async function reserveRun(businessId: string, limits: RunLimits, now = ne
     // Candado hasta el fin de la transacción: dos corridas a la vez no pasan juntas el último lugar.
     await tx.execute(sql`select pg_advisory_xact_lock(7264842)`);
     const rows = await tx
-      .select({ businessId: agentRuns.businessId, t: agentRuns.createdAt, created: businesses.createdAt })
-      .from(agentRuns)
-      .innerJoin(businesses, eq(businesses.id, agentRuns.businessId))
-      .where(gt(agentRuns.createdAt, new Date(now.getTime() - DAY)))
-      .orderBy(asc(agentRuns.createdAt));
+      .select({ businessId: runs.businessId, t: runs.createdAt, created: businesses.createdAt })
+      .from(runs)
+      .innerJoin(businesses, eq(businesses.id, runs.businessId))
+      .where(gt(runs.createdAt, new Date(now.getTime() - DAY)))
+      .orderBy(asc(runs.createdAt));
     const [own] = await tx.select({ created: businesses.createdAt }).from(businesses).where(eq(businesses.id, businessId));
     const isNew = (created: Date) => now.getTime() - created.getTime() < NEW_BUSINESS_MS;
     const newValue = !own || isNew(own.created);
@@ -68,19 +68,19 @@ export async function reserveRun(businessId: string, limits: RunLimits, now = ne
         ["hour", ofNew.filter(onTime), Math.floor(limits.perHour * limits.newBusinessShare), HOUR]
       );
     }
-    for (const [scope, runs, max, window] of caps) {
-      if (runs.length >= max) {
-        return { ok: false, scope, retryAfter: secondsUntil(runs, runs.length - max, window, now.getTime()) };
+    for (const [scope, starts, max, window] of caps) {
+      if (starts.length >= max) {
+        return { ok: false, scope, retryAfter: secondsUntil(starts, starts.length - max, window, now.getTime()) };
       }
     }
-    await tx.insert(agentRuns).values({ businessId, createdAt: now });
+    await tx.insert(runs).values({ businessId, createdAt: now });
     return { ok: true };
   });
 }
 
 /** Segundos hasta que la corrida `index` (en orden cronológico) salga de la ventana. */
-function secondsUntil(runs: number[], index: number, windowMs: number, now: number): number {
-  const t = runs[Math.max(0, index)] ?? now;
+function secondsUntil(starts: number[], index: number, windowMs: number, now: number): number {
+  const t = starts[Math.max(0, index)] ?? now;
   return Math.max(1, Math.ceil((t + windowMs - now) / 1000));
 }
 

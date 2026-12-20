@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** La base responde y ya tiene las tablas (las migraciones corren al arrancar). */
 async function baseOk(): Promise<boolean> {
   try {
-    await getDb().execute(sql`select 1 from negocios limit 1`);
+    await getDb().execute(sql`select 1 from businesses limit 1`);
     return true;
   } catch (err) {
     console.error("[coti] healthcheck: la base no responde:", err instanceof Error ? err.message : err);

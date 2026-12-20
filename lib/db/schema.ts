@@ -18,7 +18,7 @@ import type { AgentStep, DepositRule, Terms, LineItem, Quote } from "../types";
  * Tablas de Coti en Postgres. Los cambios se hacen aquí y luego `pnpm db:generar`
  * escribe la migración en `drizzle/`; se aplican solas al arrancar (lib/db/migrate.ts).
  *
- * Todo lo de un negocio lleva `negocio_id`: ninguna consulta de las tiendas
+ * Todo lo de un negocio lleva `business_id`: ninguna consulta de las tiendas
  * (lib/*-store.ts) se hace sin él, salvo leer una cotización por su link público.
  */
 
@@ -91,108 +91,108 @@ export const verification = pgTable(
 
 /* ---------- Negocio ---------- */
 
-export const businesses = pgTable("negocios", {
+export const businesses = pgTable("businesses", {
   id: uuid("id").primaryKey().defaultRandom(),
   /** Un negocio por cuenta. */
   userId: text("user_id")
     .notNull()
     .unique()
     .references(() => user.id, { onDelete: "cascade" }),
-  name: text("nombre").notNull(),
-  contactName: text("responsable").notNull().default(""),
-  phone: text("telefono").notNull(),
-  city: text("ciudad").notNull(),
-  industry: text("giro").notNull().default(""),
+  name: text("name").notNull(),
+  contactName: text("contact_name").notNull().default(""),
+  phone: text("phone").notNull(),
+  city: text("city").notNull(),
+  industry: text("industry").notNull().default(""),
   rfc: text("rfc").notNull().default(""),
-  email: text("correo").notNull().default(""),
-  paymentTerms: text("condiciones_pago").notNull(),
-  warranty: text("garantia").notNull(),
-  validityDays: integer("vigencia_dias").notNull(),
-  depositPct: integer("anticipo_pct").notNull().default(50),
+  email: text("email").notNull().default(""),
+  paymentTerms: text("payment_terms").notNull(),
+  warranty: text("warranty").notNull(),
+  validityDays: integer("validity_days").notNull(),
+  depositPct: integer("deposit_pct").notNull().default(50),
   /** Datos para que el cliente deposite el anticipo. Vacíos: la página del cliente no los muestra. */
-  bank: text("banco").notNull().default(""),
+  bank: text("bank").notNull().default(""),
   clabe: text("clabe").notNull().default(""),
-  accountHolder: text("titular").notNull().default(""),
+  accountHolder: text("account_holder").notNull().default(""),
   /** Último número de folio usado. Se incrementa en la misma sentencia que lo lee. */
-  lastFolio: integer("ultimo_folio").notNull().default(0),
+  lastFolio: integer("last_folio").notNull().default(0),
   /** Cuándo terminó los primeros pasos. Sin fecha, la app lo lleva a /bienvenida. */
-  onboardedAt: date("bienvenida_at"),
+  onboardedAt: date("onboarded_at"),
   createdAt: date("created_at").notNull().defaultNow(),
 });
 
 export const concepts = pgTable(
-  "conceptos",
+  "concepts",
   {
-    businessId: uuid("negocio_id")
+    businessId: uuid("business_id")
       .notNull()
       .references(() => businesses.id, { onDelete: "cascade" }),
     id: text("id").notNull(),
     /** Conserva el orden en que se guardaron. */
-    position: bigserial("orden", { mode: "number" }).notNull(),
-    category: text("categoria").notNull(),
-    concept: text("concepto").notNull(),
-    unit: text("unidad").notNull(),
-    price: money("precio").notNull(),
-    cost: money("costo"),
+    position: bigserial("position", { mode: "number" }).notNull(),
+    category: text("category").notNull(),
+    concept: text("concept").notNull(),
+    unit: text("unit").notNull(),
+    price: money("price").notNull(),
+    cost: money("cost"),
   },
   (t) => [primaryKey({ columns: [t.businessId, t.id] })]
 );
 
 export const quotes = pgTable(
-  "cotizaciones",
+  "quotes",
   {
     /** UUID al azar: también es el secreto del link del cliente (/pagar/<id>). */
     id: text("id").primaryKey(),
-    businessId: uuid("negocio_id")
+    businessId: uuid("business_id")
       .notNull()
       .references(() => businesses.id, { onDelete: "cascade" }),
     folio: text("folio").notNull(),
     status: text("status").$type<Quote["status"]>().notNull(),
     createdAt: date("created_at").notNull(),
-    sentAt: date("enviada_at"),
+    sentAt: date("sent_at"),
     followUpAt: date("follow_up_at").notNull(),
-    acceptedAt: date("aceptada_at"),
+    acceptedAt: date("accepted_at"),
     /** La aceptó el cliente desde su link (y no el dueño desde la app). */
-    acceptedByClient: boolean("aceptada_por_cliente").notNull().default(false),
-    paidAt: date("pagado_at"),
-    client: jsonb("cliente").$type<Quote["client"]>().notNull(),
-    job: jsonb("trabajo").$type<Quote["job"]>().notNull(),
+    acceptedByClient: boolean("accepted_by_client").notNull().default(false),
+    paidAt: date("paid_at"),
+    client: jsonb("client").$type<Quote["client"]>().notNull(),
+    job: jsonb("job").$type<Quote["job"]>().notNull(),
     items: jsonb("items").$type<LineItem[]>().notNull(),
     steps: jsonb("steps").$type<AgentStep[]>().notNull(),
-    missing: jsonb("faltantes").$type<string[]>(),
+    missing: jsonb("missing").$type<string[]>(),
     subtotal: money("subtotal").notNull(),
     iva: money("iva").notNull(),
     total: money("total").notNull(),
-    deposit: money("anticipo").notNull(),
-    depositRule: jsonb("anticipo_regla").$type<DepositRule>().notNull().default({ type: "percent", value: 50 }),
+    deposit: money("deposit").notNull(),
+    depositRule: jsonb("deposit_rule").$type<DepositRule>().notNull().default({ type: "percent", value: 50 }),
     /** Copia de las condiciones del negocio. Vacía en los borradores. */
-    terms: jsonb("condiciones").$type<Terms>(),
-    transcript: text("transcripcion").notNull(),
-    message: text("mensaje").notNull(),
-    photos: integer("fotos").notNull(),
-    origin: text("origen").$type<Quote["origin"]>().notNull(),
+    terms: jsonb("terms").$type<Terms>(),
+    transcript: text("transcript").notNull(),
+    message: text("message").notNull(),
+    photos: integer("photos").notNull(),
+    origin: text("origin").$type<Quote["origin"]>().notNull(),
   },
   (t) => [
-    uniqueIndex("cotizaciones_folio_idx").on(t.businessId, t.folio),
-    index("cotizaciones_fecha_idx").on(t.businessId, t.createdAt),
+    uniqueIndex("quotes_folio_idx").on(t.businessId, t.folio),
+    index("quotes_created_at_idx").on(t.businessId, t.createdAt),
   ]
 );
 
 /** Una fila por cotización armada con IA: el tope por negocio sobrevive a los reinicios. */
-export const agentRuns = pgTable(
-  "corridas",
+export const runs = pgTable(
+  "runs",
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),
-    businessId: uuid("negocio_id")
+    businessId: uuid("business_id")
       .notNull()
       .references(() => businesses.id, { onDelete: "cascade" }),
     createdAt: date("created_at").notNull().defaultNow(),
   },
   (t) => [
-    index("corridas_negocio_idx").on(t.businessId, t.createdAt),
+    index("runs_business_idx").on(t.businessId, t.createdAt),
     // El tope de gasto lee las corridas de las últimas 24 horas de toda la app; sin este índice
     // recorre la tabla completa, que crece con cada cotización y no se limpia.
-    index("corridas_fecha_idx").on(t.createdAt),
+    index("runs_created_at_idx").on(t.createdAt),
   ]
 );
 
@@ -201,15 +201,15 @@ export const agentRuns = pgTable(
  * es único por equipo: volver a activarlos, aun desde otra cuenta, reemplaza la fila.
  */
 export const pushSubscriptions = pgTable(
-  "suscripciones_push",
+  "push_subscriptions",
   {
     endpoint: text("endpoint").primaryKey(),
-    businessId: uuid("negocio_id")
+    businessId: uuid("business_id")
       .notNull()
       .references(() => businesses.id, { onDelete: "cascade" }),
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
     createdAt: date("created_at").notNull().defaultNow(),
   },
-  (t) => [index("suscripciones_push_negocio_idx").on(t.businessId, t.createdAt)]
+  (t) => [index("push_subscriptions_business_idx").on(t.businessId, t.createdAt)]
 );

@@ -10,7 +10,7 @@ import type { BusinessProfile } from "@/lib/business";
 import { saveBusiness, finishOnboarding } from "@/lib/business-store";
 import { CATALOG } from "@/lib/catalog";
 import { getDb, setDb, type Db } from "@/lib/db/client";
-import * as esquema from "@/lib/db/schema";
+import * as schema from "@/lib/db/schema";
 import { getQuote, getPublicQuote, insertQuote, clientVersion } from "@/lib/quote-store";
 import * as aceptarRoute from "@/app/api/pagar/[id]/aceptar/route";
 import type { Quote } from "@/lib/types";
@@ -56,7 +56,7 @@ export async function createAccount(email: string, { prices = true } = {}): Prom
   const { userId, cookie } = await signIn(email);
   const business = await saveBusiness(userId, BUSINESS);
   await finishOnboarding(business.id);
-  if (prices) await getDb().insert(esquema.concepts).values(CATALOG.map((p) => ({ ...p, businessId: business.id })));
+  if (prices) await getDb().insert(schema.concepts).values(CATALOG.map((p) => ({ ...p, businessId: business.id })));
   return { userId, businessId: business.id, email, cookie };
 }
 
@@ -77,7 +77,7 @@ export function setupDb(opts: { prices?: boolean } = {}): void {
 
   beforeAll(async () => {
     client = new PGlite();
-    const db = drizzle(client, { schema: esquema });
+    const db = drizzle(client, { schema });
     await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
     setDb(db as unknown as Db);
   }, 60_000);
@@ -124,7 +124,7 @@ const FOLIO = "COT-2026-0900";
 export async function save(quote: Quote, businessId = account().businessId): Promise<Quote> {
   const savedOne = await insertQuote(businessId, quote);
   if (quote.folio === FOLIO) return savedOne;
-  await getDb().update(esquema.quotes).set({ folio: quote.folio }).where(eq(esquema.quotes.id, quote.id));
+  await getDb().update(schema.quotes).set({ folio: quote.folio }).where(eq(schema.quotes.id, quote.id));
   return { ...savedOne, folio: quote.folio };
 }
 

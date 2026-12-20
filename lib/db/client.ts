@@ -1,8 +1,8 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import * as esquema from "./schema";
+import * as schema from "./schema";
 
-export type Db = NodePgDatabase<typeof esquema>;
+export type Db = NodePgDatabase<typeof schema>;
 /** La base o una transacción abierta: las consultas aceptan cualquiera de las dos. */
 export type Executor = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -21,7 +21,7 @@ export function getDb(): Db {
     const pool = new Pool({ connectionString, max: 10, connectionTimeoutMillis: 5_000 });
     // Sin esto, una conexión inactiva que se cae (reinicio de Postgres) tumba el proceso.
     pool.on("error", (err) => console.error("[coti] conexión con Postgres perdida:", err.message));
-    g[KEY] = drizzle(pool, { schema: esquema });
+    g[KEY] = drizzle(pool, { schema });
   }
   return g[KEY];
 }
