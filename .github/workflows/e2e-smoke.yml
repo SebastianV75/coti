@@ -15,7 +15,7 @@ concurrency:
 jobs:
   smoke:
     name: Humo E2E (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
     # Same settings as compose.yml: the suite creates its own database there.
     services:

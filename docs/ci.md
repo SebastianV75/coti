@@ -10,6 +10,16 @@ PR that introduced this layout is attached to that PR (#60).
 | [`e2e.yml`](../.github/workflows/e2e.yml) | PR to `main`; called by `image.yml` on push to `main`; by hand | One build, then every test of both projects in 6 shards |
 | [`image.yml`](../.github/workflows/image.yml) | Push to `dev` and `main` | CI (+ E2E on `main`, unless already passed) → image → Coolify |
 
+## Runners
+
+The jobs that install, build or test run on [Instabox](https://instabox.sh/docs/ci.md) (`runs-on: instabox-medium`: a fresh
+Ubuntu 24.04 box per job, deleted when it ends). The two gate jobs (`checks`, `e2e`), `image.yml`'s own jobs and `monitor.yml` stay on `ubuntu-latest`.
+
+- The Free plan runs one box at a time: jobs written to run in parallel wait for each other.
+- Each job is one box start, and Free allows 100 a day. A job over the daily limit stays queued on GitHub and never starts:
+  re-run it the next day, or set that job back to `ubuntu-latest`. `image.yml` calls `ci.yml`, so this also holds back a deploy.
+- `instabox ci` says why a job waits or was refused.
+
 ## Required checks of `main` (do not rename without updating the branch protection)
 
 - `Typecheck, lint, unit tests y build` → job `checks` of `ci.yml`.
