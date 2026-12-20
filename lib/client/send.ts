@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { money2 } from "@/lib/format";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { track } from "./analytics";
-import { apiError } from "./api-error";
+import { OFFLINE_ERROR, patchQuote } from "./api";
 
 /**
  * What the screens that send the quote by WhatsApp share (the quote and the
@@ -58,18 +58,10 @@ export async function changeStatus(
   id: Quote["id"],
   status: QuoteStatus
 ): Promise<{ ok: true } | { ok: false; title: string; detail: string }> {
-  try {
-    const res = await fetch(`/api/quotes/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
-      track("quote_status_changed", { status });
-      return { ok: true };
-    }
-    return { ok: false, title: "No se pudo guardar el cambio", detail: await apiError(res, "Inténtalo otra vez.") };
-  } catch {
-    return { ok: false, title: "Sin conexión", detail: "Revisa tu internet e inténtalo otra vez." };
+  const r = await patchQuote(id, { status });
+  if (r.ok) {
+    track("quote_status_changed", { status });
+    return { ok: true };
   }
+  return r.offline ? { ok: false, ...OFFLINE_ERROR } : { ok: false, title: "No se pudo guardar el cambio", detail: r.error };
 }

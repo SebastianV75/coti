@@ -8,7 +8,7 @@ import type { Quote } from "@/lib/types";
 import type { QuantityQuestion } from "@/lib/edit-line-items";
 import { normalizeName, normalizePhone } from "@/lib/client-details";
 import { parseAmount } from "@/lib/catalog-input";
-import { apiError } from "@/lib/client/api-error";
+import { patchQuote } from "@/lib/client/api";
 import { unitPlural } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -96,12 +96,10 @@ export default function CompleteDetails({
   }
 
   async function patch(body: unknown): Promise<string | null> {
-    const res = await fetch(`/api/quotes/${quoteId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return res.ok ? null : apiError(res, "Inténtalo otra vez.");
+    const r = await patchQuote(quoteId, body);
+    // Offline throws so `save` shows its "Sin conexión" notice.
+    if (!r.ok && r.offline) throw new Error(r.error);
+    return r.ok ? null : r.error;
   }
 
   async function save(e: React.FormEvent<HTMLFormElement>) {

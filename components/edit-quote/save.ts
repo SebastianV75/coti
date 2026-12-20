@@ -1,18 +1,11 @@
-import { apiError } from "@/lib/client/api-error";
+import { OFFLINE_ERROR, patchQuote } from "@/lib/client/api";
 import type { Quote } from "@/lib/types";
 
 type Saved = { quote: Quote } | { error: string; detail: string };
 
 export async function saveChanges(id: Quote["id"], changes: object): Promise<Saved> {
-  try {
-    const res = await fetch(`/api/quotes/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(changes),
-    });
-    if (res.ok) return (await res.json()) as { quote: Quote };
-    return { error: "No se pudo guardar la cotización", detail: await apiError(res, "Inténtalo otra vez.") };
-  } catch {
-    return { error: "Sin conexión", detail: "Revisa tu internet e inténtalo otra vez." };
-  }
+  const r = await patchQuote(id, changes);
+  if (r.ok && r.data) return r.data;
+  if (r.ok) return { error: "No se pudo guardar la cotización", detail: "Inténtalo otra vez." };
+  return r.offline ? { error: OFFLINE_ERROR.title, detail: OFFLINE_ERROR.detail } : { error: "No se pudo guardar la cotización", detail: r.error };
 }
