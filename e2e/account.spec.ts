@@ -133,7 +133,7 @@ test.describe("New account", () => {
     await page.getByRole("button", { name: "Continuar" }).click();
 
     await mockReading(page);
-    await page.getByTestId("price-reader").locator('input[type="file"]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(page.getByTestId("read-row")).toHaveCount(2);
     await page.getByRole("button", { name: "Pintura", exact: true }).click();
 

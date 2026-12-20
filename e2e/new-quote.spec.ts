@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
+import { expect, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
 
 const PHOTO = path.join(__dirname, "fixtures", "rooftop.jpg");
 
@@ -380,5 +380,181 @@ test.describe("Nueva cotización: notices and limits", () => {
     const field = page.getByLabel("Tomar o subir foto");
     await expect(field).toHaveAttribute("accept", "image/*");
     await expect(field).not.toHaveAttribute("capture", /.*/);
+  });
+});
+
+test.describe("Nueva cotización: nothing is lost", () => {
+  const generate = (page: Page) => page.getByRole("button", { name: "Generar cotización" });
+  const pending = (page: Page) => page.getByRole("region", { name: "Cotizaciones por mandar" });
+  /** Each test uses its own note: the demo copies it to the transcript and that is how its quotes are counted. */
+  const countWith = async (page: Page, note: string) => {
+    const quotes = await listQuotes(page.request);
+    const details = await Promise.all(quotes.slice(0, 5).map((q) => getQuote(page.request, q.id)));
+    return details.filter((q) => q.transcript.includes(note)).length;
+  };
+
+  test("reloading keeps the photo, the voice note and the written note; starting over deletes them", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeInViewport();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    // The photo is really painted: its preview URL is new.
+    await expect.poll(() => page.getByRole("img", { name: "Foto 1" }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.getByText(/Nota grabada · [1-9]\d* s/)).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
+    await expect(generate(page)).toBeEnabled();
+    await expectNoHorizontalOverflow(page);
+
+    await page.getByRole("button", { name: "Empezar de cero" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Empezar de cero" }).click();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await page.reload();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+  });
+
+  test("the recovered draft is sent whole, and once generated it does not come back", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await generate(page).click();
+    await waitForQuote(page);
+    const id = (await page.getByRole("link", { name: /Ver la cotización completa/ }).getAttribute("href"))!.split("/").pop()!;
+    expect((await getQuote(page.request, id)).photos).toBe(1);
+    await page.reload();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+    await expect(pending(page)).toHaveCount(0);
+  });
+
+  test("what is being recorded when the phone is pocketed is not lost either", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[2-9]/)).toBeVisible();
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(500);
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+  });
+
+  test("without signal it stays waiting, frees the form and goes out on its own when it returns", async ({ page, context, allowConsole }) => {
+    allowConsole.push(/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/);
+    const note = "Pintar la barda de Lucía, 31 metros";
+    await page.goto("/nueva");
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await expect(page.getByRole("status").filter({ hasText: "Sin señal." })).toContainText("se manda sola");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill(note);
+    await generate(page).click();
+
+    await expect(pending(page)).toContainText("Pendiente de mandar");
+    await expect(pending(page)).toContainText(`1 foto · “${note}”`);
+    await expect(pending(page)).toBeFocused();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    // Retrying without signal changes nothing.
+    await page.getByRole("button", { name: "Reintentar ahora" }).click();
+    await expect(pending(page)).toContainText("Pendiente de mandar");
+
+    await context.setOffline(false);
+    await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    await expect(pending(page)).toHaveCount(0);
+    expect(await countWith(page, note)).toBe(1);
+    await page.getByRole("button", { name: "Ver", exact: true }).click();
+    await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
+  });
+
+  test("if the server received it but the response was lost, the resend does not duplicate it", async ({ page, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    const note = "Cambiar el tinaco de Ernesto, 2 piezas";
+    let lost = 0;
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST" || lost > 0) return route.continue();
+      lost++;
+      await route.fetch();
+      await route.abort("failed");
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill(note);
+    await generate(page).click();
+    await expect(pending(page)).toContainText("Pendiente de mandar");
+    expect(await countWith(page, note)).toBe(1);
+
+    // It survives closing the page, and from any screen it goes out on its own.
+    await page.goto("/");
+    await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    expect(lost).toBe(1);
+    expect(await countWith(page, note)).toBe(1);
+  });
+
+  test("on the other screens it says that there are quotes left to send", async ({ page, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Poner el piso de la cocina, 14 metros");
+    await generate(page).click();
+    await expect(pending(page)).toBeVisible();
+
+    await page.goto("/precios");
+    const strip = page.getByRole("status").filter({ hasText: "Tienes 1 cotización por mandar." });
+    await expect(strip).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await strip.getByRole("link", { name: "Revisar" }).click();
+    await expect(page).toHaveURL(/\/nueva$/);
+    await pending(page).getByRole("button", { name: "Descartar" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
+    await expect(pending(page)).toHaveCount(0);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(pending(page)).toHaveCount(0);
+  });
+
+  test("if the phone does not let anything be saved, it says so and still generates", async ({ page }) => {
+    await page.addInitScript(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("No space", "QuotaExceededError");
+      };
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await expect(page.getByText(/no dejó guardar el borrador/)).toBeVisible();
+    await generate(page).click();
+    await waitForQuote(page);
+  });
+
+  test("on a phone, the camera opens with a single tap and the example does not replace a job of one's own", async ({ page }, info) => {
+    await page.goto("/nueva");
+    const camera = page.getByLabel("Tomar foto");
+    if (info.project.name === "mobile") {
+      await expect(page.getByText("Tomar foto")).toBeInViewport();
+      await expect(page.getByRole("button", { name: "Grabar nota de voz" })).toBeInViewport();
+      await expect(page.getByLabel(/Nota escrita/)).toBeInViewport();
+      await expect(camera).toHaveAttribute("capture", "environment");
+      await camera.setInputFiles(PHOTO);
+    } else {
+      await expect(page.getByText("Tomar foto")).toBeHidden();
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    }
+    await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Usar el ejemplo" })).toBeDisabled();
   });
 });

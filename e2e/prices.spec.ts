@@ -142,7 +142,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
     await page.goto("/precios");
     await page.getByRole("button", { name: /Foto o voz/ }).click();
     const request = page.waitForRequest("**/api/catalogo/leer");
-    await page.getByTestId("price-reader").locator('input[type="file"]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     expect((await request).postData() ?? "").toContain('name="photos"');
 
     const review = page.getByTestId("read-review");
@@ -190,7 +190,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
     await page.getByRole("button", { name: /Foto o voz/ }).click();
     const reader = page.getByTestId("price-reader");
     // The E2E server has no key: this is the real answer.
-    await reader.locator('input[type="file"]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await reader.locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(reader.getByRole("alert")).toContainText("Pega tu lista o agrega los conceptos a mano.");
 
     await page.route("**/api/catalogo/leer", (route) => route.abort());

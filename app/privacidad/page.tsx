@@ -191,6 +191,19 @@ export default function PrivacyPage() {
       ),
     },
     {
+      id: "telefono",
+      title: "Lo que se queda en tu teléfono",
+      content: (
+        <p>
+          Mientras armas una cotización, Coti guarda en tu teléfono las fotos, la nota de voz y lo que escribes, para que no
+          las pierdas si se cierra la app o te quedas sin señal. Se borran de ahí cuando la cotización queda lista o cuando
+          las descartas. Un borrador de más de 30 días se borra la siguiente vez que abres Nueva cotización; las que están
+          por mandar esperan hasta que salen o las descartas. Cerrar sesión no las borra, pero Coti solo las muestra en tu
+          cuenta.
+        </p>
+      ),
+    },
+    {
       id: "cookies",
       title: "Cookies",
       content: (

@@ -143,13 +143,13 @@ export default function PriceReader({ onRead }: { onRead: (read: ReadList) => vo
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
-          <PhotoDropzone title="Tomar foto" note="Lista, recibo o cotización" onFiles={readPhotos} />
+        <div className="grid grid-cols-2 gap-3 pointer-coarse:grid-cols-1">
+          <PhotoDropzone title="Subir fotos" note="Lista, recibo o cotización" onFiles={readPhotos} />
           <Button
             type="button"
             variant="ghost"
             onClick={voice.start}
-            className={cn(dropTile, "h-auto whitespace-normal hover:bg-muted")}
+            className={cn(dropTile, "h-auto px-4 py-4 whitespace-normal hover:border-foreground/60 hover:bg-muted sm:py-7 pointer-coarse:py-3")}
           >
             <span className={dropTileIcon}>
               <MicIcon aria-hidden className="size-5" />

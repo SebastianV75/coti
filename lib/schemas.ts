@@ -390,6 +390,17 @@ export function parseQuoteForm(form: FormData): QuoteFormData {
   return result.data;
 }
 
+/**
+ * `Idempotency-Key` of POST /api/quotes, or undefined without one. It becomes the quote's id, which is also the secret
+ * of the client's link: only a random UUID (v4) is accepted.
+ */
+export function idempotencyKey(headers: Headers): string | undefined {
+  const key = headers.get("idempotency-key");
+  if (key === null) return undefined;
+  if (!z.uuidv4().safeParse(key).success) throw new AppError("La clave del envío no es válida. Recarga la página e inténtalo otra vez.", 400);
+  return key.toLowerCase();
+}
+
 /** Message in Spanish for any ZodError (in case it is used outside the form). */
 export function firstIssue(err: z.ZodError): string {
   return err.issues[0]?.message ?? "Datos inválidos.";
