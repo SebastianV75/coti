@@ -35,7 +35,7 @@ export default function CollapsibleTopics({ topics, children }: { topics: Topic[
     <div className="flex max-w-[720px] flex-col gap-8">
       <ul className="flex flex-col overflow-clip rounded-2xl bg-card shadow-md">
         {topics.map((t) => (
-          <li key={t.id} id={t.id} className="scroll-mt-32 border-dashed border-cut not-first:border-t-[1.5px]">
+          <li key={t.id} id={t.id} className="scroll-mt-32 not-first:border-t">
             <Collapsible open={openItems.has(t.id)} onOpenChange={(v) => applyChange(t.id, v)} className="group/topic">
               <h2 className="type-heading text-foreground">
                 <CollapsibleTrigger className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 ease-out hover:bg-muted/60 focus-visible:-outline-offset-3! sm:px-6">

@@ -32,7 +32,7 @@ export default function Sidebar({
     <TooltipProvider delayDuration={150} disableHoverableContent>
       <div
         data-slot="sidebar"
-        className="fixed inset-y-0 left-0 hidden flex-col gap-4 overflow-x-hidden border-r-[1.5px] border-dashed border-cut bg-background px-3 pt-4 pb-3 xl:flex"
+        className="fixed inset-y-0 left-0 hidden flex-col gap-4 overflow-x-hidden border-r bg-background px-3 pt-4 pb-3 xl:flex"
       >
         <div className="flex h-11 items-center">
           <AppLink
@@ -63,8 +63,8 @@ export default function Sidebar({
           </Button>
         </RailTooltip>
         <NavTabs items={items} active={active} vertical className="flex flex-col gap-1" />
-        {/* The account at the bottom, after the cut line: it leads to their details and to signing out. */}
-        <div className="mt-auto border-t-[1.5px] border-dashed border-cut pt-3">
+        {/* The account at the bottom, after the line: it leads to their details and to signing out. */}
+        <div className="mt-auto border-t pt-3">
           <RailTooltip text="Mi negocio">
             <AppLink
               href="/negocio"

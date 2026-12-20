@@ -21,7 +21,7 @@ export default function Error({
 
   return (
     <>
-      <header className="border-b-[1.5px] border-dashed border-cut">
+      <header className="border-b">
         <Container className="flex h-16 items-center">
           <AppLink href="/" aria-label="Coti, ir al inicio">
             <Logo />

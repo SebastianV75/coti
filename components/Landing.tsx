@@ -76,7 +76,7 @@ export default function Landing() {
 
       <main id="contenido" className="flex flex-col">
         {/* Hero: the math Coti does, who it is for and what comes out. Notebook background: the quote comes from there. */}
-        <section aria-labelledby="hero-title" className="bg-notebook border-b-[1.5px] border-dashed border-cut">
+        <section aria-labelledby="hero-title" className="bg-notebook border-b">
           <Container className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-14 pb-16 pt-9 sm:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-16">
             {/* Three blocks: what it is (label, title and sum), what it gives you and what you do. Inside each one, less air. */}
             <div className="@container flex min-w-0 flex-col items-start gap-7 sm:gap-9">
@@ -246,9 +246,9 @@ export default function Landing() {
         </Section>
 
         <Section id="preguntas" title="Preguntas antes de empezar">
-          <dl className="grid border-t-[1.5px] border-dashed border-cut md:grid-cols-2 md:gap-x-10">
+          <dl className="grid border-t md:grid-cols-2 md:gap-x-10">
             {QUESTIONS.map(({ p, r, linkUrl }) => (
-              <div key={p} className="flex flex-col gap-1.5 border-b-[1.5px] border-dashed border-cut py-5">
+              <div key={p} className="flex flex-col gap-2 border-b py-6">
                 <dt className="type-heading text-foreground">{p}</dt>
                 <dd className="type-body-sm text-muted-foreground">
                   {r}
