@@ -49,7 +49,7 @@ export function MarkDepositButton({
   quote,
   label,
   ...button
-}: ButtonProps & { quote: { id: string; deposit: number; client: { name: string } }; label?: string }) {
+}: ButtonProps & { quote: { id: string; folio: string; deposit: number; client: { name: string } }; label?: string }) {
   const refresh = useRefresh();
 
   async function confirm() {
@@ -71,7 +71,7 @@ export function MarkDepositButton({
         <AlertDialogHeader>
           <AlertDialogTitle>¿Ya recibiste {money2(quote.deposit)}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Revisa el depósito de {quote.client.name} en tu banco antes de marcarlo. Después ya no se puede cambiar.
+            Revisa el depósito de {quote.client.name} ({quote.folio}) en tu banco antes de marcarlo. Después ya no se puede cambiar.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

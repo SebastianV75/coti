@@ -19,7 +19,7 @@ import { listSummaries } from "@/lib/quote-store";
 import { money2, shortDate } from "@/lib/format";
 import { TRADE_LABEL } from "@/lib/catalog";
 import { forgottenDrafts, draftDetail, followUpStatus, nextStep, pendingFollowUps } from "@/lib/follow-up";
-import { waPhone } from "@/lib/whatsapp";
+import { normalizePhone } from "@/lib/client-details";
 import { requireBusiness, currentSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -88,7 +88,10 @@ export default async function Home() {
   }
 
   // Until the first quote goes out, FirstSteps is what comes next; from then on, the quotes say it.
-  const hasSent = quotes.some((q) => q.status !== "draft");
+  // Same rule as FirstSteps, so one of the two always shows.
+  const pastFirstSteps = quotes.some((q) => q.status !== "draft");
+  // A draft marked lost never reached anyone: it does not count as the moment Coti proved useful.
+  const hasSent = quotes.some((q) => q.status !== "draft" && (q.status !== "lost" || q.sentAt));
 
   return (
     <>
@@ -101,7 +104,7 @@ export default async function Home() {
           Cotizaciones
         </p>
 
-        {hasSent ? (
+        {pastFirstSteps ? (
           <NextStepCard step={nextStep(quotes)} />
         ) : (
           <FirstSteps withPrices={catalog.length > 0} quotes={quotes} />
@@ -136,7 +139,7 @@ export default async function Home() {
                 <ul className="-mt-px">
                   {recentQuotes.map((q, i) => {
                     // Shortcuts only for what waits on the client and only with a phone to write to.
-                    const phone = waPhone(q.client.phone) !== "";
+                    const phone = normalizePhone(q.client.phone) !== null;
                     const remind = phone && (q.status === "accepted" || (q.status === "sent" && !q.overdue));
                     const markDeposit = q.status === "accepted";
                     const name = q.client.name || "Cliente sin nombre";

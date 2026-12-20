@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { money2 } from "@/lib/format";
 import { followUpStatus, howLongAgo, type NextStep } from "@/lib/follow-up";
 import type { QuoteSummary } from "@/lib/quote-summary";
-import { waPhone } from "@/lib/whatsapp";
+import { normalizePhone } from "@/lib/client-details";
 
 /**
  * "Qué sigue" on the dashboard: the one thing to do now, from the quotes' real statuses
@@ -65,7 +65,8 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
   }
   const q = step.quote;
   const name = q.client.name || "tu cliente";
-  const phone = waPhone(q.client.phone) !== "";
+  // A number WhatsApp can reach, not just any digits.
+  const phone = normalizePhone(q.client.phone) !== null;
   const reminder = (text: string, primary: boolean) => (
     <ReminderButton
       key="wa"
@@ -85,7 +86,8 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
         title: `Confirma el anticipo de ${name}`,
         detail: `Aceptó la cotización ${q.folio}. Cuando veas ${money2(q.deposit)} en tu cuenta, márcalo para apartar la fecha.`,
         actions: [
-          <MarkDepositButton key="deposit" quote={q} size="lg" className={PRIMARY}>
+          // Keyed by quote: if another one takes this place, an open confirmation closes instead of moving to it.
+          <MarkDepositButton key={`deposit-${q.id}`} quote={q} size="lg" className={PRIMARY}>
             <BanknoteIcon data-icon="inline-start" />
             Ya recibí el anticipo
           </MarkDepositButton>,

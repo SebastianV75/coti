@@ -85,7 +85,8 @@ test.describe("New account", () => {
     await page.goto("/precios");
     await expect(page).toHaveURL(/\/entrar/);
     await signIn(page, email);
-    await expect(page.getByTestId("quotes").getByRole("link", { name: new RegExp(q.client.name) })).toBeVisible();
+    // By its destination: the row also carries the WhatsApp shortcut, whose name includes the client.
+    await expect(page.getByTestId("quotes").locator(`a[href="/cotizacion/${q.id}"]`)).toContainText(q.client.name);
   });
 
   test("a wrong code is flagged and the field is ready for another attempt", async ({ client: page, allowConsole }, info) => {
