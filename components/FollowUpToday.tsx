@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { BellRingIcon, CircleCheckBigIcon, ClockIcon, FilePenLineIcon, SendIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiError } from "@/lib/client/api-error";
+import { useOrigin } from "@/lib/client/send";
 import { longDate, money2 } from "@/lib/format";
 import { POSTPONE_DAYS, reminderMessage } from "@/lib/follow-up";
 import type { QuoteStatus } from "@/lib/types";
@@ -40,9 +41,7 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
   // Row being closed: it stays mounted for as long as the animation lasts and then leaves the list.
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
 
-  // The origin is read after mounting: reading it during render breaks hydration.
-  const [origin, setOrigin] = useState("https://coti.mx");
-  useEffect(() => setOrigin(window.location.origin), []);
+  const origin = useOrigin();
 
   const visible = items.filter((i) => !postponed.has(i.id));
   const toHandle = visible.filter((i) => !leaving.has(i.id)).length;
