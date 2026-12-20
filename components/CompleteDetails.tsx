@@ -7,7 +7,7 @@ import { useRefresh } from "@/lib/client/refresh";
 import type { Quote } from "@/lib/types";
 import type { QuantityQuestion } from "@/lib/edit-line-items";
 import { normalizeName, normalizePhone } from "@/lib/client-details";
-import { parseAmount } from "@/lib/catalog-input";
+import { parseAmount } from "@/lib/catalog-limits";
 import { patchQuote } from "@/lib/client/api";
 import { unitPlural } from "@/lib/format";
 import { Button } from "@/components/ui/button";

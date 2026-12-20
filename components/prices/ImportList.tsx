@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useId, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useState } from "react";
 import { CircleAlertIcon, CircleCheckIcon, ClipboardPasteIcon } from "lucide-react";
 import { toast } from "sonner";
 import AddOption from "@/components/prices/AddOption";
@@ -9,10 +9,10 @@ import { Field, FieldDescription } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { CATALOG_LIMITS } from "@/lib/catalog-input";
+import { CATALOG_LIMITS } from "@/lib/catalog-limits";
 import { importPrices, importedText } from "@/lib/client/import-prices";
 import { money2 } from "@/lib/format";
-import { parsePastedList } from "@/lib/pasted-list";
+import type { parsePastedList as ParsePastedList } from "@/lib/pasted-list";
 import type { PriceEntry } from "@/lib/types";
 
 const EXAMPLE = "Instalación de minisplit 1 ton\tservicio\t2800\tClimas\t1900";
@@ -36,10 +36,25 @@ export default function ImportList({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [parser, setParser] = useState<typeof ParsePastedList | null>(null);
+  const expanded = open || text.length > 0;
+  useEffect(() => {
+    if (!expanded || parser) return;
+    let active = true;
+    import("@/lib/pasted-list").then(
+      (m) => {
+        if (active) setParser(() => m.parsePastedList);
+      },
+      () => {}
+    );
+    return () => {
+      active = false;
+    };
+  }, [expanded, parser]);
   const deferred = useDeferredValue(text);
   const list = useMemo(
-    () => (deferred.trim() ? parsePastedList(deferred, { existing }) : null),
-    [deferred, existing]
+    () => (deferred.trim() && parser ? parser(deferred, { existing }) : null),
+    [deferred, existing, parser]
   );
   const valid = list?.rows.filter((f) => f.ok) ?? [];
   const withError = list?.rows.filter((f) => !f.ok) ?? [];
@@ -73,7 +88,7 @@ export default function ImportList({
       icon={ClipboardPasteIcon}
       title="Pegar una lista"
       text="Desde Excel o Google Sheets"
-      open={open || text.length > 0}
+      open={expanded}
       onOpenChange={setOpen}
     >
       <div className="flex flex-col gap-4">

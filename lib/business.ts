@@ -47,3 +47,31 @@ export function publicUrl(env: Record<string, string | undefined> = process.env)
   const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   return withScheme.replace(/\/+$/, "");
 }
+
+/** Field limits for the business form and API (no zod, safe for initial client bundles). */
+export const BUSINESS_LIMITS = {
+  name: 80,
+  contactName: 80,
+  phone: 20,
+  city: 80,
+  industry: 120,
+  paymentTerms: 600,
+  warranty: 600,
+  rfc: 13,
+  email: 120,
+  bank: 40,
+  accountHolder: 80,
+  validityMin: 1,
+  validityMax: 365,
+} as const;
+
+/**
+ * Checks an 18-digit CLABE with its check digit: the weights 3, 7, 1 repeat and
+ * the last digit of each product is summed. It catches the typing mistake before the
+ * client tries to deposit into an account that does not exist.
+ */
+export function validClabe(clabe: string): boolean {
+  if (!/^\d{18}$/.test(clabe)) return false;
+  const sum = [...clabe.slice(0, 17)].reduce((s, d, i) => s + ((Number(d) * [3, 7, 1][i % 3]) % 10), 0);
+  return (10 - (sum % 10)) % 10 === Number(clabe[17]);
+}

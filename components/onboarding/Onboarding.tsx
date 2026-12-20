@@ -21,12 +21,13 @@ import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { conceptInputSchema } from "@/lib/catalog-input";
 import { track } from "@/lib/client/analytics";
 import { apiError } from "@/lib/client/api-error";
-import { rowProblems, type DraftRow } from "@/lib/price-rows";
+import type { DraftRow, rowProblems as RowProblems } from "@/lib/price-rows";
 import { TEMPLATES } from "@/lib/templates";
 import { cn } from "@/lib/utils";
+
+const NO_PROBLEMS = new Map<string, string>();
 
 const STEPS = ["Tu negocio", "Tus precios"] as const;
 type StepNumber = 0 | 1;
@@ -150,7 +151,7 @@ function BusinessStep({
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const r = validate(values, [...REQUIRED, ...FOLDED], uid);
+    const r = await validate(values, [...REQUIRED, ...FOLDED], uid);
     if ("errors" in r) {
       // An error inside what is folded cannot stay hidden.
       if (FOLDED.some((f) => r.errors[f])) setOpen(true);
@@ -281,9 +282,23 @@ function PricesStep({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checkRows, setCheckRows] = useState<typeof RowProblems | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const selected = new Set(samples.map((l) => l.category));
-  const problems = useMemo(() => rowProblems(own, []), [own]);
+  useEffect(() => {
+    if (!own.length || checkRows) return;
+    let active = true;
+    import("@/lib/price-rows").then(
+      (m) => {
+        if (active) setCheckRows(() => m.rowProblems);
+      },
+      () => {}
+    );
+    return () => {
+      active = false;
+    };
+  }, [own.length, checkRows]);
+  const problems = useMemo(() => (own.length && checkRows ? checkRows(own, []) : NO_PROBLEMS), [own, checkRows]);
   const total = own.length + samples.length;
 
   function toggle(trade: string) {
@@ -316,13 +331,25 @@ function PricesStep({
       form.current?.querySelectorAll<HTMLInputElement>("[data-price]")[first]?.focus();
       return;
     }
-    const parsed = [...own, ...samples].map((l) => ({ key: l.key, r: conceptInputSchema.safeParse(l) }));
-    const failed = parsed.filter((x) => !x.r.success).map((x) => x.key);
-    setInvalidKeys(new Set(failed));
-    if (failed.length) {
-      setError("Revisa los precios marcados: deben ser un número mayor a cero.");
-      document.getElementById(`${uid}-${failed[0]}`)?.focus();
-      return;
+    const allRows = [...own, ...samples];
+    let concepts: unknown[] = [];
+    if (allRows.length) {
+      let conceptInputSchema: (typeof import("@/lib/catalog-input"))["conceptInputSchema"];
+      try {
+        ({ conceptInputSchema } = await import("@/lib/catalog-input"));
+      } catch {
+        setError("Revisa tu internet e inténtalo otra vez. Lo que elegiste sigue aquí.");
+        return;
+      }
+      const parsed = allRows.map((l) => ({ key: l.key, r: conceptInputSchema.safeParse(l) }));
+      const failed = parsed.filter((x) => !x.r.success).map((x) => x.key);
+      setInvalidKeys(new Set(failed));
+      if (failed.length) {
+        setError("Revisa los precios marcados: deben ser un número mayor a cero.");
+        document.getElementById(`${uid}-${failed[0]}`)?.focus();
+        return;
+      }
+      concepts = parsed.map((x) => x.r.data);
     }
     setError(null);
     setBusy(true);
@@ -330,7 +357,7 @@ function PricesStep({
       const res = await fetch("/api/bienvenida", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ concepts: parsed.map((x) => x.r.data) }),
+        body: JSON.stringify({ concepts }),
       });
       if (res.ok) {
         // sendBeacon: the page leaves right away and the request is not canceled.

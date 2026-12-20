@@ -1,38 +1,38 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CameraIcon, PencilIcon, PlusIcon, SearchIcon, TagsIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import AnimatedList from "@/components/AnimatedList";
+import type ConfirmDialogContent from "@/components/ConfirmDialogContent";
 import AddOption from "@/components/prices/AddOption";
 import ConceptForm from "@/components/prices/ConceptForm";
 import ImportList from "@/components/prices/ImportList";
 import type { ReadList } from "@/components/prices/PriceReader";
 import ReadPrices from "@/components/prices/ReadPrices";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { categoryKey, categoriesOf } from "@/lib/catalog";
-import { isMatch } from "@/lib/search";
+import { normalizeSearch } from "@/lib/search";
 import type { ConceptInput } from "@/lib/catalog-input";
 import { profitText } from "@/lib/profit";
-import { DIALOG_CLOSE_MS } from "@/lib/client/motion";
 import { useRefresh } from "@/lib/client/refresh";
 import { apiError } from "@/lib/client/api-error";
 import { money, money2 } from "@/lib/format";
 import type { PriceEntry } from "@/lib/types";
+
+let dialogPromise: Promise<typeof ConfirmDialogContent> | null = null;
+function loadDialog() {
+  return (dialogPromise ??= import("@/components/ConfirmDialogContent").then(
+    (m) => m.default,
+    (err) => {
+      dialogPromise = null;
+      throw err;
+    }
+  ));
+}
 
 const conceptsText = (n: number) => `${n} ${n === 1 ? "concepto" : "conceptos"}`;
 
@@ -58,25 +58,61 @@ export default function PricesEditor({
   const [adding, setAdding] = useState(false);
   const [read, setRead] = useState<ReadList | null>(null);
   const [query, setQuery] = useState("");
+  const [deleting, setDeleting] = useState<PriceEntry | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [Dialog, setDialog] = useState<typeof ConfirmDialogContent | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
   const refresh = useRefresh();
 
+  const preloadDialog = () => {
+    if (!Dialog) void loadDialog().then((Comp) => setDialog(() => Comp), () => {});
+  };
+
+  async function askDelete(p: PriceEntry, trigger: HTMLElement) {
+    deleteTriggerRef.current = trigger;
+    if (Dialog) {
+      setDeleting(p);
+      setDeleteOpen(true);
+      return;
+    }
+    try {
+      const Comp = await loadDialog();
+      setDialog(() => Comp);
+      setDeleting(p);
+      setDeleteOpen(true);
+    } catch {
+      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
+    }
+  }
+
   const categories = useMemo(() => categoriesOf(concepts), [concepts]);
+  const indexedConcepts = useMemo(
+    () =>
+      concepts.map((p) => ({
+        entry: p,
+        catKey: categoryKey(p.category),
+        searchText: normalizeSearch(`${p.concept} ${p.category}`),
+      })),
+    [concepts]
+  );
   const searchBox = concepts.length > SEARCH_FROM;
   const term = searchBox ? query.trim() : "";
-  const groups = useMemo(
-    () =>
-      categories
-        .map((category) => ({
-          category,
-          items: concepts.filter(
-            (p) =>
-              categoryKey(p.category) === categoryKey(category) &&
-              isMatch(`${p.concept} ${p.category}`, term)
-          ),
-        }))
-        .filter((g) => g.items.length > 0),
-    [categories, concepts, term]
-  );
+  const groups = useMemo(() => {
+    const words = term ? normalizeSearch(term).split(" ").filter(Boolean) : [];
+    const byCat = new Map<string, PriceEntry[]>();
+    for (const item of indexedConcepts) {
+      if (words.length && !words.every((w) => item.searchText.includes(w))) continue;
+      let list = byCat.get(item.catKey);
+      if (!list) {
+        list = [];
+        byCat.set(item.catKey, list);
+      }
+      list.push(item.entry);
+    }
+    return categories
+      .map((category) => ({ category, items: byCat.get(categoryKey(category)) ?? [] }))
+      .filter((g) => g.items.length > 0);
+  }, [categories, indexedConcepts, term]);
   const found = groups.reduce((n, g) => n + g.items.length, 0);
   const filledIn = concepts.length >= maximum;
 
@@ -260,7 +296,12 @@ export default function PricesEditor({
                         />
                       </div>
                     ) : (
-                      <ConceptRow p={p} onEdit={() => setEditing(p.id)} onDelete={() => erase(p)} />
+                      <ConceptRow
+                        p={p}
+                        onEdit={() => setEditing(p.id)}
+                        onPreloadDelete={preloadDialog}
+                        onDelete={(el) => void askDelete(p, el)}
+                      />
                     )
                   }
                 />
@@ -269,6 +310,19 @@ export default function PricesEditor({
           </div>
         )}
       </section>
+      {Dialog && deleting && (
+        <Dialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title={`¿Borrar «${deleting.concept}»?`}
+          text="Coti ya no lo usará en cotizaciones nuevas. Las cotizaciones que ya hiciste no cambian."
+          cancel="Cancelar"
+          action="Borrar concepto"
+          destructive
+          onConfirm={() => void erase(deleting)}
+          onCloseFocus={() => deleteTriggerRef.current?.focus()}
+        />
+      )}
     </div>
   );
 }
@@ -276,11 +330,13 @@ export default function PricesEditor({
 function ConceptRow({
   p,
   onEdit,
+  onPreloadDelete,
   onDelete,
 }: {
   p: PriceEntry;
   onEdit: () => void;
-  onDelete: () => void;
+  onPreloadDelete: () => void;
+  onDelete: (trigger: HTMLElement) => void;
 }) {
   return (
     <div className="flex flex-col gap-2 px-4 py-3 sm:px-6">
@@ -305,35 +361,20 @@ function ConceptRow({
           <PencilIcon data-icon="inline-start" aria-hidden />
           Editar
         </Button>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button
-              type="button"
-              variant="destructive-ghost"
-              size="xs"
-              className="hit-44"
-              aria-label={`Borrar ${p.concept}`}
-            >
-              <Trash2Icon data-icon="inline-start" aria-hidden />
-              Borrar
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>¿Borrar «{p.concept}»?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Coti ya no lo usará en cotizaciones nuevas. Las cotizaciones que ya hiciste no cambian.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              {/* Waits for the dialog to close: otherwise it would cover the row as it leaves. */}
-              <AlertDialogAction variant="destructive" onClick={() => setTimeout(onDelete, DIALOG_CLOSE_MS)}>
-                Borrar concepto
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <Button
+          type="button"
+          variant="destructive-ghost"
+          size="xs"
+          className="hit-44"
+          aria-label={`Borrar ${p.concept}`}
+          aria-haspopup="dialog"
+          onPointerEnter={onPreloadDelete}
+          onFocus={onPreloadDelete}
+          onClick={(e) => onDelete(e.currentTarget)}
+        >
+          <Trash2Icon data-icon="inline-start" aria-hidden />
+          Borrar
+        </Button>
       </div>
     </div>
   );

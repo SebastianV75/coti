@@ -57,7 +57,7 @@ export default function BusinessForm({ initial }: { initial: BusinessProfile }) 
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const r = validate(v, ALL, uid);
+    const r = await validate(v, ALL, uid);
     if ("errors" in r) return setErrors(r.errors);
     setBusy(true);
     const form = await saveBusiness(r.data);
