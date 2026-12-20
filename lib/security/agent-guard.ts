@@ -148,15 +148,16 @@ export class Semaphore {
   }
 }
 
+/** The same cap covers making quotes and reading prices from a photo or a dictation. */
 export const BUDGET_MESSAGE: Record<Scope, string> = {
-  business: "Llegaste al máximo de cotizaciones con IA por día. Mañana puedes armar más; las que ya tienes siguen disponibles.",
-  businessHour: "Llegaste al máximo de cotizaciones con IA por hora. Vuelve a intentarlo en un rato; las que ya tienes siguen disponibles.",
-  hour: "Coti está recibiendo muchas cotizaciones y pausó la IA un momento. Vuelve a intentarlo en unos minutos.",
-  day: "Coti llegó a su límite de cotizaciones con IA de hoy. Vuelve a intentarlo más tarde.",
+  business: "Llegaste al máximo de usos de la IA por día. Mañana puedes seguir; tus cotizaciones y tus precios siguen disponibles.",
+  businessHour: "Llegaste al máximo de usos de la IA por hora. Vuelve a intentarlo en un rato; tus cotizaciones y tus precios siguen disponibles.",
+  hour: "Coti está recibiendo muchas solicitudes y pausó la IA un momento. Vuelve a intentarlo en unos minutos.",
+  day: "Coti llegó a su límite de uso de la IA de hoy. Vuelve a intentarlo más tarde.",
 };
 
 export const BUSY_MESSAGE =
-  "Coti está armando otras cotizaciones en este momento. Espera un minuto y vuelve a intentarlo.";
+  "Coti está atendiendo otras solicitudes en este momento. Espera un minuto y vuelve a intentarlo.";
 
 // On globalThis so that all copies of the module (and the reload in development) share the semaphore.
 const KEY = Symbol.for("coti.security.semaphore");

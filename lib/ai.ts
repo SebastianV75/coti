@@ -300,7 +300,7 @@ Ejemplo (solo para mostrar el formato)
 ${example(catalog)}`;
 }
 
-type ContentBlock =
+export type ContentBlock =
   | { type: "text"; text: string }
   | { type: "image"; source: { type: "base64"; media_type: string; data: string } };
 
@@ -385,74 +385,51 @@ export function noteAsData(text: string): string {
   return text.replace(/<\s*\/?\s*nota_(?:de_voz|escrita)\b[^<>]*>?/gi, (tag) => tag.replace(/</g, "‹").replace(/>/g, "›"));
 }
 
-export async function analyzeJob(input: {
-  images: { mimeType: string; data: string }[];
-  transcript: string;
-  note?: string;
-  /** The business's current catalog; without it the example list is used. */
-  catalog?: readonly PriceEntry[];
-  business?: BusinessPrompt;
+/** Photos for the model. The ones over the API's limit stay out; `skipped` says how many. */
+export function imageBlocks(images: readonly { mimeType: string; data: string }[]): { blocks: ContentBlock[]; skipped: number } {
+  const usable = images.filter((img) => img.data.length <= MAX_IMAGE_BASE64);
+  return {
+    blocks: usable.map((img) => ({
+      type: "image",
+      source: { type: "base64", media_type: IMAGE_MEDIA[img.mimeType] ?? "image/jpeg", data: img.data },
+    })),
+    skipped: images.length - usable.length,
+  };
+}
+
+/**
+ * One call that must answer with a strict tool. Retries once on overload or a 5xx error and, if the model
+ * answered in text, tries to read the JSON from it. `input` comes unvalidated, or null if there was none.
+ */
+export async function callTool(call: {
+  system: string;
+  content: ContentBlock[];
+  tool: { name: string; description: string; input_schema: unknown };
   /** Turn and user for AI Observability; without it the call is not reported. */
-  observe?: { traceId: string; distinctId: string };
-}): Promise<AgentRead> {
-  const catalog = input.catalog ?? CATALOG;
+  observe?: { traceId: string; distinctId: string; spanName?: string };
+}): Promise<{ input: unknown; stopReason?: string }> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error("ANTHROPIC_API_KEY is missing");
-
-  const usable = input.images.filter((img) => img.data.length <= MAX_IMAGE_BASE64);
-  const skipped = input.images.length - usable.length;
-
-  const hasText = Boolean(input.transcript.trim() || input.note?.trim());
-  const content: ContentBlock[] = usable.map((img) => ({
-    type: "image",
-    source: {
-      type: "base64",
-      media_type: IMAGE_MEDIA[img.mimeType] ?? "image/jpeg",
-      data: img.data,
-    },
-  }));
-
-  // The notes are marked as data; the instructions live only in the system prompt.
-  content.push({
-    type: "text",
-    text: `${usable.length ? `Fotos del trabajo: ${usable.length}.` : "Sin fotos."}
-
-<nota_de_voz>
-${noteAsData(input.transcript) || "(sin audio)"}
-</nota_de_voz>
-${input.note && input.note !== input.transcript ? `<nota_escrita>\n${noteAsData(input.note)}\n</nota_escrita>\n` : ""}
-Entrega la cotización con la herramienta submit_quote.`,
-  });
-
-  const system = systemPrompt(catalog, input.business);
   // For PostHog: the same prompt, with the photos (base64) replaced by a placeholder.
-  const obs: AiObservation | undefined = input.observe && {
-    ...input.observe,
+  const obs: AiObservation | undefined = call.observe && {
+    ...call.observe,
     input: [
-      { role: "system", content: system },
+      { role: "system", content: call.system },
       {
         role: "user",
-        content: content.map((b) => (b.type === "image" ? { type: "text", text: "[foto omitida]" } : b)),
+        content: call.content.map((b) => (b.type === "image" ? { type: "text", text: "[foto omitida]" } : b)),
       },
     ],
   };
-
   const body = JSON.stringify({
     model: MODEL,
     // Headroom for the model's adaptive reasoning plus the tool call.
     max_tokens: 8000,
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-    tools: [
-      {
-        name: "submit_quote",
-        description: "Entrega los datos estructurados de la cotización. Llámala siempre, una sola vez.",
-        input_schema: inputSchemaFor(hasText, catalog),
-        strict: true,
-      },
-    ],
+    system: [{ type: "text", text: call.system, cache_control: { type: "ephemeral" } }],
+    tools: [{ ...call.tool, strict: true }],
     // Sonnet 5.5 rejects forced tool_choice ("tool"/"any"): auto + strict + the prompt instruction.
     tool_choice: { type: "auto" },
-    messages: [{ role: "user", content }],
+    messages: [{ role: "user", content: call.content }],
   });
 
   // One retry on overload or a 5xx error; other errors do not improve on repeating.
@@ -465,24 +442,63 @@ Entrega la cotización con la herramienta submit_quote.`,
     data = await callAnthropic(key, body, obs);
   }
 
-  const tool = data.content?.find((b) => b.type === "tool_use" && b.name === "submit_quote");
-  let raw: unknown = tool?.input;
-
-  if (!raw) {
-    // If the model answered in text, we try to read the JSON from the response.
-    const text = data.content
-      ?.filter((b) => b.type === "text")
-      .map((b) => b.text || "")
-      .join("\n");
-    const match = text?.match(/\{[\s\S]*\}/);
-    if (match) {
-      try {
-        raw = JSON.parse(match[0]);
-      } catch {
-        /* reported below */
-      }
+  const stopReason = data.stop_reason;
+  const input = data.content?.find((b) => b.type === "tool_use" && b.name === call.tool.name)?.input;
+  if (input) return { input, stopReason };
+  // If the model answered in text, we try to read the JSON from the response.
+  const text = data.content
+    ?.filter((b) => b.type === "text")
+    .map((b) => b.text || "")
+    .join("\n");
+  const match = text?.match(/\{[\s\S]*\}/);
+  if (match) {
+    try {
+      return { input: JSON.parse(match[0]), stopReason };
+    } catch {
+      /* the caller reports it */
     }
   }
+  return { input: null, stopReason };
+}
+
+export async function analyzeJob(input: {
+  images: { mimeType: string; data: string }[];
+  transcript: string;
+  note?: string;
+  /** The business's current catalog; without it the example list is used. */
+  catalog?: readonly PriceEntry[];
+  business?: BusinessPrompt;
+  /** Turn and user for AI Observability; without it the call is not reported. */
+  observe?: { traceId: string; distinctId: string };
+}): Promise<AgentRead> {
+  const catalog = input.catalog ?? CATALOG;
+  const { blocks, skipped } = imageBlocks(input.images);
+
+  const hasText = Boolean(input.transcript.trim() || input.note?.trim());
+  const content: ContentBlock[] = [...blocks];
+
+  // The notes are marked as data; the instructions live only in the system prompt.
+  content.push({
+    type: "text",
+    text: `${blocks.length ? `Fotos del trabajo: ${blocks.length}.` : "Sin fotos."}
+
+<nota_de_voz>
+${noteAsData(input.transcript) || "(sin audio)"}
+</nota_de_voz>
+${input.note && input.note !== input.transcript ? `<nota_escrita>\n${noteAsData(input.note)}\n</nota_escrita>\n` : ""}
+Entrega la cotización con la herramienta submit_quote.`,
+  });
+
+  const { input: raw } = await callTool({
+    system: systemPrompt(catalog, input.business),
+    content,
+    tool: {
+      name: "submit_quote",
+      description: "Entrega los datos estructurados de la cotización. Llámala siempre, una sola vez.",
+      input_schema: inputSchemaFor(hasText, catalog),
+    },
+    observe: input.observe,
+  });
   if (!raw) throw new AiError("La IA no devolvió la cotización estructurada. Inténtalo de nuevo.", 502);
 
   const read = normalizeRead(raw, catalog);

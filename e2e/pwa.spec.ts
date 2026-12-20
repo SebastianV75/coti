@@ -40,6 +40,17 @@ async function fakePush(context: BrowserContext, endpoint = ENDPOINT) {
   }, endpoint);
 }
 
+/** A new account, with its business and no quotes or prices, signed in on `page`. */
+async function signUp(page: Page, email: string) {
+  const api = page.request;
+  const headers = { Origin: BASE_URL };
+  expect((await api.post("/api/acceso/codigo", { data: { email }, headers })).ok()).toBe(true);
+  expect((await api.post("/api/acceso/entrar", { data: { email, code: await codeFor(email) }, headers })).ok()).toBe(true);
+  const business = { name: "Avisos", phone: "33 1111 2222", city: "Tepic", validityDays: 15, depositPct: 50, paymentTerms: "50%", warranty: "Sin garantía", contactName: "", industry: "", rfc: "", email: "", bank: "", clabe: "", accountHolder: "" };
+  expect((await api.put("/api/negocio", { data: business, headers })).ok()).toBe(true);
+  expect((await api.post("/api/bienvenida", { data: { concepts: [] }, headers })).ok()).toBe(true);
+}
+
 const permissionRequests = (page: Page) => page.evaluate(() => (window as Window & { __permissionRequests?: number }).__permissionRequests);
 const savedSubscriptions = async (endpoint = ENDPOINT) =>
   getDb().select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
@@ -79,14 +90,7 @@ test.describe("Phone notifications (Mi negocio)", () => {
     const endpoint = `${ENDPOINT}-salir`;
     await fakePush(page.context(), endpoint);
     // Separate account: signing out of the suite's session would leave the other tests without a session.
-    const email = `avisos-${info.project.name}-${Date.now()}@ejemplo.mx`;
-    const api = page.request;
-    const headers = { Origin: BASE_URL };
-    expect((await api.post("/api/acceso/codigo", { data: { email }, headers })).ok()).toBe(true);
-    expect((await api.post("/api/acceso/entrar", { data: { email, code: await codeFor(email) }, headers })).ok()).toBe(true);
-    const business = { name: "Avisos", phone: "33 1111 2222", city: "Tepic", validityDays: 15, depositPct: 50, paymentTerms: "50%", warranty: "Sin garantía", contactName: "", industry: "", rfc: "", email: "", bank: "", clabe: "", accountHolder: "" };
-    expect((await api.put("/api/negocio", { data: business, headers })).ok()).toBe(true);
-    expect((await api.post("/api/bienvenida", { data: { concepts: [] }, headers })).ok()).toBe(true);
+    await signUp(page, `avisos-${info.project.name}-${Date.now()}@ejemplo.mx`);
 
     await page.goto("/negocio");
     await card(page).getByRole("button", { name: "Activar avisos" }).click();
@@ -236,6 +240,16 @@ test.describe("Install invitation", () => {
     await page.reload();
     await page.waitForLoadState("networkidle");
     await offerInstall(page, "accepted");
+    await expect(invite(page)).toHaveCount(0);
+  });
+
+  test("on the empty first visit it is not offered: first comes the first quote", async ({ client: page }, info) => {
+    await signUp(page, `instalar-${info.project.name}-${Date.now()}@ejemplo.mx`);
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await offerInstall(page, "accepted");
+    await expect(page.getByRole("heading", { name: "Manda tu primera cotización" })).toBeVisible();
+    await expect(page.getByTestId("next-step")).toHaveCount(0);
     await expect(invite(page)).toHaveCount(0);
   });
 

@@ -1,7 +1,7 @@
 import { STATUS_LABEL } from "../lib/types";
 import { waPhone } from "../lib/whatsapp";
 import { SEED } from "./seed";
-import { PORT, createQuote, expect, expectNoHorizontalOverflow, getQuote, together, listQuotes, mx2, test, expireFollowUp } from "./base";
+import { PORT, createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, together, listQuotes, mx2, test, expireFollowUp } from "./base";
 import { resetData } from "./data";
 
 const sent = SEED.find((q) => q.id === "e2e-enviada")!;
@@ -14,7 +14,7 @@ test.describe("Dashboard (/)", () => {
     await resetData();
   });
 
-  test("loads with quotes and statuses", async ({ page }) => {
+  test("loads with quotes and statuses", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/");
 
     await expect(page).toHaveTitle(/Coti/);
@@ -53,9 +53,10 @@ test.describe("Dashboard (/)", () => {
     await expect(page.getByText(`${quotes.length} en total`)).toBeVisible();
   });
 
-  test("open a quote from the dashboard", async ({ page }) => {
+  test("open a quote from the dashboard", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/");
-    await page.getByTestId("quotes").getByRole("link", { name: /Roberto Salas/ }).click();
+    // By its destination: the row also carries the WhatsApp shortcut, whose name includes the client.
+    await page.getByTestId("quotes").locator('a[href="/cotizacion/e2e-enviada"]').click();
     await expect(page).toHaveURL(/\/cotizacion\/e2e-enviada$/);
     await expect(page.getByRole("heading", { level: 1, name: /Roberto Salas/ })).toBeVisible();
   });
@@ -109,6 +110,56 @@ test.describe("Dashboard (/)", () => {
     await expect(search).toHaveValue("");
     expect(await rows.count()).toBeGreaterThan(5);
     await expectNoHorizontalOverflow(page);
+  });
+
+  test.describe("Qué sigue", () => {
+    test("with an accepted quote it asks to confirm the deposit, and asks again before marking it", async ({ page, request }) => {
+      await page.goto("/");
+      const card = page.getByTestId("next-step");
+      // It comes before the follow-up, the list and the numbers.
+      const order = await page.locator('[data-testid="next-step"], [data-testid="follow-up-today"], [data-testid="quotes"], [aria-label="Resumen"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid") ?? "resumen"));
+      expect(order).toEqual(["next-step", "follow-up-today", "quotes", "resumen"]);
+
+      await expect(card.getByRole("heading", { level: 2 })).toHaveText(`Confirma el anticipo de ${accepted.client.name}`);
+      await expect(card).toContainText(mx2(accepted.deposit));
+      const wa = card.getByRole("link", { name: "Pedir el anticipo" });
+      await expect(wa).toHaveAttribute("href", new RegExp(`^https://wa\\.me/${waPhone(accepted.client.phone)}\\?text=`));
+      await expect(card.getByRole("link", { name: "Ver cotización" })).toHaveAttribute("href", `/cotizacion/${accepted.id}`);
+
+      await card.getByRole("button", { name: "Ya recibí el anticipo" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText(`¿Ya recibiste ${mx2(accepted.deposit)}?`);
+      await dialog.getByRole("button", { name: "Todavía no" }).click();
+      await expect(dialog).toHaveCount(0);
+      expect((await getQuote(request, accepted.id)).status).toBe("accepted");
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test("the list has visible shortcuts: WhatsApp for whoever is waiting and the deposit with a confirmation", async ({ page, request }) => {
+      await page.goto("/");
+      const list = page.getByTestId("quotes");
+      const wa = list.locator(`li[data-id="${sent.id}"]`).getByRole("link", { name: `Mandar recordatorio a ${sent.client.name} por WhatsApp` });
+      await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
+      expect(new URL((await wa.getAttribute("href"))!).pathname).toBe(`/${waPhone(sent.client.phone)}`);
+      // A draft is finished inside; paid and lost ones wait for nothing.
+      for (const id of ["e2e-borrador", "e2e-pagada", "e2e-perdida"]) {
+        await expect(list.locator(`li[data-id="${id}"]`).getByRole("link", { name: /por WhatsApp/ })).toHaveCount(0);
+      }
+
+      const q = await createQuote(request);
+      for (const status of ["sent", "accepted"]) {
+        expect((await request.patch(`/api/quotes/${q.id}`, { data: { status } })).ok()).toBe(true);
+      }
+      await page.reload();
+      const row = list.locator(`li[data-id="${q.id}"]`);
+      await row.getByRole("button", { name: /^Ya recibí el anticipo de / }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Sí, ya lo recibí" }).click();
+      await expectStatus(request, q.id, "deposit_paid");
+      await expect(page.getByText("Anticipo confirmado", { exact: true }).first()).toBeVisible();
+      await expect(row).toContainText("Anticipo confirmado");
+      await expect(row.getByRole("button", { name: /Ya recibí el anticipo/ })).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+    });
   });
 
   test.describe("Seguimiento de hoy", () => {

@@ -24,7 +24,7 @@ test.describe("Nonexistent routes", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Cotizaciones" })).toBeVisible();
   });
 
-  test("the API returns clear errors", async ({ request }) => {
+  test("the API returns clear errors", { tag: "@smoke" }, async ({ request }) => {
     const get = await request.get("/api/quotes/no-existe");
     expect(get.status()).toBe(404);
     expect((await get.json()).error).toMatch(/no encontramos/i);
@@ -45,7 +45,7 @@ test.describe("Nonexistent routes", () => {
   });
 });
 
-test("no API route is open to other origins", async ({ request }) => {
+test("no API route is open to other origins", { tag: "@smoke" }, async ({ request }) => {
   for (const route of ["/api/quotes", "/api/catalogo", "/api/quotes/e2e-enviada"]) {
     const res = await request.get(route, { headers: { Origin: "https://otro-sitio.example" } });
     expect(res.ok(), route).toBe(true);

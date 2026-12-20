@@ -27,7 +27,7 @@ test.describe("Client link (/pagar/[id])", () => {
       .toBe(`http://localhost:${PORT}/pagar/${q.id}`);
   });
 
-  test("shows concepts, totals and validity, without costs, and lets the client ask through WhatsApp", async ({ client, request }) => {
+  test("shows concepts, totals and validity, without costs, and lets the client ask through WhatsApp", { tag: "@smoke" }, async ({ client, request }) => {
     // Agent quotes copy the catalog cost into each line item: it must not reach the client.
     const q = await sent(request);
     await client.goto(`/pagar/${q.id}`);
@@ -74,7 +74,7 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(client.getByText("Las medidas se confirman en la visita.")).toBeVisible();
   });
 
-  test("the client accepts, sees where to deposit and the owner marks the deposit", async ({ page, client, request }) => {
+  test("the client accepts, sees where to deposit and the owner marks the deposit", { tag: "@smoke" }, async ({ page, client, request }) => {
     const q = await sent(request);
     const collectedBefore = (await listQuotes(request))
       .filter((x) => x.status === "deposit_paid")

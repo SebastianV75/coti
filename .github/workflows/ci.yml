@@ -1,31 +1,61 @@
 name: CI
 
-# Runs on the PR to main, and from image.yml on every push to dev or main, before publishing.
+# Runs on every PR to dev or main, and from image.yml on every push to dev or main, before publishing.
 # No push trigger here: it would run the same checks twice.
 on:
   workflow_call:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  checks:
-    # Required check of main's branch protection: renaming it means updating the protection too.
-    name: Typecheck, lint, unit tests y build
+  # Three runners in parallel: on one 4-core runner the unit tests and the build slowed each other down
+  # and the total barely improved.
+  types-lint:
+    name: Typecheck and lint
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm typecheck
       - run: pnpm lint
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - run: pnpm test:unit
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          next-cache: "true"
       - run: pnpm build
+
+  checks:
+    # Required check of main's branch protection: renaming it means updating the protection too.
+    # It is the last job and it fails unless the three above passed; without `always()` a failed
+    # job would skip this one, and a skipped required check counts as passed.
+    name: Typecheck, lint, unit tests y build
+    needs: [types-lint, unit, build]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          [ "$RESULTS" = "success success success" ]

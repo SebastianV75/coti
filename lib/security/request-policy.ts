@@ -21,7 +21,8 @@ export function isExempt(pathname: string): boolean {
 export function classify(method: string, pathname: string): Bucket | null {
   const m = method.toUpperCase();
   if (isExempt(pathname) || m === "OPTIONS") return null;
-  if (m === "POST" && /^\/api\/quotes\/?$/.test(pathname)) return "create";
+  // Everything that spends AI: making a quote and reading prices from a photo or a dictation.
+  if (m === "POST" && /^\/api\/(quotes|catalogo\/leer)\/?$/.test(pathname)) return "create";
   if (!SAFE_METHODS.has(m) && /^\/api\/acceso\/(codigo|entrar)\/?$/.test(pathname)) return "access";
   if (!SAFE_METHODS.has(m)) return "write";
   if (pathname.startsWith("/api/") || GENERATED_ASSET.test(pathname)) return "read";
@@ -34,7 +35,7 @@ export function quotaFor(bucket: Bucket, cfg: SecurityConfig): Quota {
 
 export const LIMIT_MESSAGE: Record<Bucket, string> = {
   create:
-    "Vas muy rápido: ya armaste varias cotizaciones seguidas. Espera unos minutos y vuelve a intentarlo.",
+    "Vas muy rápido: usaste la IA varias veces seguidas. Espera unos minutos y vuelve a intentarlo.",
   access: "Demasiados intentos seguidos. Espera unos minutos y vuelve a intentarlo.",
   write: "Demasiados cambios seguidos. Espera un momento y vuelve a intentarlo.",
   read: "Demasiadas solicitudes seguidas. Espera un momento y vuelve a intentarlo.",

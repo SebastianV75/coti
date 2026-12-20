@@ -10,7 +10,7 @@ import { Slot } from "radix-ui"
  * Disabled it is flat and sunken; busy (`aria-busy`) keeps its color.
  */
 const raised =
-  "key active:not-aria-[haspopup]:key-down has-data-pending:key-down disabled:not-aria-busy:translate-y-0.5 disabled:not-aria-busy:border-transparent disabled:not-aria-busy:bg-muted disabled:not-aria-busy:text-muted-foreground disabled:not-aria-busy:shadow-none disabled:not-aria-busy:inset-shadow-well"
+  "key active:not-aria-[haspopup]:key-down has-data-pending:key-down disabled:not-aria-busy:translate-y-px disabled:not-aria-busy:border-transparent disabled:not-aria-busy:bg-muted disabled:not-aria-busy:text-muted-foreground disabled:not-aria-busy:shadow-none disabled:not-aria-busy:inset-shadow-well"
 const flat =
   "active:not-aria-[haspopup]:scale-[0.97] disabled:not-aria-busy:opacity-50"
 

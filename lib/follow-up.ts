@@ -220,3 +220,44 @@ export function reminderMessage(q: ReminderQuote, payUrl: string): string {
     "Quedo pendiente. Gracias.",
   ].join("\n\n");
 }
+
+/* ---------- next step on the dashboard ---------- */
+
+/**
+ * The one thing the dashboard asks for first, from the quotes' real statuses. In order:
+ * collect money (accepted, deposit pending), a client waiting for a reminder, an unsent
+ * draft, an expired quote to renew, a client who still has time to answer, the last confirmed
+ * deposit, and with nothing pending, a new quote.
+ */
+export type NextStep<Q extends ForFollowUp = Quote> =
+  | { kind: "deposit"; quote: Q }
+  | { kind: "follow-up"; quote: Q; daysSinceSent: number }
+  | { kind: "draft"; quote: Q; detail: string }
+  | { kind: "expired"; quote: Q }
+  | { kind: "waiting"; quote: Q; daysSinceSent: number }
+  | { kind: "paid"; quote: Q }
+  | { kind: "new" };
+
+export function nextStep<Q extends ForFollowUp>(quotes: readonly Q[], now: Date = new Date()): NextStep<Q> {
+  const today = mxDay(now) ?? "";
+  const pending = pendingFollowUps(quotes, now);
+  // Accepted: the one whose reminder is most overdue, otherwise the most recent (the list comes newest first).
+  const accepted = pending.find((p) => p.quote.status === "accepted")?.quote ?? quotes.find((q) => q.status === "accepted");
+  if (accepted) return { kind: "deposit", quote: accepted };
+  const due = pending.find((p) => p.quote.status === "sent");
+  if (due) return { kind: "follow-up", quote: due.quote, daysSinceSent: due.daysSinceSent };
+  const forgotten = forgottenDrafts(quotes, now)[0];
+  if (forgotten) return { kind: "draft", quote: forgotten.quote, detail: draftDetail(forgotten.days, forgotten.hours) };
+  const draft = quotes.find((q) => q.status === "draft");
+  if (draft) return { kind: "draft", quote: draft, detail: "Está en borrador: tu cliente todavía no la ve" };
+  const expired = quotes.find((q) => q.status === "sent" && q.overdue);
+  if (expired) return { kind: "expired", quote: expired };
+  const waiting = quotes.find((q) => q.status === "sent");
+  if (waiting) {
+    const sent = mxDay(sentDate(waiting)) ?? today;
+    return { kind: "waiting", quote: waiting, daysSinceSent: Math.max(0, diffDays(sent, today)) };
+  }
+  const paid = quotes.find((q) => q.status === "deposit_paid");
+  if (paid) return { kind: "paid", quote: paid };
+  return { kind: "new" };
+}

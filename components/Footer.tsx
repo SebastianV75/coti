@@ -34,10 +34,10 @@ const LEGAL: Link[] = [
 /** Colors of each footer: on paper (app screens) or in ink (landing page closing). */
 const TONE = {
   paper: {
-    footer: "border-t-[1.5px] border-dashed border-cut",
+    footer: "border-t",
     text: "text-muted-foreground",
     linkUrl: "text-foreground decoration-cut hover:decoration-foreground",
-    cut: "border-cut",
+    cut: "border-border",
   },
   ink: {
     footer: "bg-inverse text-inverse-foreground",
@@ -165,7 +165,7 @@ export default async function Footer({ landing = false }: { landing?: boolean })
             </p>
           </div>
           {columns}
-          <p className={cn("type-micro col-span-2 border-t-[1.5px] border-dashed pt-5 lg:col-span-3", t.cut, t.text)}>
+          <p className={cn("type-micro col-span-2 border-t pt-5 lg:col-span-3", t.cut, t.text)}>
             Coti · Hecho en México
           </p>
         </Container>
@@ -176,7 +176,7 @@ export default async function Footer({ landing = false }: { landing?: boolean })
   return (
     <footer className={cn("mt-auto overflow-hidden", t.footer)}>
       <Container>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 border-t-[1.5px] border-dashed border-console-line pb-6 pt-14 sm:gap-x-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 border-t border-console-line pb-6 pt-14 sm:gap-x-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <div className="col-span-2 flex flex-col gap-3 lg:col-span-1">
           <p className="type-body-lg max-w-[30ch] text-console-foreground">
             Cotizaciones con fotos y nota de voz para oficios en México.
@@ -188,7 +188,7 @@ export default async function Footer({ landing = false }: { landing?: boolean })
         <p
           aria-hidden
           className={cn(
-            "type-eyebrow col-span-2 flex items-center gap-3 border-y-[1.5px] border-dashed py-4 lg:col-span-3",
+            "type-eyebrow col-span-2 flex items-center gap-3 border-y py-4 lg:col-span-3",
             t.cut,
             t.text
           )}

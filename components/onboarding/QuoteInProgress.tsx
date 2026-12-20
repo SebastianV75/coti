@@ -1,27 +1,25 @@
 import Folio from "@/components/Folio";
 import type { Values } from "@/components/business/fields";
+import { parseAmount } from "@/lib/catalog-input";
 import { money } from "@/lib/format";
+import type { DraftRow } from "@/lib/price-rows";
 import { cn } from "@/lib/utils";
-
-export type Line = { key: string; trade: string; concept: string; unit: string; price: string };
 
 const MAX_LINES = 4;
 
 /**
- * The quote being built from what the person fills in: their details on top, then their
- * terms and at the end their prices. What they have not filled in yet shows as a blank line.
+ * The quote being built from what the person fills in: their details on top, their
+ * prices in the middle and their terms at the end. What they have not filled in yet shows as a blank line.
  * It is a mirror of the form: screen readers already have everything in the fields.
  */
 export default function QuoteInProgress({
-  step,
   values,
   lines = [],
   compact = false,
   className,
 }: {
-  step: number;
   values: Values;
-  lines?: readonly Line[];
+  lines?: readonly DraftRow[];
   /** Only the business details: on phones, under the first step's title. */
   compact?: boolean;
   className?: string;
@@ -58,13 +56,13 @@ export default function QuoteInProgress({
           {!compact && (
             <>
               <ul className="divide-y-[1.5px] divide-dashed divide-cut border-y-[1.5px] border-dashed border-cut">
-                {step >= 2 && lines.length > 0
+                {lines.length > 0
                   ? lines.slice(0, MAX_LINES).map((l) => (
                       <li key={l.key} className="flex items-baseline gap-2 py-2.5">
                         <span className="type-caption min-w-0 text-foreground">{l.concept}</span>
                         <span className="leader" />
                         <span className="type-caption tnum shrink-0 font-semibold text-foreground">
-                          {money(Number(l.price))}
+                          {money(parseAmount(l.price) ?? 0)}
                           <span className="type-code font-normal text-muted-foreground"> /{l.unit}</span>
                         </span>
                       </li>
@@ -76,30 +74,20 @@ export default function QuoteInProgress({
                       </li>
                     ))}
               </ul>
-              {step >= 2 && lines.length > MAX_LINES && (
+              {lines.length > MAX_LINES && (
                 <p className="type-micro -mt-3 text-muted-foreground">
                   y {lines.length - MAX_LINES} {lines.length - MAX_LINES === 1 ? "concepto" : "conceptos"} más
                 </p>
               )}
 
               <div className="flex flex-col gap-1.5">
-                {step >= 1 ? (
-                  <>
-                    <p className="type-caption text-foreground">
-                      Anticipo <span className="tnum font-semibold">{values.depositPct || 0} %</span> para apartar la
-                      fecha
-                    </p>
-                    <p className="type-micro tnum text-muted-foreground">
-                      Válida {values.validityDays || 0} días
-                      {clabe.length >= 4 && ` · Depósito a la CLABE ···· ${clabe.slice(-4)}`}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <RowLine className="w-3/4" />
-                    <RowLine className="mt-1.5 w-1/2" />
-                  </>
-                )}
+                <p className="type-caption text-foreground">
+                  Anticipo <span className="tnum font-semibold">{values.depositPct || 0} %</span> para apartar la fecha
+                </p>
+                <p className="type-micro tnum text-muted-foreground">
+                  Válida {values.validityDays || 0} días
+                  {clabe.length >= 4 && ` · Depósito a la CLABE ···· ${clabe.slice(-4)}`}
+                </p>
               </div>
             </>
           )}

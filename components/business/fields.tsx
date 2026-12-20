@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,6 +93,16 @@ export function BusinessFields({
   errors: Errors;
   onChangeValue: (field: FieldKey, value: string) => void;
 }) {
+  // On a slow connection people type (or the browser autofills) before React is ready. The field keeps that
+  // text but the state does not know it, and the next render would erase it.
+  useEffect(() => {
+    for (const field of fields) {
+      const typed = (document.getElementById(fieldId(uid, field)) as HTMLInputElement | HTMLTextAreaElement | null)?.value;
+      if (typed !== undefined && typed !== values[field]) onChangeValue(field, typed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only once, when React takes over the page
+  }, []);
+
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {fields.map((field) => {
