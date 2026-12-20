@@ -13,7 +13,7 @@ export default function NoteStep({ note, onNote }: { note: string; onNote: (note
         <Field>
           <label htmlFor="written-note" className="type-heading text-foreground">
             <StepNumber n={3} done={note.trim().length > 3} />
-            Nota escrita <span className="font-normal text-muted-foreground">(opcional)</span>
+            Nota escrita <span className="font-normal text-muted-foreground">(si prefieres escribir)</span>
           </label>
           <Textarea
             id="written-note"

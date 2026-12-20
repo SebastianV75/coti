@@ -1,17 +1,16 @@
 "use client";
 
 import { useDeferredValue, useId, useMemo, useState } from "react";
-import { ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, ClipboardPasteIcon } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon, ClipboardPasteIcon } from "lucide-react";
 import { toast } from "sonner";
+import AddOption from "@/components/prices/AddOption";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldDescription } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { CATALOG_LIMITS } from "@/lib/catalog-input";
-import { apiError } from "@/lib/client/api-error";
+import { importPrices, importedText } from "@/lib/client/import-prices";
 import { money2 } from "@/lib/format";
 import { parsePastedList } from "@/lib/pasted-list";
 import type { PriceEntry } from "@/lib/types";
@@ -50,27 +49,14 @@ export default function ImportList({
   async function load() {
     setBusy(true);
     try {
-      const res = await fetch("/api/catalogo/importar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      if (!res.ok) {
-        toast.error(await apiError(res, "No se pudo cargar la lista. Intenta de nuevo."));
+      const result = await importPrices(text);
+      if ("error" in result) {
+        toast.error(result.error);
         return;
       }
-      const { added, skipped } = (await res.json()) as {
-        added: PriceEntry[];
-        skipped: { concept: string; reason: string }[];
-      };
-      onImported(added);
+      onImported(result.added);
       setText("");
-      const n = added.length;
-      toast.success(
-        `${n === 1 ? "Se cargó 1 concepto" : `Se cargaron ${n} conceptos`}${
-          skipped.length ? `; ${skipped.length} ${skipped.length === 1 ? "fila quedó fuera" : "filas quedaron fuera"}` : ""
-        }.`
-      );
+      toast.success(importedText(result));
     } catch {
       // No network (or a response that could not be read): what was pasted stays so it can be retried.
       toast.error("No se pudo cargar la lista", {
@@ -83,25 +69,14 @@ export default function ImportList({
 
   return (
     // Closed by default: it is used once, at the start. With something pasted it stays open.
-    <Collapsible asChild open={open || text.length > 0} onOpenChange={setOpen}>
-    <Card className="gap-0 py-2.5 sm:py-3">
-      <CollapsibleTrigger asChild>
-        <Button variant="ghost" className="mx-2 h-auto justify-between rounded-xl px-3 py-2.5 text-left whitespace-normal sm:mx-4">
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="type-heading flex items-center gap-2 text-foreground">
-              <ClipboardPasteIcon aria-hidden className="size-4 text-muted-foreground" />
-              Pegar una lista
-            </span>
-            <span className="type-caption font-normal text-muted-foreground">Desde Excel o Google Sheets</span>
-          </span>
-          <ChevronDownIcon
-            data-icon="inline-end"
-            className="text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/button:rotate-180"
-          />
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-      <CardContent className="flex flex-col gap-4 pt-4 pb-3">
+    <AddOption
+      icon={ClipboardPasteIcon}
+      title="Pegar una lista"
+      text="Desde Excel o Google Sheets"
+      open={open || text.length > 0}
+      onOpenChange={setOpen}
+    >
+      <div className="flex flex-col gap-4">
         <Field>
           <Label htmlFor={`${uid}-text`}>Lista para pegar</Label>
           <Textarea
@@ -201,9 +176,7 @@ export default function ImportList({
             )}
           </Button>
         </div>
-      </CardContent>
-      </CollapsibleContent>
-    </Card>
-    </Collapsible>
+      </div>
+    </AddOption>
   );
 }

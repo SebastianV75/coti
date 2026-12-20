@@ -18,9 +18,9 @@ export default async function PricesPage() {
 
   return (
     <>
-      {/* With the list empty the add form is open and its button is the blue one. */}
+      {/* With the list empty, reading it from a photo is open and its button is the blue one. */}
       <TopBar active="prices" cta={concepts.length > 0 ? "primary" : "quiet"} />
-      <Container as="main" id="contenido" className="ph-mask flex flex-col gap-7 pb-24 pt-6 sm:pt-10 xl:gap-6 xl:pt-8">
+      <Container as="main" id="contenido" className="ph-mask flex flex-col gap-6 pb-24 pt-6 sm:pt-10 xl:pt-8">
         <PageHeader
           title="Mis precios"
           description="Coti solo cotiza con esta lista. Lo que no esté aquí queda para la visita."

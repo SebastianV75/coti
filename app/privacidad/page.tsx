@@ -67,7 +67,7 @@ export default function PrivacyPage() {
           </dl>
           <p>
             <b>Las fotos y el audio no se guardan.</b> Se usan para armar la cotización y después solo queda el texto de la
-            nota y cuántas fotos mandaste.
+            nota y cuántas fotos mandaste. Si los usas para cargar tus precios, solo quedan los conceptos que tú guardas.
           </p>
           <p>
             No pedimos datos sensibles, como salud, religión u opiniones políticas. No los pongas en tus notas ni en tus
@@ -103,10 +103,11 @@ export default function PrivacyPage() {
             <dt>Anthropic</dt>
             <dd>
               La inteligencia artificial que arma la cotización. Recibe las fotos, el texto de la nota, los nombres de tus
-              conceptos y el nombre, giro y ciudad de tu negocio. No recibe tus precios ni tus costos.
+              conceptos y el nombre, giro y ciudad de tu negocio. Al cotizar no recibe tus precios ni tus costos. Si cargas tu
+              lista con una foto o con tu voz, recibe esa foto o ese texto para leerla, con los precios que traiga.
             </dd>
             <dt>Groq</dt>
-            <dd>Convierte la nota de voz en texto. Recibe el audio.</dd>
+            <dd>Convierte en texto la nota de voz y los precios que dictas. Recibe el audio.</dd>
             <dt>Resend</dt>
             <dd>Manda los códigos para entrar. Recibe tu correo.</dd>
             <dt>PostHog</dt>
@@ -186,6 +187,19 @@ export default function PrivacyPage() {
           Mientras tengas tu cuenta. Si pides borrarla, quitamos tus datos, tus precios y tus cotizaciones, y los links que
           mandaste dejan de funcionar. Las copias de respaldo se borran en un máximo de 90 días. Solo conservamos más tiempo
           lo que la ley nos obligue.
+        </p>
+      ),
+    },
+    {
+      id: "telefono",
+      title: "Lo que se queda en tu teléfono",
+      content: (
+        <p>
+          Mientras armas una cotización, Coti guarda en tu teléfono las fotos, la nota de voz y lo que escribes, para que no
+          las pierdas si se cierra la app o te quedas sin señal. Se borran de ahí cuando la cotización queda lista o cuando
+          las descartas. Un borrador de más de 30 días se borra la siguiente vez que abres Nueva cotización; las que están
+          por mandar esperan hasta que salen o las descartas. Cerrar sesión no las borra, pero Coti solo las muestra en tu
+          cuenta.
         </p>
       ),
     },

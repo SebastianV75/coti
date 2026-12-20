@@ -76,7 +76,7 @@ export default async function TopBar({
       {/* Solid background: translucent let the dark /nueva console show through on scroll and lowered the text contrast. */}
       <header
         data-slot="topbar"
-        className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background pt-[env(safe-area-inset-top,0px)] xl:border-b-0"
+        className="sticky top-0 z-30 border-b bg-background pt-[env(safe-area-inset-top,0px)] xl:border-b-0"
       >
         <Navigation />
         {session && <IdentifyUser userId={session.user.id} />}
@@ -90,7 +90,7 @@ export default async function TopBar({
         </a>
         {/* From xl this bar becomes the sidebar below. */}
         <Container className="flex h-14 items-center justify-between gap-3 sm:h-16 xl:hidden">
-          <div className="flex min-w-0 items-center gap-5 lg:gap-8">
+          <div className="flex min-w-0 items-center gap-4 lg:gap-8">
             {back && (
               <Button asChild variant="ghost" className="-ml-3 px-2 has-data-[icon=inline-start]:pl-2 sm:hidden">
                 <AppLink href={back.href} aria-label={back.label}>
@@ -109,7 +109,7 @@ export default async function TopBar({
             {/* Phone: where you are, next to the logo, if the page does not say it large. The marked tab already announces it. */}
             {!back && title && (
               <span aria-hidden className="type-heading -ml-2.5 flex min-w-0 items-center gap-2.5 text-foreground sm:hidden">
-                <span className="h-5 w-px bg-cut" />
+                <span className="h-5 w-px bg-border" />
                 <span className="truncate">{title}</span>
               </span>
             )}
@@ -163,7 +163,7 @@ export default async function TopBar({
             initials: initials(business.contactName || business.name),
           }}
         />
-        <Offline />
+        <Offline business={business.id} />
       </header>
 
       {/* Phone: sections at the bottom, within reach of the thumb. What is stuck to the bottom (the save bar,
@@ -171,7 +171,7 @@ export default async function TopBar({
       {!back && (
         <div
           data-slot="app-bar"
-          className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-dashed border-cut bg-background pb-[env(safe-area-inset-bottom,0px)] sm:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom,0px)] sm:hidden"
         >
           {active !== "newQuote" && (
             <Button

@@ -110,6 +110,8 @@ describe("clientIp", () => {
 describe("classify", () => {
   it("separates create, write, read and pages; /api/health and OPTIONS are not limited", () => {
     expect(classify("POST", "/api/quotes")).toBe("create");
+    expect(classify("POST", "/api/catalogo/leer")).toBe("create");
+    expect(classify("POST", "/api/catalogo/importar")).toBe("write");
     expect(classify("POST", "/api/acceso/codigo")).toBe("access");
     expect(classify("POST", "/api/acceso/entrar")).toBe("access");
     expect(classify("POST", "/api/acceso/salir")).toBe("write");

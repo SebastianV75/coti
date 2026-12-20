@@ -14,14 +14,14 @@ export default function FirstSteps({ withPrices, quotes }: { withPrices: boolean
     {
       ready: withPrices,
       title: "Carga tus precios",
-      text: "Coti solo cotiza con tu lista. Agrégalos o pega tu lista de Excel.",
+      text: "Con una foto de tu lista, con tu voz o pegándola de Excel.",
       href: "/precios",
-      action: "Ir a Mis precios",
+      action: "Cargar mis precios",
     },
     {
       ready: quotes.length > 0,
       title: "Haz tu primera cotización",
-      text: "Fotos y una nota de voz de un trabajo real, o el ejemplo.",
+      text: "Con fotos y una nota de voz, o prueba con el ejemplo.",
       href: "/nueva",
       action: "Hacer una cotización",
     },
@@ -46,7 +46,7 @@ export default function FirstSteps({ withPrices, quotes }: { withPrices: boolean
           {steps.filter((p) => p.ready).length} de {steps.length} pasos listos
         </p>
       </div>
-      <ol className="divide-y-[1.5px] divide-dashed divide-cut border-t-[1.5px] border-dashed border-cut">
+      <ol className="divide-y border-t">
         {steps.map((p, i) => (
           <li
             key={p.title}
@@ -80,7 +80,7 @@ export default function FirstSteps({ withPrices, quotes }: { withPrices: boolean
           </li>
         ))}
       </ol>
-      <p className="type-caption border-t-[1.5px] border-dashed border-cut px-5 py-3.5 text-muted-foreground sm:px-6">
+      <p className="type-caption border-t px-5 py-3.5 text-muted-foreground sm:px-6">
         ¿Dudas?{" "}
         <AppLink href="/ayuda" className="font-semibold text-foreground underline underline-offset-2">
           Mira cómo se usa Coti

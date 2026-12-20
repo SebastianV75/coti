@@ -4,6 +4,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./base";
 import { A11Y_BASELINE } from "./a11y-baseline";
 import { codeFor } from "./code";
+import { mockReading } from "./reading";
 
 const PAGES = [
   { name: "dashboard", route: "/" },
@@ -97,7 +98,7 @@ test.describe("Accessibility (axe, serious and critical)", () => {
     check("dashboard-rail", info.project.name, await review(page), info);
   });
 
-  test("bienvenida: the three steps", async ({ client }, info) => {
+  test("bienvenida: the two steps", async ({ client }, info) => {
     const email = `a11y-${info.project.name}-${Date.now()}@ejemplo.mx`;
     expect((await client.request.post("/api/acceso/codigo", { data: { email } })).ok()).toBe(true);
     const code = await codeFor(email);
@@ -110,12 +111,25 @@ test.describe("Accessibility (axe, serious and critical)", () => {
     await client.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
     await client.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
     await client.getByLabel("Ciudad").fill("Guadalajara");
+    await client.getByRole("button", { name: /Cambiar las condiciones/ }).click();
+    check("onboarding-conditions", info.project.name, await review(client), info);
     await client.getByRole("button", { name: "Continuar" }).click();
-    await expect(client.getByRole("heading", { level: 1, name: "¿Con qué condiciones trabajas?" })).toBeFocused();
-    check("onboarding-2", info.project.name, await review(client), info);
-    await client.getByRole("button", { name: "Continuar" }).click();
+    await expect(client.getByRole("heading", { level: 1, name: "¿Qué trabajos haces?" })).toBeFocused();
+    await mockReading(client);
+    await client.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await expect(client.getByTestId("read-row")).toHaveCount(2);
     await client.getByRole("button", { name: "Pintura", exact: true }).click();
-    check("onboarding-3", info.project.name, await review(client), info);
+    check("onboarding-2", info.project.name, await review(client), info);
+  });
+
+  test("precios: reading and reviewing a photo", async ({ page }, info) => {
+    await mockReading(page);
+    await page.goto("/precios");
+    await page.getByRole("button", { name: /Foto o voz/ }).click();
+    check("prices-reader", info.project.name, await review(page), info);
+    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await expect(page.getByTestId("read-review")).toBeVisible();
+    check("prices-review", info.project.name, await review(page), info);
   });
 
   test("nueva: agent console with the quote ready", async ({ page }, info) => {
@@ -134,6 +148,24 @@ test.describe("Accessibility (axe, serious and critical)", () => {
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
     check("new-quote-example-ready", info.project.name, await review(page), info);
+  });
+
+  test("nueva: with a quote waiting for signal and a recovered draft", async ({ page, allowConsole }, info) => {
+    allowConsole.push(/ERR_FAILED/);
+    await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await note.fill("Pintar la sala de Roberto, 40 metros");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(page.getByText("Pendiente de mandar")).toBeVisible();
+    await note.fill("Resanar el muro de la entrada");
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByText("Pendiente de mandar")).toBeVisible();
+    check("new-quote-pending", info.project.name, await review(page), info);
+    await page.goto("/");
+    await expect(page.getByText("Tienes 1 cotización por mandar.")).toBeVisible();
+    check("dashboard-pending", info.project.name, await review(page), info);
   });
 
   test("cotizacion: WhatsApp message expanded", async ({ page }, info) => {

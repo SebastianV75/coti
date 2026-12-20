@@ -1,5 +1,6 @@
 import { CATALOG, categoriesOf } from "../lib/catalog";
 import { expect, expectNoHorizontalOverflow, mx0, mx2, test } from "./base";
+import { mockReading } from "./reading";
 
 // The two projects (desktop and phone) share the account and its list, so each
 // test uses names with the project to avoid colliding with what the other run added.
@@ -131,6 +132,76 @@ test.describe("Mis precios (/precios)", () => {
     await expect(rowA).toContainText(mx0(450));
     await expect(rowA).toContainText("por kg");
     await expect(page.getByTestId("concept").filter({ has: page.getByText(b, { exact: true }) })).toContainText(mx0(650));
+  });
+});
+
+test.describe("Reading prices from a photo or a dictation", () => {
+  test("a photo is reviewed before saving and a price that was not read is never made up", async ({ page }, info) => {
+    const suffix = ` foto ${info.project.name}`;
+    await mockReading(page, suffix);
+    await page.goto("/precios");
+    await page.getByRole("button", { name: /Foto o voz/ }).click();
+    const request = page.waitForRequest("**/api/catalogo/leer");
+    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    expect((await request).postData() ?? "").toContain('name="photos"');
+
+    const review = page.getByTestId("read-review");
+    await expect(review.getByRole("heading", { name: "Revisa antes de guardar" })).toBeFocused();
+    await expect(review).toContainText("1 completa · 1 por completar");
+    const price = review.getByLabel(`Precio de Sellado de domo${suffix}`);
+    await expect(price).toHaveValue("");
+    await expect(review).toContainText("Falta el precio.");
+    await expectNoHorizontalOverflow(page);
+
+    // What is ready can be saved now; what is missing something stays.
+    await review.getByRole("button", { name: "Guardar 1 precio" }).click();
+    await expect(page.getByTestId("read-row")).toHaveCount(1);
+    await price.fill("850");
+    await review.getByRole("button", { name: "Guardar 1 precio" }).click();
+    await expect(review).toHaveCount(0);
+
+    await page.reload();
+    const row = (concept: string) => page.getByTestId("concept").filter({ has: page.getByText(concept, { exact: true }) });
+    await expect(row(`Impermeabilizante acrílico${suffix}`)).toContainText(mx0(185));
+    await expect(row(`Sellado de domo${suffix}`)).toContainText(mx0(850));
+  });
+
+  test("a dictation shows what was heard, and discarding can be undone", async ({ page }) => {
+    await mockReading(page, " voz", { heard: "impermeabilizante acrílico, metro, ciento ochenta y cinco" });
+    await page.goto("/precios");
+    await page.getByRole("button", { name: /Foto o voz/ }).click();
+    await page.getByRole("button", { name: /Dictar precios/ }).click();
+    await expect(page.getByText(/^Grabando 0:0[1-9]/)).toBeVisible();
+    const request = page.waitForRequest("**/api/catalogo/leer");
+    await page.getByRole("button", { name: "Terminar y leer" }).click();
+    expect((await request).postDataBuffer()?.includes('name="audio"')).toBe(true);
+
+    const review = page.getByTestId("read-review");
+    await expect(review).toContainText("Escuché: «impermeabilizante acrílico, metro, ciento ochenta y cinco»");
+    await review.getByRole("button", { name: "Descartar" }).click();
+    await expect(review).toHaveCount(0);
+    await page.getByRole("button", { name: "Deshacer" }).click();
+    await expect(page.getByTestId("read-row")).toHaveCount(2);
+  });
+
+  test("without an AI key or without a connection it says what to do, and nothing is lost", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 503/, /ERR_INTERNET_DISCONNECTED|ERR_FAILED/);
+    await page.goto("/precios");
+    await page.getByRole("button", { name: /Foto o voz/ }).click();
+    const reader = page.getByTestId("price-reader");
+    // The E2E server has no key: this is the real answer.
+    await reader.locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await expect(reader.getByRole("alert")).toContainText("Pega tu lista o agrega los conceptos a mano.");
+
+    await page.route("**/api/catalogo/leer", (route) => route.abort());
+    await reader.getByRole("button", { name: "Intentar de nuevo" }).click();
+    await expect(reader.getByRole("alert")).toContainText("Revisa tu internet");
+
+    // With the connection back, the same photo is sent again.
+    await page.unroute("**/api/catalogo/leer");
+    await mockReading(page, " reintento");
+    await reader.getByRole("button", { name: "Intentar de nuevo" }).click();
+    await expect(page.getByTestId("read-row")).toHaveCount(2);
   });
 });
 

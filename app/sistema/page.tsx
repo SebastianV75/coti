@@ -155,9 +155,9 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
 const TYPE: [string, string, string, string][] = [
   ["type-hero", "40–96 / 0.92 / 800", "Solo el hero de la portada", "Foto + nota de voz"],
   ["type-display", "34–52 / 0.98 / 800", "Título de portada", "Cotiza antes de salir de la obra."],
-  ["type-title-lg", "28–38 / 1.02 / 800", "Título de pantalla", "Cuéntale el trabajo a Coti."],
-  ["type-title", "20 / 1.25 / 700", "Título de diálogo", "¿Marcar como perdida?"],
-  ["type-heading", "17 / 1.35 / 650", "Título de tarjeta", "Fotos del trabajo"],
+  ["type-title-lg", "28–38 / 1.02 / 700", "Título de pantalla", "Cuéntale el trabajo a Coti."],
+  ["type-title", "20 / 1.25 / 650", "Título de diálogo", "¿Marcar como perdida?"],
+  ["type-heading", "17 / 1.35 / 600", "Título de tarjeta", "Fotos del trabajo"],
   ["type-body-lg", "17 / 1.55 / 400", "Introducción", "Coti toma estos números y no inventa otros."],
   ["type-body", "16 / 1.55 / 400", "Texto corrido", "Espera la respuesta del cliente."],
   ["type-body-sm", "15 / 1.5 / 400", "Texto de apoyo", "La azotea, el muro, la fuga."],
@@ -173,18 +173,18 @@ const TYPE: [string, string, string, string][] = [
 const RADII: [string, string, string][] = [
   ["rounded-sm", "4 px", "Sellos de estado"],
   ["rounded-md", "6 px", "Tickets, miniaturas"],
-  ["rounded-lg", "6 px", "Botones chicos"],
-  ["rounded-xl", "8 px", "Botones, campos, avisos"],
-  ["rounded-2xl", "10 px", "Tarjetas, diálogos"],
-  ["rounded-3xl", "12 px", "Consola"],
+  ["rounded-lg", "8 px", "Botones chicos"],
+  ["rounded-xl", "10 px", "Botones, campos, avisos"],
+  ["rounded-2xl", "14 px", "Tarjetas, diálogos"],
+  ["rounded-3xl", "16 px", "Consola"],
   ["rounded-4xl", "Círculo", "Botón de grabar"],
 ];
 
 const SHADOWS: [string, string][] = [
   ["shadow-xs", "Filo mínimo"],
   ["shadow-sm", "Pestaña activa, globo de mensaje"],
-  ["shadow-md", "Tarjetas"],
-  ["shadow-lg", "Tarjeta destacada"],
+  ["shadow-md", "Tarjetas: filo de 1 px, casi sin sombra"],
+  ["shadow-lg", "Tarjeta destacada, consola"],
   ["shadow-xl", "Diálogos y avisos"],
 ];
 
@@ -386,7 +386,7 @@ export default function SystemPage() {
 
         <Section id="motivos" title="Motivos del oficio" lead="Tres detalles que hacen que Coti se vea de la obra y no de una app genérica. Se usan poco y siempre en el mismo lugar.">
           <div className="grid gap-4 md:grid-cols-3">
-            <Demo title="Línea de corte" note="Guiones como los de la impresión térmica. Separa partes del ticket.">
+            <Demo title="Línea de corte" note="Guiones como los de la impresión térmica. Solo dentro del ticket: fuera, la línea es continua.">
               <Ruler />
               <Ruler className="text-foreground" />
             </Demo>
