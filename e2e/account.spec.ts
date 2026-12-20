@@ -90,7 +90,8 @@ test.describe("New account", () => {
     await page.goto("/precios");
     await expect(page).toHaveURL(/\/entrar/);
     await signIn(page, email);
-    await expect(page.getByTestId("quotes").getByRole("link", { name: new RegExp(q.client.name) })).toBeVisible();
+    // By its destination: the row also carries the WhatsApp shortcut, whose name includes the client.
+    await expect(page.getByTestId("quotes").locator(`a[href="/cotizacion/${q.id}"]`)).toContainText(q.client.name);
   });
 
   test("what is typed before the page finishes loading is not erased", async ({ client: page }, info) => {
