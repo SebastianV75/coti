@@ -22,9 +22,10 @@ GitHub Actions builds the image on every push to those branches
 | Moment | What is checked |
 |---|---|
 | On the branch, before merging it into `dev` | `pnpm typecheck`, `pnpm lint`, `pnpm test` and the E2E tests for what changed: `E2E_PORT=<free port> pnpm test:e2e e2e/<file>.spec.ts` |
-| Push to `dev` | [`ci.yml`](../.github/workflows/ci.yml): types, lint, unit tests and build. If it fails, nothing is published or deployed |
-| PR from `dev` to `main` | The same, plus all the E2E tests ([`e2e.yml`](../.github/workflows/e2e.yml)) |
-| Push to `main` | Both are repeated on the merged commit. If either fails, nothing is published or deployed |
+| PR to `dev` | Automatic, ~3 min: [`ci.yml`](../.github/workflows/ci.yml) (types, lint, unit tests and build) and [`e2e-smoke.yml`](../.github/workflows/e2e-smoke.yml) (the `@smoke` E2E tests, phone project). No need to start E2E by hand |
+| Push to `dev` | `ci.yml` again on the merged commit. If it fails, nothing is published or deployed |
+| PR from `dev` to `main` | The same CI, plus all the E2E tests ([`e2e.yml`](../.github/workflows/e2e.yml), in shards) |
+| Push to `main` | CI is repeated on the merged commit. E2E is repeated only if that exact tree did not already pass the whole suite in the PR. If either fails, nothing is published or deployed |
 
 `main` is protected on GitHub: it only accepts PRs, with both checks green, and the rule also applies to the
 repo owner. The PR is merged with "Create a merge commit": with squash, `dev` and `main` would stop sharing history.
@@ -55,7 +56,8 @@ Optional:
 | `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` | Enable [push notifications](#push-notifications). |
 | `VAPID_SUBJECT` | Contact for the push service (`mailto:…` or `https://…`). If missing, `COTI_URL_PUBLICA` is used. |
 
-Spending and abuse limits (the value shown is the one used if they are not defined):
+Spending and abuse limits (the value shown is the one used if they are not defined). Reading a price list from a photo or
+a dictation counts as one AI quote in all of them:
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -68,7 +70,7 @@ Spending and abuse limits (the value shown is the one used if they are not defin
 | `COTI_MAX_AGENT_RUNS_PER_DAY` | `300` | The same, per day. |
 | `COTI_AGENT_CONCURRENCY` | `2` | Quotes at the same time; `COTI_AGENT_QUEUE` (4) wait their turn. |
 | `COTI_RATE_ACCESS` | `20/600` | Codes and sign-in attempts per IP: `limit/seconds`. |
-| `COTI_RATE_CREATE` | `8/600` | New quotes per IP. Also `COTI_RATE_WRITE` (data changes, `120/600`), `COTI_RATE_READ` and `COTI_RATE_PAGE`. |
+| `COTI_RATE_CREATE` | `8/600` | New quotes and price-list readings per IP. Also `COTI_RATE_WRITE` (data changes, `120/600`), `COTI_RATE_READ` and `COTI_RATE_PAGE`. |
 | `COTI_TRUST_PROXY` | `true` in production | Takes the client IP from `X-Real-IP` / `X-Forwarded-For`. |
 | `COTI_CABECERA_IP` | empty | Takes the IP only from this header. Behind Cloudflare it is required: `cf-connecting-ip`, because the other two can be written by the visitor. |
 | `COTI_ALLOWED_ORIGINS` | empty | Extra origins, comma-separated, that can write to the API. |
@@ -154,7 +156,7 @@ to Cloudflare: no ports are opened and the IP is not exposed. Cloudflare provide
 Every push to `dev` or `main` runs [`image.yml`](../.github/workflows/image.yml):
 
 1. GitHub runs the checks (on `dev`, [`ci.yml`](../.github/workflows/ci.yml); on `main`, also
-   [`e2e.yml`](../.github/workflows/e2e.yml)). If they pass, it builds the image and publishes it to GHCR with the tag of the
+   [`e2e.yml`](../.github/workflows/e2e.yml), unless the PR already passed it on the same tree). If they pass, it builds the image and publishes it to GHCR with the tag of the
    branch.
 2. Once it is published, GitHub notifies Coolify: `POST https://coolify.sebasval.dev/api/v1/deploy`, with a token
    and the uuid of that branch's application.

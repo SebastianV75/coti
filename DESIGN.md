@@ -4,7 +4,7 @@ Rules for building or changing any screen. The values live in [`app/globals.css`
 
 ## Brand: Ticket
 
-The quote is a receipt: bone-colored paper, black ink, a single electric blue, large figures and dotted cut lines.
+The quote is a receipt: bone-colored paper, black ink, a single electric blue, large figures and dotted cut lines. Everything around the receipt is calm: flat surfaces, soft solid lines and air, so that the ticket is the only thing on screen that looks like paper.
 
 The person using it quotes with a phone in hand, in full sun and sometimes wearing gloves. So:
 
@@ -12,7 +12,7 @@ The person using it quotes with a phone in hand, in full sun and sometimes weari
 - **Touch-first.** Buttons and fields 48 px tall; touch targets of at least 44 px (`hit-44` on compact controls).
 - **AA contrast.** Text at 4.5:1, control borders and focus at 3:1.
 - **Plain Spanish.** "Mándasela por WhatsApp", not "Compartir recurso". Errors say what to do.
-- **Little text.** At most one help line per card or field, and only if it prevents an error, explains a state or is legal. Whatever is rarely used (pasting a list, the transcript, the WhatsApp message) goes closed inside a `Collapsible`.
+- **Little text.** At most one help line per card or field, and only if it prevents an error, explains a state or is legal. Whatever is rarely used (the account conditions, the transcript, the WhatsApp message) goes closed inside a `Collapsible`.
 - **The frequent thing first.** If a screen already has its list, the form to add is closed (open only when the list is empty). A list that does not fit on one phone screen gets a search box.
 - **Bad signal is the norm.** Without a connection, `Offline` announces it under the bar and what was typed is not lost.
 
@@ -38,7 +38,7 @@ Once signed in, Coti is used like an app, not like a web page. Each screen is of
 
 It starts at `xl` (1280 px) and not at `lg`: there, with the wide sidebar, 976 px are left for content, the same as each screen's `lg:` columns have at 1024 px without a sidebar.
 
-- **Sidebar** (`Sidebar`, inside `TopBar`): logo, "Nueva cotización", sections with their icon and, at the bottom, the account (it leads to Mi negocio, where signing out is). It is the same paper as the page and the cut line separates them. The active section is a white chip (`bg-card shadow-sm`) with a blue icon; on hover, `bg-muted`.
+- **Sidebar** (`Sidebar`, inside `TopBar`): logo, "Nueva cotización", sections with their icon and, at the bottom, the account (it leads to Mi negocio, where signing out is). It is the same paper as the page and a `border` line separates them. The active section is a white chip (`bg-card shadow-sm`) with a blue icon; on hover, `bg-muted`.
 - **Wide or narrow.** The button next to the logo or the `[` key collapses it from 240 to 64 px, icons only with their name in a `Tooltip`. It starts wide and each device remembers the last choice (`localStorage`, `coti:sidebar`). The state lives in `<html data-sidebar="rail">`, set before painting by the script in `app/layout.tsx`: nothing jumps on load. While typing in a field, `[` is text.
 - **`--sidebar-width`** is its width and the space the `body` leaves for it. What hides when it collapses carries `data-rail-hidden`; the icons do not move.
 - **Content.** Up to 1120 px (760 on forms), centered in the space the sidebar leaves, with 32 px on the sides and at the top (24 at the top if it starts with "volver"). Gaps in multiples of 8.
@@ -57,7 +57,7 @@ Components use roles (`bg-card`, `text-muted-foreground`), never primitives (`--
 | `inverse` | Solid ink |
 | `highlight` | Construction-site yellow, only in "Qué sigue" (`mark-highlight`) |
 | `success`, `warning`, `info`, `destructive` | States; each with its `-soft` |
-| `border` / `input` / `cut` | Decorative line / control border / ticket dashes |
+| `border` / `input` / `cut` | Line between rows, sections and bars, always solid / control border / dashes, only inside the ticket |
 | `console-*` | Dark console of `/nueva` |
 
 Quote states take their tone from `STATUS_TONE` in [`StatusBadge`](components/StatusBadge.tsx) and always carry their name.
@@ -68,13 +68,15 @@ Quote states take their tone from `STATUS_TONE` in [`StatusBadge`](components/St
 - Amounts: `type-amount-xl`, `type-amount`. Any figure that gets compared carries `tnum`.
 - `text-xs` (13 px), `text-sm` (14), `text-base` (16) and `text-lg` (17) are for the `ui/` components.
 
-**Radii.** `sm` 4 px stamps · `md` 6 tickets and thumbnails · `lg` 6 small buttons · `xl` 8 buttons, fields and notices · `2xl` 10 cards and dialogs · `3xl` 12 console.
+**Spacing.** Gaps in multiples of 8: 8 inside a group, 16 between groups, 24 between cards, 32 between sections. 4 and 12 only inside a control or between a title and its line. Cards have 16 px of padding on phones and 24 from `sm`.
 
-**Elevation.** `shadow-md` card, `shadow-lg` featured card, `shadow-xl` dialogs and notices. `key` gives buttons relief and `inset-shadow-well` sinks fields and filters.
+**Radii.** `sm` 4 px stamps · `md` 6 tickets and thumbnails · `lg` 8 small buttons · `xl` 10 buttons, fields and notices · `2xl` 14 cards and dialogs · `3xl` 16 console. What goes inside has a smaller radius than what contains it.
+
+**Elevation.** Surfaces are flat. `shadow-md` is a card: a 1 px warm edge and almost no shadow. `shadow-lg` is for the featured card and the console, `shadow-xl` for what floats (dialogs and notices). `key` gives buttons a 1 px edge that sinks on press and `inset-shadow-well` outlines fields and filters.
 
 **Motion.** `ease-out` to enter and respond, `ease-in-out` to move on screen, never `ease-in`. Press 150–160 ms, menus and notices 200 ms. Everything respects `prefers-reduced-motion`. On the landing page, scroll-driven motion uses `scroll-rise`, `scroll-tilt`, `scroll-drift`, `scroll-ticker` and `scroll-stamp` (stagger with `--delay`): it only moves, rotates or scales, never changes opacity, and stays still without `animation-timeline` or with reduced motion. It is not used outside the landing page.
 
-**Ticket motifs.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` and `stamp` are for the quote and its receipts, not for decorating any card. The same goes for `type-eyebrow` (uppercase mono): it labels the ticket; outside it, in screen headings, panels and the console, the label is `type-label` in lowercase. `type-hero` (sized by its `@container`) and the `bg-notebook` grid belong only to the landing page hero.
+**Ticket motifs.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` and `stamp` are for the quote and its receipts, not for decorating any card. So are the dashes (`border-cut`): rows, bars, cards and empty lists are separated with a solid `border`. The only dashes outside the ticket are the photo tile, because that is how a drop area is recognized, and the draft stamp. The same goes for `type-eyebrow` (uppercase mono): it labels the ticket; outside it, in screen headings, panels and the console, the label is `type-label` in lowercase. `type-hero` (sized by its `@container`) and the `bg-notebook` grid belong only to the landing page hero.
 
 **Landing page hero.** First what it is about, then how: the `h1` says "Cotizaciones en un dos por tres." and the sum "Foto + nota de voz = cotización." goes below as text (`type-title-lg`, `type-display` from `sm`). `type-hero` is calculated so the title fits on two lines from 360 px; "dos por tres." is never split. At 390 × 844 the first screenful reaches down to the checks. The block comes in three groups (what it is, what it gives you, what you do) with little air inside each and more between them. "Cotización" is said once per line: the subtitle picks it up with "Mándala".
 
@@ -109,7 +111,10 @@ Before creating something, check whether it already exists:
 | Waiting | `Skeleton` with the shape of the content; `Spinner` inside the button |
 | State, folio number | `StatusBadge`, `Folio` |
 | List that adds or removes rows | `AnimatedList` |
-| Taking or uploading photos | `PhotoDropzone` |
+| Taking or uploading photos | `PhotoDropzone`. Another tile next to it uses its `dropTile` and `dropTileIcon` |
+| Way of adding that stays closed in a list | `AddOption`: icon, name and one line; several go in the same card |
+| Reading prices from a photo or a dictation | `PriceReader`. It only reads; whoever uses it shows the rows |
+| Reviewing rows that the AI read | `EditablePriceRows`. What could not be read stays empty and marked, never with an estimated value, and nothing is saved without the person's button |
 
 ### Adding one from shadcn
 

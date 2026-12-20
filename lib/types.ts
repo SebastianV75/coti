@@ -107,7 +107,7 @@ export const STATUS_LABEL: Record<QuoteStatus, string> = {
   draft: "Borrador",
   sent: "Enviada",
   accepted: "Aceptada",
-  deposit_paid: "Anticipo pagado",
+  deposit_paid: "Anticipo confirmado",
   lost: "Perdida",
 };
 

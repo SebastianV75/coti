@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CheckIcon, XIcon } from "lucide-react";
 import {
   TERMS_FIELDS,
   ACCOUNT_FIELDS,
-  DETAILS_FIELDS,
   BusinessFields,
   saveBusiness,
   validate,
@@ -13,29 +12,39 @@ import {
   type Errors,
   type Values,
 } from "@/components/business/fields";
-import QuoteInProgress, { type Line } from "@/components/onboarding/QuoteInProgress";
+import QuoteInProgress from "@/components/onboarding/QuoteInProgress";
+import EditablePriceRows from "@/components/prices/EditablePriceRows";
+import PriceReader, { type ReadList } from "@/components/prices/PriceReader";
 import AnimatedList from "@/components/AnimatedList";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { conceptInputSchema } from "@/lib/catalog-input";
 import { track } from "@/lib/client/analytics";
 import { apiError } from "@/lib/client/api-error";
+import { rowProblems, type DraftRow } from "@/lib/price-rows";
 import { TEMPLATES } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["Tu negocio", "Condiciones", "Tus precios"] as const;
-type StepNumber = 0 | 1 | 2;
+const STEPS = ["Tu negocio", "Tus precios"] as const;
+type StepNumber = 0 | 1;
+
+/** What a quote cannot go out without. The rest starts filled in or can wait for Mi negocio. */
+const REQUIRED: FieldKey[] = ["name", "phone", "city"];
+const FOLDED: FieldKey[] = [...TERMS_FIELDS, ...ACCOUNT_FIELDS];
 
 /**
- * The three steps of a new account. Each one is saved on continue: if the person closes
- * and comes back, the page leaves them on the one they are missing.
+ * The two steps of a new account, up to the first quote. The first one is saved on continue: if the person
+ * closes and comes back, the page leaves them on their prices.
  */
-export default function Onboarding({ initial, initialStep }: { initial: Values; initialStep: 0 | 1 }) {
+export default function Onboarding({ initial, initialStep }: { initial: Values; initialStep: StepNumber }) {
   const [step, setStep] = useState<StepNumber>(initialStep);
   const [values, setValues] = useState(initial);
-  // It lives here and not in step 3: if the person goes back to Condiciones, what they chose waits for them.
-  const [lines, setLines] = useState<Line[]>([]);
+  // They live here and not in step 2: if the person goes back, what they chose waits for them.
+  const [samples, setSamples] = useState<DraftRow[]>([]);
+  const [own, setOwn] = useState<DraftRow[]>([]);
   const title = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
 
@@ -54,7 +63,7 @@ export default function Onboarding({ initial, initialStep }: { initial: Values; 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-14">
       <div className="flex min-w-0 flex-col gap-6">
-        <ol aria-label="Pasos" className="grid grid-cols-3 gap-2">
+        <ol aria-label="Pasos" className="grid grid-cols-2 gap-2">
           {STEPS.map((p, i) => (
             <li key={p} aria-current={i === step ? "step" : undefined} className="flex min-w-0 flex-col gap-2">
               <span
@@ -84,47 +93,22 @@ export default function Onboarding({ initial, initialStep }: { initial: Values; 
           ))}
         </ol>
 
-        {step === 0 && (
-          <BusinessStep
-            key="datos"
+        {step === 0 ? (
+          <BusinessStep titleRef={title} values={values} onChangeValue={applyChange} onReady={() => setStep(1)} />
+        ) : (
+          <PricesStep
             titleRef={title}
-            title="¿Quién cotiza?"
-            text="Estos datos salen arriba de cada cotización."
-            view={<QuoteInProgress compact step={0} values={values} className="lg:hidden" />}
-            groups={[{ fields: DETAILS_FIELDS }]}
-            values={values}
-            onChangeValue={applyChange}
-            onReady={() => setStep(1)}
-          />
-        )}
-        {step === 1 && (
-          <BusinessStep
-            key="condiciones"
-            titleRef={title}
-            title="¿Con qué condiciones trabajas?"
-            text="Te dejamos un texto para empezar. Léelo: es lo que le prometes a tu cliente."
-            groups={[
-              { fields: TERMS_FIELDS },
-              {
-                fields: ACCOUNT_FIELDS,
-                title: "Cuenta para el anticipo",
-                text: "Tu cliente la ve cuando acepta. Puedes dejarla vacía y ponerla después en Mi negocio.",
-              },
-            ]}
-            values={values}
-            onChangeValue={applyChange}
+            samples={samples}
+            setSamples={setSamples}
+            own={own}
+            setOwn={setOwn}
             onBack={() => setStep(0)}
-            onReady={() => setStep(2)}
           />
-        )}
-        {step === 2 && (
-          <PricesStep titleRef={title} lines={lines} setLines={setLines} onBack={() => setStep(1)} />
         )}
       </div>
       <QuoteInProgress
-        step={step}
         values={values}
-        lines={lines}
+        lines={[...own, ...samples]}
         className="max-lg:hidden lg:sticky lg:top-10 lg:pt-1"
       />
     </div>
@@ -144,28 +128,19 @@ function Header({ ref, title, text }: { ref: React.Ref<HTMLHeadingElement>; titl
 
 function BusinessStep({
   titleRef,
-  title,
-  text,
-  view,
-  groups,
   values,
   onChangeValue,
-  onBack,
   onReady,
 }: {
   titleRef: React.Ref<HTMLHeadingElement>;
-  title: string;
-  text: string;
-  view?: React.ReactNode;
-  groups: { fields: FieldKey[]; title?: string; text?: string }[];
   values: Values;
   onChangeValue: (field: FieldKey, value: string) => void;
-  onBack?: () => void;
   onReady: () => void;
 }) {
   const uid = useId();
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
 
   // When a field is corrected its error is removed: something that is already right does not stay red.
   function applyChange(field: FieldKey, value: string) {
@@ -175,8 +150,12 @@ function BusinessStep({
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const r = validate(values, groups.flatMap((g) => g.fields), uid);
-    if ("errors" in r) return setErrors(r.errors);
+    const r = validate(values, [...REQUIRED, ...FOLDED], uid);
+    if ("errors" in r) {
+      // An error inside what is folded cannot stay hidden.
+      if (FOLDED.some((f) => r.errors[f])) setOpen(true);
+      return setErrors(r.errors);
+    }
     setBusy(true);
     const form = await saveBusiness(r.data);
     setBusy(false);
@@ -185,25 +164,53 @@ function BusinessStep({
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label={title} className="animate-fade-in flex flex-col gap-6">
-      <Header ref={titleRef} title={title} text={text} />
-      <div className="flex flex-col rounded-2xl bg-card shadow-md">
-        {groups.map((g, i) => (
-          <fieldset
-            key={i}
-            disabled={busy}
-            className={cn("p-5 sm:p-6", i > 0 && "border-t-[1.5px] border-dashed border-cut")}
-          >
-            <legend className={g.title ? "type-heading float-left w-full text-foreground" : "sr-only"}>
-              {g.title ?? title}
-            </legend>
-            {g.text && <p className="type-caption clear-both pb-4 pt-1 text-muted-foreground">{g.text}</p>}
-            <BusinessFields uid={uid} fields={g.fields} values={values} errors={errors} onChangeValue={applyChange} />
-          </fieldset>
-        ))}
-      </div>
-      {view}
-      <Buttons onBack={onBack} busy={busy} error={errors.form}>
+    <form onSubmit={submit} noValidate aria-label="Tu negocio" className="animate-fade-in flex flex-col gap-6">
+      <Header ref={titleRef} title="¿Quién cotiza?" text="Estos datos salen arriba de cada cotización." />
+      <Card className="gap-0 py-0">
+        <fieldset disabled={busy} className="p-(--card-spacing)">
+          <legend className="sr-only">Datos del negocio</legend>
+          <BusinessFields uid={uid} fields={REQUIRED} values={values} errors={errors} onChangeValue={applyChange} />
+        </fieldset>
+        <Collapsible open={open} onOpenChange={setOpen} className="border-t">
+          {/* Closed, it still says what the person is promising: it goes in every quote. */}
+          <div className="flex items-start justify-between gap-4 px-(--card-spacing) py-4">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 className="type-heading text-foreground">Condiciones</h2>
+              {!open && (
+                <div className="type-caption text-muted-foreground">
+                  <p>
+                    Anticipo del {values.depositPct || 0} % y {values.validityDays || 0} días de vigencia.
+                  </p>
+                  <p className="line-clamp-2">Garantía: {values.warranty.trim() || "sin texto."}</p>
+                </div>
+              )}
+            </div>
+            <CollapsibleTrigger asChild>
+              <Button type="button" variant="ghost" className="-my-1.5 -mr-3 h-11 px-3 text-primary-text">
+                {open ? "Cerrar" : "Cambiar"}
+                <span className="sr-only"> las condiciones</span>
+              </Button>
+            </CollapsibleTrigger>
+          </div>
+          <CollapsibleContent>
+            <fieldset disabled={busy} className="flex flex-col gap-6 px-(--card-spacing) pb-(--card-spacing)">
+              <legend className="sr-only">Condiciones</legend>
+              <BusinessFields uid={uid} fields={TERMS_FIELDS} values={values} errors={errors} onChangeValue={applyChange} />
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1">
+                  <h3 className="type-heading text-foreground">Cuenta para el anticipo</h3>
+                  <p className="type-caption text-muted-foreground">
+                    Tu cliente la ve cuando acepta. Puedes ponerla después en Mi negocio.
+                  </p>
+                </div>
+                <BusinessFields uid={uid} fields={ACCOUNT_FIELDS} values={values} errors={errors} onChangeValue={applyChange} />
+              </div>
+            </fieldset>
+          </CollapsibleContent>
+        </Collapsible>
+      </Card>
+      <QuoteInProgress compact values={values} className="lg:hidden" />
+      <Buttons busy={busy} error={errors.form}>
         <Button type="submit" size="lg" disabled={busy} aria-busy={busy} className="max-sm:flex-1">
           {busy && <Spinner data-icon="inline-start" />}
           Continuar
@@ -214,7 +221,7 @@ function BusinessStep({
 }
 
 /**
- * Back and Continue. On phones they stick to the bottom, as in /negocio: step 2 is long and the
+ * Back and Continue. On phones they stick to the bottom, as in /negocio: the steps are long and the
  * button does not get lost. The submit error goes right here, next to the button that caused it.
  */
 function Buttons({
@@ -254,31 +261,41 @@ function Buttons({
 
 function PricesStep({
   titleRef,
-  lines,
-  setLines,
+  samples,
+  setSamples,
+  own,
+  setOwn,
   onBack,
 }: {
   titleRef: React.Ref<HTMLHeadingElement>;
-  lines: Line[];
-  setLines: React.Dispatch<React.SetStateAction<Line[]>>;
+  /** Sample prices of the chosen trades. */
+  samples: DraftRow[];
+  setSamples: React.Dispatch<React.SetStateAction<DraftRow[]>>;
+  /** The person's own prices, read from a photo or a dictation. */
+  own: DraftRow[];
+  setOwn: React.Dispatch<React.SetStateAction<DraftRow[]>>;
   onBack: () => void;
 }) {
   const uid = useId();
   const [invalidKeys, setInvalidKeys] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const selected = new Set(lines.map((l) => l.trade));
+  const form = useRef<HTMLFormElement>(null);
+  const selected = new Set(samples.map((l) => l.category));
+  const problems = useMemo(() => rowProblems(own, []), [own]);
+  const total = own.length + samples.length;
 
   function toggle(trade: string) {
     setError(null);
-    if (selected.has(trade)) return setLines((prev) => prev.filter((l) => l.trade !== trade));
+    if (selected.has(trade)) return setSamples((prev) => prev.filter((l) => l.category !== trade));
     const template = TEMPLATES.find((p) => p.trade === trade);
     if (!template) return;
-    setLines((prev) => [
+    setSamples((prev) => [
       ...prev,
       ...template.concepts.map((c) => ({
         key: `${trade}-${c.concept}`,
-        trade,
+        category: trade,
         concept: c.concept,
         unit: c.unit,
         price: String(c.price),
@@ -286,17 +303,21 @@ function PricesStep({
     ]);
   }
 
-  async function finish(withPrices: Line[]) {
-    const parsedLines = withPrices.map((l) => ({
-      key: l.key,
-      r: conceptInputSchema.safeParse({
-        concept: l.concept,
-        unit: l.unit,
-        price: l.price,
-        category: l.trade,
-      }),
-    }));
-    const failed = parsedLines.filter((x) => !x.r.success).map((x) => x.key);
+  function addOwn({ rows, warning }: ReadList) {
+    setError(null);
+    setNotice(warning ?? null);
+    setOwn((prev) => [...prev, ...rows]);
+  }
+
+  async function finish() {
+    if (problems.size) {
+      setError(`Completa o quita ${problems.size === 1 ? "la fila marcada" : `las ${problems.size} filas marcadas`}.`);
+      const first = own.findIndex((r) => problems.has(r.key));
+      form.current?.querySelectorAll<HTMLInputElement>("[data-price]")[first]?.focus();
+      return;
+    }
+    const parsed = [...own, ...samples].map((l) => ({ key: l.key, r: conceptInputSchema.safeParse(l) }));
+    const failed = parsed.filter((x) => !x.r.success).map((x) => x.key);
     setInvalidKeys(new Set(failed));
     if (failed.length) {
       setError("Revisa los precios marcados: deben ser un número mayor a cero.");
@@ -309,12 +330,13 @@ function PricesStep({
       const res = await fetch("/api/bienvenida", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ concepts: parsedLines.map((x) => x.r.data) }),
+        body: JSON.stringify({ concepts: parsed.map((x) => x.r.data) }),
       });
       if (res.ok) {
         // sendBeacon: the page leaves right away and the request is not canceled.
-        track("onboarding_completed", { prices_count: withPrices.length }, { send_instantly: true, transport: "sendBeacon" });
-        return window.location.assign("/");
+        track("onboarding_completed", { prices_count: total }, { send_instantly: true, transport: "sendBeacon" });
+        // With prices the next thing is the first quote; without them, the dashboard says how to load them.
+        return window.location.assign(total ? "/nueva" : "/");
       }
       setError(await apiError(res, "No se pudieron guardar los precios. Intenta de nuevo."));
     } catch {
@@ -325,21 +347,22 @@ function PricesStep({
 
   return (
     <form
+      ref={form}
       noValidate
       aria-label="Tus precios"
-      className="animate-fade-in flex flex-col gap-6"
+      className="animate-fade-in flex flex-col gap-8"
       onSubmit={(e) => {
         e.preventDefault();
-        void finish(lines);
+        void finish();
       }}
     >
       <Header
         ref={titleRef}
         title="¿Qué trabajos haces?"
-        text="Elige uno o varios y te cargamos una lista para empezar. Coti solo cotiza con tus precios."
+        text="Elige tu oficio para empezar con una lista de muestra y probar Coti de una vez."
       />
 
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy} className="-mt-2">
         <legend className="sr-only">Oficios</legend>
         <div className="flex flex-wrap gap-2">
           {TEMPLATES.map(({ trade }) => {
@@ -361,75 +384,89 @@ function PricesStep({
         </div>
       </fieldset>
 
-      {lines.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          <p className="type-body-sm rounded-lg bg-warning-soft px-4 py-3 text-foreground">
-            <strong className="font-semibold">Cambia estos precios por los tuyos.</strong> Son números de muestra: no
-            vienen de un estudio de mercado.
-          </p>
-          <AnimatedList
-            aria-label="Conceptos y precios"
-            className="divide-y-[1.5px] divide-dashed divide-cut rounded-2xl bg-card shadow-md"
-            items={lines}
-            getKey={(l) => l.key}
-            row={(l) => (
-              <div className="flex items-center gap-2 py-2.5 pl-4 pr-1.5 sm:pl-6 sm:pr-3">
-                <label htmlFor={`${uid}-${l.key}`} className="flex min-w-0 flex-1 flex-col">
-                  <span className="type-body-sm break-words text-foreground">{l.concept}</span>
-                  <span className="type-code text-muted-foreground">por {l.unit}</span>
-                </label>
-                <span aria-hidden className="type-body-sm text-muted-foreground">
-                  $
-                </span>
-                <Input
-                  id={`${uid}-${l.key}`}
-                  value={l.price}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  maxLength={12}
-                  aria-invalid={invalidKeys.has(l.key) || undefined}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) =>
-                    setLines((prev) => prev.map((x) => (x.key === l.key ? { ...x, price: e.target.value } : x)))
-                  }
-                  className="tnum h-11 w-24 shrink-0 text-right"
-                />
-                <Button
-                  type="button"
-                  variant="ghost-muted"
-                  size="icon"
-                  className="size-11 shrink-0"
-                  aria-label={`Quitar ${l.concept}`}
-                  onClick={() => setLines((prev) => prev.filter((x) => x.key !== l.key))}
-                >
-                  <XIcon />
-                </Button>
-              </div>
-            )}
-          />
-          <p className="type-caption text-muted-foreground">
-            Después puedes agregar más, poner tus costos o pegar tu lista de Excel en Mis precios.
-          </p>
+      <section aria-labelledby={`${uid}-own`} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id={`${uid}-own`} className="type-title text-foreground">
+            ¿Ya tienes tus precios?
+          </h2>
+          <p className="type-body-sm text-muted-foreground">Coti los lee y tú los revisas aquí mismo.</p>
         </div>
-      ) : (
-        <p className="type-body-sm text-muted-foreground">
-          ¿No está tu oficio, o ya tienes tu lista en Excel? Entra sin precios y cárgala en Mis precios.
-        </p>
+        {own.length > 0 && (
+          <Card className="gap-0 px-(--card-spacing) py-0">
+            <EditablePriceRows rows={own} problems={problems} onChange={setOwn} />
+          </Card>
+        )}
+        {notice && <p className="type-caption font-semibold text-warning">{notice}</p>}
+        <PriceReader onRead={addOwn} />
+      </section>
+
+      {samples.length > 0 && (
+        <section aria-labelledby={`${uid}-samples`} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id={`${uid}-samples`} className="type-title text-foreground">
+              Precios de muestra
+            </h2>
+            <p className="type-body-sm text-muted-foreground">
+              <strong className="font-semibold text-foreground">Cámbialos por los tuyos</strong> antes de mandar una cotización
+              real: no vienen de un estudio de mercado.
+            </p>
+          </div>
+          <Card className="gap-0 py-0">
+            <AnimatedList
+              aria-label="Conceptos y precios"
+              className="divide-y"
+              items={samples}
+              getKey={(l) => l.key}
+              row={(l) => (
+                <div className="flex items-center gap-2 py-2.5 pl-4 pr-1.5 sm:pl-6 sm:pr-3">
+                  <label htmlFor={`${uid}-${l.key}`} className="flex min-w-0 flex-1 flex-col">
+                    <span className="type-body-sm break-words text-foreground">{l.concept}</span>
+                    <span className="type-code text-muted-foreground">por {l.unit}</span>
+                  </label>
+                  <span aria-hidden className="type-body-sm text-muted-foreground">
+                    $
+                  </span>
+                  <Input
+                    id={`${uid}-${l.key}`}
+                    value={l.price}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    maxLength={12}
+                    aria-invalid={invalidKeys.has(l.key) || undefined}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) =>
+                      setSamples((prev) => prev.map((x) => (x.key === l.key ? { ...x, price: e.target.value } : x)))
+                    }
+                    className="tnum w-24 shrink-0 text-right"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost-muted"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={`Quitar ${l.concept}`}
+                    onClick={() => setSamples((prev) => prev.filter((x) => x.key !== l.key))}
+                  >
+                    <XIcon />
+                  </Button>
+                </div>
+              )}
+            />
+          </Card>
+        </section>
       )}
 
       <Buttons onBack={onBack} busy={busy} error={error}>
         <Button
           type="submit"
           size="lg"
-          variant={lines.length ? "default" : "outline"}
+          variant={total ? "default" : "outline"}
           disabled={busy}
           aria-busy={busy}
           className="max-sm:flex-1"
         >
           {busy && <Spinner data-icon="inline-start" />}
-          {lines.length === 0
-            ? "Entrar sin precios"
-            : `Guardar ${lines.length} ${lines.length === 1 ? "precio" : "precios"} y entrar`}
+          {total === 0 ? "Entrar sin precios" : `Guardar ${total} ${total === 1 ? "precio" : "precios"} y cotizar`}
         </Button>
       </Buttons>
     </form>

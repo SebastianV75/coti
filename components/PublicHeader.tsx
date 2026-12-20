@@ -5,7 +5,7 @@ import Logo from "@/components/Logo";
 /** Header of the screens without a session and of the welcome flow: logo and, at most, one action. */
 export default function PublicHeader({ children }: { children?: React.ReactNode }) {
   return (
-    <header data-slot="topbar" className="relative border-b-[1.5px] border-dashed border-cut bg-background">
+    <header data-slot="topbar" className="relative border-b bg-background">
       <a
         href="#contenido"
         className="sr-only rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50"

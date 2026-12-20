@@ -35,7 +35,7 @@ async function visit(page: Page, route: string, title: string | RegExp, screenRe
   await expectNoHorizontalOverflow(page);
 }
 
-test.describe("No console or hydration errors", () => {
+test.describe("No console or hydration errors", { tag: "@smoke" }, () => {
   for (const { route, title, screenReaderOnly } of PAGES) {
     test(`${route}`, async ({ page }) => {
       await visit(page, route, title, screenReaderOnly);

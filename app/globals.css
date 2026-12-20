@@ -100,7 +100,7 @@
   --destructive-soft: var(--brick-100);
   --neutral-soft: var(--paper-200);
   --neutral-soft-foreground: var(--stone-700);
-  /* Cut line: the ticket's dashes. Decorative, does not delimit controls. */
+  /* Cut line: the ticket's dashes, only inside the ticket. Decorative, does not delimit controls. */
   --cut: var(--paper-500);
   /* Key edge: the underside of a button with relief. */
   --primary-edge: var(--cobalt-800);
@@ -213,10 +213,10 @@
   /* Radius scale: each step has a use. */
   --radius-sm: 4px; /* small accents, thumbnails */
   --radius-md: 6px; /* menu items, cells */
-  --radius-lg: 6px; /* small buttons, notices */
-  --radius-xl: 8px; /* buttons, fields, notices */
-  --radius-2xl: 10px; /* cards, dialogs */
-  --radius-3xl: 12px; /* console, large containers */
+  --radius-lg: 8px; /* small buttons, notices */
+  --radius-xl: 10px; /* buttons, fields, notices */
+  --radius-2xl: 14px; /* cards, dialogs */
+  --radius-3xl: 16px; /* console, large containers */
   --radius-4xl: 9999px; /* record button */
 }
 
@@ -233,20 +233,20 @@
 }
 
 /*
- * Elevation: paper on paper. Warm shadows, never pure grays.
- * The first layer is a 1 px edge that acts as a border without looking like one.
+ * Elevation: flat surfaces. What separates a card from the page is its 1 px warm edge; the shadow under it
+ * is only noticed up close. A shadow that is seen means the piece floats (dialogs, notices, menus).
  */
 @theme {
   --shadow-xs: 0 1px 0 rgb(48 40 16 / 0.06);
   --shadow-sm: 0 0 0 1px rgb(48 40 16 / 0.07), 0 1px 2px rgb(48 40 16 / 0.1);
   --shadow-md:
-    0 0 0 1px rgb(48 40 16 / 0.065), 0 2px 3px -1px rgb(48 40 16 / 0.1), 0 14px 28px -18px rgb(48 40 16 / 0.34);
+    0 0 0 1px rgb(48 40 16 / 0.09), 0 1px 2px rgb(48 40 16 / 0.05);
   --shadow-lg:
-    0 0 0 1px rgb(48 40 16 / 0.07), 0 3px 6px -2px rgb(48 40 16 / 0.12), 0 22px 40px -22px rgb(48 40 16 / 0.4);
+    0 0 0 1px rgb(48 40 16 / 0.09), 0 2px 4px -1px rgb(48 40 16 / 0.06), 0 12px 24px -16px rgb(48 40 16 / 0.22);
   --shadow-xl:
-    0 0 0 1px rgb(48 40 16 / 0.07), 0 6px 12px -4px rgb(48 40 16 / 0.14), 0 34px 70px -28px rgb(48 40 16 / 0.5);
+    0 0 0 1px rgb(48 40 16 / 0.09), 0 6px 12px -4px rgb(48 40 16 / 0.1), 0 24px 48px -20px rgb(48 40 16 / 0.32);
   /* Sunken area: filters, "Qué sigue", fields. */
-  --inset-shadow-well: inset 0 2px 4px -1px rgb(48 40 16 / 0.13), inset 0 0 0 1px rgb(48 40 16 / 0.05);
+  --inset-shadow-well: inset 0 0 0 1px rgb(48 40 16 / 0.05);
 }
 
 /*
@@ -274,20 +274,20 @@
 @utility type-title-lg {
   font-family: var(--font-display);
   font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.375rem);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.02;
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
 @utility type-title {
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: 650;
   line-height: 1.25;
   letter-spacing: -0.02em;
 }
 @utility type-heading {
   font-size: 1.0625rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
 }
 @utility type-body-lg {
@@ -373,7 +373,7 @@
   }
   html:has([data-slot="app-bar"]) {
     @media (width < 40rem) {
-      --app-bar: calc(3.5rem + 1.5px + env(safe-area-inset-bottom, 0px));
+      --app-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
       scroll-padding-bottom: calc(var(--app-bar) + 1rem);
       body {
         padding-bottom: var(--app-bar);
@@ -446,14 +446,14 @@
 }
 
 /*
- * Page on its way: the bar's cut line fills from left to right. It waits
+ * Page on its way: the bar's line fills from left to right. It waits
  * 120 ms so it does not flicker when the page was already ready. Marked by components/AppLink.tsx.
  */
 [data-slot="topbar"]::after {
   content: "";
   position: absolute;
   inset-inline: 0;
-  bottom: -2.5px;
+  bottom: -2px;
   height: 3px;
   background: var(--primary);
   transform-origin: left;
@@ -604,67 +604,21 @@ html:has([data-pending]) [data-slot="topbar"]::after {
   }
 }
 
-/*
- * Receipt pad: the metrics are stubs of the same strip, separated by a dotted
- * cut with notches. Two columns on phones, four on desktop.
- */
+/* Strip of metrics: cells of the same card separated by a line. Two columns on phones, four on desktop. */
 @utility stub-pad {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  & > * {
-    position: relative;
-  }
   & > :nth-child(even) {
-    border-left: 1.5px dashed var(--cut);
+    border-left: 1px solid var(--border);
   }
   & > :nth-child(n + 3) {
-    border-top: 1.5px dashed var(--cut);
-  }
-  & > :nth-child(even)::before,
-  & > :nth-child(even)::after {
-    content: "";
-    position: absolute;
-    left: -9px;
-    width: 16px;
-    height: 16px;
-    border-radius: 9999px;
-    background: var(--background);
-    box-shadow: inset 0 1px 3px rgb(48 40 16 / 0.18);
-  }
-  & > :nth-child(2)::before {
-    top: -8px;
-  }
-  & > :nth-child(4)::after {
-    bottom: -8px;
-  }
-  & > :nth-child(2)::after,
-  & > :nth-child(4)::before {
-    display: none;
+    border-top: 1px solid var(--border);
   }
   @media (min-width: 64rem) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     & > :nth-child(n + 2) {
-      border-left: 1.5px dashed var(--cut);
+      border-left: 1px solid var(--border);
       border-top: 0;
-    }
-    & > :nth-child(n + 2)::before,
-    & > :nth-child(n + 2)::after {
-      content: "";
-      display: block;
-      position: absolute;
-      left: -9px;
-      width: 16px;
-      height: 16px;
-      border-radius: 9999px;
-      background: var(--background);
-      box-shadow: inset 0 1px 3px rgb(48 40 16 / 0.18);
-    }
-    & > :nth-child(n + 2)::before {
-      top: -8px;
-      bottom: auto;
-    }
-    & > :nth-child(n + 2)::after {
-      bottom: -8px;
     }
   }
 }
@@ -697,13 +651,13 @@ html:has([data-pending]) [data-slot="topbar"]::after {
 @utility key {
   box-shadow:
     inset 0 1px 0 var(--light, transparent),
-    0 2px 0 var(--edge, var(--neutral-edge)),
-    0 7px 12px -8px rgb(48 40 16 / 0.45);
+    0 1px 0 var(--edge, var(--neutral-edge)),
+    0 2px 3px -1px rgb(48 40 16 / 0.12);
 }
 @utility key-down {
-  translate: 0 2px;
+  translate: 0 1px;
   box-shadow:
-    inset 0 2px 4px rgb(17 17 17 / 0.2),
+    inset 0 1px 2px rgb(17 17 17 / 0.16),
     0 0 0 var(--edge, var(--neutral-edge)),
     0 0 0 0 rgb(48 40 16 / 0);
 }

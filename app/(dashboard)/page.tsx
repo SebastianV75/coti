@@ -1,4 +1,4 @@
-import { ChevronRightIcon } from "lucide-react";
+import { BanknoteIcon, ChevronRightIcon } from "lucide-react";
 import Container from "@/components/Container";
 import AppLink from "@/components/AppLink";
 import TopBar from "@/components/TopBar";
@@ -9,19 +9,26 @@ import Landing from "@/components/Landing";
 import Footer from "@/components/Footer";
 import FirstSteps from "@/components/FirstSteps";
 import InstallInvite from "@/components/pwa/InstallInvite";
+import NextStepCard from "@/components/NextStepCard";
+import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
+import { MarkDepositButton, ReminderButton } from "@/components/QuoteShortcuts";
 import { Card, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { listCatalog } from "@/lib/catalog-store";
 import { listSummaries } from "@/lib/quote-store";
 import { money2, shortDate } from "@/lib/format";
 import { TRADE_LABEL } from "@/lib/catalog";
-import { forgottenDrafts, draftDetail, followUpStatus, pendingFollowUps } from "@/lib/follow-up";
+import { forgottenDrafts, draftDetail, followUpStatus, nextStep, pendingFollowUps } from "@/lib/follow-up";
+import { normalizePhone } from "@/lib/client-details";
 import { requireBusiness, currentSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 /** Rows the dashboard lists; the metrics always count all quotes. */
 const MAX_ROWS = 50;
+
+/** Desktop columns of the list: client, total, status, date, shortcuts and the arrow. */
+const COLUMNS = "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_200px_80px_96px_20px]";
 
 export default async function Home() {
   // The root is the landing page for visitors who have not signed in and the dashboard for those who have.
@@ -80,13 +87,16 @@ export default async function Home() {
     });
   }
 
+  // Until the first quote goes out, FirstSteps is what comes next; from then on, the quotes say it.
+  // Same rule as FirstSteps, so one of the two always shows.
+  const pastFirstSteps = quotes.some((q) => q.status !== "draft");
+  // A draft marked lost never reached anyone: it does not count as the moment Coti proved useful.
+  const hasSent = quotes.some((q) => q.status !== "draft" && (q.status !== "lost" || q.sentAt));
+
   return (
     <>
-      <TopBar
-        active="quotes"
-        title="Cotizaciones"
-        cta={quotes.some((q) => q.status !== "draft") ? "primary" : "quiet"}
-      />
+      {/* The blue button is always the next step's (or FirstSteps'): "Nueva cotización" stays quiet. */}
+      <TopBar active="quotes" title="Cotizaciones" cta="quiet" />
       <Container as="main" id="contenido" className="ph-mask flex flex-col gap-6 pb-24 pt-5 sm:gap-8 sm:pt-8">
         <h1 className="sr-only">Tablero de cotizaciones</h1>
         {/* Desktop: the section name on top, as on the others. On phones it goes next to the logo. */}
@@ -94,14 +104,155 @@ export default async function Home() {
           Cotizaciones
         </p>
 
-        <InstallInvite />
+        {pastFirstSteps ? (
+          <NextStepCard step={nextStep(quotes)} />
+        ) : (
+          <FirstSteps withPrices={catalog.length > 0} quotes={quotes} />
+        )}
 
-        <FirstSteps withPrices={catalog.length > 0} quotes={quotes} />
+        {/* Installing is offered once Coti has proven useful (a quote sent), not on the empty first visit. */}
+        {hasSent && <InstallInvite />}
 
         {quotes.length > 0 && (
           <>
             <FollowUpToday items={followUp} />
 
+            <Card className="gap-0 py-0" data-testid="quotes">
+              <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
+                <CardTitle as="h2">Cotizaciones</CardTitle>
+                <CardAction className="type-code self-center text-muted-foreground">
+                  {quotes.length} en total
+                </CardAction>
+              </CardHeader>
+
+              <QuoteFilter rows={rows}>
+                <div className={cn("type-label hidden gap-4 border-b-[1.5px] border-dashed border-cut px-6 py-2.5 text-muted-foreground lg:grid", COLUMNS)}>
+                  <span>Cliente y trabajo</span>
+                  <span>Total</span>
+                  <span>Estado</span>
+                  <span>Fecha</span>
+                  <span />
+                  <span />
+                </div>
+
+                {/* Top border on each row and a -1 px margin: the divider line stays correct even when the filter hides rows. */}
+                <ul className="-mt-px">
+                  {recentQuotes.map((q, i) => {
+                    // Shortcuts only for what waits on the client and only with a phone to write to.
+                    const phone = normalizePhone(q.client.phone) !== null;
+                    const remind = phone && (q.status === "accepted" || (q.status === "sent" && !q.overdue));
+                    const markDeposit = q.status === "accepted";
+                    const name = q.client.name || "Cliente sin nombre";
+                    return (
+                      <li key={q.id} data-status={q.status} data-id={q.id} className="relative border-t-[1.5px] border-dashed border-cut">
+                        <AppLink
+                          href={`/cotizacion/${q.id}`}
+                          // The ones at the top are opened the most: they are ready before they are tapped.
+                          soon={i < 3}
+                          /* The blue bar marks the row under the pointer or with focus; when pressed, the row sinks. */
+                          className={cn(
+                            "group relative block px-4 py-4 transition-[background-color,box-shadow] duration-120 ease-out before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-primary before:opacity-0 before:transition-opacity before:duration-120 hover:bg-muted hover:before:opacity-100 focus-visible:-outline-offset-3! focus-visible:before:opacity-100 active:bg-secondary active:inset-shadow-well has-data-pending:bg-secondary has-data-pending:before:opacity-100 sm:px-6 lg:grid lg:items-center lg:gap-4",
+                            COLUMNS
+                          )}
+                        >
+                          {/* Phone: name and total on the same line; status, deposit and date below. */}
+                          <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
+                            <div className="flex min-w-0 flex-col gap-0.5">
+                              <div className="flex min-w-0 items-baseline gap-2">
+                                <span className="type-heading truncate text-foreground">
+                                  {q.client.name || "Cliente sin nombre"}
+                                </span>
+                                <span className="type-code hidden shrink-0 text-muted-foreground sm:inline">
+                                  {q.folio}
+                                </span>
+                              </div>
+                              <p className="type-caption line-clamp-2 text-muted-foreground lg:line-clamp-1">
+                                {TRADE_LABEL[q.job.trade] || q.job.trade} · {q.job.description}
+                              </p>
+                            </div>
+                            <span
+                              className={cn(
+                                "type-heading tnum shrink-0 lg:hidden",
+                                q.status === "lost" ? "text-muted-foreground line-through" : "text-foreground"
+                              )}
+                            >
+                              {money2(q.total)}
+                            </span>
+                          </div>
+
+                          <div className="hidden min-w-0 lg:block">
+                            {/* Lost: the total struck through, like a canceled ticket. */}
+                            <p
+                              className={cn(
+                                "type-heading tnum truncate",
+                                q.status === "lost" ? "text-muted-foreground line-through" : "text-foreground"
+                              )}
+                            >
+                              {money2(q.total)}
+                            </p>
+                            <p className="type-caption tnum truncate text-muted-foreground">
+                              anticipo {money2(q.deposit)}
+                            </p>
+                          </div>
+
+                          <div
+                            className={cn(
+                              "mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-0",
+                              // Room for the shortcuts, which sit over this line on phones.
+                              (remind || markDeposit) && "max-lg:pr-26"
+                            )}
+                          >
+                            <StatusBadge status={q.status} overdue={q.overdue} />
+                            <span className="type-caption tnum text-muted-foreground lg:hidden">
+                              anticipo {money2(q.deposit)} · {shortDate(q.createdAt)}
+                            </span>
+                          </div>
+
+                          <div className="type-caption hidden text-muted-foreground lg:block">
+                            {shortDate(q.createdAt)}
+                          </div>
+                          <span aria-hidden className="hidden lg:block" />
+
+                          <ChevronRightIcon
+                            aria-hidden
+                            className="hidden size-5 text-muted-foreground transition-[translate,color] duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-foreground lg:block"
+                          />
+                        </AppLink>
+                        {/* Outside the link (a button cannot go inside one) and above it: bottom right on
+                            phones, in their own column on desktop. */}
+                        {(remind || markDeposit) && (
+                          <div className="absolute right-4 bottom-2 flex gap-2 sm:right-6 lg:top-1/2 lg:right-[60px] lg:bottom-auto lg:-translate-y-1/2">
+                            {remind && (
+                              <ReminderButton
+                                quote={q}
+                                variant="outline"
+                                size="icon-sm"
+                                className="hit-44"
+                                label={q.status === "accepted" ? `Pedir el anticipo a ${name} por WhatsApp` : `Mandar recordatorio a ${name} por WhatsApp`}
+                              >
+                                <WhatsAppIcon />
+                              </ReminderButton>
+                            )}
+                            {markDeposit && (
+                              <MarkDepositButton quote={q} variant="outline" size="icon-sm" className="hit-44" label={`Ya recibí el anticipo de ${name}`}>
+                                <BanknoteIcon />
+                              </MarkDepositButton>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {quotes.length > recentQuotes.length && (
+                  <p className="type-caption border-t-[1.5px] border-dashed border-cut px-4 py-3 text-center text-muted-foreground sm:px-6">
+                    Se muestran las {recentQuotes.length} cotizaciones más recientes de {quotes.length}.
+                  </p>
+                )}
+              </QuoteFilter>
+            </Card>
+
+            {/* The numbers go last: on the first visits they overwhelm more than they help. */}
             <section aria-label="Resumen" className="stub-pad overflow-hidden rounded-2xl bg-card shadow-md">
               <Stat
                 label="Anticipos por cobrar"
@@ -118,101 +269,6 @@ export default async function Home() {
                 note={`${won.length} de ${decided.length} que ya decidieron`}
               />
             </section>
-
-            <Card className="gap-0 py-0" data-testid="quotes">
-              <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
-                <CardTitle as="h2">Cotizaciones</CardTitle>
-                <CardAction className="type-code self-center text-muted-foreground">
-                  {quotes.length} en total
-                </CardAction>
-              </CardHeader>
-
-              <QuoteFilter rows={rows}>
-                <div className="type-label hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_170px_80px_20px] gap-4 border-b-[1.5px] border-dashed border-cut px-6 py-2.5 text-muted-foreground lg:grid">
-                  <span>Cliente y trabajo</span>
-                  <span>Total</span>
-                  <span>Estado</span>
-                  <span>Fecha</span>
-                  <span />
-                </div>
-
-                {/* Top border on each row and a -1 px margin: the divider line stays correct even when the filter hides rows. */}
-                <ul className="-mt-px">
-                  {recentQuotes.map((q, i) => (
-                    <li key={q.id} data-status={q.status} data-id={q.id} className="border-t-[1.5px] border-dashed border-cut">
-                      <AppLink
-                        href={`/cotizacion/${q.id}`}
-                        // The ones at the top are opened the most: they are ready before they are tapped.
-                        soon={i < 3}
-                        /* The blue bar marks the row under the pointer or with focus; when pressed, the row sinks. */
-                        className="group relative block px-4 py-4 transition-[background-color,box-shadow] duration-120 ease-out before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-primary before:opacity-0 before:transition-opacity before:duration-120 hover:bg-muted hover:before:opacity-100 focus-visible:-outline-offset-3! focus-visible:before:opacity-100 active:bg-secondary active:inset-shadow-well has-data-pending:bg-secondary has-data-pending:before:opacity-100 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_170px_80px_20px] lg:items-center lg:gap-4"
-                      >
-                        {/* Phone: name and total on the same line; status, deposit and date below. */}
-                        <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
-                          <div className="flex min-w-0 flex-col gap-0.5">
-                            <div className="flex min-w-0 items-baseline gap-2">
-                              <span className="type-heading truncate text-foreground">
-                                {q.client.name || "Cliente sin nombre"}
-                              </span>
-                              <span className="type-code hidden shrink-0 text-muted-foreground sm:inline">
-                                {q.folio}
-                              </span>
-                            </div>
-                            <p className="type-caption line-clamp-2 text-muted-foreground lg:line-clamp-1">
-                              {TRADE_LABEL[q.job.trade] || q.job.trade} · {q.job.description}
-                            </p>
-                          </div>
-                          <span
-                            className={cn(
-                              "type-heading tnum shrink-0 lg:hidden",
-                              q.status === "lost" ? "text-muted-foreground line-through" : "text-foreground"
-                            )}
-                          >
-                            {money2(q.total)}
-                          </span>
-                        </div>
-
-                        <div className="hidden min-w-0 lg:block">
-                          {/* Lost: the total struck through, like a canceled ticket. */}
-                          <p
-                            className={cn(
-                              "type-heading tnum truncate",
-                              q.status === "lost" ? "text-muted-foreground line-through" : "text-foreground"
-                            )}
-                          >
-                            {money2(q.total)}
-                          </p>
-                          <p className="type-caption tnum truncate text-muted-foreground">
-                            anticipo {money2(q.deposit)}
-                          </p>
-                        </div>
-
-                        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-0">
-                          <StatusBadge status={q.status} overdue={q.overdue} />
-                          <span className="type-caption tnum text-muted-foreground lg:hidden">
-                            anticipo {money2(q.deposit)} · {shortDate(q.createdAt)}
-                          </span>
-                        </div>
-
-                        <div className="type-caption hidden text-muted-foreground lg:block">
-                          {shortDate(q.createdAt)}
-                        </div>
-
-                        <ChevronRightIcon
-                          aria-hidden
-                          className="hidden size-5 text-muted-foreground transition-[translate,color] duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-foreground lg:block"
-                        />
-                      </AppLink>
-                    </li>
-                  ))}
-                </ul>
-                {quotes.length > recentQuotes.length && (
-                  <p className="type-caption border-t-[1.5px] border-dashed border-cut px-4 py-3 text-center text-muted-foreground sm:px-6">
-                    Se muestran las {recentQuotes.length} cotizaciones más recientes de {quotes.length}.
-                  </p>
-                )}
-              </QuoteFilter>
-            </Card>
           </>
         )}
       </Container>

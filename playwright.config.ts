@@ -21,11 +21,17 @@ export default defineConfig({
   // With one worker, sign-ups and status changes do not collide.
   fullyParallel: false,
   workers: 1,
-  retries: 0,
+  // In CI one retry tells a flaky test (it passes the second time and is reported as flaky, with the
+  // trace of the first attempt kept) from a broken one. Locally a failure is a failure.
+  retries: process.env.CI ? 1 : 0,
   forbidOnly: !!process.env.CI,
   timeout: 45_000,
   expect: { timeout: 10_000 },
-  reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
+  reporter: [
+    ["list"],
+    ...(process.env.CI ? ([["github"]] as const) : []),
+    ["html", { open: "never", outputFolder: "playwright-report" }],
+  ],
   globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL: BASE_URL,
@@ -58,12 +64,13 @@ export default defineConfig({
   // the server answers without compiling routes on demand. In dev, the first
   // visit to each route compiles and makes the tests slow and unstable, and dev
   // also adds overlays and warnings to the console.
+  // E2E_PREBUILT=1 skips the build: e2e.yml builds once and every shard downloads the result.
   webServer: [{
     command: `node e2e/mail-server.mjs ${SMTP_PORT} ${new URL(MAIL_URL).port}`,
     url: MAIL_URL,
     reuseExistingServer: false,
   }, {
-    command: `node e2e/create-db.mjs && pnpm build && pnpm exec next start -p ${PORT}`,
+    command: `node e2e/create-db.mjs && ${process.env.E2E_PREBUILT ? "" : "pnpm build && "}pnpm exec next start -p ${PORT}`,
     // Answers 503 until the database is ready.
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: false,

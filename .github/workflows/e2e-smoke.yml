@@ -1,0 +1,47 @@
+name: E2E smoke
+
+# Fast feedback on every PR to dev: the tests tagged @smoke (e2e/*.spec.ts), on the phone project only.
+# It does not replace e2e.yml, which still runs all the tests on the PR to main and before publishing.
+# It is not a required check of main on purpose: its name is different from the one in e2e.yml.
+on:
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Humo E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Same settings as compose.yml: the suite creates its own database there.
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: coti
+          POSTGRES_PASSWORD: coti
+          POSTGRES_DB: coti
+        ports:
+          - 5433:5432
+        options: --health-cmd "pg_isready -U coti" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          next-cache: "true"
+          playwright: "true"
+      - run: pnpm test:e2e:smoke
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-smoke-traces
+          path: |
+            playwright-report/
+            test-results/
+            !test-results/.session/
+          retention-days: 7
+          if-no-files-found: ignore
