@@ -92,6 +92,31 @@ test.describe("New account", () => {
     await expect(page.getByTestId("quotes").getByRole("link", { name: new RegExp(q.client.name) })).toBeVisible();
   });
 
+  test("what is typed before the page finishes loading is not erased", async ({ client: page }, info) => {
+    await page.goto("/entrar");
+    await signIn(page, newEmail(info.project.name));
+    await expect(page).toHaveURL(/\/bienvenida$/);
+
+    // Bad signal: the page is visible but its scripts have not arrived.
+    let arrive = () => {};
+    const signal = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await page.reload({ waitUntil: "commit" });
+    await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
+    arrive();
+
+    await page.getByRole("button", { name: /Cambiar las condiciones/ }).click();
+    await expect(page.getByRole("button", { name: /Cerrar las condiciones/ })).toBeVisible();
+    await page.getByLabel("Ciudad").fill("Guadalajara");
+    await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Azoteas del Valle");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByLabel("WhatsApp del negocio")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Nombre del negocio")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
   test("in the onboarding, the prices read from a photo are saved with the sample ones", async ({ client: page }, info) => {
     await page.goto("/entrar");
     await signIn(page, newEmail(info.project.name));
