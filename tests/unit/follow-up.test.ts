@@ -11,6 +11,7 @@ import {
   pendingFollowUps,
   reminderMessage,
   greetingName,
+  nextStep,
 } from "@/lib/follow-up";
 import { questionLink, waLink, waPhone } from "@/lib/whatsapp";
 import { makeQuote } from "./helpers";
@@ -213,5 +214,49 @@ describe("linkDeDuda", () => {
     // With the extension attached it would be another number: better with no link.
     expect(questionLink("(33) 3615-2048 ext. 5", "COT-2026-0001")).toBeNull();
     expect(questionLink("+52 1 33 3615 2048", "COT-2026-0001")).toMatch(/^https:\/\/wa\.me\/523336152048\?/);
+  });
+});
+
+describe("nextStep", () => {
+  const due = "2026-12-10T16:00:00Z";
+  const later = "2026-12-20T16:00:00Z";
+  const kind = (quotes: (ReturnType<typeof q> & { overdue?: boolean })[]) => {
+    const s = nextStep(quotes, NOW);
+    return s.kind === "new" ? "new" : `${s.kind}:${s.quote.id}`;
+  };
+
+  it("without quotes, or with only lost ones, it asks for a new quote", () => {
+    expect(kind([])).toBe("new");
+    expect(kind([q({ id: "x", status: "lost" })])).toBe("new");
+  });
+
+  it("goes in order: deposit, overdue follow-up, draft, expired, waiting, paid", () => {
+    const accepted = q({ id: "accepted", status: "accepted", followUpAt: later });
+    const sentDue = q({ id: "due", status: "sent", followUpAt: due });
+    const draft = q({ id: "draft", status: "draft", createdAt: "2026-12-12T15:30:00Z" });
+    const expired = { ...q({ id: "expired", status: "sent", followUpAt: due }), overdue: true };
+    const waiting = q({ id: "waiting", status: "sent", followUpAt: later, sentAt: "2026-12-11T16:00:00Z" });
+    const paid = q({ id: "paid", status: "deposit_paid" });
+    const all = [paid, waiting, expired, draft, sentDue, accepted];
+    // Each step is handled in turn: the next one comes up.
+    const order: string[] = [];
+    for (let rest = all, s = nextStep(rest, NOW); s.kind !== "new"; s = nextStep(rest, NOW)) {
+      order.push(`${s.kind}:${s.quote.id}`);
+      const done = s.quote;
+      rest = rest.filter((x) => x !== done);
+    }
+    expect(order).toEqual(["deposit:accepted", "follow-up:due", "draft:draft", "expired:expired", "waiting:waiting", "paid:paid"]);
+  });
+
+  it("a just-made draft says it is not sent yet; a forgotten one says since when", () => {
+    const fresh = nextStep([q({ id: "d", status: "draft", createdAt: "2026-12-12T15:30:00Z" })], NOW);
+    expect(fresh).toMatchObject({ kind: "draft", detail: "Está en borrador: tu cliente todavía no la ve" });
+    const old = nextStep([q({ id: "d", status: "draft", createdAt: "2026-12-11T16:00:00Z" })], NOW);
+    expect(old).toMatchObject({ kind: "draft", detail: "La hiciste ayer y no la mandaste" });
+  });
+
+  it("counts the days a waiting client has had the quote", () => {
+    const s = nextStep([q({ id: "w", status: "sent", followUpAt: later, sentAt: "2026-12-11T16:00:00Z" })], NOW);
+    expect(s).toMatchObject({ kind: "waiting", daysSinceSent: 1 });
   });
 });
