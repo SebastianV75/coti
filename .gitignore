@@ -17,4 +17,4 @@ docs/*.png
 test-results/
 playwright-report/
 blob-report/
-evals/resultados/
+evals/results/

@@ -1,5 +1,5 @@
 [Unit]
-Description=Respaldo nocturno de Coti
+Description=Nightly backup of Coti
 
 [Timer]
 OnCalendar=*-*-* 02:30

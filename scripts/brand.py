@@ -1,13 +1,13 @@
 """
-Genera la marca de Coti desde Archivo ExtraBold al 75 % de ancho.
+Generates Coti's brand from Archivo ExtraBold at 75 % of width.
 
-Escribe lib/brand.ts, app/icon.svg, public/brand/*.svg
-y, en la carpeta de trabajo, full.svg y maskable.svg (fuente de apple-icon.png
-y de los PNG de public/brand, que se exportan a 180, 192 y 512 px).
+Writes lib/brand.ts, app/icon.svg, public/brand/*.svg
+and, in the work folder, full.svg and maskable.svg (source of apple-icon.png
+and of the PNGs in public/brand, which are exported at 180, 192 and 512 px).
 
-Uso (desde la raíz del repo, con fonttools instalado):
-    python3 scripts/brand.py /tmp/coti-marca .
-La carpeta de trabajo necesita font/Archivo.ttf, la fuente variable de
+Usage (from the repo root, with fonttools installed):
+    python3 scripts/brand.py /tmp/coti-brand .
+The work folder needs font/Archivo.ttf, the variable font from
 https://github.com/google/fonts/tree/main/ofl/archivo
 """
 import sys, json, os
@@ -28,20 +28,20 @@ def path(chars, scale, tx, ty):
     return pen.getCommands(), x
 def bounds(ch):
     p=BoundsPen(gs); gs[cmap[ord(ch)]].draw(p); return p.bounds
-# Wordmark: origen en (0,0) arriba-izquierda, unidades de fuente
+# Wordmark: origin at (0,0) top left, font units
 top=max(bounds(c)[3] for c in 'coti'); bot=min(bounds(c)[1] for c in 'coti'); xmin=bounds('c')[0]
 d, adv = path('coti', 1, -xmin, top)
 iend = adv - hm[cmap[ord('i')]][0] + bounds('i')[2] - xmin
 dx = iend + GAP
 ww, wh = dx + DOT, top - bot
 word = {'w': r(ww), 'h': r(wh), 'd': d, 'dot': {'x': r(dx), 'y': r(top-DOT), 'size': DOT, 'r': R}}
-# Ícono 1024: "c." centrado
+# 1024 icon: "c." centered
 size=1024; cb=bounds('c'); cw=cb[2]-cb[0]; chh=cb[3]-cb[1]; s=size*0.56/chh
 gx=(size-(cw+GAP+DOT)*s)/2; base=(size+chh*s)/2 + cb[1]*s + size*0.01
 md,_ = path('c', s, gx-cb[0]*s, base)
 mark = {'size': size, 'd': md, 'dot': {'x': r(gx+(cw+GAP)*s), 'y': r(base-DOT*s), 'size': r(DOT*s), 'r': r(R*s)}}
 json.dump({'word':word,'mark':mark}, open(S+'/brand.json','w'))
-C = {'ink':'#111111','paper':'#f3f1eb','blue':'#2b3df0','blueLight':'#8e9aff','cream':'#ffffff','dotDark':'#3d50ff','obra':'#f3cf4a'}
+C = {'ink':'#111111','paper':'#f3f1eb','blue':'#2b3df0','blueLight':'#8e9aff','cream':'#ffffff','dotDark':'#3d50ff','site':'#f3cf4a'}
 def word_svg(fill, dot):
     D=word['dot']
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {word["w"]} {word["h"]}" role="img" aria-label="Coti">'
@@ -58,23 +58,23 @@ open(W+'/public/brand/coti-logo.svg','w').write(word_svg(C['ink'], C['blue']))
 open(W+'/public/brand/coti-logo-claro.svg','w').write(word_svg(C['paper'], C['blueLight']))
 open(W+'/public/brand/coti-icono.svg','w').write(mark_svg())
 os.makedirs(S+'/brand', exist_ok=True)
-open(S+'/brand/full.svg','w').write(mark_svg(rx=0))            # apple/png a sangre
-open(S+'/brand/maskable.svg','w').write(mark_svg(rx=0, inset=0.78))  # zona segura Android
+open(S+'/brand/full.svg','w').write(mark_svg(rx=0))            # apple/png full bleed
+open(S+'/brand/maskable.svg','w').write(mark_svg(rx=0, inset=0.78))  # Android safe zone
 open(W+'/app/icon.svg','w').write(mark_svg())
 ts = f'''/*
- * Marca de Coti: un solo origen para el logo de la app, el ícono y las
- * imágenes para compartir. Los trazos salen de Archivo ExtraBold al 75 % de
- * ancho, convertidos a curvas para que el
- * logo se vea igual aunque la fuente no haya cargado.
- * Se regenera con scripts/brand.py.
+ * Coti brand: a single source for the app logo, the icon and the
+ * images to share. The strokes come from Archivo ExtraBold at 75 % of
+ * width, converted to curves so the
+ * logo looks the same even if the font has not loaded.
+ * Regenerated with scripts/brand.py.
  */
 
 export const BRAND_COLORS = {json.dumps(C, indent=2)} as const;
 
-/** "coti" + punto cuadrado. Origen arriba a la izquierda. */
+/** "coti" + square dot. Origin at the top left. */
 export const WORDMARK = {json.dumps(word, indent=2)} as const;
 
-/** "c." para el ícono, en un lienzo de 1024 × 1024. */
+/** "c." for the icon, on a 1024 × 1024 canvas. */
 export const MARK = {json.dumps(mark, indent=2)} as const;
 '''
 open(W+'/lib/brand.ts','w').write(ts)
