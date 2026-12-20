@@ -1,4 +1,4 @@
-import { createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, together, listQuotes, mx2, test } from "./base";
+import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, together, listQuotes, mx2, test } from "./base";
 import { age, renameBusiness } from "./data";
 import type { APIRequestContext } from "@playwright/test";
 
@@ -12,6 +12,21 @@ async function sent(request: APIRequestContext) {
 }
 
 test.describe("Client link (/pagar/[id])", () => {
+  test("on the phone, the client passes the link on with the system sheet", async ({ page, request }, info) => {
+    test.skip(info.project.name !== "mobile", "the system sheet is only offered on touch screens");
+    await page.addInitScript(() => {
+      navigator.share = async (data) => {
+        (window as unknown as { shared?: ShareData }).shared = data;
+      };
+    });
+    const q = await sent(request);
+    await page.goto(`/pagar/${q.id}`);
+    await page.getByRole("button", { name: "Compartir cotización" }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { shared?: ShareData }).shared?.url))
+      .toBe(`http://localhost:${PORT}/pagar/${q.id}`);
+  });
+
   test("shows concepts, totals and validity, without costs, and lets the client ask through WhatsApp", async ({ client, request }) => {
     // Agent quotes copy the catalog cost into each line item: it must not reach the client.
     const q = await sent(request);

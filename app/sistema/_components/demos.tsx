@@ -21,6 +21,15 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function ToastDemo() {
@@ -75,6 +84,32 @@ export function ConfirmDemo() {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+export function SheetDemo() {
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="ghost-muted">Cambiar anticipo</Button>
+      </SheetTrigger>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>Cambiar anticipo</SheetTitle>
+          <SheetDescription className="tnum">Total con IVA: $12,180.00.</SheetDescription>
+        </SheetHeader>
+        <div className="flex gap-2 border-t-[1.5px] border-dashed border-cut pt-5">
+          <SheetClose asChild>
+            <Button variant="outline" className="flex-1">
+              Cancelar
+            </Button>
+          </SheetClose>
+          <SheetClose asChild>
+            <Button className="flex-1">Guardar</Button>
+          </SheetClose>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 

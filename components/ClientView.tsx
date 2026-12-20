@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, CopyIcon, FileTextIcon, MessageCircleQuestionMarkIcon, TriangleAlertIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, FileTextIcon, MessageCircleQuestionMarkIcon, ShareIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { QuoteStatus } from "@/lib/types";
 import type { QuoteClient } from "@/lib/profit";
 import { depositLabel } from "@/lib/deposit";
 import { money2, TEXT, unitPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
+import { paymentLink, share, useCanShare } from "@/lib/client/send";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
@@ -70,6 +71,16 @@ export default function ClientView({
   const question = questionLink(businessPhone, quote.folio);
   const receipt = receiptLink(businessPhone, quote.folio, money2(quote.deposit));
   const job = quote.job.description.trim();
+  // To pass it to whoever decides with them (partner, building manager). Only where the phone has the sheet.
+  const canShare = useCanShare();
+
+  async function shareQuote() {
+    const r = await share({
+      title: `Cotización ${quote.folio} · ${businessName}`,
+      url: paymentLink(window.location.origin, quote.id),
+    });
+    if (r === "failed") toast.error("No se pudo compartir", { description: "Copie el link desde la barra del navegador." });
+  }
 
   async function accept() {
     setBusy(true);
@@ -166,6 +177,12 @@ export default function ClientView({
                     <MessageCircleQuestionMarkIcon data-icon="inline-start" />
                     Tengo una duda
                   </a>
+                </Button>
+              )}
+              {canShare && (
+                <Button type="button" variant="ghost-muted" className="h-11 w-full" onClick={() => void shareQuote()}>
+                  <ShareIcon data-icon="inline-start" />
+                  Compartir cotización
                 </Button>
               )}
             </div>
