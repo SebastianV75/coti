@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 
 const MAX_BYTES = 4 * 1024;
 
-/** Activa los avisos en este equipo (o actualiza sus llaves). */
+/** Turns on notifications on this device (or updates its keys). */
 export async function POST(req: NextRequest) {
   try {
     const business = await businessFromApi(req.headers);
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** Apaga los avisos en este equipo. */
+/** Turns off notifications on this device. */
 export async function DELETE(req: NextRequest) {
   try {
     const business = await businessFromApi(req.headers);

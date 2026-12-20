@@ -2,16 +2,16 @@ import nodemailer from "nodemailer";
 import { AppError } from "./errors";
 
 /**
- * Dos formas de mandar correo. Con las dos configuradas se usa Resend.
- * - `RESEND_API_KEY`: API de Resend por HTTPS. Sirve aunque el hosting
- *   bloquee SMTP. Pide `COTI_CORREO_DE` con un dominio verificado en Resend.
- * - `SMTP_URL`: cualquier servidor SMTP: smtps://usuario:clave@servidor:465
+ * Two ways to send email. If both are configured, Resend is used.
+ * - `RESEND_API_KEY`: Resend API over HTTPS. Works even if the hosting
+ *   blocks SMTP. Requires `COTI_CORREO_DE` with a domain verified in Resend.
+ * - `SMTP_URL`: any SMTP server: smtps://user:password@server:465
  */
 
 const RESEND_URL = "https://api.resend.com/emails";
 const WAIT_MS = 10_000;
 
-export type Email = { forValue: string; subject: string; text: string; html: string };
+export type Email = { to: string; subject: string; text: string; html: string };
 
 export const EMAIL_FAILED = "No pudimos mandar el correo. Revisa que esté bien escrito e inténtalo otra vez en un momento.";
 
@@ -19,57 +19,57 @@ export function hasEmail(env: Record<string, string | undefined> = process.env):
   return Boolean(env.SMTP_URL?.trim() || (env.RESEND_API_KEY?.trim() && env.COTI_CORREO_DE?.trim()));
 }
 
-async function sendViaResend(key: string, de: string, { forValue, subject, text, html }: Email): Promise<void> {
+async function sendViaResend(key: string, from: string, { to, subject, text, html }: Email): Promise<void> {
   const res = await fetch(RESEND_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: de, to: [forValue], subject: subject, text: text, html }),
+    body: JSON.stringify({ from, to: [to], subject, text, html }),
     signal: AbortSignal.timeout(WAIT_MS),
   });
-  if (!res.ok) throw new Error(`Resend respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) throw new Error(`Resend responded ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
 
 export async function sendEmail(email: Email): Promise<void> {
-  const { forValue, subject, text, html } = email;
+  const { to, subject, text, html } = email;
   const key = process.env.RESEND_API_KEY?.trim();
-  const de = process.env.COTI_CORREO_DE?.trim();
-  if (key && de) {
+  const from = process.env.COTI_CORREO_DE?.trim();
+  if (key && from) {
     try {
-      return await sendViaResend(key, de, email);
+      return await sendViaResend(key, from, email);
     } catch (err) {
-      console.error("[coti] no se pudo mandar el correo:", err instanceof Error ? err.message : err);
+      console.error("[coti] could not send the email:", err instanceof Error ? err.message : err);
       throw new AppError(EMAIL_FAILED, 502);
     }
   }
   const url = process.env.SMTP_URL?.trim();
   if (!url) {
     if (process.env.NODE_ENV === "production") {
-      console.error("[coti] falta RESEND_API_KEY con COTI_CORREO_DE, o SMTP_URL: no se puede mandar correo");
+      console.error("[coti] missing RESEND_API_KEY with COTI_CORREO_DE, or SMTP_URL: cannot send email");
       throw new AppError("El correo de Coti no está disponible en este momento. Inténtalo más tarde.", 503);
     }
-    // En tu equipo no hace falta un servidor de correo: el código sale en la terminal.
-    console.info(`[coti] correo para ${forValue}: ${subject}\n${text}`);
+    // On your machine you do not need a mail server: the code is printed in the terminal.
+    console.info(`[coti] email for ${to}: ${subject}\n${text}`);
     return;
   }
   const transport = nodemailer.createTransport(url, {
-    from: de || undefined,
+    from: from || undefined,
   });
   try {
-    await transport.sendMail({ to: forValue, subject: subject, text: text, html });
+    await transport.sendMail({ to, subject, text, html });
   } catch (err) {
-    // El error de SMTP puede traer la dirección del destinatario: solo va al log del servidor.
-    console.error("[coti] no se pudo mandar el correo:", err instanceof Error ? err.message : err);
+    // The SMTP error may contain the recipient's address: it only goes to the server log.
+    console.error("[coti] could not send the email:", err instanceof Error ? err.message : err);
     throw new AppError(EMAIL_FAILED, 502);
   } finally {
     transport.close();
   }
 }
 
-/** Correo con el código de acceso. El código va en el asunto para copiarlo desde la notificación. */
-export function codeEmail(forValue: string, code: string, minutes: number): Email {
+/** Email with the access code. The code goes in the subject so it can be copied from the notification. */
+export function codeEmail(to: string, code: string, minutes: number): Email {
   const notice = `Vence en ${minutes} minutos. Si no lo pediste, ignora este correo: nadie puede entrar sin el código.`;
   return {
-    forValue,
+    to,
     subject: `${code} es tu código de Coti`,
     text: `Tu código para entrar a Coti es ${code}.\n\n${notice}`,
     html: `<!doctype html><html lang="es"><body style="margin:0;padding:24px;background:#f3f1eb;font-family:Arial,sans-serif;color:#111111">

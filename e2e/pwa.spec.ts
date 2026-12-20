@@ -7,8 +7,8 @@ import { ownerBusiness } from "./data";
 import { expect, expectNoHorizontalOverflow, test } from "./base";
 import { BASE_URL } from "./env";
 
-// Avisos al celular e invitación a instalar.
-// El Chromium completo: en el headless recortado las notificaciones siempre salen bloqueadas.
+// Phone notifications and install invitation.
+// Full Chromium: in the trimmed-down headless one, notifications always come out blocked.
 test.use({ channel: "chromium" });
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e";
@@ -16,11 +16,11 @@ const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
 /**
- * Las pruebas no tienen servicio push: la suscripción del navegador es de mentira (se guarda en
- * localStorage) y el resto es real: permiso, service worker, API y base. También cuenta cuántas
- * veces se pide el permiso.
+ * The tests have no push service: the browser subscription is fake (it is saved in
+ * localStorage) and the rest is real: permission, service worker, API and database. It also counts how
+ * many times the permission is requested.
  */
-async function pushDeMentira(context: BrowserContext, endpoint = ENDPOINT) {
+async function fakePush(context: BrowserContext, endpoint = ENDPOINT) {
   await context.grantPermissions(["notifications"], { origin: BASE_URL });
   await context.addInitScript((endpoint) => {
     const KEY = "e2e:push";
@@ -41,27 +41,27 @@ async function pushDeMentira(context: BrowserContext, endpoint = ENDPOINT) {
 }
 
 const permissionRequests = (page: Page) => page.evaluate(() => (window as Window & { __permissionRequests?: number }).__permissionRequests);
-const savedOnes = async (endpoint = ENDPOINT) =>
+const savedSubscriptions = async (endpoint = ENDPOINT) =>
   getDb().select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
 const card = (page: Page) => page.locator("#avisos");
 
-// Ninguna prueba deja equipos: las que aceptan cotizaciones no deben intentar mandar nada.
+// No test leaves devices behind: the ones that accept quotes must not try to send anything.
 test.afterEach(async () => {
   await getDb().delete(pushSubscriptions);
 });
 
-test.describe("Avisos al celular (Mi negocio)", () => {
-  test("se activan al tocar el botón, se recuerdan y se desactivan", async ({ page, context }) => {
-    await pushDeMentira(context);
+test.describe("Phone notifications (Mi negocio)", () => {
+  test("they are turned on by tapping the button, remembered and turned off", async ({ page, context }) => {
+    await fakePush(context);
     await page.goto("/negocio");
     const enable = card(page).getByRole("button", { name: "Activar avisos" });
     await expect(enable).toBeVisible();
-    expect(await permissionRequests(page), "nada se pide al cargar").toBe(0);
+    expect(await permissionRequests(page), "nothing is requested on load").toBe(0);
 
     await enable.click();
     await expect(card(page).getByRole("status")).toHaveText("Avisos activados en este equipo");
     expect(await permissionRequests(page)).toBe(1);
-    expect(await savedOnes()).toMatchObject([{ businessId: await ownerBusiness() }]);
+    expect(await savedSubscriptions()).toMatchObject([{ businessId: await ownerBusiness() }]);
     expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration("/"))?.active?.scriptURL)).toBe(
       `${BASE_URL}/sw.js`
     );
@@ -72,13 +72,13 @@ test.describe("Avisos al celular (Mi negocio)", () => {
 
     await card(page).getByRole("button", { name: "Desactivar avisos" }).click();
     await expect(enable).toBeVisible();
-    await expect.poll(async () => (await savedOnes()).length).toBe(0);
+    await expect.poll(async () => (await savedSubscriptions()).length).toBe(0);
   });
 
-  test("al cerrar sesión, el equipo deja de recibir avisos", async ({ client: page }, info) => {
+  test("on signing out, the device stops receiving notifications", async ({ client: page }, info) => {
     const endpoint = `${ENDPOINT}-salir`;
-    await pushDeMentira(page.context(), endpoint);
-    // Cuenta aparte: cerrar la sesión de la suite dejaría sin sesión a las demás pruebas.
+    await fakePush(page.context(), endpoint);
+    // Separate account: signing out of the suite's session would leave the other tests without a session.
     const email = `avisos-${info.project.name}-${Date.now()}@ejemplo.mx`;
     const api = page.request;
     const headers = { Origin: BASE_URL };
@@ -91,14 +91,14 @@ test.describe("Avisos al celular (Mi negocio)", () => {
     await page.goto("/negocio");
     await card(page).getByRole("button", { name: "Activar avisos" }).click();
     await expect(card(page).getByRole("status")).toHaveText("Avisos activados en este equipo");
-    expect(await savedOnes(endpoint)).toHaveLength(1);
+    expect(await savedSubscriptions(endpoint)).toHaveLength(1);
 
     await page.getByRole("button", { name: "Cerrar sesión" }).click();
     await expect(page.getByRole("link", { name: "Crear mi cuenta" }).first()).toBeVisible();
-    expect(await savedOnes(endpoint)).toHaveLength(0);
+    expect(await savedSubscriptions(endpoint)).toHaveLength(0);
   });
 
-  test("si el navegador los tiene bloqueados, lo dice", async ({ page }) => {
+  test("if the browser has them blocked, it says so", async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "denied" }));
     await page.goto("/negocio");
     await expect(card(page)).toContainText("Tu navegador tiene bloqueados los avisos de Coti");
@@ -106,13 +106,13 @@ test.describe("Avisos al celular (Mi negocio)", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test("si el navegador no tiene push, lo dice", async ({ page }) => {
+  test("if the browser has no push, it says so", async ({ page }) => {
     await page.addInitScript(() => delete (window as unknown as { PushManager?: unknown }).PushManager);
     await page.goto("/negocio");
     await expect(card(page)).toContainText("Este navegador no puede mostrar avisos");
   });
 
-  test("la API solo acepta suscripciones de un servicio push y con sesión", async ({ request, client }) => {
+  test("the API only accepts subscriptions from a push service and with a session", async ({ request, client }) => {
     const keys = { p256dh: Buffer.alloc(65, 4).toString("base64url"), auth: Buffer.alloc(16, 1).toString("base64url") };
     const data = { endpoint: "https://127.0.0.1/x", keys };
     expect((await request.post("/api/avisos", { data, headers: { Origin: BASE_URL } })).status()).toBe(400);
@@ -121,7 +121,7 @@ test.describe("Avisos al celular (Mi negocio)", () => {
     expect(foreign.status()).toBe(403);
   });
 
-  test("el service worker muestra el aviso y al tocarlo abre la cotización", async ({ page, context }) => {
+  test("the service worker shows the notification and tapping it opens the quote", async ({ page, context }) => {
     await context.grantPermissions(["notifications"], { origin: BASE_URL });
     await page.goto("/negocio");
     const cdp = await context.newCDPSession(page);
@@ -138,8 +138,8 @@ test.describe("Avisos al celular (Mi negocio)", () => {
     const worker = await ready;
     await expect.poll(() => registrationId).not.toBe("");
 
-    // Leer getNotifications() mientras el aviso se guarda hace que Chromium lo descarte:
-    // no se lee hasta que el worker termine de mostrarlo.
+    // Reading getNotifications() while the notification is being saved makes Chromium discard it:
+    // it is not read until the worker finishes showing it.
     await worker.evaluate(() => {
       const sw = self as unknown as { registration: ServiceWorkerRegistration; shownItem: Promise<void> };
       const show = sw.registration.showNotification.bind(sw.registration);
@@ -157,7 +157,7 @@ test.describe("Avisos al celular (Mi negocio)", () => {
       );
     await expect.poll(shown).toEqual([{ title: notice.title, body: notice.body, url: notice.url }]);
 
-    // Abrir una ventana exige un toque real: se anota qué habría abierto.
+    // Opening a window requires a real tap: it is noted what it would have opened.
     const opened = await worker.evaluate(async () => {
       const sw = self as unknown as {
         registration: ServiceWorkerRegistration;
@@ -177,10 +177,10 @@ test.describe("Avisos al celular (Mi negocio)", () => {
   });
 });
 
-test.describe("Avisos en iPhone sin instalar", () => {
+test.describe("Notifications on iPhone without installing", () => {
   test.use({ userAgent: IPHONE });
 
-  test("pide instalar primero, y el tablero explica cómo", async ({ page }) => {
+  test("asks to install first, and the dashboard explains how", async ({ page }) => {
     await page.goto("/negocio");
     await expect(card(page)).toContainText("En iPhone, primero instala Coti");
     await expect(card(page).getByRole("button")).toHaveCount(0);
@@ -197,7 +197,7 @@ test.describe("Avisos en iPhone sin instalar", () => {
   });
 });
 
-/** Lo que manda Android/Chrome cuando la app se puede instalar. */
+/** What Android/Chrome sends when the app can be installed. */
 const offerInstall = (page: Page, outcome: "accepted" | "dismissed") =>
   page.evaluate((outcome) => {
     const w = window as Window & { __installs?: number };
@@ -210,13 +210,13 @@ const offerInstall = (page: Page, outcome: "accepted" | "dismissed") =>
     return e.defaultPrevented;
   }, outcome);
 
-test.describe("Invitación a instalar", () => {
+test.describe("Install invitation", () => {
   const invite = (page: Page) => page.getByRole("region", { name: "Instalar Coti" });
 
-  test("con el aviso del navegador ofrece el botón, aunque haya llegado en otra pantalla", async ({ page }) => {
+  test("with the browser notice it offers the button, even if it arrived on another screen", async ({ page }) => {
     await page.goto("/negocio");
     await page.waitForLoadState("networkidle");
-    expect(await offerInstall(page, "accepted"), "sin la barra propia del navegador").toBe(true);
+    expect(await offerInstall(page, "accepted"), "without the browser's own bar").toBe(true);
     await page.getByRole("banner").getByRole("link", { name: "Coti, inicio" }).click();
 
     await expect(invite(page)).toBeVisible();
@@ -226,7 +226,7 @@ test.describe("Invitación a instalar", () => {
     expect(await page.evaluate(() => (window as Window & { __installs?: number }).__installs)).toBe(1);
   });
 
-  test("si dice que no en el diálogo, no se vuelve a ofrecer", async ({ page }) => {
+  test("if it says no in the dialog, it is not offered again", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     await offerInstall(page, "dismissed");
@@ -239,7 +239,7 @@ test.describe("Invitación a instalar", () => {
     await expect(invite(page)).toHaveCount(0);
   });
 
-  test("ya instalada no se ofrece", async ({ page }) => {
+  test("already installed, it is not offered", async ({ page }) => {
     await page.addInitScript(() => {
       const original = window.matchMedia.bind(window);
       window.matchMedia = (q) => (q.includes("standalone") ? ({ ...original(q), matches: true } as MediaQueryList) : original(q));
@@ -251,7 +251,7 @@ test.describe("Invitación a instalar", () => {
     await expect(invite(page)).toHaveCount(0);
   });
 
-  test("el cliente no ve la invitación en su cotización", async ({ client }) => {
+  test("the client does not see the invitation in their quote", async ({ client }) => {
     await client.goto("/pagar/e2e-enviada");
     await client.waitForLoadState("networkidle");
     expect(await offerInstall(client, "accepted")).toBe(false);

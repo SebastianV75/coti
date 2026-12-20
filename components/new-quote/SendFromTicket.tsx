@@ -18,10 +18,10 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 
 /**
- * Mandar sin salir de /nueva. Con teléfono, "Enviar por WhatsApp" abre el chat con el mismo
- * mensaje que la página de la cotización y la marca como enviada. Sin teléfono, primero se
- * guarda (la misma ruta que "Coti pregunta") y luego aparece el botón: abrir WhatsApp después
- * de esperar al servidor lo bloquearía el navegador como ventana emergente.
+ * Send without leaving /nueva. With a phone, "Enviar por WhatsApp" opens the chat with the same
+ * message as the quote page and marks it as sent. Without a phone, it is saved
+ * first (the same route as "Coti pregunta") and then the button appears: opening WhatsApp after
+ * waiting for the server would be blocked by the browser as a pop-up.
  */
 export default function SendFromTicket({ quote }: { quote: Quote }) {
   const uid = useId();
@@ -34,7 +34,7 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
   const sendRef = useRef<HTMLAnchorElement | null>(null);
   const refresh = useRefresh();
 
-  // El campo desaparece al guardar: el foco pasa al botón que lo reemplaza.
+  // The field disappears on save: focus moves to the button that replaces it.
   useEffect(() => {
     if (justSaved) sendRef.current?.focus();
   }, [justSaved]);
@@ -89,7 +89,7 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
               const r = await changeStatus(quote.id, "sent");
               if (r.ok) return refresh();
               setSent(false);
-              toast.error(r.title, { description: r.detailText });
+              toast.error(r.title, { description: r.detail });
             }}
           >
             <WhatsAppIcon data-icon="inline-start" />

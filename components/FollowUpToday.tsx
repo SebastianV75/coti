@@ -16,31 +16,31 @@ import type { QuoteStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { waLink } from "@/lib/whatsapp";
 
-/** Lo que tarda en cerrarse la fila pospuesta. */
+/** How long the postponed row takes to close. */
 const EXIT_MS = 220;
 
-/** Lo mínimo de cada cotización pendiente; lo arma el servidor para que el texto de fechas no cambie al hidratar. */
+/** The minimum for each pending quote; built by the server so the date text does not change on hydration. */
 export type FollowUpItem = {
   id: string;
   folio: string;
-  /** Borrador: se hizo hace horas y no se mandó; la acción es terminarla, no recordar. */
+  /** Draft: made hours ago and not sent; the action is to finish it, not to remind. */
   status: Extract<QuoteStatus, "sent" | "accepted" | "draft">;
   client: string;
   phone: string;
   job: string;
   total: number;
   deposit: number;
-  /** "Enviada hace 4 días" o "La hiciste ayer y no la mandaste", ya redactado. */
-  detailText: string;
+  /** "Enviada hace 4 días" or "La hiciste ayer y no la mandaste", already worded. */
+  detail: string;
 };
 
 export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
   const refresh = useRefresh();
   const [postponed, setPostponed] = useState<ReadonlySet<string>>(new Set());
-  // Fila que se está cerrando: se queda montada lo que dura la animación y luego sale de la lista.
+  // Row being closed: it stays mounted for as long as the animation lasts and then leaves the list.
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
 
-  // El origen se lee después de montar: leerlo en el render rompe la hidratación.
+  // The origin is read after mounting: reading it during render breaks hydration.
   const [origin, setOrigin] = useState("https://coti.mx");
   useEffect(() => setOrigin(window.location.origin), []);
 
@@ -48,7 +48,7 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
   const toHandle = visible.filter((i) => !leaving.has(i.id)).length;
 
   async function postpone(item: FollowUpItem) {
-    // La fila se cierra al tocar; si el servidor no lo guarda, vuelve y se avisa.
+    // The row closes on tap; if the server does not save it, it comes back and a notice is shown.
     setLeaving((prev) => new Set(prev).add(item.id));
     const close = setTimeout(() => setPostponed((prev) => new Set(prev).add(item.id)), EXIT_MS);
     const goBack = () => {
@@ -90,7 +90,7 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
         </CardTitle>
         {toHandle > 0 && (
           <CardAction className="self-center">
-            {/* En celular solo el número: con el texto completo, el título se partía en dos líneas. */}
+            {/* On phones only the number: with the full text, the title broke into two lines. */}
             <Badge variant="warning" className="tnum">
               {toHandle}
               <span className="max-sm:sr-only"> por atender</span>
@@ -100,7 +100,7 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
       </CardHeader>
 
       {visible.length === 0 ? (
-        /* Al día: una línea basta. Lo que tenga días sin respuesta aparece aquí solo. */
+        /* Up to date: one line is enough. Anything with days without a response shows up here on its own. */
         <p
           role="status"
           className={cn(
@@ -153,11 +153,11 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
                         ) : (
                           <ClockIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                         )}
-                        {item.detailText}
+                        {item.detail}
                       </p>
                     </div>
 
-                    {/* En celular van lado a lado: mandar ocupa lo ancho, posponer lo justo. */}
+                    {/* On phones they sit side by side: send takes the wide part, postpone just what it needs. */}
                     <div className="flex shrink-0 items-center gap-2">
                       {draft ? (
                         <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">

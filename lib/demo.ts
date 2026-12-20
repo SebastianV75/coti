@@ -5,14 +5,14 @@ import type { PriceEntry } from "./types";
 import { DEMO_MARK } from "./client-details";
 
 /**
- * Modo demo (sin llave de IA). Sin nota devuelve la cotización de ejemplo de siempre.
- * Con nota escrita la lee con reglas simples y deterministas (sin IA): oficio por
- * palabras clave, área ("8 por 12", "unos 90 metros"), cliente y teléfono. Lo que no
- * viene en la nota se anota en faltantes en vez de inventarse. También reconoce en la nota
- * los demás conceptos de Mis precios (por sus palabras).
+ * Demo mode (no AI key). Without a note it returns the usual sample quote.
+ * With a written note it reads it with simple, deterministic rules (no AI): trade by
+ * keywords, area ("8 por 12", "unos 90 metros"), client and phone. Whatever the note
+ * does not say goes into missing instead of being made up. It also recognizes in the note
+ * the other concepts of "Mis precios" (by their words).
  *
- * Las reglas y el ejemplo nombran los conceptos con los ids de `CATALOG`. Cada negocio guarda
- * los suyos con otros ids, así que `delNegocio` los busca por nombre en su lista.
+ * The rules and the sample name concepts with the ids of `CATALOG`. Each business stores
+ * its own with other ids, so `ofBusiness` looks them up by name in its list.
  */
 
 const SAMPLE: AgentRead = {
@@ -52,7 +52,7 @@ const plain = (s: string) =>
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "");
 
-/** Palabras que delatan cada oficio; gana el que más aparece. */
+/** Words that give away each trade; the one that appears most wins. */
 const KEYWORDS: Record<string, RegExp> = {
   impermeabilizacion: /impermeab|azotea|gotera|filtra|goteando|techo|losa/g,
   pintura: /pint|fachada|resan|plaste|esmalte|vinilica/g,
@@ -61,7 +61,7 @@ const KEYWORDS: Record<string, RegExp> = {
   albanileria: /block|firme|barda|albanil|muro nuevo|levantar (un )?muro|colado/g,
 };
 
-/** Oficios mencionados en la nota, del más al menos mencionado. */
+/** Trades mentioned in the note, from most to least mentioned. */
 export function detectTrades(note: string): string[] {
   const t = plain(note);
   return Object.entries(KEYWORDS)
@@ -73,7 +73,7 @@ export function detectTrades(note: string): string[] {
 
 const NUM = String.raw`(\d+(?:[.,]\d+)?)`;
 
-/** Área en m² escrita en la nota: "8 por 12", "8x12 m", "90 m2", "unos 90 metros". */
+/** Area in m² written in the note: "8 por 12", "8x12 m", "90 m2", "unos 90 metros". */
 export function parseArea(note: string): number | null {
   const t = plain(note).replace(/(\d),(\d)/g, "$1.$2");
   const dims = t.match(new RegExp(`${NUM}\\s*(?:m(?:ts|etros)?\\s*)?(?:por|x|×|\\*)\\s*${NUM}`));
@@ -82,13 +82,13 @@ export function parseArea(note: string): number | null {
   return area ? Number(area[1]) : null;
 }
 
-/** Metros lineales de grieta si la nota los dice ("5 metros de grieta"). */
+/** Linear meters of crack if the note gives them ("5 metros de grieta"). */
 function parseCrack(note: string): number | null {
   const m = plain(note).match(new RegExp(`${NUM}\\s*(?:ml|metros?|mts|m)\\s*(?:lineales\\s*)?(?:de|en)\\s+(?:grieta|fisura)`));
   return m ? Number(m[1].replace(",", ".")) : null;
 }
 
-/** Número antes de una palabra: "6 contactos" → 6. */
+/** Number before a word: "6 contactos" → 6. */
 function countOf(note: string, word: RegExp): number | null {
   const m = plain(note).match(new RegExp(`(\\d+)\\s+(?:${word.source})`));
   return m ? Number(m[1]) : null;
@@ -102,7 +102,7 @@ export function parseClient(note: string): { name: string; phone: string } {
   return { name, phone: tel.length >= 10 ? tel : "" };
 }
 
-/** Dirección si la nota trae calle y número: "Avenida Patria 1200, en Zapopan". */
+/** Address if the note has a street and number: "Avenida Patria 1200, en Zapopan". */
 export function parseAddress(note: string): string {
   const m = note.match(/\b(?:Av\.?|Avenida|Calle|Calzada|Calz\.?|Boulevard|Blvd\.?|Privada|Prol\.?|Paseo)\s+[^.,\n]*?\d+(?:[^.\n]*)?/);
   return m ? m[0].trim().replace(/[,\s]+$/, "") : "";
@@ -110,7 +110,7 @@ export function parseAddress(note: string): string {
 
 const PLACE = /\b(azotea|techo|losa|sala|recamara|recámara|cocina|baño|bano|fachada|cochera|barda|patio|bodega|oficina|comedor|departamento|casa)\b/i;
 
-/** Área de ejemplo del demo cuando la nota no la trae (se avisa en faltantes). */
+/** Demo sample area when the note does not give one (flagged in missing). */
 const EXAMPLE_AREA: Record<string, number> = { impermeabilizacion: 78, pintura: 40, albanileria: 12 };
 
 function demoConcepts(trade: string, note: string, area: number | null): ParsedConcept[] {
@@ -155,7 +155,7 @@ function demoConcepts(trade: string, note: string, area: number | null): ParsedC
 
 const AREA = new Set(["m²", "m³"]);
 
-/** Cantidad dicha justo antes del concepto: "2 minisplits" → 2, "un minisplit" → 1. */
+/** Quantity said right before the concept: "2 minisplits" → 2, "un minisplit" → 1. */
 function quantityBefore(note: string, entry: PriceEntry, area: number | null): number | null {
   const canon = canonUnit(entry.unit);
   if (canon && AREA.has(canon)) return canon === "m²" ? area : null;
@@ -168,8 +168,8 @@ function quantityBefore(note: string, entry: PriceEntry, area: number | null): n
   return null;
 }
 
-/** El mismo concepto en la lista del negocio; si no lo tiene, queda fuera de catálogo con su nombre. */
-function ofBusiness(readItem: ParsedConcept, catalog: readonly PriceEntry[]): ParsedConcept {
+/** The same concept in the business's list; if it does not have it, it stays outside the catalog with its name. */
+function fromBusinessCatalog(readItem: ParsedConcept, catalog: readonly PriceEntry[]): ParsedConcept {
   if (catalog.some((p) => p.id === readItem.id)) return readItem;
   const base = CATALOG.find((p) => p.id === readItem.id);
   if (!base) return readItem;
@@ -178,7 +178,7 @@ function ofBusiness(readItem: ParsedConcept, catalog: readonly PriceEntry[]): Pa
   return entry ? { ...readItem, id: entry.id } : { ...readItem, id: OUTSIDE_CATALOG, description: base.concept };
 }
 
-/** Conceptos del negocio que la nota menciona. */
+/** Business concepts that the note mentions. */
 function ownConcepts(note: string, catalog: readonly PriceEntry[], area: number | null): { entry: PriceEntry; readItem: ParsedConcept }[] {
   return catalog
     .filter((p) => conceptInText(p.concept, note))
@@ -188,12 +188,12 @@ function ownConcepts(note: string, catalog: readonly PriceEntry[], area: number 
     }));
 }
 
-/** Lectura del modo demo. Determinista: la misma nota da siempre la misma cotización. */
+/** Demo mode reading. Deterministic: the same note always gives the same quote. */
 export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG): AgentRead {
   const text = note?.trim() ?? "";
   if (!text) {
     const sample = structuredClone(SAMPLE);
-    return { ...sample, concepts: sample.concepts.map((c) => ofBusiness(c, catalog)) };
+    return { ...sample, concepts: sample.concepts.map((c) => fromBusinessCatalog(c, catalog)) };
   }
 
   const missing: string[] = [];
@@ -227,8 +227,8 @@ export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG
     .filter(Boolean)
     .join(" ");
 
-  const rules = trades.length || !ownItems.length ? demoConcepts(trade, text, area).map((c) => ofBusiness(c, catalog)) : [];
-  // Lo que ya reconocieron las reglas no se repite: las cantidades se sumarían.
+  const rules = trades.length || !ownItems.length ? demoConcepts(trade, text, area).map((c) => fromBusinessCatalog(c, catalog)) : [];
+  // What the rules already recognized is not repeated: the quantities would add up.
   const alreadyRead = new Set(rules.map((c) => c.id));
 
   const name = client.name.split(" ")[0];

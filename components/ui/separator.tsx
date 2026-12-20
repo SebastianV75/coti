@@ -16,7 +16,7 @@ function Separator({
       decorative={decorative}
       orientation={orientation}
       className={cn(
-        /* Línea de corte: guiones, como en la impresión de un ticket. */
+        /* Cut line: dashes, as in a ticket printout. */
         "shrink-0 border-cut data-horizontal:w-full data-horizontal:border-t-[1.5px] data-horizontal:border-dashed data-vertical:self-stretch data-vertical:border-l-[1.5px] data-vertical:border-dashed",
         className
       )}

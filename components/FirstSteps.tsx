@@ -5,11 +5,11 @@ import type { Quote } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
- * Guía del tablero para una cuenta nueva: qué falta para mandar la primera cotización. Sale
- * de los datos guardados, así que cada paso se marca solo. Con los tres listos devuelve null.
+ * Dashboard guide for a new account: what is missing to send the first quote. It comes
+ * from the saved data, so each step is checked off on its own. With all three done it returns null.
  */
 export default function FirstSteps({ withPrices, quotes }: { withPrices: boolean; quotes: Pick<Quote, "id" | "status">[] }) {
-  const sentOut = quotes.some((q) => q.status !== "draft");
+  const hasSent = quotes.some((q) => q.status !== "draft");
   const steps = [
     {
       ready: withPrices,
@@ -26,7 +26,7 @@ export default function FirstSteps({ withPrices, quotes }: { withPrices: boolean
       action: "Hacer una cotización",
     },
     {
-      ready: sentOut,
+      ready: hasSent,
       title: "Mándala por WhatsApp",
       text: "Tu cliente la ve y la acepta desde su celular.",
       href: quotes[0] ? `/cotizacion/${quotes[0].id}` : undefined,
@@ -68,7 +68,7 @@ export default function FirstSteps({ withPrices, quotes }: { withPrices: boolean
                   {p.title}
                   {p.ready && <span className="sr-only"> (listo)</span>}
                 </h3>
-                {/* Solo el paso que toca lleva explicación: los demás se leen por su título. */}
+                {/* Only the current step carries an explanation: the others are read by their title. */}
                 {i === current && <p className="type-caption max-w-[56ch] text-muted-foreground">{p.text}</p>}
               </div>
             </div>

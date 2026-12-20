@@ -56,20 +56,20 @@ export default function QuoteActions({
   overdue = false,
 }: {
   quote: Quote;
-  /** Enviada y ya pasó su vigencia: el cliente no la puede aceptar hasta renovarla. */
+  /** Sent and its validity has passed: the client cannot accept it until it is renewed. */
   overdue?: boolean;
-  /** Coti pide un dato arriba: WhatsApp deja de ser el botón azul hasta que se complete. */
+  /** Coti asks for a detail above: WhatsApp stops being the blue button until it is completed. */
   asking?: boolean;
-  /** Sin teléfono, wa.me abriría un chat sin destinatario: el botón espera a que se escriba. */
+  /** Without a phone, wa.me would open a chat with no recipient: the button waits until one is entered. */
   noPhone?: boolean;
-  /** Con qué se edita el anticipo; null cuando el monto ya quedó acordado o no hay total. */
+  /** What the deposit is edited with; null when the amount is already agreed or there is no total. */
   deposit?: { cost: number | null; paymentTerms: string } | null;
 }) {
   const router = useRouter();
   const refresh = useRefresh();
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
-  // Lo que cambia en el servidor (el cliente acepta desde su link) llega aquí al refrescar;
-  // Navegacion refresca al volver a la app.
+  // What changes on the server (the client accepts from their link) arrives here on refresh;
+  // Navigation refreshes on returning to the app.
   const [serverStatus, setServerStatus] = useState(quote.status);
   if (quote.status !== serverStatus) {
     setServerStatus(quote.status);
@@ -77,7 +77,7 @@ export default function QuoteActions({
   }
 
   const [busy, setBusy] = useState(false);
-  // El marcatextos solo se dibuja cuando el estado cambia aquí, no al abrir la página.
+  // The highlighter is only drawn when the status changes here, not on page open.
   const initialStatus = useRef(quote.status);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -86,7 +86,7 @@ export default function QuoteActions({
     return () => clearTimeout(t);
   }, [copied]);
 
-  // Al cambiar de estado, el botón tocado desaparece: el foco pasa a la siguiente acción.
+  // On a status change, the tapped button disappears: focus moves to the next action.
   const actionsRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
   useEffect(() => {
@@ -98,18 +98,18 @@ export default function QuoteActions({
   const payUrl = paymentLink(useOrigin(), quote.id);
   const message = quoteMessage(quote, payUrl);
   const waUrl = waLink(quote.client.phone, message);
-  // Enviada: el seguimiento; aceptada: el link del anticipo. El mismo texto que usa el tablero.
+  // Sent: the follow-up; accepted: the deposit link. The same text the dashboard uses.
   const followUp = reminderMessage({ ...quote, status }, payUrl);
   const waFollowUp = waLink(quote.client.phone, followUp);
 
   async function change(next: QuoteStatus) {
-    // Se revisa antes de deshabilitar el botón, que al deshabilitarse suelta el foco.
-    // Solo si el foco estaba en estas acciones (enviar por WhatsApp abre otra pestaña).
-    // Los que se confirman en un diálogo quedan fuera de este bloque y también desaparecen.
+    // It is checked before disabling the button, which releases focus when disabled.
+    // Only if focus was on these actions (sending by WhatsApp opens another tab).
+    // The ones confirmed in a dialog stay out of this block and also disappear.
     const hadFocus =
       next === "lost" ||
       next === "deposit_paid" || (actionsRef.current?.contains(document.activeElement) ?? false);
-    // El siguiente paso sale de inmediato; si el servidor no lo guarda, se regresa y se avisa.
+    // The next step shows up immediately; if the server does not save it, it is reverted and a notice is shown.
     const before = status;
     setBusy(true);
     focusNext.current = hadFocus;
@@ -120,7 +120,7 @@ export default function QuoteActions({
     } else {
       focusNext.current = hadFocus;
       setStatus(before);
-      toast.error(r.title, { description: r.detailText });
+      toast.error(r.title, { description: r.detail });
     }
     setBusy(false);
   }
@@ -162,7 +162,7 @@ export default function QuoteActions({
     setBusy(false);
   }
 
-  // En $0.00 no hay nada que mandar: primero se agregan los conceptos.
+  // At $0.00 there is nothing to send: concepts are added first.
   const noConcepts = quote.items.length === 0;
   const draft = status === "draft";
   const sent = status === "sent";
@@ -182,17 +182,17 @@ export default function QuoteActions({
   };
 
   /**
-   * Botón de WhatsApp. Sin teléfono, wa.me abriría un chat sin destinatario: queda
-   * desactivado y dice por qué (el aviso va una sola vez, debajo del botón principal).
+   * WhatsApp button. Without a phone, wa.me would open a chat with no recipient: it is left
+   * disabled and says why (the notice goes only once, below the main button).
    */
-  const waButton = (label: string, href: string, principal: boolean, onClick?: () => void) =>
+  const waButton = (label: string, href: string, primary: boolean, onClick?: () => void) =>
     noPhone ? (
       <Button key={label} variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-no-phone">
         <WhatsAppIcon data-icon="inline-start" />
         <span className="truncate">{label}</span>
       </Button>
     ) : (
-      <Button key={label} asChild variant={principal && !asking ? "default" : "outline"} size="lg" className="w-full">
+      <Button key={label} asChild variant={primary && !asking ? "default" : "outline"} size="lg" className="w-full">
         <a href={href} target="_blank" rel="noreferrer" onClick={onClick}>
           <WhatsAppIcon data-icon="inline-start" />
           <span className="truncate">{label}</span>
@@ -232,7 +232,7 @@ export default function QuoteActions({
         {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} />}
       </div>
 
-      {/* Corte de talón: arriba el dinero, abajo lo que toca hacer. */}
+      {/* Stub cut: money on top, what is left to do below. */}
       <div className="ticket-cut" />
       <div className="mx-3 mt-4 flex flex-col gap-1 rounded-xl bg-muted px-3 py-3.5 inset-shadow-well">
         <p className="type-label text-muted-foreground">Qué sigue</p>
@@ -254,7 +254,7 @@ export default function QuoteActions({
         )}
         {quote.followUpAt && ((sent && !expired) || accepted) && (
           <p className="type-caption text-muted-foreground">
-            {/* Una fecha que ya pasó no se promete: se dice que ya toca. */}
+            {/* A date that has already passed is not promised: it says it is due now. */}
             {Date.parse(quote.followUpAt) <= Date.now()
               ? `Le toca seguimiento desde el ${longDate(quote.followUpAt)}.`
               : `Te lo recordamos el ${longDate(quote.followUpAt)}.`}
@@ -263,7 +263,7 @@ export default function QuoteActions({
       </div>
 
       <div ref={actionsRef} className="flex flex-col gap-2.5 p-5">
-        {/* El botón principal siempre es el siguiente paso; los demás quedan como secundarios. */}
+        {/* The main button is always the next step; the others stay secondary. */}
         {draft && !noConcepts && (
           <>
             {waButton("Enviar por WhatsApp", waUrl, true, () => {
@@ -349,7 +349,7 @@ export default function QuoteActions({
           </Button>
         )}
 
-        {/* Atajos: lo que se consulta de vez en cuando, en una sola fila para no apilar botones. */}
+        {/* Shortcuts: what is consulted from time to time, in a single row so buttons are not stacked. */}
         {!noConcepts && (
           <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
             {sent && (
@@ -377,7 +377,7 @@ export default function QuoteActions({
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            {/* El mensaje se ve como le llega al cliente: un globo de chat. */}
+            {/* The message looks the way it reaches the client: a chat bubble. */}
             <div className="px-3 pb-3">
               <p className="type-body-sm whitespace-pre-wrap break-words rounded-xl rounded-tr-none bg-success-soft px-3.5 py-3 text-foreground shadow-sm">
                 {sent || accepted ? followUp : message}
@@ -401,7 +401,7 @@ export default function QuoteActions({
                 try {
                   await navigator.clipboard.writeText(payUrl);
                   track("quote_link_copied");
-                  // Copiar el link es mandarlo: el cliente solo puede aceptar una cotización enviada.
+                  // Copying the link is sending it: the client can only accept a sent quote.
                   if (draft) void change("sent");
                   setCopied(true);
                   toast.success("Link copiado", {
@@ -414,7 +414,7 @@ export default function QuoteActions({
                 }
               }}
             >
-              {/* El icono cambia a palomita un momento: confirma sin esperar al aviso. */}
+              {/* The icon changes to a check mark for a moment: it confirms without waiting for the notice. */}
               <span
                 key={copied ? "ok" : "link"}
                 data-icon="inline-start"
@@ -461,8 +461,8 @@ export default function QuoteActions({
 }
 
 /**
- * Acción de consulta: icono arriba y texto corto abajo, para que tres quepan en una fila del celular.
- * Sin `href` queda desactivada (WhatsApp sin teléfono). `nombre` alarga el texto para lector de pantalla.
+ * Reference action: icon on top and short text below, so three fit in one phone row.
+ * Without `href` it is disabled (WhatsApp without a phone). `name` lengthens the text for the screen reader.
  */
 function Shortcut({
   href,
@@ -494,7 +494,7 @@ function Shortcut({
   );
 }
 
-/** Pregunta antes de lo que no se deshace. `children` es el botón que la abre. */
+/** Asks before anything that cannot be undone. `children` is the button that opens it. */
 function Confirm({
   title,
   text,
@@ -522,7 +522,7 @@ function Confirm({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{cancel}</AlertDialogCancel>
-          {/* El cambio se ve de inmediato y quita este botón de la pantalla: espera a que el diálogo se cierre. */}
+          {/* The change shows immediately and removes this button from the screen: it waits for the dialog to close. */}
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
             onClick={() => setTimeout(onConfirm, DIALOG_CLOSE_MS)}

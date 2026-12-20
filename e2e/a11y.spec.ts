@@ -15,7 +15,7 @@ const PAGES = [
   { name: "design-system", route: "/sistema" },
 ];
 
-/** Lo que se abre sin cuenta. */
+/** What opens without an account. */
 const PUBLIC_PAGES = [
   { name: "landing", route: "/" },
   { name: "sign-in", route: "/entrar" },
@@ -26,8 +26,8 @@ const PUBLIC_PAGES = [
 ];
 
 async function review(page: Page): Promise<Result[]> {
-  // A media transición, el contraste medido no es el que se ve al final. Las que mueve el scroll
-  // no terminan solas (y no tocan la opacidad): solo se esperan las de tiempo.
+  // Mid-transition, the measured contrast is not what is seen at the end. The ones driven by scroll
+  // do not finish on their own (and do not touch opacity): only the timed ones are awaited.
   await page.evaluate(() =>
     Promise.all(
       document
@@ -39,7 +39,7 @@ async function review(page: Page): Promise<Result[]> {
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
-  // Las moderadas y menores no rompen la suite; quedan como anotación informativa.
+  // Moderate and minor ones do not break the suite; they are kept as informational annotations.
   for (const v of violations.filter((x) => x.impact !== "serious" && x.impact !== "critical")) {
     test.info().annotations.push({
       type: "a11y-info",
@@ -50,12 +50,12 @@ async function review(page: Page): Promise<Result[]> {
 }
 
 /**
- * Falla con cualquier violación seria o crítica que NO esté en el baseline documentado
- * (e2e/a11y-baseline.ts). Lo que sí está en el baseline se reporta como anotación del test
- * para que el agente de UI lo arregle; al arreglarse se quita del baseline.
+ * Fails on any serious or critical violation that is NOT in the documented baseline
+ * (e2e/a11y-baseline.ts). What is in the baseline is reported as a test annotation
+ * for the UI agent to fix; once fixed, it is removed from the baseline.
  */
 function check(name: string, project: string, found: Result[], info: TestInfo) {
-  const newOnes: string[] = [];
+  const newViolations: string[] = [];
   for (const v of found) {
     const targets = v.nodes.map((n) => n.target.join(" "));
     const known = A11Y_BASELINE[`${name}:${v.id}`] ?? [];
@@ -67,13 +67,13 @@ function check(name: string, project: string, found: Result[], info: TestInfo) {
       });
     }
     if (noBaseline.length || !known.length) {
-      newOnes.push(`${v.id} (${v.impact}): ${v.help}\n    ${noBaseline.join("\n    ")}`);
+      newViolations.push(`${v.id} (${v.impact}): ${v.help}\n    ${noBaseline.join("\n    ")}`);
     }
   }
-  expect(newOnes, `Violaciones nuevas de accesibilidad en ${name} (${project})`).toEqual([]);
+  expect(newViolations, `New accessibility violations in ${name} (${project})`).toEqual([]);
 }
 
-test.describe("Accesibilidad (axe, serias y críticas)", () => {
+test.describe("Accessibility (axe, serious and critical)", () => {
   for (const { name, route } of PAGES) {
     test(`${name} (${route})`, async ({ page }, info) => {
       await page.goto(route);
@@ -83,14 +83,14 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
   }
 
   for (const { name, route } of PUBLIC_PAGES) {
-    test(`sin sesión: ${name} (${route})`, async ({ client }, info) => {
+    test(`signed out: ${name} (${route})`, async ({ client }, info) => {
       await client.goto(route);
       await client.waitForLoadState("networkidle");
       check(name, info.project.name, await review(client), info);
     });
   }
 
-  test("bienvenida: los tres pasos", async ({ client }, info) => {
+  test("bienvenida: the three steps", async ({ client }, info) => {
     const email = `a11y-${info.project.name}-${Date.now()}@ejemplo.mx`;
     expect((await client.request.post("/api/acceso/codigo", { data: { email } })).ok()).toBe(true);
     const code = await codeFor(email);
@@ -111,7 +111,7 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     check("onboarding-3", info.project.name, await review(client), info);
   });
 
-  test("nueva: consola del agente con la cotización lista", async ({ page }, info) => {
+  test("nueva: agent console with the quote ready", async ({ page }, info) => {
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
@@ -119,7 +119,7 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     check("new-quote-ready", info.project.name, await review(page), info);
   });
 
-  test("nueva: con el ejemplo cargado y con la cotización lista", async ({ page }, info) => {
+  test("nueva: with the example loaded and with the quote ready", async ({ page }, info) => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Usar el ejemplo" }).click();
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
@@ -129,20 +129,20 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     check("new-quote-example-ready", info.project.name, await review(page), info);
   });
 
-  test("cotizacion: mensaje de WhatsApp desplegado", async ({ page }, info) => {
+  test("cotizacion: WhatsApp message expanded", async ({ page }, info) => {
     await page.goto("/cotizacion/e2e-borrador");
     await page.getByText("Ver el mensaje de WhatsApp").click();
     check("quote-message", info.project.name, await review(page), info);
   });
 
-  test("cotizacion: editor abierto", async ({ page }, info) => {
+  test("cotizacion: editor open", async ({ page }, info) => {
     await page.goto("/cotizacion/e2e-borrador");
     await page.getByRole("button", { name: "Editar cotización" }).click();
     await expect(page.getByRole("heading", { name: "Editar cotización" })).toBeFocused();
     check("quote-editor", info.project.name, await review(page), info);
   });
 
-  test("404 por defecto", async ({ page, allowConsole }, info) => {
+  test("default 404", async ({ page, allowConsole }, info) => {
     allowConsole.push(/status of 404/);
     await page.goto("/cotizacion/no-existe");
     check("404", info.project.name, await review(page), info);

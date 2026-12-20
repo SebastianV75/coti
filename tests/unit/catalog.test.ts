@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, TRADE_LABEL, categoryKey, categoriesOf, tradeLabel } from "@/lib/catalog";
 
-/** Slugs que guardan las cotizaciones de las primeras versiones. */
+/** Slugs stored by the quotes of the early versions. */
 const TRADES = Object.keys(TRADE_LABEL);
 
-describe("catálogo", () => {
-  it("cada entrada de ejemplo tiene id, precio positivo, unidad y una categoría de los oficios de siempre", () => {
+describe("catalog", () => {
+  it("each example entry has id, positive price, unit and a category from the usual trades", () => {
     for (const p of CATALOG) {
       expect(p.id).toMatch(/^[a-z0-9-]+$/);
       expect(p.price).toBeGreaterThan(0);
@@ -15,12 +15,12 @@ describe("catálogo", () => {
     expect(new Set(CATALOG.map((p) => p.id)).size).toBe(CATALOG.length);
   });
 
-  it("no repite conceptos dentro de una categoría", () => {
+  it("does not repeat concepts within a category", () => {
     const keys = CATALOG.map((p) => `${categoryKey(p.category)}|${p.concept.toLowerCase()}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it("la categoría de cada oficio de siempre coincide con su etiqueta y tiene al menos un concepto", () => {
+  it("the category of each usual trade matches its label and has at least one concept", () => {
     expect(categoriesOf(CATALOG).map(categoryKey).sort()).toEqual([...TRADES].sort());
     for (const o of TRADES) {
       expect(TRADE_LABEL[o]).toBeTruthy();
@@ -29,12 +29,12 @@ describe("catálogo", () => {
     }
   });
 
-  it("categoriaKey ignora acentos, mayúsculas y espacios", () => {
+  it("categoryKey ignores accents, case and spaces", () => {
     expect(categoryKey("  Impermeabilización ")).toBe("impermeabilizacion");
     expect(categoryKey("Climas y Refrigeración")).toBe(categoryKey("climas y refrigeracion"));
   });
 
-  it("etiquetaOficio muestra los slugs de cotizaciones guardadas y deja pasar categorías nuevas", () => {
+  it("tradeLabel shows the slugs of saved quotes and lets new categories through", () => {
     expect(tradeLabel("plomeria")).toBe("Plomería");
     expect(tradeLabel("Climas")).toBe("Climas");
   });

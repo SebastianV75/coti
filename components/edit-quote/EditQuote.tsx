@@ -21,9 +21,9 @@ const EDIT_ANCHOR = "#editar";
 type Editable = Pick<Quote, "id" | "status" | "client" | "job" | "transcript"> & { items: EditableLineItem[] };
 
 /**
- * El dueño corrige lo que entendió Coti: partidas, datos del cliente y del trabajo, en un solo
- * formulario que se guarda de una vez. Mientras está abierto, la cotización (`children`) se
- * oculta: así no se manda una versión a medio corregir. Al guardar, la página se vuelve a leer.
+ * The owner corrects what Coti understood: line items, client and job details, in a single
+ * form that is saved at once. While it is open, the quote (`children`) is
+ * hidden: that way a half-corrected version is not sent. On save, the page is read again.
  */
 export default function EditQuote({
   quote,
@@ -43,21 +43,21 @@ export default function EditQuote({
   const [details, setDetails] = useState(base);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [busy, setBusy] = useState(false);
-  // El botón que abre el editor y el título: el foco va y vuelve entre ellos al abrir y cerrar.
+  // The button that opens the editor and the title: focus goes back and forth between them on open and close.
   const openRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const p = useLineItems(quote.items, catalog, titleRef);
 
-  // Se llegó con "Editar cotización" desde el ticket de /nueva. El ancla se quita al abrir, para
-  // que recargar o volver no lo abra otra vez; al guardar no, porque Next aplicaría el cambio de
-  // dirección después de refresh() y dejaría en pantalla los datos anteriores.
+  // Arrived with "Editar cotización" from the ticket in /nueva. The anchor is removed on open, so
+  // that reloading or going back does not open it again; on save it is not, because Next would apply the
+  // address change after refresh() and leave the previous data on screen.
   useLayoutEffect(() => {
     if (window.location.hash !== EDIT_ANCHOR) return;
     setOpen(true);
     requestAnimationFrame(() => window.history.replaceState(null, "", window.location.pathname));
   }, []);
 
-  // El foco se mueve cuando el título o el botón ya están en la página.
+  // Focus moves once the title or the button is already on the page.
   const was = useRef(open);
   useEffect(() => {
     if (was.current === open) return;
@@ -66,13 +66,13 @@ export default function EditQuote({
   }, [open]);
 
   const fieldId = (c: FieldKey) => `${uid}-${c}`;
-  // Vacía desde el principio: se pueden corregir los datos y dejar los conceptos para después.
+  // Empty from the start: the details can be corrected and the concepts left for later.
   const noLineItems = p.rows.length === 0 && p.base.length > 0;
 
-  function openIt() {
-    const currentOnes = detailsOf(quote);
-    setBase(currentOnes);
-    setDetails(currentOnes);
+  function openEditor() {
+    const current = detailsOf(quote);
+    setBase(current);
+    setDetails(current);
     setErrors({});
     p.reset();
     setOpen(true);
@@ -91,29 +91,29 @@ export default function EditQuote({
     const changedItems = FIELDS.filter((c) => details[c].trim() !== base[c].trim());
     const badValues = changedItems.filter((c) => errorOf(c, details[c]));
     setErrors(Object.fromEntries(badValues.map((c) => [c, errorOf(c, details[c])])));
-    const badLineItem = p.changedOnes ? p.review() : null;
+    const badLineItem = p.hasChanges ? p.review() : null;
     const firstItem = badLineItem ?? (badValues.length ? fieldId(badValues[0]) : null);
     if (firstItem) return document.getElementById(firstItem)?.focus();
-    if (!p.changedOnes && changedItems.length === 0) return close();
+    if (!p.hasChanges && changedItems.length === 0) return close();
 
-    const de = (fields: FieldKey[]) => (fields.length ? Object.fromEntries(fields.map((c) => [c, details[c]])) : undefined);
+    const pick = (fields: FieldKey[]) => (fields.length ? Object.fromEntries(fields.map((c) => [c, details[c]])) : undefined);
     setBusy(true);
     const r = await saveChanges(quote.id, {
-      lineItems: p.changedOnes ? p.body() : undefined,
+      lineItems: p.hasChanges ? p.body() : undefined,
       details: changedItems.length
         ? {
-            client: de(changedItems.filter((c) => FROM_CLIENT.includes(c))),
-            job: de(changedItems.filter((c) => !FROM_CLIENT.includes(c))),
+            client: pick(changedItems.filter((c) => FROM_CLIENT.includes(c))),
+            job: pick(changedItems.filter((c) => !FROM_CLIENT.includes(c))),
           }
         : undefined,
     });
     setBusy(false);
     if ("error" in r) {
-      toast.error(r.error, { description: r.detailText });
+      toast.error(r.error, { description: r.detail });
       return;
     }
     const notifications = [
-      p.changedOnes && `Nuevo total: ${money2(r.quote.total)}.`,
+      p.hasChanges && `Nuevo total: ${money2(r.quote.total)}.`,
       quote.status === "sent" && "El cliente tiene la versión anterior: reenvíasela por WhatsApp.",
     ].filter(Boolean);
     toast.success("Cotización guardada", { description: notifications.join(" ") || undefined });
@@ -126,7 +126,7 @@ export default function EditQuote({
       <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
         {header}
         {!open && (
-          <Button ref={openRef} variant="outline" className="h-11 w-full sm:w-auto" onClick={openIt}>
+          <Button ref={openRef} variant="outline" className="h-11 w-full sm:w-auto" onClick={openEditor}>
             <PencilIcon data-icon="inline-start" />
             Editar cotización
           </Button>
@@ -134,7 +134,7 @@ export default function EditQuote({
       </div>
 
       {open && (
-        /* overflow-clip y no hidden: hidden haría de la tarjeta un contenedor de scroll y la barra de Guardar no se pegaría. */
+        /* overflow-clip and not hidden: hidden would turn the card into a scroll container and the Guardar bar would not stick. */
         <Card className="animate-rise mt-6 overflow-clip">
           <form
             onSubmit={save}
@@ -188,7 +188,7 @@ export default function EditQuote({
               <DetailsFields uid={uid} fieldId={fieldId} details={details} errors={errors} write={write} />
             </div>
 
-            {/* En celular el formulario es largo: Guardar queda pegado abajo, como en /negocio. */}
+            {/* On phones the form is long: Guardar stays stuck to the bottom, as in /negocio. */}
             <div className="flex gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-(--card-spacing) max-sm:border-t max-sm:bg-card/95 max-sm:px-(--card-spacing) max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm sm:justify-end">
               <Button
                 type="button"

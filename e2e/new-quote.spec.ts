@@ -4,11 +4,11 @@ import { expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base"
 
 const PHOTO = path.join(__dirname, "fixtures", "azotea.jpg");
 
-// Resultado fijo del modo demo (lib/ai.ts demoRead): 4 conceptos del catálogo.
+// Fixed result of demo mode (lib/ai.ts demoRead): 4 concepts from the catalog.
 const DEMO = { subtotal: 22720, iva: 3635.2, total: 26355.2, deposit: 13177.6 };
 
 const STEPS = [
-  // Con nota escrita y sin audio, el agente dice que leyó la nota.
+  // With a written note and no audio, the agent says it read the note.
   /Escuché la nota de voz|No había audio: leí la nota escrita/,
   /Leí \d+ fotos? del trabajo/,
   "Consulté tus precios",
@@ -28,7 +28,7 @@ async function waitForQuote(page: Page) {
 }
 
 test.describe("Nueva cotización (/nueva)", () => {
-  test("con una foto: el agente muestra sus pasos y llega a la cotización", async ({ page }) => {
+  test("with a photo: the agent shows its steps and reaches the quote", async ({ page }) => {
     await page.goto("/nueva");
     const generate = page.getByRole("button", { name: "Generar cotización" });
     await expect(generate).toBeDisabled();
@@ -44,7 +44,7 @@ test.describe("Nueva cotización (/nueva)", () => {
 
     const console = await waitForQuote(page);
     await expect(console.getByText("Total con IVA")).toBeVisible();
-    // Con centavos, igual que en la cotización y el PDF: $13,177.60, no $13,178.
+    // With cents, same as in the quote and the PDF: $13,177.60, not $13,178.
     await expect(console.getByText(mx2(DEMO.total), { exact: true })).toBeVisible();
     await expect(console).toContainText(`Anticipo para arrancar: ${mx2(DEMO.deposit)}`);
     await expect(console).toContainText(`Subtotal ${mx2(DEMO.subtotal)} + IVA = ${mx2(DEMO.total)}`);
@@ -58,7 +58,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByText(folio).first()).toBeVisible();
     await expect(page.getByRole("main").getByText("Borrador", { exact: true })).toBeVisible();
 
-    // La cotización quedó guardada con una foto y los importes del demo.
+    // The quote was saved with a photo and the demo amounts.
     const id = page.url().split("/").pop()!;
     const q = await getQuote(page.request, id);
     expect(q.photos).toBe(1);
@@ -67,7 +67,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     expect(q.steps).toHaveLength(STEPS.length);
   });
 
-  test("con nota de voz grabada (micrófono simulado) y foto", async ({ page }) => {
+  test("with a recorded voice note (simulated microphone) and photo", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
 
@@ -88,7 +88,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page).toHaveURL(/\/cotizacion\//);
   });
 
-  test("solo con nota escrita (sin foto ni audio)", async ({ page }) => {
+  test("with only a written note (no photo or audio)", async ({ page }) => {
     await page.goto("/nueva");
     const generate = page.getByRole("button", { name: "Generar cotización" });
     const note = page.getByLabel(/Nota escrita/);
@@ -105,14 +105,14 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
-  test("Usar el ejemplo: carga foto, nota de voz y nota, corre el agente y llega a la cotización", async ({ page }, info) => {
+  test("Usar el ejemplo: loads photo, voice note and note, runs the agent and reaches the quote", async ({ page }, info) => {
     await page.goto("/nueva");
     await expect(page.getByRole("heading", { name: /¿Primera vez\?/ })).toBeVisible();
     const generate = page.getByRole("button", { name: "Generar cotización" });
     await expect(generate).toBeDisabled();
 
     await page.getByRole("button", { name: "Usar el ejemplo" }).click();
-    // Se ve lo que se cargó antes de que corra nada.
+    // What was loaded is seen before anything runs.
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
     await expect(page.getByText("1/6", { exact: true })).toBeVisible();
@@ -120,12 +120,12 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.locator("audio")).toHaveCount(1);
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue(/Ricardo Ortega.*8 por 12/);
     await expect(generate).toBeEnabled();
-    // La consola explica lo que va a hacer en escritorio; en celular aparece hasta generar.
+    // The console explains what it is going to do on desktop; on a phone it appears only on generating.
     const plan = page.getByText("Cuando le des generar", { exact: false });
     if (info.project.name === "mobile") await expect(plan).toBeHidden();
     else await expect(plan).toBeVisible();
 
-    // Es el flujo de siempre: el mismo POST con foto, audio y nota.
+    // It is the usual flow: the same POST with photo, audio and note.
     const httpRequest = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/quotes");
     await generate.click();
     const body = (await httpRequest).postDataBuffer()!.toString("latin1");
@@ -147,7 +147,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     expect(q.steps).toHaveLength(STEPS.length);
   });
 
-  test("quitar el ejemplo deja el formulario vacío", async ({ page }) => {
+  test("removing the example leaves the form empty", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Usar el ejemplo" }).click();
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
@@ -161,7 +161,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
   });
 
-  test("con el ejemplo, si el límite de uso responde 429 se muestra el mensaje de la API", async ({ page, allowConsole }) => {
+  test("with the example, if the usage limit responds 429 the API message is shown", async ({ page, allowConsole }) => {
     allowConsole.push(/status of 429/);
     const message = "Vas muy rápido: ya armaste varias cotizaciones seguidas. Espera unos minutos y vuelve a intentarlo.";
     await page.route("**/api/quotes", (route) =>
@@ -175,17 +175,17 @@ test.describe("Nueva cotización (/nueva)", () => {
 
     const alert = page.getByRole("alert").filter({ hasText: message });
     await expect(alert).toBeVisible();
-    // Sin "revisa tu conexión": el aviso ya dice qué hacer.
+    // Without "revisa tu conexión": the notice already says what to do.
     await expect(alert).not.toContainText("conexión");
     await expect(page.getByText("Se detuvo")).toBeVisible();
     await expect(page.getByText(/Espera unos minutos y toca/)).toBeVisible();
-    // Lo cargado sigue ahí y se puede reintentar.
+    // What was loaded is still there and can be retried.
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
     await expectNoHorizontalOverflow(page);
   });
 
-  test("quitar una foto antes de generar", async ({ page }) => {
+  test("remove a photo before generating", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles([PHOTO, PHOTO]);
     await expect(page.getByText("2/6", { exact: true })).toBeVisible();
@@ -196,8 +196,8 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
   });
 
-  test("si el servidor falla muestra el error y permite reintentar", async ({ page, allowConsole }) => {
-    // El navegador registra la respuesta 500 simulada como error de recurso: es lo esperado aquí.
+  test("if the server fails it shows the error and allows retrying", async ({ page, allowConsole }) => {
+    // The browser logs the simulated 500 response as a resource error: it is expected here.
     allowConsole.push(/status of 500/);
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
@@ -216,14 +216,14 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeVisible();
     await expect(page.getByText("Se detuvo")).toBeVisible();
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
-    // Lo capturado sigue ahí.
+    // What was entered is still there.
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await waitForQuote(page);
   });
 
-  test("en celular no hay desbordamiento horizontal ni antes ni después de generar", async ({ page }) => {
+  test("on a phone there is no horizontal overflow before or after generating", async ({ page }) => {
     await page.goto("/nueva");
     await expectNoHorizontalOverflow(page);
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
@@ -233,13 +233,13 @@ test.describe("Nueva cotización (/nueva)", () => {
   });
 });
 
-test.describe("Nueva cotización: mandarla desde el ticket", () => {
+test.describe("Nueva cotización: send it from the ticket", () => {
   async function ticketId(page: Page) {
     const href = await page.getByRole("link", { name: /Ver la cotización completa/ }).getAttribute("href");
     return href!.split("/").pop()!;
   }
 
-  test("con teléfono: Enviar por WhatsApp abre wa.me y la marca como enviada", async ({ page, externalHits }) => {
+  test("with a phone: Enviar por WhatsApp opens wa.me and marks it as sent", async ({ page, externalHits }) => {
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Pintar la sala para Mario Pérez, su cel 33 1234 5678, 40 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
@@ -258,7 +258,7 @@ test.describe("Nueva cotización: mandarla desde el ticket", () => {
     await expect.poll(async () => (await getQuote(page.request, id)).status).toBe("sent");
   });
 
-  test("sin teléfono: lo pide ahí mismo, lo guarda y deja mandarla", async ({ page }) => {
+  test("without a phone: it asks for it right there, saves it and lets it be sent", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Pintar la sala de la casa, unos 30 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
@@ -282,16 +282,16 @@ test.describe("Nueva cotización: mandarla desde el ticket", () => {
     await expect(send).toBeFocused();
     await expect(send).toHaveAttribute("href", /^https:\/\/wa\.me\/523344556677\?text=/);
     expect((await getQuote(page.request, id)).client.phone).toBe("523344556677");
-    // Guardar el teléfono no la manda: sigue en borrador hasta que se toque Enviar.
+    // Saving the phone does not send it: it stays a draft until Enviar is tapped.
     expect((await getQuote(page.request, id)).status).toBe("draft");
   });
 });
 
-test.describe("Nueva cotización: avisos y límites", () => {
-  test("antes de generar, los pasos van en infinitivo", async ({ page }, info) => {
+test.describe("Nueva cotización: notices and limits", () => {
+  test("before generating, the steps are in the infinitive", async ({ page }, info) => {
     await page.goto("/nueva");
     const console = page.getByRole("complementary");
-    // En celular la consola aparece hasta generar: no empuja el botón hacia abajo.
+    // On a phone the console appears only on generating: it does not push the button down.
     if (info.project.name === "mobile") {
       await expect(console).toBeHidden();
       return;
@@ -301,14 +301,14 @@ test.describe("Nueva cotización: avisos y límites", () => {
     await expect(console.getByText("Escuchando la nota de voz")).toHaveCount(0);
   });
 
-  test("con la cotización lista, generar otra vez espera a que cambie algo", async ({ page }) => {
+  test("with the quote ready, generating again waits for something to change", async ({ page }) => {
     await page.goto("/nueva");
     const note = page.getByLabel(/Nota escrita/);
     await note.fill("Pintar la sala de Roberto, 40 metros");
     const generate = page.getByRole("button", { name: "Generar cotización" });
     await generate.click();
     await waitForQuote(page);
-    // Otro toque crearía un duplicado.
+    // Another tap would create a duplicate.
     await expect(generate).toBeDisabled();
     await expect(page.getByText("Ya está lista. Cambia las fotos o las notas para armar otra.")).toBeVisible();
 
@@ -316,7 +316,7 @@ test.describe("Nueva cotización: avisos y límites", () => {
     await expect(generate).toBeEnabled();
   });
 
-  test("una imagen falsa se descarta y las fotos de más se cuentan", async ({ page }) => {
+  test("a fake image is discarded and the extra photos are counted", async ({ page }) => {
     await page.goto("/nueva");
     const zone = page.getByLabel("Tomar o subir foto");
     const notifications = page.getByRole("status");
@@ -331,18 +331,18 @@ test.describe("Nueva cotización: avisos y límites", () => {
     await expect(notifications.filter({ hasText: "Solo caben 6 fotos; 2 no se añadieron." })).toBeVisible();
   });
 
-  test("un archivo que no es foto se avisa en vez de ignorarse", async ({ page }) => {
+  test("a file that is not a photo is flagged instead of ignored", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles({ name: "presupuesto.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
     await expect(page.getByRole("status").filter({ hasText: "“presupuesto.pdf” no es una foto" })).toBeVisible();
     await expect(page.getByText("0/6", { exact: true })).toBeVisible();
 
-    // Al agregar una foto válida, el aviso se va.
+    // When a valid photo is added, the notice goes away.
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
     await expect(page.getByText(/no es una foto/)).toHaveCount(0);
   });
 
-  test("la nota escrita tiene el mismo límite que el servidor y avisa cerca del tope", async ({ page }) => {
+  test("the written note has the same limit as the server and warns near the cap", async ({ page }) => {
     await page.goto("/nueva");
     const note = page.getByLabel(/Nota escrita/);
     await expect(note).toHaveAttribute("maxlength", "2000");
@@ -350,7 +350,7 @@ test.describe("Nueva cotización: avisos y límites", () => {
     await expect(page.getByText("1,700 de 2,000 caracteres")).toBeVisible();
   });
 
-  test("si el servidor responde algo que no es de Coti (502 con HTML), no culpa al internet", async ({ page, allowConsole }) => {
+  test("if the server responds with something that is not from Coti (502 with HTML), it does not blame the internet", async ({ page, allowConsole }) => {
     allowConsole.push(/status of 502/);
     await page.route("**/api/quotes", (route) =>
       route.request().method() === "POST"
@@ -366,7 +366,7 @@ test.describe("Nueva cotización: avisos y límites", () => {
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
   });
 
-  test("sin conexión sí lo dice", async ({ page, allowConsole }) => {
+  test("without a connection it does say so", async ({ page, allowConsole }) => {
     allowConsole.push(/Failed to fetch|ERR_FAILED|net::/);
     await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
     await page.goto("/nueva");
@@ -375,7 +375,7 @@ test.describe("Nueva cotización: avisos y límites", () => {
     await expect(page.getByRole("alert").filter({ hasText: "No hubo conexión con Coti" })).toBeVisible();
   });
 
-  test("la foto se puede elegir de la galería: el campo no fuerza la cámara", async ({ page }) => {
+  test("the photo can be chosen from the gallery: the field does not force the camera", async ({ page }) => {
     await page.goto("/nueva");
     const field = page.getByLabel("Tomar o subir foto");
     await expect(field).toHaveAttribute("accept", "image/*");

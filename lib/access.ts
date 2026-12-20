@@ -1,12 +1,12 @@
 import { MemoryRateStore } from "./security/rate-limit";
 
 /**
- * Cupos para mandar códigos, además del límite por IP del middleware. Evitan llenarle el buzón
- * a alguien y acotan los intentos de adivinar (3 por código).
+ * Quotas for sending codes, in addition to the middleware's per-IP limit. They prevent filling
+ * someone's inbox and bound the guessing attempts (3 per code).
  *
- * - Por correo + IP (estricto): un extraño que pide códigos para tu correo agota su cupo, no el tuyo.
- * - Por correo (más alto): tope de correos a un mismo buzón aunque lleguen de muchas IPs.
- * - Global: tope de códigos mandados por toda la app (cuota y reputación del correo).
+ * - By email + IP (strict): a stranger who requests codes for your email exhausts their own quota, not yours.
+ * - By email (higher): cap on emails to the same inbox even if they come from many IPs.
+ * - Global: cap on codes sent by the whole app (email quota and reputation).
  */
 export const CODE_QUOTAS = { byEmailAndIp: 6, byEmail: 20, global: 1_000 } as const;
 const HOUR = 3_600_000;
@@ -15,8 +15,8 @@ const byEmail = new MemoryRateStore(5_000);
 const global = new MemoryRateStore(1);
 
 /**
- * El buzón que recibe el correo: sin `+etiqueta` y, en Gmail, sin puntos. Solo para la clave del
- * cupo; el correo se manda a la dirección tal cual la escribió la persona.
+ * The inbox that receives the email: without `+tag` and, in Gmail, without dots. Only for the quota
+ * key; the email is sent to the address exactly as the person typed it.
  */
 export function canonicalEmail(email: string): string {
   const at = email.lastIndexOf("@");

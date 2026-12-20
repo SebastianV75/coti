@@ -15,8 +15,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("correo con Resend", () => {
-  it("manda el código por HTTPS con el remitente configurado", async () => {
+describe("email with Resend", () => {
+  it("sends the code over HTTPS with the configured sender", async () => {
     const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     await sendEmail(email);
@@ -32,7 +32,7 @@ describe("correo con Resend", () => {
     });
   });
 
-  it("si Resend lo rechaza o no responde, avisa sin decir por qué al usuario", async () => {
+  it("if Resend rejects it or does not answer, it reports without telling the user why", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("fetch", async () => new Response('{"message":"domain is not verified"}', { status: 403 }));
     await expect(sendEmail(email)).rejects.toMatchObject({ message: EMAIL_FAILED, status: 502 });
@@ -41,7 +41,7 @@ describe("correo con Resend", () => {
     await expect(sendEmail(email)).rejects.toMatchObject({ status: 502 });
   });
 
-  it("hayCorreo pide remitente con Resend; con SMTP basta la dirección", () => {
+  it("hasEmail requires a sender with Resend; with SMTP the address is enough", () => {
     expect(hasEmail({ RESEND_API_KEY: "re_x", COTI_CORREO_DE: DE })).toBe(true);
     expect(hasEmail({ RESEND_API_KEY: "re_x" })).toBe(false);
     expect(hasEmail({ SMTP_URL: "smtp://localhost:1025" })).toBe(true);

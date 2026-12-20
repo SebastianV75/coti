@@ -53,7 +53,7 @@ export default function PhotosStep({
                   alt={`Foto ${i + 1}`}
                   className="size-full object-cover outline outline-1 -outline-offset-1 outline-black/10"
                 />
-                {/* Siempre visible: en celular no existe el hover. */}
+                {/* Always visible: there is no hover on phones. */}
                 <button
                   type="button"
                   onClick={() => onRemove(p.url)}

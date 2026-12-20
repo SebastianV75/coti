@@ -1,4 +1,4 @@
-/** Lo que se le dice a la persona sobre los archivos que no se agregaron, o null si entraron todos. */
+/** What the person is told about the files that were not added, or null if all of them got in. */
 export function photoNotice(rejected: string[], extras: number): string | null {
   const parts: string[] = [];
   if (rejected.length === 1) parts.push(`“${rejected[0]}” no es una foto y no se agregó.`);

@@ -4,25 +4,25 @@ import type { EditedDetails } from "./schemas";
 import type { Quote } from "./types";
 
 /**
- * El dueño corrige los datos del cliente y del trabajo que Coti entendió mal. El mensaje de
- * WhatsApp ya estaba redactado con los datos anteriores, así que se corrige con ellos: si no,
- * el cliente recibiría el nombre o el trabajo equivocado.
+ * The owner corrects the client and job details that Coti misunderstood. The WhatsApp
+ * message was already written with the previous details, so it is corrected using them:
+ * otherwise the client would receive the wrong name or job.
  */
 
 const words = (s: string) => s.match(/[\p{L}\p{N}]+/gu) ?? [];
 const plan = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-/** Sin acentos: se comparan con `plano`. */
+/** Without accents: they are compared with `plan`. */
 const TITLES = new Set(["sr", "sra", "srta", "senor", "senora", "senorita", "don", "dona", "ing", "lic", "arq", "dr", "dra", "mtro", "mtra"]);
 const startsWithTitle = (name: string) => TITLES.has(plan(words(name)[0] ?? ""));
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Cambia `antes` por `despues` solo donde aparece como palabra completa. */
+/** Replaces `before` with `after` only where it appears as a whole word. */
 const replaceWord = (text: string, before: string, after: string) =>
   text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(before)}(?![\\p{L}\\p{N}])`, "giu"), () => after);
 
 /**
- * El mensaje con el nombre corregido; null si no se puede cambiar con seguridad (queda algo
- * del nombre anterior o el saludo lleva un título como "Sra.").
+ * The message with the corrected name; null if it cannot be changed safely (something of
+ * the previous name remains or the greeting carries a title like "Sra.").
  */
 export function renameInMessage(message: string, before: string, after: string): string | null {
   const tokens = (s: string) => words(s).map(plan).filter((p) => p.length > 2);
@@ -30,14 +30,14 @@ export function renameInMessage(message: string, before: string, after: string):
   const inMessage = new Set(tokens(message));
   if (!previous.some((p) => inMessage.has(p))) return message;
 
-  let newValue = replaceWord(message, before.trim(), after);
-  if (newValue === message) {
+  let renamed = replaceWord(message, before.trim(), after);
+  if (renamed === message) {
     if (startsWithTitle(before) || startsWithTitle(after)) return null;
-    newValue = replaceWord(message, words(before)[0] ?? before, words(after)[0] ?? after);
+    renamed = replaceWord(message, words(before)[0] ?? before, words(after)[0] ?? after);
   }
-  const inEffectOnes = new Set(tokens(after));
-  const remaining = new Set(tokens(newValue));
-  return previous.some((p) => !inEffectOnes.has(p) && remaining.has(p)) ? null : newValue;
+  const newNameTokens = new Set(tokens(after));
+  const remaining = new Set(tokens(renamed));
+  return previous.some((p) => !newNameTokens.has(p) && remaining.has(p)) ? null : renamed;
 }
 
 export function applyDetails(

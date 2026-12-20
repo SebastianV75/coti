@@ -2,7 +2,7 @@ import { createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote
 import { age, renameBusiness } from "./data";
 import type { APIRequestContext } from "@playwright/test";
 
-// `page` es el dueño con su sesión; `cliente`, quien abre el link que le llegó por WhatsApp.
+// `page` is the owner with their session; `client` is whoever opens the link they received through WhatsApp.
 
 async function sent(request: APIRequestContext) {
   const q = await createQuote(request);
@@ -11,9 +11,9 @@ async function sent(request: APIRequestContext) {
   return q;
 }
 
-test.describe("Link del cliente (/pagar/[id])", () => {
-  test("muestra conceptos, totales y vigencia, sin costos, y deja preguntar por WhatsApp", async ({ client, request }) => {
-    // Las cotizaciones del agente copian el costo del catálogo en cada partida: no debe llegar al cliente.
+test.describe("Client link (/pagar/[id])", () => {
+  test("shows concepts, totals and validity, without costs, and lets the client ask through WhatsApp", async ({ client, request }) => {
+    // Agent quotes copy the catalog cost into each line item: it must not reach the client.
     const q = await sent(request);
     await client.goto(`/pagar/${q.id}`);
 
@@ -31,22 +31,22 @@ test.describe("Link del cliente (/pagar/[id])", () => {
 
     await expect(client.getByRole("heading", { name: "Anticipo del 50% para apartar la fecha" })).toBeVisible();
     await expect(client.getByText(mx2(q.deposit), { exact: true })).toBeVisible();
-    // La cuenta para depositar sale hasta que acepta.
+    // The account to deposit to appears only after they accept.
     await expect(client.getByText("CLABE")).toHaveCount(0);
 
-    // "Tengo una duda" abre WhatsApp al negocio con el folio.
-    const duda = summary.getByRole("link", { name: "Tengo una duda" });
-    await expect(duda).toHaveAttribute("href", /^https:\/\/wa\.me\/523336152048\?text=/);
-    expect(decodeURIComponent((await duda.getAttribute("href"))!)).toContain(q.folio);
+    // "Tengo una duda" opens WhatsApp to the business with the folio.
+    const question = summary.getByRole("link", { name: "Tengo una duda" });
+    await expect(question).toHaveAttribute("href", /^https:\/\/wa\.me\/523336152048\?text=/);
+    expect(decodeURIComponent((await question.getAttribute("href"))!)).toContain(q.folio);
 
-    // Ni el texto ni el payload de React traen costos o ganancia.
+    // Neither the text nor the React payload carries costs or profit.
     await expect(client.getByText(/costo|ganancia/i)).toHaveCount(0);
     expect(await client.content()).not.toContain("unitCost");
     await expectNoHorizontalOverflow(client);
   });
 
-  test("el aviso del modo demo lo ve el dueño, no el cliente", async ({ page, client, request }) => {
-    // La nota no trae medidas: el demo usa un área de ejemplo y lo avisa en faltantes.
+  test("the demo-mode notice is seen by the owner, not by the client", async ({ page, client, request }) => {
+    // The note has no measurements: the demo uses an example area and flags it in missing items.
     const q = await sent(request);
     expect(q.missing).toContainEqual(expect.stringMatching(/de ejemplo del demo/));
 
@@ -59,7 +59,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     await expect(client.getByText("Las medidas se confirman en la visita.")).toBeVisible();
   });
 
-  test("el cliente acepta, ve a dónde depositar y el dueño marca el anticipo", async ({ page, client, request }) => {
+  test("the client accepts, sees where to deposit and the owner marks the deposit", async ({ page, client, request }) => {
     const q = await sent(request);
     const collectedBefore = (await listQuotes(request))
       .filter((x) => x.status === "deposit_paid")
@@ -72,10 +72,10 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     const ready = client.getByRole("status").filter({ hasText: "Usted aceptó la cotización" });
     await expect(ready).toBeFocused();
 
-    // La CLABE se lee en grupos y se copia con los 18 dígitos juntos.
+    // The CLABE is read in groups and copied with all 18 digits together.
     await expect(client.getByText("032 180 00011835971 9")).toBeVisible();
     await expect(client.getByText("BBVA")).toBeVisible();
-    // Sin titular capturado, la cuenta está a nombre del negocio.
+    // With no account holder entered, the account is in the business's name.
     await expect(client.getByText("A nombre de").locator("..")).toContainText("Impermeabilizaciones Valenzuela");
     await client.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await client.getByRole("button", { name: "Copiar CLABE" }).click();
@@ -88,17 +88,17 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     expect(url.searchParams.get("text")).toContain(`ya deposité el anticipo de ${mx2(q.deposit)} de la cotización ${q.folio}`);
     await expectNoHorizontalOverflow(client);
 
-    // Al recargar sigue aceptada, sin pedirlo otra vez.
+    // On reload it stays accepted, without asking again.
     await client.reload();
     await expect(client.getByText("Usted aceptó la cotización")).toBeVisible();
     await expect(client.getByRole("button", { name: "Acepto la cotización" })).toHaveCount(0);
 
-    // La pantalla del dueño, que seguía abierta, se entera al volver a ella.
+    // The owner's screen, which was still open, finds out when returning to it.
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(page.getByRole("main").getByText("Aceptada", { exact: true })).toBeVisible();
     await expect(page.getByText(/Tu cliente la aceptó desde su link el \d+ de \w+/)).toBeVisible();
 
-    // Solo el dueño dice si llegó el depósito, y se confirma porque no se deshace.
+    // Only the owner says whether the deposit arrived, and it is confirmed because it cannot be undone.
     await page.getByRole("button", { name: "Ya recibí el anticipo" }).click();
     const notice = page.getByRole("alertdialog");
     await expect(notice).toContainText(`¿Ya recibiste ${mx2(q.deposit)}?`);
@@ -108,9 +108,9 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     await expectNoHorizontalOverflow(page);
 
     await expectStatus(request, q.id, "deposit_paid");
-    const savedOne = await getQuote(request, q.id);
-    expect(savedOne).toMatchObject({ status: "deposit_paid", acceptedByClient: true });
-    expect(savedOne.paidAt).toBeTruthy();
+    const saved = await getQuote(request, q.id);
+    expect(saved).toMatchObject({ status: "deposit_paid", acceptedByClient: true });
+    expect(saved.paidAt).toBeTruthy();
 
     await client.reload();
     await expect(client.getByRole("status").filter({ hasText: "Anticipo recibido" })).toBeVisible();
@@ -122,7 +122,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     );
   });
 
-  test("un nombre de negocio largo sin espacios no ensancha la página ni tapa Acepto", async ({ client, request }) => {
+  test("a long business name without spaces does not widen the page or cover Acepto", async ({ client, request }) => {
     const q = await sent(request);
     const before = await renameBusiness(`Ñandú🛠️${"X".repeat(70)}`);
     try {
@@ -136,7 +136,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     }
   });
 
-  test("si no se pudo guardar, dice por qué y deja intentar otra vez", async ({ client, request, allowConsole }) => {
+  test("if it could not be saved, it says why and lets them try again", async ({ client, request, allowConsole }) => {
     allowConsole.push(/status of 503/);
     const q = await sent(request);
     await client.route(`**/api/pagar/${q.id}/aceptar`, (route) =>
@@ -150,7 +150,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     expect((await getQuote(request, q.id)).status).toBe("sent");
   });
 
-  test("una cotización perdida o vencida ya no se puede aceptar", async ({ client, request, allowConsole }) => {
+  test("a lost or expired quote can no longer be accepted", async ({ client, request, allowConsole }) => {
     allowConsole.push(/status of 400/);
     const overdue = await sent(request);
     await age(overdue.id, 40);
@@ -159,14 +159,14 @@ test.describe("Link del cliente (/pagar/[id])", () => {
       await expect(client.getByRole("status").filter({ hasText: "Esta cotización ya no está vigente" })).toBeVisible();
       await expect(client.getByRole("button", { name: "Acepto la cotización" })).toHaveCount(0);
       await expect(client.getByRole("link", { name: "Escribirle por WhatsApp" })).toBeVisible();
-      // La regla está en el servidor, no solo en la pantalla.
+      // The rule is on the server, not just on the screen.
       expect((await client.request.post(`/api/pagar/${id}/aceptar`)).status(), id).toBe(400);
     }
     expect((await getQuote(request, overdue.id)).status).toBe("sent");
     await expectNoHorizontalOverflow(client);
   });
 
-  test("el negocio ve la vencida, la renueva y el cliente ya puede aceptarla", async ({ page, client, request }) => {
+  test("the business sees the expired one, renews it and the client can now accept it", async ({ page, client, request }) => {
     const q = await sent(request);
     await age(q.id, 40);
 
@@ -184,7 +184,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     await expect(client.getByRole("button", { name: "Acepto la cotización" })).toBeVisible();
   });
 
-  test("ya pagada, dice que se recibió y no pide nada", async ({ client }) => {
+  test("already paid, it says it was received and asks for nothing", async ({ client }) => {
     await client.goto("/pagar/e2e-pagada");
     await expect(client.getByRole("heading", { level: 1, name: /^Su cotización de impermeabilización/ })).toBeVisible();
     await expect(client.getByRole("status").filter({ hasText: "Anticipo recibido" })).toBeVisible();
@@ -192,7 +192,7 @@ test.describe("Link del cliente (/pagar/[id])", () => {
     await expect(client.getByRole("button", { name: "Acepto la cotización" })).toHaveCount(0);
   });
 
-  test("baja el PDF sin cuenta y la vista previa del link habla de su cotización", async ({ client, request }) => {
+  test("downloads the PDF without an account and the link preview talks about its quote", async ({ client, request }) => {
     const q = await getQuote(request, "e2e-aceptada");
     await client.goto(`/pagar/${q.id}`);
     await expect(client.getByRole("link", { name: "Descargar PDF" })).toHaveAttribute("href", `/api/quotes/${q.id}/pdf`);

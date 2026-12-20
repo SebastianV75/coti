@@ -11,24 +11,24 @@ import { cn } from "@/lib/utils";
 
 type Filter = "all" | QuoteStatus;
 
-/* Orden del filtro: el camino de una cotización, con "Perdida" al final. */
+/* Filter order: the path of a quote, with "Perdida" at the end. */
 const ORDER: QuoteStatus[] = ["draft", "sent", "accepted", "deposit_paid", "lost"];
 
-/** Con más filas que estas, la lista ya no cabe en una pantalla del celular y aparece el buscador. */
+/** With more rows than this, the list no longer fits on a phone screen and the search box appears. */
 export const SEARCH_FROM = 5;
 
-/** Lo que el buscador necesita de cada fila: `id` es el `data-id` de su `<li>`. */
+/** What the search box needs from each row: `id` is the `data-id` of its `<li>`. */
 export type SearchableRow = { id: string; status: QuoteStatus; text: string };
 
 /*
- * Filtro por estado de la lista del tablero. Las filas las pinta el servidor
- * con `data-status`; aquí solo se cambia `data-filter` y el CSS de globals.css
- * oculta las que no coinciden, así la lista no se vuelve a renderizar.
- * El fondo del botón activo se desliza al nuevo (200 ms, ease-out): se usa
- * muchas veces, así que es corto y no anima las filas.
+ * Filter by status of the dashboard list. The rows are painted by the server
+ * with `data-status`; here only `data-filter` is changed and the CSS in globals.css
+ * hides the ones that do not match, so the list is not rendered again.
+ * The active button's background slides to the new one (200 ms, ease-out): it is used
+ * many times, so it is short and does not animate the rows.
  *
- * El buscador (nombre, folio o trabajo) sigue la misma idea: las filas que no coinciden se
- * ocultan con una regla de CSS por `data-id`, sin volver a pintar la lista.
+ * The search box (name, folio or job) follows the same idea: rows that do not match are
+ * hidden with a CSS rule by `data-id`, without repainting the list.
  */
 export default function QuoteFilter({
   rows,
@@ -49,7 +49,7 @@ export default function QuoteFilter({
   for (const f of rows) has[f.status] = true;
   for (const f of matches) counts[f.status] = (counts[f.status] ?? 0) + 1;
 
-  // Los botones son los de todas las filas, para que no se muevan al escribir; el número sí cambia.
+  // The buttons are those of all the rows, so they do not move while typing; the number does change.
   const options: { key: Filter; label: string; n: number }[] = [
     { key: "all", label: "Todas", n: matches.length },
     ...ORDER.filter((s) => has[s]).map((s) => ({
@@ -61,7 +61,7 @@ export default function QuoteFilter({
 
   const hint = React.useRef<HTMLDivElement>(null);
   const [brand, setBrand] = React.useState<{ x: number; w: number } | null>(null);
-  // La primera medida se pinta sin transición para que el fondo no entre deslizándose.
+  // The first measurement is painted without a transition so the background does not slide in.
   const [ready, setReady] = React.useState(false);
 
   React.useLayoutEffect(() => {

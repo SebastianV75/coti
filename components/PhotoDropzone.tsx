@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CameraIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Zona para tomar, elegir o soltar fotos. Quien la usa valida y guarda los archivos. */
+/** Area to take, choose or drop photos. Whoever uses it validates and saves the files. */
 export default function PhotoDropzone({
   title,
   note,

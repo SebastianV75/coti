@@ -9,7 +9,7 @@ const HUNDREDS = [
   "seiscientos", "setecientos", "ochocientos", "novecientos",
 ];
 
-/** "uno" al final de un grupo se vuelve "un" ante "mil", "millones" o "pesos". */
+/** "uno" at the end of a group becomes "un" before "mil", "millones" or "pesos". */
 function apocope(words: string): string {
   if (words.endsWith("veintiuno")) return words.slice(0, -9) + "veintiún";
   if (words.endsWith("uno")) return words.slice(0, -3) + "un";
@@ -44,7 +44,7 @@ function below1e6(n: number): string {
   return parts.join(" ");
 }
 
-/** Entero de 0 a 999 999 999 999 en palabras, sin apócope final. */
+/** Integer from 0 to 999 999 999 999 in words, without the final apocope. */
 export function integerToWords(n: number): string {
   if (n === 0) return "cero";
   const millions = Math.floor(n / 1e6);
@@ -66,7 +66,7 @@ export function totalInWords(amount: number): string {
   if (pesos > 999_999_999_999) return "";
 
   let words = apocope(integerToWords(pesos));
-  // "un millón de pesos", "dos millones de pesos": se agrega "de" cuando no sobran miles ni unidades.
+  // "un millón de pesos", "dos millones de pesos": "de" is added when no thousands or units are left over.
   const ofMillions = pesos >= 1e6 && pesos % 1e6 === 0;
   const currency = pesos === 1 ? "peso" : ofMillions ? "de pesos" : "pesos";
   if (negative && pesos > 0) words = `menos ${words}`;

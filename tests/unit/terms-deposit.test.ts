@@ -8,50 +8,50 @@ import { INITIAL_TERMS } from "@/lib/business";
 import { saveBusiness } from "@/lib/business-store";
 import { acceptByClient, changeDeposit, editQuote, transitionQuote, clientVersion } from "@/lib/quote-store";
 import { canTransition } from "@/lib/schemas";
-import { BUSINESS, createAccount, ctxId, account, save, readIt, makeQuote, request, setupDb } from "./helpers";
+import { BUSINESS, createAccount, ctxId, account, save, readStored, makeQuote, request, setupDb } from "./helpers";
 
 setupDb();
 
 const me = () => account().businessId;
 const pass = (id: string, a: Parameters<typeof transitionQuote>[2]) => transitionQuote(me(), id, a, canTransition);
-const newOnes = { validityDays: 3, paymentTerms: "Todo por adelantado.", warranty: "Sin garantía." };
-const changeBusiness = () => saveBusiness(account().userId, { ...BUSINESS, ...newOnes });
+const newTerms = { validityDays: 3, paymentTerms: "Todo por adelantado.", warranty: "Sin garantía." };
+const changeBusiness = () => saveBusiness(account().userId, { ...BUSINESS, ...newTerms });
 const originals = { validityDays: BUSINESS.validityDays, paymentTerms: BUSINESS.paymentTerms, warranty: BUSINESS.warranty };
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
-describe("condiciones congeladas", () => {
-  it("al mandarla se queda con las del momento, aunque después cambie Mi negocio", async () => {
+describe("frozen terms", () => {
+  it("when sent it keeps the ones from that moment, even if Mi negocio changes later", async () => {
     await save(makeQuote({ id: "a" }));
-    expect((await readIt("a"))?.terms).toBeUndefined();
+    expect((await readStored("a"))?.terms).toBeUndefined();
     await pass("a", "sent");
     await changeBusiness();
     await pass("a", "accepted");
     await pass("a", "deposit_paid");
-    expect((await readIt("a"))?.terms).toEqual(originals);
+    expect((await readStored("a"))?.terms).toEqual(originals);
   });
 
-  it("un borrador usa las vigentes: las toma hasta que se manda", async () => {
+  it("a draft uses the current ones: it takes them only when it is sent", async () => {
     await save(makeQuote({ id: "b" }));
     await changeBusiness();
     await pass("b", "sent");
-    expect((await readIt("b"))?.terms).toEqual(newOnes);
+    expect((await readStored("b"))?.terms).toEqual(newTerms);
   });
 
-  it("volver a borrador suelta la copia", async () => {
+  it("going back to draft drops the copy", async () => {
     await save(makeQuote({ id: "c" }));
     await pass("c", "lost");
     await pass("c", "draft");
-    expect((await readIt("c"))?.terms).toBeUndefined();
+    expect((await readStored("c"))?.terms).toBeUndefined();
   });
 
-  it("acortar la vigencia no vence lo que ya se mandó; un borrador sí sigue la nueva", async () => {
+  it("shortening the validity does not expire what was already sent; a draft does follow the new one", async () => {
     await save(makeQuote({ id: "mandada", createdAt: ago(8) }));
     await save(makeQuote({ id: "sin-mandar", folio: "COT-2026-0901", createdAt: ago(8) }));
     await pass("mandada", "sent");
     await changeBusiness();
-    const sentOut = (await readIt("mandada"))!;
-    expect((await acceptByClient("mandada", clientVersion(sentOut))).ok).toBe(true);
-    const unsent = (await readIt("sin-mandar"))!;
+    const hasSent = (await readStored("mandada"))!;
+    expect((await acceptByClient("mandada", clientVersion(hasSent))).ok).toBe(true);
+    const unsent = (await readStored("sin-mandar"))!;
     expect((await acceptByClient("sin-mandar", clientVersion(unsent))).ok).toBe(false);
   });
 });
@@ -62,28 +62,28 @@ const patch = (id: string, body: unknown, cookie?: string) =>
     ctxId(id)
   );
 
-describe("cambiar el anticipo", () => {
-  it("por porcentaje o por monto, en borrador y enviada", async () => {
+describe("changing the deposit", () => {
+  it("by percentage or by amount, in draft and sent", async () => {
     await save(makeQuote({ id: "a" }));
     const res = await patch("a", { deposit: { type: "percent", value: 30 } });
     expect(res.status).toBe(200);
     expect((await res.json()).quote).toMatchObject({ total: 4408, deposit: 1322.4 });
     await pass("a", "sent");
     expect((await patch("a", { deposit: { type: "amount", value: 2000 } })).status).toBe(200);
-    expect(await readIt("a")).toMatchObject({ deposit: 2000, depositRule: { type: "amount", value: 2000 }, status: "sent" });
+    expect(await readStored("a")).toMatchObject({ deposit: 2000, depositRule: { type: "amount", value: 2000 }, status: "sent" });
   });
 
-  it("al corregir partidas, el porcentaje se recalcula y el monto se queda", async () => {
+  it("when correcting line items, the percentage is recalculated and the amount stays", async () => {
     await save(makeQuote({ id: "a" }));
     await changeDeposit(me(), "a", { type: "percent", value: 30 });
     await editQuote(me(), "a", { lineItems: [{ lineItem: 0, quantity: 20 }] }, []);
-    expect(await readIt("a")).toMatchObject({ total: 2204, deposit: 661.2 });
+    expect(await readStored("a")).toMatchObject({ total: 2204, deposit: 661.2 });
     await changeDeposit(me(), "a", { type: "amount", value: 1000 });
     await editQuote(me(), "a", { lineItems: [{ lineItem: 0, quantity: 40 }] }, []);
-    expect(await readIt("a")).toMatchObject({ total: 4408, deposit: 1000 });
+    expect(await readStored("a")).toMatchObject({ total: 4408, deposit: 1000 });
   });
 
-  it("rechaza valores imposibles, más que el total y campos de más", async () => {
+  it("rejects impossible values, more than the total and extra fields", async () => {
     await save(makeQuote({ id: "a" }));
     for (const deposit of [
       { type: "percent", value: 0 },
@@ -98,10 +98,10 @@ describe("cambiar el anticipo", () => {
       expect((await patch("a", { deposit })).status, JSON.stringify(deposit)).toBe(400);
     }
     expect((await patch("a", { deposit: { type: "percent", value: 30 }, total: 1 })).status).toBe(400);
-    expect((await readIt("a"))?.deposit).toBe(2204);
+    expect((await readStored("a"))?.deposit).toBe(2204);
   });
 
-  it("aceptada ya tiene un monto acordado, y la de otro negocio no existe", async () => {
+  it("accepted already has an agreed amount, and another business's does not exist", async () => {
     await save(makeQuote({ id: "a", status: "accepted" }));
     expect((await patch("a", { deposit: { type: "percent", value: 30 } })).status).toBe(400);
     const { cookie } = await createAccount("vecino@ejemplo.mx", { prices: false });
@@ -109,15 +109,15 @@ describe("cambiar el anticipo", () => {
   });
 });
 
-describe("textos del anticipo", () => {
-  it("el monto fijo no dice porcentaje y el costo se redondea a cientos sin pasar del total", () => {
+describe("deposit texts", () => {
+  it("the fixed amount does not state a percentage and the cost is rounded to hundreds without exceeding the total", () => {
     expect(depositLabel({ depositRule: { type: "percent", value: 30 } })).toBe("Anticipo del 30%");
     expect(depositLabel({ depositRule: { type: "amount", value: 3000 } })).toBe("Anticipo");
     expect(depositFromCost(2320, 4408)).toBe(2400);
     expect(depositFromCost(4380, 4350)).toBe(4350);
   });
 
-  it("detecta condiciones que piden otro porcentaje", () => {
+  it("detects terms that ask for another percentage", () => {
     expect(contradictsDeposit("Anticipo del 50%; el 50 % al terminar.", 30)).toBe(true);
     expect(contradictsDeposit("Anticipo del 30%; el 70% al terminar.", 30)).toBe(false);
     expect(contradictsDeposit("Anticipo del 50%.", null)).toBe(true);
@@ -125,8 +125,8 @@ describe("textos del anticipo", () => {
   });
 });
 
-describe("migración con datos anteriores", () => {
-  it("congela las que ya salieron de borrador y solo cambia el texto inicial que nadie editó", async () => {
+describe("migration with previous data", () => {
+  it("freezes the ones that already left draft and only changes the initial text nobody edited", async () => {
     const pg = new PGlite();
     const run = (file: string) => pg.exec(readFileSync(path.join(process.cwd(), "drizzle", file), "utf8"));
     await run("0000_inicial.sql");

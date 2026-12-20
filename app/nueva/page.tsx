@@ -19,16 +19,16 @@ export default async function NewQuotePage() {
   const catalog = await listCatalog(business.id);
   return (
     <>
-      <TopBar active="newQuote" volver={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
+      <TopBar active="newQuote" back={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
       <Container as="main" id="contenido" className="ph-mask flex flex-col gap-4 pb-24 pt-5 sm:gap-6 sm:pt-10">
         <PageHeader
           eyebrow="Nueva cotización"
           title="Cuéntale el trabajo a Coti."
-          // En celular sin subtítulo: la foto y el micrófono tienen que caber en la primera pantalla.
+          // On phones without a subtitle: the photo and the microphone have to fit on the first screen.
           description={<span className="max-sm:hidden">Fotos y una nota de voz, como se lo dirías a tu ayudante.</span>}
         />
         {catalog.length === 0 ? (
-          /* Sin precios, la cotización saldría en ceros: primero la lista. */
+          /* Without prices, the quote would come out in zeros: the price list comes first. */
           <Empty className="w-full bg-card py-14 shadow-md">
             <EmptyHeader>
               <EmptyMedia variant="icon">

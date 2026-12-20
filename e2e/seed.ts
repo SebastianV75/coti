@@ -47,7 +47,7 @@ function quote(
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
 
-/** Datos conocidos: un registro por estado, con teléfonos de 10 y 13 dígitos. */
+/** Known data: one record per status, with phones of 10 and 13 digits. */
 export const SEED: Quote[] = [
   quote(
     "e2e-pagada",
@@ -71,7 +71,7 @@ export const SEED: Quote[] = [
       { ...item("Pintura vinílica interior (2 manos)", 210, "m²", 95), calculation: "14 × 15 = 210 m²", source: "photo" },
     ],
     10,
-    // Enviada hace 4 días y con el seguimiento ya vencido: sale en "Seguimiento de hoy".
+    // Sent 4 days ago and with follow-up already overdue: it shows up in "Seguimiento de hoy".
     { sentAt: days(-4), followUpAt: days(-1) }
   ),
   quote(
@@ -83,7 +83,7 @@ export const SEED: Quote[] = [
     "Cambio de centro de carga y 6 contactos",
     [item("Cambio de centro de carga", 1, "servicio", 2800), item("Salida nueva de contacto", 6, "punto", 780)],
     8,
-    // Aceptada y sin anticipo, con el seguimiento de hoy.
+    // Accepted and without deposit, with follow-up due today.
     { sentAt: days(-7), followUpAt: days(0) }
   ),
   quote(
@@ -100,7 +100,7 @@ export const SEED: Quote[] = [
     "e2e-borrador",
     "COT-2026-0105",
     "draft",
-    // Teléfono de 10 dígitos: el link de WhatsApp debe anteponer el 52.
+    // 10-digit phone: the WhatsApp link must prepend 52.
     { name: "Mario Pérez", phone: "33 1234 5678", address: "Calle Hidalgo 12, Zapopan" },
     "albanileria",
     "Muro de block de 12 cm en patio",

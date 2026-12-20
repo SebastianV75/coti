@@ -8,7 +8,7 @@ describe("responsable", () => {
     COTI_RESPONSABLE_CORREO: "hola@ejemplo.mx",
   };
 
-  it("sale completo o no sale: con un dato faltante las páginas quedan como borrador", () => {
+  it("it comes out complete or not at all: with a missing item the pages stay as a draft", () => {
     expect(contactName(full)).toEqual({ name: "Ana Ruiz", homeAddress: "Calle 1, Guadalajara", email: "hola@ejemplo.mx" });
     for (const k of Object.keys(full)) expect(contactName({ ...full, [k]: " " })).toBeNull();
   });

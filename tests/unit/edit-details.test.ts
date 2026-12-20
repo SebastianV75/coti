@@ -4,7 +4,7 @@ import { applyDetails, renameInMessage } from "@/lib/edit-details";
 import { standardMessage } from "@/lib/pricing";
 import { editQuoteBodySchema } from "@/lib/schemas";
 import { TEXT_LIMITS } from "@/lib/security/sanitize-read";
-import { ctxId, save, readIt, makeQuote, request, setupDb } from "./helpers";
+import { ctxId, save, readStored, makeQuote, request, setupDb } from "./helpers";
 
 setupDb();
 
@@ -31,8 +31,8 @@ const issue = (body: unknown) => {
   return r.success ? null : r.error.issues[0]?.message;
 };
 
-describe("editarCotizacionBodySchema · datos", () => {
-  it("normaliza lo que se escribe y permite vaciar dirección, inicio y notas", () => {
+describe("editQuoteBodySchema · details", () => {
+  it("normalizes what is typed and allows clearing address, start and notes", () => {
     const r = editQuoteBodySchema.parse({
       details: {
         client: { name: "  Laura   Mendoza ", phone: "33 1234 5678", address: "" },
@@ -43,14 +43,14 @@ describe("editarCotizacionBodySchema · datos", () => {
     expect(r.details?.job).toEqual({ timing: "", notes: "Llevar escalera\nTocar el timbre" });
   });
 
-  it("rechaza nombre, teléfono o trabajo que no sirven", () => {
+  it("rejects a name, phone or job that is not valid", () => {
     expect(issue({ details: { client: { name: " " } } })).toMatch(/nombre/);
     expect(issue({ details: { client: { phone: "123" } } })).toMatch(/10 dígitos/);
     expect(issue({ details: { job: { description: "  " } } })).toMatch(/qué trabajo es/);
     expect(issue({ details: { job: { notes: "a".repeat(TEXT_LIMITS.notes + 1) } } })).toMatch(/máximo/);
   });
 
-  it("no deja cambiar nada más, ni mandar un cuerpo sin cambios", () => {
+  it("does not allow changing anything else, nor sending a body without changes", () => {
     expect(issue({ details: { message: "Hola" } })).toMatch(/Solo se cambian/);
     expect(issue({ details: { job: { trade: "plomeria" } } })).toMatch(/no se puede cambiar/);
     expect(issue({ details: { client: { name: "Laura" } }, total: 1 })).toMatch(/Solo se mandan/);
@@ -69,12 +69,12 @@ describe("cambiarNombreEnMensaje", () => {
     expect(renameInMessage(message, before, after)).toBe(expected);
   });
 
-  it("no toca un mensaje sin el nombre", () => {
+  it("does not touch a message without the name", () => {
     expect(renameInMessage("Buen día, gracias.", "Laura", "Lorena")).toBe("Buen día, gracias.");
     expect(renameInMessage("Buen día, gracias.", "", "Lorena")).toBe("Buen día, gracias.");
   });
 
-  it("avisa con null si quedaría algo del nombre anterior", () => {
+  it("warns with null if something of the previous name would remain", () => {
     expect(renameInMessage("Hola Sra. Mendoza, gracias.", "Sra. Laura Mendoza", "Lorena Díaz")).toBeNull();
     expect(renameInMessage("Hola Laura, familia Mendoza.", "Laura Mendoza", "Lorena Díaz")).toBeNull();
   });
@@ -87,7 +87,7 @@ describe("aplicarDatos", () => {
     missing: ["Falta el teléfono del cliente.", "Confirmar el color."],
   });
 
-  it("cambia solo lo que llega y quita el faltante resuelto", () => {
+  it("changes only what arrives and removes the resolved missing item", () => {
     const r = applyDetails(q, { client: { phone: "523312345678" } });
     expect(r.client).toEqual({ name: "Laura Mendoza", phone: "523312345678", address: "Calle 1" });
     expect(r.job).toEqual(q.job);
@@ -95,45 +95,45 @@ describe("aplicarDatos", () => {
     expect(r.missing).toEqual(["Confirmar el color."]);
   });
 
-  it("al cambiar el trabajo, el mensaje se escribe otra vez con el nombre vigente", () => {
+  it("when the job changes, the message is rewritten with the current name", () => {
     const r = applyDetails(q, { client: { name: "Lorena Díaz" }, job: { description: "Pintura de fachada" } });
     expect(r.message).toBe(standardMessage("Lorena Díaz", "Pintura de fachada"));
   });
 });
 
-describe("PATCH /api/quotes/[id] · editar datos", () => {
-  it("guarda partidas y datos de una vez, en una cotización ya enviada", async () => {
+describe("PATCH /api/quotes/[id] · edit details", () => {
+  it("saves line items and details at once, in an already sent quote", async () => {
     await save(makeQuote({ id: "ed", status: "sent" }));
-    const before = (await readIt("ed"))!;
+    const before = (await readStored("ed"))!;
     const res = await patch("ed", {
       lineItems: [{ lineItem: 0, quantity: 10 }],
       details: { client: { name: "Lorena Díaz" }, job: { timing: "El lunes" } },
     });
     expect(res.status).toBe(200);
-    const q = (await readIt("ed"))!;
+    const q = (await readStored("ed"))!;
     expect(q.client).toEqual({ ...before.client, name: "Lorena Díaz" });
     expect(q.job).toEqual({ ...before.job, timing: "El lunes" });
     expect(q.items[0].quantity).toBe(10);
     expect(q.status).toBe("sent");
   });
 
-  it("si una partida no sirve, tampoco guarda los datos", async () => {
+  it("if a line item is not valid, it does not save the details either", async () => {
     await save(makeQuote({ id: "ed" }));
-    const before = await readIt("ed");
+    const before = await readStored("ed");
     const res = await patch("ed", {
       lineItems: [{ conceptId: "no-existe", quantity: 1 }],
       details: { client: { name: "Lorena Díaz" } },
     });
     expect(res.status).toBe(400);
-    expect(await readIt("ed")).toEqual(before);
+    expect(await readStored("ed")).toEqual(before);
   });
 
-  it.each(["accepted", "deposit_paid", "lost"] as const)("no edita una cotización %s", async (status) => {
+  it.each(["accepted", "deposit_paid", "lost"] as const)("does not edit a %s quote", async (status) => {
     await save(makeQuote({ id: "ed", status }));
-    const before = await readIt("ed");
+    const before = await readStored("ed");
     const res = await patch("ed", { details: { client: { name: "Lorena Díaz" } } });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/borrador o enviada/);
-    expect(await readIt("ed")).toEqual(before);
+    expect(await readStored("ed")).toEqual(before);
   });
 });

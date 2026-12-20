@@ -39,13 +39,13 @@ afterEach(() => {
 });
 
 describe("/api/catalogo", () => {
-  it("GET lista los precios del negocio y el máximo", async () => {
+  it("GET lists the business prices and the maximum", async () => {
     const body = await (await catalogoRoute.GET(json("/api/catalogo", "GET"))).json();
     expect(body.maximum).toBe(300);
     expect(body.concepts).toHaveLength(CATALOG.length);
   });
 
-  it("POST valida, crea (201) y no repite", async () => {
+  it("POST validates, creates (201) and does not repeat", async () => {
     const res = await catalogoRoute.POST(json("/api/catalogo", "POST", newValue));
     expect(res.status).toBe(201);
     const { concept } = await res.json();
@@ -58,14 +58,14 @@ describe("/api/catalogo", () => {
     expect((await catalogoRoute.POST(json("/api/catalogo", "POST", newValue))).status).toBe(409);
   });
 
-  it("rechaza cuerpos de más de 4 KB", async () => {
+  it("rejects bodies over 4 KB", async () => {
     const res = await catalogoRoute.POST(json("/api/catalogo", "POST", { ...newValue, extra: "x".repeat(5000) }));
     expect(res.status).toBe(413);
   });
 });
 
 describe("/api/catalogo/[id]", () => {
-  it("PATCH edita y DELETE borra un concepto propio", async () => {
+  it("PATCH edits and DELETE removes a custom concept", async () => {
     const { concept } = await (await catalogoRoute.POST(json("/api/catalogo", "POST", newValue))).json();
     const res = await conceptoRoute.PATCH(json(`/api/catalogo/${concept.id}`, "PATCH", { ...newValue, price: 3100 }), ctxId(concept.id));
     expect(res.status).toBe(200);
@@ -80,7 +80,7 @@ describe("/api/catalogo/[id]", () => {
 });
 
 describe("/api/catalogo/importar", () => {
-  it("carga las filas válidas y reporta las omitidas", async () => {
+  it("loads the valid rows and reports the skipped ones", async () => {
     const text = [
       "concepto\tunidad\tprecio\tcategoría\tcosto",
       "Instalación de minisplit 1 ton\tservicio\t2800\tClimas\t1900",
@@ -99,7 +99,7 @@ describe("/api/catalogo/importar", () => {
     expect(await listCatalog(account().businessId)).toHaveLength(CATALOG.length + 2);
   });
 
-  it("sin filas válidas o sin texto responde 400; texto demasiado largo, 413", async () => {
+  it("without valid rows or without text it answers 400; text too long, 413", async () => {
     expect((await importarRoute.POST(json("/api/catalogo/importar", "POST", { text: "" }))).status).toBe(400);
     expect((await importarRoute.POST(json("/api/catalogo/importar", "POST", { text: "nada útil aquí" }))).status).toBe(400);
     expect((await importarRoute.POST(json("/api/catalogo/importar", "POST", { text: "a\tpieza\t1\n".repeat(7000) }))).status).toBe(413);
@@ -107,7 +107,7 @@ describe("/api/catalogo/importar", () => {
 });
 
 describe("/api/negocio", () => {
-  it("PUT guarda los datos y conserva los precios", async () => {
+  it("PUT saves the data and keeps the prices", async () => {
     const res = await negocioRoute.PUT(json("/api/negocio", "PUT", business));
     expect(res.status).toBe(200);
     expect(await businessById(account().businessId)).toMatchObject({ name: "Climas del Bajío", validityDays: 20, industry: "Climas" });
@@ -118,7 +118,7 @@ describe("/api/negocio", () => {
   });
 });
 
-describe("sin sesión o con otra cuenta", () => {
+describe("without a session or with another account", () => {
   const id = CATALOG[0].id;
   const all = (cookie: string) =>
     Promise.all([
@@ -130,12 +130,12 @@ describe("sin sesión o con otra cuenta", () => {
       negocioRoute.PUT(json("/api/negocio", "PUT", business, cookie)),
     ]);
 
-  it("sin sesión todo responde 401 y nada cambia", async () => {
+  it("without a session everything answers 401 and nothing changes", async () => {
     expect((await all("")).map((r) => r.status)).toEqual([401, 401, 401, 401, 401, 401]);
     expect(await listCatalog(account().businessId)).toEqual(CATALOG);
   });
 
-  it("los precios y datos de otro negocio no cambian", async () => {
+  it("the prices and data of another business do not change", async () => {
     const { cookie } = await createAccount("vecino@ejemplo.mx", { prices: false });
     await all(cookie);
     expect(await listCatalog(account().businessId)).toEqual(CATALOG);

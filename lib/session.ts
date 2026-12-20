@@ -5,7 +5,7 @@ import { getAuth } from "./auth";
 import { businessOfUser, type Business } from "./business-store";
 import { AppError } from "./errors";
 
-/** Quién hace la petición. Las páginas redirigen; la API responde 401 o 409. */
+/** Who makes the request. Pages redirect; the API responds 401 or 409. */
 
 export type User = { id: string; email: string };
 
@@ -14,13 +14,13 @@ export async function userOf(h: Headers): Promise<User | null> {
   return s ? { id: s.user.id, email: s.user.email } : null;
 }
 
-/** Sesión y negocio de la página actual. Una sola lectura por petición. */
+/** Session and business of the current page. A single read per request. */
 export const currentSession = cache(async (): Promise<{ user: User; business?: Business } | null> => {
   const user = await userOf(await headers());
   return user && { user, business: await businessOfUser(user.id) };
 });
 
-/** Para páginas del dueño: sin sesión manda a entrar; sin terminar los primeros pasos, a terminarlos. */
+/** For owner pages: without a session it sends to sign in; without finishing the first steps, to finish them. */
 export async function requireBusiness(): Promise<Business> {
   const s = await currentSession();
   if (!s) redirect("/entrar");
@@ -36,7 +36,7 @@ export async function userFromApi(h: Headers): Promise<User> {
   return user;
 }
 
-/** Como `negocioDeApi`, pero también dice quién es el usuario. */
+/** Like `businessFromApi`, but it also says who the user is. */
 export async function userAndBusinessFromApi(h: Headers): Promise<{ user: User; business: Business }> {
   const user = await userFromApi(h);
   const business = await businessOfUser(user.id);

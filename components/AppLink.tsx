@@ -6,12 +6,12 @@ import { useEffect } from "react";
 import { timingFree, request } from "@/lib/client/prefetch";
 
 /**
- * Enlace entre pantallas de la app. Las páginas se arman en cada petición, así que sin esto
- * la pantalla se quedaba quieta lo que tarda la red:
- * - pide la página desde que el dedo toca (o el puntero pasa encima), antes de soltar;
- * - mientras llega, marca `data-pending` y la barra de arriba muestra que está cargando
+ * Link between app screens. Pages are built on each request, so without this
+ * the screen stayed still for as long as the network took:
+ * - it requests the page from the moment the finger touches (or the pointer passes over), before release;
+ * - while it arrives, it sets `data-pending` and the top bar shows that it is loading
  *   (globals.css).
- * `pronto` la pide al terminar de pintar, para los destinos más probables.
+ * `soon` requests it after painting finishes, for the most likely destinations.
  */
 export default function AppLink({
   href,

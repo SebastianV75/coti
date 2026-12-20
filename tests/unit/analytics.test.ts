@@ -5,8 +5,8 @@ import { cleanProperties, hideAttribute } from "@/lib/client/analytics-privacy";
 const ID = "3f2b8a1c-9d4e-4f6a-8b2c-1e5d7a9c0b3f";
 const COTI = "https://coti.ejemplo.mx";
 
-describe("lo que se quita antes de mandar a PostHog", () => {
-  it("quita el título y el id de la cotización, también en las claves", () => {
+describe("what is stripped before sending to PostHog", () => {
+  it("strips the quote title and id, also in the keys", () => {
     const cleaned = cleanProperties({
       title: "Laura · COT-0001",
       $current_url: `${COTI}/pagar/${ID}`,
@@ -20,7 +20,7 @@ describe("lo que se quita antes de mandar a PostHog", () => {
     });
   });
 
-  it("tapa en la grabación los atributos con texto y los links que salen de Coti", () => {
+  it("masks in the recording the attributes with text and the links that leave Coti", () => {
     const hide = (name: string, value: string) => hideAttribute(name, value, COTI);
     expect(hide("href", "https://wa.me/523312345678?text=Total%20%244%2C500")).toBe("*");
     expect(hide("href", "tel:+523312345678")).toBe("*");
@@ -30,13 +30,13 @@ describe("lo que se quita antes de mandar a PostHog", () => {
     expect(hide("class", "ph-mask")).toBe("ph-mask");
   });
 
-  it("tapa en la grabación el id de la cotización en atributos como data-id", () => {
+  it("masks in the recording the quote id in attributes like data-id", () => {
     expect(hideAttribute("data-id", ID, COTI)).toBe(":id");
     expect(hideAttribute("id", `fila-${ID}`, COTI)).toBe("fila-:id");
     expect(hideAttribute("data-state", "open", COTI)).toBe("open");
   });
 
-  it("quita el id de la URL en los eventos de la grabación sin comprimir (meta) y deja los comprimidos", () => {
+  it("strips the id from the URL in the uncompressed recording events (meta) and leaves the compressed ones", () => {
     const compressedFile = { type: 2, cv: "2024-10", data: "H4sIAAAA" };
     const cleaned = cleanProperties({
       $snapshot_data: [
@@ -52,7 +52,7 @@ describe("lo que se quita antes de mandar a PostHog", () => {
     expect(JSON.stringify(cleaned)).not.toContain(ID);
   });
 
-  it("clasifica la falla al generar", () => {
+  it("classifies the generation failure", () => {
     expect([undefined, 429, 503, 500, 409, 200].map(errorType)).toEqual([
       "network",
       "rate_limit",
@@ -64,7 +64,7 @@ describe("lo que se quita antes de mandar a PostHog", () => {
   });
 });
 
-describe("observabilidad de la IA", () => {
+describe("AI observability", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.doUnmock("@/lib/posthog-server");
@@ -83,7 +83,7 @@ describe("observabilidad de la IA", () => {
     return captureAi.mock.calls[0][0].properties as Record<string, unknown>;
   }
 
-  it("sin POSTHOG_IA_CONTENIDO no manda prompt ni respuesta", async () => {
+  it("without POSTHOG_IA_CONTENIDO it does not send prompt or response", async () => {
     vi.stubEnv("POSTHOG_IA_CONTENIDO", "");
     const p = await sentProperties();
     expect(p).not.toHaveProperty("$ai_input");
@@ -91,14 +91,14 @@ describe("observabilidad de la IA", () => {
     expect(p).toMatchObject({ $ai_model: "m", $ai_input_tokens: 7, $ai_latency: 0.005 });
   });
 
-  it("con POSTHOG_IA_CONTENIDO=1 los manda", async () => {
+  it("with POSTHOG_IA_CONTENIDO=1 it sends them", async () => {
     vi.stubEnv("POSTHOG_IA_CONTENIDO", "1");
     const p = await sentProperties();
     expect(p.$ai_input).toBe("nota de Laura");
     expect(p).toHaveProperty("$ai_output_choices");
   });
 
-  it("los errores de la base van sin los parámetros de la consulta", async () => {
+  it("database errors go without the query parameters", async () => {
     const { noParams } = await import("@/lib/posthog-server");
     const event = noParams({
       event: "$exception",

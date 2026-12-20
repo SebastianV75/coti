@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { messages } from "./zod-messages";
 
-/** Validación de /entrar, compartida por el formulario y la API (sin Node). */
+/** Validation of /entrar, shared by the form and the API (no Node). */
 
 export const emailSchema = z
   .string(messages("Escribe tu correo."))

@@ -20,16 +20,16 @@ import { requireBusiness, currentSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-/** Filas que lista el tablero; las métricas siempre cuentan todas las cotizaciones. */
+/** Rows the dashboard lists; the metrics always count all quotes. */
 const MAX_ROWS = 50;
 
 export default async function Home() {
-  // La raíz es la portada para quien no ha entrado y el tablero para quien sí.
+  // The root is the landing page for visitors who have not signed in and the dashboard for those who have.
   if (!(await currentSession())) return <Landing />;
   const business = await requireBusiness();
   const [quotes, catalog] = await Promise.all([listSummaries(business.id), listCatalog(business.id)]);
 
-  // Vigentes: ni perdidas ni vencidas, que el cliente ya no puede aceptar.
+  // Active: neither lost nor expired, which the client can no longer accept.
   const validValue = quotes.filter((q) => q.status !== "lost" && !q.overdue);
   const quoted = validValue.reduce((s, q) => s + q.total, 0);
   const collected = quotes
@@ -39,16 +39,16 @@ export default async function Home() {
     .filter((q) => q.status === "accepted")
     .reduce((s, q) => s + q.deposit, 0);
 
-  const closedOnes = quotes.filter((q) =>
+  const decided = quotes.filter((q) =>
     ["accepted", "deposit_paid", "lost"].includes(q.status)
   );
   const won = quotes.filter((q) =>
     ["accepted", "deposit_paid"].includes(q.status)
   );
-  const closing = closedOnes.length ? Math.round((won.length / closedOnes.length) * 100) : 0;
+  const closing = decided.length ? Math.round((won.length / decided.length) * 100) : 0;
 
-  const recentOnes = quotes.slice(0, MAX_ROWS);
-  const rows: SearchableRow[] = recentOnes.map((q) => ({
+  const recentQuotes = quotes.slice(0, MAX_ROWS);
+  const rows: SearchableRow[] = recentQuotes.map((q) => ({
     id: q.id,
     status: q.status,
     text: [q.client.name, q.folio, TRADE_LABEL[q.job.trade] || q.job.trade, q.job.description].join(" "),
@@ -63,9 +63,9 @@ export default async function Home() {
     job: q.job.description,
     total: q.total,
     deposit: q.deposit,
-    detailText: followUpStatus(q.status, daysSinceSent),
+    detail: followUpStatus(q.status, daysSinceSent),
   }));
-  // Después de los clientes que esperan, lo que se quedó sin mandar.
+  // After the clients who are waiting, whatever was left unsent.
   for (const { quote: q, days, hours } of forgottenDrafts(quotes)) {
     followUp.push({
       id: q.id,
@@ -76,7 +76,7 @@ export default async function Home() {
       job: q.job.description,
       total: q.total,
       deposit: q.deposit,
-      detailText: draftDetail(days, hours),
+      detail: draftDetail(days, hours),
     });
   }
 
@@ -111,7 +111,7 @@ export default async function Home() {
               <Stat
                 label="Trabajos ganados"
                 value={`${closing}%`}
-                note={`${won.length} de ${closedOnes.length} que ya decidieron`}
+                note={`${won.length} de ${decided.length} que ya decidieron`}
               />
             </section>
 
@@ -132,18 +132,18 @@ export default async function Home() {
                   <span />
                 </div>
 
-                {/* Borde arriba de cada fila y -1 px de margen: la línea divisoria sigue bien aunque el filtro oculte filas. */}
+                {/* Top border on each row and a -1 px margin: the divider line stays correct even when the filter hides rows. */}
                 <ul className="-mt-px">
-                  {recentOnes.map((q, i) => (
+                  {recentQuotes.map((q, i) => (
                     <li key={q.id} data-status={q.status} data-id={q.id} className="border-t-[1.5px] border-dashed border-cut">
                       <AppLink
                         href={`/cotizacion/${q.id}`}
-                        // Las de hasta arriba son las que más se abren: quedan listas antes de tocarlas.
+                        // The ones at the top are opened the most: they are ready before they are tapped.
                         soon={i < 3}
-                        /* La barra azul marca la fila bajo el puntero o con foco; al presionar, la fila se hunde. */
+                        /* The blue bar marks the row under the pointer or with focus; when pressed, the row sinks. */
                         className="group relative block px-4 py-4 transition-[background-color,box-shadow] duration-120 ease-out before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-primary before:opacity-0 before:transition-opacity before:duration-120 hover:bg-muted hover:before:opacity-100 focus-visible:-outline-offset-3! focus-visible:before:opacity-100 active:bg-secondary active:inset-shadow-well has-data-pending:bg-secondary has-data-pending:before:opacity-100 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_170px_80px_20px] lg:items-center lg:gap-4"
                       >
-                        {/* Celular: nombre y total en la misma línea; estado, anticipo y fecha abajo. */}
+                        {/* Phone: name and total on the same line; status, deposit and date below. */}
                         <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
                           <div className="flex min-w-0 flex-col gap-0.5">
                             <div className="flex min-w-0 items-baseline gap-2">
@@ -169,7 +169,7 @@ export default async function Home() {
                         </div>
 
                         <div className="hidden min-w-0 lg:block">
-                          {/* Perdida: el total tachado, como un ticket cancelado. */}
+                          {/* Lost: the total struck through, like a canceled ticket. */}
                           <p
                             className={cn(
                               "type-heading tnum truncate",
@@ -202,9 +202,9 @@ export default async function Home() {
                     </li>
                   ))}
                 </ul>
-                {quotes.length > recentOnes.length && (
+                {quotes.length > recentQuotes.length && (
                   <p className="type-caption border-t-[1.5px] border-dashed border-cut px-4 py-3 text-center text-muted-foreground sm:px-6">
-                    Se muestran las {recentOnes.length} cotizaciones más recientes de {quotes.length}.
+                    Se muestran las {recentQuotes.length} cotizaciones más recientes de {quotes.length}.
                   </p>
                 )}
               </QuoteFilter>
@@ -229,15 +229,15 @@ function Stat({
   value: string;
   note: string;
   tone?: "success" | "warning";
-  /** Dinero que falta por cobrar: el talón se tiñe para que sea lo primero que se ve. */
+  /** Money still to be collected: the stub is tinted so it is the first thing seen. */
   pending?: boolean;
 }) {
   return (
     <div className={cn("@container flex min-w-0 flex-col gap-1.5 px-4 py-4 sm:px-6 sm:py-5", pending && "bg-warning-soft")}>
       <p className="type-label text-muted-foreground">{label}</p>
-      {/* Los importes se alinean abajo aunque la etiqueta de al lado ocupe dos líneas; la nota
-          reserva dos líneas en celular para que una nota larga no suba su importe.
-          El tamaño se ajusta al ancho del talón para que un monto con centavos no se parta en el celular. */}
+      {/* The amounts align at the bottom even when the label beside them takes two lines; the note
+          reserves two lines on phones so a long note does not push its amount up.
+          The size adjusts to the width of the stub so an amount with cents does not break on the phone. */}
       <p
         className={cn(
           "type-amount mt-auto break-words text-[min(1.75rem,13cqi)]",

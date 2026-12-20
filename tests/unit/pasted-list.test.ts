@@ -9,15 +9,15 @@ import {
 } from "@/lib/catalog-input";
 import { parsePastedList } from "@/lib/pasted-list";
 
-describe("precio con costo y aumento", () => {
-  it("el aumento es sobre el costo y el precio se redondea a centavos", () => {
+describe("price with cost and markup", () => {
+  it("the markup is over the cost and the price is rounded to cents", () => {
     expect(priceWithIncrease(100, 30)).toBe(130);
     expect(priceWithIncrease(1900, 47.4)).toBe(2800.6);
     expect(priceWithIncrease(33.33, 10)).toBe(36.66);
     expect(priceWithIncrease(500, 0)).toBe(500);
   });
 
-  it("aumentoDe es el inverso, con un decimal, y null sin costo", () => {
+  it("increaseOf is the inverse, with one decimal, and null without cost", () => {
     expect(increaseOf(100, 130)).toBe(30);
     expect(increaseOf(1900, 2800)).toBe(47.4);
     expect(increaseOf(100, 90)).toBe(-10);
@@ -25,7 +25,7 @@ describe("precio con costo y aumento", () => {
     expect(increaseOf(undefined, 100)).toBeNull();
   });
 
-  it("parseMonto lee montos como se escriben en México o salen de Excel", () => {
+  it("parseAmount reads amounts as they are written in Mexico or come out of Excel", () => {
     expect(parseAmount("$1,450.50")).toBe(1450.5);
     expect(parseAmount("1.450,50")).toBe(1450.5);
     expect(parseAmount("1450,5")).toBe(1450.5);
@@ -41,7 +41,7 @@ describe("precio con costo y aumento", () => {
 describe("conceptoInputSchema", () => {
   const ok = { concept: "Carga de gas R410", category: "Climas", unit: "kg", price: "$450" };
 
-  it("normaliza unidad, montos y texto", () => {
+  it("normalizes unit, amounts and text", () => {
     const r = conceptInputSchema.parse({ ...ok, unit: "Kgs", cost: "" , concept: "  Carga   de gas <R410> " });
     expect(r).toEqual({ concept: "Carga de gas R410", category: "Climas", unit: "kg", price: 450 });
     expect(conceptInputSchema.parse({ ...ok, unit: "pza", cost: "300" })).toMatchObject({ unit: "pieza", cost: 300 });
@@ -49,7 +49,7 @@ describe("conceptoInputSchema", () => {
     expect(conceptInputSchema.parse({ ...ok, unit: "hr" }).unit).toBe("hora");
   });
 
-  it("rechaza unidades desconocidas, precios fuera de rango y textos vacíos o largos", () => {
+  it("rejects unknown units, out-of-range prices and empty or long texts", () => {
     const msg = (v: Record<string, unknown>) => {
       const r = conceptInputSchema.safeParse({ ...ok, ...v });
       return r.success ? null : r.error.issues[0].message;
@@ -65,7 +65,7 @@ describe("conceptoInputSchema", () => {
 });
 
 describe("parseListaPegada", () => {
-  it("lee TSV de Excel sin encabezado, en el orden concepto, unidad, precio, categoría, costo", () => {
+  it("reads Excel TSV without a header, in the order concept, unit, price, category, cost", () => {
     const r = parsePastedList(
       "Instalación de minisplit 1 ton\tservicio\t$2,800\tClimas\t1900\nCarga de gas R410\tkg\t450\tClimas\n"
     );
@@ -77,7 +77,7 @@ describe("parseListaPegada", () => {
     ]);
   });
 
-  it("detecta el encabezado y respeta el orden de sus columnas", () => {
+  it("detects the header and respects the order of its columns", () => {
     const r = parsePastedList(
       "Categoría\tDescripción\tPrecio de costo\tPrecio de venta\tUnidad\nClimas\tMantenimiento de minisplit\t350\t650\tservicio"
     );
@@ -88,7 +88,7 @@ describe("parseListaPegada", () => {
     ]);
   });
 
-  it("lee CSV con comillas y montos con coma, y CSV con punto y coma", () => {
+  it("reads CSV with quotes and amounts with commas, and semicolon CSV", () => {
     const csv = parsePastedList('concepto,unidad,precio\n"Tubo de cobre 1/4"", rollo",ml,"1,250.00"\nCodo,pieza,35');
     expect(csv.separator).toBe("coma");
     expect(csv.header).toBe(true);
@@ -102,7 +102,7 @@ describe("parseListaPegada", () => {
     expect(pc.valid.map((v) => v.price)).toEqual([40.5, 12]);
   });
 
-  it("marca filas inválidas con el motivo y no las carga", () => {
+  it("marks invalid rows with the reason and does not load them", () => {
     const r = parsePastedList(
       [
         "Instalación de minisplit\tservicio\t2800\tClimas",
@@ -122,21 +122,21 @@ describe("parseListaPegada", () => {
     ]);
   });
 
-  it("avisa de los conceptos que ya están en la lista", () => {
+  it("warns about the concepts already in the list", () => {
     const seed = CATALOG[0];
     const r = parsePastedList(`${seed.concept}\t${seed.unit}\t1\t${seed.category}`, { existing: CATALOG });
     expect(r.valid).toEqual([]);
     expect(r.rows[0]).toMatchObject({ ok: false, reason: expect.stringMatching(/^Ya está en tu lista/) });
   });
 
-  it("no lee más de las filas permitidas por importación", () => {
+  it("does not read more rows than allowed per import", () => {
     const text = Array.from({ length: CATALOG_LIMITS.maxImportRows + 5 }, (_, i) => `Concepto ${i}\tpieza\t10`).join("\n");
     const r = parsePastedList(text);
     expect(r.valid).toHaveLength(CATALOG_LIMITS.maxImportRows);
     expect(r.rows.filter((f) => !f.ok)).toHaveLength(5);
   });
 
-  it("texto vacío no produce filas", () => {
+  it("empty text produces no rows", () => {
     expect(parsePastedList("  \n\n").rows).toEqual([]);
   });
 });

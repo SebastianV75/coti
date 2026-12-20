@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 import "./globals.css";
 
 /*
- * Geist para leer y para títulos (gruesa y apretada, como el total de un ticket).
- * Geist Mono para folios, cifras de renglón y etiquetas, como la impresión térmica.
+ * Geist for reading and for titles (heavy and tight, like a ticket's total).
+ * Geist Mono for folios, line item figures and labels, like thermal printing.
  */
-// Los archivos van en el repo (subconjunto latin de Google Fonts): con next/font/google el
-// build los descargaba cada vez y, cuando la descarga fallaba, no se desplegaba.
+// The files live in the repo (latin subset of Google Fonts): with next/font/google the
+// build downloaded them every time and, when the download failed, it was not deployed.
 const sans = localFont({
   src: "./fonts/geist-latin.woff2",
   weight: "100 900",
@@ -26,8 +26,8 @@ const mono = localFont({
 });
 
 /*
- * La URL base sale de la petición para que las imágenes OG apunten al dominio
- * real (Vercel, túnel o local) y no a localhost al compartir por WhatsApp.
+ * The base URL comes from the request so the OG images point to the real
+ * domain (Vercel, tunnel or local) and not to localhost when sharing on WhatsApp.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const h = await headers();

@@ -3,7 +3,7 @@ import type { Subscription } from "./notifications-input";
 import { getDb } from "./db/client";
 import { pushSubscriptions } from "./db/schema";
 
-/** Equipos que un negocio puede tener con avisos; al pasarse se sueltan los más viejos. */
+/** Devices a business can have with notifications; beyond that the oldest are dropped. */
 export const MAX_DEVICES = 10;
 
 export async function saveSubscription(businessId: string, { endpoint, keys }: Subscription): Promise<void> {
@@ -27,14 +27,14 @@ export async function subscriptionsOf(businessId: string) {
   return getDb().select().from(pushSubscriptions).where(eq(pushSubscriptions.businessId, businessId));
 }
 
-/** El dueño apaga los avisos en un equipo: solo puede borrar los de su negocio. */
+/** The owner turns off notifications on a device: they can only delete those of their business. */
 export async function deleteSubscription(businessId: string, endpoint: string): Promise<void> {
   await getDb()
     .delete(pushSubscriptions)
     .where(and(eq(pushSubscriptions.businessId, businessId), eq(pushSubscriptions.endpoint, endpoint)));
 }
 
-/** El servicio push dijo que ese equipo ya no existe. */
+/** The push service said that device no longer exists. */
 export async function deleteDeadSubscription(endpoint: string): Promise<void> {
   await getDb().delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
 }

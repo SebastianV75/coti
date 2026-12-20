@@ -18,7 +18,7 @@ export default async function BusinessPage() {
 
   return (
     <>
-      {/* El botón azul es "Guardar datos". */}
+      {/* The blue button is "Guardar datos". */}
       <TopBar active="business" cta="quiet" />
       <main id="contenido" className="ph-mask mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
         <PageHeader title="Mi negocio" description="Lo que ve tu cliente de ti." />

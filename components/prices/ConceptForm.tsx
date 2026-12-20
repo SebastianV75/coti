@@ -29,8 +29,8 @@ const num = (s: string) => {
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 /**
- * Alta o edición de un concepto. El precio se escribe directo o sale del costo más un
- * aumento: al cambiar costo o aumento se recalcula el precio; al cambiar el precio, el aumento.
+ * Creating or editing a concept. The price is typed directly or comes from the cost plus a
+ * markup: when the cost or markup changes the price is recalculated; when the price changes, the markup.
  */
 export default function ConceptForm({
   name,
@@ -40,12 +40,12 @@ export default function ConceptForm({
   send,
   onCancel,
 }: {
-  /** Nombre accesible del formulario ("Agregar concepto", "Editar concepto"). */
+  /** Accessible name of the form ("Agregar concepto", "Editar concepto"). */
   name: string;
   initial?: PriceEntry;
   categories: string[];
   buttonText: string;
-  /** Devuelve el mensaje de error de la API, o null si se guardó. */
+  /** Returns the API's error message, or null if it was saved. */
   send: (details: ConceptInput) => Promise<string | null>;
   onCancel?: () => void;
 }) {

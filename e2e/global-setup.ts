@@ -7,14 +7,14 @@ import { BASE_URL, OWNER_EMAIL, SESSION } from "./env";
 import { codeFor } from "./code";
 
 /**
- * Crea la cuenta del dueño por el camino real (código por correo y datos del negocio),
- * guarda su sesión y deja datos conocidos. El servidor ya está arriba y con la base vacía.
+ * Creates the owner's account through the real path (code by email and business details),
+ * saves its session and leaves known data. The server is already up and with an empty database.
  */
 export default async function globalSetup() {
   const api = await request.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { Origin: BASE_URL } });
-  expect((await api.post("/api/acceso/codigo", { data: { email: OWNER_EMAIL } })).ok(), "pedir el código").toBe(true);
+  expect((await api.post("/api/acceso/codigo", { data: { email: OWNER_EMAIL } })).ok(), "request the code").toBe(true);
   const code = await codeFor(OWNER_EMAIL);
-  expect((await api.post("/api/acceso/entrar", { data: { email: OWNER_EMAIL, code } })).ok(), "entrar").toBe(true);
+  expect((await api.post("/api/acceso/entrar", { data: { email: OWNER_EMAIL, code } })).ok(), "sign in").toBe(true);
 
   const res = await api.put("/api/negocio", {
     data: {

@@ -1,10 +1,10 @@
 import type { CaptureOptions, PostHog } from "posthog-js";
 
 /**
- * Los eventos del embudo y quién los hace. posthog-js se descarga aparte y solo con llave
- * (instrumentation-client.ts); lo que se pida antes espera en fila, y sin llave no pasa nada.
- * Nunca se manda contenido de las cotizaciones ni datos de personas: solo cantidades, estados
- * y tipos de error.
+ * The funnel events and who triggers them. posthog-js is downloaded separately and only with a key
+ * (instrumentation-client.ts); what is requested before waits in a queue, and without a key nothing happens.
+ * The content of quotes or data about people is never sent: only counts, statuses
+ * and error types.
  */
 
 export type Event =
@@ -20,20 +20,20 @@ export function setPostHogClient(loading: Promise<PostHog>) {
   client = loading;
 }
 
-/** Que PostHog no cargue o falle nunca se nota en la app. */
-function withPostHog(doIt: (posthog: PostHog) => void) {
-  void client?.then(doIt).catch(() => {});
+/** PostHog failing or not loading is never noticed in the app. */
+function withPostHog(action: (posthog: PostHog) => void) {
+  void client?.then(action).catch(() => {});
 }
 
 export function track(event: Event, properties?: Record<string, unknown>, options?: CaptureOptions) {
   withPostHog((posthog) => posthog.capture(event, properties, options));
 }
 
-/** Solo el id del usuario: ni correo ni nombre. */
+/** Only the user id: no email or name. */
 export function identify(userId: string) {
   withPostHog((posthog) => {
     if (posthog.get_distinct_id() === userId) return;
-    // Otra cuenta en el mismo navegador (la sesión venció sin "Cerrar sesión"): no mezclarlas.
+    // Another account in the same browser (the session expired without "Cerrar sesión"): do not mix them.
     if (posthog.get_property("$user_state") === "identified") posthog.reset();
     posthog.identify(userId);
   });
@@ -43,7 +43,7 @@ export function forgetUser() {
   withPostHog((posthog) => posthog.reset());
 }
 
-/** Tipo de falla al generar, por el código HTTP. Sin código: no hubo conexión. */
+/** Type of failure on generating, by HTTP code. No code: there was no connection. */
 export function errorType(status?: number): string {
   if (status === undefined) return "network";
   if (status === 401) return "session";
@@ -51,6 +51,6 @@ export function errorType(status?: number): string {
   if (status === 429) return "rate_limit";
   if (status === 503) return "unavailable";
   if (status >= 500) return "server";
-  // Un 200 que no trae la cotización.
+  // A 200 that does not carry the quote.
   return status < 400 ? "bad_response" : "request";
 }

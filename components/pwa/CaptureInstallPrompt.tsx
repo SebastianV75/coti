@@ -4,8 +4,8 @@ import { useEffect } from "react";
 import { captureInstallPrompt } from "@/lib/client/install";
 
 /**
- * Va en la barra del dueño: guarda el aviso de instalación llegue en la pantalla que llegue. En un
- * efecto y no al cargar el módulo, que Next también ejecuta en la página del cliente.
+ * Goes in the owner's bar: it keeps the install prompt whichever screen it arrives on. In an
+ * effect and not on module load, which Next also runs on the client's page.
  */
 export default function CaptureInstallPrompt() {
   useEffect(captureInstallPrompt, []);

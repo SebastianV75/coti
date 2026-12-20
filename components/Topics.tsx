@@ -1,10 +1,10 @@
 export type Topic = { id: string; title: string; content: React.ReactNode };
 
-/** Estilo del texto de cada tema: listas, negritas y definiciones. */
+/** Text style for each topic: lists, bold and definitions. */
 export const PROSE =
   "type-body flex flex-col gap-3 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground [&_dd]:mb-4 [&_dt]:font-semibold [&_dt]:text-foreground [&_li]:pl-1 [&_ol]:flex [&_ol]:list-decimal [&_ol]:flex-col [&_ol]:gap-2 [&_ol]:pl-5 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5";
 
-/** Texto largo por temas, con su índice: Ayuda, aviso de privacidad y términos. */
+/** Long text by topics, with its index: Help, privacy notice and terms. */
 export default function Topics({ topics, children }: { topics: Topic[]; children?: React.ReactNode }) {
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14">

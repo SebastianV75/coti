@@ -6,8 +6,8 @@ function toDate(iso: string): Date | null {
 }
 
 /**
- * Los formateadores se crean una sola vez: crear uno cuesta unas 50 veces más que usarlo
- * (22–48 µs contra 0,4–0,8 µs), y el tablero y el PDF formatean cientos de importes y fechas.
+ * Formatters are created only once: creating one costs about 50 times more than using it
+ * (22–48 µs versus 0.4–0.8 µs), and the dashboard and the PDF format hundreds of amounts and dates.
  */
 const PESOS = new Intl.NumberFormat("es-MX", {
   style: "currency",
@@ -30,20 +30,20 @@ export function money2(n: number): string {
   return PESOS_CENTS.format(n);
 }
 
-/** Cantidad para leerla: miles con coma y hasta dos decimales. */
+/** Quantity for reading: thousands with a comma and up to two decimals. */
 export function number(n: number): string {
   if (!Number.isFinite(n)) return DASH;
   return QUANTITY.format(n);
 }
 
-/** Redondeo a centavos: la única forma en que la app redondea importes y cantidades. */
+/** Rounding to cents: the only way the app rounds amounts and quantities. */
 export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
 /**
- * Unidad en plural cuando la cantidad no es 1: "20 servicios", "3 puntos".
- * Las abreviaturas (m², ml, kg, pza) no cambian.
+ * Unit in plural when the quantity is not 1: "20 servicios", "3 puntos".
+ * Abbreviations (m², ml, kg, pza) do not change.
  */
 const ABBREVIATIONS = new Set(["pza", "pzas", "lt", "lts", "gal", "hr", "hrs", "cm", "mm", "km", "kg", "ml", "ton"]);
 export function unitPlural(quantity: number, unit: string): string {
@@ -55,8 +55,8 @@ export function unitPlural(quantity: number, unit: string): string {
 }
 
 /**
- * Teléfono mexicano para leerlo: "5213318425590" -> "33 1842 5590".
- * Si no es un número de 10 dígitos (con o sin lada 52 / 521) se deja como llegó.
+ * Mexican phone number for reading: "5213318425590" -> "33 1842 5590".
+ * If it is not a 10-digit number (with or without the 52 / 521 prefix) it is left as it came.
  */
 export function mxPhone(raw: string): string {
   let d = (raw ?? "").replace(/\D/g, "");
@@ -66,14 +66,14 @@ export function mxPhone(raw: string): string {
   return /^(33|55|81)/.test(d) ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}` : `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
 }
 
-/** Los mismos textos en la página, el PDF y el cobro. */
+/** The same texts on the page, the PDF and the payment. */
 export const TEXT = {
   balance: "Saldo al terminar el trabajo",
   noDate: "por definir",
   noAddress: "Dirección por confirmar",
 } as const;
 
-/** Las fechas se muestran en hora de México, aunque el servidor corra en UTC. */
+/** Dates are shown in Mexico time, even if the server runs in UTC. */
 const TZ = "America/Mexico_City";
 const SHORT_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: TZ });
 const LONG_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: TZ });
@@ -107,9 +107,9 @@ const SOURCE_TEXT = {
 } as const;
 
 /**
- * Línea discreta bajo un concepto: cómo se sacó la cantidad y de dónde.
- * "8 × 12 = 96 m² · de la foto", "estimado, confirmar en la visita". Null si no hay nada que decir.
- * Lo dicho en la nota sin cálculo no se anota: es lo esperado y solo haría ruido.
+ * Discreet line under a concept: how the quantity was obtained and from where.
+ * "8 × 12 = 96 m² · de la foto", "estimado, confirmar en la visita". Null if there is nothing to say.
+ * What was said in the note without a calculation is not noted: it is expected and would only add noise.
  */
 export function calculationText(it: {
   calculation?: string;

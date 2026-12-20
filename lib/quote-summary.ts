@@ -1,9 +1,9 @@
 import type { Quote } from "./types";
 
 /**
- * Lo que trae cada cotización en `GET /api/quotes` y en el tablero: un resumen (lo lee
- * `listResumen` en lib/quote-store.ts). La dirección, la transcripción, las partidas y el mensaje
- * se quedan en `GET /api/quotes/[id]`. Sin costos: no hay partidas.
+ * What each quote carries in `GET /api/quotes` and on the dashboard: a summary (read by
+ * `listSummaries` in lib/quote-store.ts). The address, the transcript, the line items and the message
+ * stay in `GET /api/quotes/[id]`. No costs: there are no line items.
  */
 export type QuoteSummary = Pick<
   Quote,
@@ -21,6 +21,6 @@ export type QuoteSummary = Pick<
 > & {
   client: Pick<Quote["client"], "name" | "phone">;
   job: Pick<Quote["job"], "trade" | "description">;
-  /** Enviada y ya pasó su vigencia (ver estaVencida); solo viene cuando es cierto. */
+  /** Sent and past its validity (see isOverdue); it only comes when true. */
   overdue?: true;
 };

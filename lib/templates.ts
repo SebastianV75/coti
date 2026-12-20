@@ -3,11 +3,11 @@ import type { ConceptInput } from "./catalog-input";
 import type { PriceEntry } from "./types";
 
 /**
- * Listas de arranque por oficio para /bienvenida. Los precios son de referencia, sin una
- * fuente de mercado detrás: el contratista los revisa y cambia antes de guardarlos. No llevan
- * costo porque la ganancia estimada saldría de un número inventado.
+ * Starter lists per trade for /bienvenida. The prices are for reference, with no market
+ * source behind them: the contractor reviews and changes them before saving. They carry no
+ * cost because the estimated profit would come from a made-up number.
  *
- * `nota` es el ejemplo de /nueva: menciona conceptos de la misma lista.
+ * `note` is the /nueva example: it mentions concepts from the same list.
  */
 export type Template = {
   trade: string;
@@ -156,13 +156,13 @@ export const TEMPLATES: readonly Template[] = [
 
 export type NewQuoteExample = {
   note: string;
-  /** Foto y voz de muestra: solo la azotea las tiene. */
+  /** Sample photo and voice: only the flat roof has them. */
   withMedia: boolean;
 };
 
 /**
- * Ejemplo para /nueva que sí se puede cotizar con los precios del negocio: si el ejemplo
- * hablara de otro oficio, la primera cotización saldría vacía. Sin precios no hay ejemplo.
+ * Example for /nueva that can actually be quoted with the business's prices: if the example
+ * talked about another trade, the first quote would come out empty. Without prices there is no example.
  */
 export function exampleFor(catalog: readonly Pick<PriceEntry, "category" | "concept" | "unit">[]): NewQuoteExample | null {
   const keys = new Set(catalog.map((p) => categoryKey(p.category)));

@@ -19,8 +19,8 @@ const details = (over: Record<string, unknown> = {}) =>
     ...over,
   });
 
-describe("datos del negocio", () => {
-  it("una cuenta nueva no tiene negocio hasta que lo guarda, y queda sin terminar la bienvenida", async () => {
+describe("business data", () => {
+  it("a new account has no business until it saves one, and the welcome stays unfinished", async () => {
     const { userId } = await signIn("nueva@ejemplo.mx");
     expect(await businessOfUser(userId)).toBeUndefined();
 
@@ -30,7 +30,7 @@ describe("datos del negocio", () => {
     expect((await businessById(n.id))?.onboarding).toBe(true);
   });
 
-  it("guardar otra vez actualiza el mismo negocio y no repite la bienvenida", async () => {
+  it("saving again updates the same business and does not repeat the welcome", async () => {
     const { userId, businessId } = account();
     const n = await saveBusiness(userId, details({ name: "Climas del Bajío Norte" }));
     expect(n.id).toBe(businessId);
@@ -42,7 +42,7 @@ describe("datos del negocio", () => {
 describe("negocioInputSchema", () => {
   const validValue = (over: Record<string, unknown>) => businessInputSchema.safeParse({ ...details(), ...over }).success;
 
-  it("valida teléfono, vigencia y campos obligatorios", () => {
+  it("validates phone, validity and required fields", () => {
     expect(validValue({ phone: "123" })).toBe(false);
     expect(validValue({ phone: "(33) 3615-2048 ext. 5" })).toBe(false);
     expect(validValue({ phone: "33 3615 2048" })).toBe(true);
@@ -55,7 +55,7 @@ describe("negocioInputSchema", () => {
     expect(validValue({ industry: "", contactName: "" })).toBe(true);
   });
 
-  it("acepta una CLABE con espacios y rechaza una con un dígito cambiado", () => {
+  it("accepts a CLABE with spaces and rejects one with a changed digit", () => {
     expect(details({ clabe: "0321 8000 0118 3597 19" }).clabe).toBe("032180000118359719");
     expect(validClabe("032180000118359719")).toBe(true);
     expect(validClabe("032180000118359718")).toBe(false);
@@ -64,7 +64,7 @@ describe("negocioInputSchema", () => {
     expect(validValue({ clabe: "" })).toBe(true);
   });
 
-  it("revisa el correo y deja el RFC en mayúsculas", () => {
+  it("checks the email and uppercases the RFC", () => {
     expect(validValue({ email: "no-es-correo" })).toBe(false);
     expect(details({ rfc: "ruma800101ab1" }).rfc).toBe("RUMA800101AB1");
   });

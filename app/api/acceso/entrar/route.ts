@@ -17,8 +17,8 @@ const BAD_CODE: Record<string, string> = {
 };
 
 /**
- * Better Auth borra el código al agotar los intentos (o al usarlo) y después responde INVALID_OTP,
- * igual que a un código equivocado. Lo que los distingue es si todavía hay uno guardado.
+ * Better Auth deletes the code when the attempts run out (or when it is used) and then responds INVALID_OTP,
+ * the same as for a wrong code. What tells them apart is whether one is still stored.
  */
 async function reason(err: APIError, email: string): Promise<string> {
   const code = String(err.body?.code);
@@ -27,7 +27,7 @@ async function reason(err: APIError, email: string): Promise<string> {
   return (await internalAdapter.findVerificationValue(`sign-in-otp-${email}`)) ? code : "NO_CODE";
 }
 
-/** Cambia el código por una sesión. La primera vez crea la cuenta. */
+/** Exchanges the code for a session. The first time it creates the account. */
 export async function POST(req: NextRequest) {
   try {
     const body = signInSchema.safeParse(await readJsonLimited(req, 2 * 1024));
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
         if (!(err instanceof APIError)) throw err;
         const code = await reason(err, body.data.email);
         const message = BAD_CODE[code];
-        // 410: ese código ya no puede servir y la pantalla ofrece pedir otro.
+        // 410: that code can no longer be used and the screen offers to request another.
         throw message ? new AppError(message, code === "INVALID_OTP" ? 400 : 410) : err;
       });
 

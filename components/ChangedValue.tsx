@@ -4,8 +4,8 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Un dato que cambia con la pantalla abierta (el total al editar, el estado al aceptar): el
- * valor nuevo sube a su lugar, para que se note qué cambió. Al abrir la página no se anima.
+ * A value that changes while the screen is open (the total when editing, the status when accepting): the
+ * new value rises into place, so it is noticeable what changed. On page open it is not animated.
  */
 export default function ChangedValue({
   value,

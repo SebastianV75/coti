@@ -2,19 +2,19 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./base";
 import { changeFromElsewhere, resetData } from "./data";
 
-test.describe("Respuesta inmediata", () => {
+test.describe("Immediate response", () => {
   test.beforeEach(resetData);
 
-  test.describe("cuando el servidor falla", () => {
+  test.describe("when the server fails", () => {
     test.use({ allowConsole: [/Failed to load resource/] });
 
-    test("borrar un concepto: la fila se va al confirmar y vuelve a su lugar", async ({ page }) => {
+    test("deleting a concept: the row goes away on confirm and comes back to its place", async ({ page }) => {
       await page.goto("/precios");
       const names = page.getByTestId("concept").getByRole("button", { name: /^Borrar / });
       const labels = () => names.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? b.textContent));
       const before = await labels();
-      let responder = () => {};
-      const wait = new Promise<void>((r) => (responder = r));
+      let respond = () => {};
+      const wait = new Promise<void>((r) => (respond = r));
       await page.route("**/api/catalogo/*", async (route) => {
         await wait;
         await route.fulfill({ status: 500, json: { error: "Falla de prueba" } });
@@ -22,28 +22,28 @@ test.describe("Respuesta inmediata", () => {
       await names.nth(1).click();
       await page.getByRole("button", { name: "Borrar concepto" }).click();
       await expect.poll(async () => (await labels()).length).toBe(before.length - 1);
-      responder();
+      respond();
       await expect(page.getByText("Falla de prueba")).toBeVisible();
       await expect.poll(labels).toEqual(before);
     });
 
-    test("marcar aceptada: el siguiente paso sale sin esperar y se regresa", async ({ page }) => {
+    test("marking accepted: the next step shows up without waiting and is rolled back", async ({ page }) => {
       await page.goto("/cotizacion/e2e-enviada");
-      let responder = () => {};
-      const wait = new Promise<void>((r) => (responder = r));
+      let respond = () => {};
+      const wait = new Promise<void>((r) => (respond = r));
       await page.route("**/api/quotes/e2e-enviada", async (route) => {
         await wait;
         await route.fulfill({ status: 500, json: { error: "Falla de prueba" } });
       });
       await page.getByRole("button", { name: "Me dijo que sí" }).click();
       await expect(page.getByRole("button", { name: "Ya recibí el anticipo" })).toBeVisible();
-      responder();
+      respond();
       await expect(page.getByRole("button", { name: "Me dijo que sí" })).toBeVisible();
       await expect(page.getByText("Falla de prueba")).toBeVisible();
     });
   });
 
-  test("con red lenta, tocar una sección la marca y muestra la línea de carga", async ({ page }) => {
+  test("on a slow network, tapping a section marks it and shows the loading line", async ({ page }) => {
     let dropFiles = () => {};
     const wait = new Promise<void>((r) => (dropFiles = r));
     await page.route(
@@ -65,7 +65,7 @@ test.describe("Respuesta inmediata", () => {
     expect(await line()).toBe("0");
   });
 
-  test("el cliente acepta mientras la app está en segundo plano: el tablero ya lo sabe", async ({ page }) => {
+  test("the client accepts while the app is in the background: the dashboard already knows", async ({ page }) => {
     await page.goto("/");
     const row = page.locator("li[data-status]").filter({ has: page.locator('a[href="/cotizacion/e2e-enviada"]') });
     await expect(row).toHaveAttribute("data-status", "sent");
@@ -77,7 +77,7 @@ test.describe("Respuesta inmediata", () => {
     await expect(row).toHaveAttribute("data-status", "accepted");
   });
 
-  test("con movimiento reducido no se desliza nada", async ({ page }) => {
+  test("with reduced motion nothing slides", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await page.evaluate(() => {
@@ -95,13 +95,13 @@ test.describe("Respuesta inmediata", () => {
     expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBe(0);
   });
 
-  test.describe("sin señal", () => {
-    // Las peticiones que ya iban en camino al cortar la red.
+  test.describe("no signal", () => {
+    // The requests that were already on their way when the network was cut.
     test.use({ allowConsole: [/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/] });
 
-    test("volver a la app sin señal no cambia la página", async ({ page, context }) => {
+    test("returning to the app without signal does not change the page", async ({ page, context }) => {
       await page.goto("/");
-      // Con la red cortada a media carga, la página nunca llega a escuchar el regreso a la app.
+      // With the network cut mid-load, the page never gets to hear the return to the app.
       await page.waitForLoadState("networkidle");
       await context.setOffline(true);
       const failure = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/health"));
@@ -118,8 +118,8 @@ test.describe("Respuesta inmediata", () => {
   });
 });
 
-test.describe("Lo capturado en Nueva cotización", () => {
-  /** Salir de /nueva: por las pestañas en escritorio y por "volver" en celular, donde /nueva no tiene barra de secciones. */
+test.describe("What was entered in Nueva cotización", () => {
+  /** Leave /nueva: through the tabs on desktop and through "volver" on a phone, where /nueva has no section bar. */
   const signOut = (page: Page) =>
     page
       .getByRole("navigation", { name: "Principal" })
@@ -133,7 +133,7 @@ test.describe("Lo capturado en Nueva cotización", () => {
     await expect(page).toHaveURL(/\/nueva$/);
   };
 
-  test("sigue ahí al ir a otra sección y regresar; al generar se vacía", async ({ page }) => {
+  test("it is still there when going to another section and back; on generating, it is emptied", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
@@ -149,7 +149,7 @@ test.describe("Lo capturado en Nueva cotización", () => {
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
   });
 
-  test("salir a media grabación apaga el micrófono y conserva la nota de voz", async ({ page }) => {
+  test("leaving mid-recording turns off the microphone and keeps the voice note", async ({ page }) => {
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = async () => {
         const { stream } = new AudioContext().createMediaStreamDestination();

@@ -1,12 +1,12 @@
 import type { PriceEntry } from "./types";
 
 /**
- * Lista de ejemplo, con precios de mercado de Guadalajara (jul-dic 2026). La usan el modo
- * demo (sus reglas nombran estos conceptos), los evals y las pruebas. Cada negocio cotiza con
- * la suya, que carga en /bienvenida y cambia en /precios (ver lib/catalog-store.ts).
- * Los costos son de ejemplo (ganancia de 30 a 45 % del precio) para que cada cotización muestre la ganancia
- * estimada. Nunca llegan al cliente (`paraCliente` y `sinCostos` en lib/profit.ts) ni al modelo
- * (`catalogContext` en lib/ai.ts solo manda id, categoría, concepto y unidad).
+ * Example list, with market prices from Guadalajara (Jul-Dec 2026). Used by demo
+ * mode (its rules name these concepts), the evals and the tests. Each business quotes with
+ * its own, which it loads in /bienvenida and changes in /precios (see lib/catalog-store.ts).
+ * The costs are examples (profit of 30 to 45 % of the price) so each quote shows the estimated
+ * profit. They never reach the client (`forClient` and `noCosts` in lib/profit.ts) or the model
+ * (`catalogContext` in lib/ai.ts only sends id, category, concept and unit).
  */
 export const CATALOG: PriceEntry[] = [
   { id: "imp-limpieza", category: "Impermeabilización", concept: "Limpieza y preparación de superficie", unit: "m²", price: 35, cost: 22 },
@@ -26,7 +26,7 @@ export const CATALOG: PriceEntry[] = [
   { id: "alb-firme", category: "Albañilería", concept: "Firme de concreto de 10 cm", unit: "m²", price: 540, cost: 360 },
 ];
 
-/** Oficios de las primeras versiones. Las cotizaciones viejas guardan estos slugs en `trabajo.oficio`. */
+/** Trades from the first versions. Old quotes store these slugs in `job.trade`. */
 export const TRADE_LABEL: Record<string, string> = {
   impermeabilizacion: "Impermeabilización",
   pintura: "Pintura",
@@ -36,8 +36,8 @@ export const TRADE_LABEL: Record<string, string> = {
 };
 
 /**
- * Clave para comparar categorías sin importar acentos, mayúsculas ni espacios:
- * "Impermeabilización" y "impermeabilizacion" dan la misma clave (la de los oficios viejos).
+ * Key to compare categories regardless of accents, case or spaces:
+ * "Impermeabilización" and "impermeabilizacion" give the same key (the one of the old trades).
  */
 export function categoryKey(s: string): string {
   return (s ?? "")
@@ -49,12 +49,12 @@ export function categoryKey(s: string): string {
     .replace(/ /g, "-");
 }
 
-/** Texto para mostrar el oficio de una cotización: los slugs viejos con su etiqueta; lo demás tal cual. */
+/** Text to display a quote's trade: old slugs with their label; anything else as is. */
 export function tradeLabel(trade: string): string {
   return TRADE_LABEL[trade] || trade;
 }
 
-/** Categorías de un catálogo, sin repetir y en el orden en que aparecen. */
+/** Categories of a catalog, without repeats and in the order they appear. */
 export function categoriesOf(catalog: readonly PriceEntry[]): string[] {
   const seen = new Map<string, string>();
   for (const p of catalog) {

@@ -1,11 +1,11 @@
 import { CATALOG, categoriesOf } from "../lib/catalog";
 import { expect, expectNoHorizontalOverflow, mx0, mx2, test } from "./base";
 
-// Los dos proyectos (escritorio y celular) comparten la cuenta y su lista, así que cada
-// prueba usa nombres con el proyecto para no chocar con lo que agregó la otra corrida.
+// The two projects (desktop and phone) share the account and its list, so each
+// test uses names with the project to avoid colliding with what the other run added.
 
 test.describe("Mis precios (/precios)", () => {
-  test("muestra la lista por categoría, con unidad y precio, y cada concepto se puede cambiar", async ({ page }) => {
+  test("shows the list by category, with unit and price, and each concept can be changed", async ({ page }) => {
     await page.goto("/precios");
     await expect(page.getByRole("heading", { level: 1, name: "Mis precios" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis precios" })).toHaveAttribute(
@@ -28,7 +28,7 @@ test.describe("Mis precios (/precios)", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test("el buscador filtra la lista por concepto o categoría", async ({ page }) => {
+  test("the search filters the list by concept or category", async ({ page }) => {
     await page.goto("/precios");
     const search = page.getByRole("searchbox", { name: "Buscar en tu lista" });
     await search.fill("plomeria");
@@ -46,12 +46,12 @@ test.describe("Mis precios (/precios)", () => {
     await expect(page.getByRole("heading", { level: 3, name: "Pintura", exact: true })).toBeVisible();
   });
 
-  test("agrega un concepto en una categoría nueva, lo edita y lo borra", async ({ page }, info) => {
+  test("adds a concept in a new category, edits it and deletes it", async ({ page }, info) => {
     const category = `Climas ${info.project.name}`;
     const concept = `Instalación de minisplit 1 ton ${info.project.name}`;
     await page.goto("/precios");
 
-    // Con la lista llena, agregar queda cerrado para que la lista se vea primero.
+    // With a full list, adding stays closed so the list is seen first.
     await expect(page.getByRole("form", { name: "Agregar concepto" })).toHaveCount(0);
     await page.getByRole("button", { name: /Agregar un concepto/ }).click();
     const created = page.getByRole("form", { name: "Agregar concepto" });
@@ -60,7 +60,7 @@ test.describe("Mis precios (/precios)", () => {
     await created.getByLabel("Unidad").selectOption("servicio");
     await created.getByLabel("Costo (opcional)").fill("1900");
     await created.getByLabel("Aumento %").fill("50");
-    // El precio sugerido sale del costo y el aumento.
+    // The suggested price comes from the cost and the markup.
     await expect(created.getByLabel("Precio de venta")).toHaveValue("2850");
     await created.getByRole("button", { name: "Agregar a mi lista" }).click();
 
@@ -71,7 +71,7 @@ test.describe("Mis precios (/precios)", () => {
     await expect(row).toContainText("por servicio");
     await expect(row).toContainText(`Costo ${mx2(1900)} · Ganancia ${mx2(950)} (33% del precio)`);
 
-    // Editar: al cambiar el precio se recalcula el aumento.
+    // Editing: when the price changes, the markup is recalculated.
     await row.getByRole("button", { name: `Editar ${concept}` }).click();
     const editMode = page.getByRole("form", { name: `Editar ${concept}` });
     await editMode.getByLabel("Precio de venta").fill("3100");
@@ -80,7 +80,7 @@ test.describe("Mis precios (/precios)", () => {
     await expect(page.getByText("Cambios guardados.")).toBeVisible();
     await expect(row).toContainText(mx0(3100));
 
-    // Queda guardado en el servidor.
+    // It is saved on the server.
     await page.reload();
     await expect(row).toContainText(mx0(3100));
 
@@ -96,13 +96,13 @@ test.describe("Mis precios (/precios)", () => {
     await expect(page.getByText(concept, { exact: true })).toHaveCount(0);
   });
 
-  test("importa una lista pegada con vista previa de filas válidas y con error", async ({ page }, info) => {
+  test("imports a pasted list with a preview of valid rows and rows with errors", async ({ page }, info) => {
     const category = `Refrigeración ${info.project.name}`;
     const a = `Carga de gas R410 ${info.project.name}`;
     const b = `Mantenimiento de minisplit ${info.project.name}`;
     await page.goto("/precios");
 
-    // Pegar una lista se usa poco: está cerrada hasta que se abre.
+    // Pasting a list is rarely used: it is closed until opened.
     await expect(page.getByLabel("Lista para pegar")).toBeHidden();
     await page.getByRole("button", { name: /Pegar una lista/ }).click();
     const list = page.getByLabel("Lista para pegar");
@@ -135,7 +135,7 @@ test.describe("Mis precios (/precios)", () => {
 });
 
 test.describe("Mi negocio (/negocio)", () => {
-  test("cambia los datos y salen en la página del cliente; una CLABE mal escrita se avisa", async ({ page, client }, info) => {
+  test("changes the details and they show on the client's page; a mistyped CLABE is flagged", async ({ page, client }, info) => {
     await page.goto("/negocio");
     const form = page.getByRole("form", { name: "Datos del negocio" });
     await expect(form.getByLabel("Nombre del negocio")).toHaveValue("Impermeabilizaciones Valenzuela");
@@ -153,7 +153,7 @@ test.describe("Mi negocio (/negocio)", () => {
     await expect(client.getByText(`Banco ${info.project.name}`)).toBeVisible();
 
     await form.getByLabel("Banco (opcional)").fill("BBVA");
-    // Sin esperar la respuesta, la recarga puede llegar antes que el guardado.
+    // Without waiting for the response, the reload may arrive before the save.
     const saved = page.waitForResponse((r) => r.request().method() !== "GET" && r.url().includes("/api/") && r.ok());
     await form.getByRole("button", { name: "Guardar datos" }).click();
     await saved;

@@ -16,7 +16,7 @@ export const maxDuration = 120;
 export async function GET(req: NextRequest) {
   try {
     const business = await businessFromApi(req.headers);
-    // Solo el resumen; el detalle está en /api/quotes/[id].
+    // Only the summary; the detail is in /api/quotes/[id].
     return NextResponse.json({ quotes: await listSummaries(business.id) });
   } catch (err) {
     return toErrorResponse(err, "GET /api/quotes");
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    // Antes de leer el cuerpo: sin sesión no se suben 25 MB.
+    // Before reading the body: without a session, 25 MB are not uploaded.
     const { user, business } = await userAndBusinessFromApi(req.headers);
     if (!hasAI() && process.env.NODE_ENV === "production" && process.env.COTI_MODO_DEMO !== "true") {
       throw new AppError("La IA de Coti no está configurada en este momento. Inténtalo más tarde.", 503);
@@ -66,13 +66,13 @@ export async function POST(req: NextRequest) {
       ? { buffer: Buffer.from(await audio.arrayBuffer()), mimeType: normalizeMime(audio) }
       : undefined;
 
-    // La lista vigente se lee en cada cotización: lo que se agregó en Mis precios cuenta de inmediato.
+    // The current list is read on every quote: whatever was added in "Mis precios" counts immediately.
     const catalog = await listCatalog(business.id);
     const quote = await guardAgentRun(business.id, () =>
       runAgent({ images, audio: audioInput, note }, { business, catalog, userId: user.id })
     );
     const saved = await insertQuote(business.id, quote);
-    // La pantalla de nueva cotización usa los pasos, el cliente y el mensaje; la transcripción no.
+    // The new quote screen uses the steps, the client and the message; the transcript it does not.
     return NextResponse.json({ quote: { ...noCosts(saved), transcript: undefined }, demo: !hasAI() });
   } catch (err) {
     return toErrorResponse(err, "POST /api/quotes");

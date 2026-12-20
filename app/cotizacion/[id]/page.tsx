@@ -28,7 +28,7 @@ import { termsOf } from "@/lib/business";
 import { isOverdue } from "@/lib/follow-up";
 import { requireBusiness } from "@/lib/session";
 
-// Una sola lectura por petición para los metadatos y la página.
+// A single read per request for the metadata and the page.
 const loadQuote = cache(async (id: string) => getQuote((await requireBusiness()).id, id));
 import { calculationText, money2, longDate, relative, mxPhone, TEXT } from "@/lib/format";
 import { tradeLabel } from "@/lib/catalog";
@@ -37,7 +37,7 @@ import { detailsToComplete, missingPhone, removeMissing } from "@/lib/client-det
 
 export const dynamic = "force-dynamic";
 
-// Link privado: título útil en la pestaña y fuera de buscadores.
+// Private link: useful title in the tab and kept out of search engines.
 export async function generateMetadata({
   params,
 }: {
@@ -65,24 +65,24 @@ export default async function QuotePage({
   const costs = estimatedProfit(quote.items);
   const absent = detailsToComplete(quote);
   const editable = editableLineItems(quote.status);
-  // Para agregar conceptos: Mis precios sin costos, que no salen del servidor.
+  // For adding concepts: "Mis precios" without costs, which do not leave the server.
   const catalog = editable
     ? (await listCatalog(business.id)).map(({ id, concept, unit, price, category }) => ({ id, concept, unit, price, category }))
     : [];
-  // Cantidades que la nota no traía y que Coti puede preguntar: solo si las partidas se pueden cambiar.
+  // Quantities the note did not include and that Coti can ask for: only if the line items can be changed.
   const quantities = editable ? quantityQuestions(quote.missing, catalog, quote.items) : [];
-  // Si Coti todavía pregunta algo, ese es el siguiente paso y el único botón azul.
+  // If Coti still asks something, that is the next step and the only blue button.
   const asking = absent.name || absent.phone || quantities.length > 0;
-  // En $0.00 y sin cantidades que preguntar: lo primero es elegir los conceptos.
+  // At $0.00 and with no quantities to ask for: the first thing is to choose the concepts.
   const noConcepts = editable && quote.items.length === 0;
   const asksConcepts = noConcepts && quantities.length === 0;
   const concepts = <AddConcepts quoteId={quote.id} catalog={catalog} />;
-  // Lo que pregunta la tarjeta "Coti pregunta" no se repite en la lista de la visita.
+  // What the "Coti pregunta" card asks is not repeated in the site visit list.
   const asked = new Set(quantities.map((c) => c.missingItem));
   const toConfirm = removeMissing(quote.missing, { name: true, phone: true }).filter((f) => !asked.has(f));
 
-  // El key evita el aviso de React en dev: este elemento nace en el servidor y EditarCotizacion
-  // (cliente) lo pinta junto al botón Editar, y React lo valida como si viniera en una lista.
+  // The key avoids the React warning in dev: this element is born on the server and EditQuote
+  // (client) renders it next to the Edit button, and React validates it as if it came in a list.
   const header = (
     <div key="encabezado" className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -104,9 +104,9 @@ export default async function QuotePage({
   );
 
   /*
-    En celular, el orden del documento es el de lectura: lo que Coti pregunta, el total con las
-    acciones, el ticket y, al final, lo de consulta. En escritorio, el ticket a la izquierda y lo
-    demás en la columna derecha, en ese mismo orden.
+    On phones, the document order is the reading order: what Coti asks, the total with the
+    actions, the ticket and, at the end, the reference material. On desktop, the ticket on the left and the
+    rest in the right column, in that same order.
   */
   const body = (
     <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:gap-y-4">
@@ -133,7 +133,7 @@ export default async function QuotePage({
         />
       </div>
 
-      {/* Documento: el ticket. La sombra va en el padre porque la perforación recorta la propia. */}
+      {/* Document: the ticket. The shadow goes on the parent because the perforation clips its own. */}
       <div className="ticket-shadow min-w-0 self-start lg:col-start-1 lg:row-[1/span_2]">
         <section aria-label="Documento de la cotización" className="edge-perforated rounded-md bg-card pt-3 pb-2">
           <Ruler className="px-5 text-primary sm:px-8" />
@@ -193,7 +193,7 @@ export default async function QuotePage({
                     key={i}
                     className="py-3 sm:grid sm:grid-cols-[minmax(0,1fr)_96px_112px_120px] sm:items-baseline sm:gap-3"
                   >
-                    {/* En celular: concepto e importe arriba, cantidad por precio abajo. */}
+                    {/* On phones: concept and amount on top, quantity times price below. */}
                     <div className="flex items-start justify-between gap-3 sm:contents">
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <span className="type-body-sm break-words text-foreground">{it.description}</span>
@@ -226,7 +226,7 @@ export default async function QuotePage({
               </ul>
             </div>
 
-            {/* El sello cae en el hueco junto a los totales: no tapa ningún importe. */}
+            {/* The stamp falls in the gap next to the totals: it covers no amount. */}
             <div className="flex flex-col-reverse items-end gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 sm:pl-2">
                 <Stamp status={quote.status} />
@@ -239,7 +239,7 @@ export default async function QuotePage({
             </div>
           </div>
 
-          {/* Talón de anticipo: la parte que se desprende, como en un talonario. */}
+          {/* Deposit stub: the part that tears off, like in a receipt pad. */}
           <div className="ticket-cut" />
           <div className="flex flex-col gap-6 px-5 pb-6 pt-5 sm:px-8">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -282,18 +282,18 @@ export default async function QuotePage({
         </section>
       </div>
 
-      {/* Lo de consulta: en celular, después del documento. */}
+      {/* Reference material: on phones, after the document. */}
       <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2 lg:self-start">
         {noConcepts && !asksConcepts && concepts}
         <EstimatedProfit items={quote.items} />
 
         {quote.transcript && (
-          /* Dato de consulta: cerrado y hundido, para que no compita con las acciones. */
+          /* Reference item: closed and sunken, so it does not compete with the actions. */
           <Collapsible className="rounded-2xl bg-muted inset-shadow-well">
             <CollapsibleTrigger asChild>
               <Button variant="ghost" className="w-full justify-between rounded-2xl px-4 font-medium">
                 <span className="flex items-center gap-2">
-                  {/* La nota pudo ser de voz o escrita: el título y el icono sirven para las dos. */}
+                  {/* The note may have been voice or written: the title and the icon work for both. */}
                   <MessageSquareQuoteIcon aria-hidden className="text-muted-foreground" />
                   Lo que le contaste a Coti
                 </span>
@@ -316,10 +316,10 @@ export default async function QuotePage({
 
   return (
     <>
-      <TopBar active="quotes" cta="quiet" volver={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
-      {/* Clip: el sello entra más grande que su lugar y en celular sobresalía del ancho de la página. */}
+      <TopBar active="quotes" cta="quiet" back={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
+      {/* Clip: the stamp comes in larger than its place and on phones it stuck out past the page width. */}
       <Container as="main" id="contenido" className="ph-mask overflow-x-clip pb-24 pt-5 sm:pt-8">
-        {/* En celular, volver va en la barra de arriba. */}
+        {/* On phones, back goes in the top bar. */}
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2 h-11 max-sm:hidden">
           <AppLink href="/">
             <ArrowLeftIcon data-icon="inline-start" />
@@ -347,7 +347,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
     <div
       className={cn(
         "flex items-baseline gap-2",
-        // El filete va en la fila misma: un <Separator> dentro de <dl> rompe la lista de definición.
+        // The rule goes on the row itself: a <Separator> inside a <dl> breaks the definition list.
         strong && "mt-1 border-t-[1.5px] border-dashed border-cut pt-2.5"
       )}
     >

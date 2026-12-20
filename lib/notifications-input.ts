@@ -2,19 +2,19 @@ import { z } from "zod";
 import { messages } from "./zod-messages";
 
 /**
- * Lo que manda el navegador al activar los avisos. El `endpoint` es una dirección a la que el
- * SERVIDOR va a escribir: solo se aceptan los servicios push de los navegadores, para que nadie
- * pueda usar esta API para que Coti llame a su red interna o a otro sitio.
+ * What the browser sends when enabling notifications. The `endpoint` is an address the
+ * SERVER will write to: only the browsers' push services are accepted, so nobody
+ * can use this API to make Coti call their internal network or another site.
  */
 const PUSH_SERVICES = [
-  "fcm.googleapis.com", // Chrome, Edge en Android, Samsung Internet, Opera, Brave
-  "android.googleapis.com", // suscripciones antiguas de Chrome
+  "fcm.googleapis.com", // Chrome, Edge on Android, Samsung Internet, Opera, Brave
+  "android.googleapis.com", // old Chrome subscriptions
   "push.services.mozilla.com", // Firefox
-  "push.apple.com", // Safari e iPhone
-  "notify.windows.com", // Edge en Windows
+  "push.apple.com", // Safari and iPhone
+  "notify.windows.com", // Edge on Windows
 ];
 
-/** Chrome Beta, Dev, Canary y Chromium usan este host. Va exacto: no se acepta todo google.com. */
+/** Chrome Beta, Dev, Canary and Chromium use this host. It is exact: not all of google.com is accepted. */
 const PUSH_SERVERS = ["jmt17.google.com"];
 
 export function isPushService(endpoint: string): boolean {

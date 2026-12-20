@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { prefetch } from "@/lib/client/prefetch";
 
-/** Lo que tarda en volver la página que se relee, antes de precargar otra vez las demás. */
+/** How long the re-read page takes to come back, before prefetching the others again. */
 const AFTER_MS = 1000;
 
 /**
- * Vuelve a leer la página después de cambiar datos. Toda acción que guarde algo lo llama:
- * también vacía las páginas precargadas, que si no mostrarían el dato anterior.
+ * Reads the page again after changing data. Every action that saves something calls it:
+ * it also empties the prefetched pages, which would otherwise show the previous data.
  */
 export function useRefresh(): () => void {
   const router = useRouter();

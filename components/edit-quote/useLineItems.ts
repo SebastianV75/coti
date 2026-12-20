@@ -4,14 +4,14 @@ import { useId, useRef, useState } from "react";
 import { parseAmount } from "@/lib/catalog-input";
 import type { LineItem, PriceEntry } from "@/lib/types";
 
-/** Lo que el editor necesita de Mis precios: sin costos, que no salen del servidor. */
+/** What the editor needs from "Mis precios": without costs, which do not leave the server. */
 export type SelectableConcept = Pick<PriceEntry, "id" | "concept" | "unit" | "price" | "category">;
 
 export type EditableLineItem = Pick<LineItem, "description" | "quantity" | "unit" | "unitPrice">;
 
 type Row = {
   key: string;
-  /** Posición de la partida en la cotización; falta en los conceptos agregados. */
+  /** Position of the line item in the quote; missing on added concepts. */
   lineItem?: number;
   conceptId?: string;
   description: string;
@@ -38,18 +38,18 @@ const validQuantity = (s: string) => {
 type LineItemBody = { lineItem: number; quantity: number | null } | { conceptId?: string; quantity: number | null };
 
 /**
- * Las partidas mientras se corrigen: cambiar cantidades, quitar o agregar conceptos de Mis
- * precios. Solo se mandan posiciones, ids y cantidades: los precios y los totales los pone el
- * servidor.
+ * The line items while they are corrected: change quantities, remove or add concepts from "Mis
+ * precios". Only positions, ids and quantities are sent: the prices and totals are set by the
+ * server.
  */
 export function useLineItems(items: EditableLineItem[], catalog: SelectableConcept[], noRows: React.RefObject<HTMLElement | null>) {
   const uid = useId();
-  // Las partidas con las que se abrió: la página puede volver a leerse mientras se edita.
+  // The line items it was opened with: the page may be read again while editing.
   const [base, setBase] = useState(items);
   const [rows, setRows] = useState<Row[]>(() => rowsOf(items));
-  const [newValue, setNewValue] = useState("");
+  const [conceptToAdd, setConceptToAdd] = useState("");
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
-  const newOnes = useRef(0);
+  const nextKey = useRef(0);
 
   const inList = new Set(rows.map((f) => f.description));
   const available = catalog.filter((c) => !inList.has(c.concept));
@@ -59,20 +59,20 @@ export function useLineItems(items: EditableLineItem[], catalog: SelectableConce
     uid,
     base,
     rows,
-    newValue,
-    setNewValue,
+    conceptToAdd,
+    setConceptToAdd,
     invalid,
     available,
     categories: [...new Set(available.map((c) => c.category))],
     inputId,
-    changedOnes:
+    hasChanges:
       rows.length !== base.length || rows.some((f, i) => f.lineItem !== i || f.quantity !== String(base[i].quantity)),
 
     reset() {
       setBase(items);
       setRows(rowsOf(items));
       setInvalid(new Set());
-      setNewValue("");
+      setConceptToAdd("");
     },
 
     applyChange(key: string, quantity: string) {
@@ -81,7 +81,7 @@ export function useLineItems(items: EditableLineItem[], catalog: SelectableConce
     },
 
     remove(key: string) {
-      // El botón presionado desaparece: el foco pasa a la fila siguiente (o a la anterior, o al título).
+      // The pressed button disappears: focus moves to the next row (or the previous one, or the title).
       const i = rows.findIndex((f) => f.key === key);
       const neighbor = rows[i + 1] ?? rows[i - 1];
       setRows((fs) => fs.filter((f) => f.key !== key));
@@ -91,9 +91,9 @@ export function useLineItems(items: EditableLineItem[], catalog: SelectableConce
     },
 
     add() {
-      const c = catalog.find((x) => x.id === newValue);
+      const c = catalog.find((x) => x.id === conceptToAdd);
       if (!c) return;
-      const key = `n${newOnes.current++}`;
+      const key = `n${nextKey.current++}`;
       setRows((fs) => [
         ...fs,
         {
@@ -105,15 +105,15 @@ export function useLineItems(items: EditableLineItem[], catalog: SelectableConce
           quantity: c.unit === "servicio" ? "1" : "",
         },
       ]);
-      setNewValue("");
+      setConceptToAdd("");
       requestAnimationFrame(() => document.getElementById(`${uid}-${key}`)?.focus());
     },
 
-    /** Marca las cantidades que no sirven; regresa el id del primer campo por corregir. */
+    /** Marks the quantities that are not valid; returns the id of the first field to correct. */
     review(): string | null {
-      const badOnes = rows.filter((f) => validQuantity(f.quantity) === null);
-      setInvalid(new Set(badOnes.map((f) => f.key)));
-      return badOnes.length ? inputId(badOnes[0]) : null;
+      const invalidRows = rows.filter((f) => validQuantity(f.quantity) === null);
+      setInvalid(new Set(invalidRows.map((f) => f.key)));
+      return invalidRows.length ? inputId(invalidRows[0]) : null;
     },
 
     body: (): LineItemBody[] =>

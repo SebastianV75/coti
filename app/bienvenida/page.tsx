@@ -41,7 +41,7 @@ export default async function OnboardingPage() {
         <SignOutButton variant="ghost-muted" />
       </PublicHeader>
       <Offline />
-      {/* En escritorio, a la derecha va la cotización que se arma mientras llena los pasos. */}
+      {/* On desktop, on the right goes the quote that is built while the steps are filled in. */}
       <main
         id="contenido"
         className="ph-mask mx-auto w-full max-w-[680px] px-4 pt-6 sm:px-6 sm:pb-24 sm:pt-10 lg:max-w-[1040px]"

@@ -8,7 +8,7 @@ import { userFromApi } from "@/lib/session";
 
 export const runtime = "nodejs";
 
-/** Guarda los datos del negocio de la cuenta. La primera vez (en /bienvenida) lo crea. */
+/** Saves the account's business details. The first time (in /bienvenida) it creates the business. */
 export async function PUT(req: NextRequest) {
   try {
     const user = await userFromApi(req.headers);

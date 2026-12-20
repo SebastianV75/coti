@@ -19,13 +19,13 @@ import { Button } from "@/components/ui/button";
 import { ButtonFaces } from "@/components/ui/button-faces";
 import { Spinner } from "@/components/ui/spinner";
 
-// En celular la consola queda debajo del formulario: la traemos a la vista
-// para que se vea el avance y, al final, el total con el botón para enviar.
+// On phones the console sits below the form: we bring it into view
+// so the progress and, at the end, the total with the send button are visible.
 const stacked = () => window.matchMedia("(max-width: 1023px)").matches;
 const scroll = (): ScrollBehavior =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-/** `ejemplo`: un trabajo del oficio del negocio, para que la prueba salga con sus precios. */
+/** `example`: a job of the business's trade, so the test comes out with its prices. */
 export default function NewQuote({ initialExample }: { initialExample: NewQuoteExample | null }) {
   const [note, setNote] = useState(() => readCapture().note);
   const [example, setExample] = useState(() => readCapture().example);
@@ -35,7 +35,7 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
   const generateRef = useRef<HTMLButtonElement | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
 
-  /** Deja a mano el botón de generar: lo enfoca y, en celular, lo trae a la vista si no se ve. */
+  /** Keeps the generate button at hand: it focuses it and, on phones, brings it into view if it is not visible. */
   const focusGenerate = () =>
     requestAnimationFrame(() => {
       generateRef.current?.focus({ preventScroll: true });
@@ -57,7 +57,7 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
     note,
     signature: [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#"),
     onStart() {
-      // La consola se muestra en celular hasta que empieza: se baja a ella ya pintada.
+      // The console is shown on phones only once it starts: we scroll down to it already painted.
       if (stacked())
         requestAnimationFrame(() => consoleRef.current?.scrollIntoView({ behavior: scroll(), block: "start" }));
     },
@@ -66,15 +66,15 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
 
   useEffect(() => {
     if (phase !== "done") return;
-    // El ticket tiene que verse salir. En celular subimos hasta la ranura; en
-    // escritorio volvemos arriba, porque la consola fija es más alta que la
-    // pantalla y desde el botón de generar el ticket queda fuera de la vista.
+    // The ticket has to be seen coming out. On phones we scroll up to the slot; on
+    // desktop we go back to the top, because the fixed console is taller than the
+    // screen and from the generate button the ticket is out of view.
     if (stacked()) resultRef.current?.scrollIntoView({ behavior: scroll(), block: "start" });
     else window.scrollTo({ top: 0, behavior: scroll() });
   }, [phase]);
 
-  // El ejemplo usa la misma ruta que las fotos y la nota del usuario (compressImages,
-  // el mismo audio, el mismo POST): solo cambia de dónde salen los archivos.
+  // The example uses the same route as the user's photos and note (compressImages,
+  // the same audio, the same POST): only where the files come from changes.
   const loadExample = async () => {
     if (!initialExample) return;
     clearError();
@@ -82,20 +82,20 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
     try {
       photoState.clear();
       if (initialExample.withMedia) {
-        const { photo, audio: middle } = EXAMPLE_MEDIA;
-        const [imageRes, audioRes] = await Promise.all([fetch(photo.url), fetch(middle.url)]);
-        if (!imageRes.ok || !audioRes.ok) throw new Error("ejemplo no disponible");
+        const { photo, audio: voiceSample } = EXAMPLE_MEDIA;
+        const [imageRes, audioRes] = await Promise.all([fetch(photo.url), fetch(voiceSample.url)]);
+        if (!imageRes.ok || !audioRes.ok) throw new Error("example not available");
         const file = new File([await imageRes.blob()], photo.name, { type: photo.type });
         const voice = new Blob([await audioRes.blob()], { type: "audio/webm" });
         await photoState.add([file]);
-        voiceNote.load(voice, middle.secondsCount);
+        voiceNote.load(voice, voiceSample.durationSeconds);
       } else {
         voiceNote.erase();
       }
       photoState.removeNotice();
       setNote(initialExample.note);
       setExample(true);
-      // Que se vea lo cargado y el botón de generar quede a mano (sobre todo en celular).
+      // Show what was loaded and keep the generate button at hand (especially on phones).
       focusGenerate();
     } catch {
       setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Usar el ejemplo”.");
@@ -117,12 +117,12 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
   const busy = phase === "working";
   const alreadyGenerated = phase === "done" && generated;
 
-  // Lo que ya se volvió cotización no se conserva: la próxima empieza en blanco.
+  // What already became a quote is not kept: the next one starts blank.
   useEffect(() => {
     saveCapture(generated ? EMPTY : { photos, audio, audioUrl, seconds, note, example });
   }, [generated, photos, audio, audioUrl, seconds, note, example]);
 
-  // En celular, con algo cargado, "Generar" se queda pegado abajo mientras se llena el formulario.
+  // On phones, with something loaded, "Generar" stays stuck to the bottom while the form is filled in.
   const fixedBar = ready && !alreadyGenerated;
 
   return (
@@ -157,7 +157,7 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
         <div
           className={cn(
             "flex flex-col gap-3 sm:flex-row sm:items-center",
-            // Barra pegada abajo en celular; respeta la zona del gesto de inicio del iPhone.
+            // Bar stuck to the bottom on phones; it respects the iPhone's home gesture area.
             fixedBar &&
               "max-sm:animate-rise max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
           )}
@@ -166,7 +166,7 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
             ref={generateRef}
             type="button"
             size="lg"
-            // Con la cotización lista, el siguiente paso es el ticket: este baja a secundario.
+            // With the quote ready, the next step is the ticket: this one drops to secondary.
             variant={phase === "done" ? "outline" : "default"}
             onClick={generate}
             disabled={!ready || busy || alreadyGenerated}

@@ -2,19 +2,19 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
-import { address, EASE_OUT, reducedMotion, TABS } from "@/lib/client/motion";
+import { direction, EASE_OUT, reducedMotion, TABS } from "@/lib/client/motion";
 import { useRefresh } from "@/lib/client/refresh";
 import { saveData, timingFree, request, prefetch, PREFETCH_TTL_S } from "@/lib/client/prefetch";
 
 const SECTIONS = [...TABS, "/nueva"];
 
-/** Pantallas donde se está llenando algo: lo nuevo del servidor puede esperar a que salgan de ahí. */
+/** Screens where something is being filled in: new server content can wait until they leave. */
 const CAPTURE = ["/nueva", "/precios", "/negocio"];
 let refreshOnLeave = false;
 
 /**
- * Si `router.refresh()` no alcanza el servidor, Next recarga la página completa y, sin señal, la
- * cambia por el error del navegador. Por eso se pregunta antes.
+ * If `router.refresh()` cannot reach the server, Next reloads the whole page and, with no signal,
+ * replaces it with the browser error. That is why it checks first.
  */
 const hasServer = () =>
   fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then(
@@ -22,19 +22,19 @@ const hasServer = () =>
     () => false
   );
 
-/** Última página vista. Vive fuera del componente porque cada página monta su propia barra. */
+/** Last page seen. It lives outside the component because each page mounts its own bar. */
 let prevValue: string | null = null;
-/** Se llegó con atrás o adelante: el celular ya hace su propia animación. */
+/** Arrived by back or forward: the phone already does its own animation. */
 let byHistory = false;
 if (typeof window !== "undefined") window.addEventListener("popstate", () => (byHistory = true));
 
 /**
- * Lo que hace fluido el cambio de página, montado en la barra de arriba:
- * - deja listas las demás secciones en cuanto esta termina de pintar, y las renueva cuando
- *   caducan y la persona sigue tocando la pantalla;
- * - al volver a la app relee la página y olvida las precargadas: el cliente pudo aceptar
- *   mientras tanto;
- * - desliza el contenido nuevo unos píxeles hacia donde se navega. La primera carga no se anima.
+ * What makes the page change fluid, mounted in the top bar:
+ * - it gets the other sections ready as soon as this one finishes painting, and renews them when
+ *   they expire and the person keeps tapping the screen;
+ * - on returning to the app it rereads the page and forgets the preloaded ones: the client may have accepted
+ *   in the meantime;
+ * - it slides the new content a few pixels toward where it is navigating. The first load is not animated.
  */
 export default function Navigation() {
   const route = usePathname();
@@ -48,7 +48,7 @@ export default function Navigation() {
     }
     const onReturn = async () => {
       if (document.visibilityState !== "visible") return;
-      // Abrir la cámara o la galería también es salir y volver: ahí no se toca la página.
+      // Opening the camera or the gallery is also leaving and coming back: the page is not touched there.
       if (CAPTURE.includes(route)) refreshOnLeave = true;
       else if (await hasServer()) refresh();
     };
@@ -58,16 +58,16 @@ export default function Navigation() {
 
   useEffect(() => {
     if (saveData()) return;
-    let lastOne = Date.now();
-    // Las que siguen vigentes no se vuelven a pedir.
+    let lastPrefetch = Date.now();
+    // The ones that are still current are not requested again.
     const prefetchPages = () => {
-      lastOne = Date.now();
+      lastPrefetch = Date.now();
       for (const s of SECTIONS) if (s !== route) request(router, s);
     };
     const cancel = timingFree(prefetchPages);
     prefetch.renew = prefetchPages;
     const onTap = () => {
-      if (Date.now() - lastOne > PREFETCH_TTL_S * 1000) prefetchPages();
+      if (Date.now() - lastPrefetch > PREFETCH_TTL_S * 1000) prefetchPages();
     };
     document.addEventListener("pointerdown", onTap, { passive: true });
     return () => {
@@ -78,18 +78,18 @@ export default function Navigation() {
   }, [route, router]);
 
   useLayoutEffect(() => {
-    const de = prevValue;
+    const from = prevValue;
     const history = byHistory;
     prevValue = route;
     byHistory = false;
-    if (de === null || de === route || history) return;
+    if (from === null || from === route || history) return;
     const content = document.getElementById("contenido");
     if (!content) return;
     content.animate({ opacity: [0, 1] }, { duration: 160, easing: EASE_OUT });
     if (reducedMotion()) return;
-    // Se mueven los bloques y no <main>: caben en su margen de 16 px y la página no se ensancha en celular.
+    // The blocks are moved and not <main>: they fit in their 16 px margin and the page does not widen on phones.
     for (const block of content.children) {
-      block.animate({ translate: [`${14 * address(de, route)}px 0`, "0 0"] }, { duration: 240, easing: EASE_OUT });
+      block.animate({ translate: [`${14 * direction(from, route)}px 0`, "0 0"] }, { duration: 240, easing: EASE_OUT });
     }
   }, [route]);
 

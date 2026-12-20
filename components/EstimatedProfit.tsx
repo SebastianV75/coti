@@ -6,8 +6,8 @@ import type { LineItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
- * Ganancia estimada de la cotización, con el costo que tenía cada concepto al cotizar.
- * Solo en la vista del dueño: el PDF, el WhatsApp y la página de pago no llevan costos.
+ * Estimated profit of the quote, with the cost each concept had when quoted.
+ * Only in the owner's view: the PDF, the WhatsApp message and the payment page carry no costs.
  */
 export default function EstimatedProfit({ items }: { items: LineItem[] }) {
   const g = estimatedProfit(items);

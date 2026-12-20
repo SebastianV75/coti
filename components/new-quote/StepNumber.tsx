@@ -1,7 +1,7 @@
 import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Número del paso; al completarse se vuelve palomita para ver de un vistazo qué falta. */
+/** Step number; when completed it becomes a check mark so you can see at a glance what is missing. */
 export function StepNumber({ n, done }: { n: number; done: boolean }) {
   return (
     <span

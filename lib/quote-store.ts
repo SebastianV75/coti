@@ -17,14 +17,14 @@ import { FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_STATUSES, isOverdue,
 import { statusOnReopen, type DepositRule, type Terms, type PriceEntry, type Quote } from "./types";
 
 /**
- * Cotizaciones en Postgres. Todas las funciones piden el negocio: la cotización de otro
- * negocio se comporta como si no existiera. La excepción es `getQuotePublica`, para el
- * link del cliente, donde el id (un UUID al azar) es el permiso.
+ * Quotes in Postgres. All functions require the business: another business's quote
+ * behaves as if it did not exist. The exception is `getPublicQuote`, for the client's
+ * link, where the id (a random UUID) is the permission.
  */
 
 type Row = typeof quotes.$inferSelect;
 
-/** Cotización recién armada: el folio lo pone la base al guardarla. */
+/** Freshly built quote: the folio is assigned by the database when saving it. */
 export type NewQuoteInput = Omit<Quote, "folio">;
 
 export type ChangedValue =
@@ -61,8 +61,8 @@ function aQuote(f: Row): Quote {
 }
 
 /**
- * Postgres no guarda el carácter nulo ni medio emoji (lo que deja un `slice` a la mitad).
- * Uno solo en la nota o en la respuesta de la IA haría fallar el guardado completo.
+ * Postgres does not store the null character or half an emoji (what a `slice` in the middle leaves).
+ * A single one in the note or in the AI response would make the whole save fail.
  */
 export function savableText<T>(v: T): T {
   if (typeof v === "string") return v.replace(/\u0000/g, "").replace(/\p{Surrogate}/gu, "") as T;
@@ -112,13 +112,13 @@ export function folioOf(number: number, date = new Date()): string {
   return `COT-${date.getFullYear()}-${String(number).padStart(4, "0")}`;
 }
 
-/** Texto de una llave de un jsonb; vacío si falta. */
+/** Text of a key of a jsonb; empty if missing. */
 const textOf = (column: AnyPgColumn, key: string) => sql<string>`coalesce(${column}->>${key}, '')`;
 
 /**
- * Las cotizaciones del negocio para el tablero y `GET /api/quotes`, de la más nueva a la más vieja.
- * Solo el resumen: las partidas, los pasos, la transcripción y el mensaje (las dos terceras partes
- * de cada fila) se quedan en la base.
+ * The business's quotes for the dashboard and `GET /api/quotes`, newest to oldest.
+ * Only the summary: the line items, the steps, the transcript and the message (two thirds
+ * of each row) stay in the database.
  */
 export async function listSummaries(businessId: string): Promise<QuoteSummary[]> {
   const rows = await getDb()
@@ -138,7 +138,7 @@ export async function listSummaries(businessId: string): Promise<QuoteSummary[]>
       followUpAt: quotes.followUpAt,
       sentAt: quotes.sentAt,
       paidAt: quotes.paidAt,
-      // La vigencia congelada al mandarla o, si no hay copia, la del negocio (como condicionesDe).
+      // The validity frozen when it was sent or, if there is no copy, the business's (as termsOf).
       validityDays: sql<number>`coalesce((${quotes.terms}->>'validityDays')::int, (select ${businesses.validityDays} from ${businesses} where ${businesses.id} = ${quotes.businessId}))`,
     })
     .from(quotes)
@@ -167,13 +167,13 @@ export async function getQuote(businessId: string, id: string): Promise<Quote | 
   return f && aQuote(f);
 }
 
-/** Para el link del cliente, el PDF y sus imágenes: basta el id. Devuelve también de qué negocio es. */
+/** For the client link, the PDF and its images: the id is enough. It also returns which business it belongs to. */
 export async function getPublicQuote(id: string): Promise<{ quote: Quote; businessId: string } | undefined> {
   const [f] = await getDb().select().from(quotes).where(eq(quotes.id, id)).limit(1);
   return f && { quote: aQuote(f), businessId: f.businessId };
 }
 
-/** Guarda la cotización con el siguiente folio del negocio. Dos simultáneas nunca comparten folio. */
+/** Saves the quote with the business's next folio. Two simultaneous ones never share a folio. */
 export async function insertQuote(businessId: string, newQuote: NewQuoteInput): Promise<Quote> {
   return getDb().transaction(async (tx) => {
     const [n] = await tx
@@ -181,7 +181,7 @@ export async function insertQuote(businessId: string, newQuote: NewQuoteInput): 
       .set({ lastFolio: sql`${businesses.lastFolio} + 1` })
       .where(eq(businesses.id, businessId))
       .returning({ folio: businesses.lastFolio });
-    if (!n) throw new Error(`El negocio ${businessId} no existe`);
+    if (!n) throw new Error(`Business ${businessId} does not exist`);
     const [f] = await tx
       .insert(quotes)
       .values(toRow({ ...newQuote, folio: folioOf(n.folio) }, businessId))
@@ -191,11 +191,11 @@ export async function insertQuote(businessId: string, newQuote: NewQuoteInput): 
 }
 
 /**
- * Lee la cotización bloqueada, decide el cambio y lo guarda en una sola transacción: entre
- * revisar el estado y escribir no se cuela otro cambio. `cambiar` devuelve null si no procede.
+ * Reads the locked quote, decides the change and saves it in a single transaction: between
+ * checking the status and writing, no other change slips in. `applyChange` returns null if it does not apply.
  *
- * Aquí también se congelan las condiciones: al dejar de ser borrador la cotización se queda con
- * las que tiene el negocio en ese momento, y si vuelve a borrador las suelta.
+ * The terms are also frozen here: when it stops being a draft the quote keeps the ones
+ * the business has at that moment, and if it goes back to draft it drops them.
  */
 async function withLock(
   where: ReturnType<typeof belongsTo>,
@@ -225,10 +225,10 @@ async function withLock(
   });
 }
 
-/** Una cotización en $0.00 no se manda ni se acepta: primero lleva al menos un concepto. */
+/** A quote at $0.00 is neither sent nor accepted: it first needs at least one concept. */
 const ASK_CONCEPTS: readonly Quote["status"][] = ["sent", "accepted", "deposit_paid"];
 
-/** Cambia el estado si `allow` lo permite. El mismo estado es idempotente. */
+/** Changes the status if `allow` permits it. The same status is idempotent. */
 export async function transitionQuote(
   businessId: string,
   id: string,
@@ -245,42 +245,42 @@ export async function transitionQuote(
     return {
       status: next,
       ...(next === "deposit_paid" ? { paidAt: now.toISOString() } : {}),
-      // El seguimiento cuenta desde que se manda y, de nuevo, desde que se acepta.
-      // Reabrir no la vuelve a mandar: conserva las fechas que tenía.
+      // Follow-up counts from when it is sent and, again, from when it is accepted.
+      // Reopening does not send it again: it keeps the dates it had.
       ...(next === "sent" && !reopens
         ? { sentAt: now.toISOString(), followUpAt: addDays(now, FOLLOW_UP_DAYS).toISOString() }
         : {}),
       ...(next === "accepted"
         ? { acceptedAt: now.toISOString(), followUpAt: addDays(now, FOLLOW_UP_DAYS_ACCEPTED).toISOString() }
         : {}),
-      // Se reabrió: la aceptación anterior ya no cuenta.
+      // It was reopened: the previous acceptance no longer counts.
       ...(next === "draft" || next === "sent" ? { acceptedAt: undefined, acceptedByClient: undefined } : {}),
     };
   });
 }
 
 /**
- * Huella de lo que ve el cliente en su link (conceptos, montos, anticipo, descripción). La página
- * la manda al aceptar: si el negocio cambió la cotización mientras tanto, ya no coincide.
+ * Fingerprint of what the client sees in their link (concepts, amounts, deposit, description). The page
+ * sends it when accepting: if the business changed the quote in the meantime, it no longer matches.
  */
 export function clientVersion(q: Quote): string {
   return createHash("sha256").update(JSON.stringify({ ...forClient(q), status: undefined })).digest("base64url");
 }
 
 /**
- * El cliente acepta desde su link. Repetirlo (doble toque, volver a abrir) no cambia nada.
- * Solo se acepta una cotización enviada, vigente y en la versión que vio el cliente (`version`,
- * ver versionCliente): un borrador o una cotización que el negocio cambió después no.
- * Ya aceptada, el negocio no puede cambiar partidas ni anticipo, así que lo guardado es lo aceptado.
+ * The client accepts from their link. Repeating it (double tap, reopening) changes nothing.
+ * Only a quote that is sent, valid and in the version the client saw (`version`,
+ * see clientVersion) is accepted: a draft or a quote the business changed afterwards is not.
+ * Once accepted, the business cannot change line items or deposit, so what is stored is what was accepted.
  *
- * `avisarA` es el negocio al que hay que avisarle: solo viene cuando la aceptó esta llamada.
+ * `notifyTo` is the business that must be notified: it only comes when this call accepted it.
  */
 export async function acceptByClient(id: string, version: string): Promise<ChangedValue & { notifyTo?: string }> {
   let notifyTo: string | undefined;
   const change = await withLock(eq(quotes.id, id), (q, { validityDays }, businessId) => {
     if (q.status === "accepted" || q.status === "deposit_paid") return {};
     if (q.status === "lost" || alreadyExpired(q.createdAt, validityDays)) return null;
-    // Borrador o sin conceptos: el negocio todavía la prepara.
+    // Draft or without concepts: the business is still preparing it.
     if (q.status !== "sent" || !q.items.length) return "no_concepts";
     if (version !== clientVersion(q)) return "change";
     notifyTo = businessId;
@@ -295,7 +295,7 @@ export async function acceptByClient(id: string, version: string): Promise<Chang
   return { ...change, notifyTo };
 }
 
-/** Borra una cotización que no se ha mandado. Las demás ya las vio el cliente y se conservan. */
+/** Deletes a quote that has not been sent. The others were already seen by the client and are kept. */
 export async function deleteDraft(businessId: string, id: string): Promise<{ ok: true } | { ok: false; reason: "not_found" | "invalid" }> {
   const [f] = await getDb()
     .delete(quotes)
@@ -305,7 +305,7 @@ export async function deleteDraft(businessId: string, id: string): Promise<{ ok:
   return { ok: false, reason: (await getQuote(businessId, id)) ? "invalid" : "not_found" };
 }
 
-/** Mueve el seguimiento `dias` días a partir de ahora. Solo si espera respuesta o anticipo. */
+/** Moves the follow-up `days` days from now. Only if it is waiting for a reply or a deposit. */
 export async function postponeFollowUp(businessId: string, id: string, days: number): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q) =>
     FOLLOW_UP_STATUSES.includes(q.status) ? { followUpAt: addDays(new Date(), days).toISOString() } : null
@@ -313,8 +313,8 @@ export async function postponeFollowUp(businessId: string, id: string, days: num
 }
 
 /**
- * Renueva una cotización enviada que ya venció: queda fechada hoy, con la misma vigencia y las
- * mismas condiciones, y el seguimiento vuelve a contar desde hoy. El cliente puede aceptarla otra vez.
+ * Renews a sent quote that has already expired: it is dated today, with the same validity and the
+ * same terms, and follow-up counts again from today. The client can accept it again.
  */
 export async function renewValidity(businessId: string, id: string): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q, { validityDays }) => {
@@ -329,9 +329,9 @@ export async function renewValidity(businessId: string, id: string): Promise<Cha
 }
 
 /**
- * Guarda el nombre y/o el teléfono del cliente que la nota no traía y quita de `faltantes`
- * las frases que los pedían. No aplica a cotizaciones con anticipo pagado ni perdidas.
- * Los datos ya deben venir validados y normalizados (ver completarDatosBodySchema).
+ * Saves the client's name and/or phone that the note did not include and removes from `missing`
+ * the phrases that asked for them. Does not apply to quotes with deposit paid or lost.
+ * The data must already arrive validated and normalized (see completeDetailsBodySchema).
  */
 export async function completeClientDetails(
   businessId: string,
@@ -355,9 +355,9 @@ export async function completeClientDetails(
 }
 
 /**
- * Guarda lo que corrigió el dueño: las partidas, con sus totales (lib/edit-line-items.ts), y los
- * datos del cliente y del trabajo (lib/edit-details.ts). Todo o nada. Solo en borrador o enviada:
- * aceptada ya es un acuerdo. Los datos inválidos lanzan AppError 400.
+ * Saves what the owner corrected: the line items, with their totals (lib/edit-line-items.ts), and the
+ * client and job details (lib/edit-details.ts). All or nothing. Only in draft or sent:
+ * accepted is already an agreement. Invalid data throws AppError 400.
  */
 export async function editQuote(
   businessId: string,
@@ -372,7 +372,7 @@ export async function editQuote(
   });
 }
 
-/** Cambia cuánto se pide de anticipo. Mismos estados que las partidas: aceptada ya tiene un monto acordado. */
+/** Changes how much deposit is requested. Same statuses as the line items: accepted already has an agreed amount. */
 export async function changeDeposit(businessId: string, id: string, rule: DepositRule): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q) => {
     if (!editableLineItems(q.status)) return null;

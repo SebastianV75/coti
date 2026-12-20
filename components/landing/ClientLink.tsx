@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 import { DEPOSIT, FOLIO, BUSINESS, LINE_ITEMS, TOTAL, JOB } from "./sample";
 
 /**
- * Así se ve el link que recibe el cliente (la página /pagar), en pequeño y con los datos de muestra.
- * Es una imagen: nada se puede tocar. Al cliente se le habla de usted, como en su página real.
+ * This is how the link the client receives looks (the /pagar page), small and with sample data.
+ * It is an image: nothing can be tapped. The client is addressed formally (usted), as on their real page.
  */
 export default function ClientLink() {
   return (

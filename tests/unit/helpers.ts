@@ -34,12 +34,12 @@ export const BUSINESS: BusinessProfile = {
   accountHolder: "",
 };
 
-/** Lo que el agente necesita del negocio: su perfil y el catálogo de ejemplo. */
+/** What the agent needs from the business: its profile and the example catalog. */
 export const CONTEXT = { business: BUSINESS, catalog: CATALOG };
 
 export type Account = { userId: string; businessId: string; email: string; cookie: string };
 
-/** Entra con un código, como en la app: la primera vez crea la cuenta. Devuelve la cookie. */
+/** Signs in with a code, as in the app: the first time it creates the account. Returns the cookie. */
 export async function signIn(email: string): Promise<{ userId: string; cookie: string }> {
   const auth = getAuth();
   const otp = await auth.api.createVerificationOTP({ body: { email: email, type: "sign-in" } });
@@ -51,7 +51,7 @@ export async function signIn(email: string): Promise<{ userId: string; cookie: s
   return { userId: response.user.id, cookie };
 }
 
-/** Cuenta con su negocio y los 15 conceptos de ejemplo, con los ids de `CATALOG`. */
+/** Account with its business and the 15 example concepts, with the ids of `CATALOG`. */
 export async function createAccount(email: string, { prices = true } = {}): Promise<Account> {
   const { userId, cookie } = await signIn(email);
   const business = await saveBusiness(userId, BUSINESS);
@@ -60,16 +60,16 @@ export async function createAccount(email: string, { prices = true } = {}): Prom
   return { userId, businessId: business.id, email, cookie };
 }
 
-/** La cuenta con la que trabaja la prueba en curso. */
+/** The account the current test works with. */
 let current: Account | null = null;
 export function account(): Account {
-  if (!current) throw new Error("Falta setupDb() en esta prueba");
+  if (!current) throw new Error("setupDb() is missing in this test");
   return current;
 }
 
 /**
- * Postgres en memoria (PGlite) con las migraciones reales, y sin llave de Anthropic (modo demo).
- * Cada prueba empieza con una sola cuenta, sin cotizaciones.
+ * In-memory Postgres (PGlite) with the real migrations, and without an Anthropic key (demo mode).
+ * Each test starts with a single account, with no quotes.
  */
 export function setupDb(opts: { prices?: boolean } = {}): void {
   let client: PGlite;
@@ -100,13 +100,13 @@ export function setupDb(opts: { prices?: boolean } = {}): void {
   });
 }
 
-/** Sin llave de Anthropic en cada prueba (modo demo), para lo que no usa la base. */
+/** No Anthropic key in each test (demo mode), for what does not use the database. */
 export function noKey(): void {
   beforeEach(() => vi.stubEnv("ANTHROPIC_API_KEY", undefined));
   afterEach(() => void vi.unstubAllEnvs());
 }
 
-/** Petición a la API con la sesión de la cuenta actual; `cookie: ""` la hace sin sesión. */
+/** Request to the API with the current account's session; `cookie: ""` makes it without a session. */
 export function request(
   route: string,
   { method = "GET", body, headers, cookie = account().cookie }: { method?: string; body?: BodyInit; headers?: HeadersInit; cookie?: string } = {}
@@ -120,18 +120,18 @@ export const ctxId = (id: string) => ({ params: Promise.resolve({ id }) });
 
 const FOLIO = "COT-2026-0900";
 
-/** Guarda la cotización en la cuenta actual. Si trae un folio propio, lo conserva. */
+/** Saves the quote in the current account. If it carries its own folio, it keeps it. */
 export async function save(quote: Quote, businessId = account().businessId): Promise<Quote> {
-  const savedOne = await insertQuote(businessId, quote);
-  if (quote.folio === FOLIO) return savedOne;
+  const saved = await insertQuote(businessId, quote);
+  if (quote.folio === FOLIO) return saved;
   await getDb().update(schema.quotes).set({ folio: quote.folio }).where(eq(schema.quotes.id, quote.id));
-  return { ...savedOne, folio: quote.folio };
+  return { ...saved, folio: quote.folio };
 }
 
-/** Lee una cotización de la cuenta actual. */
-export const readIt = (id: string) => getQuote(account().businessId, id);
+/** Reads a quote from the current account. */
+export const readStored = (id: string) => getQuote(account().businessId, id);
 
-/** El cliente toca "Acepto" en su link: manda la versión que tiene en pantalla (la actual, salvo que se dé otra). */
+/** The client taps "Acepto" on their link: sends the version they have on screen (the current one, unless another is given). */
 export async function acceptAsClient(id: string, { cookie = "", version }: { cookie?: string; version?: string } = {}) {
   const r = await getPublicQuote(id);
   const body = JSON.stringify({ version: version ?? (r ? clientVersion(r.quote) : "") });
@@ -165,7 +165,7 @@ export function makeQuote(over: Record<string, unknown> = {}) {
   } as Quote;
 }
 
-/** Un File pequeño para formularios. */
+/** A small File for forms. */
 export function file(name: string, type: string, bytes: number | string = 8): File {
   const content = typeof bytes === "number" ? new Uint8Array(bytes).fill(1) : bytes;
   return new File([content], name, { type });

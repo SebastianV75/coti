@@ -2,7 +2,7 @@ import Container from "@/components/Container";
 import AppLink from "@/components/AppLink";
 import Logo from "@/components/Logo";
 
-/** Encabezado de las pantallas sin sesión y de la bienvenida: logo y, si acaso, una acción. */
+/** Header of the screens without a session and of the welcome flow: logo and, at most, one action. */
 export default function PublicHeader({ children }: { children?: React.ReactNode }) {
   return (
     <header data-slot="topbar" className="relative border-b-[1.5px] border-dashed border-cut bg-background">

@@ -8,9 +8,9 @@ export type Line = { key: string; trade: string; concept: string; unit: string; 
 const MAX_LINES = 4;
 
 /**
- * La cotización que se va armando con lo que la persona llena: arriba sus datos, luego sus
- * condiciones y al final sus precios. Lo que aún no llena sale como renglón en blanco.
- * Es un reflejo del formulario: los lectores de pantalla ya tienen todo en los campos.
+ * The quote being built from what the person fills in: their details on top, then their
+ * terms and at the end their prices. What they have not filled in yet shows as a blank line.
+ * It is a mirror of the form: screen readers already have everything in the fields.
  */
 export default function QuoteInProgress({
   step,
@@ -22,7 +22,7 @@ export default function QuoteInProgress({
   step: number;
   values: Values;
   lines?: readonly Line[];
-  /** Solo los datos del negocio: en celular, bajo el título del primer paso. */
+  /** Only the business details: on phones, under the first step's title. */
   compact?: boolean;
   className?: string;
 }) {
@@ -109,7 +109,7 @@ export default function QuoteInProgress({
   );
 }
 
-/** Renglón en blanco del ticket: lo que falta por llenar. */
+/** Blank line of the ticket: what is left to fill in. */
 function RowLine({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return <span className={cn("bg-ruler block h-2 text-cut", className)} style={style} />;
 }

@@ -18,7 +18,7 @@ export default async function PricesPage() {
 
   return (
     <>
-      {/* Con la lista vacía el formulario de agregar está abierto y su botón es el azul. */}
+      {/* With the list empty the add form is open and its button is the blue one. */}
       <TopBar active="prices" cta={concepts.length > 0 ? "primary" : "quiet"} />
       <Container as="main" id="contenido" className="ph-mask flex flex-col gap-7 pb-24 pt-6 sm:pt-10">
         <PageHeader

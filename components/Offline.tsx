@@ -14,9 +14,9 @@ function subscribe(notify: () => void) {
 }
 
 /**
- * Franja bajo la barra cuando el celular se queda sin señal (azoteas, sótanos, obra negra).
- * Dice qué pasa con lo que se está llenando, para que nadie cierre la pantalla y lo pierda.
- * En el servidor se asume que hay conexión: así no cambia nada al hidratar.
+ * Strip under the bar when the phone loses signal (rooftops, basements, bare job sites).
+ * It says what happens to what is being filled in, so nobody closes the screen and loses it.
+ * On the server a connection is assumed: that way nothing changes on hydration.
  */
 export default function Offline() {
   const online = useSyncExternalStore(

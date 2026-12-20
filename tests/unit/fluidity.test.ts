@@ -1,33 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { address, mix } from "@/lib/client/motion";
+import { direction, mix } from "@/lib/client/motion";
 
-describe("mezclar de ListaViva", () => {
+describe("mix from AnimatedList", () => {
   const key = (s: string) => s;
-  const initial = ["a", "b", "c"].map((item) => ({ key: item, item, newQuote: false, exits: false }));
-  const viewIt = (vs: ReturnType<typeof mix<string>>) => vs.map((v) => v.key + (v.exits ? "-" : "") + (v.newQuote ? "+" : "")).join(" ");
+  const initial = ["a", "b", "c"].map((item) => ({ key: item, item, isNew: false, leaving: false }));
+  const viewIt = (vs: ReturnType<typeof mix<string>>) => vs.map((v) => v.key + (v.leaving ? "-" : "") + (v.isNew ? "+" : "")).join(" ");
 
-  it("la fila quitada se queda en su lugar mientras se cierra", () => {
+  it("the removed row stays in place while it closes", () => {
     expect(viewIt(mix(initial, ["a", "c"], key))).toBe("a b- c");
     expect(viewIt(mix(initial, ["b", "c"], key))).toBe("a- b c");
     expect(viewIt(mix(initial, [], key))).toBe("a- b- c-");
   });
 
-  it("marca como nuevas solo las que se agregan después", () => {
+  it("marks as new only the ones added afterwards", () => {
     expect(viewIt(mix(initial, ["a", "b", "c", "d"], key))).toBe("a b c d+");
   });
 
-  it("una fila que vuelve antes de cerrarse deja de salir", () => {
+  it("a row that comes back before closing stops leaving", () => {
     const isClosing = mix(initial, ["a", "c"], key);
     expect(viewIt(mix(isClosing, ["a", "b", "c"], key))).toBe("a b c");
   });
 });
 
-describe("direccion entre páginas", () => {
-  it("entre pestañas sigue su orden; hacia adentro va a la derecha y de regreso a la izquierda", () => {
-    expect(address("/", "/precios")).toBe(1);
-    expect(address("/ayuda", "/precios")).toBe(-1);
-    expect(address("/", "/cotizacion/x")).toBe(1);
-    expect(address("/cotizacion/x", "/")).toBe(-1);
-    expect(address("/nueva", "/cotizacion/x")).toBe(1);
+describe("direction between pages", () => {
+  it("between tabs it follows their order; going deeper goes right and coming back goes left", () => {
+    expect(direction("/", "/precios")).toBe(1);
+    expect(direction("/ayuda", "/precios")).toBe(-1);
+    expect(direction("/", "/cotizacion/x")).toBe(1);
+    expect(direction("/cotizacion/x", "/")).toBe(-1);
+    expect(direction("/nueva", "/cotizacion/x")).toBe(1);
   });
 });

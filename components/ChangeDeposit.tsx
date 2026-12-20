@@ -16,14 +16,14 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 
-/** Cambia el anticipo de una cotización: un porcentaje del total o un monto fijo. El importe lo calcula el servidor. */
+/** Changes a quote's deposit: a percentage of the total or a fixed amount. The server calculates the amount. */
 export default function ChangeDeposit({
   quote,
   cost,
   paymentTerms,
 }: {
   quote: Pick<Quote, "id" | "status" | "total" | "depositRule">;
-  /** Lo que le cuesta el trabajo al negocio; null si falta el costo de alguna partida. */
+  /** What the job costs the business; null if the cost of any line item is missing. */
   cost: number | null;
   paymentTerms: string;
 }) {
@@ -37,7 +37,7 @@ export default function ChangeDeposit({
   const openRef = useRef<HTMLButtonElement>(null);
   const valueRef = useRef<HTMLInputElement>(null);
 
-  // Al abrir o cerrar, el botón tocado desaparece: el foco pasa al campo o vuelve al botón, ya dibujados.
+  // On open or close, the tapped button disappears: focus moves to the field or back to the button, once they are drawn.
   const openBefore = useRef(false);
   useEffect(() => {
     if (openBefore.current === open) return;
@@ -48,7 +48,7 @@ export default function ChangeDeposit({
   const suggested = cost ? depositFromCost(cost, quote.total) : null;
   const contradicts = contradictsDeposit(paymentTerms, type === "percent" ? parseAmount(value) : null);
 
-  function openIt() {
+  function openEditor() {
     setType(quote.depositRule.type);
     setValue(String(quote.depositRule.value));
     setError(null);
@@ -95,7 +95,7 @@ export default function ChangeDeposit({
 
   if (!open) {
     return (
-      <Button ref={openRef} type="button" variant="ghost-muted" className="h-11 self-start" onClick={openIt}>
+      <Button ref={openRef} type="button" variant="ghost-muted" className="h-11 self-start" onClick={openEditor}>
         Cambiar anticipo
       </Button>
     );

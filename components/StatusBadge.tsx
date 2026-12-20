@@ -5,7 +5,7 @@ import type { VariantProps } from "class-variance-authority";
 
 type Tone = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
 
-/* Cada estado de cotización tiene un tono fijo en todo Coti. */
+/* Each quote status has a fixed tone throughout Coti. */
 export const STATUS_TONE: Record<QuoteStatus, Tone> = {
   draft: "neutral",
   sent: "warning",
@@ -20,7 +20,7 @@ export default function StatusBadge({
   className,
 }: {
   status: QuoteStatus;
-  /** Enviada y ya pasó su vigencia (ver estaVencida): se ve apagada, como un ticket viejo. */
+  /** Sent and its validity has passed (see isOverdue): it looks muted, like an old ticket. */
   overdue?: boolean;
   className?: string;
 }) {

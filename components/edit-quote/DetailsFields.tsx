@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-/** Los campos del cliente y del trabajo. */
+/** The client and job fields. */
 export default function DetailsFields({
   uid,
   fieldId,
@@ -20,7 +20,7 @@ export default function DetailsFields({
   errors: Partial<Record<FieldKey, string>>;
   write: (field: FieldKey, value: string) => void;
 }) {
-  /** Atributos que llevan igual todos los campos de datos. */
+  /** Attributes that all the data fields share. */
   const field = (c: FieldKey, help = false) => ({
     id: fieldId(c),
     name: c,

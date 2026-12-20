@@ -44,7 +44,7 @@ export function ToastDemo() {
   );
 }
 
-/* El ancho no cambia entre caras: el botón no brinca al guardar. */
+/* The width does not change between faces: the button does not jump on save. */
 export function ButtonFacesDemo() {
   const [saved, setSaved] = useState(false);
   return (

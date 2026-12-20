@@ -1,11 +1,11 @@
 /**
- * Configuración de seguridad leída de variables de entorno en cada llamada
- * (así las pruebas pueden cambiarla). Sin dependencias de Node: también corre en el middleware.
+ * Security configuration read from environment variables on every call
+ * (so tests can change it). No Node dependencies: it also runs in the middleware.
  */
 
 export type Quota = { limit: number; windowMs: number };
 
-/** "8/600" → 8 solicitudes por ventana de 600 segundos. Valor inválido → el de respaldo. */
+/** "8/600" → 8 requests per window of 600 seconds. Invalid value → the fallback one. */
 export function parseQuota(raw: string | undefined, fallback: Quota): Quota {
   const m = raw?.trim().match(/^(\d+)\s*\/\s*(\d+)$/);
   if (!m) return fallback;
@@ -27,35 +27,35 @@ function bool(raw: string | undefined, fallback: boolean): boolean {
 }
 
 export type SecurityConfig = {
-  /** Si se confía en x-real-ip / x-forwarded-for (solo detrás de un proxy que los reescribe). */
+  /** Whether x-real-ip / x-forwarded-for are trusted (only behind a proxy that rewrites them). */
   trustProxy: boolean;
-  /** Única cabecera de la que se toma la IP, si el proxy usa una propia (Cloudflare). */
+  /** The only header the IP is taken from, if the proxy uses its own (Cloudflare). */
   ipHeader?: string;
   rate: {
-    /** POST /api/quotes: lo que gasta IA y CPU. */
+    /** POST /api/quotes: what spends AI and CPU. */
     create: Quota;
-    /** PATCH/PUT de estados. */
+    /** PATCH/PUT of statuses. */
     write: Quota;
-    /** Pedir el código por correo y entrar: manda correos y admite intentos de adivinar. */
+    /** Requesting the code by email and signing in: sends emails and allows guessing attempts. */
     access: Quota;
-    /** GET de la API, PDF e imágenes Open Graph. */
+    /** API GET, PDF and Open Graph images. */
     read: Quota;
-    /** Páginas HTML y navegación RSC. */
+    /** HTML pages and RSC navigation. */
     page: Quota;
   };
   agent: {
-    /** Tope de cada negocio en 24 horas y por hora. maxPerHour y maxPerDay son de toda la app. */
+    /** Cap of each business over 24 hours and per hour. maxPerHour and maxPerDay are for the whole app. */
     maxPerBusinessDay: number;
     maxPerBusinessHour: number;
-    /** Tope en 24 horas de un negocio nuevo (menos de 7 días). */
+    /** Cap over 24 hours of a new business (under 7 days). */
     maxPerNewBusinessDay: number;
-    /** Porcentaje de maxPerHour y maxPerDay que pueden usar entre todos los negocios nuevos. */
+    /** Percentage of maxPerHour and maxPerDay that all new businesses together can use. */
     newBusinessPct: number;
     maxPerHour: number;
     maxPerDay: number;
     concurrency: number;
     queue: number;
-    /** Corridas activas más en cola de un mismo negocio. */
+    /** Active plus queued runs of the same business. */
     perBusinessSlots: number;
     queueTimeoutMs: number;
   };

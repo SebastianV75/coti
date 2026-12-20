@@ -13,7 +13,7 @@ import {
 const client = (name: string, phone: string) => ({ name, phone, address: "" });
 
 describe("lib/cliente", () => {
-  it("normalizarTelefono deja 52 + 10 dígitos o null", () => {
+  it("normalizePhone leaves 52 + 10 digits or null", () => {
     expect(normalizePhone("33 1234 5678")).toBe("523312345678");
     expect(normalizePhone("(33) 1234-5678")).toBe("523312345678");
     expect(normalizePhone("523312345678")).toBe("523312345678");
@@ -23,11 +23,11 @@ describe("lib/cliente", () => {
     expect(normalizePhone("5313312345678")).toBeNull();
   });
 
-  it("normalizarNombre recorta y junta espacios", () => {
+  it("normalizeName trims and collapses spaces", () => {
     expect(normalizeName("  Ana   Karen  ")).toBe("Ana Karen");
   });
 
-  it("detecta qué datos faltan", () => {
+  it("detects which details are missing", () => {
     expect(missingName(client("", "3312345678"))).toBe(true);
     expect(missingName(client("   ", "3312345678"))).toBe(true);
     expect(missingName(client("Laura", ""))).toBe(false);
@@ -36,7 +36,7 @@ describe("lib/cliente", () => {
     expect(missingPhone(client("Laura", "33 1234 5678"))).toBe(false);
   });
 
-  it("datosPorCompletar no pide nada si la cotización ya cerró", () => {
+  it("detailsToComplete asks for nothing if the quote is already closed", () => {
     const emptyValue = client("", "");
     expect(detailsToComplete({ status: "draft", client: emptyValue })).toEqual({ name: true, phone: true });
     expect(detailsToComplete({ status: "sent", client: emptyValue })).toEqual({ name: true, phone: true });
@@ -45,7 +45,7 @@ describe("lib/cliente", () => {
     expect(detailsToComplete({ status: "lost", client: emptyValue })).toEqual({ name: false, phone: false });
   });
 
-  it("quitarFaltantes solo quita las frases del dato resuelto", () => {
+  it("removeMissing only removes the phrases of the resolved detail", () => {
     const missing = [
       "Falta el nombre del cliente.",
       "Falta el teléfono del cliente para mandarle la cotización.",
@@ -58,7 +58,7 @@ describe("lib/cliente", () => {
     expect(removeMissing(undefined, { name: true })).toEqual([]);
   });
 
-  it("faltantesDelCliente quita nombre y teléfono, y cambia el aviso del demo por uno de medidas", () => {
+  it("clientMissing removes name and phone, and swaps the demo notice for a measurements one", () => {
     const missing = [
       "Falta el nombre del cliente.",
       "Falta el teléfono del cliente para mandarle la cotización.",
@@ -69,7 +69,7 @@ describe("lib/cliente", () => {
     expect(clientMissing(undefined)).toEqual([]);
   });
 
-  it("quitarFaltantes reconoce variantes que escribe el modelo", () => {
+  it("removeMissing recognizes variants the model writes", () => {
     const f = ["Teléfono del cliente no mencionado.", "Número de WhatsApp del cliente", "Nombre del cliente sin confirmar", "Confirmar el nombre de la calle"];
     expect(removeMissing(f, { phone: true })).toEqual([f[2], f[3]]);
     expect(removeMissing(f, { name: true })).toEqual([f[0], f[1], f[3]]);

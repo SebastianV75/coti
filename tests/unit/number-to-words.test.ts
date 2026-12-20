@@ -29,12 +29,12 @@ describe("totalConLetra", () => {
     expect(totalInWords(amount)).toBe(expected);
   });
 
-  it("redondea los centavos sin perder el acarreo", () => {
+  it("rounds the cents without losing the carry", () => {
     expect(totalInWords(99.999)).toBe("Cien pesos 00/100 M.N.");
     expect(totalInWords(1234.567)).toBe("Mil doscientos treinta y cuatro pesos 57/100 M.N.");
   });
 
-  it("devuelve vacío con valores no finitos", () => {
+  it("returns empty for non-finite values", () => {
     expect(totalInWords(NaN)).toBe("");
     expect(totalInWords(Infinity)).toBe("");
   });

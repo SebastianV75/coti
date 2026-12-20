@@ -5,7 +5,7 @@ import { photoNotice } from "@/components/new-quote/photo-notice";
 import { readCapture, type Photo } from "@/components/new-quote/capture";
 import { compressImages } from "@/lib/client/compress-image";
 
-/** Las fotos del trabajo: se filtran, se reducen y se guardan hasta 6. */
+/** The job's photos: they are filtered, reduced and saved up to 6. */
 export function usePhotos() {
   const [{ photos, notice }, setStatus] = useState<{ photos: Photo[]; notice: string | null }>(() => ({
     photos: readCapture().photos,
@@ -15,7 +15,7 @@ export function usePhotos() {
   const add = useCallback(async (files: FileList | File[]) => {
     const everything = Array.from(files);
     setStatus((prev) => ({ ...prev, notice: null }));
-    // Se procesan todas: una que no abre no debe ocupar el lugar de una buena.
+    // All are processed: one that does not open must not take the place of a good one.
     const images = everything.filter((f) => f.type.startsWith("image/"));
     const compressed = await compressImages(images);
     const good = compressed.filter((f) => f !== null);

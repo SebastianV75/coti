@@ -1,4 +1,4 @@
-/** Minúsculas, sin acentos y con un solo espacio: "Plomería " y "plomeria" quedan iguales. */
+/** Lowercase, without accents and with single spaces: "Plomería " and "plomeria" end up the same. */
 export function normalizeSearch(text: string): string {
   return (text ?? "")
     .normalize("NFD")
@@ -9,8 +9,8 @@ export function normalizeSearch(text: string): string {
 }
 
 /**
- * ¿El texto contiene todas las palabras buscadas, en cualquier orden? Así "laura azotea"
- * encuentra "Laura Mendoza · Impermeabilización de azotea". Sin término, todo coincide.
+ * Does the text contain all the searched words, in any order? So "laura azotea"
+ * finds "Laura Mendoza · Impermeabilización de azotea". With no term, everything matches.
  */
 export function isMatch(text: string, term: string): boolean {
   const words = normalizeSearch(term).split(" ").filter(Boolean);

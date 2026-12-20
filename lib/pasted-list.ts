@@ -8,10 +8,10 @@ import {
 } from "./catalog-input";
 
 /**
- * Lee una tabla pegada desde Excel o Google Sheets (TSV) o un CSV (coma o punto y coma).
- * Columnas: concepto, unidad, precio y, opcionales, categoría y costo. Si la primera fila
- * trae nombres de columna se usan para ubicar cada dato; si no, va en ese orden.
- * Sin dependencias de Node: corre en el navegador para la vista previa y en el servidor al importar.
+ * Reads a table pasted from Excel or Google Sheets (TSV) or a CSV (comma or semicolon).
+ * Columns: concept, unit, price and, optionally, category and cost. If the first row
+ * has column names they are used to locate each value; if not, it goes in that order.
+ * No Node dependencies: it runs in the browser for the preview and on the server when importing.
  */
 
 export type Separator = "tab" | "coma" | "punto y coma";
@@ -40,7 +40,7 @@ const plan = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** Nombre de columna → campo. El costo se revisa antes que el precio ("precio de costo" es costo). */
+/** Column name → field. Cost is checked before price ("precio de costo" is cost). */
 function headerField(cell: string): FieldKey | null {
   const t = plan(cell);
   if (!t) return null;
@@ -61,7 +61,7 @@ function detectSeparator(lines: string[]): Separator {
   return pc > 0 && pc >= c / 2 ? "punto y coma" : "coma";
 }
 
-/** Separa una línea respetando comillas dobles ("Tubo 1/2"", con coma"). */
+/** Splits a line respecting double quotes ("Tubo 1/2"", con coma"). */
 function cells(line: string, sep: Separator): string[] {
   if (sep === "tab") return line.split("\t").map((c) => c.trim().replace(/^"(.*)"$/s, "$1").replace(/""/g, '"'));
   const delim = sep === "coma" ? "," : ";";
@@ -106,7 +106,7 @@ export function parsePastedList(
   const separator = detectSeparator(lines.map(({ l }) => l));
   const table = lines.map(({ l, n }) => ({ n, c: cells(l, separator), l }));
 
-  // Encabezado: la primera fila nombra al menos dos columnas conocidas y no trae montos.
+  // Header: the first row names at least two known columns and has no amounts.
   let columns: Partial<Record<FieldKey, number>> = {};
   let header = false;
   if (table.length) {

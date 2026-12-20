@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 const REPOSITORY = "https://github.com/SebastianV75/coti";
 
-/** Crédito de la foto de la azotea (public/ejemplo/CREDITS.md). Va donde la foto se ve. */
+/** Credit for the rooftop photo (public/ejemplo/CREDITS.md). It goes where the photo is seen. */
 const PHOTO_CREDIT = {
   author: "Adriano Agulló",
   origin: "https://www.flickr.com/photos/21770219@N04/4537585125",
@@ -17,7 +17,7 @@ const PHOTO_CREDIT = {
 
 type Link = { href: string; text: string };
 
-/** Sin sesión, la raíz es la portada: sus secciones tienen ancla. Con sesión, la raíz es el tablero. */
+/** Without a session, the root is the landing page: its sections have an anchor. With a session, the root is the dashboard. */
 const NO_SESSION: Link[] = [
   { href: "/#como-funciona", text: "Cómo funciona" },
   { href: "/#incluye", text: "Qué incluye" },
@@ -31,7 +31,7 @@ const LEGAL: Link[] = [
   { href: "/terminos", text: "Términos de uso" },
 ];
 
-/** Colores de cada pie: en papel (pantallas de la app) o en tinta (cierre de la portada). */
+/** Colors of each footer: on paper (app screens) or in ink (landing page closing). */
 const TONE = {
   paper: {
     footer: "border-t-[1.5px] border-dashed border-cut",
@@ -48,9 +48,9 @@ const TONE = {
 };
 
 /**
- * Pie de las pantallas con lectura larga: portada, tablero, ayuda y textos legales.
- * Con sesión es una sola franja: las pantallas del dueño ya están en las pestañas de arriba.
- * `portada`: en tinta, con el remate de ticket, la marca a todo lo ancho y el crédito de la foto.
+ * Footer for long-reading screens: landing page, dashboard, help and legal texts.
+ * With a session it is a single strip: the owner's screens are already in the tabs above.
+ * `landing`: in ink, with the ticket finish, the brand at full width and the photo credit.
  */
 export default async function Footer({ landing = false }: { landing?: boolean }) {
   const session = await currentSession();
@@ -184,7 +184,7 @@ export default async function Footer({ landing = false }: { landing?: boolean })
         </div>
         {columns}
 
-        {/* Remate de ticket: lo último que imprime la caja. */}
+        {/* Ticket finish: the last thing the register prints. */}
         <p
           aria-hidden
           className={cn(
@@ -201,7 +201,7 @@ export default async function Footer({ landing = false }: { landing?: boolean })
       </Container>
 
       <Container>
-        <div className="scroll-rise pb-2 pt-4 [--retraso:10]">
+        <div className="scroll-rise pb-2 pt-4 [--delay:10]">
           <Logo tone="paper" size="fluid" />
         </div>
       </Container>

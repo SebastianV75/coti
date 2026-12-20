@@ -20,8 +20,8 @@ const EXAMPLE = "Instalación de minisplit 1 ton\tservicio\t2800\tClimas\t1900";
 const VIEW_MAX = 8;
 
 /**
- * Pegar una lista desde Excel, Google Sheets o un CSV. La vista previa usa el mismo
- * parser que el servidor; al confirmar, el servidor vuelve a leer el texto.
+ * Paste a list from Excel, Google Sheets or a CSV. The preview uses the same
+ * parser as the server; on confirm, the server reads the text again.
  */
 export default function ImportList({
   existing,
@@ -29,7 +29,7 @@ export default function ImportList({
   onImported,
 }: {
   existing: readonly PriceEntry[];
-  /** Cuántos conceptos caben antes de llegar al máximo. */
+  /** How many concepts fit before reaching the maximum. */
   available: number;
   onImported: (newItems: PriceEntry[]) => void;
 }) {
@@ -72,7 +72,7 @@ export default function ImportList({
         }.`
       );
     } catch {
-      // Sin red (o una respuesta que no se pudo leer): lo pegado se queda para reintentar.
+      // No network (or a response that could not be read): what was pasted stays so it can be retried.
       toast.error("No se pudo cargar la lista", {
         description: "Revisa tu conexión e inténtalo otra vez. Lo que pegaste sigue aquí.",
       });
@@ -82,7 +82,7 @@ export default function ImportList({
   }
 
   return (
-    // Cerrada por defecto: se usa una vez, al empezar. Con algo pegado se queda abierta.
+    // Closed by default: it is used once, at the start. With something pasted it stays open.
     <Collapsible asChild open={open || text.length > 0} onOpenChange={setOpen}>
     <Card className="gap-0 py-2.5 sm:py-3">
       <CollapsibleTrigger asChild>

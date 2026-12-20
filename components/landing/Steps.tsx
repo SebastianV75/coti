@@ -23,15 +23,15 @@ const STEPS = [
   },
 ];
 
-/** Los tres pasos, cada uno con un pedazo de la pantalla real que le toca. */
+/** The three steps, each with a piece of the real screen that belongs to it. */
 export default function Steps() {
   return (
     <ol className="grid gap-5 lg:grid-cols-3">
       {STEPS.map((p, i) => (
         <li
           key={p.title}
-          // Con el scroll suben uno tras otro, de izquierda a derecha.
-          style={{ "--retraso": i * 12 } as React.CSSProperties}
+          // With the scroll they rise one after another, from left to right.
+          style={{ "--delay": i * 12 } as React.CSSProperties}
           className="scroll-rise flex flex-col overflow-hidden rounded-2xl bg-card shadow-md"
         >
           <div aria-hidden className="flex h-44 items-center justify-center bg-muted px-5 inset-shadow-well">

@@ -1,4 +1,4 @@
-/** Los avisos push desde el navegador del dueño: qué puede hacer este equipo, activar y desactivar. */
+/** Push notifications from the owner's browser: what this device can do, turn on and off. */
 import { apiError } from "./api-error";
 import { isIos, isInstalled } from "./install";
 
@@ -11,7 +11,7 @@ export function notificationsStatus(e: {
   permission: NotificationPermission;
   subscribed: boolean;
 }): NotificationsStatus {
-  // En iPhone y iPad el push solo existe con Coti agregada a la pantalla de inicio.
+  // On iPhone and iPad push only exists with Coti added to the home screen.
   if (e.ios && !e.installed) return "install-first";
   if (!e.supported) return "unsupported";
   if (e.permission === "denied") return "blocked";
@@ -23,7 +23,7 @@ const supported = () => "serviceWorker" in navigator && "PushManager" in window 
 const bytes = (base64url: string) =>
   Uint8Array.from(atob(base64url.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
-/** La suscripción de este equipo, sin registrar nada si nunca se activaron. */
+/** This device's subscription, without registering anything if they were never turned on. */
 async function currentSubscription(): Promise<PushSubscription | null> {
   if (!supported()) return null;
   const entry = await navigator.serviceWorker.getRegistration("/");
@@ -39,13 +39,13 @@ async function track(sub: PushSubscription): Promise<void> {
   if (!res.ok) throw new Error(await apiError(res, "Inténtalo otra vez."));
 }
 
-/** Una suscripción hecha con otras llaves VAPID ya no recibe nada. */
+/** A subscription made with other VAPID keys no longer receives anything. */
 function withThisKey(sub: PushSubscription, publicKey: string): boolean {
   const used = sub.options?.applicationServerKey;
   return !used || new Uint8Array(used).join() === bytes(publicKey).join();
 }
 
-/** Cómo está este equipo. No pide permisos; si ya estaba activo, vuelve a avisarle al servidor. */
+/** How this device is doing. It does not ask for permissions; if already active, it tells the server again. */
 export async function readNotificationsStatus(publicKey: string): Promise<NotificationsStatus> {
   const base = {
     supported: supported(),
@@ -62,13 +62,13 @@ export async function readNotificationsStatus(publicKey: string): Promise<Notifi
         subscribed = true;
       }
     } catch {
-      // Sin red o sin sesión: se ofrece activarlos otra vez.
+      // With no network or no session: turning them on again is offered.
     }
   }
   return notificationsStatus({ ...base, subscribed });
 }
 
-/** Pide el permiso y suscribe este equipo. Solo desde un toque: iPhone lo exige y así debe ser. */
+/** Asks for permission and subscribes this device. Only from a tap: iPhone requires it and so it should be. */
 export async function enableNotifications(publicKey: string): Promise<NotificationsStatus> {
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return permission === "denied" ? "blocked" : "inactive";
@@ -87,7 +87,7 @@ export async function enableNotifications(publicKey: string): Promise<Notificati
 export async function disableNotifications(): Promise<void> {
   const sub = await currentSubscription();
   if (!sub) return;
-  // Primero en el equipo: aunque falle la red, ya no llega nada y el servidor borra la fila al fallar.
+  // First on the device: even if the network fails, nothing arrives anymore and the server deletes the row on failure.
   const { endpoint } = sub;
   await sub.unsubscribe();
   await fetch("/api/avisos", {

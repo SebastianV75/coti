@@ -5,11 +5,11 @@ import { money2 } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 
-/** Lo que sale de la impresora: el resumen de la cotización en papel. */
+/** What comes out of the printer: the quote summary on paper. */
 export default function PrintedTicket({ quote, ref }: { quote: Quote; ref: React.Ref<HTMLDivElement> }) {
   return (
     <div ref={ref} className="scroll-mt-32 px-3 pt-3">
-      {/* Labio de la impresora y ranura: el papel sale por debajo. */}
+      {/* Printer lip and slot: the paper comes out underneath. */}
       <div aria-hidden className="rounded-full border-b border-console-subtle/60 bg-console-line p-1">
         <div className="h-1.5 rounded-full bg-inverse-edge" />
       </div>

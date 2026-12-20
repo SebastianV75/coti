@@ -4,7 +4,7 @@ import { getDb } from "./db/client";
 import { businesses } from "./db/schema";
 import type { BusinessInput } from "./business-input";
 
-/** Un negocio guardado: su perfil, de quién es y si ya terminó los primeros pasos. */
+/** A saved business: its profile, whose it is and whether it has finished the first steps. */
 export type Business = BusinessProfile & { id: string; onboarding: boolean };
 
 type Row = typeof businesses.$inferSelect;
@@ -40,8 +40,8 @@ export async function businessById(id: string): Promise<Business | undefined> {
   return f && toBusiness(f);
 }
 
-/** Crea el negocio de la cuenta o actualiza el que ya tiene. `input` viene de `negocioInputSchema`. */
-/** El usuario dueño de un negocio. */
+/** Creates the account's business or updates the one it already has. `input` comes from `businessInputSchema`. */
+/** The user who owns a business. */
 export async function ownerOf(businessId: string): Promise<string | undefined> {
   const [f] = await getDb().select({ userId: businesses.userId }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
   return f?.userId;

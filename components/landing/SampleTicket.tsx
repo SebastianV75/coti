@@ -4,12 +4,12 @@ import Ruler from "@/components/Ruler";
 import { money2 } from "@/lib/format";
 import { DEPOSIT, CLIENT, FOLIO, BUSINESS, NOTE, LINE_ITEMS, TO_CONFIRM, TOTAL, JOB } from "./sample";
 
-/** Alturas de la onda de la nota de voz, fijas para que el servidor y el navegador pinten lo mismo. */
+/** Heights of the voice note waveform, fixed so the server and the browser paint the same. */
 const WAVE = [40, 70, 55, 90, 65, 100, 45, 80, 60, 95, 50, 75, 35, 85, 55, 70, 40, 60, 30, 50];
 
 /**
- * Lo que entra y lo que sale: la nota de voz con la foto (arriba, en tinta) y el ticket que
- * Coti imprime debajo, como de una impresora térmica. El ticket sale una vez al cargar.
+ * What goes in and what comes out: the voice note with the photo (on top, in ink) and the ticket
+ * Coti prints below, as from a thermal printer. The ticket comes out once on load.
  */
 export default function SampleTicket() {
   return (
@@ -17,7 +17,7 @@ export default function SampleTicket() {
       className="mx-auto flex w-full max-w-[420px] flex-col"
       aria-label={`Ejemplo con precios de muestra: una foto y una nota de voz se convierten en la cotización ${FOLIO} por ${money2(TOTAL)} con IVA.`}
     >
-      {/* La entrada: foto y nota de voz. También es la ranura de donde sale el ticket. */}
+      {/* The input: photo and voice note. It is also the slot the ticket comes out of. */}
       <div aria-hidden className="relative z-10 flex flex-col gap-3 rounded-2xl bg-inverse p-3 text-inverse-foreground shadow-xl sm:p-4">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -46,8 +46,8 @@ export default function SampleTicket() {
         <p className="type-caption text-console-foreground">“{NOTE}”</p>
       </div>
 
-      {/* La salida: el papel avanza a tirones por la ranura. Solo se recorta arriba y abajo,
-          y el margen de abajo deja ver la sombra. */}
+      {/* The output: the paper advances in jerks through the slot. It is only clipped at the top and bottom,
+          and the bottom margin lets the shadow show. */}
       <div className="animate-print relative -mt-3 -mb-10 px-2 pb-10 [overflow-x:visible] sm:px-3">
         <div className="ticket-shadow [animation-delay:350ms]">
           <div className="edge-perforated relative rounded-md bg-card px-5 pb-6 pt-8 sm:px-6">
@@ -89,7 +89,7 @@ export default function SampleTicket() {
               </div>
             </div>
 
-            {/* En lugar de un pie de foto: el ticket mismo dice que es de muestra. */}
+            {/* Instead of a photo caption: the ticket itself says it is a sample. */}
             <span
               aria-hidden
               data-stamp="Muestra"

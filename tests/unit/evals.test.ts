@@ -4,15 +4,15 @@ import { checkCase } from "@/evals/check";
 import { CONTEXT, noKey } from "./helpers";
 
 /**
- * Los mismos casos de evals/ con la IA simulada: la respuesta del modelo es fija
- * (`simulado`) y se prueba de forma determinista el emparejamiento de precios,
- * las conversiones de unidades, los faltantes y los controles contra injection.
+ * The same cases of evals/ with simulated AI: the model's response is fixed
+ * (`simulated`) and what is tested deterministically is the price matching,
+ * the unit conversions, the missing items and the injection controls.
  */
 noKey();
 
 const IMG = { buffer: Buffer.from("fake"), mimeType: "image/jpeg" };
 
-describe("evals con IA simulada", () => {
+describe("evals with simulated AI", () => {
   beforeEach(() => {
     process.env.ANTHROPIC_API_KEY = "test-key";
   });

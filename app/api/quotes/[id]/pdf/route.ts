@@ -9,24 +9,24 @@ import { contentEtag, etagMatches } from "@/lib/etag";
 
 export const runtime = "nodejs";
 
-/** Nombre de archivo seguro para una cabecera: solo ASCII sin comillas ni separadores. */
+/** Safe file name for a header: ASCII only, with no quotes or separators. */
 function safeFilename(folio: string): string {
   const clean = folio.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
   return `${clean || "cotizacion"}.pdf`;
 }
 
-/** Público a propósito: el cliente lo abre desde su link, sin cuenta. No lleva costos. */
+/** Public on purpose: the client opens it from their link, without an account. It carries no costs. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const id = parseId((await params).id);
-    const publicValue = await getPublicQuote(id);
-    const business = publicValue && (await businessById(publicValue.businessId));
-    if (!publicValue || !business) return errorResponse("No encontramos esa cotización.", 404);
+    const publicQuote = await getPublicQuote(id);
+    const business = publicQuote && (await businessById(publicQuote.businessId));
+    if (!publicQuote || !business) return errorResponse("No encontramos esa cotización.", 404);
 
-    const { quote } = publicValue;
+    const { quote } = publicQuote;
 
-    // Se revalida siempre (la cotización puede cambiar), pero si no cambió se evita armar y mandar el PDF.
-    // El link de pago del PDF usa la URL pública configurada o, si no hay, el origen de esta petición.
+    // It is always revalidated (the quote may change), but if it did not change, building and sending the PDF is avoided.
+    // The PDF's payment link uses the configured public URL or, if there is none, the origin of this request.
     const baseUrl = publicUrl() || req.nextUrl.origin;
     const etag = contentEtag({ quote, business, baseUrl });
     if (etagMatches(req.headers.get("if-none-match"), etag)) {

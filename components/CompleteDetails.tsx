@@ -20,20 +20,20 @@ import { ButtonFaces } from "@/components/ui/button-faces";
 
 const fmt = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
 
-/** "ml" se lee como mililitros; al preguntar se escribe completo (en el catálogo son metros lineales). */
+/** "ml" reads as milliliters; when asking it is written in full (in the catalog they are linear meters). */
 const clearUnit = (quantity: number, unit: string) =>
   unit === "ml" ? (quantity === 1 ? "metro lineal" : "metros lineales") : unitPlural(quantity, unit);
 
-/** Cantidad escrita a centavos; null si no es un número mayor que cero. */
+/** Quantity written to the cent; null if it is not a number greater than zero. */
 function quantityOf(raw: string): number | null {
   const n = parseAmount(raw);
   return n !== null && Math.round(n * 100) > 0 ? Math.round(n * 100) / 100 : null;
 }
 
 /**
- * Coti pregunta lo que no pudo sacar de la nota: el nombre y el teléfono del cliente y las
- * cantidades de conceptos de Mis precios que no se dijeron. Cada dato se puede dejar para
- * después; al guardar, la página se vuelve a leer y lo resuelto desaparece.
+ * Coti asks for what it could not get from the note: the client's name and phone and the
+ * quantities of "Mis precios" concepts that were not mentioned. Each item can be left for
+ * later; on save, the page is read again and what was resolved disappears.
  */
 export default function CompleteDetails({
   quoteId,
@@ -43,9 +43,9 @@ export default function CompleteDetails({
 }: {
   quoteId: Quote["id"];
   absent: { name: boolean; phone: boolean };
-  /** Cantidades que faltan, ya emparejadas con su concepto (lib/edit-line-items.ts). */
+  /** Missing quantities, already matched with their concept (lib/edit-line-items.ts). */
   quantities?: QuantityQuestion[];
-  /** Cantidad de cada partida actual: se mandan igual para conservarlas al agregar las nuevas. */
+  /** Quantity of each current line item: they are sent as they are to keep them when adding the new ones. */
   lineItems?: number[];
 }) {
   const refresh = useRefresh();
@@ -67,7 +67,7 @@ export default function CompleteDetails({
     return `¿${/as$/.test(units) ? "Cuántas" : "Cuántos"} ${units} de ${concept}?`;
   };
 
-  /** Lo que se puede dejar vacío: solo se revisa lo que se escribió, pero algo hay que escribir. */
+  /** What can be left empty: only what was written is checked, but something has to be written. */
   function review(): { found: Record<string, string>; position: string[] } {
     const found: Record<string, string> = {};
     const position: string[] = [];
@@ -117,17 +117,17 @@ export default function CompleteDetails({
       ...(absent.name && name.trim() ? { name } : {}),
       ...(absent.phone && phone.trim() ? { phone } : {}),
     };
-    const newOnes = quantities
+    const newLineItems = quantities
       .map((c) => ({ conceptId: c.conceptId, quantity: quantityOf(value(c)) }))
       .filter((p): p is { conceptId: string; quantity: number } => p.quantity !== null);
 
     setBusy(true);
     try {
-      // Datos del cliente y partidas van por separado: la API recibe un cambio a la vez.
+      // Client details and line items go separately: the API receives one change at a time.
       const clientErr = Object.keys(client).length ? await patch({ client }) : null;
       const lineItemsErr =
-        !clientErr && newOnes.length
-          ? await patch({ lineItems: [...lineItems.map((quantity, lineItem) => ({ lineItem, quantity })), ...newOnes] })
+        !clientErr && newLineItems.length
+          ? await patch({ lineItems: [...lineItems.map((quantity, lineItem) => ({ lineItem, quantity })), ...newLineItems] })
           : null;
       const error = clientErr ?? lineItemsErr;
       if (error) {

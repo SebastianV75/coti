@@ -11,7 +11,7 @@ import { securityConfig } from "@/lib/security/config";
 
 export const runtime = "nodejs";
 
-/** Manda el código de acceso. Responde igual exista o no la cuenta: entrar por primera vez la crea. */
+/** Sends the access code. Responds the same whether or not the account exists: signing in for the first time creates it. */
 export async function POST(req: NextRequest) {
   try {
     const body = requestCodeSchema.safeParse(await readJsonLimited(req, 2 * 1024));

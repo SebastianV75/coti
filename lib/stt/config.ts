@@ -5,7 +5,7 @@ import { groqConfigured } from "./groq";
 export type SttMode = "auto" | "groq" | "hex" | "whisper" | "none";
 export type SttProvider = "groq" | "hex" | "whisper" | "none";
 
-/** Proveedor forzado con COTI_STT; cualquier valor desconocido cuenta como "auto". */
+/** Provider forced with COTI_STT; any unknown value counts as "auto". */
 export function sttMode(): SttMode {
   const raw = process.env.COTI_STT?.trim().toLowerCase();
   return raw === "groq" || raw === "hex" || raw === "whisper" || raw === "none" ? raw : "auto";
@@ -23,7 +23,7 @@ function hexInstalled(): boolean {
   });
 }
 
-/** Proveedor que se usaría primero, sin transcribir nada (para /api/health). */
+/** Provider that would be used first, without transcribing anything (for /api/health). */
 export function sttProvider(): SttProvider {
   const mode = sttMode();
   if (mode === "none") return "none";

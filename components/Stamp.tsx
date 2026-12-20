@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { QuoteStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/* Solo los estados que cierran o comprometen algo llevan sello. */
+/* Only the statuses that close or commit something carry a stamp. */
 const STAMP: Partial<Record<QuoteStatus, { text: string; tone: string }>> = {
   accepted: { text: "Aceptada", tone: "text-info" },
   deposit_paid: { text: "Anticipo pagado", tone: "text-success" },
@@ -12,8 +12,8 @@ const STAMP: Partial<Record<QuoteStatus, { text: string; tone: string }>> = {
 };
 
 /**
- * Sello de goma sobre el ticket de la cotización. Es decorativo (el estado ya está
- * en el encabezado). Solo golpea cuando el estado cambia con la pantalla abierta.
+ * Rubber stamp on the quote's ticket. It is decorative (the status is already
+ * in the heading). It only strikes when the status changes with the screen open.
  */
 export default function Stamp({ status, className }: { status: QuoteStatus; className?: string }) {
   const [initial] = useState(status);

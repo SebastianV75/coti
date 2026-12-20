@@ -14,7 +14,7 @@ import { clientMissing } from "./client-details";
 import { termsOf, publicUrl, type BusinessProfile } from "./business";
 import { totalInWords } from "./number-to-words";
 
-// Paleta de la marca: el azul solo para acentos.
+// Brand palette: blue only for accents.
 const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const ACCENT = hex("#2b3df0");
 const INK = hex("#111111");
@@ -23,16 +23,16 @@ const LINE = hex("#dfdad0");
 const PAPER = hex("#f4f1ea");
 const ACCENT_TINT = hex("#eceefe");
 
-// Hoja A4 y márgenes.
+// A4 sheet and margins.
 const W = 595.28;
 const H = 841.89;
 const M = 44;
 const R = W - M;
 const CW = W - M * 2;
-/** Por debajo de esta altura solo vive el pie de página. */
+/** Below this height only the footer lives. */
 const BOTTOM = 66;
 
-// Columnas de la tabla (los números se alinean a su borde derecho).
+// Table columns (numbers are aligned to their right edge).
 const COL_CONCEPT_X = M + 8;
 const COL_CONCEPT_W = 246;
 const COL_QTY_R = 338;
@@ -41,9 +41,9 @@ const COL_PRICE_R = 466;
 const COL_TOTAL_R = R - 8;
 
 export type PdfOptions = {
-  /** Negocio que emite la cotización. */
+  /** Business that issues the quote. */
   business: BusinessProfile;
-  /** URL pública de la app para el link del cliente; por defecto la configurada. */
+  /** Public URL of the app for the client link; by default the configured one. */
   baseUrl?: string;
 };
 
@@ -52,7 +52,7 @@ function validDate(iso: string): Date {
   return Number.isNaN(d.getTime()) ? new Date() : d;
 }
 
-// ── Texto seguro para fuentes estándar ──────────────────────────────────────
+// ── Text safe for standard fonts ────────────────────────────────────────────
 
 const charSets = new WeakMap<PDFFont, Set<number>>();
 function charSet(font: PDFFont): Set<number> {
@@ -64,7 +64,7 @@ function charSet(font: PDFFont): Set<number> {
   return set;
 }
 
-/** Equivalentes en WinAnsi de símbolos comunes que la fuente no trae. */
+/** WinAnsi equivalents of common symbols the font does not have. */
 const SWAPS: Record<string, string> = {
   "→": "->",
   "←": "<-",
@@ -80,14 +80,14 @@ const SWAPS: Record<string, string> = {
   " ": " ",
 };
 
-// Emojis y sus modificadores: se quitan, no se dibujan como "?".
+// Emojis and their modifiers: removed, not drawn as "?".
 const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}‍︎️⃣]|[\u{1f1e6}-\u{1f1ff}]/gu;
 const SYMBOLS = /[✓✔✗✘✕]/gu;
 
 /**
- * Helvetica solo codifica WinAnsi: un emoji o un salto de línea haría que pdf-lib
- * lance y se caiga todo el PDF. Se quitan los emojis, se cambian algunos símbolos por
- * su equivalente y lo demás que no quepa pasa a "?".
+ * Helvetica only encodes WinAnsi: an emoji or a line break would make pdf-lib
+ * throw and the whole PDF fail. Emojis are removed, some symbols are replaced by
+ * their equivalent and anything else that does not fit becomes "?".
  */
 export function sanitize(font: PDFFont, value: string): string {
   const set = charSet(font);
@@ -104,12 +104,12 @@ export function sanitize(font: PDFFont, value: string): string {
     .trim();
 }
 
-/** Parte un texto en líneas que caben en `maxW` puntos; un salto de línea del original es un párrafo nuevo. */
+/** Splits a text into lines that fit in `maxW` points; a line break in the original is a new paragraph. */
 function wrapText(font: PDFFont, size: number, value: string, maxW: number): string[] {
   const lines: string[] = [];
   const paragraphs = String(value ?? "").split(/\r?\n/);
-  for (const forValue of paragraphs) {
-    const clean = sanitize(font, forValue);
+  for (const paragraph of paragraphs) {
+    const clean = sanitize(font, paragraph);
     if (!clean) {
       if (paragraphs.length > 1) lines.push("");
       continue;
@@ -121,7 +121,7 @@ function wrapText(font: PDFFont, size: number, value: string, maxW: number): str
     };
     for (const word of clean.split(" ")) {
       let w = word;
-      // Palabra más ancha que la columna (un correo, una URL): se corta por caracteres.
+      // Word wider than the column (an email, a URL): cut by characters.
       while (font.widthOfTextAtSize(w, size) > maxW) {
         push();
         let cut = w.length - 1;
@@ -143,7 +143,7 @@ function wrapText(font: PDFFont, size: number, value: string, maxW: number): str
   return lines;
 }
 
-// ── Documento ───────────────────────────────────────────────────────────────
+// ── Document ────────────────────────────────────────────────────────────────
 
 type Fonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont };
 
@@ -179,7 +179,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   let page!: PDFPage;
   let y = 0;
 
-  // Primitivas de dibujo
+  // Drawing primitives
   const width = (font: PDFFont, size: number, value: string) => font.widthOfTextAtSize(sanitize(font, value), size);
   const put = (font: PDFFont, value: string, x: number, yy: number, size: number, color = INK) => {
     const t = sanitize(font, value);
@@ -208,7 +208,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     page.node.addAnnot(annot);
   }
 
-  // Páginas
+  // Pages
   function drawTableHeader() {
     rect(M, y - 20, CW, 20, PAPER);
     rule(y - 20, 0.8, INK);
@@ -229,7 +229,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
       y = H - 46;
       return;
     }
-    // Páginas siguientes: encabezado compacto con folio para no perder el hilo.
+    // Following pages: compact header with folio so the thread is not lost.
     put(bold, biz.name, M, H - 34, 10, INK);
     putRight(regular, `Cotización ${quote.folio} · ${clientName}`, R, H - 34, 9, MUTED);
     rule(H - 44);
@@ -237,12 +237,12 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     if (opts.tableHeader) drawTableHeader();
   }
 
-  /** Si no caben `h` puntos más, abre otra página (con el encabezado de la tabla si seguimos en ella). */
+  /** If `h` more points do not fit, opens another page (with the table header if we are still in it). */
   function ensure(h: number, tableHeader = false) {
     if (y - h < BOTTOM) newPage({ tableHeader });
   }
 
-  // ── Página 1: encabezado ──────────────────────────────────────────────────
+  // ── Page 1: header ────────────────────────────────────────────────────────
   newPage();
 
   const idLines = [
@@ -271,14 +271,14 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   y = Math.min(ly, y - 60) - 8;
   rule(y, 1, INK);
 
-  // Cliente y trabajo
+  // Client and job
   y -= 22;
   const colB = M + 280;
   put(bold, "PREPARADA PARA", M, y, 7.5, ACCENT);
   put(bold, "TRABAJO", colB, y, 7.5, ACCENT);
 
   type Line = { font: PDFFont; text: string; size: number; color: ReturnType<typeof rgb> };
-  // Un nombre largo se parte en renglones: en una sola línea taparía la columna "Trabajo".
+  // A long name is split into lines: on a single line it would cover the "Trabajo" column.
   const left: Line[] = wrapText(bold, 12, clientName, 250).map((text) => ({ font: bold, text, size: 12, color: INK }));
   if (quote.client?.phone) left.push({ font: regular, text: `Tel. ${mxPhone(quote.client.phone)}`, size: 9.5, color: MUTED });
   for (const l of wrapText(regular, 9.5, quote.client?.address || TEXT.noAddress, 250)) {
@@ -290,7 +290,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   }
   right.push({ font: regular, text: `Inicio: ${quote.job?.timing || TEXT.noDate}`, size: 9.5, color: MUTED });
 
-  // Los renglones de 12 pt (nombre, oficio) bajan 15; los de 9.5 pt, 12.5.
+  // The 12 pt lines (name, trade) go down 15; the 9.5 pt ones, 12.5.
   const lower = (l: Line, next: Line | undefined) => (l.size === 12 && next?.size === 12 ? 14 : l.size === 12 ? 15 : 12.5);
   let ay = y - 17;
   let by = y - 17;
@@ -304,7 +304,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   });
   y = Math.min(ay, by) - 10;
 
-  // ── Tabla de partidas ─────────────────────────────────────────────────────
+  // ── Line items table ──────────────────────────────────────────────────────
   ensure(20 + 40, false);
   drawTableHeader();
 
@@ -317,7 +317,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   }
   for (const item of items) {
     const lines = wrapText(regular, 9, item.description || "Concepto", COL_CONCEPT_W);
-    // Segunda línea gris con el cálculo de la cantidad, si lo hay.
+    // Second gray line with the quantity calculation, if there is one.
     const calc = calculationText(item);
     const calcLines = calc ? wrapText(regular, 7.5, calc, COL_CONCEPT_W) : [];
     const CALC_H = 9.5;
@@ -337,7 +337,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     rule(y, 0.5);
   }
 
-  // ── Totales ───────────────────────────────────────────────────────────────
+  // ── Totals ────────────────────────────────────────────────────────────────
   const inWords = totalInWords(quote.total);
   const wordsLines = wrapText(italic, 9, inWords, 270);
   const totalsH = Math.max(86, 30 + wordsLines.length * 12.5);
@@ -361,7 +361,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   }
   y -= totalsH;
 
-  // Anticipo destacado
+  // Highlighted deposit
   const balance = Math.max(0, quote.total - quote.deposit);
   const boxH = 74;
   ensure(boxH + 8);
@@ -373,7 +373,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   putRight(regular, TEXT.balance, R - 14, y - 17, 8.5, MUTED);
   putRight(bold, money2(balance), R - 14, y - 32, 12, INK);
   if (quote.status === "deposit_paid") {
-    // Ya pagada: el link solo confundiría a quien la vuelva a abrir.
+    // Already paid: the link would only confuse whoever opens it again.
     put(bold, "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
   } else if (payUrl) {
     put(regular, "Acepte la cotización aquí:", M + 18, y - 60, 8.5, MUTED);
@@ -383,8 +383,8 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   }
   y -= boxH + 22;
 
-  // ── Por confirmar en la visita ────────────────────────────────────────────
-  // El PDF es del cliente: sin nombre ni teléfono (se piden en la app) ni el aviso del demo.
+  // ── To confirm at the visit ───────────────────────────────────────────────
+  // The PDF is for the client: no name or phone (they are asked for in the app) and no demo notice.
   const missing = clientMissing((quote.missing ?? []).map((f) => String(f ?? ""))).filter((f) =>
     sanitize(regular, f)
   );
@@ -422,7 +422,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     }
   }
 
-  // ── Notas ─────────────────────────────────────────────────────────────────
+  // ── Notes ─────────────────────────────────────────────────────────────────
   const notes = quote.job?.notes?.trim();
   if (notes) {
     const lines = wrapText(regular, 9.5, notes, CW);
@@ -437,7 +437,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     y -= 12;
   }
 
-  // ── Condiciones ───────────────────────────────────────────────────────────
+  // ── Terms ─────────────────────────────────────────────────────────────────
   const LABEL_W = 92;
   const terms: [string, string][] = [
     ["Vigencia", `Esta cotización es válida por ${validityDays} días naturales, hasta el ${longDate(expires.toISOString())}.`],
@@ -448,15 +448,15 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
       "Importes en pesos mexicanos (MXN). Los precios de cada concepto son antes de IVA; el total ya incluye el IVA del 16%.",
     ],
   ];
-  const wrappedCond = terms.map(([, text]) => wrapText(regular, 9, text, CW - LABEL_W));
-  // La sección entera se mantiene junta: si no cabe, pasa completa a la página siguiente.
-  ensure(20 + wrappedCond.reduce((sum, lines) => sum + lines.length * 12.5 + 7, 0));
+  const wrappedTerms = terms.map(([, text]) => wrapText(regular, 9, text, CW - LABEL_W));
+  // The whole section is kept together: if it does not fit, it moves whole to the next page.
+  ensure(20 + wrappedTerms.reduce((sum, lines) => sum + lines.length * 12.5 + 7, 0));
   put(bold, "CONDICIONES", M, y, 7.5, MUTED);
   y -= 7;
   rule(y, 0.8, INK);
   y -= 6;
   terms.forEach(([label], idx) => {
-    const lines = wrappedCond[idx];
+    const lines = wrappedTerms[idx];
     put(bold, label, M, y - 9, 9, INK);
     lines.forEach((l) => {
       put(regular, l, M + LABEL_W, y - 9, 9, INK);
@@ -467,7 +467,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     y -= 3;
   });
 
-  // ── Pie de cada página ────────────────────────────────────────────────────
+  // ── Footer of each page ───────────────────────────────────────────────────
   const total = pages.length;
   pages.forEach((p, i) => {
     page = p;

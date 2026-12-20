@@ -5,13 +5,13 @@ import { money2 } from "./format";
 import type { Quote } from "./types";
 
 /**
- * Avisos push al dueño sobre lo que hace su cliente mientras él no está viendo Coti.
- * Lo muestra public/sw.js. Mandarlos nunca lanza: es un extra, no parte de lo que hace el cliente.
+ * Push notifications to the owner about what their client does while they are not looking at Coti.
+ * public/sw.js displays them. Sending them never throws: it is an extra, not part of what the client does.
  */
 
 export type Notice = { title: string; body: string; url: string; tag: string };
 
-/** Si el celular está apagado, el servicio push lo guarda hasta 3 días. */
+/** If the phone is off, the push service keeps it for up to 3 days. */
 const TTL_S = 3 * 24 * 60 * 60;
 
 export function acceptedNotice(q: Pick<Quote, "id" | "folio" | "total" | "deposit" | "client">): Notice {
@@ -24,31 +24,33 @@ export function acceptedNotice(q: Pick<Quote, "id" | "folio" | "total" | "deposi
   };
 }
 
-/** Manda el aviso a todos los equipos del negocio y borra los que ya no existen (404 o 410). */
+/** Sends the notification to all the business's devices and deletes those that no longer exist (404 or 410). */
 export async function notifyBusiness(businessId: string, notice: Notice): Promise<void> {
   const vapidDetails = notificationsConfig();
   if (!vapidDetails) return;
+  // Service workers installed before the rename to English still read `titulo` and `cuerpo`.
+  const payload = { ...notice, titulo: notice.title, cuerpo: notice.body };
   try {
     const devices = await subscriptionsOf(businessId);
     await Promise.all(
       devices.map(async ({ endpoint, p256dh, auth }) => {
         try {
-          await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(notice), {
+          await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(payload), {
             vapidDetails,
             TTL: TTL_S,
-            // Sin esto, Android con ahorro de batería puede entregarlo horas después.
+            // Without this, Android with battery saver may deliver it hours later.
             urgency: "high",
             timeout: 10_000,
           });
         } catch (err) {
           const { statusCode, message } = err as { statusCode?: number; message?: string };
           if (statusCode === 404 || statusCode === 410) await deleteDeadSubscription(endpoint);
-          // Sin el endpoint: quien lo tenga puede intentar mandarle avisos a ese equipo.
-          else console.error(`[coti] no se pudo mandar un aviso push: ${statusCode ?? message}`);
+          // Without the endpoint: whoever has it could try to send notifications to that device.
+          else console.error(`[coti] could not send a push notification: ${statusCode ?? message}`);
         }
       })
     );
   } catch (err) {
-    console.error("[coti] error al mandar avisos push:", err);
+    console.error("[coti] error sending push notifications:", err);
   }
 }

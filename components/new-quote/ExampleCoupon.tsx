@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ButtonFaces } from "@/components/ui/button-faces";
 import { Spinner } from "@/components/ui/spinner";
 
-/** Invitación a probar con un trabajo inventado; con el ejemplo cargado, sirve para quitarlo. */
+/** Invitation to try with a made-up job; with the example loaded, it serves to remove it. */
 export default function ExampleCoupon({
   example,
   loading,
@@ -22,7 +22,7 @@ export default function ExampleCoupon({
   return (
     <section
       aria-labelledby="example-title"
-      /* Cupón recortable: plano y punteado, para no competir con los tres pasos. En celular, una sola línea. */
+      /* Cut-out coupon: flat and dotted, so it does not compete with the three steps. On phones, a single line. */
       className="flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-dashed border-primary/45 bg-primary-soft/60 py-2 pl-3 pr-2 sm:gap-4 sm:p-5"
     >
       <div className="flex min-w-0 items-center gap-2.5 sm:items-start sm:gap-3">

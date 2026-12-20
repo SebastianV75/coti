@@ -12,7 +12,7 @@ import { apiError } from "@/lib/client/api-error";
 import { cn } from "@/lib/utils";
 
 const DIGITS = 6;
-/** Segundos antes de ofrecer otro código: lo que suele tardar un correo. */
+/** Seconds before offering another code: how long an email usually takes. */
 const WAIT = 30;
 const NO_NETWORK = "Revisa tu internet e inténtalo otra vez.";
 
@@ -30,7 +30,7 @@ async function send(url: string, body: unknown): Promise<{ data?: { target?: str
   }
 }
 
-/** Entrar y crear cuenta son lo mismo: correo, código de 6 números y listo. */
+/** Signing in and creating an account are the same thing: email, 6-digit code and done. */
 export default function SignInForm({ minutes }: { minutes: number }) {
   const [email, setEmail] = useState("");
   const [sentItem, setSentItem] = useState(false);
@@ -78,11 +78,11 @@ export default function SignInForm({ minutes }: { minutes: number }) {
     setBusy(true);
     setError(null);
     const r = await send("/api/acceso/entrar", { email, code: value });
-    // Recarga completa: lo que el navegador guardó sin sesión ya no aplica.
+    // Full reload: whatever the browser stored without a session no longer applies.
     if (r.data) return window.location.assign(r.data.target ?? "/");
     setBusy(false);
     setError(r.error ?? null);
-    // El código murió: no hay que esperar para pedir otro.
+    // The code died: there is no need to wait to request another.
     if (r.status === 410) setWait(0);
     setCode("");
     requestAnimationFrame(() => field.current?.focus());

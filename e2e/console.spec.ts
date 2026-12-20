@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test } from "./base";
 
-// El fixture `consoleGuard` (auto) falla cualquier test con errores de consola, errores de
-// página o de hidratación. Este recorrido visita cada página principal para que eso se revise
-// con la página recién cargada, desde cero y con una recarga.
-// El tablero no muestra título (solo lo leen los lectores de pantalla): se revisa que exista.
+// The `consoleGuard` fixture (auto) fails any test with console errors, page errors or
+// hydration errors. This walkthrough visits each main page so that this is checked
+// with the page freshly loaded, from scratch and with a reload.
+// The dashboard shows no title (only screen readers read it): it is checked that it exists.
 const PAGES: { route: string; title: string | RegExp; screenReaderOnly?: boolean }[] = [
   { route: "/", title: "Tablero de cotizaciones", screenReaderOnly: true },
   { route: "/nueva", title: "Cuéntale el trabajo a Coti." },
@@ -16,7 +16,7 @@ const PAGES: { route: string; title: string | RegExp; screenReaderOnly?: boolean
   { route: "/pagar/e2e-aceptada", title: /^Su cotización de / },
 ];
 
-/** Lo que se abre sin cuenta. */
+/** What opens without an account. */
 const PUBLIC: { route: string; title: string | RegExp }[] = [
   { route: "/", title: /./ },
   { route: "/entrar", title: "Entra o crea tu cuenta" },
@@ -35,7 +35,7 @@ async function visit(page: Page, route: string, title: string | RegExp, screenRe
   await expectNoHorizontalOverflow(page);
 }
 
-test.describe("Sin errores de consola ni de hidratación", () => {
+test.describe("No console or hydration errors", () => {
   for (const { route, title, screenReaderOnly } of PAGES) {
     test(`${route}`, async ({ page }) => {
       await visit(page, route, title, screenReaderOnly);
@@ -43,7 +43,7 @@ test.describe("Sin errores de consola ni de hidratación", () => {
   }
 
   for (const { route, title } of PUBLIC) {
-    test(`sin sesión: ${route}`, async ({ client }) => {
+    test(`signed out: ${route}`, async ({ client }) => {
       await visit(client, route, title);
     });
   }

@@ -39,11 +39,11 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const id = parseId((await params).id);
     const { id: businessId } = await businessFromApi(req.headers);
 
-    // Un cambio de estado pesa unos bytes y 40 partidas, unos 4 KB:
-    // 8 KB sobra y evita parsear cuerpos enormes.
+    // A status change weighs a few bytes and 40 line items about 4 KB:
+    // 8 KB is plenty and avoids parsing huge bodies.
     const json = await readJsonLimited(req, 8 * 1024);
 
-    // Posponer el recordatorio de seguimiento: no cambia el estado.
+    // Postpone the follow-up reminder: it does not change the status.
     if (json && typeof json === "object" && !Array.isArray(json) && "postponeDays" in json) {
       const postpone = postponeBodySchema.safeParse(json);
       if (!postpone.success) throw new AppError(firstIssue(postpone.error), 400);
@@ -55,7 +55,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       return NextResponse.json({ quote: noCosts(moved.quote) });
     }
 
-    // Renovar una cotización vencida: queda fechada hoy y el cliente la puede aceptar otra vez.
+    // Renew an expired quote: it is dated today and the client can accept it again.
     if (json && typeof json === "object" && !Array.isArray(json) && "renew" in json) {
       const renew = renewBodySchema.safeParse(json);
       if (!renew.success) throw new AppError(firstIssue(renew.error), 400);
@@ -67,7 +67,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       return NextResponse.json({ quote: noCosts(done.quote) });
     }
 
-    // Completar nombre o teléfono del cliente que la nota no traía: no cambia el estado.
+    // Fill in the client's name or phone that the note did not include: it does not change the status.
     if (json && typeof json === "object" && !Array.isArray(json) && "client" in json) {
       const complete = completeDetailsBodySchema.safeParse(json);
       if (!complete.success) throw new AppError(firstIssue(complete.error), 400);
@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       return NextResponse.json({ quote: noCosts(done.quote) });
     }
 
-    // Editar la cotización: partidas (cantidades, quitar o agregar conceptos; nunca precios) y datos del cliente y del trabajo.
+    // Edit the quote: line items (quantities, remove or add concepts; never prices) and the client and job details.
     if (json && typeof json === "object" && !Array.isArray(json) && ("lineItems" in json || "details" in json)) {
       const edit = editQuoteBodySchema.safeParse(json);
       if (!edit.success) throw new AppError(firstIssue(edit.error), 400);
@@ -91,7 +91,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       return NextResponse.json({ quote: noCosts(done.quote) });
     }
 
-    // Cambiar cuánto se pide de anticipo: el importe lo calcula el servidor.
+    // Change how much deposit is requested: the server calculates the amount.
     if (json && typeof json === "object" && !Array.isArray(json) && "deposit" in json) {
       const deposit = depositBodySchema.safeParse(json);
       if (!deposit.success) throw new AppError(firstIssue(deposit.error), 400);

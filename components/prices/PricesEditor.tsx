@@ -33,12 +33,12 @@ import type { PriceEntry } from "@/lib/types";
 
 const conceptsText = (n: number) => `${n} ${n === 1 ? "concepto" : "conceptos"}`;
 
-/** Con más conceptos que estos, la lista ya no cabe en una pantalla y aparece el buscador. */
+/** With more concepts than this, the list no longer fits on a screen and the search box appears. */
 const SEARCH_FROM = 8;
 
 /**
- * Lista editable de "Mis precios", agrupada por categoría. El estado vive aquí: cada
- * alta, cambio, borrado o importación actualiza la lista con lo que devolvió la API.
+ * Editable "Mis precios" list, grouped by category. The state lives here: each
+ * create, change, delete or import updates the list with what the API returned.
  */
 export default function PricesEditor({
   initial,
@@ -49,8 +49,8 @@ export default function PricesEditor({
 }) {
   const [concepts, setConcepts] = useState(initial);
   const [editing, setEditing] = useState<string | null>(null);
-  // Con la lista vacía, agregar es lo único que hay que hacer: abierto. Con lista, lo que más se
-  // hace es revisar o corregir un precio: el formulario queda cerrado para que la lista se vea.
+  // With the list empty, adding is the only thing to do: open. With a list, what is done most
+  // is reviewing or correcting a price: the form stays closed so the list is visible.
   const [adding, setAdding] = useState(initial.length === 0);
   const [query, setQuery] = useState("");
   const refresh = useRefresh();
@@ -105,7 +105,7 @@ export default function PricesEditor({
   }
 
   async function erase(p: PriceEntry) {
-    // La fila se cierra al confirmar; si el servidor no la borra, vuelve a su lugar y se avisa.
+    // The row closes on confirm; if the server does not delete it, it returns to its place and a notice is shown.
     const place = concepts.findIndex((x) => x.id === p.id);
     setConcepts((prev) => prev.filter((x) => x.id !== p.id));
     const goBack = () => setConcepts((prev) => [...prev.slice(0, place), p, ...prev.slice(place)]);
@@ -276,7 +276,7 @@ function ConceptRow({
         <span className="flex min-w-0 flex-col gap-1">
           <span className="type-body-sm min-w-0 break-words text-foreground">{p.concept}</span>
           {p.cost !== undefined && (
-            // La ganancia baja entera a otra línea; solo se parte si no cabe en una.
+            // The profit drops whole to another line; it only splits if it does not fit on one.
             <span className="type-code flex flex-wrap gap-x-[1ch] text-muted-foreground">
               <span className="whitespace-nowrap">Costo {money2(p.cost)} ·</span>{" "}
               <span>{profitText(p.price, p.cost)}</span>
@@ -315,7 +315,7 @@ function ConceptRow({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              {/* Espera a que el diálogo se cierre: si no, taparía la fila mientras se va. */}
+              {/* Waits for the dialog to close: otherwise it would cover the row as it leaves. */}
               <AlertDialogAction variant="destructive" onClick={() => setTimeout(onDelete, DIALOG_CLOSE_MS)}>
                 Borrar concepto
               </AlertDialogAction>

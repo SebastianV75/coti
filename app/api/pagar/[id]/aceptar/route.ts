@@ -11,11 +11,11 @@ import type { Quote } from "@/lib/types";
 
 export const runtime = "nodejs";
 
-/** El cliente acepta desde su link, sin cuenta: el id de la cotización es un UUID al azar. */
+/** The client accepts from their link, without an account: the quote id is a random UUID. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const id = parseId((await params).id);
-    // La versión que vio el cliente (versionCliente): sin ella no se acepta a ciegas.
+    // The version the client saw (clientVersion): without it, nothing is accepted blindly.
     const body = (await readJsonLimited(req, 1024)) as { version?: unknown } | null;
     const version = typeof body?.version === "string" ? body.version : "";
     const r = await acceptByClient(id, version);
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         : errorResponse("Esta cotización ya no está vigente. Pídele al negocio una nueva.", 400);
     }
     const { notifyTo, quote } = r;
-    // Después de responder: el cliente no espera al servicio push ni ve sus fallas.
+    // After responding: the client does not wait for the push service nor see its failures.
     if (notifyTo) inBackground(() => notifyOwner(req.headers, notifyTo, quote));
     return NextResponse.json({ status: quote.status });
   } catch (err) {
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 }
 
-/** `after` de Next; si no hay dónde dejar la tarea, corre suelta: la aceptación ya quedó guardada. */
+/** Next's `after`; if there is nowhere to leave the task, it runs detached: the acceptance is already saved. */
 function inBackground(task: () => Promise<void>) {
   try {
     after(task);
@@ -46,7 +46,7 @@ function inBackground(task: () => Promise<void>) {
   }
 }
 
-/** Si quien tocó "Acepto" es el propio dueño probando su link, no hay nada que avisarle ni que medir. */
+/** If the one who tapped "Acepto" is the owner testing their own link, there is nothing to notify or measure. */
 async function notifyOwner(headers: Headers, businessId: string, quote: Quote) {
   try {
     const user = headers.get("cookie") ? await userOf(headers) : null;
@@ -54,11 +54,11 @@ async function notifyOwner(headers: Headers, businessId: string, quote: Quote) {
     await notifyBusiness(businessId, acceptedNotice(quote));
     await measureAccepted(businessId);
   } catch (err) {
-    console.error("[coti] no se pudo preparar el aviso de cotización aceptada:", err);
+    console.error("[coti] could not prepare the quote accepted notification:", err);
   }
 }
 
-/** Se le anota al dueño, para que el embudo siga siendo suyo. Del cliente no va nada. */
+/** It is recorded for the owner, so the funnel stays theirs. Nothing about the client is sent. */
 async function measureAccepted(businessId: string) {
   const posthog = getPostHogServer();
   const owner = posthog && (await ownerOf(businessId));

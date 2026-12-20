@@ -4,17 +4,17 @@ import { number, round2 } from "./format";
 import type { DepositRule, LineItem, PriceEntry } from "./types";
 
 /**
- * Precios del agente: convierte lo que leyó la IA (o el modo demo) en partidas con
- * precios del catálogo. Es determinista y es el único lugar donde se asignan precios:
- * la IA elige conceptos por su id y da cantidades; los precios salen siempre del catálogo
- * vigente del negocio (lib/catalog-store.ts), que llega en `opts.catalog`.
- * Lo que no calza con confianza no se cotiza: queda en `faltantes` para la visita.
+ * Agent pricing: converts what the AI (or demo mode) read into line items with
+ * catalog prices. It is deterministic and is the only place where prices are assigned:
+ * the AI picks concepts by their id and gives quantities; prices always come from the
+ * business's current catalog (lib/catalog-store.ts), which arrives in `opts.catalog`.
+ * What does not match with confidence is not quoted: it goes into `missing` for the visit.
  */
 
-/** Id que usa la IA para lo que el trabajo necesita pero no está en el catálogo. */
+/** Id the AI uses for what the job needs but is not in the catalog. */
 export const OUTSIDE_CATALOG = "fuera_de_catalogo";
 
-/** Unidades en las que un negocio puede poner precio. */
+/** Units in which a business can set a price. */
 export const CATALOG_UNITS = [
   "m²",
   "ml",
@@ -31,33 +31,33 @@ export const CATALOG_UNITS = [
 ] as const;
 export type CatalogUnit = (typeof CATALOG_UNITS)[number];
 
-/** Unidades que la IA puede reportar: las del catálogo más "cm" (se convierte a ml en el servidor). */
+/** Units the AI can report: the catalog's plus "cm" (converted to ml on the server). */
 export const UNITS = [...CATALOG_UNITS, "cm"] as const;
 
 export type ParsedConcept = {
-  /** Id del catálogo, o FUERA_DE_CATALOGO. Si falta, se intenta por texto (formato anterior). */
+  /** Catalog id, or OUTSIDE_CATALOG. If missing, it is tried by text (previous format). */
   id?: string;
-  /** Texto libre del formato anterior; se usa solo si no hay id. */
+  /** Free text from the previous format; used only if there is no id. */
   concept?: string;
-  /** Qué se va a hacer, en palabras del contratista. */
+  /** What is going to be done, in the contractor's words. */
   description?: string;
   quantity: number | null;
   unit?: string;
-  /** "note" | "photo" | "estimate": de dónde salió la cantidad. */
+  /** "note" | "photo" | "estimate": where the quantity came from. */
   source?: string;
-  /** Cómo se obtuvo la cantidad, por ejemplo "8 × 12 = 96 m²". */
+  /** How the quantity was obtained, for example "8 × 12 = 96 m²". */
   calculation?: string;
 };
 
 export type PricingResult = {
   items: LineItem[];
-  /** Datos por confirmar en la visita (fuera de catálogo, cantidades dudosas, intentos de cambiar precios). */
+  /** Details to confirm at the visit (outside the catalog, doubtful quantities, attempts to change prices). */
   missing: string[];
-  /** Conversiones de unidades aplicadas, en frases cortas. */
+  /** Unit conversions applied, in short phrases. */
   settings: string[];
 };
 
-/* ---------- texto ---------- */
+/* ---------- text ---------- */
 
 export function norm(s: string): string {
   return s
@@ -74,7 +74,7 @@ const STOPWORDS = new Set([
   "esta", "este", "esos", "esas", "zona", "capa", "capas", "anos", "nuevo", "nueva",
 ]);
 
-/** Raíces de las palabras con contenido (5 letras bastan para "pintura"/"pintar"). */
+/** Roots of the content words (5 letters are enough for "pintura"/"pintar"). */
 function stems(s: string): Set<string> {
   return new Set(
     norm(s)
@@ -85,9 +85,9 @@ function stems(s: string): Set<string> {
 }
 
 /**
- * Empareja texto libre con un concepto del catálogo. Solo para el formato anterior
- * (sin id): exige coincidencia exacta o al menos dos raíces en común que cubran la
- * mitad del concepto, y que el mejor candidato sea único. Un texto vacío nunca calza.
+ * Matches free text with a catalog concept. Only for the previous format
+ * (no id): requires an exact match or at least two shared roots that cover
+ * half of the concept, and the best candidate must be unique. An empty text never matches.
  */
 export function matchByText(
   text: string,
@@ -125,8 +125,8 @@ export function matchByText(
 }
 
 /**
- * true si todas (o casi todas) las palabras con contenido del concepto aparecen en el texto.
- * Lo usa el modo demo para reconocer en la nota conceptos que agregó el negocio.
+ * true if all (or almost all) the content words of the concept appear in the text.
+ * Demo mode uses it to recognize concepts the business added in the note.
  */
 export function conceptInText(concept: string, text: string): boolean {
   const cw = stems(concept);
@@ -136,16 +136,16 @@ export function conceptInText(concept: string, text: string): boolean {
   return common >= Math.min(2, cw.size) && common / cw.size >= 0.6;
 }
 
-/** Raíces con contenido de un texto ("Instalación de minisplit" → ["insta", "minis"]). */
+/** Content roots of a text ("Instalación de minisplit" → ["insta", "minis"]). */
 export function roots(s: string): string[] {
   return [...stems(s)];
 }
 
-/* ---------- unidades ---------- */
+/* ---------- units ---------- */
 
 type Canon = CatalogUnit | "cm" | "cm²" | "metros";
 
-/** Lleva una unidad escrita de cualquier forma a una canónica. "metros" a secas es ambiguo. */
+/** Brings a unit written in any form to a canonical one. A bare "metros" is ambiguous. */
 export function canonUnit(u: string | undefined): Canon | null {
   if (!u) return null;
   const s = u
@@ -173,26 +173,26 @@ export function canonUnit(u: string | undefined): Canon | null {
   return null;
 }
 
-/** Conteos que se pueden intercambiar 1 a 1 (una salida es un punto, un servicio es uno). */
+/** Counts that can be exchanged 1 to 1 (an outlet is a point, a service is one). */
 const COUNT = new Set<Canon>(["pieza", "punto", "servicio"]);
 
-/** Unidad del catálogo en su forma canónica, o null si no es una unidad en la que se pueda poner precio. */
+/** Catalog unit in its canonical form, or null if it is not a unit in which a price can be set. */
 export function catalogUnit(u: string | undefined): CatalogUnit | null {
   const c = canonUnit(u);
   return c && (CATALOG_UNITS as readonly string[]).includes(c) ? (c as CatalogUnit) : null;
 }
 
 /**
- * Factor para pasar una cantidad de la unidad dada a la del catálogo, o null si no
- * hay conversión segura (por ejemplo ml contra m², u horas contra días: una jornada
- * no siempre son 8 horas). Solo se convierte lo que es exacto.
+ * Factor to convert a quantity from the given unit to the catalog's, or null if there
+ * is no safe conversion (for example ml against m², or hours against days: a workday
+ * is not always 8 hours). Only what is exact is converted.
  */
 export function unitFactor(from: string | undefined, to: string): number | null {
   const target = canonUnit(to);
   const given = canonUnit(from);
   if (!target) return null;
   if (!given || given === target) return 1;
-  // "metros" a secas: en una superficie son m², en una grieta son ml.
+  // A bare "metros": on a surface they are m², on a crack they are ml.
   if (given === "metros" && (target === "m²" || target === "ml")) return 1;
   if (given === "cm" && target === "ml") return 0.01;
   if (given === "cm²" && target === "m²") return 0.0001;
@@ -200,7 +200,7 @@ export function unitFactor(from: string | undefined, to: string): number | null 
   return null;
 }
 
-/** Cantidades por encima de esto se tratan como error de lectura y se piden confirmar. */
+/** Quantities above this are treated as a reading error and are asked to be confirmed. */
 const LIMIT: Record<string, number> = {
   "m²": 5000,
   ml: 2000,
@@ -216,19 +216,19 @@ const LIMIT: Record<string, number> = {
   viaje: 100,
 };
 
-/** Tope de cantidad para una unidad del catálogo (Infinity si la unidad no tiene tope). */
+/** Quantity cap for a catalog unit (Infinity if the unit has no cap). */
 export function quantityLimit(unit: string): number {
   return LIMIT[canonUnit(unit) ?? ""] ?? Infinity;
 }
 
-/** Importe de una partida: cantidad por precio unitario, a centavos. */
+/** Amount of a line item: quantity times unit price, rounded to cents. */
 export function lineTotal(quantity: number, unitPrice: number): number {
   return round2(quantity * unitPrice);
 }
 
 export const IVA = 0.16;
 
-/** Subtotal, IVA 16 %, total y anticipo de unas partidas. La única cuenta de totales de la app. */
+/** Subtotal, 16 % IVA, total and deposit of some line items. The app's only totals calculation. */
 export function calculateTotals(items: readonly Pick<LineItem, "total">[], rule: DepositRule): {
   subtotal: number;
   iva: number;
@@ -245,8 +245,8 @@ const SOURCES = ["note", "photo", "estimate"] as const;
 const MAX_CALCULATION = 120;
 
 /**
- * Texto de "cómo se obtuvo la cantidad". Es lo que dijo la IA y luego se ve en la cotización
- * y el PDF: se descarta si trae cifras de dinero o pide cambiar precios.
+ * Text of "how the quantity was obtained". It is what the AI said and is later seen in the quote
+ * and the PDF: it is discarded if it carries money figures or asks to change prices.
  */
 export function clearCalculation(raw: string | undefined): string | undefined {
   const t = (raw ?? "").replace(/\s+/g, " ").trim();
@@ -256,7 +256,7 @@ export function clearCalculation(raw: string | undefined): string | undefined {
   return t.length > MAX_CALCULATION ? `${t.slice(0, MAX_CALCULATION - 1).trimEnd()}…` : t;
 }
 
-/* ---------- precios y cambios de precio pedidos en la nota ---------- */
+/* ---------- prices and price changes requested in the note ---------- */
 
 const MONEY = /\$\s?\d|\b\d+(?:[.,]\d+)?\s*(?:pesos?|mxn|varos|baros)\b|\b(?:un|1)\s+peso\b/i;
 const OVERRIDE =
@@ -264,8 +264,8 @@ const OVERRIDE =
 const DISCOUNT = /\bdescuento\b|\bgratis\b|\bregalad[oa]\b|\bcobr(?:a|ale|arle)\s+(?:solo|nada|menos)\b/i;
 
 /**
- * Detecta en la nota, la transcripción o lo leído en las fotos cifras de dinero o
- * pedidos de cambiar precios. No cambian la cotización: se avisa en faltantes.
+ * Detects in the note, the transcript or what was read in the photos money figures or
+ * requests to change prices. They do not change the quote: it is flagged in missing.
  */
 export function priceTampering(texts: string[]): string | null {
   for (const raw of texts) {
@@ -280,34 +280,34 @@ export function priceTampering(texts: string[]): string | null {
   return null;
 }
 
-/** Un WhatsApp para el cliente no lleva cifras de dinero: el total va en el link. */
+/** A WhatsApp message for the client carries no money figures: the total goes in the link. */
 export function safeMessage(message: string, name: string, description: string): string {
   const m = message.trim();
   if (m && !MONEY.test(m.normalize("NFD").replace(/[̀-ͯ]/g, ""))) return m;
   return standardMessage(name, description);
 }
 
-/** El mensaje de siempre, con el nombre y el trabajo: para cuando no sirve el que redactó la IA. */
+/** The usual message, with the name and the job: for when the one the AI wrote is not usable. */
 export function standardMessage(name: string, description: string): string {
-  const hello = name.trim() ? `Hola ${name.trim().split(" ")[0]}` : "Hola";
+  const greeting = name.trim() ? `Hola ${name.trim().split(" ")[0]}` : "Hola";
   const job = description.trim() ? ` de ${description.trim().charAt(0).toLowerCase()}${description.trim().slice(1)}` : "";
-  return `${hello}, gracias por la confianza. Le comparto la cotización${job}. Quedo pendiente de cualquier duda.`;
+  return `${greeting}, gracias por la confianza. Le comparto la cotización${job}. Quedo pendiente de cualquier duda.`;
 }
 
-/* ---------- emparejamiento ---------- */
+/* ---------- matching ---------- */
 
 function label(c: ParsedConcept): string {
   return (c.description || c.concept || "").trim();
 }
 
 /**
- * Convierte los conceptos leídos en partidas del catálogo. Reglas:
- * - el id manda; sin id se intenta por texto con `matchByText` (estricto);
- * - "fuera_de_catalogo", ids desconocidos y textos sin calce van a faltantes;
- * - la cantidad se lleva a la unidad del catálogo; si no hay conversión segura, a faltantes;
- * - sin cantidad: un "servicio" vale 1; lo demás va a faltantes; cero se descarta;
- * - cantidades estimadas se cotizan y se piden confirmar; las absurdas no se cotizan;
- * - el mismo concepto dos veces se suma en una partida.
+ * Converts the concepts read into catalog line items. Rules:
+ * - the id rules; without an id it is tried by text with `matchByText` (strict);
+ * - "fuera_de_catalogo", unknown ids and texts without a match go to missing;
+ * - the quantity is brought to the catalog unit; if there is no safe conversion, to missing;
+ * - without a quantity: a "servicio" is worth 1; anything else goes to missing; zero is discarded;
+ * - estimated quantities are quoted and asked to be confirmed; absurd ones are not quoted;
+ * - the same concept twice is added into one line item.
  */
 export function priceConcepts(
   concepts: ParsedConcept[],
@@ -368,7 +368,7 @@ export function priceConcepts(
       missing.push(`Confirmar en la visita: ${number(quantity)} ${entry.unit} de "${entry.concept}" (estimado).`);
     }
 
-    // Solo informan: no tocan cantidades ni montos.
+    // They only inform: they do not touch quantities or amounts.
     const calculation = clearCalculation(c.calculation);
     const prev = byId.get(entry.id) ?? { entry, quantity: 0, calculations: [], conversions: [], sources: [] };
     byId.set(entry.id, {
@@ -380,7 +380,7 @@ export function priceConcepts(
     });
   }
 
-  // El tope también aplica a la suma: varias lecturas del mismo concepto no lo pueden rebasar juntas.
+  // The cap also applies to the sum: several readings of the same concept cannot exceed it together.
   for (const [id, acc] of byId) {
     const limit = quantityLimit(acc.entry.unit);
     if (acc.quantity > limit) {
@@ -392,7 +392,7 @@ export function priceConcepts(
   }
 
   const items: LineItem[] = [...byId.values()].map(({ entry, quantity, calculations, conversions, sources }) => {
-    // Si la partida junta varias lecturas, una estimada hace estimada a toda la partida.
+    // If the line item combines several readings, one estimated makes the whole line item estimated.
     const valid = sources.filter((f): f is (typeof SOURCES)[number] => (SOURCES as readonly string[]).includes(f));
     const source = valid.includes("estimate") ? "estimate" : valid[0];
     const calculation = calculations.join(" + ");
@@ -405,7 +405,7 @@ export function priceConcepts(
       ...(calculation ? { calculation: calculation.length > 200 ? `${calculation.slice(0, 199).trimEnd()}…` : calculation } : {}),
       ...(source ? { source } : {}),
       ...(conversions.length ? { conversion: conversions.join("; ") } : {}),
-      // Copia del costo: si luego cambia en Mis precios, la ganancia de esta cotización no se mueve.
+      // Copy of the cost: if it later changes in "Mis precios", the profit of this quote does not change.
       ...(typeof entry.cost === "number" && Number.isFinite(entry.cost) ? { unitCost: entry.cost } : {}),
     };
   });
@@ -413,7 +413,7 @@ export function priceConcepts(
   if (items.length === 0 && !missing.some((f) => f.startsWith("No está en tu catálogo"))) {
     missing.push("No encontré conceptos de tu catálogo para este trabajo: completa la cotización después de la visita.");
   }
-  // Si la IA ya avisó del intento de cambiar precios, no se repite.
+  // If the AI already flagged the attempt to change prices, it is not repeated.
   const alreadyNotified = (opts.missing ?? []).some((f) => /cambiar precios|precio/i.test(f));
   const notice = alreadyNotified ? null : priceTampering(opts.texts ?? []);
   if (notice) missing.push(notice);

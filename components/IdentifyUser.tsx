@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { identify } from "@/lib/client/analytics";
 
-/** Liga la analítica a la cuenta. Va en las pantallas con sesión, nunca en la que ve el cliente. */
+/** Links analytics to the account. It goes on screens with a session, never on the one the client sees. */
 export default function IdentifyUser({ userId }: { userId: string }) {
   useEffect(() => identify(userId), [userId]);
   return null;

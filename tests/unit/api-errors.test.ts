@@ -20,22 +20,22 @@ async function postNote() {
   return POST(request("/api/quotes", { method: "POST", body: form }));
 }
 
-describe("errores del agente en POST /api/quotes", () => {
-  it("una falla de la IA llega como 500 con su mensaje útil (Cloudflare reemplaza el cuerpo de un 502)", async () => {
+describe("agent errors in POST /api/quotes", () => {
+  it("an AI failure arrives as 500 with its useful message (Cloudflare replaces the body of a 502)", async () => {
     runAgent.mockRejectedValue(new AiError("La IA está saturada en este momento.", 502));
     const res = await postNote();
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "La IA está saturada en este momento." });
   });
 
-  it("un timeout también llega como 500 con su mensaje", async () => {
+  it("a timeout also arrives as 500 with its message", async () => {
     runAgent.mockRejectedValue(new AiError("La IA tardó demasiado.", 504));
     const res = await postNote();
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "La IA tardó demasiado." });
   });
 
-  it("un error inesperado es 500 con mensaje genérico, sin stack ni detalles", async () => {
+  it("an unexpected error is 500 with a generic message, without stack or details", async () => {
     runAgent.mockRejectedValue(new Error("ENOENT: /home/sebas/secreto/archivo.json\n    at foo (bar.ts:1:1)"));
     const res = await postNote();
     expect(res.status).toBe(500);
@@ -44,7 +44,7 @@ describe("errores del agente en POST /api/quotes", () => {
     expect(body.error).not.toMatch(/sebas|ENOENT|at foo/);
   });
 
-  it("no se guarda nada si el agente falla", async () => {
+  it("nothing is saved if the agent fails", async () => {
     runAgent.mockRejectedValue(new AiError("falló", 502));
     await postNote();
     const { GET } = await import("@/app/api/quotes/route");

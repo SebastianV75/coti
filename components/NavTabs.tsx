@@ -8,14 +8,14 @@ import { cn } from "@/lib/utils";
 const DURATION = 220;
 
 /**
- * Cambio de pestaña en curso. Vive fuera del componente: el fondo empieza a deslizarse al
- * tocar, y si la página nueva llega antes de que termine, su barra lo sigue desde donde iba.
+ * Tab change in progress. It lives outside the component: the background starts sliding on
+ * tap, and if the new page arrives before it finishes, its bar follows it from where it was.
  */
-let change: { de?: string; a?: string; start: number } = { start: 0 };
+let change: { from?: string; to?: string; start: number } = { start: 0 };
 
 /**
- * Las secciones de la app. La tocada se marca de inmediato, sin esperar a que llegue su página.
- * `barra`: la barra de abajo del celular, con el ícono sobre el nombre, al alcance del pulgar.
+ * The app's sections. The tapped one is marked immediately, without waiting for its page to arrive.
+ * `bar`: the phone's bottom bar, with the icon above the name, within reach of the thumb.
  */
 export default function NavTabs({
   items,
@@ -33,14 +33,14 @@ export default function NavTabs({
   const nav = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
-    if (change.a !== marked) change = { de: change.a, a: marked, start: performance.now() };
-    const { de, a, start } = change;
+    if (change.to !== marked) change = { from: change.to, to: marked, start: performance.now() };
+    const { from, to, start } = change;
     const elapsed = performance.now() - start;
-    if (!de || !a || elapsed >= DURATION || reducedMotion()) return;
+    if (!from || !to || elapsed >= DURATION || reducedMotion()) return;
     const search = (key: string) => nav.current?.querySelector<HTMLElement>(`[data-tab="${key}"]`);
-    const [origin, target] = [search(de), search(a)];
+    const [origin, target] = [search(from), search(to)];
     const background = target?.querySelector("[data-backdrop]");
-    // Ancho 0: es la barra del otro tamaño de pantalla, que está oculta.
+    // Width 0: it is the bar of the other screen size, which is hidden.
     if (!origin?.offsetWidth || !target?.offsetWidth || !background) return;
     const animation = background.animate(
       {
@@ -76,7 +76,7 @@ export default function NavTabs({
             )}
           >
             {bar ? (
-              /* El fondo va detrás del ícono, como una ficha: se ve con el pulgar encima del nombre. */
+              /* The background goes behind the icon, like a chip: it shows with the thumb over the name. */
               <span className="relative isolate flex h-8 w-14 items-center justify-center">
                 {on && (
                   <span aria-hidden data-backdrop="" className="absolute inset-0 -z-10 rounded-full bg-primary-soft" />

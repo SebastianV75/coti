@@ -1,41 +1,41 @@
 /**
- * Lo que comparten las animaciones hechas con `element.animate`. Las de CSS viven en
- * app/globals.css, con las mismas curvas.
+ * What the animations made with `element.animate` share. The CSS ones live in
+ * app/globals.css, with the same curves.
  */
 export const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 
-/** El CSS ya respeta esta preferencia; `element.animate` no, así que se pregunta aquí. */
+/** The CSS already respects this preference; `element.animate` does not, so it is queried here. */
 export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Las pestañas de la barra de arriba, en su orden de izquierda a derecha. */
+/** The tabs of the top bar, in their left-to-right order. */
 export const TABS = ["/", "/precios", "/negocio", "/ayuda"];
 
-/** 1: la página entra desde la derecha (más adentro, o una pestaña a la derecha). -1: al revés. */
-export function address(de: string, a: string): 1 | -1 {
+/** 1: the page enters from the right (deeper, or a tab to the right). -1: the opposite. */
+export function direction(from: string, to: string): 1 | -1 {
   const tab = (route: string) => TABS.indexOf(route);
-  const [i, j] = [tab(de), tab(a)];
+  const [i, j] = [tab(from), tab(to)];
   if (i >= 0 && j >= 0) return j > i ? 1 : -1;
   return j >= 0 ? -1 : 1;
 }
 
-/** Una fila de components/AnimatedList.tsx: `nueva` si llegó después de abrir la página, `sale` mientras se cierra. */
-export type View<T> = { key: string; item: T; newQuote: boolean; exits: boolean };
+/** A row of components/AnimatedList.tsx: `isNew` if it arrived after the page was opened, `leaving` while it is closing. */
+export type View<T> = { key: string; item: T; isNew: boolean; leaving: boolean };
 
-/** Los elementos actuales, con los que se acaban de quitar todavía en su lugar. */
+/** The current items, with those that were just removed still in place. */
 export function mix<T>(before: View<T>[], items: T[], getKey: (item: T) => string): View<T>[] {
-  const previousOnes = new Map(before.map((v) => [v.key, v]));
+  const previousByKey = new Map(before.map((v) => [v.key, v]));
   const views = items.map((item) => {
     const key = getKey(item);
-    return { key, item, newQuote: previousOnes.get(key)?.newQuote ?? true, exits: false };
+    return { key, item, isNew: previousByKey.get(key)?.isNew ?? true, leaving: false };
   });
-  const currentOnes = new Set(views.map((v) => v.key));
+  const currentKeys = new Set(views.map((v) => v.key));
   before.forEach((v, i) => {
-    if (currentOnes.has(v.key)) return;
+    if (currentKeys.has(v.key)) return;
     const place = i === 0 ? 0 : views.findIndex((x) => x.key === before[i - 1].key) + 1;
-    views.splice(place, 0, { ...v, exits: true });
+    views.splice(place, 0, { ...v, leaving: true });
   });
   return views;
 }
 
-/** Lo que tarda en cerrarse un diálogo (components/ui/alert-dialog.tsx). */
+/** How long a dialog takes to close (components/ui/alert-dialog.tsx). */
 export const DIALOG_CLOSE_MS = 150;

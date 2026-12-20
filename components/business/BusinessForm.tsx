@@ -27,7 +27,7 @@ const SECTIONS: { id: string; title: string; description: string; fields: FieldK
     title: "Datos",
     description: "Salen en el PDF y en el link de tu cliente.",
     fields: DETAILS_FIELDS,
-    // Opcionales que casi nadie llena: cerrados hasta que se necesitan.
+    // Optional fields that almost nobody fills in: closed until needed.
     extra: ["industry", "rfc", "email"],
   },
   {
@@ -46,7 +46,7 @@ const SECTIONS: { id: string; title: string; description: string; fields: FieldK
 
 const ALL = SECTIONS.flatMap((s) => [...s.fields, ...(s.extra ?? [])]);
 
-/** "Mi negocio": los datos que salen en el encabezado, la cotización, el PDF y el link del cliente. */
+/** "Mi negocio": the details that appear in the header, the quote, the PDF and the client's link. */
 export default function BusinessForm({ initial }: { initial: BusinessProfile }) {
   const uid = useId();
   const refresh = useRefresh();
@@ -87,7 +87,7 @@ export default function BusinessForm({ initial }: { initial: BusinessProfile }) 
                 onChangeValue={(field, value) => setV((prev) => ({ ...prev, [field]: value }))}
               />
               {s.extra && (
-                // Abierto si ya tienen algo o si alguno trae error: nada queda escondido.
+                // Open if they already have something or if any has an error: nothing stays hidden.
                 <Collapsible
                   open={moreDetails || s.extra.some((c) => v[c].trim() || errors[c])}
                   onOpenChange={setMoreDetails}
@@ -122,8 +122,8 @@ export default function BusinessForm({ initial }: { initial: BusinessProfile }) 
           {errors.form}
         </p>
       )}
-      {/* En celular el formulario es largo: guardar se queda a la mano, pegado abajo. */}
-      {/* Encima de la barra de secciones (--app-bar), que ya cubre el borde de abajo del celular. */}
+      {/* On phones the form is long: save stays at hand, stuck to the bottom. */}
+      {/* Above the sections bar (--app-bar), which already covers the bottom edge of the phone. */}
       <div
         data-slot="sticky-bar"
         className="max-sm:sticky max-sm:bottom-(--app-bar) max-sm:z-20 max-sm:-mx-4 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:py-3 max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"

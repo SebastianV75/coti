@@ -9,7 +9,7 @@ import type { BusinessProfile } from "@/lib/business";
 import { apiError } from "@/lib/client/api-error";
 import { BUSINESS_LIMITS, businessInputSchema, type BusinessInput } from "@/lib/business-input";
 
-/** Campos del negocio que comparten /bienvenida y /negocio: etiqueta, ayuda, validación y guardado. */
+/** Business fields shared by /bienvenida and /negocio: label, help, validation and saving. */
 
 export type FieldKey = keyof BusinessProfile;
 export type Values = Record<FieldKey, string>;
@@ -51,7 +51,7 @@ export function valuesOf(b: BusinessProfile): Values {
 
 export const fieldId = (uid: string, field: FieldKey) => `${uid}-${field}`;
 
-/** Revisa con las mismas reglas que el servidor. Con error, enfoca el primero de `orden`. */
+/** Checks with the same rules as the server. On error, focuses the first of `position`. */
 export function validate(values: Values, position: FieldKey[], uid: string): { data: BusinessInput } | { errors: Errors } {
   const r = businessInputSchema.safeParse(values);
   if (r.success) return { data: r.data };
@@ -65,7 +65,7 @@ export function validate(values: Values, position: FieldKey[], uid: string): { d
   return { errors };
 }
 
-/** Guarda en la API. Devuelve null si quedó, o el mensaje de error. */
+/** Saves to the API. Returns null if it was saved, or the error message. */
 export async function saveBusiness(data: BusinessInput): Promise<string | null> {
   try {
     const res = await fetch("/api/negocio", {

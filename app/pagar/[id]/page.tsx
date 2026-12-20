@@ -10,7 +10,7 @@ import { longDate, money2 } from "@/lib/format";
 import { clientMissing } from "@/lib/client-details";
 import { expiresAt, alreadyExpired } from "@/lib/follow-up";
 
-// Una sola lectura por petición para los metadatos y la página.
+// A single read per request for the metadata and the page.
 const loadQuote = cache(async (id: string) => {
   const r = await getPublicQuote(id);
   const business = r && (await businessById(r.businessId));
@@ -19,7 +19,7 @@ const loadQuote = cache(async (id: string) => {
 
 export const dynamic = "force-dynamic";
 
-// Link privado del cliente: fuera de buscadores.
+// The client's private link: kept out of search engines.
 export async function generateMetadata({
   params,
 }: {
@@ -47,13 +47,13 @@ export default async function PayPage({
   const r = await loadQuote(id);
   if (!r) notFound();
   const { quote, business } = r;
-  // Las fechas se escriben aquí: en el navegador podrían salir en otra zona horaria y no coincidir al hidratar.
+  // The dates are written here: in the browser they could come out in another time zone and not match on hydration.
   const { validityDays } = termsOf(quote, business);
   const expires = expiresAt(quote.createdAt, validityDays);
 
   return (
     <main id="contenido" className="ph-mask flex min-h-dvh items-start justify-center bg-secondary px-4 py-8 sm:py-12">
-      {/* Sin costos: este componente se serializa al navegador del cliente. */}
+      {/* Without costs: this component is serialized to the client's browser. */}
       <ClientView
         quote={forClient(quote)}
         version={clientVersion(quote)}
@@ -62,7 +62,7 @@ export default async function PayPage({
         account={business.clabe ? { clabe: business.clabe, bank: business.bank, accountHolder: business.accountHolder } : null}
         validity={longDate(expires.toISOString())}
         overdue={alreadyExpired(quote.createdAt, validityDays)}
-        // Nombre y teléfono no son dudas del cliente, y los avisos del demo son solo para el dueño.
+        // Name and phone are not client questions, and the demo notices are only for the owner.
         toConfirm={clientMissing(quote.missing)}
       />
     </main>

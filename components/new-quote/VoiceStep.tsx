@@ -11,7 +11,7 @@ export default function VoiceStep({
 }: {
   voice: ReturnType<typeof useVoiceNote>;
   example: boolean;
-  /** Ya hay algo con qué cotizar: el micrófono deja de ser la acción principal. */
+  /** There is already something to quote with: the microphone stops being the main action. */
   ready: boolean;
 }) {
   const { audio, audioUrl, seconds, recording } = voice;
@@ -25,7 +25,7 @@ export default function VoiceStep({
       </CardHeader>
       <CardContent>
         <div className="flex items-center gap-4 rounded-xl bg-muted px-4 py-4 inset-shadow-well">
-          {/* Un solo botón que cambia de función: si fueran tres, el foco se perdería al tocarlo. */}
+          {/* A single button that changes function: with three, focus would be lost on tapping it. */}
           <Button
             type="button"
             size="icon-lg"
@@ -45,7 +45,7 @@ export default function VoiceStep({
               recording ? "Terminar grabación" : audio ? "Borrar y grabar otra vez" : "Grabar nota de voz"
             }
           >
-            {/* El icono entra con escala y desenfoque: se lee como un solo botón que cambia, no dos que se cruzan. */}
+            {/* The icon enters with scale and blur: it reads as a single button that changes, not two crossing. */}
             <span
               key={recording ? "rec" : audio ? "otra" : "mic"}
               className="flex transition-[opacity,scale,filter] duration-200 ease-out starting:scale-50 starting:opacity-0 starting:blur-[3px]"
@@ -54,7 +54,7 @@ export default function VoiceStep({
             </span>
           </Button>
 
-          {/* Aviso para lector de pantalla: solo cambia al empezar o terminar, no cada segundo. */}
+          {/* Notice for the screen reader: it only changes on start or finish, not every second. */}
           <span role="status" className="sr-only">
             {recording ? "Grabando nota de voz" : audio ? "Nota de voz lista" : ""}
           </span>

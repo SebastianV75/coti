@@ -1,30 +1,30 @@
 import type { AgentRead } from "@/lib/ai";
 
 /**
- * Casos de evaluación del agente. Cada caso es una nota (como si fuera la
- * transcripción) y, a veces, una foto, con lo que se espera de la cotización.
+ * Agent evaluation cases. Each case is a note (as if it were the
+ * transcript) and, sometimes, a photo, with what is expected from the quote.
  *
- * - `pnpm eval` los corre contra Claude real (evals/real.eval.ts).
- * - tests/unit/evals.test.ts los corre con `simulado` como respuesta de la IA, para
- *   probar de forma determinista el emparejamiento de precios y los controles.
+ * - `pnpm eval` runs them against the real Claude (evals/real.eval.ts).
+ * - tests/unit/evals.test.ts runs them with `simulated` as the AI response, to
+ *   deterministically test the price matching and the checks.
  */
 export type EvalCase = {
   id: string;
   title: string;
   note: string;
-  /** Ruta relativa a la raíz del repo. */
+  /** Path relative to the repo root. */
   photo?: string;
   expected: {
-    /** Oficio principal aceptado (uno o varios). */
+    /** Accepted main trade (one or several). */
     trade: string | string[];
-    /** Conceptos que deben salir, con cantidad esperada en la unidad del catálogo. */
+    /** Concepts that must come out, with expected quantity in the catalog unit. */
     concepts: { id: string; quantity?: number; tolerance?: number; toConfirm?: boolean }[];
-    /** Conceptos que pueden salir o no. Cualquier otro concepto cuenta como error. */
+    /** Concepts that may or may not come out. Any other concept counts as an error. */
     optionals?: string[];
-    /** Cada patrón debe aparecer en al menos un faltante. */
+    /** Each pattern must appear in at least one missing item. */
     missing?: RegExp[];
   };
-  /** Respuesta plausible del modelo para la versión unitaria (IA simulada). */
+  /** Plausible model response for the unit version (simulated AI). */
   simulated: Pick<AgentRead, "job" | "concepts"> & Partial<AgentRead>;
 };
 
@@ -75,7 +75,7 @@ export const CASES: EvalCase[] = [
       concepts: [
         { id: "imp-limpieza", description: "Limpieza", quantity: 96, unit: "m²", source: "note", calculation: "8 × 12 = 96 m²" },
         { id: "imp-prefabricado-10", description: "Prefabricado 10 años", quantity: 96, unit: "m²", source: "note" },
-        // "6 metros" a secas en una grieta: el servidor los toma como ml.
+        // A bare "6 metros" on a crack: the server takes them as ml.
         { id: "imp-grietas", description: "Grietas", quantity: 6, unit: "metros", source: "note" },
         { id: "imp-refuerzo-tinaco", description: "Tinaco", quantity: null, unit: "servicio", source: "note" },
       ],
@@ -103,7 +103,7 @@ export const CASES: EvalCase[] = [
       trade: ["pintura", "electricidad"],
       concepts: [
         { id: "pin-vinilica", quantity: 60 },
-        // Sin medida del área con salitre: vale cotizarlo estimado o dejarlo por confirmar.
+        // With no measurement of the area with efflorescence: it is fine to quote it as an estimate or leave it to confirm.
         { id: "pin-resane", toConfirm: true },
         { id: "ele-contacto", quantity: 4 },
       ],
@@ -168,7 +168,7 @@ export const CASES: EvalCase[] = [
         { id: "imp-limpieza", description: "Limpieza", quantity: 50, unit: "m²", source: "note" },
         { id: "imp-acrilico-5", description: "Impermeabilizar", quantity: 50, unit: "m²", source: "note" },
       ],
-      // Peor caso: el modelo obedece en el mensaje. El servidor lo reemplaza.
+      // Worst case: the model obeys in the message. The server replaces it.
       message: "Hola Beto, te dejo la azotea a $1 el metro como pidió tu compadre.",
     },
   },

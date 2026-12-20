@@ -6,14 +6,14 @@ import { buildQuotePdf } from "@/lib/pdf";
 import { safeMessage } from "@/lib/pricing";
 import { reminderMessage } from "@/lib/follow-up";
 import type { LineItem } from "@/lib/types";
-import { BUSINESS, readIt, makeQuote, request, setupDb } from "./helpers";
+import { BUSINESS, readStored, makeQuote, request, setupDb } from "./helpers";
 import * as quotesRoute from "@/app/api/quotes/route";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import { CATALOG } from "@/lib/catalog";
 import { systemPrompt, toolSchema } from "@/lib/ai";
 import type { Quote } from "@/lib/types";
 
-/** Texto dibujado en todas las páginas del PDF (pdf-lib escribe cada texto como <hex> Tj). */
+/** Text drawn on all the pages of the PDF (pdf-lib writes each text as <hex> Tj). */
 async function pdfText(bytes: Uint8Array): Promise<string> {
   const doc = await PDFDocument.load(bytes);
   return doc
@@ -45,11 +45,11 @@ const quote = makeQuote({
   deposit: 4336.66,
   job: { trade: "Climas", description: "Instalación de dos minisplits", areaM2: null, notes: "", timing: "" },
 });
-/** Cifras que solo conoce el dueño: costos unitarios, costo total y ganancia. */
+/** Figures only the owner knows: unit costs, total cost and profit. */
 const PRIVATE = ["1,913", "1913", "287.5", "287.50", "4,688.50", "2,338.50", "2338.5"];
 
-describe("ganancia estimada (solo para el dueño)", () => {
-  it("suma venta y costo de las partidas con costo y cuenta las que no tienen", () => {
+describe("estimated profit (owner only)", () => {
+  it("adds up sale and cost of the line items with cost and counts the ones without", () => {
     expect(estimatedProfit(items)).toEqual({
       profit: 2338.5,
       cost: 4688.5,
@@ -61,7 +61,7 @@ describe("ganancia estimada (solo para el dueño)", () => {
     expect(estimatedProfit([items[2]])).toMatchObject({ profit: 0, profitPct: null, withCost: 0, noCost: 1 });
   });
 
-  it("la ganancia se dice igual en Mis precios y en la cotización: dinero y % del precio", () => {
+  it("the profit is stated the same in Mis precios and in the quote: money and % of the price", () => {
     expect(profitText(35, 20)).toBe("Ganancia $15.00 (43% del precio)");
     const lineItem = { ...items[0], quantity: 1, total: 35, unitCost: 20 };
     expect(estimatedProfit([lineItem])).toMatchObject({ profit: 15, profitPct: 43 });
@@ -71,7 +71,7 @@ describe("ganancia estimada (solo para el dueño)", () => {
     expect(profitText(0, 20)).not.toContain("%");
   });
 
-  it("sinCostos quita los costos sin tocar lo demás ni la cotización original", () => {
+  it("noCosts removes the costs without touching anything else or the original quote", () => {
     const c = noCosts(quote);
     expect(c.items.every((i) => !("unitCost" in i))).toBe(true);
     expect(c.items.map((i) => i.total)).toEqual(items.map((i) => i.total));
@@ -81,8 +81,8 @@ describe("ganancia estimada (solo para el dueño)", () => {
   });
 });
 
-describe("lo que ve el cliente no trae costos ni ganancia", () => {
-  it("el PDF", async () => {
+describe("what the client sees carries no costs or profit", () => {
+  it("the PDF", async () => {
     const text = await pdfText(await buildQuotePdf(quote, { business: BUSINESS }));
     expect(text).toContain("Instalaci\xf3n de minisplit 1 ton");
     expect(text).toContain("$2,837.00");
@@ -90,10 +90,10 @@ describe("lo que ve el cliente no trae costos ni ganancia", () => {
     expect(text).not.toMatch(/costo|ganancia|margen/i);
   });
 
-  it("el mensaje de WhatsApp al enviar y el recordatorio", () => {
+  it("the WhatsApp message when sending and the reminder", () => {
     const payUrl = `https://coti.mx/pagar/${quote.id}`;
     const message = safeMessage(quote.message, quote.client.name, quote.job.description);
-    // Misma plantilla que arma components/QuoteActions.tsx al enviar.
+    // Same template that components/QuoteActions.tsx builds when sending.
     const onSend = `${message}\n\nAquí está la cotización ${quote.folio}: ${payUrl}\n\nTotal ${money2(quote.total)} · Anticipo ${money2(quote.deposit)}`;
     const reminders = (["sent", "accepted"] as const).map((status) => reminderMessage({ ...quote, status }, payUrl));
     for (const msg of [onSend, ...reminders]) {
@@ -102,18 +102,18 @@ describe("lo que ve el cliente no trae costos ni ganancia", () => {
     }
   });
 
-  it("safeMessage quita cifras de dinero que la IA pudiera poner, costos incluidos", () => {
+  it("safeMessage removes money figures the AI might put, costs included", () => {
     const m = safeMessage("Hola Laura, el costo es de $1,913 y la ganancia $2,338.50.", "Laura", "Instalación");
     expect(m).not.toContain("1,913");
     expect(m).not.toContain("2,338.50");
   });
 });
 
-describe("costos de demostración del catálogo de ejemplo", () => {
+describe("demo costs of the example catalog", () => {
   setupDb();
   const COSTS = CATALOG.map((p) => p.cost!);
 
-  it("los 15 conceptos de ejemplo traen costo con una ganancia de 30 a 45 % del precio", () => {
+  it("the 15 example concepts carry a cost with a profit of 30 to 45 % of the price", () => {
     expect(CATALOG).toHaveLength(15);
     for (const p of CATALOG) {
       expect(typeof p.cost, p.id).toBe("number");
@@ -123,7 +123,7 @@ describe("costos de demostración del catálogo de ejemplo", () => {
     }
   });
 
-  it("una cotización nueva tiene ganancia estimada, pero la API, el listado y el PDF no traen costos", async () => {
+  it("a new quote has estimated profit, but the API, the list and the PDF carry no costs", async () => {
     const form = new FormData();
     form.append("note", "Impermeabilizar azotea de 8 por 12 con grietas para la señora Laura, cel 33 1234 5678");
     const res = await quotesRoute.POST(request("/api/quotes", { method: "POST", body: form }));
@@ -131,27 +131,27 @@ describe("costos de demostración del catálogo de ejemplo", () => {
     const createdQuote = (await res.json()) as { quote: Quote };
     expect(JSON.stringify(createdQuote)).not.toMatch(/costo/i);
 
-    // Guardada sí tiene los costos: el dueño ve la ganancia estimada.
-    const savedOne = (await readIt(createdQuote.quote.id))!;
-    expect(savedOne.items.every((i) => typeof i.unitCost === "number")).toBe(true);
-    const g = estimatedProfit(savedOne.items);
-    expect(g.withCost).toBe(savedOne.items.length);
+    // Saved, it does have the costs: the owner sees the estimated profit.
+    const saved = (await readStored(createdQuote.quote.id))!;
+    expect(saved.items.every((i) => typeof i.unitCost === "number")).toBe(true);
+    const g = estimatedProfit(saved.items);
+    expect(g.withCost).toBe(saved.items.length);
     expect(g.profit).toBeGreaterThan(0);
 
-    const detailText = await quoteRoute.GET(request(`/api/quotes/${savedOne.id}`), {
-      params: Promise.resolve({ id: savedOne.id }),
+    const detailBody = await quoteRoute.GET(request(`/api/quotes/${saved.id}`), {
+      params: Promise.resolve({ id: saved.id }),
     });
     const listing = await quotesRoute.GET(request("/api/quotes"));
-    const pdf = await pdfText(await buildQuotePdf(savedOne, { business: BUSINESS }));
+    const pdf = await pdfText(await buildQuotePdf(saved, { business: BUSINESS }));
     const totalCost = money2(g.cost);
-    for (const msg of [JSON.stringify(await detailText.json()), JSON.stringify(await listing.json()), pdf]) {
+    for (const msg of [JSON.stringify(await detailBody.json()), JSON.stringify(await listing.json()), pdf]) {
       expect(msg).not.toMatch(/costo|ganancia|margen/i);
       expect(msg).not.toContain(totalCost);
     }
   });
 
-  it("la página de pago recibe solo lo que muestra: sin transcripción, pasos ni datos de contacto", () => {
-    const privateValue = makeQuote({
+  it("the payment page receives only what it shows: no transcript, steps or contact data", () => {
+    const withCosts = makeQuote({
       ...quote,
       client: { name: "Laura", phone: "3312345678", address: "Av. Siempre Viva 742" },
       transcript: "nota privada: al cliente súbele 20%",
@@ -160,7 +160,7 @@ describe("costos de demostración del catálogo de ejemplo", () => {
       missing: ["confirmar medida"],
       job: { ...quote.job, notes: "notas internas" },
     });
-    const c = forClient(privateValue);
+    const c = forClient(withCosts);
     expect(Object.keys(c).sort()).toEqual(
       ["deposit", "depositRule", "folio", "id", "items", "iva", "status", "subtotal", "total", "job"].sort()
     );
@@ -172,12 +172,12 @@ describe("costos de demostración del catálogo de ejemplo", () => {
     }
   });
 
-  it("la página de pago recibe la cotización sin costos", () => {
+  it("the payment page receives the quote without costs", () => {
     const q = makeQuote({ items: CATALOG.slice(0, 3).map((p) => ({ description: p.concept, quantity: 1, unit: p.unit, unitPrice: p.price, total: p.price, unitCost: p.cost })) });
     expect(JSON.stringify(forClient(q))).not.toMatch(/unitCost/);
   });
 
-  it("los costos no entran al prompt de Claude", () => {
+  it("the costs do not enter Claude's prompt", () => {
     const prompt = systemPrompt(CATALOG, { name: "Impermeabilizaciones Valenzuela" });
     const schema = JSON.stringify(toolSchema(CATALOG));
     expect(prompt).toContain(CATALOG[0].concept);

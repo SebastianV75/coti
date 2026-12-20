@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 
 const NO_LINE_ITEMS: EditableLineItem[] = [];
 
-/** La cotización quedó sin conceptos: lo primero es elegirlos, sin abrir el editor completo. */
+/** The quote was left without concepts: the first thing is to choose them, without opening the full editor. */
 export default function AddConcepts({ quoteId, catalog }: { quoteId: Quote["id"]; catalog: SelectableConcept[] }) {
   const refresh = useRefresh();
   const uid = useId();
@@ -24,17 +24,17 @@ export default function AddConcepts({ quoteId, catalog }: { quoteId: Quote["id"]
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const badOne = p.review();
-    if (badOne) return document.getElementById(badOne)?.focus();
+    const invalidId = p.review();
+    if (invalidId) return document.getElementById(invalidId)?.focus();
     if (p.rows.length === 0) return;
     setBusy(true);
     const r = await saveChanges(quoteId, { lineItems: p.body() });
     if ("error" in r) {
       setBusy(false);
-      toast.error(r.error, { description: r.detailText });
+      toast.error(r.error, { description: r.detail });
       return;
     }
-    // Sigue ocupado: con las partidas guardadas, la página se vuelve a leer y quita este formulario.
+    // Still busy: once the line items are saved, the page is read again and removes this form.
     toast.success("Conceptos guardados", { description: `Nuevo total: ${money2(r.quote.total)}.` });
     refresh();
   }

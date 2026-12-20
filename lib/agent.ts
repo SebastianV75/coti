@@ -17,15 +17,15 @@ export type AgentInput = {
   note?: string;
 };
 
-/** De quién es la cotización. El agente no toca la base: recibe la lista de precios y los datos del negocio. */
+/** Whose quote it is. The agent does not touch the database: it receives the price list and the business data. */
 export type AgentContext = {
   business: BusinessProfile;
   catalog: readonly PriceEntry[];
-  /** Id del usuario que cotiza, para atribuir la llamada a la IA en PostHog. Sin él no se reporta. */
+  /** Id of the user who is quoting, to attribute the AI call in PostHog. Without it nothing is reported. */
   userId?: string;
 };
 
-/** Milisegundos desde `start`, medidos con el reloj de alta resolución. */
+/** Milliseconds since `start`, measured with the high-resolution clock. */
 const since = (start: number) => Math.round((performance.now() - start) * 10) / 10;
 
 export async function runAgent(input: AgentInput, { business, catalog, userId }: AgentContext): Promise<NewQuoteInput> {
@@ -36,10 +36,10 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
   const demo = !hasAI();
 
   if (demo) {
-    // Sin llave de IA: lectura de ejemplo. El tiempo es la espera simulada, medida.
+    // Without an AI key: example read. The time is the simulated wait, measured.
     const start = t();
     await new Promise((r) => setTimeout(r, 650));
-    // Con nota escrita el demo la lee con reglas simples; sin nota usa el ejemplo de siempre.
+    // With a written note the demo reads it with simple rules; without a note it uses the usual example.
     read = demoRead(input.note, catalog);
     transcript = read.transcript;
     const readNote = Boolean(input.note?.trim()) && !input.audio;
@@ -63,7 +63,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
   } else {
     if (input.audio) {
       const start = t();
-      // Hex y luego Whisper; si ninguno funciona seguimos con la nota escrita y las fotos.
+      // Hex and then Whisper; if neither works we continue with the written note and the photos.
       const heard = await transcribeAudio(input.audio);
       transcript = heard.text || input.note || "";
       steps.push({
@@ -96,10 +96,10 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
       })),
       transcript,
       note: input.note,
-      // Una corrida del agente es un turno: un trace por cotización.
+      // An agent run is one turn: one trace per quote.
       observe: userId ? { traceId: randomUUID(), distinctId: userId } : undefined,
     });
-    // Una sola llamada a Claude mira las fotos, extrae los datos y redacta el mensaje.
+    // A single call to Claude looks at the photos, extracts the data and writes the message.
     steps.push({
       id: "look",
       tool: "vision.analizar",
@@ -119,10 +119,10 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
     });
   }
 
-  // Acota cantidades y textos de la IA (prompt injection en la nota o en las fotos).
+  // Bounds the AI's quantities and texts (prompt injection in the note or in the photos).
   read = sanitizeRead(read);
 
-  // Precios del catálogo
+  // Catalog prices
   const priceStart = t();
   const priced = priceConcepts(read.concepts, {
     trade: read.job.trade,
@@ -175,8 +175,8 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
     origin: "agent",
   };
 
-  // Se arma el PDF de verdad para medirlo y comprobar que sale; la descarga lo vuelve a generar
-  // con el folio que le toque al guardarse.
+  // The PDF is really built to measure it and check that it comes out; the download generates it again
+  // with the folio it gets when it is saved.
   const pdfStart = t();
   const pdf = await buildQuotePdf({ ...quote, folio: folioOf(0) }, { business: business });
   steps.push({

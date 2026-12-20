@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { saveCapture, readCapture } from "@/components/new-quote/capture";
 
-/** La nota de voz: grabarla con el micrófono, borrarla o cargar la del ejemplo. */
+/** The voice note: record it with the microphone, delete it or load the example's. */
 export function useVoiceNote({
   onStart,
   onRecorded,
   onError,
 }: {
   onStart: () => void;
-  /** La nota recién grabada ya está cargada. */
+  /** The freshly recorded note is already loaded. */
   onRecorded: () => void;
   onError: (message: string) => void;
 }) {
@@ -23,8 +23,8 @@ export function useVoiceNote({
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Al terminar de grabar, lo siguiente es generar. Se espera a que la nota quede cargada:
-  // antes, el botón sigue desactivado y no recibe el foco.
+  // When recording ends, the next thing is to generate. It waits for the note to be loaded:
+  // before that, the button is still disabled and does not receive focus.
   const justRecorded = useRef(false);
   useEffect(() => {
     if (!audio || !justRecorded.current) return;
@@ -38,23 +38,23 @@ export function useVoiceNote({
     mounted.current = true;
     return () => {
       mounted.current = false;
-      // Salir a media grabación la termina: el micrófono se apaga y lo grabado se conserva.
+      // Leaving mid-recording ends it: the microphone is turned off and what was recorded is kept.
       recorder.current?.stop();
       if (timer.current) clearInterval(timer.current);
     };
   }, []);
 
-  const load = (blob: Blob, secondsCount?: number) => {
+  const load = (blob: Blob, durationSeconds?: number) => {
     setAudio(blob);
     setAudioUrl(URL.createObjectURL(blob));
-    if (secondsCount !== undefined) setSeconds(secondsCount);
+    if (durationSeconds !== undefined) setSeconds(durationSeconds);
   };
 
   const record = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       chunks.current = [];
-      // Safari en iPhone no graba webm: ahí usamos mp4.
+      // Safari on iPhone does not record webm: there we use mp4.
       const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) =>
         MediaRecorder.isTypeSupported(t)
       );

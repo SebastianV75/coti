@@ -1,11 +1,11 @@
-/** Estado de la llave de Anthropic para /api/health. */
+/** Status of the Anthropic key for /api/health. */
 export type AiStatus = "ok" | "no_key" | "key_rejected" | "unchecked";
 
-/** Listar modelos valida la llave y no gasta tokens. */
+/** Listing models validates the key and does not spend tokens. */
 const MODELS = "https://api.anthropic.com/v1/models?limit=1";
-/** El healthcheck de Docker corta a los 5 s: la comprobación tiene que caber de sobra. */
+/** The Docker healthcheck cuts off at 5 s: the check has to fit with room to spare. */
 const WAIT_MS = 2000;
-/** El healthcheck corre cada 30 s: una llave buena no se vuelve a preguntar en 10 min. */
+/** The healthcheck runs every 30 s: a good key is not asked about again for 10 min. */
 const OK_TTL_MS = 10 * 60_000;
 const FAILURE_TTL_MS = 60_000;
 
@@ -23,10 +23,10 @@ async function check(apiKey: string): Promise<AiStatus> {
     });
     if (res.ok) status = "ok";
     else if (res.status === 401 || res.status === 403) status = "key_rejected";
-    if (!res.ok) console.error(`[coti] healthcheck: Anthropic respondió ${res.status} al comprobar la llave`);
+    if (!res.ok) console.error(`[coti] healthcheck: Anthropic responded ${res.status} when checking the key`);
   } catch (err) {
-    // Sin red o Anthropic caído no dice nada de la llave: se conserva lo último que se supo.
-    console.error("[coti] healthcheck: no se pudo comprobar la llave de Anthropic:", err instanceof Error ? err.message : err);
+    // With no network or Anthropic down, nothing is known about the key: the last known status is kept.
+    console.error("[coti] healthcheck: could not check the Anthropic key:", err instanceof Error ? err.message : err);
   }
   last = { apiKey, status, until: Date.now() + (status === "ok" ? OK_TTL_MS : FAILURE_TTL_MS) };
   return status;

@@ -5,13 +5,13 @@ import type { EditedLineItem } from "./schemas";
 import type { LineItem, PriceEntry, Quote } from "./types";
 
 /**
- * El dueño corrige las partidas que armó Coti: cambia cantidades, quita partidas o agrega
- * conceptos de Mis precios. Los precios nunca vienen del navegador: lo que ya estaba conserva
- * su precio y su costo guardados; lo agregado toma los del catálogo vigente. Los totales
- * salen de `calcularTotales`, la misma cuenta que usa el agente.
+ * The owner corrects the line items Coti built: changes quantities, removes line items or adds
+ * concepts from "Mis precios". Prices never come from the browser: what was already there keeps
+ * its stored price and cost; what is added takes those of the current catalog. The totals
+ * come from `calculateTotals`, the same calculation the agent uses.
  */
 
-/** Estados en los que todavía se pueden corregir las partidas. */
+/** States in which the line items can still be corrected. */
 export const EDITABLE_STATUSES: readonly Quote["status"][] = ["draft", "sent"];
 
 export function editableLineItems(status: Quote["status"]): boolean {
@@ -28,8 +28,8 @@ function reviewQuantity(quantity: number, description: string, unit: string): nu
 }
 
 /**
- * Frases de `faltantes` que pedían la cantidad de un concepto. Las escribe lib/pricing.ts
- * siempre con el nombre del concepto entre comillas, así se emparejan sin adivinar.
+ * `missing` phrases that asked for the quantity of a concept. lib/pricing.ts always writes them
+ * with the concept name in quotes, so they are matched without guessing.
  */
 const ASKS_QUANTITY = [
   "Falta la cantidad de ",
@@ -40,37 +40,37 @@ const ASKS_QUANTITY = [
 const NO_CONCEPTS = "No encontré conceptos de tu catálogo para este trabajo";
 
 /**
- * Quita los faltantes resueltos: los que pedían la cantidad de un concepto que el dueño
- * acaba de poner (agregado o con cantidad cambiada) y el aviso de "sin conceptos" si ya hay
- * partidas. Los demás se quedan: sin un emparejamiento seguro no se borra nada.
+ * Removes the resolved missing items: those that asked for the quantity of a concept the owner
+ * has just set (added or with a changed quantity) and the "no concepts" notice if there are
+ * line items now. The rest stay: without a safe match nothing is deleted.
  */
 export function removeResolvedMissing(
   missing: readonly string[] | undefined,
-  resolvedOnes: readonly string[],
+  resolvedConcepts: readonly string[],
   hasLineItems: boolean
 ): string[] {
   return (missing ?? []).filter((f) => {
     if (hasLineItems && f.startsWith(NO_CONCEPTS)) return false;
-    return !resolvedOnes.some((d) => ASKS_QUANTITY.some((p) => f.startsWith(p)) && f.includes(`"${d}"`));
+    return !resolvedConcepts.some((d) => ASKS_QUANTITY.some((p) => f.startsWith(p)) && f.includes(`"${d}"`));
   });
 }
 
-/** Cantidad que Coti puede preguntar: un faltante "Falta la cantidad de" con su concepto de Mis precios. */
+/** Quantity Coti can ask about: a "Falta la cantidad de" missing item with its concept from "Mis precios". */
 export type QuantityQuestion = {
-  /** La frase de `faltantes` que esta pregunta resuelve. */
+  /** The `missing` phrase that this question resolves. */
   missingItem: string;
   conceptId: string;
   concept: string;
   unit: string;
-  /** Tope de la unidad (ver limiteCantidad); null si no tiene. */
+  /** Cap for the unit (see quantityLimit); null if it has none. */
   limit: number | null;
 };
 
 const MISSING_QUANTITY = /^Falta la cantidad de "(.+)" \((.+)\): medir en la visita\.$/;
 
 /**
- * Faltantes de cantidad que se pueden preguntar: los que nombran un concepto que sigue en
- * Mis precios y que todavía no es partida. Los demás se quedan en la lista de la visita.
+ * Quantity missing items that can be asked about: those that name a concept that is still in
+ * "Mis precios" and is not a line item yet. The rest stay in the visit list.
  */
 export function quantityQuestions(
   missing: readonly string[] | undefined,
@@ -101,9 +101,9 @@ export function quantityQuestions(
 export type EditedLineItems = Pick<Quote, "items" | "subtotal" | "iva" | "total" | "deposit" | "missing">;
 
 /**
- * Aplica la edición a una cotización y devuelve lo que cambia. Lanza AppError 400 si una
- * partida o un concepto no existe, si se repite o si una cantidad rebasa el tope de su unidad.
- * No revisa el estado: eso lo hace quien guarda (ver editarCotizacion en lib/quote-store.ts).
+ * Applies the edit to a quote and returns what changes. Throws AppError 400 if a line item
+ * or a concept does not exist, if it is repeated or if a quantity exceeds the cap of its unit.
+ * It does not check the status: that is up to whoever saves (see editQuote in lib/quote-store.ts).
  */
 export function applyLineItems(
   quote: Pick<Quote, "items" | "missing" | "depositRule">,
@@ -111,28 +111,28 @@ export function applyLineItems(
   catalog: readonly PriceEntry[]
 ): EditedLineItems {
   const items: LineItem[] = [];
-  const resolvedOnes: string[] = [];
-  const usedOnes = new Set<number>();
+  const resolvedConcepts: string[] = [];
+  const usedItems = new Set<number>();
   const added = new Set<string>();
 
   for (const p of lineItems) {
     if (p.lineItem !== undefined) {
       const prev = quote.items[p.lineItem];
       if (!prev) throw new AppError("Esa partida ya no está en la cotización. Recarga la página.", 400);
-      if (usedOnes.has(p.lineItem)) throw new AppError(`«${prev.description}» viene dos veces.`, 400);
-      usedOnes.add(p.lineItem);
+      if (usedItems.has(p.lineItem)) throw new AppError(`«${prev.description}» viene dos veces.`, 400);
+      usedItems.add(p.lineItem);
       const quantity = reviewQuantity(p.quantity, prev.description, prev.unit);
       if (quantity === prev.quantity) {
         items.push(prev);
         continue;
       }
-      // La cantidad la puso el dueño: el cálculo, la fuente y la conversión de Coti ya no aplican.
+      // The owner set the quantity: Coti's calculation, source and conversion no longer apply.
       const newQuote: LineItem = { ...prev, quantity, total: lineTotal(quantity, prev.unitPrice) };
       delete newQuote.calculation;
       delete newQuote.source;
       delete newQuote.conversion;
       items.push(newQuote);
-      resolvedOnes.push(prev.description);
+      resolvedConcepts.push(prev.description);
       continue;
     }
 
@@ -147,13 +147,13 @@ export function applyLineItems(
       unit: entry.unit,
       unitPrice: entry.price,
       total: lineTotal(quantity, entry.price),
-      // Copia del costo, igual que al cotizar: la ganancia de esta cotización no se mueve después.
+      // Copy of the cost, as when quoting: the profit of this quote does not change afterwards.
       ...(typeof entry.cost === "number" && Number.isFinite(entry.cost) ? { unitCost: entry.cost } : {}),
     });
-    resolvedOnes.push(entry.concept);
+    resolvedConcepts.push(entry.concept);
   }
 
-  // Un concepto agregado que ya era partida se duplicaría: se corrige la cantidad de la que ya está.
+  // An added concept that was already a line item would be duplicated: the quantity of the existing one is corrected.
   const seenItems = new Set<string>();
   for (const it of items) {
     const k = norm(it.description);
@@ -161,6 +161,6 @@ export function applyLineItems(
     seenItems.add(k);
   }
 
-  const missing = removeResolvedMissing(quote.missing, resolvedOnes, items.length > 0);
+  const missing = removeResolvedMissing(quote.missing, resolvedConcepts, items.length > 0);
   return { items, ...calculateTotals(items, quote.depositRule), missing };
 }

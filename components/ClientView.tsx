@@ -17,15 +17,15 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { receiptLink, questionLink } from "@/lib/whatsapp";
 
-/** "Impermeabilización de azotea" → "impermeabilización de azotea", para ir después de "Tu cotización de". */
+/** "Impermeabilización de azotea" → "impermeabilización de azotea", to go after "Tu cotización de". */
 const lowercase = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1)}`;
 
-/** A dónde deposita el cliente. Sin CLABE no hay cuenta que mostrar. */
+/** Where the client deposits. Without a CLABE there is no account to show. */
 export type Account = { clabe: string; bank: string; accountHolder: string };
 
 /**
- * Lo que ve el cliente en su link, sin cuenta: la cotización, el botón para aceptarla y, ya
- * aceptada, a dónde depositar el anticipo. Coti no cobra ni guarda datos de tarjetas.
+ * What the client sees on their link, without an account: the quote, the button to accept it and, once
+ * accepted, where to deposit the deposit. Coti does not charge or store card data.
  */
 export default function ClientView({
   quote,
@@ -38,24 +38,24 @@ export default function ClientView({
   toConfirm,
 }: {
   quote: QuoteClient;
-  /** Huella de esta versión (versionCliente): si el negocio la cambió, el servidor no la acepta. */
+  /** Fingerprint of this version (clientVersion): if the business changed it, the server does not accept it. */
   version: string;
   businessName: string;
-  /** Teléfono del negocio para "Tengo una duda". Vacío: no se ofrece. */
+  /** The business's phone for "Tengo una duda". Empty: it is not offered. */
   businessPhone: string;
   account: Account | null;
-  /** Fecha hasta la que vale la cotización, ya escrita ("26 de diciembre de 2026"). */
+  /** Date until which the quote is valid, already written out ("26 de diciembre de 2026"). */
   validity: string;
-  /** Pasó su vigencia sin que la aceptaran. */
+  /** Its validity passed without being accepted. */
   overdue: boolean;
-  /** Lo que se confirma en la visita, ya sin los datos del cliente. */
+  /** What is confirmed at the site visit, without the client's details. */
   toConfirm: string[];
 }) {
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Al aceptar, el botón desaparece: el foco pasa al aviso para no perderse.
+  // On accept, the button disappears: focus moves to the notice so it is not lost.
   const readyRef = useRef<HTMLParagraphElement>(null);
   const justAccepted = status === "accepted" && quote.status !== "accepted";
   useEffect(() => {
@@ -64,10 +64,10 @@ export default function ClientView({
 
   const accepted = status === "accepted";
   const paid = status === "deposit_paid";
-  // Perdida: el negocio ya no la sigue. Vencida: los precios ya no están comprometidos.
+  // Lost: the business no longer follows it. Expired: the prices are no longer committed.
   const closed = status === "lost" || (overdue && !accepted && !paid);
   const balance = Math.max(0, quote.total - quote.deposit);
-  const duda = questionLink(businessPhone, quote.folio);
+  const question = questionLink(businessPhone, quote.folio);
   const receipt = receiptLink(businessPhone, quote.folio, money2(quote.deposit));
   const job = quote.job.description.trim();
 
@@ -89,14 +89,14 @@ export default function ClientView({
     }
   }
 
-  // wrap-anywhere se hereda: un nombre larguísimo sin espacios se parte en vez de ensanchar la página.
+  // wrap-anywhere is inherited: a very long name without spaces is broken instead of widening the page.
   return (
     <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
       <div className="flex justify-center">
         <Logo />
       </div>
 
-      {/* Primero lo que se acepta: las partidas, los totales y lo que queda por confirmar. */}
+      {/* First what is accepted: the line items, the totals and what is left to confirm. */}
       {!closed && (
         <section aria-labelledby="quote-title" className="ticket-shadow">
           <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
@@ -149,7 +149,7 @@ export default function ClientView({
             )}
 
             <p className="type-micro text-muted-foreground">
-              {/* Ya aceptada, la vigencia no aplica y su fecha puede estar vencida. */}
+              {/* Once accepted, validity does not apply and its date may be expired. */}
               {validity && !accepted && !paid ? `Válida hasta el ${validity}. ` : ""}La emite {businessName}. Precios en pesos mexicanos.
             </p>
 
@@ -160,9 +160,9 @@ export default function ClientView({
                   Descargar PDF
                 </a>
               </Button>
-              {duda && (
+              {question && (
                 <Button asChild variant="ghost-muted" className="h-11 w-full">
-                  <a href={duda} target="_blank" rel="noreferrer">
+                  <a href={question} target="_blank" rel="noreferrer">
                     <MessageCircleQuestionMarkIcon data-icon="inline-start" />
                     Tengo una duda
                   </a>
@@ -173,7 +173,7 @@ export default function ClientView({
         </section>
       )}
 
-      {/* El talón: el importe en tinta y, debajo, lo que toca hacer. */}
+      {/* The stub: the amount in ink and, below, what is left to do. */}
       <div className={cn("ticket-shadow", justAccepted && "animate-thunk [animation-delay:200ms]")}>
         <div className="edge-perforated rounded-md bg-card">
           <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
@@ -205,9 +205,9 @@ export default function ClientView({
                   Si todavía quiere el trabajo, pídale a{" "}
                   <strong className="font-semibold text-foreground">{businessName}</strong> una cotización nueva.
                 </p>
-                {duda && (
+                {question && (
                   <Button asChild variant="outline" className="mt-2 w-full">
-                    <a href={duda} target="_blank" rel="noreferrer">
+                    <a href={question} target="_blank" rel="noreferrer">
                       <WhatsAppIcon data-icon="inline-start" />
                       Escribirle por WhatsApp
                     </a>
@@ -245,7 +245,7 @@ export default function ClientView({
                 {account && <AccountDetails account={account} business={businessName} folio={quote.folio} />}
                 {receipt && (
                   <Button asChild size="lg" variant={account ? "default" : "outline"} className="w-full">
-                    <a href={account ? receipt : (duda ?? receipt)} target="_blank" rel="noreferrer">
+                    <a href={account ? receipt : (question ?? receipt)} target="_blank" rel="noreferrer">
                       <WhatsAppIcon data-icon="inline-start" />
                       {account ? "Mandar mi comprobante" : "Escribirle por WhatsApp"}
                     </a>
@@ -312,7 +312,7 @@ function AccountDetails({ account, business, folio }: { account: Account; busine
       <div className="flex items-center justify-between gap-2">
         <dl className="min-w-0">
           <dt className="type-eyebrow text-muted-foreground">CLABE</dt>
-          {/* En grupos para revisarla contra la app del banco; al copiar van los 18 dígitos juntos. */}
+          {/* In groups to check it against the bank's app; when copied, all 18 digits go together. */}
           <dd className="type-body-sm tnum font-mono font-semibold text-foreground">
             {account.clabe.replace(/^(\d{3})(\d{3})(\d{11})(\d)$/, "$1 $2 $3 $4")}
           </dd>

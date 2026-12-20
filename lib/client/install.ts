@@ -1,7 +1,7 @@
 /**
- * Invitación a instalar Coti. Android/Chrome avisa con `beforeinstallprompt`, que solo llega una vez
- * por carga: se guarda aquí aunque la invitación se pinte en otra pantalla. iPhone no tiene ese
- * evento y solo se puede explicar el camino.
+ * Invitation to install Coti. Android/Chrome announces it with `beforeinstallprompt`, which only arrives once
+ * per load: it is kept here even if the invitation is drawn on another screen. iPhone has no such
+ * event and the path can only be explained.
  */
 
 export type Invite = "button" | "ios" | null;
@@ -15,7 +15,7 @@ export function whichInvite(e: { installed: boolean; dismissed: boolean; hasProm
 export const DISMISSED_KEY = "coti:instalar-descartada";
 
 export function isIos(nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator): boolean {
-  // El iPad se presenta como Mac; la diferencia es que tiene pantalla táctil.
+  // The iPad presents itself as a Mac; the difference is that it has a touch screen.
   return /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.userAgent.includes("Macintosh") && nav.maxTouchPoints > 1);
 }
 
@@ -38,7 +38,7 @@ export function dismiss(): void {
   try {
     window.localStorage.setItem(DISMISSED_KEY, "1");
   } catch {
-    // Sin almacenamiento (modo privado): se vuelve a ofrecer en la siguiente carga.
+    // Without storage (private mode): it is offered again on the next load.
   }
 }
 
@@ -57,12 +57,12 @@ export function onPromptChange(f: () => void): () => void {
 
 let listening = false;
 
-/** Empieza a escuchar. Se llama en las pantallas del dueño (components/pwa/CaptureInstallPrompt.tsx). */
+/** Starts listening. Called on the owner's screens (components/pwa/CaptureInstallPrompt.tsx). */
 export function captureInstallPrompt(): void {
   if (listening) return;
   listening = true;
   window.addEventListener("beforeinstallprompt", (e) => {
-    // Sin la barra del navegador: la invitación la pone Coti.
+    // Without the browser bar: the invitation is shown by Coti.
     e.preventDefault();
     saved = e as InstallPrompt;
     notify();
@@ -73,7 +73,7 @@ export function captureInstallPrompt(): void {
   });
 }
 
-/** Abre el diálogo del navegador. El evento sirve una sola vez. */
+/** Opens the browser dialog. The event works only once. */
 export async function install(): Promise<"accepted" | "dismissed" | null> {
   const event = saved;
   if (!event) return null;

@@ -28,21 +28,21 @@ const STEPS = ["Tu negocio", "Condiciones", "Tus precios"] as const;
 type StepNumber = 0 | 1 | 2;
 
 /**
- * Los tres pasos de una cuenta nueva. Cada uno se guarda al continuar: si la persona cierra
- * y vuelve, la página la deja en el que le falta.
+ * The three steps of a new account. Each one is saved on continue: if the person closes
+ * and comes back, the page leaves them on the one they are missing.
  */
 export default function Onboarding({ initial, initialStep }: { initial: Values; initialStep: 0 | 1 }) {
   const [step, setStep] = useState<StepNumber>(initialStep);
   const [values, setValues] = useState(initial);
-  // Vive aquí y no en el paso 3: si la persona regresa a Condiciones, lo que eligió la espera.
+  // It lives here and not in step 3: if the person goes back to Condiciones, what they chose waits for them.
   const [lines, setLines] = useState<Line[]>([]);
   const title = useRef<HTMLHeadingElement>(null);
-  const mountedFlag = useRef(false);
+  const mounted = useRef(false);
 
-  // Al cambiar de paso, el botón tocado desaparece: el foco va al título del paso nuevo.
+  // On a step change, the tapped button disappears: focus goes to the new step's title.
   useEffect(() => {
-    if (!mountedFlag.current) {
-      mountedFlag.current = true;
+    if (!mounted.current) {
+      mounted.current = true;
       return;
     }
     title.current?.focus({ preventScroll: true });
@@ -167,7 +167,7 @@ function BusinessStep({
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
-  // Al corregir un campo se quita su error: no sigue en rojo algo que ya está bien.
+  // When a field is corrected its error is removed: something that is already right does not stay red.
   function applyChange(field: FieldKey, value: string) {
     onChangeValue(field, value);
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -214,8 +214,8 @@ function BusinessStep({
 }
 
 /**
- * Atrás y Continuar. En celular se pegan abajo, como en /negocio: el paso 2 es largo y el
- * botón no se pierde. El error del envío va aquí mismo, junto al botón que lo causó.
+ * Back and Continue. On phones they stick to the bottom, as in /negocio: step 2 is long and the
+ * button does not get lost. The submit error goes right here, next to the button that caused it.
  */
 function Buttons({
   onBack,
@@ -264,7 +264,7 @@ function PricesStep({
   onBack: () => void;
 }) {
   const uid = useId();
-  const [badOnes, setBadOnes] = useState<ReadonlySet<string>>(new Set());
+  const [invalidKeys, setInvalidKeys] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const selected = new Set(lines.map((l) => l.trade));
@@ -287,7 +287,7 @@ function PricesStep({
   }
 
   async function finish(withPrices: Line[]) {
-    const readOnes = withPrices.map((l) => ({
+    const parsedLines = withPrices.map((l) => ({
       key: l.key,
       r: conceptInputSchema.safeParse({
         concept: l.concept,
@@ -296,8 +296,8 @@ function PricesStep({
         category: l.trade,
       }),
     }));
-    const failed = readOnes.filter((x) => !x.r.success).map((x) => x.key);
-    setBadOnes(new Set(failed));
+    const failed = parsedLines.filter((x) => !x.r.success).map((x) => x.key);
+    setInvalidKeys(new Set(failed));
     if (failed.length) {
       setError("Revisa los precios marcados: deben ser un número mayor a cero.");
       document.getElementById(`${uid}-${failed[0]}`)?.focus();
@@ -309,10 +309,10 @@ function PricesStep({
       const res = await fetch("/api/bienvenida", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ concepts: readOnes.map((x) => x.r.data) }),
+        body: JSON.stringify({ concepts: parsedLines.map((x) => x.r.data) }),
       });
       if (res.ok) {
-        // sendBeacon: la página se va enseguida y el envío no se cancela.
+        // sendBeacon: the page leaves right away and the request is not canceled.
         track("onboarding_completed", { prices_count: withPrices.length }, { send_instantly: true, transport: "sendBeacon" });
         return window.location.assign("/");
       }
@@ -387,7 +387,7 @@ function PricesStep({
                   inputMode="decimal"
                   autoComplete="off"
                   maxLength={12}
-                  aria-invalid={badOnes.has(l.key) || undefined}
+                  aria-invalid={invalidKeys.has(l.key) || undefined}
                   onFocus={(e) => e.target.select()}
                   onChange={(e) =>
                     setLines((prev) => prev.map((x) => (x.key === l.key ? { ...x, price: e.target.value } : x)))

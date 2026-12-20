@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { forgetUser } from "@/lib/client/analytics";
 import { disableNotifications } from "@/lib/client/notifications";
 
-/** Cierra la sesión. Recarga completa: así no queda ninguna pantalla de la cuenta en memoria. */
+/** Signs out. Full reload: that way no screen of the account is left in memory. */
 export default function SignOutButton({
   variant = "outline",
   className,
@@ -20,7 +20,7 @@ export default function SignOutButton({
   async function signOut() {
     setBusy(true);
     try {
-      // Sin sesión este equipo no debe seguir recibiendo avisos de la cuenta. Con tope: nunca impide salir.
+      // Without a session this device must not keep receiving the account's notifications. With a cap: it never prevents signing out.
       await Promise.race([disableNotifications().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
       const res = await fetch("/api/acceso/salir", { method: "POST" });
       if (!res.ok) throw new Error();

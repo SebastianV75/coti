@@ -5,7 +5,7 @@ import { STEPS_IN_PROGRESS, type useGenerate } from "@/components/new-quote/useG
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
-/** Lo que se ve antes de generar: en infinitivo, porque todavía no empieza. */
+/** What is shown before generating: in the infinitive, because it has not started yet. */
 const PREVIOUS_STEPS = [
   "Escuchar la nota de voz",
   "Leer las fotos del trabajo",
@@ -14,7 +14,7 @@ const PREVIOUS_STEPS = [
   "Dejártela lista para mandar por WhatsApp",
 ];
 
-/** El avance del agente y, al terminar, el ticket con la cotización. */
+/** The agent's progress and, when finished, the ticket with the quote. */
 export default function AgentConsole({
   generation,
   ref,
@@ -32,7 +32,7 @@ export default function AgentConsole({
   return (
     <aside
       ref={ref}
-      // En celular, antes de generar, la consola solo empujaría el botón hacia abajo: aparece al empezar.
+      // On phones, before generating, the console would only push the button down: it appears on start.
       className={cn("flex scroll-mt-32 flex-col gap-3 lg:sticky lg:top-24", phase === "idle" && "max-lg:hidden")}
       aria-live="polite"
     >
@@ -55,7 +55,7 @@ export default function AgentConsole({
           {demo && <Badge variant="console">Demo</Badge>}
         </div>
 
-        {/* El ticket sale impreso por la ranura, arriba del registro de pasos. */}
+        {/* The ticket comes out printed through the slot, above the step log. */}
         {phase === "done" && quote && <PrintedTicket ref={ticketRef} quote={quote} />}
 
         <div className="px-5 py-5">

@@ -5,9 +5,9 @@ import { notifyBusiness, acceptedNotice } from "@/lib/notifications";
 import { notificationsConfig } from "@/lib/notifications-config";
 import { isPushService } from "@/lib/notifications-input";
 import { saveSubscription, MAX_DEVICES, subscriptionsOf } from "@/lib/notifications-store";
-import { acceptAsClient, createAccount, account, save, readIt, makeQuote, request, setupDb } from "./helpers";
+import { acceptAsClient, createAccount, account, save, readStored, makeQuote, request, setupDb } from "./helpers";
 
-// `after` de Next solo existe dentro de una petición real: aquí se juntan las tareas para esperarlas.
+// Next's `after` only exists inside a real request: here the tasks are collected to wait for them.
 const pendingItems: (() => Promise<unknown>)[] = [];
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
@@ -55,10 +55,10 @@ const api = (method: "POST" | "DELETE", body: unknown, cookie?: string) =>
 const sent = () => save(makeQuote({ id: "sent", folio: "COT-2026-0117", status: "sent" }));
 const accept = (cookie = "") => acceptAsClient("sent", { cookie });
 
-describe("llaves VAPID", () => {
+describe("VAPID keys", () => {
   const completeOnes = { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
 
-  it("sin llaves, con llaves mal copiadas o sin contacto, los avisos quedan apagados", () => {
+  it("without keys, with badly copied keys or without a contact, the notifications stay off", () => {
     expect(notificationsConfig({})).toBeNull();
     expect(notificationsConfig({ VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_SUBJECT: "mailto:a@b.mx" })).toBeNull();
     expect(notificationsConfig({ ...completeOnes, VAPID_PRIVATE_KEY: "corta", VAPID_SUBJECT: "mailto:a@b.mx" })).toBeNull();
@@ -67,14 +67,14 @@ describe("llaves VAPID", () => {
     expect(notificationsConfig({ ...completeOnes, COTI_URL_PUBLICA: "http://localhost:3000" })).toBeNull();
   });
 
-  it("el contacto es VAPID_SUBJECT o, si falta, la dirección pública", () => {
+  it("the contact is VAPID_SUBJECT or, if missing, the public address", () => {
     expect(notificationsConfig({ ...completeOnes, COTI_URL_PUBLICA: "https://coti.ejemplo.mx" })?.subject).toBe("https://coti.ejemplo.mx");
     expect(notificationsConfig({ ...completeOnes, VAPID_SUBJECT: "mailto:a@b.mx" })?.subject).toBe("mailto:a@b.mx");
   });
 });
 
-describe("POST y DELETE /api/avisos", () => {
-  it("guarda el equipo una sola vez y lo borra al desactivar", async () => {
+describe("POST and DELETE /api/avisos", () => {
+  it("saves the device only once and deletes it on deactivation", async () => {
     expect((await api("POST", device(1))).status).toBe(200);
     expect((await api("POST", device(1))).status).toBe(200);
     expect(await endpoints()).toEqual([device(1).endpoint]);
@@ -82,7 +82,7 @@ describe("POST y DELETE /api/avisos", () => {
     expect(await endpoints()).toEqual([]);
   });
 
-  it("sin sesión responde 401 y sin llaves no guarda nada", async () => {
+  it("without a session it answers 401 and without keys it saves nothing", async () => {
     expect((await api("POST", device(1), "")).status).toBe(401);
     expect((await api("DELETE", { endpoint: device(1).endpoint }, "")).status).toBe(401);
     vi.stubEnv("VAPID_PRIVATE_KEY", "");
@@ -90,7 +90,7 @@ describe("POST y DELETE /api/avisos", () => {
     expect(await endpoints()).toEqual([]);
   });
 
-  it("solo acepta direcciones de los servicios push: el servidor no llama a donde le digan", async () => {
+  it("only accepts addresses of the push services: the server does not call wherever it is told", async () => {
     for (const endpoint of [
       "http://fcm.googleapis.com/x",
       "https://127.0.0.1/x",
@@ -117,18 +117,18 @@ describe("POST y DELETE /api/avisos", () => {
     }
   });
 
-  it("otra cuenta no puede apagar los avisos de este negocio", async () => {
+  it("another account cannot turn off this business's notifications", async () => {
     await api("POST", device(1));
     const another = await createAccount("otra@ejemplo.mx");
     await api("DELETE", { endpoint: device(1).endpoint }, another.cookie);
     expect(await endpoints()).toEqual([device(1).endpoint]);
-    // En cambio, si esa cuenta activa los avisos en el mismo equipo, el equipo pasa a ser suyo.
+    // In contrast, if that account activates the notifications on the same device, the device becomes theirs.
     await api("POST", device(1), another.cookie);
     expect(await endpoints()).toEqual([]);
     expect(await endpoints(another.businessId)).toEqual([device(1).endpoint]);
   });
 
-  it(`conserva como mucho ${MAX_DEVICES} equipos, los más recientes`, async () => {
+  it(`keeps at most ${MAX_DEVICES} devices, the most recent ones`, async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       for (let i = 0; i < MAX_DEVICES + 2; i++) {
@@ -145,10 +145,10 @@ describe("POST y DELETE /api/avisos", () => {
   });
 });
 
-describe("envío", () => {
+describe("sending", () => {
   const notice = { title: "t", body: "c", url: "/", tag: "x" };
 
-  it("manda a cada equipo del negocio y borra solo los que ya no existen (404 y 410)", async () => {
+  it("sends to each device of the business and deletes only the ones that no longer exist (404 and 410)", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     for (const n of ["ok", "404", "410", "500", "red"]) await saveSubscription(account().businessId, device(n));
     const another = await createAccount("otra@ejemplo.mx");
@@ -165,14 +165,14 @@ describe("envío", () => {
     expect(recipients()).toEqual(["404", "410", "500", "ok", "red"].map((n) => device(n).endpoint));
     expect(await endpoints()).toEqual(["500", "ok", "red"].map((n) => device(n).endpoint));
     expect(await endpoints(another.businessId)).toEqual([device("ajeno").endpoint]);
-    // Lo que falla queda en los logs, sin la dirección del equipo.
+    // What fails is left in the logs, without the device's address.
     expect(log).toHaveBeenCalledTimes(2);
     expect(log.mock.calls.join(" ")).not.toContain("fcm.googleapis.com");
     expect(send.mock.calls[0][2]).toMatchObject({ vapidDetails: { publicKey: vapid.publicKey }, urgency: "high" });
     log.mockRestore();
   });
 
-  it("sin llaves no manda nada", async () => {
+  it("without keys it sends nothing", async () => {
     await saveSubscription(account().businessId, device(1));
     vi.stubEnv("VAPID_PUBLIC_KEY", "");
     await notifyBusiness(account().businessId, notice);
@@ -180,7 +180,7 @@ describe("envío", () => {
     expect(await endpoints()).toHaveLength(1);
   });
 
-  it("el aviso dice quién aceptó y lleva a la cotización", () => {
+  it("the notification says who accepted and leads to the quote", () => {
     expect(acceptedNotice(makeQuote({ id: "abc", folio: "COT-2026-0001" }))).toEqual({
       title: "Cliente Prueba aceptó tu cotización",
       body: "COT-2026-0001 · Total $4,408.00 · Anticipo $2,204.00",
@@ -193,41 +193,44 @@ describe("envío", () => {
   });
 });
 
-describe("cuando el cliente acepta", () => {
+describe("when the client accepts", () => {
   beforeEach(async () => {
     await sent();
     await saveSubscription(account().businessId, device(1));
   });
 
-  it("responde primero y avisa después, una sola vez aunque toque dos veces", async () => {
+  it("answers first and notifies afterwards, only once even if tapped twice", async () => {
     expect((await accept()).status).toBe(200);
     expect(send).not.toHaveBeenCalled();
     await finishPending();
     expect(send).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(String(send.mock.calls[0][1]))).toMatchObject({ url: "/cotizacion/sent" });
+    const { title, body, ...rest } = JSON.parse(String(send.mock.calls[0][1]));
+    // Service workers installed before the rename read `titulo` and `cuerpo`.
+    expect(rest).toMatchObject({ url: "/cotizacion/sent", titulo: title, cuerpo: body });
+    expect(title).toMatch(/aceptó tu cotización$/);
 
     expect((await accept()).status).toBe(200);
     await finishPending();
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("si es el dueño probando su propio link, no se avisa", async () => {
+  it("if it is the owner testing their own link, no notification is sent", async () => {
     expect((await accept(account().cookie)).status).toBe(200);
     await finishPending();
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("que falle el envío no cambia la respuesta ni la aceptación", async () => {
+  it("a failed send does not change the response or the acceptance", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    send.mockRejectedValue(new Error("sin red"));
+    send.mockRejectedValue(new Error("no network"));
     const res = await accept();
     await finishPending();
     expect(res.status).toBe(200);
-    expect((await readIt("sent"))?.status).toBe("accepted");
+    expect((await readStored("sent"))?.status).toBe("accepted");
     log.mockRestore();
   });
 
-  it("sin llaves VAPID el cliente acepta igual", async () => {
+  it("without VAPID keys the client accepts anyway", async () => {
     vi.stubEnv("VAPID_PUBLIC_KEY", "");
     vi.stubEnv("VAPID_PRIVATE_KEY", "");
     const res = await accept();

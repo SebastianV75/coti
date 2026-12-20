@@ -1,7 +1,7 @@
 /**
- * Datos de la cotización de muestra de la portada. Son las mismas cuentas que haría Coti
- * con la nota del ejemplo de /nueva: una azotea de 8 × 12 = 96 m², IVA y 50 % de anticipo.
- * El negocio y el cliente son inventados.
+ * Data of the sample quote on the landing page. They are the same calculations Coti would make
+ * with the example note in /nueva: a rooftop of 8 × 12 = 96 m², IVA and 50 % deposit.
+ * The business and the client are made up.
  */
 export const BUSINESS = "Azoteas del Valle";
 export const FOLIO = "COT-2026-0042";
@@ -17,7 +17,7 @@ export const LINE_ITEMS = [
   { concept: "Refuerzo junto al tinaco", quantity: "1 servicio", total: 1450 },
 ];
 
-/** Lo que Coti no pudo cotizar con la lista: queda anotado, sin precio. */
+/** What Coti could not quote with the list: it is noted, without a price. */
 export const TO_CONFIRM = "Revisar la bajante junto al tinaco";
 
 const SUBTOTAL = LINE_ITEMS.reduce((s, p) => s + p.total, 0);

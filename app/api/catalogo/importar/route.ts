@@ -8,12 +8,12 @@ import { businessFromApi } from "@/lib/session";
 
 export const runtime = "nodejs";
 
-/** El texto pegado (máx. 60 mil caracteres) en UTF-8 y como JSON cabe en 256 KB. */
+/** The pasted text (max. 60 thousand characters) in UTF-8 and as JSON fits in 256 KB. */
 const MAX_BODY = 256 * 1024;
 
 /**
- * Importa una lista pegada. El servidor vuelve a leer el texto con el mismo parser de la
- * vista previa (no confía en filas ya armadas por el navegador) y agrega solo las válidas.
+ * Imports a pasted list. The server parses the text again with the same parser as the
+ * preview (it does not trust rows already built by the browser) and adds only the valid ones.
  */
 export async function POST(req: NextRequest) {
   try {

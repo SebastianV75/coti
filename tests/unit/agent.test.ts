@@ -9,12 +9,12 @@ noKey();
 
 const IMG = { buffer: Buffer.from("fake"), mimeType: "image/jpeg" };
 
-describe("agente en modo demo (sin llave)", () => {
-  it("produce una cotización válida de punta a punta con los pasos nombrados", async () => {
+describe("agent in demo mode (no key)", () => {
+  it("produces a valid quote end to end with the named steps", async () => {
     const q = await runAgent({ images: [IMG, IMG], note: "" }, CONTEXT);
 
     expect(q.id).toMatch(/^[0-9a-f-]{36}$/);
-    // El folio lo pone la base al guardarla.
+    // The database assigns the folio when it is saved.
     expect(q).not.toHaveProperty("folio");
     expect(q.status).toBe("draft");
     expect(q.origin).toBe("agent");
@@ -33,7 +33,7 @@ describe("agente en modo demo (sin llave)", () => {
     ]);
     expect(q.steps.every((s) => s.status === "ok" && s.label && s.detail)).toBe(true);
     expect(q.steps.find((s) => s.id === "look")?.label).toContain("2 fotos");
-    // Los montos de los pasos salen con centavos, igual que en el resto de la app.
+    // The step amounts come with cents, like the rest of the app.
     const norm = (s: string) => s.replace(/ /g, " ");
     expect(norm(q.steps.find((s) => s.id === "calculate")!.detail)).toBe(
       norm(`Subtotal ${money2(q.subtotal)} + IVA = ${money2(q.total)}`)
@@ -41,7 +41,7 @@ describe("agente en modo demo (sin llave)", () => {
     expect(q.steps.find((s) => s.id === "pdf")!.detail).toContain(`anticipo de ${money2(q.deposit)}`);
   });
 
-  it("calcula subtotal, IVA 16 %, total y anticipo 50 % con precios del catálogo", async () => {
+  it("computes subtotal, 16 % IVA, total and 50 % deposit with catalog prices", async () => {
     const q = await runAgent({ images: [], note: "" }, CONTEXT);
     expect(q.items).toHaveLength(4);
     for (const item of q.items) {
@@ -54,25 +54,25 @@ describe("agente en modo demo (sin llave)", () => {
     expect(q.iva).toBe(3635.2);
     expect(q.total).toBe(26355.2);
     expect(q.deposit).toBe(13177.6);
-    // El seguimiento es el mismo plazo que al mandarla (DIAS_SEGUIMIENTO), no un número aparte.
+    // The follow-up uses the same period as when it is sent (FOLLOW_UP_DAYS), not a separate number.
     const days = (new Date(q.followUpAt).getTime() - new Date(q.createdAt).getTime()) / 86_400_000;
     expect(days).toBeCloseTo(FOLLOW_UP_DAYS, 2);
   });
 
-  it("cobra con los precios del negocio que recibe", async () => {
+  it("charges with the prices of the business it receives", async () => {
     const catalog = CATALOG.map((p) => ({ ...p, price: p.price * 2 }));
     const q = await runAgent({ images: [], note: "" }, { business: BUSINESS, catalog });
     expect(q.subtotal).toBe(45440);
   });
 
-  it("sin precios guardados no inventa conceptos", async () => {
+  it("without saved prices it does not invent concepts", async () => {
     const q = await runAgent({ images: [], note: "Pintar la sala, 40 metros" }, { business: BUSINESS, catalog: [] });
     expect(q.items).toEqual([]);
     expect(q.total).toBe(0);
   });
 });
 
-describe("agente con IA simulada", () => {
+describe("agent with simulated AI", () => {
   beforeEach(() => {
     process.env.ANTHROPIC_API_KEY = "test-key";
   });
@@ -106,10 +106,10 @@ describe("agente con IA simulada", () => {
     message: "Hola Pepe",
   };
 
-  it("redondea a centavos y respeta IVA y anticipo", async () => {
+  it("rounds to cents and respects IVA and deposit", async () => {
     const { runAgent } = await loadWith({ read: baseRead });
     const q = await runAgent({ images: [IMG], note: "" }, CONTEXT);
-    // 33.333 × 95 = 3166.635 → 3166.64 (redondeo a 2 decimales)
+    // 33.333 × 95 = 3166.635 → 3166.64 (rounding to 2 decimals)
     expect(q.items[0].total).toBeCloseTo(3166.64, 2);
     expect(q.subtotal).toBeCloseTo(3166.64, 2);
     expect(q.iva).toBe(Math.round(q.subtotal * 0.16 * 100) / 100);
@@ -117,7 +117,7 @@ describe("agente con IA simulada", () => {
     expect(q.deposit).toBe(Math.round(q.total * 0.5 * 100) / 100);
   });
 
-  it("empareja conceptos aproximados y descarta cantidades en cero", async () => {
+  it("matches approximate concepts and discards zero quantities", async () => {
     const { runAgent } = await loadWith({
       read: {
         ...baseRead,
@@ -133,7 +133,7 @@ describe("agente con IA simulada", () => {
     expect(q.steps.find((s) => s.id === "prices")?.status).toBe("ok");
   });
 
-  it("sin conceptos válidos no adivina un concepto: lo deja por confirmar", async () => {
+  it("without valid concepts it does not guess a concept: it leaves it to confirm", async () => {
     const { runAgent } = await loadWith({ read: { ...baseRead, concepts: [] } });
     const q = await runAgent({ images: [], note: "" }, CONTEXT);
     expect(q.items).toHaveLength(0);
@@ -141,7 +141,7 @@ describe("agente con IA simulada", () => {
     expect(q.steps.find((s) => s.id === "prices")?.status).toBe("warn");
   });
 
-  it("sin conceptos ni área deja la cotización en cero y avisa", async () => {
+  it("without concepts or area it leaves the quote at zero and warns", async () => {
     const { runAgent } = await loadWith({
       read: { ...baseRead, concepts: [], job: { ...baseRead.job, areaM2: null } },
     });
@@ -151,7 +151,7 @@ describe("agente con IA simulada", () => {
     expect(q.steps.find((s) => s.id === "prices")?.status).toBe("warn");
   });
 
-  it("si la transcripción falla sigue con la nota escrita y lo dice en el paso", async () => {
+  it("if the transcription fails it continues with the written note and says so in the step", async () => {
     const { runAgent } = await loadWith({
       read: baseRead,
       transcribe: async () => ({ text: "", engine: "none", warning: "No pude transcribir la nota de voz." }),
@@ -168,7 +168,7 @@ describe("agente con IA simulada", () => {
     expect(q.items.length).toBeGreaterThan(0);
   });
 
-  it("con audio transcrito marca el paso como ok", async () => {
+  it("with transcribed audio it marks the step as ok", async () => {
     const { runAgent, transcribe } = await loadWith({ read: baseRead });
     const q = await runAgent({ images: [], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" }, CONTEXT);
     expect(transcribe).toHaveBeenCalledOnce();

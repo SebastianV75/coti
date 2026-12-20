@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Ancho y márgenes laterales de toda página: 1120 px como máximo, 16 px a los lados en celular
- * y 24 px desde `sm`. El espacio vertical y la distribución los pone cada pantalla.
+ * Width and side margins of every page: 1120 px at most, 16 px on the sides on phones
+ * and 24 px from `sm`. Vertical space and layout are set by each screen.
  */
 export default function Container({
   as: Label = "div",

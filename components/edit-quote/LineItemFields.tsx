@@ -10,7 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 
 export const NO_CONCEPTS = "No reconocí ninguno de tus conceptos en la nota. Elige abajo los que lleva el trabajo.";
 
-/** La lista de partidas con su cantidad, y el selector para agregar conceptos. */
+/** The list of line items with their quantity, and the selector to add concepts. */
 export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useLineItems>; empty: string }) {
   return (
     <>
@@ -25,7 +25,7 @@ export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useL
           getKey={(f) => f.key}
           row={(f) => {
             const id = p.inputId(f);
-            const badOne = p.invalid.has(f.key);
+            const isInvalid = p.invalid.has(f.key);
             return (
               <div className="flex flex-col gap-2 px-3 py-3">
                 <div className="flex items-start justify-between gap-2">
@@ -59,12 +59,12 @@ export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useL
                     placeholder="0"
                     maxLength={12}
                     className="tnum w-32"
-                    aria-invalid={badOne ? true : undefined}
-                    aria-describedby={badOne ? `${id}-error` : undefined}
+                    aria-invalid={isInvalid ? true : undefined}
+                    aria-describedby={isInvalid ? `${id}-error` : undefined}
                   />
                   <span className="type-caption text-muted-foreground">{f.unit}</span>
                 </div>
-                {badOne && <FieldError id={`${id}-error`}>Escribe una cantidad mayor que cero.</FieldError>}
+                {isInvalid && <FieldError id={`${id}-error`}>Escribe una cantidad mayor que cero.</FieldError>}
               </div>
             );
           }}
@@ -77,8 +77,8 @@ export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useL
           <div className="flex gap-2">
             <NativeSelect
               id={`${p.uid}-nuevo`}
-              value={p.newValue}
-              onChange={(e) => p.setNewValue(e.target.value)}
+              value={p.conceptToAdd}
+              onChange={(e) => p.setConceptToAdd(e.target.value)}
             >
               <option value="">Elige de Mis precios…</option>
               {p.categories.map((cat) => (
@@ -93,7 +93,7 @@ export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useL
                 </optgroup>
               ))}
             </NativeSelect>
-            <Button type="button" variant="outline" size="icon" aria-label="Agregar" disabled={!p.newValue} onClick={p.add}>
+            <Button type="button" variant="outline" size="icon" aria-label="Agregar" disabled={!p.conceptToAdd} onClick={p.add}>
               <PlusIcon />
             </Button>
           </div>

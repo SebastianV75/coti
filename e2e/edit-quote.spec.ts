@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, type PDFRef } from "pdf-lib";
 import { createQuote, expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
 
-/** Texto dibujado en el PDF (pdf-lib escribe cada texto como <hex> Tj). */
+/** Text drawn in the PDF (pdf-lib writes each text as <hex> Tj). */
 async function pdfText(bytes: Uint8Array): Promise<string> {
   const doc = await PDFDocument.load(bytes);
   return doc
@@ -21,8 +21,8 @@ async function pdfText(bytes: Uint8Array): Promise<string> {
     .join("\n");
 }
 
-test.describe("Editar cotización (/cotizacion/[id])", () => {
-  test("cambia una cantidad, quita una partida y agrega un concepto: total y PDF al día", async ({ page, request }) => {
+test.describe("Edit quote (/cotizacion/[id])", () => {
+  test("changes a quantity, removes a line item and adds a concept: total and PDF up to date", async ({ page, request }) => {
     const quote = await createQuote(request);
     expect(quote.status).toBe("draft");
     expect(quote.items.map((i) => i.description)).toEqual([
@@ -46,7 +46,7 @@ test.describe("Editar cotización (/cotizacion/[id])", () => {
     await expectNoHorizontalOverflow(page);
     await editor.getByRole("button", { name: "Guardar" }).click();
 
-    // 80 × 210 + 12 × 180 = 18,960 + IVA 3,033.60 = 21,993.60; anticipo 10,996.80.
+    // 80 × 210 + 12 × 180 = 18,960 + IVA 3,033.60 = 21,993.60; deposit 10,996.80.
     const doc = page.getByRole("region", { name: "Documento de la cotización" });
     await expect(doc.getByText("Total", { exact: true }).locator("..")).toContainText(mx2(21993.6));
     await expect(doc.getByText("Subtotal").locator("..")).toContainText(mx2(18960));
@@ -69,7 +69,7 @@ test.describe("Editar cotización (/cotizacion/[id])", () => {
     expect(text).not.toContain("Limpieza y preparaci");
   });
 
-  test("el editor abierto es accesible y Cancelar no cambia nada", async ({ page, request }) => {
+  test("the open editor is accessible and Cancelar changes nothing", async ({ page, request }) => {
     const quote = await createQuote(request);
     await page.goto(`/cotizacion/${quote.id}`);
     await page.getByRole("button", { name: "Editar cotización" }).click();
@@ -86,12 +86,12 @@ test.describe("Editar cotización (/cotizacion/[id])", () => {
     expect((await getQuote(request, quote.id)).total).toBe(quote.total);
   });
 
-  test("corrige los datos del cliente y del trabajo, y el mensaje de WhatsApp queda al día", async ({ page, request }) => {
+  test("fixes the client and job details, and the WhatsApp message is up to date", async ({ page, request }) => {
     const quote = await createQuote(request);
     await page.goto(`/cotizacion/${quote.id}#editar`);
     const editor = page.getByRole("form", { name: "Editar cotización" });
     await expect(page.getByRole("heading", { name: "Editar cotización" })).toBeFocused();
-    // Mientras se edita no se puede mandar.
+    // While editing it cannot be sent.
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
 
     await editor.getByLabel("Teléfono del cliente").fill("123");
@@ -127,7 +127,7 @@ test.describe("Editar cotización (/cotizacion/[id])", () => {
     expect(saved.total).toBe(quote.total);
   });
 
-  test("desde el ticket recién hecho, Editar cotización abre el editor", async ({ page }) => {
+  test("from the just-made ticket, Editar cotización opens the editor", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
@@ -140,19 +140,19 @@ test.describe("Editar cotización (/cotizacion/[id])", () => {
     await expect(editor).toHaveCount(0);
   });
 
-  test("en celular Guardar queda a la mano mientras se llena el formulario", async ({ page, request }, info) => {
-    test.skip(info.project.name !== "mobile", "La barra fija es solo del celular");
+  test("on a phone Guardar stays within reach while the form is filled in", async ({ page, request }, info) => {
+    test.skip(info.project.name !== "mobile", "The fixed bar is phone-only");
     const quote = await createQuote(request);
     await page.goto(`/cotizacion/${quote.id}#editar`);
     const editor = page.getByRole("form", { name: "Editar cotización" });
-    // Arriba del formulario, Guardar ya se ve sin bajar hasta el final.
+    // Above the form, Guardar is already visible without scrolling to the end.
     await expect(page.getByRole("heading", { name: "Editar cotización" })).toBeFocused();
     await expect(editor.getByRole("button", { name: "Guardar" })).toBeInViewport();
     await editor.getByLabel("Dirección").scrollIntoViewIfNeeded();
     await expect(editor.getByRole("button", { name: "Guardar" })).toBeInViewport();
   });
 
-  test("una cotización aceptada no se edita", async ({ page }) => {
+  test("an accepted quote is not edited", async ({ page }) => {
     await page.goto("/cotizacion/e2e-aceptada#editar");
     await expect(page.getByRole("region", { name: "Documento de la cotización" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Editar cotización" })).toHaveCount(0);

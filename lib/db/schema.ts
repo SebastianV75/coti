@@ -15,17 +15,17 @@ import {
 import type { AgentStep, DepositRule, Terms, LineItem, Quote } from "../types";
 
 /**
- * Tablas de Coti en Postgres. Los cambios se hacen aquí y luego `pnpm db:generar`
- * escribe la migración en `drizzle/`; se aplican solas al arrancar (lib/db/migrate.ts).
+ * Coti tables in Postgres. Changes are made here and then `pnpm db:generar`
+ * writes the migration in `drizzle/`; they are applied automatically on startup (lib/db/migrate.ts).
  *
- * Todo lo de un negocio lleva `business_id`: ninguna consulta de las tiendas
- * (lib/*-store.ts) se hace sin él, salvo leer una cotización por su link público.
+ * Everything belonging to a business carries `business_id`: no query from the stores
+ * (lib/*-store.ts) is made without it, except reading a quote by its public link.
  */
 
 const date = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const money = (name: string) => numeric(name, { precision: 16, scale: 2, mode: "number" });
 
-/* ---------- Cuentas (los nombres de columnas los pide Better Auth) ---------- */
+/* ---------- Accounts (the column names are required by Better Auth) ---------- */
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -89,11 +89,11 @@ export const verification = pgTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)]
 );
 
-/* ---------- Negocio ---------- */
+/* ---------- Business ---------- */
 
 export const businesses = pgTable("businesses", {
   id: uuid("id").primaryKey().defaultRandom(),
-  /** Un negocio por cuenta. */
+  /** One business per account. */
   userId: text("user_id")
     .notNull()
     .unique()
@@ -109,13 +109,13 @@ export const businesses = pgTable("businesses", {
   warranty: text("warranty").notNull(),
   validityDays: integer("validity_days").notNull(),
   depositPct: integer("deposit_pct").notNull().default(50),
-  /** Datos para que el cliente deposite el anticipo. Vacíos: la página del cliente no los muestra. */
+  /** Data for the client to pay the deposit. Empty: the client page does not show them. */
   bank: text("bank").notNull().default(""),
   clabe: text("clabe").notNull().default(""),
   accountHolder: text("account_holder").notNull().default(""),
-  /** Último número de folio usado. Se incrementa en la misma sentencia que lo lee. */
+  /** Last folio number used. It is incremented in the same statement that reads it. */
   lastFolio: integer("last_folio").notNull().default(0),
-  /** Cuándo terminó los primeros pasos. Sin fecha, la app lo lleva a /bienvenida. */
+  /** When it finished the first steps. Without a date, the app takes it to /bienvenida. */
   onboardedAt: date("onboarded_at"),
   createdAt: date("created_at").notNull().defaultNow(),
 });
@@ -127,7 +127,7 @@ export const concepts = pgTable(
       .notNull()
       .references(() => businesses.id, { onDelete: "cascade" }),
     id: text("id").notNull(),
-    /** Conserva el orden en que se guardaron. */
+    /** Keeps the order in which they were saved. */
     position: bigserial("position", { mode: "number" }).notNull(),
     category: text("category").notNull(),
     concept: text("concept").notNull(),
@@ -141,7 +141,7 @@ export const concepts = pgTable(
 export const quotes = pgTable(
   "quotes",
   {
-    /** UUID al azar: también es el secreto del link del cliente (/pagar/<id>). */
+    /** Random UUID: it is also the secret of the client link (/pagar/<id>). */
     id: text("id").primaryKey(),
     businessId: uuid("business_id")
       .notNull()
@@ -152,7 +152,7 @@ export const quotes = pgTable(
     sentAt: date("sent_at"),
     followUpAt: date("follow_up_at").notNull(),
     acceptedAt: date("accepted_at"),
-    /** La aceptó el cliente desde su link (y no el dueño desde la app). */
+    /** The client accepted it from their link (and not the owner from the app). */
     acceptedByClient: boolean("accepted_by_client").notNull().default(false),
     paidAt: date("paid_at"),
     client: jsonb("client").$type<Quote["client"]>().notNull(),
@@ -165,7 +165,7 @@ export const quotes = pgTable(
     total: money("total").notNull(),
     deposit: money("deposit").notNull(),
     depositRule: jsonb("deposit_rule").$type<DepositRule>().notNull().default({ type: "percent", value: 50 }),
-    /** Copia de las condiciones del negocio. Vacía en los borradores. */
+    /** Copy of the business's terms. Empty on drafts. */
     terms: jsonb("terms").$type<Terms>(),
     transcript: text("transcript").notNull(),
     message: text("message").notNull(),
@@ -178,7 +178,7 @@ export const quotes = pgTable(
   ]
 );
 
-/** Una fila por cotización armada con IA: el tope por negocio sobrevive a los reinicios. */
+/** One row per quote built with AI: the per-business cap survives restarts. */
 export const runs = pgTable(
   "runs",
   {
@@ -190,15 +190,15 @@ export const runs = pgTable(
   },
   (t) => [
     index("runs_business_idx").on(t.businessId, t.createdAt),
-    // El tope de gasto lee las corridas de las últimas 24 horas de toda la app; sin este índice
-    // recorre la tabla completa, que crece con cada cotización y no se limpia.
+    // The spending cap reads the runs of the last 24 hours across the whole app; without this index
+    // it scans the full table, which grows with every quote and is never cleaned.
     index("runs_created_at_idx").on(t.createdAt),
   ]
 );
 
 /**
- * Equipos donde el dueño activó los avisos push (lib/notifications.ts). El `endpoint` lo da el navegador y
- * es único por equipo: volver a activarlos, aun desde otra cuenta, reemplaza la fila.
+ * Devices where the owner turned on push notifications (lib/notifications.ts). The `endpoint` is given by the browser and
+ * is unique per device: turning them on again, even from another account, replaces the row.
  */
 export const pushSubscriptions = pgTable(
   "push_subscriptions",

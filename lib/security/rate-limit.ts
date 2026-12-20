@@ -1,21 +1,21 @@
 /**
- * Límite de tasa con ventana deslizante aproximada (dos ventanas fijas ponderadas):
- * memoria O(1) por clave y sin ráfagas dobles en el borde de la ventana.
+ * Rate limit with an approximate sliding window (two weighted fixed windows):
+ * O(1) memory per key and no double bursts at the window edge.
  *
- * El almacenamiento va detrás de `RateStore` para poder cambiar la memoria del
- * proceso por Redis (varias instancias, p. ej. Vercel) sin tocar a quien lo usa.
+ * Storage sits behind `RateStore` so the process memory can be swapped
+ * for Redis (several instances, e.g. Vercel) without touching whoever uses it.
  */
 
 export type RateResult = {
   ok: boolean;
   limit: number;
   remaining: number;
-  /** Segundos sugeridos antes de reintentar (solo si ok = false). */
+  /** Suggested seconds before retrying (only if ok = false). */
   retryAfter: number;
 };
 
 export interface RateStore {
-  /** Cuenta un intento de `key` si cabe en el límite; devuelve el resultado. */
+  /** Counts an attempt for `key` if it fits in the limit; returns the result. */
   hit(key: string, limit: number, windowMs: number, now?: number): Promise<RateResult>;
 }
 
@@ -59,13 +59,13 @@ export class MemoryRateStore implements RateStore {
     return { ok: true, limit, remaining: Math.max(0, Math.floor(limit - estimate - 1)), retryAfter: 0 };
   }
 
-  /** Borra claves que ya no pesan en su ventana (cada clave con la suya: 1 min, 10 min…). */
+  /** Deletes keys that no longer weigh in their window (each key with its own: 1 min, 10 min…). */
   private prune(now: number) {
     for (const [k, e] of this.entries) {
       const cutoff = Math.floor(now / e.windowMs) * e.windowMs - e.windowMs;
       if (e.windowStart < cutoff) this.entries.delete(k);
     }
-    // Si aún así hay demasiadas (ataque con muchas IPs), se sueltan las más viejas.
+    // If there are still too many (attack with many IPs), the oldest are dropped.
     if (this.entries.size > this.maxKeys) {
       const extra = this.entries.size - this.maxKeys;
       let i = 0;

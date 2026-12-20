@@ -7,7 +7,7 @@ import { concepts, businesses } from "./db/schema";
 import { AppError } from "./errors";
 import type { PriceEntry } from "./types";
 
-/** "Mis precios" de cada negocio, en Postgres. Un negocio nuevo arranca con la lista vacía. */
+/** Each business's "Mis precios", in Postgres. A new business starts with an empty list. */
 
 const plan = (s: string) =>
   s
@@ -30,15 +30,15 @@ function toInput(f: typeof concepts.$inferSelect): PriceEntry {
   };
 }
 
-/** Catálogo vigente, en el orden en que se guardó. */
+/** Current catalog, in the order it was saved. */
 export async function listCatalog(businessId: string, db: Executor = getDb()): Promise<PriceEntry[]> {
   const rows = await db.select().from(concepts).where(eq(concepts.businessId, businessId)).orderBy(asc(concepts.position));
   return rows.map(toInput);
 }
 
 /**
- * Cambios al catálogo de un negocio, uno a la vez: se bloquea la fila del negocio para que
- * dos altas simultáneas no pasen juntas la revisión de duplicados ni la del máximo.
+ * Changes to a business's catalog, one at a time: the business row is locked so that
+ * two simultaneous additions do not pass the duplicate check or the maximum check together.
  */
 async function withCatalog<T>(businessId: string, fn: (all: PriceEntry[], tx: Executor) => Promise<T>): Promise<T> {
   return getDb().transaction(async (tx) => {
@@ -49,7 +49,7 @@ async function withCatalog<T>(businessId: string, fn: (all: PriceEntry[], tx: Ex
 
 const belongsTo = (businessId: string, id: string) => and(eq(concepts.businessId, businessId), eq(concepts.id, id));
 
-/** Id estable y legible para la IA: el concepto en minúsculas sin acentos y un sufijo al azar. */
+/** Stable, readable id for the AI: the concept in lowercase without accents and a random suffix. */
 function newId(concept: string, existing: readonly PriceEntry[]): string {
   const slug = plan(concept).replace(/ /g, "-").slice(0, 40).replace(/-+$/, "") || "concepto";
   for (;;) {
@@ -58,7 +58,7 @@ function newId(concept: string, existing: readonly PriceEntry[]): string {
   }
 }
 
-/** Si la categoría ya existe con otra escritura ("climas" y "Climas") se usa la que ya está. */
+/** If the category already exists with another spelling ("climas" and "Climas") the existing one is used. */
 function canonicalCategory(category: string, entries: readonly PriceEntry[]): string {
   const k = categoryKey(category);
   return entries.find((p) => categoryKey(p.category) === k)?.category ?? category;
@@ -80,7 +80,7 @@ function toStored(input: ConceptInput, id: string, entries: readonly PriceEntry[
   };
 }
 
-/** Agrega un concepto ya validado con `conceptoInputSchema`. */
+/** Adds a concept already validated with `conceptInputSchema`. */
 export async function addConcept(businessId: string, input: ConceptInput): Promise<PriceEntry> {
   return withCatalog(businessId, async (all, tx) => {
     if (all.length >= CATALOG_LIMITS.maxConcepts) {
@@ -99,7 +99,7 @@ export async function updateConcept(businessId: string, id: string, input: Conce
     if (!all.some((p) => p.id === id)) return undefined;
     const dup = duplicate(input, all, id);
     if (dup) throw new AppError(`Ya tienes «${dup.concept}» en ${dup.category}.`, 409);
-    // El id no cambia: las cotizaciones y la IA lo siguen reconociendo.
+    // The id does not change: quotes and the AI keep recognizing it.
     const entry = toStored(input, id, all.filter((p) => p.id !== id));
     await tx.update(concepts).set({ ...entry, cost: entry.cost ?? null }).where(belongsTo(businessId, id));
     return entry;
@@ -117,8 +117,8 @@ export type ImportResult = {
 };
 
 /**
- * Agrega varios conceptos ya validados. Los que ya existen se omiten (no se pisan precios)
- * y al llegar al máximo se dejan de agregar; ambos casos se reportan.
+ * Adds several already-validated concepts. Those that already exist are skipped (prices are not
+ * overwritten) and on reaching the maximum no more are added; both cases are reported.
  */
 export async function importConcepts(businessId: string, rows: readonly ConceptInput[]): Promise<ImportResult> {
   return withCatalog(businessId, async (savedItems, tx) => {

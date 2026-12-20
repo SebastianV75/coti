@@ -8,7 +8,7 @@ import { businessFromApi } from "@/lib/session";
 
 export const runtime = "nodejs";
 
-/** Un concepto pesa unos cientos de bytes: 4 KB sobra. */
+/** A concept weighs a few hundred bytes: 4 KB is plenty. */
 const MAX_BODY = 4 * 1024;
 
 export async function GET(req: NextRequest) {

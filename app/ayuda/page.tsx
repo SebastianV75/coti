@@ -197,7 +197,7 @@ const topics = (notifications: boolean): Topic[] => [
 export default function HelpPage() {
   return (
     <>
-      {/* El botón azul es "Hacer una cotización", al final de la ayuda. */}
+      {/* The blue button is "Hacer una cotización", at the end of the help. */}
       <TopBar active="help" cta="quiet" />
       <Container as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10">
         <PageHeader title="Ayuda" description="Cómo se usa Coti" />

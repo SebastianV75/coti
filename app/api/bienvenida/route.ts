@@ -21,7 +21,7 @@ const bodySchema = z.object(
   messages("El cuerpo debe ser un objeto JSON.")
 );
 
-/** Último paso de /bienvenida: guarda los precios elegidos (puede ser ninguno) y abre la app. */
+/** Last step of /bienvenida: saves the chosen prices (there may be none) and opens the app. */
 export async function POST(req: NextRequest) {
   try {
     const business = await businessFromApi(req.headers);

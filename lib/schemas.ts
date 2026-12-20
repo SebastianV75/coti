@@ -8,23 +8,23 @@ import { TEXT_LIMITS, cleanText } from "./security/sanitize-read";
 import { MAX_POSTPONE_DAYS } from "./follow-up";
 import { STATUSES, type QuoteStatus } from "./types";
 
-/* ---------- Identificadores ---------- */
+/* ---------- Identifiers ---------- */
 
-/** Ids de cotización y de concepto: solo letras, números, guion y guion bajo. Sin "/", "." ni espacios. */
+/** Quote and concept ids: only letters, numbers, hyphen and underscore. No "/", "." or spaces. */
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 export const idSchema = z
   .string(messages("Identificador inválido.", "Falta el identificador."))
   .regex(ID_PATTERN, "Identificador inválido.");
 
-/** Valida el id de una ruta o lanza AppError 400. */
+/** Validates a route's id or throws AppError 400. */
 export function parseId(raw: unknown): string {
   const r = idSchema.safeParse(raw);
   if (!r.success) throw new AppError("Identificador de cotización inválido.", 400);
   return r.data;
 }
 
-/* ---------- Estados ---------- */
+/* ---------- Statuses ---------- */
 
 export { STATUSES };
 
@@ -37,7 +37,7 @@ export const patchBodySchema = z.object(
   messages("El cuerpo debe ser un objeto JSON con el campo status.", "Falta el estado.")
 );
 
-/** Posponer el recordatorio de seguimiento: días a partir de hoy. */
+/** Postpone the follow-up reminder: days from today. */
 export const postponeBodySchema = z.object(
   {
     postponeDays: z
@@ -49,7 +49,7 @@ export const postponeBodySchema = z.object(
   messages("El cuerpo debe ser un objeto JSON con el campo posponerDias.")
 );
 
-/** Renovar una cotización vencida: no lleva más datos. */
+/** Renew an expired quote: it carries no more data. */
 export const renewBodySchema = z.object(
   { renew: z.literal(true, "Para renovar manda renovar: true.") },
   messages("El cuerpo debe ser un objeto JSON con el campo renovar.")
@@ -65,7 +65,7 @@ const nameSchema = z
       .max(MAX_NAME_CHARS, `El nombre no puede pasar de ${MAX_NAME_CHARS} caracteres.`)
   );
 
-/** Se guarda como 52 + 10 dígitos (lo que espera wa.me). */
+/** Stored as 52 + 10 digits (what wa.me expects). */
 const phoneSchema = z.string(messages("El teléfono debe ser texto.")).transform((raw, ctx) => {
   const tel = normalizePhone(raw);
   if (!tel) {
@@ -75,7 +75,7 @@ const phoneSchema = z.string(messages("El teléfono debe ser texto.")).transform
   return tel;
 });
 
-/** Completar los datos del cliente que la nota no traía. Al menos uno de los dos. */
+/** Complete the client details that the note did not include. At least one of the two. */
 export const completeDetailsBodySchema = z.object(
   {
     client: z
@@ -96,10 +96,10 @@ export const completeDetailsBodySchema = z.object(
 export type CompleteDetailsBody = z.infer<typeof completeDetailsBodySchema>;
 
 /**
- * Las partidas al editar una cotización. El cliente manda solo qué partida se queda
- * (por su posición) o qué concepto de Mis precios se agrega (por su id), con su cantidad.
- * Nunca precios: el objeto es estricto y rechaza cualquier otro campo. El tope por unidad
- * y la existencia de cada partida o concepto se revisan en el servidor (lib/edit-line-items.ts).
+ * The line items when editing a quote. The client sends only which line item stays
+ * (by its position) or which concept from "Mis precios" is added (by its id), with its quantity.
+ * Never prices: the object is strict and rejects any other field. The cap per unit
+ * and the existence of each line item or concept are checked on the server (lib/edit-line-items.ts).
  */
 export const MAX_LINE_ITEMS = 40;
 
@@ -108,7 +108,7 @@ const quantitySchema = z
   .finite("La cantidad debe ser un número.")
   .refine((n) => Math.round(n * 100) > 0, "La cantidad debe ser mayor que cero.");
 
-/** Una partida: la que ya estaba (`partida`, su posición) o un concepto nuevo (`conceptoId`), nunca las dos. */
+/** A line item: the one that was already there (`lineItem`, its position) or a new concept (`conceptId`), never both. */
 const editedLineItemSchema = z
   .strictObject(
     {
@@ -135,14 +135,14 @@ const editedLineItemSchema = z
     message: "Cada partida lleva la partida que ya estaba o el concepto que se agrega, no las dos.",
   });
 
-/** Texto que escribe el dueño: sin caracteres de control ni espacios de más. */
+/** Text the owner writes: no control characters or extra spaces. */
 const editedText = (field: string, max: number, { multiline = false } = {}) =>
   z
     .string(messages(`${field}: escribe texto.`))
     .max(max, `${field}: máximo ${max} caracteres.`)
     .transform((s) => cleanText(s, max, { multiline }));
 
-/** Corregir lo que Coti entendió del cliente y del trabajo. Solo van los campos que cambian. */
+/** Correct what Coti understood about the client and the job. Only the fields that change are sent. */
 const editedDetailsSchema = z.strictObject(
   {
     client: z
@@ -173,7 +173,7 @@ const editedDetailsSchema = z.strictObject(
 
 export type EditedDetails = z.infer<typeof editedDetailsSchema>;
 
-/** Editar la cotización: las partidas, los datos o las dos cosas en un solo guardado. */
+/** Edit the quote: the line items, the details or both in a single save. */
 export const editQuoteBodySchema = z
   .strictObject(
     {
@@ -191,7 +191,7 @@ export const editQuoteBodySchema = z
 export type EditQuoteBody = z.infer<typeof editQuoteBodySchema>;
 export type EditedLineItem = NonNullable<EditQuoteBody["lineItems"]>[number];
 
-/** Cambiar el anticipo: porcentaje entero del total o monto en pesos. El tope del monto es el total y lo revisa la tienda. */
+/** Change the deposit: whole percentage of the total or amount in pesos. The amount's cap is the total and the store checks it. */
 export const depositBodySchema = z.strictObject(
   {
     deposit: z.discriminatedUnion(
@@ -221,9 +221,9 @@ export const depositBodySchema = z.strictObject(
 );
 
 /**
- * Transiciones permitidas. Mismo estado = idempotente (se permite).
- * anticipo_pagado es final. Una perdida se puede reabrir como borrador o enviada.
- * El anticipo se puede marcar desde cualquier estado abierto: a veces el cliente deposita sin avisar.
+ * Allowed transitions. Same status = idempotent (allowed).
+ * deposit_paid is final. A lost quote can be reopened as draft or sent.
+ * The deposit can be marked from any open status: sometimes the client deposits without notice.
  */
 export const TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
   draft: ["sent", "accepted", "deposit_paid", "lost"],
@@ -237,13 +237,13 @@ export function canTransition(from: QuoteStatus, to: QuoteStatus): boolean {
   return from === to || TRANSITIONS[from]?.includes(to) === true;
 }
 
-/* ---------- Límites de archivos ---------- */
+/* ---------- File limits ---------- */
 
 export const MAX_PHOTOS = 6;
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 export const MAX_NOTE_CHARS = 2000;
-/** Tope del cuerpo completo del POST (fotos + audio + campos). */
+/** Cap on the whole POST body (photos + audio + fields). */
 export const MAX_BODY_BYTES = 25 * 1024 * 1024;
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
@@ -259,7 +259,7 @@ const AUDIO_TYPES = [
   "audio/x-wav",
   "audio/wave",
   "audio/aac",
-  "video/webm", // algunos navegadores etiquetan así una grabación de solo audio
+  "video/webm", // some browsers label an audio-only recording this way
   "video/mp4",
 ] as const;
 
@@ -280,7 +280,7 @@ const EXT_TO_MIME: Record<string, string> = {
   aac: "audio/aac",
 };
 
-/** Tipo MIME sin parámetros ("audio/webm;codecs=opus" → "audio/webm"); si viene vacío se deduce de la extensión. */
+/** MIME type without parameters ("audio/webm;codecs=opus" → "audio/webm"); if empty it is inferred from the extension. */
 export function normalizeMime(file: { type: string; name?: string }): string {
   const declared = (file.type || "").split(";")[0].trim().toLowerCase();
   if (declared && declared !== "application/octet-stream") return declared;
@@ -289,9 +289,9 @@ export function normalizeMime(file: { type: string; name?: string }): string {
 }
 
 /**
- * El tipo real según los primeros bytes, o null si no es JPG, PNG, WebP ni GIF. El tipo que declara
- * el navegador sale de la extensión: un texto renombrado a .png pasa como imagen.
- * shortcut: solo mira la firma; para detectar un archivo truncado habría que decodificarlo (sharp).
+ * The real type according to the first bytes, or null if it is not JPG, PNG, WebP or GIF. The type the
+ * browser declares comes from the extension: a text file renamed to .png passes as an image.
+ * shortcut: it only checks the signature; detecting a truncated file would require decoding it (sharp).
  */
 export function imageType(bytes: Buffer): (typeof IMAGE_TYPES)[number] | null {
   const signature = bytes.toString("latin1", 0, 12);
@@ -304,7 +304,7 @@ export function imageType(bytes: Buffer): (typeof IMAGE_TYPES)[number] | null {
 
 const mb = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
 
-/** Los issues con `params.status` permiten distinguir 413 (demasiado grande) de 400. */
+/** Issues with `params.status` allow telling 413 (too large) from 400. */
 const TOO_BIG = { status: 413 };
 
 const photoSchema = z.instanceof(File).superRefine((f, ctx) => {
@@ -348,8 +348,8 @@ export const quoteFormSchema = z.object({
 export type QuoteFormData = z.infer<typeof quoteFormSchema>;
 
 /**
- * Valida el formData del POST /api/quotes. Lanza AppError 400 (datos inválidos)
- * o 413 (archivo demasiado grande) con un mensaje claro en español.
+ * Validates the formData of POST /api/quotes. Throws AppError 400 (invalid data)
+ * or 413 (file too large) with a clear message in Spanish.
  */
 export function parseQuoteForm(form: FormData): QuoteFormData {
   const rawNote = form.get("note");
@@ -359,7 +359,7 @@ export function parseQuoteForm(form: FormData): QuoteFormData {
   if (rawNote !== null && typeof rawNote !== "string") {
     throw new AppError("La nota escrita debe ser texto.", 400);
   }
-  // Antes de validar con zod: un arreglo enorme de partes no debe recorrerse entero.
+  // Before validating with zod: a huge array of parts must not be traversed whole.
   if (photos.length > MAX_PHOTOS * 4) {
     throw new AppError(`Máximo ${MAX_PHOTOS} fotos por cotización.`, 400);
   }
@@ -372,7 +372,7 @@ export function parseQuoteForm(form: FormData): QuoteFormData {
 
   const result = quoteFormSchema.safeParse({
     note: (rawNote ?? "").trim(),
-    // Un input de archivo vacío manda un File de 0 bytes: se ignora.
+    // An empty file input sends a 0-byte File: it is ignored.
     photos: (photos as File[]).filter((f) => f.size > 0),
     audio: rawAudio instanceof File && rawAudio.size > 0 ? rawAudio : undefined,
   });
@@ -390,7 +390,7 @@ export function parseQuoteForm(form: FormData): QuoteFormData {
   return result.data;
 }
 
-/** Mensaje en español para un ZodError cualquiera (por si se usa fuera del formulario). */
+/** Message in Spanish for any ZodError (in case it is used outside the form). */
 export function firstIssue(err: z.ZodError): string {
   return err.issues[0]?.message ?? "Datos inválidos.";
 }

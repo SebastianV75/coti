@@ -6,13 +6,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { PROSE, type Topic } from "@/components/Topics";
 
 /**
- * Temas de Ayuda como preguntas que se abren: en el celular se ve la lista completa en una
- * pantalla y se lee solo lo que hace falta. El primero llega abierto. `#id` abre su tema.
+ * Help topics as questions that open: on the phone the full list is seen on one
+ * screen and only what is needed is read. The first one arrives open. `#id` opens its topic.
  */
 export default function CollapsibleTopics({ topics, children }: { topics: Topic[]; children?: React.ReactNode }) {
   const [openItems, setOpenItems] = useState<ReadonlySet<string>>(() => new Set(topics.slice(0, 1).map((t) => t.id)));
 
-  // Un link a /ayuda#cobrar abre ese tema (al llegar o al tocar otro link en la misma página).
+  // A link to /ayuda#cobrar opens that topic (on arrival or when tapping another link on the same page).
   useEffect(() => {
     const openFromAnchor = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));

@@ -3,8 +3,8 @@ import Logo from "@/components/Logo";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 /**
- * Link de pago que no existe. Lo abre el cliente, no el dueño: sin la barra de Coti
- * ni el botón a "mis cotizaciones", que no son suyas.
+ * Payment link that does not exist. The client opens it, not the owner: without Coti's bar
+ * or the button to "mis cotizaciones", which are not theirs.
  */
 export default function PaymentNotFound() {
   return (

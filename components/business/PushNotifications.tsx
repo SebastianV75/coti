@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 
-/** "Mi negocio": activar los avisos al celular en este equipo. El permiso se pide al tocar el botón. */
+/** "Mi negocio": turn on phone notifications on this device. The permission is requested when the button is tapped. */
 export default function PushNotifications({ publicKey }: { publicKey: string }) {
   const [status, setStatus] = useState<NotificationsStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,9 +26,9 @@ export default function PushNotifications({ publicKey }: { publicKey: string }) 
   async function enable() {
     setBusy(true);
     try {
-      const newValue = await enableNotifications(publicKey);
-      setStatus(newValue);
-      if (newValue === "active") toast.success("Avisos activados en este equipo.");
+      const newStatus = await enableNotifications(publicKey);
+      setStatus(newStatus);
+      if (newStatus === "active") toast.success("Avisos activados en este equipo.");
     } catch {
       toast.error("No se pudieron activar los avisos", { description: "Revisa tu internet e inténtalo otra vez." });
     } finally {

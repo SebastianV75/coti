@@ -7,7 +7,7 @@ import { AppError } from "@/lib/errors";
 import { calculateTotals } from "@/lib/pricing";
 import { MAX_LINE_ITEMS, editQuoteBodySchema } from "@/lib/schemas";
 import type { LineItem } from "@/lib/types";
-import { ctxId, account, save, readIt, makeQuote, request, setupDb } from "./helpers";
+import { ctxId, account, save, readStored, makeQuote, request, setupDb } from "./helpers";
 
 setupDb();
 
@@ -47,24 +47,24 @@ const issue = (body: unknown) => {
 };
 
 describe("editarCotizacionBodySchema", () => {
-  it("acepta partidas existentes y conceptos nuevos con su cantidad", () => {
+  it("accepts existing line items and new concepts with their quantity", () => {
     expect(issue({ lineItems: [{ lineItem: 0, quantity: 10 }, { conceptId: "imp-grietas", quantity: 12.5 }] })).toBeNull();
   });
 
-  it("rechaza precios, totales o costos mandados por el cliente", () => {
+  it("rejects prices, totals or costs sent by the client", () => {
     expect(issue({ lineItems: [{ lineItem: 0, quantity: 1, unitPrice: 1 }] })).toMatch(/nunca precios/);
     expect(issue({ lineItems: [{ conceptId: "imp-grietas", quantity: 1, total: 1 }] })).toMatch(/nunca precios/);
     expect(issue({ lineItems: [{ conceptId: "imp-grietas", quantity: 1, unitCost: 0 }] })).toMatch(/nunca precios/);
     expect(issue({ lineItems: [{ lineItem: 0, quantity: 1 }], total: 1 })).toMatch(/Solo se mandan las partidas/);
   });
 
-  it("rechaza cantidades inválidas", () => {
+  it("rejects invalid quantities", () => {
     for (const quantity of [0, -3, 0.001, "5", null, undefined, Infinity]) {
       expect(issue({ lineItems: [{ lineItem: 0, quantity }] }), String(quantity)).not.toBeNull();
     }
   });
 
-  it("rechaza la lista vacía, demasiadas partidas y formas ambiguas", () => {
+  it("rejects the empty list, too many line items and ambiguous shapes", () => {
     expect(issue({ lineItems: [] })).toMatch(/al menos una partida/);
     expect(issue({ lineItems: "x" })).not.toBeNull();
     expect(issue({ lineItems: Array.from({ length: MAX_LINE_ITEMS + 1 }, (_, i) => ({ lineItem: i, quantity: 1 })) })).toMatch(/Máximo/);
@@ -76,30 +76,30 @@ describe("editarCotizacionBodySchema", () => {
 });
 
 describe("aplicarPartidas", () => {
-  it("cambia cantidades, quita y agrega, con precios del servidor y los totales del agente", () => {
+  it("changes quantities, removes and adds, with server prices and the agent's totals", () => {
     const r = applyLineItems(base(), [{ lineItem: 1, quantity: 80 }, { conceptId: "imp-grietas", quantity: 12 }], CATALOG);
     expect(r.items.map((i) => [i.description, i.quantity, i.unitPrice, i.total])).toEqual([
       ["Impermeabilizante acrílico 5 años (3 capas)", 80, 210, 16800],
       ["Sellado de grietas y fisuras", 12, 180, 2160],
     ]);
-    // Lo que ya estaba conserva su costo guardado.
+    // What was already there keeps its saved cost.
     expect(r.items[0].unitCost).toBe(120);
     expect(r).toMatchObject({ subtotal: 18960, iva: 3033.6, total: 21993.6, deposit: 10996.8 });
     expect(r).toMatchObject(calculateTotals(r.items, base().depositRule));
   });
 
-  it("una partida sin cambio queda igual; con cantidad nueva pierde el cálculo de Coti", () => {
+  it("a line item without change stays the same; with a new quantity it loses Coti's calculation", () => {
     const same = applyLineItems(base(), [{ lineItem: 0, quantity: 78 }], CATALOG);
     expect(same.items[0]).toEqual(items[0]);
     const changed = applyLineItems(base(), [{ lineItem: 0, quantity: 70 }], CATALOG);
     expect(changed.items[0]).toEqual({ description: items[0].description, quantity: 70, unit: "m²", unitPrice: 35, total: 2450, unitCost: 20 });
   });
 
-  it("redondea la cantidad a centavos", () => {
+  it("rounds the quantity to cents", () => {
     expect(applyLineItems(base(), [{ lineItem: 0, quantity: 10.456 }], CATALOG).items[0].quantity).toBe(10.46);
   });
 
-  it("rechaza ids que no existen, partidas fuera de rango, repetidas y cantidades sobre el tope", () => {
+  it("rejects ids that do not exist, line items out of range, repeated ones and quantities over the cap", () => {
     const err = (fn: () => unknown) => {
       try {
         fn();
@@ -108,7 +108,7 @@ describe("aplicarPartidas", () => {
         expect((e as AppError).status).toBe(400);
         return (e as AppError).message;
       }
-      throw new Error("no lanzó");
+      throw new Error("did not throw");
     };
     expect(err(() => applyLineItems(base(), [{ conceptId: "no-existe", quantity: 1 }], CATALOG))).toMatch(/Mis precios/);
     expect(err(() => applyLineItems(base(), [{ lineItem: 5, quantity: 1 }], CATALOG))).toMatch(/ya no está/);
@@ -116,20 +116,20 @@ describe("aplicarPartidas", () => {
     expect(err(() => applyLineItems(base(), [{ conceptId: "imp-grietas", quantity: 1 }, { conceptId: "imp-grietas", quantity: 1 }], CATALOG))).toMatch(/dos veces/);
     expect(err(() => applyLineItems(base(), [{ lineItem: 0, quantity: 1 }, { conceptId: "imp-limpieza", quantity: 1 }], CATALOG))).toMatch(/ya está/);
     expect(err(() => applyLineItems(base(), [{ lineItem: 0, quantity: 5001 }], CATALOG))).toMatch(/no puede pasar de 5,000 m²/);
-    // La unidad va en plural: «20 servicios», no «20 servicio».
+    // The unit goes in the plural: «20 servicios», not «20 servicio».
     expect(err(() => applyLineItems(base(), [{ conceptId: "plo-visita", quantity: 21 }], CATALOG))).toMatch(/no puede pasar de 20 servicios\./);
     expect(err(() => applyLineItems(base(), [{ conceptId: "imp-refuerzo-tinaco", quantity: 21 }], CATALOG))).toMatch(/servicio/);
   });
 
-  it("quita el faltante del concepto agregado o con cantidad cambiada; deja los demás", () => {
+  it("removes the missing item of the added concept or of the one with a changed quantity; leaves the rest", () => {
     const r = applyLineItems(base(), [{ lineItem: 0, quantity: 70 }, { conceptId: "imp-grietas", quantity: 12 }], CATALOG);
     expect(r.missing).toEqual(["Confirmar si el cliente quiere acabado blanco."]);
-    // Sin cambios en la partida, su faltante sigue.
+    // With no change to the line item, its missing item stays.
     const noChange = applyLineItems(base(), [{ lineItem: 0, quantity: 78 }], CATALOG);
     expect(noChange.missing).toEqual(missing);
   });
 
-  it("quitarFaltantesResueltos solo empareja frases de Coti con el concepto entre comillas", () => {
+  it("removeResolvedMissing only matches Coti phrases with the concept between quotes", () => {
     const fs = [
       ...missing,
       "No está en tu catálogo: Sellado de grietas y fisuras",
@@ -145,11 +145,11 @@ describe("aplicarPartidas", () => {
 });
 
 describe("preguntasDeCantidad", () => {
-  it("pregunta solo los faltantes de cantidad con un concepto de Mis precios que no es partida", () => {
+  it("asks only the quantity missing items with a Mis precios concept that is not a line item", () => {
     const fs = [
       ...missing,
       'Falta la cantidad de "Concepto que ya no existe" (pza): medir en la visita.',
-      // Ya es partida: preguntarla duplicaría el concepto.
+      // It is already a line item: asking it would duplicate the concept.
       'Falta la cantidad de "Limpieza y preparación de superficie" (m²): medir en la visita.',
     ];
     const r = quantityQuestions(fs, CATALOG, items);
@@ -159,7 +159,7 @@ describe("preguntasDeCantidad", () => {
     expect(quantityQuestions(undefined, CATALOG, items)).toEqual([]);
   });
 
-  it("al guardar la cantidad con el PATCH de partidas, el faltante desaparece", () => {
+  it("when the quantity is saved with the line items PATCH, the missing item disappears", () => {
     const [p] = quantityQuestions(missing, CATALOG, items);
     const r = applyLineItems(base(), [{ lineItem: 0, quantity: 78 }, { lineItem: 1, quantity: 78 }, { conceptId: p.conceptId, quantity: 9 }], CATALOG);
     expect(r.items).toHaveLength(3);
@@ -167,8 +167,8 @@ describe("preguntasDeCantidad", () => {
   });
 });
 
-describe("PATCH /api/quotes/[id] · editar partidas", () => {
-  it("guarda en borrador, recalcula y la respuesta no trae costos", async () => {
+describe("PATCH /api/quotes/[id] · edit line items", () => {
+  it("saves in draft, recalculates and the response carries no costs", async () => {
     const mesh = await addConcept(account().businessId, { category: "Impermeabilización", concept: "Malla de refuerzo", unit: "m²", price: 60, cost: 25 });
     await save(base());
     const res = await patch("ed-1", { lineItems: [{ lineItem: 1, quantity: 78 }, { conceptId: mesh.id, quantity: 10 }] });
@@ -177,37 +177,37 @@ describe("PATCH /api/quotes/[id] · editar partidas", () => {
     expect(JSON.stringify(body)).not.toMatch(/unitCost/);
     expect(body.quote).toMatchObject({ subtotal: 16980, iva: 2716.8, total: 19696.8, deposit: 9848.4 });
 
-    // Lo guardado sí conserva los costos: la ganancia estimada del dueño se recalcula sola.
-    const saved = await readIt("ed-1");
+    // What is saved does keep the costs: the owner's estimated profit is recalculated on its own.
+    const saved = await readStored("ed-1");
     expect(saved?.items.map((i) => i.unitCost)).toEqual([120, 25]);
     expect(saved?.total).toBe(19696.8);
   });
 
-  it("aplica en enviada", async () => {
+  it("applies in sent", async () => {
     await save({ ...base(), status: "sent" });
     expect((await patch("ed-1", { lineItems: [{ lineItem: 0, quantity: 1 }] })).status).toBe(200);
   });
 
-  it("no aplica en aceptada, anticipo pagado ni perdida", async () => {
+  it("does not apply in accepted, deposit paid or lost", async () => {
     for (const status of ["accepted", "deposit_paid", "lost"] as const) {
       const id = `ed-${status}`;
       await save({ ...base(), id, status });
       const res = await patch(id, { lineItems: [{ lineItem: 0, quantity: 1 }] });
       expect(res.status, status).toBe(400);
       expect((await res.json()).error).toMatch(/borrador o enviada/);
-      expect((await readIt(id))?.total).toBe(22167.6);
+      expect((await readStored(id))?.total).toBe(22167.6);
     }
   });
 
-  it("rechaza precios del cliente e ids desconocidos sin cambiar nada", async () => {
+  it("rejects client prices and unknown ids without changing anything", async () => {
     await save(base());
     expect((await patch("ed-1", { lineItems: [{ lineItem: 0, quantity: 1, unitPrice: 1 }] })).status).toBe(400);
     const res = await patch("ed-1", { lineItems: [{ conceptId: "inventado", quantity: 1 }] });
     expect(res.status).toBe(400);
-    expect((await readIt("ed-1"))?.total).toBe(22167.6);
+    expect((await readStored("ed-1"))?.total).toBe(22167.6);
   });
 
-  it("404 si no existe", async () => {
+  it("404 if it does not exist", async () => {
     expect((await patch("no-existe", { lineItems: [{ lineItem: 0, quantity: 1 }] })).status).toBe(404);
   });
 });

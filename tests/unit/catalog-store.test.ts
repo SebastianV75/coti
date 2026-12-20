@@ -29,8 +29,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("precios guardados de un negocio", () => {
-  it("agrega un concepto en una categoría nueva con id estable y costo", async () => {
+describe("a business's saved prices", () => {
+  it("adds a concept in a new category with a stable id and cost", async () => {
     const c = await addConcept(input());
     expect(c.id).toMatch(/^instalacion-de-minisplit-1-ton-[0-9a-f]{6}$/);
     expect(c).toMatchObject({ category: "Climas", unit: "servicio", price: 2800, cost: 1900 });
@@ -39,22 +39,22 @@ describe("precios guardados de un negocio", () => {
     expect(list.at(-1)).toEqual(c);
   });
 
-  it("reutiliza la escritura de una categoría que ya existe", async () => {
+  it("reuses the spelling of a category that already exists", async () => {
     const c = await addConcept(input({ category: "plomeria", concept: "Cambio de llave de paso" }));
     expect(c.category).toBe("Plomería");
   });
 
-  it("rechaza un concepto repetido en la misma categoría (409)", async () => {
+  it("rejects a repeated concept in the same category (409)", async () => {
     await addConcept(input());
     const err = await addConcept(input({ concept: "  INSTALACIÓN de minisplit 1 ton " })).catch((e) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err.status).toBe(409);
     expect(err.message).toMatch(/Ya tienes/);
-    // En otra categoría sí se permite.
+    // In another category it is allowed.
     await expect(addConcept(input({ category: "Refrigeración" }))).resolves.toBeTruthy();
   });
 
-  it("edita sin cambiar el id y borra", async () => {
+  it("edits without changing the id and deletes", async () => {
     const c = await addConcept(input());
     const editedValue = await updateConcept(me(), c.id, input({ price: 3100, cost: undefined }));
     expect(editedValue).toMatchObject({ id: c.id, price: 3100 });
@@ -66,7 +66,7 @@ describe("precios guardados de un negocio", () => {
     expect((await listCatalog(me())).some((p) => p.id === c.id)).toBe(false);
   });
 
-  it("no pasa del máximo de conceptos", async () => {
+  it("does not exceed the maximum number of concepts", async () => {
     const rows = Array.from({ length: CATALOG_LIMITS.maxConcepts }, (_, i) =>
       input({ concept: `Concepto de prueba ${i}`, category: "Lote" })
     );
@@ -81,7 +81,7 @@ describe("precios guardados de un negocio", () => {
     expect(err.message).toMatch(/máximo/);
   });
 
-  it("importa y omite los que ya están, sin pisar precios", async () => {
+  it("imports and skips the ones already there, without overwriting prices", async () => {
     const r = await importConcepts(me(), [
       input(),
       input({ concept: CATALOG[0].concept, category: CATALOG[0].category, price: 1 }),
@@ -92,19 +92,19 @@ describe("precios guardados de un negocio", () => {
     expect((await listCatalog(me())).find((p) => p.id === CATALOG[0].id)?.price).toBe(CATALOG[0].price);
   });
 
-  it("conserva el orden en que se guardaron", async () => {
+  it("keeps the order in which they were saved", async () => {
     expect((await listCatalog(me())).map((p) => p.id)).toEqual(CATALOG.map((p) => p.id));
   });
 
-  it("dos altas iguales a la vez dejan un solo concepto", async () => {
+  it("two identical adds at once leave a single concept", async () => {
     const r = await Promise.allSettled([addConcept(input()), addConcept(input())]);
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     expect(await listCatalog(me())).toHaveLength(CATALOG.length + 1);
   });
 });
 
-describe("cada negocio tiene su lista", () => {
-  it("una cuenta nueva empieza vacía y no ve ni toca la de otra", async () => {
+describe("each business has its own list", () => {
+  it("a new account starts empty and neither sees nor touches another's", async () => {
     const { businessId: other } = await createAccount("vecino@ejemplo.mx", { prices: false });
     expect(await listCatalog(other)).toEqual([]);
     expect(await updateConcept(other, CATALOG[0].id, input())).toBeUndefined();
@@ -112,7 +112,7 @@ describe("cada negocio tiene su lista", () => {
     expect(await listCatalog(me())).toEqual(CATALOG);
   });
 
-  it("el mismo concepto puede estar en dos negocios con precios distintos", async () => {
+  it("the same concept can be in two businesses with different prices", async () => {
     const { businessId: other } = await createAccount("vecino@ejemplo.mx", { prices: false });
     await addConcept(input({ price: 2800 }));
     const theirs = await add(other, input({ price: 3500 }));

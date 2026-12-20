@@ -20,7 +20,7 @@ const TO_CLIENT = [
   "Cuando veas el depósito, marcas el anticipo como recibido.",
 ];
 
-/** Lo que trae la cuenta, como renglones de una nota de remisión. */
+/** What the account brings, as lines of a delivery note. */
 const INCLUDES = [
   ["Fotos y nota de voz", "Hasta 6 fotos. El audio se pasa a texto y no se guarda."],
   ["Tu lista de precios", "Una para empezar por oficio, o pegas la tuya desde Excel o Google Sheets."],
@@ -62,7 +62,7 @@ const QUESTIONS = [
 
 const CREATE = "Crear mi cuenta gratis";
 
-/** Portada para quien todavía no entra. */
+/** Landing page for those who have not signed in yet. */
 export default function Landing() {
   return (
     <div className="flex min-h-svh flex-col">
@@ -75,24 +75,24 @@ export default function Landing() {
       </PublicHeader>
 
       <main id="contenido" className="flex flex-col">
-        {/* Hero: la cuenta que hace Coti, para quién es y qué sale. Fondo de libreta: de ahí viene la cotización. */}
+        {/* Hero: the math Coti does, who it is for and what comes out. Notebook background: the quote comes from there. */}
         <section aria-labelledby="hero-title" className="bg-notebook border-b-[1.5px] border-dashed border-cut">
           <Container className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-14 pb-16 pt-9 sm:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-16">
-            {/* Tres bloques: qué es (etiqueta, título y suma), qué te da y qué haces. Dentro de cada uno, menos aire. */}
+            {/* Three blocks: what it is (label, title and sum), what it gives you and what you do. Inside each one, less air. */}
             <div className="@container flex min-w-0 flex-col items-start gap-7 sm:gap-9">
               <div className="flex max-w-full flex-col items-start gap-4 sm:gap-5">
                 <p className="type-label flex items-center gap-2 text-muted-foreground">
                   <span aria-hidden className="size-2 rounded-[2px] bg-primary" />
                   Para oficios en México
                 </p>
-                {/* Primero de qué trata. "dos por tres." no se parte: en pantallas muy angostas baja completo. */}
+                {/* First what it is about. "dos por tres." is not split: on very narrow screens it drops down whole. */}
                 <h1 id="hero-title" className="type-hero animate-rise max-w-full text-foreground">
                   <span className="block">Cotizaciones</span>{" "}
                   <span className="block">
                     en un <span className="whitespace-nowrap">dos por tres.</span>
                   </span>
                 </h1>
-                {/* Luego cómo: una suma de ticket. Los signos cuelgan al margen en pantallas anchas. */}
+                {/* Then how: a ticket sum. The signs hang into the margin on wide screens. */}
                 <p className="type-title-lg sm:type-display mt-1 w-fit max-w-full text-foreground sm:mt-2">
                   <span className="animate-rise block [animation-delay:90ms]">Foto</span>{" "}
                   <span className="animate-rise block [animation-delay:150ms]">
@@ -133,14 +133,14 @@ export default function Landing() {
               </div>
             </div>
 
-            {/* Al bajar, el ticket se queda un poco atrás: sube más despacio que la página. */}
+            {/* When scrolling down, the ticket lags a little: it rises more slowly than the page. */}
             <div className="scroll-drift">
               <SampleTicket />
             </div>
           </Container>
         </section>
 
-        {/* Los oficios que ya traen lista de precios. La cinta corre de lado con el scroll. */}
+        {/* The trades that already come with a price list. The ribbon runs sideways with the scroll. */}
         <section aria-labelledby="oficios" className="overflow-hidden bg-inverse py-10 text-inverse-foreground sm:py-14">
           <Container>
             <h2 id="oficios" className="type-label text-console-muted">
@@ -212,7 +212,7 @@ export default function Landing() {
               </div>
               <Ruler className="mt-4" />
               <ul className="mt-2 flex flex-col">
-                {INCLUDES.map(([concept, detailText]) => (
+                {INCLUDES.map(([concept, detail]) => (
                   <li
                     key={concept}
                     className="scroll-rise flex flex-col gap-1 border-b-[1.5px] border-dashed border-cut py-4 last:border-b-0 sm:flex-row sm:items-baseline sm:gap-6"
@@ -222,7 +222,7 @@ export default function Landing() {
                       <span aria-hidden className="leader sm:hidden" />
                       <span className="type-code shrink-0 text-success sm:hidden">Incluido</span>
                     </div>
-                    <p className="type-body-sm flex-1 text-muted-foreground">{detailText}</p>
+                    <p className="type-body-sm flex-1 text-muted-foreground">{detail}</p>
                     <span className="type-code hidden shrink-0 text-success sm:inline">Incluido</span>
                   </li>
                 ))}
@@ -267,7 +267,7 @@ export default function Landing() {
           </dl>
         </Section>
 
-        {/* Cierre: la misma acción del hero, al final de la lectura. */}
+        {/* Closing: the same action as the hero, at the end of the read. */}
         <section aria-labelledby="empezar" className="bg-inverse text-inverse-foreground">
           <Container className="flex flex-col items-start gap-6 py-16 sm:py-20 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
             <div className="flex flex-col gap-4">
@@ -294,7 +294,7 @@ export default function Landing() {
   );
 }
 
-/** Signo de la suma del hero: en mono, colgado al margen desde xl para que las palabras queden alineadas. */
+/** Hero sum sign: in mono, hanging into the margin from xl so the words stay aligned. */
 function Sign({ children }: { children: React.ReactNode }) {
   return (
     <span className="font-mono font-normal text-muted-foreground xl:-ml-[0.8em] xl:inline-block xl:w-[0.8em]">

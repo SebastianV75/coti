@@ -4,7 +4,7 @@ import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "./deposit";
 import { normalizePhone } from "./client-details";
 import { cleanPhone, cleanText } from "./security/sanitize-read";
 
-/** Datos del negocio que se editan desde la app. Compartido por el formulario y la API (sin Node). */
+/** Business data edited from the app. Shared by the form and the API (no Node). */
 
 export const BUSINESS_LIMITS = {
   name: 80,
@@ -35,9 +35,9 @@ const text = (field: string, max: number, { required = true, multiline = false }
     );
 
 /**
- * Revisa una CLABE de 18 dígitos con su dígito verificador: los pesos 3, 7, 1 se repiten y
- * se suma el último dígito de cada producto. Detecta el error de dedo antes de que el
- * cliente intente depositar a una cuenta que no existe.
+ * Checks an 18-digit CLABE with its check digit: the weights 3, 7, 1 repeat and
+ * the last digit of each product is summed. It catches the typing mistake before the
+ * client tries to deposit into an account that does not exist.
  */
 export function validClabe(clabe: string): boolean {
   if (!/^\d{18}$/.test(clabe)) return false;
@@ -61,7 +61,7 @@ export const businessInputSchema = z.object(
       .string(messages("El teléfono debe ser texto.", "Falta el teléfono."))
       .max(60, "El teléfono es demasiado largo.")
       .transform(cleanPhone)
-      // El cliente le escribe a este número por WhatsApp: una extensión pegada lo volvería otro número.
+      // The client writes to this number over WhatsApp: a pasted extension would turn it into another number.
       .refine((t) => normalizePhone(t) !== null, "Escribe el WhatsApp del negocio a 10 dígitos, sin extensión, por ejemplo 33 3615 2048."),
     city: text("la ciudad", BUSINESS_LIMITS.city),
     industry: text("el giro", BUSINESS_LIMITS.industry, { required: false }),

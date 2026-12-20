@@ -8,7 +8,7 @@ import { EMPTY, saveCapture, type Photo } from "@/components/new-quote/capture";
 
 export type Phase = "idle" | "working" | "done" | "error";
 
-/** Lo que se ve mientras Coti trabaja: en gerundio, porque está pasando. */
+/** What is shown while Coti works: in the gerund, because it is happening. */
 export const STEPS_IN_PROGRESS = [
   "Escuchando la nota de voz",
   "Leyendo las fotos del trabajo",
@@ -16,7 +16,7 @@ export const STEPS_IN_PROGRESS = [
   "Armando el PDF",
 ];
 
-/** Respuesta de error de la API (llegó al servidor): trae su mensaje y el código. */
+/** Error response from the API (it reached the server): carries its message and the code. */
 class ApiFailure extends Error {
   constructor(
     message: string,
@@ -26,10 +26,10 @@ class ApiFailure extends Error {
   }
 }
 
-/** Hubo respuesta, pero no se pudo leer (un 502 del proxy, una página HTML…). */
+/** There was a response, but it could not be read (a 502 from the proxy, an HTML page...). */
 const UNREADABLE_RESPONSE = "Coti no respondió bien. Inténtalo en un momento y toca “Generar cotización” otra vez.";
 
-/** Manda lo capturado al agente y lleva el avance, el resultado y el error. */
+/** Sends what was captured to the agent and tracks the progress, the result and the error. */
 export function useGenerate({
   photos,
   audio,
@@ -40,7 +40,7 @@ export function useGenerate({
   photos: Photo[];
   audio: Blob | null;
   note: string;
-  /** Identifica las fotos, el audio y la nota actuales. */
+  /** Identifies the current photos, audio and note. */
   signature: string;
   onStart: () => void;
 }) {
@@ -50,14 +50,14 @@ export function useGenerate({
   const [quote, setQuote] = useState<Quote | null>(null);
   const [demo, setDemo] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Si la API frenó la solicitud por límite de uso (429/503): esperar en vez de reintentar ya.
+  // If the API stopped the request because of a usage limit (429/503): wait instead of retrying right away.
   const [limited, setLimited] = useState(false);
-  // Con qué fotos, audio y nota se armó la última cotización: sin cambios no se vuelve a generar.
+  // With which photos, audio and note the last quote was built: without changes it is not generated again.
   const [generatedSignature, setGeneratedSignature] = useState<string | null>(null);
 
   const refresh = useRefresh();
   const reveal = useRef<ReturnType<typeof setInterval> | null>(null);
-  // Evita dos envíos si tocan el botón dos veces antes de que se deshabilite.
+  // Avoids two submissions if the button is tapped twice before it is disabled.
   const submitting = useRef(false);
 
   useEffect(
@@ -78,7 +78,7 @@ export function useGenerate({
     setWaitIndex(0);
     onStart();
 
-    // Avanza hasta el último paso y se queda ahí: volver al primero parece que empezó otra vez.
+    // Advances to the last step and stays there: going back to the first looks like it started over.
     const wait = setInterval(
       () => setWaitIndex((i) => Math.min(i + 1, STEPS_IN_PROGRESS.length - 1)),
       1400
@@ -95,7 +95,7 @@ export function useGenerate({
       try {
         data = (await res.json()) as typeof data;
       } catch {
-        // Llegó algo que no es la respuesta de Coti: no es culpa del internet de la persona.
+        // Something arrived that is not Coti's response: it is not the fault of the person's internet.
         throw new ApiFailure(UNREADABLE_RESPONSE, res.status);
       }
       clearInterval(wait);
@@ -122,7 +122,7 @@ export function useGenerate({
       setDemo(Boolean(data.demo));
       setGeneratedSignature(signature);
 
-      // Revelamos los pasos del agente uno por uno para que se vea el trabajo.
+      // We reveal the agent's steps one by one so the work can be seen.
       let i = 0;
       reveal.current = setInterval(() => {
         i += 1;
@@ -138,7 +138,7 @@ export function useGenerate({
       const status = e instanceof ApiFailure ? e.status : undefined;
       track("quote_generation_failed", { error_type: errorType(status), status });
       if (e instanceof ApiFailure) {
-        // La API ya dice qué pasó y, si hay que esperar, cuánto: se muestra tal cual.
+        // The API already says what happened and, if there is a wait, how long: it is shown as is.
         const mustWait = e.status === 429 || e.status === 503;
         setLimited(mustWait);
         setError(mustWait ? e.message.replace(/ Toca “Generar cotización” otra vez\.$/, "") : e.message);
@@ -158,7 +158,7 @@ export function useGenerate({
     demo,
     error,
     limited,
-    // Ya se armó con esto mismo: otro toque solo crearía un duplicado.
+    // It was already built with this same input: another tap would only create a duplicate.
     generated: generatedSignature === signature,
     generate,
     setError,

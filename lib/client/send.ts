@@ -7,13 +7,13 @@ import { track } from "./analytics";
 import { apiError } from "./api-error";
 
 /**
- * Lo que comparten las pantallas que mandan la cotización por WhatsApp (la cotización y el
- * ticket de /nueva): el link de pago, el mensaje y el cambio de estado al mandarla.
+ * What the screens that send the quote by WhatsApp share (the quote and the
+ * ticket of /nueva): the payment link, the message and the status change on sending it.
  */
 
 /**
- * Origen de la app para armar links absolutos. Se lee después de montar: leerlo durante el
- * render hace que el HTML del servidor y el del navegador no coincidan (error de hidratación).
+ * Origin of the app to build absolute links. It is read after mounting: reading it during
+ * render makes the server HTML and the browser HTML mismatch (hydration error).
  */
 export function useOrigin(): string {
   const [origin, setOrigin] = useState("https://coti.mx");
@@ -23,18 +23,18 @@ export function useOrigin(): string {
 
 export const paymentLink = (origin: string, id: Quote["id"]) => `${origin}/pagar/${id}`;
 
-/** El mensaje con el que se manda la cotización por primera vez. */
+/** The message the quote is sent with the first time. */
 export function quoteMessage(q: Pick<Quote, "message" | "folio" | "total" | "deposit">, payUrl: string): string {
   return `${q.message}\n\nAquí está la cotización ${q.folio}: ${payUrl}\n\nTotal ${money2(q.total)} · Anticipo ${money2(
     q.deposit
   )}`;
 }
 
-/** Cambia el estado en el servidor. Nunca lanza: devuelve el mensaje de error para mostrarlo. */
+/** Changes the status on the server. Never throws: it returns the error message to show it. */
 export async function changeStatus(
   id: Quote["id"],
   status: QuoteStatus
-): Promise<{ ok: true } | { ok: false; title: string; detailText: string }> {
+): Promise<{ ok: true } | { ok: false; title: string; detail: string }> {
   try {
     const res = await fetch(`/api/quotes/${id}`, {
       method: "PATCH",
@@ -45,8 +45,8 @@ export async function changeStatus(
       track("quote_status_changed", { status });
       return { ok: true };
     }
-    return { ok: false, title: "No se pudo guardar el cambio", detailText: await apiError(res, "Inténtalo otra vez.") };
+    return { ok: false, title: "No se pudo guardar el cambio", detail: await apiError(res, "Inténtalo otra vez.") };
   } catch {
-    return { ok: false, title: "Sin conexión", detailText: "Revisa tu internet e inténtalo otra vez." };
+    return { ok: false, title: "Sin conexión", detail: "Revisa tu internet e inténtalo otra vez." };
   }
 }

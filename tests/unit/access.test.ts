@@ -13,7 +13,7 @@ import { signIn, request, setupDb } from "./helpers";
 
 setupDb();
 
-const emails: { forValue: string; subject: string; text: string }[] = [];
+const emails: { to: string; subject: string; text: string }[] = [];
 vi.mock("@/lib/email", async (original) => ({
   ...(await original<typeof import("@/lib/email")>()),
   sendEmail: vi.fn(async (c: (typeof emails)[number]) => void emails.push(c)),
@@ -33,10 +33,10 @@ const withCode = (email: string, code: string) => entrarRoute.POST(post("/api/ac
 const codeOf = () => emails.at(-1)!.text.match(/\b\d{6}\b/)![0];
 const cookieOf = (res: Response) => res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
 
-describe("entrar con código", () => {
-  it("correo nuevo: manda el código, crea la cuenta y lleva a la bienvenida", async () => {
+describe("sign in with a code", () => {
+  it("new email: sends the code, creates the account and leads to the welcome page", async () => {
     expect((await requestCode(" Nueva@Ejemplo.MX ")).status).toBe(200);
-    expect(emails[0].forValue).toBe("nueva@ejemplo.mx");
+    expect(emails[0].to).toBe("nueva@ejemplo.mx");
 
     const res = await withCode("nueva@ejemplo.mx", codeOf());
     expect(res.status).toBe(200);
@@ -46,21 +46,21 @@ describe("entrar con código", () => {
     expect(cookie).toMatch(/SameSite=Lax/i);
   });
 
-  it("quien ya terminó la bienvenida entra directo al tablero, en la misma cuenta", async () => {
+  it("someone who already finished the welcome goes straight to the dashboard, in the same account", async () => {
     await requestCode("dueno@ejemplo.mx");
     const res = await withCode("dueno@ejemplo.mx", codeOf());
     expect(await res.json()).toEqual({ target: "/" });
     expect(await getDb().select().from(user)).toHaveLength(1);
   });
 
-  it("un código solo sirve una vez", async () => {
+  it("a code works only once", async () => {
     await requestCode("unavez@ejemplo.mx");
     const code = codeOf();
     expect((await withCode("unavez@ejemplo.mx", code)).status).toBe(200);
     expect((await withCode("unavez@ejemplo.mx", code)).status).toBe(410);
   });
 
-  it("tras tres intentos fallidos el código deja de servir", async () => {
+  it("after three failed attempts the code stops working", async () => {
     await requestCode("intentos@ejemplo.mx");
     const code = codeOf();
     const badValue = code === "000000" ? "111111" : "000000";
@@ -70,7 +70,7 @@ describe("entrar con código", () => {
       expect((await res.json()).error).toMatch(/no es correcto/);
       expect(res.headers.getSetCookie()).toEqual([]);
     }
-    // El 4.º agota los intentos; del 5.º en adelante el código ya no existe, ni el correcto entra.
+    // The 4th uses up the attempts; from the 5th on the code no longer exists, and even the right one does not get in.
     for (const [attempt, message] of [[badValue, /demasiados intentos.*Pide uno nuevo/], [badValue, /ya no sirve/], [code, /ya no sirve/]] as const) {
       const res = await withCode("intentos@ejemplo.mx", attempt);
       expect(res.status).toBe(410);
@@ -81,23 +81,23 @@ describe("entrar con código", () => {
     expect((await withCode("intentos@ejemplo.mx", codeOf())).status).toBe(200);
   });
 
-  it("un código vencido se rechaza", async () => {
+  it("an expired code is rejected", async () => {
     await requestCode("tarde@ejemplo.mx");
     await getDb().update(verification).set({ expiresAt: new Date(Date.now() - 1000) });
     expect((await withCode("tarde@ejemplo.mx", codeOf())).status).toBe(410);
   });
 
-  it("el código de un correo no abre otra cuenta", async () => {
+  it("the code for one email does not open another account", async () => {
     await requestCode("uno@ejemplo.mx");
     expect((await withCode("dueno@ejemplo.mx", codeOf())).status).toBe(410);
   });
 
-  it("el código no se guarda en claro", async () => {
+  it("the code is not stored in plain text", async () => {
     await requestCode("hash@ejemplo.mx");
     expect(JSON.stringify(await getDb().select().from(verification))).not.toContain(codeOf());
   });
 
-  it("a un mismo correo no se le mandan códigos sin parar", async () => {
+  it("codes are not sent to the same email nonstop", async () => {
     for (let i = 0; i < 6; i++) expect((await requestCode("buzon@ejemplo.mx")).status).toBe(200);
     const res = await requestCode("buzon@ejemplo.mx");
     expect(res.status).toBe(429);
@@ -105,7 +105,7 @@ describe("entrar con código", () => {
     expect(emails).toHaveLength(6);
   });
 
-  describe("cupo de códigos", () => {
+  describe("code quota", () => {
     beforeEach(() => vi.stubEnv("COTI_TRUST_PROXY", "1"));
     afterEach(() => vi.unstubAllEnvs());
     const since = (ip: string, email: string) =>
@@ -118,32 +118,32 @@ describe("entrar con código", () => {
         })
       );
 
-    it("un extraño que agota su cupo no le bloquea los códigos al dueño del correo", async () => {
+    it("a stranger who uses up their quota does not block the email owner's codes", async () => {
       for (let i = 0; i < 6; i++) expect((await since("203.0.113.9", "victima@ejemplo.mx")).status).toBe(200);
       expect((await since("203.0.113.9", "victima@ejemplo.mx")).status).toBe(429);
       expect((await since("198.51.100.7", "victima@ejemplo.mx")).status).toBe(200);
     });
 
-    it("un mismo buzón tiene tope aunque las peticiones lleguen de muchas IPs", async () => {
+    it("the same inbox has a cap even if requests come from many IPs", async () => {
       for (let i = 0; i < 20; i++) expect((await since(`203.0.113.${i}`, "buzon2@ejemplo.mx")).status).toBe(200);
       expect((await since("198.51.100.99", "buzon2@ejemplo.mx")).status).toBe(429);
     });
 
-    it("los alias con +etiqueta y puntos de Gmail cuentan para el mismo buzón, y el correo va a lo escrito", async () => {
+    it("Gmail +tag and dot aliases count as the same inbox, and the email goes to what was typed", async () => {
       const alias = ["v.ictima@gmail.com", "victima+1@gmail.com", "vic.tima+x@googlemail.com", "victima@gmail.com", "VICTIMA+2@gmail.com", "v.i.c.t.i.m.a@gmail.com"];
       for (const a of alias) expect((await since("203.0.113.50", a)).status).toBe(200);
       expect((await since("203.0.113.50", "victima+7@gmail.com")).status).toBe(429);
-      expect(emails[1].forValue).toBe("victima+1@gmail.com");
+      expect(emails[1].to).toBe("victima+1@gmail.com");
     });
   });
 
-  it("correo o código mal escritos → 400", async () => {
+  it("badly typed email or code → 400", async () => {
     expect((await requestCode("no-es-correo")).status).toBe(400);
     expect((await withCode("a@ejemplo.mx", "12")).status).toBe(400);
     expect(emails).toEqual([]);
   });
 
-  it("salir cierra la sesión en el servidor, no solo en el navegador", async () => {
+  it("signing out ends the session on the server, not just in the browser", async () => {
     const { cookie } = await signIn("dueno@ejemplo.mx");
     expect((await quotesRoute.GET(request("/api/quotes", { cookie }))).status).toBe(200);
     expect((await salirRoute.POST(post("/api/acceso/salir", {}, cookie))).status).toBe(200);
@@ -151,7 +151,7 @@ describe("entrar con código", () => {
   });
 });
 
-describe("primeros pasos de una cuenta nueva", () => {
+describe("first steps of a new account", () => {
   const business = {
     name: "Pinturas Ríos",
     contactName: "Ana Ríos",
@@ -165,12 +165,12 @@ describe("primeros pasos de una cuenta nueva", () => {
   };
   const concepts = [{ concept: "Pintura interior", category: "Pintura", unit: "m²", price: 95 }];
 
-  it("negocio, precios y primera cotización", async () => {
+  it("business, prices and first quote", async () => {
     await requestCode("ana@ejemplo.mx");
     const cookie = cookieOf(await withCode("ana@ejemplo.mx", codeOf()));
     const { userId } = await signIn("ana@ejemplo.mx");
 
-    // Antes de guardar el negocio, las demás rutas explican qué falta.
+    // Before the business is saved, the other routes explain what is missing.
     expect((await quotesRoute.GET(request("/api/quotes", { cookie }))).status).toBe(409);
     expect((await bienvenidaRoute.POST(post("/api/bienvenida", { concepts }, cookie))).status).toBe(409);
 
@@ -191,7 +191,7 @@ describe("primeros pasos de una cuenta nueva", () => {
     expect(quote.subtotal).toBe(3800);
   });
 
-  it("se puede terminar sin precios, y repetirlo no los duplica", async () => {
+  it("it can be finished without prices, and repeating it does not duplicate them", async () => {
     const { userId, cookie } = await signIn("beto@ejemplo.mx");
     await negocioRoute.PUT(request("/api/negocio", { method: "PUT", body: JSON.stringify(business), cookie }));
     expect((await bienvenidaRoute.POST(post("/api/bienvenida", { concepts: [] }, cookie))).status).toBe(200);
@@ -199,7 +199,7 @@ describe("primeros pasos de una cuenta nueva", () => {
     expect(await listCatalog((await businessOfUser(userId))!.id)).toHaveLength(1);
   });
 
-  it("precios inválidos → 400 y la bienvenida sigue pendiente", async () => {
+  it("invalid prices → 400 and the welcome stays pending", async () => {
     const { userId, cookie } = await signIn("carla@ejemplo.mx");
     await negocioRoute.PUT(request("/api/negocio", { method: "PUT", body: JSON.stringify(business), cookie }));
     const badValue = { concepts: [{ ...concepts[0], price: -5 }] };

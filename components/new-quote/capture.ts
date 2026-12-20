@@ -1,4 +1,4 @@
-/** Una foto lista para mandar, con su vista previa. */
+/** A photo ready to send, with its preview. */
 export type Photo = { file: File; url: string };
 
 type Capture = { photos: Photo[]; audio: Blob | null; audioUrl: string | null; seconds: number; note: string; example: boolean };
@@ -6,8 +6,8 @@ type Capture = { photos: Photo[]; audio: Blob | null; audioUrl: string | null; s
 export const EMPTY: Capture = { photos: [], audio: null, audioUrl: null, seconds: 0, note: "", example: false };
 
 /**
- * Lo capturado y sin generar. Vive fuera de los componentes para que siga ahí si la persona va a
- * revisar un precio y regresa; al recargar la página o cambiar de cuenta se borra.
+ * What was captured and not yet generated. It lives outside the components so it is still there if the person goes to
+ * check a price and comes back; on page reload or account change it is cleared.
  */
 let capture = EMPTY;
 

@@ -1,20 +1,20 @@
 import { getPostHogServer } from "./posthog-server";
 
 /**
- * AI Observability de PostHog para las llamadas a Anthropic. La app llama a la API con fetch
- * (sin SDK de Anthropic), así que cada llamada se reporta como un evento $ai_generation.
+ * PostHog AI Observability for the Anthropic calls. The app calls the API with fetch
+ * (no Anthropic SDK), so each call is reported as a $ai_generation event.
  *
- * Privacidad: el prompt y la respuesta traen datos del cliente y del negocio. Solo se mandan con
- * POSTHOG_IA_CONTENIDO=1 (se lee al atender; apagado por defecto); las fotos, nunca. Sin ella van
- * modelo, tokens, costo, latencia y errores.
+ * Privacy: the prompt and the response carry client and business data. They are only sent with
+ * POSTHOG_IA_CONTENIDO=1 (read when serving; off by default); photos, never. Without it the
+ * model, tokens, cost, latency and errors are sent.
  */
 
-/** Una corrida del agente es un turno: un `traceId` para todas sus llamadas (reintento incluido). */
+/** An agent run is one turn: one `traceId` for all its calls (retry included). */
 export type AiObservation = {
   traceId: string;
-  /** Id del usuario de la app (nunca el correo). */
+  /** Id of the app user (never the email). */
   distinctId: string;
-  /** Mensajes enviados al modelo, sin las imágenes. */
+  /** Messages sent to the model, without the images. */
   input: unknown;
 };
 
@@ -53,7 +53,7 @@ function contentOf(obs: AiObservation, r: GenerationResult) {
   };
 }
 
-/** Reporta una llamada al modelo. Nunca lanza ni espera a PostHog: si falla, la cotización sigue. */
+/** Reports a call to the model. Never throws or waits for PostHog: if it fails, the quote continues. */
 export function captureGeneration(obs: AiObservation | undefined, r: GenerationResult): void {
   if (!obs) return;
   try {
@@ -64,7 +64,7 @@ export function captureGeneration(obs: AiObservation | undefined, r: GenerationR
       event: "$ai_generation",
       properties: {
         $ai_trace_id: obs.traceId,
-        // Cotizar es un turno único, sin conversación: no hay sesión.
+        // Quoting is a single turn, without a conversation: there is no session.
         $ai_session_id: null,
         $ai_span_name: "analizar_trabajo",
         $ai_model: r.model,
@@ -85,6 +85,6 @@ export function captureGeneration(obs: AiObservation | undefined, r: GenerationR
       },
     });
   } catch {
-    /* la observabilidad nunca debe romper una cotización */
+    /* observability must never break a quote */
   }
 }

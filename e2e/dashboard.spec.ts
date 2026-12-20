@@ -7,14 +7,14 @@ import { resetData } from "./data";
 const sent = SEED.find((q) => q.id === "e2e-enviada")!;
 const accepted = SEED.find((q) => q.id === "e2e-aceptada")!;
 
-test.describe("Tablero (/)", () => {
-  // El tablero lista las 50 más recientes: con todo lo que crearon las pruebas anteriores
-  // (de los dos proyectos), las del seed quedarían fuera. Se vuelve a los datos conocidos.
+test.describe("Dashboard (/)", () => {
+  // The dashboard lists the 50 most recent: with everything the previous tests created
+  // (from both projects), the seed ones would fall outside. It goes back to the known data.
   test.beforeAll(async () => {
     await resetData();
   });
 
-  test("carga con cotizaciones y estados", async ({ page }) => {
+  test("loads with quotes and statuses", async ({ page }) => {
     await page.goto("/");
 
     await expect(page).toHaveTitle(/Coti/);
@@ -22,9 +22,9 @@ test.describe("Tablero (/)", () => {
     await expect(page.getByRole("heading", { name: "Cotizaciones", level: 2 })).toBeVisible();
 
     for (const q of SEED) {
-      // Hay más cotizaciones con el mismo cliente (las de otras pruebas): se ubica por su destino.
+      // There are more quotes with the same client (from other tests): it is located by its destination.
       const row = page.getByTestId("quotes").locator(`a[href="/cotizacion/${q.id}"]`);
-      await expect(row, `fila de ${q.client.name}`).toBeVisible();
+      await expect(row, `row for ${q.client.name}`).toBeVisible();
       await expect(row).toHaveAccessibleName(new RegExp(q.client.name));
       await expect(row).toContainText(STATUS_LABEL[q.status]);
     }
@@ -32,15 +32,15 @@ test.describe("Tablero (/)", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test("las métricas coinciden con los datos", async ({ page, request }) => {
+  test("the metrics match the data", async ({ page, request }) => {
     const quotes = await listQuotes(request);
     const validValue = quotes.filter((q) => q.status !== "lost" && !q.overdue);
     const quoted = validValue.reduce((s, q) => s + q.total, 0);
     const collected = quotes.filter((q) => q.status === "deposit_paid").reduce((s, q) => s + q.deposit, 0);
     const toCollect = quotes.filter((q) => q.status === "accepted").reduce((s, q) => s + q.deposit, 0);
-    const closedOnes = quotes.filter((q) => ["accepted", "deposit_paid", "lost"].includes(q.status));
+    const decided = quotes.filter((q) => ["accepted", "deposit_paid", "lost"].includes(q.status));
     const won = quotes.filter((q) => ["accepted", "deposit_paid"].includes(q.status));
-    const closing = closedOnes.length ? Math.round((won.length / closedOnes.length) * 100) : 0;
+    const closing = decided.length ? Math.round((won.length / decided.length) * 100) : 0;
 
     await page.goto("/");
     const summary = page.getByRole("region", { name: "Resumen" });
@@ -49,18 +49,18 @@ test.describe("Tablero (/)", () => {
     await expect(summary).toContainText(together("Total cotizado", mx2(quoted)));
     await expect(summary).toContainText(`${validValue.length} cotizaciones vigentes`);
     await expect(summary).toContainText(together("Trabajos ganados", `${closing}%`));
-    await expect(summary).toContainText(`${won.length} de ${closedOnes.length} que ya decidieron`);
+    await expect(summary).toContainText(`${won.length} de ${decided.length} que ya decidieron`);
     await expect(page.getByText(`${quotes.length} en total`)).toBeVisible();
   });
 
-  test("abrir una cotización desde el tablero", async ({ page }) => {
+  test("open a quote from the dashboard", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("quotes").getByRole("link", { name: /Roberto Salas/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/e2e-enviada$/);
     await expect(page.getByRole("heading", { level: 1, name: /Roberto Salas/ })).toBeVisible();
   });
 
-  test("navegación principal y botón de nueva cotización", async ({ page }) => {
+  test("main navigation and new quote button", async ({ page }) => {
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Principal" });
     await expect(nav.getByRole("link", { name: "Cotizaciones" })).toHaveAttribute("aria-current", "page");
@@ -72,13 +72,13 @@ test.describe("Tablero (/)", () => {
     await expect(page).toHaveURL(/\/nueva$/);
     await expect(page.getByRole("heading", { level: 1, name: "Cuéntale el trabajo a Coti." })).toBeVisible();
 
-    // En celular, /nueva cambia el logo por "volver".
+    // On a phone, /nueva replaces the logo with "volver".
     await page.getByRole("link", { name: "Coti, inicio" }).or(page.getByRole("link", { name: "Todas las cotizaciones" })).click();
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("el buscador encuentra por cliente, folio o trabajo y explica cuando no hay nada", async ({ page, request }) => {
-    // Con cinco no hace falta buscar; con seis ya no caben en una pantalla del celular.
+  test("the search finds by client, folio or job, and explains when there is nothing", async ({ page, request }) => {
+    // With five there is no need to search; with six they no longer fit on a phone screen.
     await page.goto("/");
     if ((await listQuotes(request)).length <= 5) {
       await expect(page.getByRole("searchbox", { name: "Buscar cotización" })).toHaveCount(0);
@@ -89,7 +89,7 @@ test.describe("Tablero (/)", () => {
     const search = list.getByRole("searchbox", { name: "Buscar cotización" });
     const rows = list.getByRole("listitem").filter({ visible: true });
 
-    // Sin acentos y en cualquier orden.
+    // Without accents and in any order.
     await search.fill("pintura roberto");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(sent.client.name);
@@ -112,7 +112,7 @@ test.describe("Tablero (/)", () => {
   });
 
   test.describe("Seguimiento de hoy", () => {
-    test("lista las enviadas y aceptadas con el seguimiento vencido, con cuánto hace que se enviaron", async ({ page }) => {
+    test("lists the sent and accepted ones with overdue follow-up, with how long ago they were sent", async ({ page }) => {
       await page.goto("/");
       const section = page.getByTestId("follow-up-today");
       await expect(section.getByRole("heading", { name: "Seguimiento de hoy", level: 2 })).toBeVisible();
@@ -126,7 +126,7 @@ test.describe("Tablero (/)", () => {
       await expect(acceptedRow).toContainText("Casa Ferretera del Sur");
       await expect(acceptedRow).toContainText("Aceptada, falta el anticipo");
 
-      // Pagada y perdida no esperan nada del cliente.
+      // Paid and lost ones wait for nothing from the client.
       for (const id of ["e2e-pagada", "e2e-perdida"]) {
         const q = SEED.find((x) => x.id === id)!;
         await expect(section.getByText(q.folio)).toHaveCount(0);
@@ -134,7 +134,7 @@ test.describe("Tablero (/)", () => {
       await expectNoHorizontalOverflow(page);
     });
 
-    test("un borrador olvidado aparece para terminarlo y mandarlo; uno recién hecho no", async ({ page, request }) => {
+    test("a forgotten draft shows up to finish and send it; a just-made one does not", async ({ page, request }) => {
       const draft = SEED.find((x) => x.id === "e2e-borrador")!;
       const recent = await createQuote(request);
       await page.goto("/");
@@ -142,7 +142,7 @@ test.describe("Tablero (/)", () => {
       const row = section.getByRole("listitem").filter({ hasText: draft.folio });
       await expect(row).toContainText("Mario Pérez");
       await expect(row).toContainText("La hiciste ayer y no la mandaste");
-      // No hay recordatorio que mandar ni nada que posponer: se termina en la cotización.
+      // There is no reminder to send or anything to postpone: it is finished in the quote.
       await expect(row.getByRole("link", { name: /Mandar recordatorio/ })).toHaveCount(0);
       await expect(row.getByRole("button", { name: /Posponer/ })).toHaveCount(0);
       await expect(section.getByText(recent.folio)).toHaveCount(0);
@@ -152,12 +152,12 @@ test.describe("Tablero (/)", () => {
       await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toBeVisible();
     });
 
-    test("una cotización recién enviada todavía no aparece", async ({ page, request }) => {
+    test("a just-sent quote does not show up yet", async ({ page, request }) => {
       const q = await createQuote(request);
       const res = await request.patch(`/api/quotes/${q.id}`, { data: { status: "sent" } });
       expect(res.ok()).toBe(true);
       const sentToday = await getQuote(request, q.id);
-      // Seguimiento a los 3 días de enviada.
+      // Follow-up 3 days after it was sent.
       expect(new Date(sentToday.followUpAt).getTime() - new Date(sentToday.sentAt!).getTime()).toBe(3 * 86_400_000);
 
       await page.goto("/");
@@ -165,14 +165,14 @@ test.describe("Tablero (/)", () => {
       await expect(page.getByTestId("follow-up-today").getByText(q.folio)).toHaveCount(0);
     });
 
-    test("Mandar recordatorio abre WhatsApp con el teléfono y el mensaje de la cotización enviada", async ({
+    test("Mandar recordatorio opens WhatsApp with the phone and the message of the sent quote", async ({
       page,
       externalHits,
     }) => {
       await page.goto("/");
       const row = page.getByTestId("follow-up-today").getByRole("listitem").filter({ hasText: sent.folio });
       const wa = row.getByRole("link", { name: "Mandar recordatorio a Roberto Salas" });
-      // El origen se completa al montar: se espera al link ya con el host de la prueba.
+      // The origin is filled in on mount: it waits for the link to carry the test host.
       await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
       await expect(wa).toHaveAttribute("target", "_blank");
       await expect(wa).toHaveText("Mandar recordatorio");
@@ -192,7 +192,7 @@ test.describe("Tablero (/)", () => {
       expect(externalHits.some((u) => u.startsWith(`https://wa.me/${waPhone(sent.client.phone)}?text=`))).toBe(true);
     });
 
-    test("la cotización aceptada recibe un recordatorio del anticipo", async ({ page }) => {
+    test("the accepted quote gets a deposit reminder", async ({ page }) => {
       await page.goto("/");
       const row = page.getByTestId("follow-up-today").getByRole("listitem").filter({ hasText: accepted.folio });
       const wa = row.getByRole("link", { name: /Mandar recordatorio/ });
@@ -206,7 +206,7 @@ test.describe("Tablero (/)", () => {
       expect(text).toContain(`http://localhost:${PORT}/pagar/${accepted.id}`);
     });
 
-    test("Posponer 2 días mueve el seguimiento y la fila sale de la lista", async ({ page, request }) => {
+    test("Posponer 2 días moves the follow-up and the row leaves the list", async ({ page, request }) => {
       const q = await createQuote(request);
       await expireFollowUp(q.id, "sent");
 
@@ -225,12 +225,12 @@ test.describe("Tablero (/)", () => {
       expect(days).toBeLessThanOrEqual(2);
       expect(after.status).toBe("sent");
 
-      // Sigue fuera al recargar.
+      // It stays gone after reloading.
       await page.reload();
       await expect(page.getByTestId("follow-up-today").getByText(q.folio)).toHaveCount(0);
     });
 
-    test("si la API rechaza posponer, la fila se queda y se explica el motivo", async ({ page, request, allowConsole }) => {
+    test("if the API rejects postponing, the row stays and the reason is explained", async ({ page, request, allowConsole }) => {
       allowConsole.push(/status of 500/);
       const q = await createQuote(request);
       await expireFollowUp(q.id, "sent");

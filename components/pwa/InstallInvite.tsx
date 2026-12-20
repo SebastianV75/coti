@@ -15,9 +15,9 @@ import {
 } from "@/lib/client/install";
 import { Button } from "@/components/ui/button";
 
-/** Franja discreta del tablero para instalar Coti. No sale si ya está instalada o se cerró antes. */
+/** Discreet dashboard strip to install Coti. It does not appear if it is already installed or was closed before. */
 export default function InstallInvite() {
-  // En el servidor no se sabe nada del equipo: se decide después de montar.
+  // On the server nothing is known about the device: it is decided after mounting.
   const [invite, setInvite] = useState<Invite>(null);
 
   useEffect(() => {
