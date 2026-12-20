@@ -14,7 +14,7 @@ test.describe("Dashboard (/)", () => {
     await resetData();
   });
 
-  test("loads with quotes and statuses", async ({ page }) => {
+  test("loads with quotes and statuses", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/");
 
     await expect(page).toHaveTitle(/Coti/);
@@ -53,7 +53,7 @@ test.describe("Dashboard (/)", () => {
     await expect(page.getByText(`${quotes.length} en total`)).toBeVisible();
   });
 
-  test("open a quote from the dashboard", async ({ page }) => {
+  test("open a quote from the dashboard", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("quotes").getByRole("link", { name: /Roberto Salas/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/e2e-enviada$/);

@@ -1,10 +1,13 @@
 name: E2E
 
-# Last gate before production: runs on the PR from dev to main. It can also be started by hand
+# Last gate before production: all the tests, on the PR from dev to main. It can also be started by hand
 # on any branch (Actions > E2E > Run workflow).
 # It has its own file on purpose: as a ci.yml job skipped on dev, GitHub would count the skip
 # as passed and the PR could be merged without having run it.
-# image.yml also calls it on pushes to main, before publishing the production image.
+# image.yml also calls it on pushes to main, unless these same files already passed (see check-e2e there).
+#
+# Shape: one build, then the suite split in shards. Each shard is its own runner with its own Postgres,
+# so no two shards share data. The `e2e` job at the end is the one main requires.
 on:
   workflow_call:
   pull_request:
@@ -16,12 +19,43 @@ concurrency:
   group: e2e-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  SHARDS: 3
+
 jobs:
-  e2e:
-    # Required check of main's branch protection: renaming it means updating the protection too.
-    name: Pruebas E2E (Playwright)
+  build:
+    name: E2E build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          next-cache: "true"
+      # Same value as the webServer env in playwright.config.ts: NEXT_PUBLIC_* is baked in at build time.
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_POSTHOG_KEY: ""
+          NEXT_TELEMETRY_DISABLED: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: next-build
+          path: |
+            .next
+            !.next/cache
+          include-hidden-files: true
+          retention-days: 1
+
+  shards:
+    name: E2E ${{ matrix.project }} ${{ matrix.shard }}
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, mobile]
+        shard: [1, 2, 3]
     # Same settings as compose.yml: the suite creates its own database there.
     services:
       db:
@@ -35,17 +69,52 @@ jobs:
         options: --health-cmd "pg_isready -U coti" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+          playwright: "true"
+      - uses: actions/download-artifact@v4
+        with:
+          name: next-build
+          path: .next
+      - run: pnpm exec playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ env.SHARDS }}
+        env:
+          E2E_PREBUILT: "1"
+      # Also when it passes: a flaky test keeps the trace of its failed first attempt.
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
-          name: playwright-report
-          path: playwright-report/
+          name: playwright-${{ matrix.project }}-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+            !test-results/.session/
           retention-days: 7
+          if-no-files-found: ignore
+
+  e2e:
+    # Required check of main's branch protection: renaming it means updating the protection too.
+    name: Pruebas E2E (Playwright)
+    needs: shards
+    # Without `always()` a failed shard would skip this job, and a skipped required check counts as passed.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.shards.result }}
+        run: |
+          echo "shards: $RESULT"
+          [ "$RESULT" = success ]
+      # Marker for image.yml: these exact files (git tree) passed the whole suite.
+      - uses: actions/checkout@v4
+      - name: Mark this tree as tested
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "$tree" > e2e-passed.txt
+          echo "tree=$tree" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-passed-${{ env.tree }}
+          path: e2e-passed.txt
+          retention-days: 14

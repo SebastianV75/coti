@@ -6,7 +6,7 @@ const sent = SEED.find((q) => q.id === "e2e-enviada")!;
 const draft = SEED.find((q) => q.id === "e2e-borrador")!;
 
 test.describe("Quote (/cotizacion/[id])", () => {
-  test("shows folio, line items, subtotal, IVA, total and deposit", async ({ page }) => {
+  test("shows folio, line items, subtotal, IVA, total and deposit", { tag: "@smoke" }, async ({ page }) => {
     await page.goto(`/cotizacion/${sent.id}`);
 
     await expect(page.getByRole("heading", { level: 1, name: /Roberto Salas/ })).toBeVisible();
@@ -51,7 +51,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test("the PDF downloads: 200, application/pdf and starts with %PDF", async ({ page, request }) => {
+  test("the PDF downloads: 200, application/pdf and starts with %PDF", { tag: "@smoke" }, async ({ page, request }) => {
     await page.goto(`/cotizacion/${sent.id}`);
     const viewPdf = page.getByRole("link", { name: "Ver PDF" });
     await expect(viewPdf).toHaveAttribute("href", `/api/quotes/${sent.id}/pdf`);
@@ -95,7 +95,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expect(page.getByText(`Total ${mx2(draft.total)} · Anticipo ${mx2(draft.deposit)}`)).toBeVisible();
   });
 
-  test("statuses: draft → sent (WhatsApp) → accepted → deposit collected", async ({ page, request, externalHits }) => {
+  test("statuses: draft → sent (WhatsApp) → accepted → deposit collected", { tag: "@smoke" }, async ({ page, request, externalHits }) => {
     const q = await createQuote(request);
     await page.goto(`/cotizacion/${q.id}`);
     const main = page.getByRole("main");

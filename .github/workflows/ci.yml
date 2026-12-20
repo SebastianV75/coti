@@ -1,11 +1,11 @@
 name: CI
 
-# Runs on the PR to main, and from image.yml on every push to dev or main, before publishing.
+# Runs on every PR to dev or main, and from image.yml on every push to dev or main, before publishing.
 # No push trigger here: it would run the same checks twice.
 on:
   workflow_call:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -19,13 +19,21 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          next-cache: "true"
+      # tsc reads .next/types, so it runs before the build starts writing there.
       - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test:unit
-      - run: pnpm build
+      # Lint, unit tests and build do not depend on each other: they run together and each log is
+      # printed in its own group. The job fails if any of them fails.
+      - name: Lint, unit tests and build
+        run: |
+          tasks=(lint test:unit build)
+          pids=()
+          for t in "${tasks[@]}"; do pnpm run "$t" >"$RUNNER_TEMP/$t.log" 2>&1 & pids+=($!); done
+          fail=0
+          for i in "${!tasks[@]}"; do
+            wait "${pids[$i]}" && status=ok || { status=FAILED; fail=1; }
+            echo "::group::${tasks[$i]}: $status"; cat "$RUNNER_TEMP/${tasks[$i]}.log"; echo "::endgroup::"
+          done
+          exit $fail

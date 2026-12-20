@@ -22,7 +22,7 @@ async function pdfText(bytes: Uint8Array): Promise<string> {
 }
 
 test.describe("Edit quote (/cotizacion/[id])", () => {
-  test("changes a quantity, removes a line item and adds a concept: total and PDF up to date", async ({ page, request }) => {
+  test("changes a quantity, removes a line item and adds a concept: total and PDF up to date", { tag: "@smoke" }, async ({ page, request }) => {
     const quote = await createQuote(request);
     expect(quote.status).toBe("draft");
     expect(quote.items.map((i) => i.description)).toEqual([

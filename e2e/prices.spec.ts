@@ -46,7 +46,7 @@ test.describe("Mis precios (/precios)", () => {
     await expect(page.getByRole("heading", { level: 3, name: "Pintura", exact: true })).toBeVisible();
   });
 
-  test("adds a concept in a new category, edits it and deletes it", async ({ page }, info) => {
+  test("adds a concept in a new category, edits it and deletes it", { tag: "@smoke" }, async ({ page }, info) => {
     const category = `Climas ${info.project.name}`;
     const concept = `Instalación de minisplit 1 ton ${info.project.name}`;
     await page.goto("/precios");
@@ -135,7 +135,7 @@ test.describe("Mis precios (/precios)", () => {
 });
 
 test.describe("Mi negocio (/negocio)", () => {
-  test("changes the details and they show on the client's page; a mistyped CLABE is flagged", async ({ page, client }, info) => {
+  test("changes the details and they show on the client's page; a mistyped CLABE is flagged", { tag: "@smoke" }, async ({ page, client }, info) => {
     await page.goto("/negocio");
     const form = page.getByRole("form", { name: "Datos del negocio" });
     await expect(form.getByLabel("Nombre del negocio")).toHaveValue("Impermeabilizaciones Valenzuela");

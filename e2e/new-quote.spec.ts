@@ -28,7 +28,7 @@ async function waitForQuote(page: Page) {
 }
 
 test.describe("Nueva cotización (/nueva)", () => {
-  test("with a photo: the agent shows its steps and reaches the quote", async ({ page }) => {
+  test("with a photo: the agent shows its steps and reaches the quote", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/nueva");
     const generate = page.getByRole("button", { name: "Generar cotización" });
     await expect(generate).toBeDisabled();
@@ -88,7 +88,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page).toHaveURL(/\/cotizacion\//);
   });
 
-  test("with only a written note (no photo or audio)", async ({ page }) => {
+  test("with only a written note (no photo or audio)", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/nueva");
     const generate = page.getByRole("button", { name: "Generar cotización" });
     const note = page.getByLabel(/Nota escrita/);
@@ -239,7 +239,7 @@ test.describe("Nueva cotización: send it from the ticket", () => {
     return href!.split("/").pop()!;
   }
 
-  test("with a phone: Enviar por WhatsApp opens wa.me and marks it as sent", async ({ page, externalHits }) => {
+  test("with a phone: Enviar por WhatsApp opens wa.me and marks it as sent", { tag: "@smoke" }, async ({ page, externalHits }) => {
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Pintar la sala para Mario Pérez, su cel 33 1234 5678, 40 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
