@@ -90,7 +90,7 @@ export default async function Home() {
       <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-6 pb-24 pt-5 sm:gap-8 sm:pt-8">
         <h1 className="sr-only">Tablero de cotizaciones</h1>
         {/* Escritorio: el nombre de la sección arriba, como en las demás. En celular va junto al logo. */}
-        <p aria-hidden className="type-title-lg -mb-2 hidden text-foreground lg:block">
+        <p aria-hidden className="type-title-lg -mb-2 hidden text-foreground xl:block">
           Cotizaciones
         </p>
 

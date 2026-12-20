@@ -58,6 +58,35 @@ test.describe("Barra lateral de escritorio", () => {
     expect(await ancho(page)).toBe(240);
   });
 
+  test("con la barra ancha, el ticket de la cotización se lee completo", async ({ page }) => {
+    await page.goto("/cotizacion/e2e-enviada");
+    await expect.poll(() => ancho(page)).toBe(240);
+    // El ticket recorta lo que se sale: ningún texto suyo debe pasar de su borde.
+    const cortados = await page.locator("main").evaluate((main) => {
+      const ticket = main.querySelector(".edge-perforated")!;
+      const borde = ticket.getBoundingClientRect();
+      return [...ticket.querySelectorAll("*")]
+        .filter((e) => e.childElementCount === 0 && e.textContent?.trim())
+        .filter((e) => e.getBoundingClientRect().right > borde.right || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline")
+        .map((e) => e.textContent);
+    });
+    expect(cortados).toEqual([]);
+  });
+
+  test("las zonas para tocar miden 44 px y no se enciman", async ({ page }) => {
+    await page.goto("/");
+    const zonas = await barra(page).locator("a:visible, button:visible").evaluateAll((controles) =>
+      controles.map((c) => {
+        const r = c.getBoundingClientRect();
+        const alto = Math.max(r.height, parseFloat(getComputedStyle(c, "::after").height) || 0);
+        return { alto: Math.round(alto), arriba: r.top + r.height / 2 - alto / 2, abajo: r.top + r.height / 2 + alto / 2, izquierda: r.left };
+      })
+    );
+    for (const z of zonas) expect(z.alto).toBeGreaterThanOrEqual(44);
+    const columna = zonas.filter((z) => z.izquierda < 40);
+    for (let i = 1; i < columna.length; i++) expect(columna[i].arriba).toBeGreaterThanOrEqual(columna[i - 1].abajo - 0.5);
+  });
+
   test("con movimiento reducido cambia de ancho sin recorrido", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
@@ -68,7 +97,7 @@ test.describe("Barra lateral de escritorio", () => {
   test("angosta en escritorio, no cambia nada en tableta ni en celular", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Contraer la barra" }).click();
-    for (const width of [900, 390]) {
+    for (const width of [1279, 900, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await expect(barra(page)).toBeHidden();
       await expect(page.getByRole("navigation", { name: "Principal" })).toBeVisible();

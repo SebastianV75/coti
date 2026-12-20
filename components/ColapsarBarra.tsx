@@ -49,8 +49,8 @@ export default function ColapsarBarra() {
       // En teclados en español "[" se escribe con AltGr, que Windows reporta como Ctrl + Alt.
       const conTeclas = (e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState("AltGraph");
       if (e.key !== "[" || e.repeat || conTeclas || e.defaultPrevented || escribiendo(e.target)) return;
-      // En tableta y celular no hay barra lateral.
-      if (!window.matchMedia("(width >= 64rem)").matches) return;
+      // Más angosto que `xl` no hay barra lateral.
+      if (!window.matchMedia("(width >= 80rem)").matches) return;
       e.preventDefault();
       alternar();
     };
@@ -68,7 +68,7 @@ export default function ColapsarBarra() {
           onClick={alternar}
           aria-label={texto}
           aria-keyshortcuts="["
-          className="ml-auto shrink-0"
+          className="hit-44 ml-auto shrink-0"
         >
           {angosta ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
         </Button>

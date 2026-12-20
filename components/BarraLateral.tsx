@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 /**
- * Barra lateral de escritorio (desde `lg`, parte de `TopBar`): logo, "Nueva cotización", las
+ * Barra lateral de escritorio (desde `xl`, parte de `TopBar`): logo, "Nueva cotización", las
  * secciones y la cuenta al pie. Fija y a todo el alto; ancha o angosta (solo íconos, ver
  * `ColapsarBarra`). Su ancho y el espacio que el cuerpo le deja salen de --barra-lateral en
  * globals.css. Lo que se esconde al angostarla lleva `data-etiqueta` y cada ícono dice su nombre
@@ -31,7 +31,7 @@ export default function BarraLateral({
     <TooltipProvider delayDuration={150}>
       <div
         data-slot="sidebar"
-        className="fixed inset-y-0 left-0 hidden flex-col gap-4 overflow-x-hidden border-r-[1.5px] border-dashed border-cut bg-background px-3 pt-4 pb-3 lg:flex"
+        className="fixed inset-y-0 left-0 hidden flex-col gap-4 overflow-x-hidden border-r-[1.5px] border-dashed border-cut bg-background px-3 pt-4 pb-3 xl:flex"
       >
         <div className="flex h-11 items-center">
           <Enlace
@@ -51,15 +51,17 @@ export default function BarraLateral({
             asChild
             size="sm"
             variant={cta === "primary" && active !== "nueva" ? "default" : "outline"}
-            className="w-full justify-start overflow-hidden"
+            className="hit-44 w-full justify-start"
           >
             <Enlace href="/nueva" aria-current={active === "nueva" ? "page" : undefined}>
               <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
-              <span data-etiqueta="">Nueva cotización</span>
+              <span data-etiqueta="" className="min-w-0 overflow-hidden">
+                Nueva cotización
+              </span>
             </Enlace>
           </Button>
         </Rotulo>
-        <Pestanas items={items} active={active} lateral className="flex flex-col gap-0.5" />
+        <Pestanas items={items} active={active} lateral className="flex flex-col gap-1" />
         {/* La cuenta al pie, tras la línea de corte: lleva a sus datos y a cerrar sesión. */}
         <div className="mt-auto border-t-[1.5px] border-dashed border-cut pt-3">
           <Rotulo texto="Mi negocio">

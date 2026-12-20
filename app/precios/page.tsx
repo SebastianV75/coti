@@ -20,7 +20,7 @@ export default async function PreciosPage() {
     <>
       {/* Con la lista vacía el formulario de agregar está abierto y su botón es el azul. */}
       <TopBar active="precios" cta={conceptos.length > 0 ? "primary" : "quiet"} />
-      <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-7 pb-24 pt-6 sm:pt-10 lg:gap-6 lg:pt-8">
+      <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-7 pb-24 pt-6 sm:pt-10 xl:gap-6 xl:pt-8">
         <PageHeader
           title="Mis precios"
           description="Coti solo cotiza con esta lista. Lo que no esté aquí queda para la visita."

@@ -29,7 +29,7 @@ export default function PageHeader({
           {title}
         </h1>
         {description && (
-          <div className="type-body-lg text-muted-foreground lg:type-body">{description}</div>
+          <div className="type-body-lg text-muted-foreground xl:type-body">{description}</div>
         )}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}

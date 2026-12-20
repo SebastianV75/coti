@@ -37,8 +37,8 @@ function initials(name: string): string {
 }
 
 /**
- * Barra de la app. En escritorio (desde `lg`), una barra lateral fija con el logo, "Nueva cotización",
- * las secciones y la cuenta al pie. En tableta, todo eso en la barra de arriba con pestañas.
+ * Barra de la app. En escritorio (desde `xl`), una barra lateral fija con el logo, "Nueva cotización",
+ * las secciones y la cuenta al pie. En tableta y ventanas medianas, todo eso en la barra de arriba con pestañas.
  * En celular, como una app: arriba solo el logo (o "volver" en una pantalla de detalle) y abajo
  * la barra de secciones con el botón flotante de "Nueva cotización" encima.
  * - `cta="quiet"`: la vista ya tiene su botón azul (el siguiente paso de la cotización, por
@@ -76,7 +76,7 @@ export default async function TopBar({
       {/* Fondo sólido: translúcido dejaba ver la consola oscura de /nueva al hacer scroll y bajaba el contraste del texto. */}
       <header
         data-slot="topbar"
-        className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background pt-[env(safe-area-inset-top,0px)] lg:border-b-0"
+        className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background pt-[env(safe-area-inset-top,0px)] xl:border-b-0"
       >
         <Navegacion />
         {sesion && <Identificar usuarioId={sesion.usuario.id} />}
@@ -88,9 +88,9 @@ export default async function TopBar({
         >
           Saltar al contenido
         </a>
-        {/* Desde lg esta barra se vuelve la lateral de abajo. */}
-        <Contenedor className="flex h-14 items-center justify-between gap-3 sm:h-16 lg:hidden">
-          <div className="flex min-w-0 items-center gap-5">
+        {/* Desde xl esta barra se vuelve la lateral de abajo. */}
+        <Contenedor className="flex h-14 items-center justify-between gap-3 sm:h-16 xl:hidden">
+          <div className="flex min-w-0 items-center gap-5 lg:gap-8">
             {volver && (
               <Button asChild variant="ghost" className="-ml-3 px-2 has-data-[icon=inline-start]:pl-2 sm:hidden">
                 <Enlace href={volver.href} aria-label={volver.etiqueta}>
@@ -140,6 +140,14 @@ export default async function TopBar({
                   {initials(negocio.responsable || negocio.nombre)}
                 </AvatarFallback>
               </Avatar>
+              <div className="hidden min-w-0 flex-col leading-tight lg:flex">
+                <span className="max-w-[200px] truncate type-micro font-semibold text-foreground">
+                  {negocio.nombre}
+                </span>
+                {negocio.responsable && (
+                  <span className="max-w-[260px] truncate type-micro text-muted-foreground">{negocio.responsable}</span>
+                )}
+              </div>
             </Enlace>
           </div>
         </Contenedor>

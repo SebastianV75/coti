@@ -76,7 +76,7 @@ export default function Pestanas({
               barra
                 ? "group/pestana min-h-14 flex-1 flex-col justify-center gap-0.5 text-xs [-webkit-touch-callout:none]"
                 : lateral
-                  ? "h-10 gap-3 rounded-lg px-3 text-sm"
+                  ? "hit-44 h-10 gap-3 rounded-lg px-3 text-sm"
                   : "h-11 rounded-lg px-3 text-sm",
               on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
               !barra && !on && (lateral ? "hover:bg-muted" : "hover:bg-card/60")

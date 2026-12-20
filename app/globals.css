@@ -381,13 +381,13 @@
     }
   }
   /*
-   * Escritorio (desde lg): la barra de arriba se vuelve la lateral fija (BarraLateral). El cuerpo
+   * Escritorio (desde xl): la barra de arriba se vuelve la lateral fija (BarraLateral). El cuerpo
    * deja libre su ancho, --barra-lateral, y ya no hace falta reservar arriba el alto de una barra.
    * Angosta (`data-sidebar="rail"`, ColapsarBarra) queda en 4rem: solo íconos.
    */
   html:has([data-slot="sidebar"]) {
     --barra-lateral: 15rem;
-    @media (width >= 64rem) {
+    @media (width >= 80rem) {
       scroll-padding-top: 1.5rem;
       body {
         padding-inline-start: calc(var(--barra-lateral) + env(safe-area-inset-left, 0px));
@@ -480,7 +480,7 @@ html[data-sidebar="rail"] [data-slot="sidebar"] a[data-etiqueta] {
   visibility: hidden;
 }
 /* Escritorio: cada pantalla entra con un leve ascenso, sin esperar nada. */
-@media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+@media (width >= 80rem) and (prefers-reduced-motion: no-preference) {
   html:has([data-slot="sidebar"]) main {
     animation: entrar 180ms var(--ease-out);
   }
@@ -493,7 +493,7 @@ html[data-sidebar="rail"] [data-slot="sidebar"] a[data-etiqueta] {
 }
 
 /* Con barra lateral la de arriba no tiene alto: la línea corre por el borde de arriba del contenido. */
-@media (width >= 64rem) {
+@media (width >= 80rem) {
   [data-slot="topbar"]::after {
     top: 0;
     bottom: auto;
