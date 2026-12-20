@@ -7,6 +7,14 @@ export const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 /** The CSS already respects this preference; `element.animate` does not, so it is queried here. */
 export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/**
+ * A short buzz after an important change (Android; iPhone has no vibration API). It is never the only
+ * signal: the screen always says what changed. Off with reduced motion.
+ */
+export function buzz() {
+  if (!reducedMotion()) navigator.vibrate?.(12);
+}
+
 /** The tabs of the top bar, in their left-to-right order. */
 export const TABS = ["/", "/precios", "/negocio", "/ayuda"];
 
