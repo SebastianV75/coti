@@ -17,6 +17,8 @@ Ubuntu 24.04 box per job, deleted when it ends). The two gate jobs (`checks`, `e
 
 - The Free plan allows one box in the whole workspace, and a CI box counts toward it. Any other box there, even paused, gets the
   jobs refused (`sandbox limit reached`): they stay queued on GitHub until the box is deleted and the job is re-run.
+- CI jobs wait for each other instead of running in parallel. Measured once: the checks of a PR to `dev` take about 6 min
+  (3 on GitHub's runners) and the full E2E about 17 (5 on GitHub's).
 - Each job is one box start, and Free allows 100 a day. A job over the daily limit stays queued on GitHub and never starts:
   re-run it the next day, or set that job back to `ubuntu-latest`. `image.yml` calls `ci.yml`, so this also holds back a deploy.
 - `instabox ci` says why a job waits or was refused.
