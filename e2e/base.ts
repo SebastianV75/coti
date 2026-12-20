@@ -1,11 +1,20 @@
 import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { resetData } from "./data";
+import { createWorkerAccount } from "./worker-account";
 import type { Quote } from "../lib/types";
 import type { QuoteSummary } from "../lib/quote-summary";
 
 export { PORT } from "./env";
 export { expireFollowUp } from "./data";
 
+type WorkerFixtures = {
+  /** The worker's own account and business with the seed data; its session is what `page` and `request` use. */
+  account: Awaited<ReturnType<typeof createWorkerAccount>>;
+};
+
 type Fixtures = {
+  /** Puts the worker's business back to the seed before each test. */
+  freshData: void;
   /** Patterns of console messages that this test explicitly allows. */
   allowConsole: RegExp[];
   /** External URLs the page tried to open (answered with an empty page). */
@@ -16,7 +25,27 @@ type Fixtures = {
   client: Page;
 };
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Fixtures, WorkerFixtures>({
+  // Each worker has its own account, so tests in different workers never share quotes or state.
+  // `auto`: tests that only use the data helpers (e2e/data.ts) also need the business to exist.
+  account: [
+    async ({}, use) => {
+      await use(await createWorkerAccount());
+    },
+    { scope: "worker", auto: true },
+  ],
+  // Tests of one worker share its business and the file order is not kept (fullyParallel): every test starts from the seed.
+  freshData: [
+    async ({ account }, use) => {
+      void account;
+      await resetData();
+      await use();
+    },
+    { auto: true },
+  ],
+  storageState: async ({ account }, use) => {
+    await use(account);
+  },
   allowConsole: async ({}, use) => {
     await use([]);
   },

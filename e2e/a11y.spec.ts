@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Result } from "axe-core";
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./base";
+import { ID, label } from "./seed";
 import { A11Y_BASELINE } from "./a11y-baseline";
 import { codeFor } from "./code";
 import { mockReading } from "./reading";
@@ -12,7 +13,7 @@ const PAGES = [
   { name: "prices", route: "/precios" },
   { name: "business", route: "/negocio" },
   { name: "help", route: "/ayuda" },
-  { name: "quote", route: "/cotizacion/e2e-enviada" },
+  { name: "quote", route: `/cotizacion/${ID.enviada}` },
   { name: "design-system", route: "/sistema" },
 ];
 
@@ -22,8 +23,8 @@ const PUBLIC_PAGES = [
   { name: "sign-in", route: "/entrar" },
   { name: "privacy", route: "/privacidad" },
   { name: "terms", route: "/terminos" },
-  { name: "client-sent", route: "/pagar/e2e-enviada" },
-  { name: "client-accepted", route: "/pagar/e2e-aceptada" },
+  { name: "client-sent", route: `/pagar/${ID.enviada}` },
+  { name: "client-accepted", route: `/pagar/${ID.aceptada}` },
 ];
 
 async function review(page: Page): Promise<Result[]> {
@@ -74,9 +75,9 @@ function check(name: string, project: string, found: Result[], info: TestInfo) {
   expect(newViolations, `New accessibility violations in ${name} (${project})`).toEqual([]);
 }
 
-test.describe("Accessibility (axe, serious and critical)", () => {
+test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, () => {
   for (const { name, route } of PAGES) {
-    test(`${name} (${route})`, async ({ page }, info) => {
+    test(`${name} (${label(route)})`, async ({ page }, info) => {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
       check(name, info.project.name, await review(page), info);
@@ -84,7 +85,7 @@ test.describe("Accessibility (axe, serious and critical)", () => {
   }
 
   for (const { name, route } of PUBLIC_PAGES) {
-    test(`signed out: ${name} (${route})`, async ({ client }, info) => {
+    test(`signed out: ${name} (${label(route)})`, async ({ client }, info) => {
       await client.goto(route);
       await client.waitForLoadState("networkidle");
       check(name, info.project.name, await review(client), info);
@@ -169,13 +170,13 @@ test.describe("Accessibility (axe, serious and critical)", () => {
   });
 
   test("cotizacion: WhatsApp message expanded", async ({ page }, info) => {
-    await page.goto("/cotizacion/e2e-borrador");
+    await page.goto(`/cotizacion/${ID.borrador}`);
     await page.getByText("Ver el mensaje de WhatsApp").click();
     check("quote-message", info.project.name, await review(page), info);
   });
 
   test("cotizacion: editor open", async ({ page }, info) => {
-    await page.goto("/cotizacion/e2e-borrador");
+    await page.goto(`/cotizacion/${ID.borrador}`);
     await page.getByRole("button", { name: "Editar cotización" }).click();
     await expect(page.getByRole("heading", { name: "Editar cotización" })).toBeFocused();
     check("quote-editor", info.project.name, await review(page), info);

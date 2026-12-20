@@ -3,7 +3,7 @@ import { CATALOG } from "../lib/catalog";
 import { getDb } from "../lib/db/client";
 import { concepts, quotes, businesses, user } from "../lib/db/schema";
 import type { Quote } from "../lib/types";
-import { OWNER_EMAIL, DATABASE_URL } from "./env";
+import { DATABASE_URL, ownerEmail } from "./env";
 import { SEED } from "./seed";
 
 // Tests write directly to the suite's database only for what the API does not allow
@@ -12,13 +12,14 @@ process.env.DATABASE_URL = DATABASE_URL;
 
 const toDate = (iso?: string) => (iso ? new Date(iso) : null);
 
+/** Business of the current worker's account. */
 export async function ownerBusiness(): Promise<string> {
   const [row] = await getDb()
     .select({ id: businesses.id })
     .from(businesses)
     .innerJoin(user, eq(user.id, businesses.userId))
-    .where(eq(user.email, OWNER_EMAIL));
-  if (!row) throw new Error("The suite account has no business: check e2e/global-setup.ts");
+    .where(eq(user.email, ownerEmail()));
+  if (!row) throw new Error("The suite account has no business: the worker account fixture in e2e/base.ts did not run");
   return row.id;
 }
 

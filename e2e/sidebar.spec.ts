@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test } from "./base";
+import { ID } from "./seed";
 
 const sidebar = (page: Page) => page.locator('[data-slot="sidebar"]');
 const width = (page: Page) => sidebar(page).evaluate((b) => Math.round(b.getBoundingClientRect().width));
@@ -61,7 +62,7 @@ test.describe("Desktop sidebar", () => {
   });
 
   test("with the wide sidebar, the quote's ticket reads in full", async ({ page }) => {
-    await page.goto("/cotizacion/e2e-enviada");
+    await page.goto(`/cotizacion/${ID.enviada}`);
     await expect.poll(() => width(page)).toBe(240);
     // The ticket clips what overflows: none of its text may go past its edge.
     const clipped = await page.locator("main").evaluate((main) => {

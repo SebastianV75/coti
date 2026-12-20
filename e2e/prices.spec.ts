@@ -1,6 +1,7 @@
 import { CATALOG, categoriesOf } from "../lib/catalog";
 import { expect, expectNoHorizontalOverflow, mx0, mx2, test } from "./base";
 import { mockReading } from "./reading";
+import { ID } from "./seed";
 
 // The two projects (desktop and phone) share the account and its list, so each
 // test uses names with the project to avoid colliding with what the other run added.
@@ -220,7 +221,7 @@ test.describe("Mi negocio (/negocio)", () => {
     await expect(page.getByText("Datos del negocio guardados.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
-    await client.goto("/pagar/e2e-aceptada");
+    await client.goto(`/pagar/${ID.aceptada}`);
     await expect(client.getByText(`Banco ${info.project.name}`)).toBeVisible();
 
     await form.getByLabel("Banco (opcional)").fill("BBVA");
