@@ -43,7 +43,7 @@ test.describe("Immediate response", () => {
     });
   });
 
-  test("on a slow network, tapping a section marks it and shows the loading line", async ({ page }) => {
+  test("on a slow network, tapping a section marks it and shows the loading line and the shape of the page", async ({ page }) => {
     let dropFiles = () => {};
     const wait = new Promise<void>((r) => (dropFiles = r));
     await page.route(
@@ -59,10 +59,62 @@ test.describe("Immediate response", () => {
     await expect(page).toHaveURL("/");
     const line = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-slot="topbar"]')!, "::after").opacity);
     await expect.poll(line).toBe("1");
+    const shape = page.locator("[data-slot=screen-skeleton]");
+    await expect(shape).toHaveCSS("opacity", "1");
+    await expect(shape.getByText("Cargando…")).toBeAttached();
+    // It covers the content, not the bars: another section can be tapped, and the page does not grow.
+    const box = (await shape.boundingBox())!;
+    const content = (await page.locator("main").boundingBox())!;
+    expect(Math.round(box.x)).toBe(Math.round(content.x - (await page.locator("main").evaluate((m) => parseFloat(getComputedStyle(m).marginLeft)))));
+    expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height);
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Ayuda" }).click({ trial: true });
     dropFiles();
     await expect(page).toHaveURL(/\/negocio$/);
+    await expect(shape).toHaveCount(0);
     await expect(page.locator("[data-pending]")).toHaveCount(0);
     expect(await line()).toBe("0");
+  });
+
+  test.describe("prefetching", () => {
+    const pagesOf = (page: Page) => {
+      const pages: string[] = [];
+      page.on("request", (r) => {
+        const url = new URL(r.url());
+        if (url.searchParams.has("_rsc")) pages.push(url.pathname);
+      });
+      return pages;
+    };
+
+    test("each section is requested once, and with data saver none is", async ({ page }) => {
+      const pages = pagesOf(page);
+      await page.goto("/");
+      await expect.poll(() => [...pages].sort()).toEqual(expect.arrayContaining(["/ayuda", "/negocio", "/nueva", "/precios"]));
+      await page.waitForLoadState("networkidle");
+      expect(new Set(pages).size).toBe(pages.length);
+
+      pages.length = 0;
+      await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      expect(pages).toEqual([]);
+    });
+
+    test("opened without signal, the sections are requested when it returns", async ({ page }) => {
+      const pages = pagesOf(page);
+      await page.addInitScript(() => {
+        const w = window as unknown as { signal: boolean };
+        w.signal = false;
+        Object.defineProperty(navigator, "onLine", { get: () => w.signal });
+      });
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      expect(pages).toEqual([]);
+      await page.evaluate(() => {
+        (window as unknown as { signal: boolean }).signal = true;
+        window.dispatchEvent(new Event("online"));
+      });
+      await expect.poll(() => [...pages].sort()).toEqual(["/ayuda", "/negocio", "/nueva", "/precios"]);
+    });
   });
 
   test("the client accepts while the app is in the background: the dashboard already knows", async ({ page }) => {
