@@ -9,6 +9,7 @@ export default function ExampleCoupon({
   loading,
   busy,
   recording,
+  own,
   onUse,
   onRemove,
 }: {
@@ -16,6 +17,8 @@ export default function ExampleCoupon({
   loading: boolean;
   busy: boolean;
   recording: boolean;
+  /** There is already a job of the person's own on screen. */
+  own: boolean;
   onUse: () => void;
   onRemove: () => void;
 }) {
@@ -63,7 +66,7 @@ export default function ExampleCoupon({
           variant="outline"
           size="sm"
           onClick={onUse}
-          disabled={busy || recording || loading}
+          disabled={busy || recording || loading || own}
           aria-busy={loading}
           className="h-11 shrink-0 sm:h-10 sm:px-4"
         >

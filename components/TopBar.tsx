@@ -163,7 +163,7 @@ export default async function TopBar({
             initials: initials(business.contactName || business.name),
           }}
         />
-        <Offline />
+        <Offline business={business.id} />
       </header>
 
       {/* Phone: sections at the bottom, within reach of the thumb. What is stuck to the bottom (the save bar,
