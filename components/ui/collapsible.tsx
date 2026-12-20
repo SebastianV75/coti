@@ -20,7 +20,7 @@ function CollapsibleTrigger({
   )
 }
 
-/* Abre en 200 ms y cierra en 150 ms: el sistema responde rápido al cerrar. */
+/* Opens in 200 ms and closes in 150 ms: the system responds quickly on close. */
 function CollapsibleContent({
   className,
   ...props

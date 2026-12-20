@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup of Coti databases
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/coti/backup.env
+ExecStart=/usr/local/lib/coti/backup.sh

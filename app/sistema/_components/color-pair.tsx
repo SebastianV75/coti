@@ -107,7 +107,7 @@ export function ColorPair({
       >
         <span className="type-title-lg">Aa</span>
         {info && (
-          /* Por debajo de 4.5:1 el color de muestra no sirve para texto chico: la etiqueta va en tinta. */
+          /* Below 4.5:1 the sample color is not usable for small text: the label goes in ink. */
           <span
             className={cn(
               "rounded-full border border-current px-2 py-0.5 font-mono type-micro font-semibold",

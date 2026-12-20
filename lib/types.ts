@@ -1,5 +1,5 @@
-/** Estados de una cotización: la única lista; lib/schemas.ts valida contra ella. */
-export const STATUSES = ["borrador", "enviada", "aceptada", "anticipo_pagado", "perdida"] as const;
+/** Statuses of a quote: the only list; lib/schemas.ts validates against it. */
+export const STATUSES = ["draft", "sent", "accepted", "deposit_paid", "lost"] as const;
 
 export type QuoteStatus = (typeof STATUSES)[number];
 
@@ -10,103 +10,103 @@ export type AgentStep = {
   tool: string;
   label: string;
   detail: string;
-  /** Duración medida en milisegundos (puede tener decimales). */
+  /** Duration measured in milliseconds (may have decimals). */
   ms: number;
-  /** Herramienta en cuya llamada ya se hizo este paso; su tiempo va incluido ahí. */
+  /** Tool in whose call this step was already done; its time is included there. */
   sharedWith?: string;
   status: StepStatus;
 };
 
 export type LineItem = {
-  descripcion: string;
-  cantidad: number;
-  unidad: string;
-  precioUnitario: number;
+  description: string;
+  quantity: number;
+  unit: string;
+  unitPrice: number;
   total: number;
-  /** Cómo se obtuvo la cantidad, por ejemplo "8 × 12 = 96 m²". Solo informa: no cambia montos. */
-  calculo?: string;
-  /** De dónde salió la cantidad: lo dicho en la nota, lo medido en la foto o una estimación. */
-  fuente?: "nota" | "foto" | "estimado";
-  /** Conversión de unidad aplicada a lo que dijo la nota, por ejemplo "350 cm → 3.5 ml". */
+  /** How the quantity was obtained, for example "8 × 12 = 96 m²". It only informs: it does not change amounts. */
+  calculation?: string;
+  /** Where the quantity came from: what was said in the note, what was measured in the photo or an estimate. */
+  source?: "note" | "photo" | "estimate";
+  /** Unit conversion applied to what the note said, for example "350 cm → 3.5 ml". */
   conversion?: string;
   /**
-   * Copia del costo del concepto al momento de cotizar. Solo para el dueño (ganancia estimada):
-   * nunca sale en el PDF, el WhatsApp ni la página de pago del cliente.
+   * Copy of the concept's cost at the time of quoting. Owner only (estimated profit):
+   * it never appears in the PDF, the WhatsApp message or the client's payment page.
    */
-  costoUnitario?: number;
+  unitCost?: number;
 };
 
-/** De dónde sale el anticipo: un porcentaje del total o un monto fijo en pesos. */
-export type AnticipoRegla = { tipo: "porcentaje" | "monto"; valor: number };
+/** Where the deposit comes from: a percentage of the total or a fixed amount in pesos. */
+export type DepositRule = { type: "percent" | "amount"; value: number };
 
-/** Lo que el negocio le promete al cliente en una cotización. */
-export type Condiciones = { vigenciaDias: number; condicionesPago: string; garantia: string };
+/** What the business promises the client in a quote. */
+export type Terms = { validityDays: number; paymentTerms: string; warranty: string };
 
 export type Quote = {
   id: string;
   folio: string;
   createdAt: string;
   status: QuoteStatus;
-  cliente: {
-    nombre: string;
-    telefono: string;
-    direccion: string;
+  client: {
+    name: string;
+    phone: string;
+    address: string;
   };
-  trabajo: {
-    oficio: string;
-    descripcion: string;
+  job: {
+    trade: string;
+    description: string;
     areaM2: number | null;
-    notas: string;
-    cuando: string;
+    notes: string;
+    timing: string;
   };
   items: LineItem[];
   subtotal: number;
   iva: number;
   total: number;
-  anticipo: number;
-  anticipoRegla: AnticipoRegla;
+  deposit: number;
+  depositRule: DepositRule;
   /**
-   * Copia de las condiciones de Mi negocio al mandarla o aceptarla: cambiarlas después no toca lo
-   * que ya vio el cliente. Falta en los borradores, que usan las vigentes (ver lib/business.ts).
+   * Copy of the "Mi negocio" terms when it is sent or accepted: changing them later does not touch what
+   * the client already saw. Missing in drafts, which use the current ones (see lib/business.ts).
    */
-  condiciones?: Condiciones;
-  transcripcion: string;
-  mensaje: string;
+  terms?: Terms;
+  transcript: string;
+  message: string;
   steps: AgentStep[];
-  /** Datos dudosos y conceptos fuera del catálogo que hay que confirmar en la visita. */
-  faltantes?: string[];
-  /** Día en que toca dar seguimiento (3 días después de enviada; 2 después de aceptada). */
+  /** Doubtful data and concepts outside the catalog to confirm at the visit. */
+  missing?: string[];
+  /** Day the follow-up is due (3 days after sending; 2 after acceptance). */
   followUpAt: string;
-  /** Cuándo se mandó al cliente. Falta en cotizaciones anteriores: se usa `createdAt`. */
-  enviadaAt?: string;
-  /** Cuándo se aceptó, y si la aceptó el cliente desde su link. */
-  aceptadaAt?: string;
-  aceptadaPorCliente?: boolean;
-  pagadoAt?: string;
-  fotos: number;
-  origen: "agente" | "manual";
+  /** When it was sent to the client. Missing in earlier quotes: `createdAt` is used. */
+  sentAt?: string;
+  /** When it was accepted, and whether the client accepted it from their link. */
+  acceptedAt?: string;
+  acceptedByClient?: boolean;
+  paidAt?: string;
+  photos: number;
+  origin: "agent" | "manual";
 };
 
 export type PriceEntry = {
-  /** Clave estable del concepto; la IA elige conceptos por esta clave, nunca por texto libre. */
+  /** Stable key of the concept; the AI chooses concepts by this key, never by free text. */
   id: string;
-  concepto: string;
-  unidad: string;
-  /** Precio de venta por unidad, sin IVA. */
-  precio: number;
-  /** Categoría libre que escribe el negocio ("Climas", "Carpintería"…). */
-  categoria: string;
-  /** Lo que le cuesta al negocio cada unidad. Opcional; solo lo ve el dueño. */
-  costo?: number;
+  concept: string;
+  unit: string;
+  /** Sale price per unit, without IVA. */
+  price: number;
+  /** Free category the business writes ("Climas", "Carpintería"…). */
+  category: string;
+  /** What each unit costs the business. Optional; only the owner sees it. */
+  cost?: number;
 };
 
 export const STATUS_LABEL: Record<QuoteStatus, string> = {
-  borrador: "Borrador",
-  enviada: "Enviada",
-  aceptada: "Aceptada",
-  anticipo_pagado: "Anticipo pagado",
-  perdida: "Perdida",
+  draft: "Borrador",
+  sent: "Enviada",
+  accepted: "Aceptada",
+  deposit_paid: "Anticipo pagado",
+  lost: "Perdida",
 };
 
-/** A dónde vuelve una cotización perdida al reabrirla: enviada si ya se mandó, si no borrador. */
-export const estadoAlReabrir = (q: Pick<Quote, "enviadaAt">): QuoteStatus => (q.enviadaAt ? "enviada" : "borrador");
+/** Where a lost quote goes back to when reopened: sent if it was already sent, otherwise draft. */
+export const statusOnReopen = (q: Pick<Quote, "sentAt">): QuoteStatus => (q.sentAt ? "sent" : "draft");

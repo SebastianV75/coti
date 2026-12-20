@@ -1,69 +1,69 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
-import { urlPublica } from "./business";
-import { getDb, type Db } from "./db/cliente";
-import { account, session, user, verification } from "./db/esquema";
+import { publicUrl } from "./business";
+import { getDb, type Db } from "./db/client";
+import { account, session, user, verification } from "./db/schema";
 
 /**
- * Cuentas con Better Auth: código de un solo uso por correo, sin contraseñas.
+ * Accounts with Better Auth: one-time code by email, no passwords.
  *
- * Su API HTTP no se publica: las únicas puertas son app/api/acceso/*, que llaman a
- * `auth.api` desde el servidor. Así el envío del correo puede reportar sus fallas (Better
- * Auth las esconde) y no quedan expuestos endpoints que Coti no usa.
+ * Its HTTP API is not published: the only entry points are app/api/acceso/*, which call
+ * `auth.api` from the server. This way the email sending can report its failures (Better
+ * Auth hides them) and no endpoints that Coti does not use are exposed.
  */
 
-export const MINUTOS_CODIGO = 10;
-export const DIGITOS_CODIGO = 6;
-const DIAS_SESION = 60;
+export const CODE_MINUTES = 10;
+export const CODE_DIGITS = 6;
+const SESSION_DAYS = 60;
 
-function secreto(): string {
+function secret(): string {
   const s = process.env.BETTER_AUTH_SECRET?.trim();
   if (s && s.length >= 32) return s;
   if (process.env.NODE_ENV === "production") {
-    throw new Error("Falta BETTER_AUTH_SECRET (32 caracteres o más). Genera uno con: openssl rand -base64 32");
+    throw new Error("BETTER_AUTH_SECRET is missing (32 characters or more). Generate one with: openssl rand -base64 32");
   }
   return "solo-para-desarrollo-no-usar-en-produccion";
 }
 
-function crear(db: Db) {
-  const url = urlPublica();
+function create(db: Db) {
+  const url = publicUrl();
   return betterAuth({
     appName: "Coti",
-    secret: secreto(),
+    secret: secret(),
     baseURL: url || "http://localhost:3000",
     database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification }, transaction: true }),
     session: {
-      expiresIn: DIAS_SESION * 86_400,
-      // La sesión dura 60 días desde que se entró; leerla nunca escribe en la base.
+      expiresIn: SESSION_DAYS * 86_400,
+      // The session lasts 60 days from sign-in; reading it never writes to the database.
       disableSessionRefresh: true,
     },
     advanced: {
-      // Las cookies seguras dependen de que el sitio se abra por https.
+      // Secure cookies depend on the site being opened over https.
       useSecureCookies: url.startsWith("https://"),
       cookiePrefix: "coti",
     },
     telemetry: { enabled: false },
     plugins: [
       emailOTP({
-        otpLength: DIGITOS_CODIGO,
-        expiresIn: MINUTOS_CODIGO * 60,
+        otpLength: CODE_DIGITS,
+        expiresIn: CODE_MINUTES * 60,
         allowedAttempts: 3,
         storeOTP: "hashed",
         sendVerificationOTP: async () => {
-          throw new Error("El código se manda desde /api/acceso/codigo");
+          throw new Error("The code is sent from /api/acceso/codigo");
         },
       }),
     ],
   });
 }
 
-type Auth = ReturnType<typeof crear>;
-let actual: { db: Db; auth: Auth } | null = null;
+type Auth = ReturnType<typeof create>;
+let current: { db: Db; auth: Auth } | null = null;
 
-/** Se crea al usarse (el build no tiene base ni secreto) y otra vez si cambia la base (pruebas). */
+/** Created on use (the build has no database or secret) and again if the database changes (tests). */
 export function getAuth(): Auth {
   const db = getDb();
-  if (actual?.db !== db) actual = { db, auth: crear(db) };
-  return actual.auth;
+  if (current?.db !== db) current = { db, auth: create(db) };
+  return current.auth;
 }

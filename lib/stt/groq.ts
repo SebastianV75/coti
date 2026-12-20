@@ -1,15 +1,15 @@
 /**
- * Transcripción en la nube con Groq (Whisper large-v3-turbo) por su endpoint
- * compatible con OpenAI. Sin dependencias: solo fetch + FormData.
+ * Cloud transcription with Groq (Whisper large-v3-turbo) through its OpenAI-compatible
+ * endpoint. No dependencies: just fetch + FormData.
  */
 export const GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 export const GROQ_MODEL = "whisper-large-v3-turbo";
 export const GROQ_TIMEOUT_MS = 30_000;
 const RETRY_DELAY_MS = 800;
 /**
- * Vocabulario del oficio para Whisper: sin él escribe "gridetas" por "grietas".
- * Sin números ni nombres: si el audio viene en silencio y Whisper repite el
- * prompt, no puede salir un teléfono o un cliente inventado (y se descarta abajo).
+ * Trade vocabulary for Whisper: without it it writes "gridetas" for "grietas".
+ * No numbers or names: if the audio is silent and Whisper repeats the
+ * prompt, a made-up phone number or client cannot come out (and it is discarded below).
  */
 export const GROQ_PROMPT =
   "Nota de voz de un contratista: impermeabilización de azotea, grietas y fisuras, tinaco, bajada de agua, metros cuadrados, metros lineales, pintura, resane, plomería, electricidad, albañilería.";
@@ -68,19 +68,19 @@ async function request(apiKey: string, buffer: Buffer, mimeType: string): Promis
     });
   } catch (err) {
     if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
-      throw new Error("Groq tardó demasiado en transcribir");
+      throw new Error("Groq took too long to transcribe");
     }
-    throw new Error(`No pude conectar con Groq: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`Could not connect to Groq: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
 /**
- * Devuelve el texto transcrito ("" si no hay voz). Reintenta una vez ante
- * 429 o 5xx. Lanza Error con un mensaje claro si Groq no responde bien.
+ * Returns the transcribed text ("" if there is no voice). Retries once on
+ * 429 or 5xx. Throws Error with a clear message if Groq does not respond properly.
  */
 export async function transcribeWithGroq(buffer: Buffer, mimeType: string): Promise<string> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
-  if (!apiKey) throw new Error("Falta GROQ_API_KEY");
+  if (!apiKey) throw new Error("GROQ_API_KEY is missing");
 
   let res = await request(apiKey, buffer, mimeType);
   if (res.status === 429 || res.status >= 500) {
@@ -89,20 +89,20 @@ export async function transcribeWithGroq(buffer: Buffer, mimeType: string): Prom
   }
 
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) throw new Error("Groq rechazó la llave (GROQ_API_KEY inválida)");
-    if (res.status === 429) throw new Error("Groq alcanzó su límite de uso (429)");
+    if (res.status === 401 || res.status === 403) throw new Error("Groq rejected the API key (invalid GROQ_API_KEY)");
+    if (res.status === 429) throw new Error("Groq reached its usage limit (429)");
     const detail = await errorDetail(res);
-    throw new Error(`Groq respondió ${res.status}${detail ? `: ${detail}` : ""}`);
+    throw new Error(`Groq responded ${res.status}${detail ? `: ${detail}` : ""}`);
   }
 
   let data: { text?: unknown };
   try {
     data = (await res.json()) as { text?: unknown };
   } catch {
-    throw new Error("Groq devolvió una respuesta que no pude leer");
+    throw new Error("Groq returned a response that could not be read");
   }
   const text = typeof data.text === "string" ? data.text.trim() : "";
-  // Con audio en silencio Whisper a veces devuelve el propio prompt: eso no es voz.
-  // Solo cuenta como eco un trozo largo: una nota corta como "grietas" sí es voz.
+  // With silent audio Whisper sometimes returns the prompt itself: that is not voice.
+  // Only a long chunk counts as an echo: a short note like "grietas" is voice.
   return text.length >= 40 && GROQ_PROMPT.includes(text) ? "" : text;
 }

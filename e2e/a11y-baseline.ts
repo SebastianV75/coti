@@ -1,6 +1,6 @@
 /**
- * Violaciones de accesibilidad (serias o críticas) ya conocidas. Clave: `<página>:<regla de axe>`,
- * valor: selectores de axe afectados. Mientras estén aquí no rompen la suite; cualquier violación
- * nueva sí. El agente de UI las arregla y borra la entrada.
+ * Known accessibility violations (serious or critical). Key: `<page>:<axe rule>`,
+ * value: affected axe selectors. While they are here they do not break the suite; any new
+ * violation does. The UI agent fixes them and deletes the entry.
  */
 export const A11Y_BASELINE: Record<string, string[]> = {};

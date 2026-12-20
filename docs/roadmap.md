@@ -1,87 +1,87 @@
-# Hoja de ruta
+# Roadmap
 
-Lo que sigue para Coti. Sale de recorrer Coti como lo haría un contratista en la obra, desde el celular, y de ver qué le falta para que cotizar, mandar y cobrar funcione con negocios y dinero reales.
+What comes next for Coti. It comes from going through Coti the way a contractor on site would, from a phone, and seeing what it lacks for quoting, sending and collecting to work with real businesses and real money.
 
-El tamaño es aproximado: **S** es un cambio chico, **M** toca varias pantallas, **L** es una función nueva.
+The size is approximate: **S** is a small change, **M** touches several screens, **L** is a new feature.
 
-## Hecho
+## Done
 
-- **Base de datos y cuentas** (diciembre de 2026). Postgres en lugar de archivos JSON; registro e inicio de sesión con un código por correo; cada negocio con sus cotizaciones, sus precios y sus datos; costos, ganancia y cambios de estado solo para el dueño; límite de uso por negocio. El cliente sigue entrando por su link, sin cuenta.
-- **Primeros pasos.** Tres pasos al crear la cuenta (datos, condiciones y precios por oficio), guía en el tablero hasta mandar la primera cotización y página de Ayuda.
-- **Condiciones congeladas.** Al mandar o aceptar una cotización se guarda una copia de la vigencia, la forma de pago y la garantía: cambiarlas en Mi negocio ya no toca lo que el cliente vio.
-- **Anticipo configurable.** Cada negocio pone su porcentaje y en cada cotización se puede cambiar por otro porcentaje o un monto fijo, por ejemplo lo que cuesta el trabajo.
-- **Dominio y correo propios.** Producción en <https://coti.sebasval.dev>, con los códigos enviados desde ese dominio.
-- **El cliente acepta desde su link** y ve a dónde depositar el anticipo. El dueño confirma que llegó.
+- **Database and accounts** (December 2026). Postgres instead of JSON files; sign-up and sign-in with an email code; each business with its quotes, its prices and its data; costs, profit and status changes visible only to the owner; usage limit per business. The client still enters through their link, without an account.
+- **First steps.** Three steps when creating the account (details, terms and prices by trade), a guide on the dashboard until the first quote is sent, and a Help page.
+- **Frozen terms.** When a quote is sent or accepted, a copy of the validity, payment method and warranty is saved: changing them in Mi negocio no longer affects what the client saw.
+- **Configurable deposit.** Each business sets its percentage and in each quote it can be changed to another percentage or a fixed amount, for example what the job costs.
+- **Own domain and email.** Production at <https://coti.sebasval.dev>, with the codes sent from that domain.
+- **The client accepts from their link** and sees where to send the deposit. The owner confirms that it arrived.
 
-## Prioridades
+## Priorities
 
-| # | Qué | Tamaño | Por qué va primero |
+| # | What | Size | Why it goes first |
 |---|---|---|---|
-| 1 | [Cobros reales con Mercado Pago o Stripe](#2-cobros-reales-con-mercado-pago-o-stripe--l) | L | Hoy el anticipo es por transferencia y el dueño lo marca a mano. |
+| 1 | [Real payments with Mercado Pago or Stripe](#2-real-payments-with-mercado-pago-or-stripe--l) | L | Today the deposit is a transfer and the owner marks it by hand. |
 
-Antes de cobrar dinero real: aviso de privacidad, términos y un servidor que no dependa de una casa.
+Before collecting real money: privacy notice, terms and a server that does not depend on a house.
 
-Después siguen, sin un orden fijo, las mejoras al flujo.
+After that come the flow improvements, in no fixed order.
 
-## 1. Pendientes de las cuentas · S–M
+## 1. Pending account items · S–M
 
-- **Entrar con WhatsApp.** El código por WhatsApp necesita la API oficial y una plantilla aprobada; por ahora solo hay correo.
-- **Borrar la cuenta** y descargar los datos desde la app.
-- **Varias personas en un negocio**, por ejemplo un ayudante que cotiza sin ver costos.
+- **Sign in with WhatsApp.** The code over WhatsApp needs the official API and an approved template; for now there is only email.
+- **Delete the account** and download the data from the app.
+- **Several people in one business**, for example a helper who quotes without seeing costs.
 
-## 2. Cobros reales con Mercado Pago o Stripe · L
+## 2. Real payments with Mercado Pago or Stripe · L
 
-Hoy el cliente ve la CLABE del negocio, deposita por su cuenta y el dueño marca el anticipo como recibido.
+Today the client sees the business's CLABE, deposits on their own and the owner marks the deposit as received.
 
-- **Procesador real.** Mercado Pago como primera opción, porque en México acepta tarjeta, OXXO y transferencia SPEI; Stripe como alternativa. Va en la misma página del cliente, junto a la transferencia.
-- **El dinero llega al contratista.** Cada negocio conecta su propia cuenta (Mercado Pago o Stripe Connect) y el anticipo se deposita ahí, no en una cuenta de Coti.
-- **Estado confirmado por el procesador.** La cotización pasa a "Anticipo pagado" cuando llega la notificación (webhook) del procesador, no cuando alguien lo marca. Con eso también se registran pagos pendientes de OXXO o SPEI, rechazos y reembolsos.
-- **Comprobante.** El cliente recibe su comprobante y el contratista ve el pago en el tablero.
-- **Después:** factura CFDI del anticipo y del saldo.
+- **A real processor.** Mercado Pago as the first option, because in Mexico it accepts card, OXXO and SPEI transfer; Stripe as an alternative. It goes on the same client page, next to the transfer.
+- **The money goes to the contractor.** Each business connects its own account (Mercado Pago or Stripe Connect) and the deposit is paid there, not into a Coti account.
+- **State confirmed by the processor.** The quote moves to "Anticipo pagado" when the processor's notification (webhook) arrives, not when someone marks it. This also records pending OXXO or SPEI payments, rejections and refunds.
+- **Receipt.** The client receives their receipt and the contractor sees the payment on the dashboard.
+- **Later:** CFDI invoice for the deposit and the balance.
 
-## 3. El cliente participa en el flujo · M–L
+## 3. The client takes part in the flow · M–L
 
-El cliente ya acepta desde su link. Falta:
+The client already accepts from their link. Still missing:
 
-- Estado **"Vista"**: saber si el cliente abrió el link y cuántas veces.
-- **Más avisos** al contratista: cuando el cliente abre la cotización o paga. Hoy llega aviso al aceptar.
-- Con eso, un seguimiento más útil: "La abrió 3 veces, llámale".
+- **"Vista"** state: knowing whether the client opened the link and how many times.
+- **More notifications** to the contractor: when the client opens the quote or pays. Today a notification arrives on acceptance.
+- With that, more useful follow-up: "La abrió 3 veces, llámale".
 
-## 4. Ajustes de precio en la obra · M
+## 4. Price adjustments on site · M
 
-En México se negocia en la obra. Hoy en una cotización se cambian cantidades y se quitan o agregan conceptos de Mis precios, pero no el precio de una partida.
+In Mexico prices are negotiated on site. Today, in a quote you change quantities and remove or add concepts from Mis precios, but not the price of a line item.
 
-- Cambiar el precio unitario de una partida.
-- Descuento o total redondeado ("déjalo en $15,000").
-- Concepto libre, con la opción de guardarlo en Mis precios.
+- Change the unit price of a line item.
+- Discount or rounded total ("déjalo en $15,000").
+- Free-form concept, with the option to save it in Mis precios.
 
-## 5. Primer uso sin capturar · M–L
+## 5. First use without typing · M–L
 
-- **Importar precios desde una foto** de su lista o de una cotización vieja, con Claude leyendo la imagen, o dictarlos por voz.
-- Buscador en Mis precios.
-- **Aprender de las correcciones**: "Siempre subes este concepto a $240, ¿actualizo tu precio?".
+- **Import prices from a photo** of their list or of an old quote, with Claude reading the image, or dictate them by voice.
+- Search in Mis precios.
+- **Learn from corrections**: "Siempre subes este concepto a $240, ¿actualizo tu precio?".
 
-## 6. Sin señal y sin perder nada · M
+## 6. No signal and nothing lost · M
 
-Hoy, si la pestaña se recarga o el teléfono cierra el navegador al abrir la cámara, se pierden las fotos y el audio.
+Today, if the tab reloads or the phone closes the browser when opening the camera, the photos and audio are lost.
 
-- Guardar el borrador (fotos, audio y nota) en el teléfono con IndexedDB.
-- Cola de envío que manda la cotización cuando vuelve la señal.
+- Save the draft (photos, audio and note) on the phone with IndexedDB.
+- A send queue that sends the quote when the signal returns.
 
-## 7. Después del anticipo · M–L
+## 7. After the deposit · M–L
 
-Hoy el flujo termina cuando el dueño marca el anticipo.
+Today the flow ends when the owner marks the deposit.
 
-- Fecha de inicio del trabajo.
-- Recordatorio del saldo.
-- Cierre con fotos del trabajo terminado y cobro del resto.
+- Job start date.
+- Balance reminder.
+- Closing with photos of the finished job and collection of the rest.
 
-## 8. Clientes y trabajos que se repiten · M
+## 8. Repeat clients and jobs · M
 
-- Autocompletar clientes de cotizaciones anteriores.
-- Elegir de los contactos del teléfono (Contact Picker en Android).
+- Autocomplete clients from earlier quotes.
+- Pick from the phone's contacts (Contact Picker on Android).
 - "Duplicar cotización".
 
-## 9. Coti como contacto de WhatsApp · L
+## 9. Coti as a WhatsApp contact · L
 
-El contratista le manda la foto y el audio a un número de WhatsApp y recibe la cotización lista para reenviar. No hay app que abrir.
+The contractor sends the photo and audio to a WhatsApp number and receives the quote ready to forward. There is no app to open.

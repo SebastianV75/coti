@@ -1,7 +1,7 @@
-// Mide la compresión de fotos en Chromium con CPU 4x más lenta (celular de gama media):
-// la función original de NewQuoteClient contra lib/client/compress-image.ts.
-// Con BASE_URL también sube 1 foto por 4G lento a esa instancia.
-// Uso: [BASE_URL=http://localhost:3204] PERF_TOOLS=<carpeta con node_modules/puppeteer-core> node scripts/perf/compress-bench.mjs <foto.jpg>
+// Measures photo compression in Chromium with a 4x slower CPU (mid-range phone):
+// the original function of NewQuoteClient against lib/client/compress-image.ts.
+// With BASE_URL it also uploads 1 photo over slow 4G to that instance.
+// Usage: [BASE_URL=http://localhost:3204] PERF_TOOLS=<folder with node_modules/puppeteer-core> node scripts/perf/compress-bench.mjs <photo.jpg>
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -11,7 +11,7 @@ const require = createRequire(path.join(process.env.PERF_TOOLS ?? process.cwd(),
 const puppeteer = require("puppeteer-core");
 const photo = readFileSync(process.argv[2]);
 
-/** Inserta un APP1/EXIF con Orientation=6 (girar 90°) justo tras el SOI. */
+/** Inserts an APP1/EXIF with Orientation=6 (rotate 90°) right after the SOI. */
 function withOrientation6(jpeg) {
   const tiff = Buffer.from([0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0]);
   const body = Buffer.concat([Buffer.from("Exif\0\0", "binary"), tiff]);
@@ -72,11 +72,11 @@ const run = (name, src, call, bytes) =>
 
 const bytes = [[...photo], [...photo], [...photo]];
 const oldSrc = oldFn + "\nexport const run = compressOld;";
-const old = await run("antes", oldSrc, "return Promise.all(files.map(mod.run));", bytes);
-const nuevo = await run("después", newModule, "return mod.compressImages(files);", bytes);
+const old = await run("before", oldSrc, "return Promise.all(files.map(mod.run));", bytes);
+const current = await run("after", newModule, "return mod.compressImages(files);", bytes);
 const rot = await run("exif", newModule, "return mod.compressImages(files);", [[...withOrientation6(photo)]]);
 
-// Subida real de 1 foto por "4G lento" (Lighthouse: 1,6 Mb/s bajada, 750 Kb/s subida, 150 ms) contra la app.
+// Real upload of 1 photo over "slow 4G" (Lighthouse: 1.6 Mb/s down, 750 Kb/s up, 150 ms) against the app.
 const base = process.env.BASE_URL;
 let uploads = null;
 if (base) {
@@ -88,7 +88,7 @@ if (base) {
   const upload = (bytes) =>
     page.evaluate(async (bytes) => {
       const form = new FormData();
-      form.append("photos", new File([new Uint8Array(bytes)], "foto.jpg", { type: "image/jpeg" }));
+      form.append("photos", new File([new Uint8Array(bytes)], "photo.jpg", { type: "image/jpeg" }));
       form.append("note", "Pintar sala de 20 m2");
       const t = performance.now();
       const res = await fetch("/api/quotes", { method: "POST", body: form });
@@ -97,13 +97,13 @@ if (base) {
     }, bytes);
   uploads = {
     original: await upload([...photo]),
-    nueva: await upload([...Buffer.alloc(nuevo.sizes[0] * 1024, 7)]),
+    compressed: await upload([...Buffer.alloc(current.sizes[0] * 1024, 7)]),
   };
 }
 await browser.close();
 
-console.log(`Entrada: 3 fotos de ${(photo.length / 1048576).toFixed(1)} MB (CPU 4x más lenta)`);
-console.log("antes   ", JSON.stringify(old));
-console.log("después ", JSON.stringify(nuevo));
-if (uploads) console.log("subida de 1 foto por 4G lento (s):", JSON.stringify(uploads));
-console.log("con EXIF orientación 6 (debe salir vertical):", JSON.stringify(rot));
+console.log(`Input: 3 photos of ${(photo.length / 1048576).toFixed(1)} MB (4x slower CPU)`);
+console.log("before", JSON.stringify(old));
+console.log("after ", JSON.stringify(current));
+if (uploads) console.log("upload of 1 photo over slow 4G (s):", JSON.stringify(uploads));
+console.log("with EXIF orientation 6 (must come out vertical):", JSON.stringify(rot));

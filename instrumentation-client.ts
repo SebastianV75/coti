@@ -1,43 +1,43 @@
-/** Se ejecuta en el navegador antes de hidratar. Analítica, grabación de sesiones y errores. */
-import { usarPostHog } from "@/lib/client/analitica";
-import { limpiarPropiedades, ocultarAtributo, sinIds } from "@/lib/client/analitica-privacidad";
+/** Runs in the browser before hydrating. Analytics, session recording and errors. */
+import { setPostHogClient } from "@/lib/client/analytics";
+import { cleanProperties, hideAttribute, noIds } from "@/lib/client/analytics-privacy";
 
-// Se fija al construir la imagen. Sin llave (desarrollo local, pruebas) no se inicia nada.
-const llave = process.env.NEXT_PUBLIC_POSTHOG_KEY;
+// Set when building the image. Without a key (local development, tests) nothing is started.
+const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
-if (llave) {
-  // Aparte del primer paquete: pesa más que todo el JS compartido de Coti.
-  usarPostHog(
+if (apiKey) {
+  // Separate from the first bundle: it weighs more than all of Coti's shared JS.
+  setPostHogClient(
     import("posthog-js").then(({ default: posthog }) => {
-      posthog.init(llave, {
-        // Proxy propio (next.config.ts): mismo origen, así la CSP no cambia.
+      posthog.init(apiKey, {
+        // Own proxy (next.config.ts): same origin, so the CSP does not change.
         api_host: "/ingest",
-        // Coti no usa feature flags, y su petición (/flags) lleva la primera URL visitada
-        // (con el id de la cotización) sin pasar por before_send.
+        // Coti does not use feature flags, and its request (/flags) carries the first visited URL
+        // (with the quote id) without going through before_send.
         advanced_disable_feature_flags: true,
         ui_host: "https://us.posthog.com",
         defaults: "2026-05-30",
         capture_exceptions: true,
-        // Los clics automáticos van sin texto ni atributos: traen nombres, montos y links de WhatsApp.
+        // Automatic clicks go without text or attributes: they carry names, amounts and WhatsApp links.
         mask_all_text: true,
         mask_all_element_attributes: true,
-        before_send: (evento) =>
-          evento && {
-            ...evento,
-            properties: limpiarPropiedades(evento.properties),
-            $set: limpiarPropiedades(evento.$set),
-            $set_once: limpiarPropiedades(evento.$set_once),
+        before_send: (event) =>
+          event && {
+            ...event,
+            properties: cleanProperties(event.properties),
+            $set: cleanProperties(event.$set),
+            $set_once: cleanProperties(event.$set_once),
           },
-        // Consola, cuerpos, cabeceras y canvas quedan apagados aunque se activen en el panel.
+        // Console, bodies, headers and canvas stay off even if they are enabled in the dashboard.
         enable_recording_console_log: false,
         session_recording: {
           maskAllInputs: true,
-          // Lo que se oculta se marca con la clase ph-mask. Además, el título de la pestaña y el
-          // aviso de cambio de página de Next repiten el nombre del cliente.
+          // What is hidden is marked with the ph-mask class. Also, the tab title and the
+          // Next page-change announcer repeat the client's name.
           maskTextClass: "ph-mask",
           maskTextSelector: "title, #__next-route-announcer__",
-          maskAttributeFn: (nombre, valor) => ocultarAtributo(nombre, valor, window.location.origin),
-          maskCapturedNetworkRequestFn: (peticion) => ({ ...peticion, name: peticion.name && sinIds(peticion.name) }),
+          maskAttributeFn: (name, value) => hideAttribute(name, value, window.location.origin),
+          maskCapturedNetworkRequestFn: (httpRequest) => ({ ...httpRequest, name: httpRequest.name && noIds(httpRequest.name) }),
           recordHeaders: false,
           recordBody: false,
           captureJsonLd: false,

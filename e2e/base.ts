@@ -1,19 +1,19 @@
 import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import type { Quote } from "../lib/types";
-import type { QuoteResumen } from "../lib/quote-listado";
+import type { QuoteSummary } from "../lib/quote-summary";
 
-export { PORT } from "./entorno";
-export { vencerSeguimiento } from "./datos";
+export { PORT } from "./env";
+export { expireFollowUp } from "./data";
 
 type Fixtures = {
-  /** Patrones de mensajes de consola que este test permite de forma explícita. */
+  /** Patterns of console messages that this test explicitly allows. */
   allowConsole: RegExp[];
-  /** URLs externas que la página intentó abrir (se responden con una página vacía). */
+  /** External URLs the page tried to open (answered with an empty page). */
   externalHits: string[];
-  /** Falla el test si hay errores de consola, errores de página o de hidratación. */
+  /** Fails the test if there are console errors, page errors or hydration errors. */
   consoleGuard: (context: BrowserContext) => Promise<void>;
-  /** Página de alguien sin sesión: el cliente que abre su link o quien visita Coti por primera vez. */
-  cliente: Page;
+  /** Page of someone without a session: the client who opens their link or who visits Coti for the first time. */
+  client: Page;
 };
 
 export const test = base.extend<Fixtures>({
@@ -39,8 +39,8 @@ export const test = base.extend<Fixtures>({
         page.on("pageerror", (err) => problems.push(`[pageerror] ${err.message}`));
       };
 
-      const vigilar = async (ctx: BrowserContext) => {
-        // Sin red externa: todo lo que no sea localhost se responde en local.
+      const watchContext = async (ctx: BrowserContext) => {
+        // No external network: everything that is not localhost is answered locally.
         await ctx.route(
           (url) => /^https?:$/.test(url.protocol) && url.hostname !== "localhost",
           async (route) => {
@@ -55,16 +55,16 @@ export const test = base.extend<Fixtures>({
         ctx.on("page", watch);
         for (const p of ctx.pages()) watch(p);
       };
-      await vigilar(context);
+      await watchContext(context);
 
-      await use(vigilar);
+      await use(watchContext);
 
-      expect(problems, "La consola del navegador debe quedar sin errores").toEqual([]);
+      expect(problems, "The browser console must have no errors").toEqual([]);
     },
     { auto: true },
   ],
-  cliente: async ({ browser, consoleGuard }, use) => {
-    // newContext hereda las opciones del proyecto (celular o escritorio) y la sesión: la sesión se vacía.
+  client: async ({ browser, consoleGuard }, use) => {
+    // newContext inherits the project options (phone or desktop) and the session: the session is emptied.
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     await consoleGuard(ctx);
     await use(await ctx.newPage());
@@ -74,7 +74,7 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-/** Igual que lib/format.ts money2, pero escrito aparte para no depender del código bajo prueba. */
+/** Same as lib/format.ts money2, but written separately so it does not depend on the code under test. */
 export function mx2(n: number): string {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 }).format(n);
 }
@@ -88,7 +88,7 @@ export function mx0(n: number): string {
   }).format(n);
 }
 
-/** Crea una cotización por la API (modo demo) para pruebas que cambian de estado. */
+/** Creates a quote through the API (demo mode) for tests that change state. */
 export async function createQuote(request: APIRequestContext, note = "Impermeabilizar azotea de la señora Laura"): Promise<Quote> {
   const res = await request.post("/api/quotes", { multipart: { note } });
   expect(res.status()).toBe(200);
@@ -97,10 +97,10 @@ export async function createQuote(request: APIRequestContext, note = "Impermeabi
   return body.quote;
 }
 
-export async function listQuotes(request: APIRequestContext): Promise<(Quote & Pick<QuoteResumen, "vencida">)[]> {
+export async function listQuotes(request: APIRequestContext): Promise<(Quote & Pick<QuoteSummary, "overdue">)[]> {
   const res = await request.get("/api/quotes");
   expect(res.ok()).toBe(true);
-  return ((await res.json()) as { quotes: (Quote & Pick<QuoteResumen, "vencida">)[] }).quotes;
+  return ((await res.json()) as { quotes: (Quote & Pick<QuoteSummary, "overdue">)[] }).quotes;
 }
 
 export async function getQuote(request: APIRequestContext, id: string): Promise<Quote> {
@@ -110,20 +110,20 @@ export async function getQuote(request: APIRequestContext, id: string): Promise<
 }
 
 /**
- * Estado guardado después de un clic. La pantalla lo muestra antes de que el servidor responda,
- * así que leer la API una sola vez puede traer todavía el estado anterior.
+ * Saved state after a click. The screen shows it before the server responds,
+ * so reading the API just once may still return the previous state.
  */
-export async function expectEstado(request: APIRequestContext, id: string, status: Quote["status"]) {
+export async function expectStatus(request: APIRequestContext, id: string, status: Quote["status"]) {
   await expect.poll(async () => (await getQuote(request, id)).status).toBe(status);
 }
 
-/** Sin desbordamiento horizontal: en celular es el defecto más común. */
+/** No horizontal overflow: on a phone it is the most common defect. */
 export async function expectNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow, "La página no debe desbordar en horizontal").toBeLessThanOrEqual(1);
+  expect(overflow, "The page must not overflow horizontally").toBeLessThanOrEqual(1);
 }
 
-/** Texto contiguo sin importar los saltos entre elementos (textContent no lleva espacios entre bloques). */
-export function juntos(...partes: string[]): RegExp {
-  return new RegExp(partes.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
+/** Contiguous text regardless of the breaks between elements (textContent has no spaces between blocks). */
+export function together(...parts: string[]): RegExp {
+  return new RegExp(parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
 }

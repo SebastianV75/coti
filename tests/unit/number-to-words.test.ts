@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { totalInWords } from "@/lib/number-to-words";
+
+describe("totalConLetra", () => {
+  it.each([
+    [0, "Cero pesos 00/100 M.N."],
+    [1, "Un peso 00/100 M.N."],
+    [2, "Dos pesos 00/100 M.N."],
+    [15, "Quince pesos 00/100 M.N."],
+    [21, "Veintiún pesos 00/100 M.N."],
+    [31, "Treinta y un pesos 00/100 M.N."],
+    [100, "Cien pesos 00/100 M.N."],
+    [101, "Ciento un pesos 00/100 M.N."],
+    [999, "Novecientos noventa y nueve pesos 00/100 M.N."],
+    [1000, "Mil pesos 00/100 M.N."],
+    [1001, "Mil un pesos 00/100 M.N."],
+    [2000, "Dos mil pesos 00/100 M.N."],
+    [21000, "Veintiún mil pesos 00/100 M.N."],
+    [100000, "Cien mil pesos 00/100 M.N."],
+    [18560.5, "Dieciocho mil quinientos sesenta pesos 50/100 M.N."],
+    [26355.2, "Veintiséis mil trescientos cincuenta y cinco pesos 20/100 M.N."],
+    [1000000, "Un millón de pesos 00/100 M.N."],
+    [1000001, "Un millón un pesos 00/100 M.N."],
+    [2500000, "Dos millones quinientos mil pesos 00/100 M.N."],
+    [21000000, "Veintiún millones de pesos 00/100 M.N."],
+    [1.05, "Un peso 05/100 M.N."],
+    [0.5, "Cero pesos 50/100 M.N."],
+  ])("%s", (amount, expected) => {
+    expect(totalInWords(amount)).toBe(expected);
+  });
+
+  it("rounds the cents without losing the carry", () => {
+    expect(totalInWords(99.999)).toBe("Cien pesos 00/100 M.N.");
+    expect(totalInWords(1234.567)).toBe("Mil doscientos treinta y cuatro pesos 57/100 M.N.");
+  });
+
+  it("returns empty for non-finite values", () => {
+    expect(totalInWords(NaN)).toBe("");
+    expect(totalInWords(Infinity)).toBe("");
+  });
+});

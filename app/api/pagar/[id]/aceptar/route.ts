@@ -1,66 +1,66 @@
 import { after, NextRequest, NextResponse } from "next/server";
-import { avisarNegocio, avisoDeAceptada } from "@/lib/avisos";
-import { duenoDe, negocioDeUsuario } from "@/lib/business-store";
+import { notifyBusiness, acceptedNotice } from "@/lib/notifications";
+import { ownerOf, businessOfUser } from "@/lib/business-store";
 import { errorResponse, toErrorResponse } from "@/lib/errors";
 import { getPostHogServer } from "@/lib/posthog-server";
-import { aceptarPorCliente } from "@/lib/quote-store";
+import { acceptByClient } from "@/lib/quote-store";
 import { parseId } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
-import { usuarioDe } from "@/lib/sesion";
+import { userOf } from "@/lib/session";
 import type { Quote } from "@/lib/types";
 
 export const runtime = "nodejs";
 
-/** El cliente acepta desde su link, sin cuenta: el id de la cotización es un UUID al azar. */
+/** The client accepts from their link, without an account: the quote id is a random UUID. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const id = parseId((await params).id);
-    // La versión que vio el cliente (versionCliente): sin ella no se acepta a ciegas.
+    // The version the client saw (clientVersion): without it, nothing is accepted blindly.
     const body = (await readJsonLimited(req, 1024)) as { version?: unknown } | null;
     const version = typeof body?.version === "string" ? body.version : "";
-    const r = await aceptarPorCliente(id, version);
+    const r = await acceptByClient(id, version);
     if (!r.ok) {
       if (r.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
-      if (r.reason === "cambio") {
+      if (r.reason === "change") {
         return errorResponse("El negocio actualizó esta cotización. Recargue la página para ver la versión nueva antes de aceptarla.", 409);
       }
-      return r.reason === "sin_conceptos"
+      return r.reason === "no_concepts"
         ? errorResponse("El negocio todavía está preparando esta cotización. Ábrela otra vez cuando te avise.", 400)
         : errorResponse("Esta cotización ya no está vigente. Pídele al negocio una nueva.", 400);
     }
-    const { avisarA, quote } = r;
-    // Después de responder: el cliente no espera al servicio push ni ve sus fallas.
-    if (avisarA) enSegundoPlano(() => avisarAlDueno(req.headers, avisarA, quote));
+    const { notifyTo, quote } = r;
+    // After responding: the client does not wait for the push service nor see its failures.
+    if (notifyTo) inBackground(() => notifyOwner(req.headers, notifyTo, quote));
     return NextResponse.json({ status: quote.status });
   } catch (err) {
     return toErrorResponse(err, "POST /api/pagar/[id]/aceptar");
   }
 }
 
-/** `after` de Next; si no hay dónde dejar la tarea, corre suelta: la aceptación ya quedó guardada. */
-function enSegundoPlano(tarea: () => Promise<void>) {
+/** Next's `after`; if there is nowhere to leave the task, it runs detached: the acceptance is already saved. */
+function inBackground(task: () => Promise<void>) {
   try {
-    after(tarea);
+    after(task);
   } catch {
-    void tarea();
+    void task();
   }
 }
 
-/** Si quien tocó "Acepto" es el propio dueño probando su link, no hay nada que avisarle ni que medir. */
-async function avisarAlDueno(headers: Headers, negocioId: string, quote: Quote) {
+/** If the one who tapped "Acepto" is the owner testing their own link, there is nothing to notify or measure. */
+async function notifyOwner(headers: Headers, businessId: string, quote: Quote) {
   try {
-    const usuario = headers.get("cookie") ? await usuarioDe(headers) : null;
-    if (usuario && (await negocioDeUsuario(usuario.id))?.id === negocioId) return;
-    await avisarNegocio(negocioId, avisoDeAceptada(quote));
-    await medirAceptada(negocioId);
+    const user = headers.get("cookie") ? await userOf(headers) : null;
+    if (user && (await businessOfUser(user.id))?.id === businessId) return;
+    await notifyBusiness(businessId, acceptedNotice(quote));
+    await measureAccepted(businessId);
   } catch (err) {
-    console.error("[coti] no se pudo preparar el aviso de cotización aceptada:", err);
+    console.error("[coti] could not prepare the quote accepted notification:", err);
   }
 }
 
-/** Se le anota al dueño, para que el embudo siga siendo suyo. Del cliente no va nada. */
-async function medirAceptada(negocioId: string) {
+/** It is recorded for the owner, so the funnel stays theirs. Nothing about the client is sent. */
+async function measureAccepted(businessId: string) {
   const posthog = getPostHogServer();
-  const dueno = posthog && (await duenoDe(negocioId));
-  if (dueno) posthog.capture({ distinctId: dueno, event: "quote_accepted_by_client" });
+  const owner = posthog && (await ownerOf(businessId));
+  if (owner) posthog.capture({ distinctId: owner, event: "quote_accepted_by_client" });
 }

@@ -1,4 +1,4 @@
-/* Marca de WhatsApp: lucide no trae logos de marcas y el usuario la reconoce al instante. */
+/* WhatsApp logo: lucide has no brand logos and the user recognizes it instantly. */
 export default function WhatsAppIcon(props: React.ComponentProps<"svg">) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...props}>

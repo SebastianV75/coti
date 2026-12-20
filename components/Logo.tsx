@@ -2,9 +2,9 @@ import { WORDMARK } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 /*
- * Marca de Coti: "coti" en Archivo condensada, como rótulo, y el punto
- * cuadrado azul eléctrico. Se dibuja con los trazos de lib/brand.ts para que sea
- * idéntica al ícono y a las imágenes para compartir.
+ * Coti brand mark: "coti" in condensed Archivo, like a sign, and the electric
+ * blue square dot. It is drawn with the strokes of lib/brand.ts so it is
+ * identical to the icon and to the share images.
  */
 export default function Logo({
   tone = "ink",
@@ -16,16 +16,16 @@ export default function Logo({
   className?: string;
 }) {
   const { dot } = WORDMARK;
-  // Ancho explícito: dentro de un flex en columna el SVG se estiraría y quedaría centrado.
+  // Explicit width: inside a column flex the SVG would stretch and end up centered.
   const height = size === "sm" ? 1.125 : 1.375;
-  // "fluid": ocupa el ancho de su contenedor (la marca grande del pie de la portada).
-  const medida = size === "fluid" ? { width: "100%", height: "auto" } : { height: `${height}rem`, width: `${(height * WORDMARK.w) / WORDMARK.h}rem` };
+  // "fluid": takes the width of its container (the large brand in the landing page footer).
+  const measurement = size === "fluid" ? { width: "100%", height: "auto" } : { height: `${height}rem`, width: `${(height * WORDMARK.w) / WORDMARK.h}rem` };
   return (
     <svg
       viewBox={`0 0 ${WORDMARK.w} ${WORDMARK.h}`}
       role="img"
       aria-label="Coti"
-      style={medida}
+      style={measurement}
       className={cn(
         "block shrink-0",
         tone === "paper" ? "text-console-foreground" : "text-foreground",

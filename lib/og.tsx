@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { BRAND_COLORS as C, WORDMARK } from "@/lib/brand";
 
 /*
- * Piezas comunes de las imágenes para compartir (WhatsApp, redes): las mismas
- * fuentes, colores y la línea de corte de la app, para que el link se vea como
- * Coti y no como una tarjeta genérica.
+ * Shared pieces of the images for sharing (WhatsApp, social networks): the same
+ * fonts, colors and the cut line of the app, so the link looks like
+ * Coti and not like a generic card.
  */
 
 export const OG_SIZE = { width: 1200, height: 630 };
@@ -16,7 +16,7 @@ const FONT_DIR = join(process.cwd(), "assets/fonts");
 type OgFont = { name: string; data: Buffer; weight: 400 | 500 | 600 | 800; style: "normal" };
 let fonts: Promise<OgFont[]> | undefined;
 
-/** Geist gruesa para títulos y montos, normal para texto y Geist Mono para folios. Instancias fijas de app/fonts: ImageResponse no lee woff2. */
+/** Bold Geist for titles and amounts, normal for text and Geist Mono for folios. Fixed instances from app/fonts: ImageResponse does not read woff2. */
 export function ogFonts(): Promise<OgFont[]> {
   fonts ??= Promise.all([
     readFile(join(FONT_DIR, "Geist-ExtraBold.ttf")),
@@ -51,8 +51,8 @@ export const OG_TONES = {
   },
 } as const;
 
-/** Tamaño de letra para un monto: hasta $999,999.99 (11 caracteres) cabe completo; más largo, se reduce. */
-export const ogMontoSize = (monto: string, base: number) => Math.round(base * Math.min(1, 11 / monto.length));
+/** Font size for an amount: up to $999,999.99 (11 characters) fits whole; longer, it shrinks. */
+export const ogMontoSize = (amount: string, base: number) => Math.round(base * Math.min(1, 11 / amount.length));
 
 export type OgTone = keyof typeof OG_TONES;
 
@@ -71,8 +71,8 @@ export function OgWordmark({ height, tone }: { height: number; tone: OgTone }) {
   );
 }
 
-/** Línea de corte del ticket: los mismos guiones que Ruler en la app, a escala de la imagen. */
-function Corte({ color }: { color: string }) {
+/** Cut line of the ticket: the same dashes as Ruler in the app, at the image's scale. */
+function Cut({ color }: { color: string }) {
   return (
     <div style={{ display: "flex", width: "100%", height: 4, overflow: "hidden" }}>
       {Array.from({ length: 44 }, (_, i) => (
@@ -82,7 +82,7 @@ function Corte({ color }: { color: string }) {
   );
 }
 
-/** Folio en mono y azul, sin marco, como en la app. */
+/** Folio in mono and blue, without a frame, as in the app. */
 export function OgFolio({ children, tone }: { children: ReactNode; tone: OgTone }) {
   return (
     <div style={{ display: "flex", fontFamily: "Mono", fontSize: 30, letterSpacing: 1, color: OG_TONES[tone].accentText }}>
@@ -127,7 +127,7 @@ export function OgFrame({
             <OgWordmark height={64} tone={tone} />
             {corner}
           </div>
-          <Corte color={t.cut} />
+          <Cut color={t.cut} />
         </div>
         {children}
       </div>
@@ -135,7 +135,7 @@ export function OgFrame({
   );
 }
 
-/** Etiqueta en mayúsculas y mono, como los encabezados de la nota de remisión. */
+/** Uppercase mono label, like the headers of the delivery note. */
 export function OgLabel({ children, tone }: { children: ReactNode; tone: OgTone }) {
   return (
     <div

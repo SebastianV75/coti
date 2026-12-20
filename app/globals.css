@@ -4,7 +4,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Permite fijar hover, foco y presionado con data-preview en /sistema. */
+/* Allows pinning hover, focus and pressed with data-preview in /sistema. */
 @custom-variant hover {
   @media (hover: hover) {
     &:hover {
@@ -19,15 +19,15 @@
 @custom-variant active (&:active, &[data-preview~="active"]);
 
 /*
- * Coti · hueso, tinta y un solo azul eléctrico: la cotización como ticket.
- * Rótulo de ferretería para títulos, nota de remisión para folios y medidas.
- * Primitivos por tono; los componentes solo usan los tokens de rol de abajo.
- * Contraste medido (WCAG 2.x) en /sistema. Texto >= 4.5:1, bordes de control >= 3:1.
+ * Coti · bone, ink and a single electric blue: the quote as a ticket.
+ * Hardware-store sign lettering for titles, delivery-note type for folios and measurements.
+ * Primitives by tone; components only use the role tokens below.
+ * Contrast measured (WCAG 2.x) in /sistema. Text >= 4.5:1, control borders >= 3:1.
  */
 :root {
   color-scheme: light;
 
-  /* Primitivos */
+  /* Primitives */
   --paper-50: #ffffff;
   --paper-100: #f3f1eb;
   --paper-150: #ebe8e0;
@@ -41,7 +41,7 @@
   --ink-900: #111111;
   --ink-950: #0d0d0c;
   --ink-000: #000000;
-  --obra-300: #f3cf4a;
+  --site-300: #f3cf4a;
   --cobalt-50: #f5f6ff;
   --cobalt-100: #e6e8fe;
   --cobalt-500: #2b3df0;
@@ -58,7 +58,7 @@
   --brick-700: #a1311c;
   --brick-900: #6f1f10;
 
-  /* Roles shadcn */
+  /* shadcn roles */
   --background: var(--paper-100);
   --foreground: var(--ink-900);
   --card: var(--paper-50);
@@ -81,14 +81,14 @@
   --ring: var(--cobalt-500);
   --radius: 0.5rem;
 
-  /* Roles propios */
+  /* Own roles */
   --primary-hover: var(--cobalt-600);
   --primary-text: var(--cobalt-700);
   --primary-soft: var(--cobalt-100);
   --primary-soft-foreground: var(--cobalt-800);
   --inverse: var(--ink-900);
   --inverse-hover: #2a2a2a;
-  --highlight: var(--obra-300);
+  --highlight: var(--site-300);
   --highlight-foreground: var(--ink-900);
   --inverse-foreground: var(--paper-100);
   --success: var(--leaf-700);
@@ -100,17 +100,17 @@
   --destructive-soft: var(--brick-100);
   --neutral-soft: var(--paper-200);
   --neutral-soft-foreground: var(--stone-700);
-  /* Línea de corte: los guiones del ticket. Decorativa, no delimita controles. */
+  /* Cut line: the ticket's dashes. Decorative, does not delimit controls. */
   --cut: var(--paper-500);
-  /* Canto de las teclas: la cara de abajo de un botón con relieve. */
+  /* Key edge: the underside of a button with relief. */
   --primary-edge: var(--cobalt-800);
   --inverse-edge: var(--ink-000);
   --destructive-edge: var(--brick-900);
   --neutral-edge: var(--paper-500);
-  /* Luz de arriba sobre una tecla de color. */
+  /* Light from above on a colored key. */
   --shine: rgb(255 255 255 / 0.24);
 
-  /* Consola del agente: superficie oscura de la pantalla /nueva. */
+  /* Agent console: dark surface of the /nueva screen. */
   --console: var(--ink-950);
   --console-foreground: #eeece6;
   --console-muted: #aeaaa0;
@@ -201,30 +201,30 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Ancho de página (components/Contenedor.tsx). */
-  --container-pagina: 1120px;
+  /* Page width (components/Container.tsx). */
+  --container-page: 1120px;
 
-  /* Tamaños de letra para los componentes de ui/; las pantallas usan type-*. `xs` es 13 px, el mínimo. */
+  /* Font sizes for the ui/ components; screens use type-*. `xs` is 13 px, the minimum. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.4;
   --text-lg: 1.0625rem;
   --text-lg--line-height: 1.5;
 
-  /* Escala de radios: cada paso tiene un uso. */
-  --radius-sm: 4px; /* acentos pequeños, miniaturas */
-  --radius-md: 6px; /* elementos de menú, celdas */
-  --radius-lg: 6px; /* botones chicos, avisos */
-  --radius-xl: 8px; /* botones, campos, avisos */
-  --radius-2xl: 10px; /* tarjetas, diálogos */
-  --radius-3xl: 12px; /* consola, contenedores grandes */
-  --radius-4xl: 9999px; /* botón de grabar */
+  /* Radius scale: each step has a use. */
+  --radius-sm: 4px; /* small accents, thumbnails */
+  --radius-md: 6px; /* menu items, cells */
+  --radius-lg: 6px; /* small buttons, notices */
+  --radius-xl: 8px; /* buttons, fields, notices */
+  --radius-2xl: 10px; /* cards, dialogs */
+  --radius-3xl: 12px; /* console, large containers */
+  --radius-4xl: 9999px; /* record button */
 }
 
 /*
- * Movimiento. Curvas fuertes: las de CSS son demasiado suaves.
- * ease-out para entrar y responder, ease-in-out para mover en pantalla.
- * `ease-in` no se usa: arranca lento y la interfaz se siente pesada.
- * Duraciones: presionar 160 ms, avisos y menús 200 ms, diálogos 200/150 ms.
+ * Motion. Strong curves: the CSS ones are too soft.
+ * ease-out to enter and respond, ease-in-out to move on screen.
+ * `ease-in` is not used: it starts slow and the interface feels heavy.
+ * Durations: press 160 ms, notices and menus 200 ms, dialogs 200/150 ms.
  */
 @theme {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -233,8 +233,8 @@
 }
 
 /*
- * Elevación: papel sobre papel. Sombras cálidas, nunca grises puros.
- * La primera capa es un filo de 1 px que hace de borde sin verse como borde.
+ * Elevation: paper on paper. Warm shadows, never pure grays.
+ * The first layer is a 1 px edge that acts as a border without looking like one.
  */
 @theme {
   --shadow-xs: 0 1px 0 rgb(48 40 16 / 0.06);
@@ -245,14 +245,14 @@
     0 0 0 1px rgb(48 40 16 / 0.07), 0 3px 6px -2px rgb(48 40 16 / 0.12), 0 22px 40px -22px rgb(48 40 16 / 0.4);
   --shadow-xl:
     0 0 0 1px rgb(48 40 16 / 0.07), 0 6px 12px -4px rgb(48 40 16 / 0.14), 0 34px 70px -28px rgb(48 40 16 / 0.5);
-  /* Zona hundida: filtros, "Qué sigue", campos. */
+  /* Sunken area: filters, "Qué sigue", fields. */
   --inset-shadow-well: inset 0 2px 4px -1px rgb(48 40 16 / 0.13), inset 0 0 0 1px rgb(48 40 16 / 0.05);
 }
 
 /*
- * Escala tipográfica. Nada por debajo de 13 px: lo leen a pleno sol.
- * Geist gruesa y apretada para títulos y totales, normal para leer.
- * Geist Mono para folios, renglones y etiquetas, como la impresión de un ticket.
+ * Type scale. Nothing below 13 px: it is read in full sun.
+ * Geist heavy and tight for titles and totals, normal for reading.
+ * Geist Mono for folios, line items and labels, like a ticket printout.
  */
 @utility type-display {
   font-family: var(--font-display);
@@ -262,8 +262,8 @@
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
-/* Solo el hero de la portada: el título más grande de Coti. */
-/* Va dentro de un @container: crece con el ancho de su columna, no con el de la pantalla. */
+/* Only the landing page hero: Coti's largest title. */
+/* Goes inside a @container: it grows with the width of its column, not with the screen's. */
 @utility type-hero {
   font-family: var(--font-display);
   font-size: clamp(2.5rem, 10.5cqi, 5rem);
@@ -360,57 +360,57 @@
   html {
     @apply font-sans antialiased;
   }
-  /* La barra de arriba (TopBar) es fija: el foco y los anclajes quedan debajo de ella, no tapados. */
+  /* The top bar (TopBar) is fixed: focus and anchors end up below it, not covered. */
   html:has([data-slot="topbar"]) {
     scroll-padding-top: 5.5rem;
   }
   /*
-   * Barra de secciones abajo en celular (TopBar). --barra-app es su alto: lo que va pegado abajo
-   * (la barra de guardar, los avisos) se sube eso, y la página reserva ese espacio al final.
+   * Section bar at the bottom on phones (TopBar). --app-bar is its height: whatever is stuck to the bottom
+   * (the save bar, the notices) is raised by that amount, and the page reserves that space at the end.
    */
   :root {
-    --barra-app: 0px;
+    --app-bar: 0px;
   }
-  html:has([data-slot="barra-app"]) {
+  html:has([data-slot="app-bar"]) {
     @media (width < 40rem) {
-      --barra-app: calc(3.5rem + 1.5px + env(safe-area-inset-bottom, 0px));
-      scroll-padding-bottom: calc(var(--barra-app) + 1rem);
+      --app-bar: calc(3.5rem + 1.5px + env(safe-area-inset-bottom, 0px));
+      scroll-padding-bottom: calc(var(--app-bar) + 1rem);
       body {
-        padding-bottom: var(--barra-app);
+        padding-bottom: var(--app-bar);
       }
     }
   }
   /*
-   * Escritorio (desde xl): la barra de arriba se vuelve la lateral fija (BarraLateral). El cuerpo
-   * deja libre su ancho, --barra-lateral, y ya no hace falta reservar arriba el alto de una barra.
-   * Angosta (`data-sidebar="rail"`, ColapsarBarra) queda en 4rem: solo íconos.
+   * Desktop (from xl): the top bar becomes the fixed sidebar (Sidebar). The body leaves its width
+   * free, --sidebar-width, and there is no longer a bar height to reserve at the top.
+   * Narrow (`data-sidebar="rail"`, SidebarToggle) it is 4rem: icons only.
    */
   html:has([data-slot="sidebar"]) {
-    --barra-lateral: 15rem;
+    --sidebar-width: 15rem;
     @media (width >= 80rem) {
       scroll-padding-top: 1.5rem;
       body {
-        padding-inline-start: calc(var(--barra-lateral) + env(safe-area-inset-left, 0px));
+        padding-inline-start: calc(var(--sidebar-width) + env(safe-area-inset-left, 0px));
         transition: padding-inline-start 200ms var(--ease-out);
       }
     }
   }
   html[data-sidebar="rail"] {
-    --barra-lateral: 4rem;
+    --sidebar-width: 4rem;
   }
-  /* Barra de continuar pegada abajo en celular (bienvenida): el campo enfocado queda arriba de ella. */
-  html:has([data-slot="barra-fija"]) {
+  /* Continue bar stuck to the bottom on phones (bienvenida): the focused field stays above it. */
+  html:has([data-slot="sticky-bar"]) {
     @media (width < 40rem) {
-      scroll-padding-bottom: calc(var(--barra-app) + 10rem);
+      scroll-padding-bottom: calc(var(--app-bar) + 10rem);
     }
   }
   body {
     @apply bg-background text-foreground;
-    /* Con el celular de lado, la muesca no tapa el contenido. De pie vale 0. */
+    /* With the phone on its side, the notch does not cover the content. Upright it is 0. */
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
-  /* En celular: sin el destello gris del navegador al tocar ni la espera por un doble toque.
-     Cada control muestra su propia respuesta al presionarlo. */
+  /* On phones: without the browser's gray flash on tap or the wait for a double tap.
+     Each control shows its own response when pressed. */
   html {
     -webkit-tap-highlight-color: transparent;
   }
@@ -421,7 +421,7 @@
   select {
     touch-action: manipulation;
   }
-  a[href]:not([data-slot="button"], .group, [data-pestana]):active {
+  a[href]:not([data-slot="button"], .group, [data-tab]):active {
     opacity: 0.65;
   }
   ::selection {
@@ -430,24 +430,24 @@
   }
 }
 
-/* Sin capa para ganarle a las utilidades del botón: el flotante de "Nueva cotización" taparía la barra de guardar. */
+/* Without a layer so it beats the button utilities: the floating "Nueva cotización" would cover the save bar. */
 @media (width < 40rem) {
-  html:has([data-slot="barra-fija"]) [data-flotante] {
+  html:has([data-slot="sticky-bar"]) [data-floating] {
     display: none;
   }
 }
 
-/* Foco visible y grueso: se ve a pleno sol. Sin capa para ganarle a outline-none.
-   Los campos usan su propio anillo. Lo que solo recibe el foco por código (tabindex="-1", como
-   el título de un formulario que se abre) no lleva anillo: nadie llegó ahí con el teclado. */
+/* Visible, thick focus: it is seen in full sun. Without a layer so it beats outline-none.
+   Fields use their own ring. What only receives focus from code (tabindex="-1", like
+   the title of a form that opens) gets no ring: nobody got there with the keyboard. */
 :is(a[href], button, summary, label, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):is(:focus-visible, [data-preview~="focus"]) {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
 
 /*
- * Página en camino: la línea de corte de la barra se llena de izquierda a derecha. Espera
- * 120 ms para no parpadear cuando la página ya estaba lista. Lo marca components/Enlace.tsx.
+ * Page on its way: the bar's cut line fills from left to right. It waits
+ * 120 ms so it does not flicker when the page was already ready. Marked by components/AppLink.tsx.
  */
 [data-slot="topbar"]::after {
   content: "";
@@ -462,53 +462,52 @@
   pointer-events: none;
 }
 /*
- * Barra lateral: el ancho se mueve con el del cuerpo (200 ms). Al angostarla, los nombres se
- * desvanecen mientras el ancho los recorta; los íconos no se mueven. Sin capa: le gana a `flex`.
+ * Sidebar: its width moves with the body's (200 ms). When it narrows, the names fade while the
+ * width clips them; the icons do not move. Without a layer so it beats `flex`.
  */
 [data-slot="sidebar"] {
-  width: var(--barra-lateral);
+  width: var(--sidebar-width);
   transition: width 200ms var(--ease-out);
-  & [data-etiqueta] {
+  & [data-rail-hidden] {
     transition: opacity 150ms var(--ease-out), visibility 150ms;
   }
 }
-html[data-sidebar="rail"] [data-slot="sidebar"] [data-etiqueta] {
+html[data-sidebar="rail"] [data-slot="sidebar"] [data-rail-hidden] {
   opacity: 0;
 }
-/* El logo queda sin ancho: fuera también del teclado. Los demás solo se desvanecen, para conservar su nombre accesible. */
-html[data-sidebar="rail"] [data-slot="sidebar"] a[data-etiqueta] {
+/* The logo is left with no width: out of the keyboard's way too. The others only fade, to keep their accessible name. */
+html[data-sidebar="rail"] [data-slot="sidebar"] a[data-rail-hidden] {
   visibility: hidden;
 }
-/* Escritorio: cada pantalla entra con un leve ascenso, sin esperar nada. */
+/* Desktop: each screen enters with a slight rise, without waiting for anything. */
 @media (width >= 80rem) and (prefers-reduced-motion: no-preference) {
   html:has([data-slot="sidebar"]) main {
-    animation: entrar 180ms var(--ease-out);
+    animation: screen-enter 180ms var(--ease-out);
   }
 }
-@keyframes entrar {
+@keyframes screen-enter {
   from {
     opacity: 0;
     translate: 0 6px;
   }
 }
-
-/* Con barra lateral la de arriba no tiene alto: la línea corre por el borde de arriba del contenido. */
+/* With the sidebar, the top bar has no height: the line runs along the top edge of the content. */
 @media (width >= 80rem) {
-  [data-slot="topbar"]::after {
+  [data-slot="topbar"]:has([data-slot="sidebar"])::after {
     top: 0;
     bottom: auto;
   }
 }
-html:has([data-pendiente]) [data-slot="topbar"]::after {
-  animation: en-camino 6s var(--ease-out) 120ms forwards;
+html:has([data-pending]) [data-slot="topbar"]::after {
+  animation: on-the-way 6s var(--ease-out) 120ms forwards;
 }
-@keyframes en-camino {
+@keyframes on-the-way {
   from { scale: 0 1; opacity: 1; }
   to { scale: 0.92 1; opacity: 1; }
 }
 
-/* Movimiento reducido: se quita el desplazamiento y la escala, no la información.
-   Los cambios de color y opacidad siguen, cortos, porque ayudan a entender qué cambió. */
+/* Reduced motion: the displacement and the scale are removed, not the information.
+   Color and opacity changes stay, short, because they help to understand what changed. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -517,16 +516,16 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
-  /* Solo color y opacidad: los cambios de transform quedan instantáneos. */
+  /* Only color and opacity: transform changes are instant. */
   * {
     transition-property: color, background-color, border-color, opacity, box-shadow !important;
     transition-duration: 120ms !important;
   }
 }
 
-/* ---- Motivos del oficio ---- */
+/* ---- Trade motifs ---- */
 
-/* Línea de corte del ticket: guiones como los de la impresión térmica. */
+/* Ticket cut line: dashes like those of thermal printing. */
 @utility bg-ruler {
   background-image: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 11px);
   background-size: 100% 1.5px;
@@ -534,7 +533,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   background-position: left center;
 }
 
-/* La línea de corte se imprime de izquierda a derecha. */
+/* The cut line is printed from left to right. */
 @keyframes measure {
   from { clip-path: inset(0 100% 0 0); }
   to { clip-path: inset(0 0 0 0); }
@@ -544,8 +543,8 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 }
 
 /*
- * Ticket: bordes de arriba y de abajo perforados, como un comprobante arrancado.
- * La máscara recorta la sombra propia: la elevación va en el padre con `ticket-shadow`.
+ * Ticket: perforated top and bottom edges, like a torn-off receipt.
+ * The mask clips its own shadow: the elevation goes on the parent with `ticket-shadow`.
  */
 @utility edge-perforated {
   --hole: radial-gradient(circle 5px at 50% 0, transparent 4.5px, #000 5px);
@@ -556,8 +555,8 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   mask-composite: intersect;
 }
 
-/* Hoja de libreta cuadriculada: donde se cotizaba antes. Solo el hero de la portada. */
-@utility bg-libreta {
+/* Grid notebook sheet: where quotes used to be made. Only the landing page hero. */
+@utility bg-notebook {
   background-image:
     linear-gradient(var(--border) 1px, transparent 1px),
     linear-gradient(90deg, var(--border) 1px, transparent 1px);
@@ -565,7 +564,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   background-position: -1px -1px;
 }
 
-/* Arrancado abajo en zigzag: el ticket que sale de la impresora. */
+/* Torn zigzag at the bottom: the ticket coming out of the printer. */
 @utility edge-torn {
   --paper: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat;
   --teeth: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) bottom / 12px 6px
@@ -574,14 +573,14 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   mask: var(--paper), var(--teeth);
 }
 
-/* Sombra que sigue el recorte del papel (perforado o arrancado). */
+/* Shadow that follows the paper's cutout (perforated or torn). */
 @utility ticket-shadow {
   filter: drop-shadow(0 0 1px rgb(48 40 16 / 0.22)) drop-shadow(0 12px 16px rgb(48 40 16 / 0.13));
 }
 
 /*
- * Corte de talón: línea punteada con una muesca a cada lado. Va de orilla a orilla
- * de una tarjeta con overflow-hidden; `--notch` es el color de lo que hay detrás.
+ * Stub cut: dotted line with a notch on each side. It runs edge to edge
+ * of a card with overflow-hidden; `--notch` is the color of what is behind it.
  */
 @utility ticket-cut {
   position: relative;
@@ -606,10 +605,10 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 }
 
 /*
- * Talonario: las métricas son talones de una misma tira, separados por corte
- * punteado con muescas. Dos columnas en celular, cuatro en escritorio.
+ * Receipt pad: the metrics are stubs of the same strip, separated by a dotted
+ * cut with notches. Two columns on phones, four on desktop.
  */
-@utility talonario {
+@utility stub-pad {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   & > * {
@@ -670,14 +669,14 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   }
 }
 
-/* Puntos guía de la nota de remisión: concepto ........ importe. */
+/* Guide dots of the delivery note: concept ........ amount. */
 @utility leader {
   flex: 1 1 1rem;
   min-width: 1rem;
   border-bottom: 2px dotted var(--cut);
   translate: 0 -0.3em;
 }
-/* El mismo punteado dentro de una etiqueta (en una <dl> no cabe un elemento extra). */
+/* The same dotted line inside a label (a <dl> has no room for an extra element). */
 @utility leader-after {
   display: flex;
   flex: 1 1 auto;
@@ -692,8 +691,8 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 }
 
 /*
- * Tecla de máquina registradora: luz arriba, canto abajo. Al presionar baja
- * sobre su canto. `--edge` es el color del canto y `--light` el brillo superior.
+ * Cash register key: light on top, edge on the bottom. When pressed it drops
+ * onto its edge. `--edge` is the color of the edge and `--light` the top shine.
  */
 @utility key {
   box-shadow:
@@ -710,10 +709,10 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 }
 
 /*
- * Sello de goma sobre el ticket. El texto sale de `data-sello` por CSS: el estado
- * ya se anuncia en el encabezado y aquí es solo la tinta.
+ * Rubber stamp on the ticket. The text comes from `data-stamp` through CSS: the status
+ * is already announced in the heading and here it is only the ink.
  */
-@utility sello {
+@utility stamp {
   display: inline-flex;
   align-items: center;
   width: fit-content;
@@ -727,11 +726,11 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   &::after {
-    content: attr(data-sello);
+    content: attr(data-stamp);
   }
 }
 
-/* El golpe del sello: cae desde arriba, rápido, y se queda. */
+/* The stamp's strike: it falls from above, fast, and stays. */
 @keyframes stamp {
   from { opacity: 0; scale: 1.55; rotate: -15deg; }
   60% { opacity: 1; }
@@ -741,7 +740,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   animation: stamp 0.28s var(--ease-out) both;
 }
 
-/* El papel acusa el golpe: baja 3 px y regresa. */
+/* The paper registers the strike: it drops 3 px and comes back. */
 @keyframes thunk {
   0%, 100% { translate: 0 0; }
   35% { translate: 0 3px; }
@@ -751,8 +750,8 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 }
 
 /*
- * Impresora térmica: el papel avanza a tirones, con tres paradas cortas, y sale
- * por la ranura de arriba hacia abajo.
+ * Thermal printer: the paper advances in jerks, with three short stops, and comes out
+ * through the slot from top to bottom.
  */
 @keyframes print-feed {
   0% { translate: 0 -100%; }
@@ -761,7 +760,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   62%, 70% { translate: 0 -28%; }
   100% { translate: 0 0; }
 }
-/* Solo se mueve el papel (translate) dentro de una ranura que lo recorta: no hay layout por cuadro. */
+/* Only the paper moves (translate) inside a slot that clips it: there is no layout per frame. */
 @utility animate-print {
   overflow: clip;
   & > * {
@@ -769,7 +768,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   }
 }
 
-/* Área táctil de 44 px en botones compactos, sin cambiar cómo se ven. */
+/* 44 px touch area on compact buttons, without changing how they look. */
 @utility hit-44 {
   position: relative;
   &::after {
@@ -783,7 +782,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   }
 }
 
-/* Marcatextos amarillo de obra para lo que sigue. */
+/* Yellow job-site highlighter for what comes next. */
 @utility mark-highlight {
   background: linear-gradient(transparent 12%, var(--highlight) 12%, var(--highlight) 88%, transparent 88%);
   color: var(--highlight-foreground);
@@ -794,7 +793,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   padding-inline: 0.25em;
 }
 
-/* El marcatextos se pasa de izquierda a derecha cuando cambia lo que sigue. */
+/* The highlighter is swept from left to right when what comes next changes. */
 @keyframes highlight-sweep {
   from { background-size: 0% 100%; }
 }
@@ -802,7 +801,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   animation: highlight-sweep 0.5s var(--ease-out) 80ms both;
 }
 
-/* Movimiento de la consola del agente. */
+/* Agent console motion. */
 @keyframes rise {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -811,7 +810,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   animation: rise 0.3s var(--ease-out) both;
 }
 
-/* Confirmación: la palomita aparece desde 0.6, nunca desde 0. */
+/* Confirmation: the check mark appears from 0.6, never from 0. */
 @keyframes pop {
   from { opacity: 0; transform: scale(0.6); }
   to { opacity: 1; transform: scale(1); }
@@ -820,7 +819,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   animation: pop 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) both;
 }
 
-/* Aparece en su lugar, sin desplazarse: avisos de error y cambios de estado. */
+/* Appears in place, without moving: error notices and status changes. */
 @keyframes fade-in {
   from { opacity: 0; }
 }
@@ -828,15 +827,15 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   animation: fade-in 0.2s var(--ease-out) both;
 }
 
-/* Un dato que cambió sube a su lugar (components/Cambio.tsx). */
-@keyframes cambio {
+/* A value that changed rises into place (components/ChangedValue.tsx). */
+@keyframes change {
   from { opacity: 0; transform: translateY(40%); }
 }
-@utility animate-cambio {
-  animation: cambio 0.28s var(--ease-out) both;
+@utility animate-change {
+  animation: change 0.28s var(--ease-out) both;
 }
 
-/* Código equivocado: el campo se niega con dos vaivenes cortos. */
+/* Wrong code: the field refuses with two short sways. */
 @keyframes no {
   20% { transform: translateX(-5px); }
   45% { transform: translateX(4px); }
@@ -863,7 +862,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   animation: wave-bar 0.9s ease-in-out infinite;
 }
 
-/* Sin movimiento, el ticket y el sello no se desplazan: aparecen con opacidad. */
+/* Without motion, the ticket and the stamp do not move: they appear with opacity. */
 @media (prefers-reduced-motion: reduce) {
   .animate-print > *,
   .animate-stamp {
@@ -871,20 +870,20 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   }
 }
 
-/* Filtro de la lista del tablero (FiltroCotizaciones): oculta las filas de otros estados. */
-[data-filtro="borrador"] [data-status]:not([data-status="borrador"]),
-[data-filtro="enviada"] [data-status]:not([data-status="enviada"]),
-[data-filtro="aceptada"] [data-status]:not([data-status="aceptada"]),
-[data-filtro="anticipo_pagado"] [data-status]:not([data-status="anticipo_pagado"]),
-[data-filtro="perdida"] [data-status]:not([data-status="perdida"]) {
+/* Dashboard list filter (QuoteFilter): hides the rows of other statuses. */
+[data-filter="draft"] [data-status]:not([data-status="draft"]),
+[data-filter="sent"] [data-status]:not([data-status="sent"]),
+[data-filter="accepted"] [data-status]:not([data-status="accepted"]),
+[data-filter="deposit_paid"] [data-status]:not([data-status="deposit_paid"]),
+[data-filter="lost"] [data-status]:not([data-status="lost"]) {
   display: none;
 }
 
 /*
- * Movimiento con el scroll (portada). Lo mueve el propio scroll, sin JavaScript: si el navegador
- * no lo sabe hacer o la persona pidió menos movimiento, todo queda quieto en su lugar.
- * Solo se mueve (translate, rotate, scale): la opacidad no cambia, así el texto siempre se lee.
- * `--retraso` (0–30) atrasa la entrada de un elemento respecto a sus hermanos.
+ * Scroll motion (landing page). The scroll itself drives it, without JavaScript: if the browser
+ * cannot do it or the person asked for less motion, everything stays still in place.
+ * Only moves (translate, rotate, scale): the opacity does not change, so the text is always readable.
+ * `--delay` (0–30) delays the entrance of an element relative to its siblings.
  */
 @keyframes scroll-rise {
   from { translate: 0 2.5rem; scale: 0.97; }
@@ -904,7 +903,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
     .scroll-rise {
       animation: scroll-rise linear both;
       animation-timeline: view();
-      animation-range: entry calc(var(--retraso, 0) * 1%) entry calc(85% + var(--retraso, 0) * 1%);
+      animation-range: entry calc(var(--delay, 0) * 1%) entry calc(85% + var(--delay, 0) * 1%);
     }
     .scroll-tilt {
       animation: scroll-tilt linear both;
@@ -921,7 +920,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
       animation-timeline: view();
       animation-range: cover 0% cover 100%;
     }
-    /* El sello cae cuando el papel llega a la mitad de la pantalla. */
+    /* The stamp falls when the paper reaches the middle of the screen. */
     .scroll-stamp {
       animation: stamp linear both;
       animation-timeline: view();

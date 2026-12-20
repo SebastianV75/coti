@@ -1,52 +1,52 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import Bienvenida from "@/components/bienvenida/Bienvenida";
-import BotonSalir from "@/components/BotonSalir";
-import Identificar from "@/components/Identificar";
-import Cabecera from "@/components/Cabecera";
-import SinConexion from "@/components/SinConexion";
-import { CONDICIONES_INICIALES } from "@/lib/business";
-import { sesionActual } from "@/lib/sesion";
+import Onboarding from "@/components/onboarding/Onboarding";
+import SignOutButton from "@/components/SignOutButton";
+import IdentifyUser from "@/components/IdentifyUser";
+import PublicHeader from "@/components/PublicHeader";
+import Offline from "@/components/Offline";
+import { INITIAL_TERMS } from "@/lib/business";
+import { currentSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Primeros pasos" };
 export const dynamic = "force-dynamic";
 
-export default async function BienvenidaPage() {
-  const sesion = await sesionActual();
-  if (!sesion) redirect("/entrar");
-  if (sesion.negocio?.bienvenida) redirect("/");
+export default async function OnboardingPage() {
+  const session = await currentSession();
+  if (!session) redirect("/entrar");
+  if (session.business?.onboarding) redirect("/");
 
-  const n = sesion.negocio;
-  const perfil = {
-    nombre: n?.nombre ?? "",
-    responsable: n?.responsable ?? "",
-    telefono: n?.telefono ?? "",
-    ciudad: n?.ciudad ?? "",
-    giro: n?.giro ?? "",
+  const n = session.business;
+  const profile = {
+    name: n?.name ?? "",
+    contactName: n?.contactName ?? "",
+    phone: n?.phone ?? "",
+    city: n?.city ?? "",
+    industry: n?.industry ?? "",
     rfc: n?.rfc ?? "",
-    correo: n?.correo ?? "",
-    vigenciaDias: String(n?.vigenciaDias ?? CONDICIONES_INICIALES.vigenciaDias),
-    anticipoPct: String(n?.anticipoPct ?? CONDICIONES_INICIALES.anticipoPct),
-    condicionesPago: n?.condicionesPago ?? CONDICIONES_INICIALES.condicionesPago,
-    garantia: n?.garantia ?? CONDICIONES_INICIALES.garantia,
-    banco: n?.banco ?? "",
+    email: n?.email ?? "",
+    validityDays: String(n?.validityDays ?? INITIAL_TERMS.validityDays),
+    depositPct: String(n?.depositPct ?? INITIAL_TERMS.depositPct),
+    paymentTerms: n?.paymentTerms ?? INITIAL_TERMS.paymentTerms,
+    warranty: n?.warranty ?? INITIAL_TERMS.warranty,
+    bank: n?.bank ?? "",
     clabe: n?.clabe ?? "",
-    titular: n?.titular ?? "",
+    accountHolder: n?.accountHolder ?? "",
   };
 
   return (
     <>
-      <Cabecera>
-        <Identificar usuarioId={sesion.usuario.id} />
-        <BotonSalir variant="ghost-muted" />
-      </Cabecera>
-      <SinConexion />
-      {/* En escritorio, a la derecha va la cotización que se arma mientras llena los pasos. */}
+      <PublicHeader>
+        <IdentifyUser userId={session.user.id} />
+        <SignOutButton variant="ghost-muted" />
+      </PublicHeader>
+      <Offline />
+      {/* On desktop, on the right goes the quote that is built while the steps are filled in. */}
       <main
         id="contenido"
         className="ph-mask mx-auto w-full max-w-[680px] px-4 pt-6 sm:px-6 sm:pb-24 sm:pt-10 lg:max-w-[1040px]"
       >
-        <Bienvenida inicial={perfil} pasoInicial={n ? 1 : 0} />
+        <Onboarding initial={profile} initialStep={n ? 1 : 0} />
       </main>
     </>
   );

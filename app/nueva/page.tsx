@@ -1,34 +1,34 @@
 import type { Metadata } from "next";
 import { ListPlusIcon } from "lucide-react";
-import Contenedor from "@/components/Contenedor";
-import Enlace from "@/components/Enlace";
+import Container from "@/components/Container";
+import AppLink from "@/components/AppLink";
 import TopBar from "@/components/TopBar";
-import NuevaCotizacion from "@/components/nueva/NuevaCotizacion";
+import NewQuote from "@/components/new-quote/NewQuote";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { listCatalog } from "@/lib/catalog-store";
-import { ejemploPara } from "@/lib/plantillas";
-import { requireNegocio } from "@/lib/sesion";
+import { exampleFor } from "@/lib/templates";
+import { requireBusiness } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Nueva cotización" };
 export const dynamic = "force-dynamic";
 
-export default async function NuevaPage() {
-  const negocio = await requireNegocio();
-  const catalogo = await listCatalog(negocio.id);
+export default async function NewQuotePage() {
+  const business = await requireBusiness();
+  const catalog = await listCatalog(business.id);
   return (
     <>
-      <TopBar active="nueva" volver={{ href: "/", texto: "Cotizaciones", etiqueta: "Todas las cotizaciones" }} />
-      <Contenedor as="main" id="contenido" className="ph-mask flex flex-col gap-4 pb-24 pt-5 sm:gap-6 sm:pt-10 xl:pt-8">
+      <TopBar active="newQuote" back={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
+      <Container as="main" id="contenido" className="ph-mask flex flex-col gap-4 pb-24 pt-5 sm:gap-6 sm:pt-10 xl:pt-8">
         <PageHeader
           eyebrow="Nueva cotización"
           title="Cuéntale el trabajo a Coti."
-          // En celular sin subtítulo: la foto y el micrófono tienen que caber en la primera pantalla.
+          // On phones without a subtitle: the photo and the microphone have to fit on the first screen.
           description={<span className="max-sm:hidden">Fotos y una nota de voz, como se lo dirías a tu ayudante.</span>}
         />
-        {catalogo.length === 0 ? (
-          /* Sin precios, la cotización saldría en ceros: primero la lista. */
+        {catalog.length === 0 ? (
+          /* Without prices, the quote would come out in zeros: the price list comes first. */
           <Empty className="w-full bg-card py-14 shadow-md">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -41,14 +41,14 @@ export default async function NuevaPage() {
             </EmptyHeader>
             <EmptyContent>
               <Button asChild size="lg">
-                <Enlace href="/precios">Ir a Mis precios</Enlace>
+                <AppLink href="/precios">Ir a Mis precios</AppLink>
               </Button>
             </EmptyContent>
           </Empty>
         ) : (
-          <NuevaCotizacion ejemplo={ejemploPara(catalogo)} />
+          <NewQuote initialExample={exampleFor(catalog)} />
         )}
-      </Contenedor>
+      </Container>
     </>
   );
 }

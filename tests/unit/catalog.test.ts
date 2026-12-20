@@ -1,41 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { CATALOG, OFICIO_LABEL, categoriaKey, categoriasDe, etiquetaOficio } from "@/lib/catalog";
+import { CATALOG, TRADE_LABEL, categoryKey, categoriesOf, tradeLabel } from "@/lib/catalog";
 
-/** Slugs que guardan las cotizaciones de las primeras versiones. */
-const OFICIOS = Object.keys(OFICIO_LABEL);
+/** Slugs stored by the quotes of the early versions. */
+const TRADES = Object.keys(TRADE_LABEL);
 
-describe("catálogo", () => {
-  it("cada entrada de ejemplo tiene id, precio positivo, unidad y una categoría de los oficios de siempre", () => {
+describe("catalog", () => {
+  it("each example entry has id, positive price, unit and a category from the usual trades", () => {
     for (const p of CATALOG) {
       expect(p.id).toMatch(/^[a-z0-9-]+$/);
-      expect(p.precio).toBeGreaterThan(0);
-      expect(p.unidad.length).toBeGreaterThan(0);
-      expect(OFICIOS).toContain(categoriaKey(p.categoria));
+      expect(p.price).toBeGreaterThan(0);
+      expect(p.unit.length).toBeGreaterThan(0);
+      expect(TRADES).toContain(categoryKey(p.category));
     }
     expect(new Set(CATALOG.map((p) => p.id)).size).toBe(CATALOG.length);
   });
 
-  it("no repite conceptos dentro de una categoría", () => {
-    const keys = CATALOG.map((p) => `${categoriaKey(p.categoria)}|${p.concepto.toLowerCase()}`);
+  it("does not repeat concepts within a category", () => {
+    const keys = CATALOG.map((p) => `${categoryKey(p.category)}|${p.concept.toLowerCase()}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it("la categoría de cada oficio de siempre coincide con su etiqueta y tiene al menos un concepto", () => {
-    expect(categoriasDe(CATALOG).map(categoriaKey).sort()).toEqual([...OFICIOS].sort());
-    for (const o of OFICIOS) {
-      expect(OFICIO_LABEL[o]).toBeTruthy();
-      expect(categoriaKey(OFICIO_LABEL[o])).toBe(o);
-      expect(CATALOG.some((p) => categoriaKey(p.categoria) === o)).toBe(true);
+  it("the category of each usual trade matches its label and has at least one concept", () => {
+    expect(categoriesOf(CATALOG).map(categoryKey).sort()).toEqual([...TRADES].sort());
+    for (const o of TRADES) {
+      expect(TRADE_LABEL[o]).toBeTruthy();
+      expect(categoryKey(TRADE_LABEL[o])).toBe(o);
+      expect(CATALOG.some((p) => categoryKey(p.category) === o)).toBe(true);
     }
   });
 
-  it("categoriaKey ignora acentos, mayúsculas y espacios", () => {
-    expect(categoriaKey("  Impermeabilización ")).toBe("impermeabilizacion");
-    expect(categoriaKey("Climas y Refrigeración")).toBe(categoriaKey("climas y refrigeracion"));
+  it("categoryKey ignores accents, case and spaces", () => {
+    expect(categoryKey("  Impermeabilización ")).toBe("impermeabilizacion");
+    expect(categoryKey("Climas y Refrigeración")).toBe(categoryKey("climas y refrigeracion"));
   });
 
-  it("etiquetaOficio muestra los slugs de cotizaciones guardadas y deja pasar categorías nuevas", () => {
-    expect(etiquetaOficio("plomeria")).toBe("Plomería");
-    expect(etiquetaOficio("Climas")).toBe("Climas");
+  it("tradeLabel shows the slugs of saved quotes and lets new categories through", () => {
+    expect(tradeLabel("plomeria")).toBe("Plomería");
+    expect(tradeLabel("Climas")).toBe("Climas");
   });
 });

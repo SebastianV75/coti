@@ -3,31 +3,31 @@ import type { Result } from "axe-core";
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./base";
 import { A11Y_BASELINE } from "./a11y-baseline";
-import { codigoPara } from "./codigo";
+import { codeFor } from "./code";
 
-const PAGINAS = [
-  { nombre: "tablero", ruta: "/" },
-  { nombre: "nueva", ruta: "/nueva" },
-  { nombre: "precios", ruta: "/precios" },
-  { nombre: "negocio", ruta: "/negocio" },
-  { nombre: "ayuda", ruta: "/ayuda" },
-  { nombre: "cotizacion", ruta: "/cotizacion/e2e-enviada" },
-  { nombre: "sistema", ruta: "/sistema" },
+const PAGES = [
+  { name: "dashboard", route: "/" },
+  { name: "new-quote", route: "/nueva" },
+  { name: "prices", route: "/precios" },
+  { name: "business", route: "/negocio" },
+  { name: "help", route: "/ayuda" },
+  { name: "quote", route: "/cotizacion/e2e-enviada" },
+  { name: "design-system", route: "/sistema" },
 ];
 
-/** Lo que se abre sin cuenta. */
-const PAGINAS_PUBLICAS = [
-  { nombre: "portada", ruta: "/" },
-  { nombre: "entrar", ruta: "/entrar" },
-  { nombre: "privacidad", ruta: "/privacidad" },
-  { nombre: "terminos", ruta: "/terminos" },
-  { nombre: "pagar-enviada", ruta: "/pagar/e2e-enviada" },
-  { nombre: "pagar-aceptada", ruta: "/pagar/e2e-aceptada" },
+/** What opens without an account. */
+const PUBLIC_PAGES = [
+  { name: "landing", route: "/" },
+  { name: "sign-in", route: "/entrar" },
+  { name: "privacy", route: "/privacidad" },
+  { name: "terms", route: "/terminos" },
+  { name: "client-sent", route: "/pagar/e2e-enviada" },
+  { name: "client-accepted", route: "/pagar/e2e-aceptada" },
 ];
 
-async function revisar(page: Page): Promise<Result[]> {
-  // A media transición, el contraste medido no es el que se ve al final. Las que mueve el scroll
-  // no terminan solas (y no tocan la opacidad): solo se esperan las de tiempo.
+async function review(page: Page): Promise<Result[]> {
+  // Mid-transition, the measured contrast is not what is seen at the end. The ones driven by scroll
+  // do not finish on their own (and do not touch opacity): only the timed ones are awaited.
   await page.evaluate(() =>
     Promise.all(
       document
@@ -39,7 +39,7 @@ async function revisar(page: Page): Promise<Result[]> {
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
-  // Las moderadas y menores no rompen la suite; quedan como anotación informativa.
+  // Moderate and minor ones do not break the suite; they are kept as informational annotations.
   for (const v of violations.filter((x) => x.impact !== "serious" && x.impact !== "critical")) {
     test.info().annotations.push({
       type: "a11y-info",
@@ -50,108 +50,108 @@ async function revisar(page: Page): Promise<Result[]> {
 }
 
 /**
- * Falla con cualquier violación seria o crítica que NO esté en el baseline documentado
- * (e2e/a11y-baseline.ts). Lo que sí está en el baseline se reporta como anotación del test
- * para que el agente de UI lo arregle; al arreglarse se quita del baseline.
+ * Fails on any serious or critical violation that is NOT in the documented baseline
+ * (e2e/a11y-baseline.ts). What is in the baseline is reported as a test annotation
+ * for the UI agent to fix; once fixed, it is removed from the baseline.
  */
-function comprobar(nombre: string, proyecto: string, violaciones: Result[], info: TestInfo) {
-  const nuevas: string[] = [];
-  for (const v of violaciones) {
-    const objetivos = v.nodes.map((n) => n.target.join(" "));
-    const conocidos = A11Y_BASELINE[`${nombre}:${v.id}`] ?? [];
-    const sinBaseline = objetivos.filter((t) => !conocidos.includes(t));
-    if (conocidos.length) {
+function check(name: string, project: string, found: Result[], info: TestInfo) {
+  const newViolations: string[] = [];
+  for (const v of found) {
+    const targets = v.nodes.map((n) => n.target.join(" "));
+    const known = A11Y_BASELINE[`${name}:${v.id}`] ?? [];
+    const noBaseline = targets.filter((t) => !known.includes(t));
+    if (known.length) {
       info.annotations.push({
         type: "a11y-baseline",
-        description: `${v.id} (${v.impact}) en ${objetivos.length} elemento(s): ${objetivos.join(" | ")}`,
+        description: `${v.id} (${v.impact}) en ${targets.length} elemento(s): ${targets.join(" | ")}`,
       });
     }
-    if (sinBaseline.length || !conocidos.length) {
-      nuevas.push(`${v.id} (${v.impact}): ${v.help}\n    ${sinBaseline.join("\n    ")}`);
+    if (noBaseline.length || !known.length) {
+      newViolations.push(`${v.id} (${v.impact}): ${v.help}\n    ${noBaseline.join("\n    ")}`);
     }
   }
-  expect(nuevas, `Violaciones nuevas de accesibilidad en ${nombre} (${proyecto})`).toEqual([]);
+  expect(newViolations, `New accessibility violations in ${name} (${project})`).toEqual([]);
 }
 
-test.describe("Accesibilidad (axe, serias y críticas)", () => {
-  for (const { nombre, ruta } of PAGINAS) {
-    test(`${nombre} (${ruta})`, async ({ page }, info) => {
-      await page.goto(ruta);
+test.describe("Accessibility (axe, serious and critical)", () => {
+  for (const { name, route } of PAGES) {
+    test(`${name} (${route})`, async ({ page }, info) => {
+      await page.goto(route);
       await page.waitForLoadState("networkidle");
-      comprobar(nombre, info.project.name, await revisar(page), info);
+      check(name, info.project.name, await review(page), info);
     });
   }
 
-  for (const { nombre, ruta } of PAGINAS_PUBLICAS) {
-    test(`sin sesión: ${nombre} (${ruta})`, async ({ cliente }, info) => {
-      await cliente.goto(ruta);
-      await cliente.waitForLoadState("networkidle");
-      comprobar(nombre, info.project.name, await revisar(cliente), info);
+  for (const { name, route } of PUBLIC_PAGES) {
+    test(`signed out: ${name} (${route})`, async ({ client }, info) => {
+      await client.goto(route);
+      await client.waitForLoadState("networkidle");
+      check(name, info.project.name, await review(client), info);
     });
   }
 
-  test("tablero: barra lateral angosta", async ({ page }, info) => {
-    test.skip(info.project.name !== "escritorio", "en celular no hay barra lateral");
+  test("dashboard: narrow sidebar", async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "there is no sidebar on phones");
     await page.goto("/");
     await page.getByRole("button", { name: "Contraer la barra" }).click();
-    comprobar("tablero-angosta", info.project.name, await revisar(page), info);
+    check("dashboard-rail", info.project.name, await review(page), info);
   });
 
-  test("bienvenida: los tres pasos", async ({ cliente }, info) => {
-    const correo = `a11y-${info.project.name}-${Date.now()}@ejemplo.mx`;
-    expect((await cliente.request.post("/api/acceso/codigo", { data: { correo } })).ok()).toBe(true);
-    const codigo = await codigoPara(correo);
-    expect((await cliente.request.post("/api/acceso/entrar", { data: { correo, codigo } })).ok()).toBe(true);
+  test("bienvenida: the three steps", async ({ client }, info) => {
+    const email = `a11y-${info.project.name}-${Date.now()}@ejemplo.mx`;
+    expect((await client.request.post("/api/acceso/codigo", { data: { email } })).ok()).toBe(true);
+    const code = await codeFor(email);
+    expect((await client.request.post("/api/acceso/entrar", { data: { email, code } })).ok()).toBe(true);
 
-    await cliente.goto("/bienvenida");
-    await cliente.getByRole("button", { name: "Continuar" }).click();
-    await expect(cliente.getByLabel("Nombre del negocio")).toHaveAttribute("aria-invalid", "true");
-    comprobar("bienvenida-1", info.project.name, await revisar(cliente), info);
-    await cliente.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
-    await cliente.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
-    await cliente.getByLabel("Ciudad").fill("Guadalajara");
-    await cliente.getByRole("button", { name: "Continuar" }).click();
-    await expect(cliente.getByRole("heading", { level: 1, name: "¿Con qué condiciones trabajas?" })).toBeFocused();
-    comprobar("bienvenida-2", info.project.name, await revisar(cliente), info);
-    await cliente.getByRole("button", { name: "Continuar" }).click();
-    await cliente.getByRole("button", { name: "Pintura", exact: true }).click();
-    comprobar("bienvenida-3", info.project.name, await revisar(cliente), info);
+    await client.goto("/bienvenida");
+    await client.getByRole("button", { name: "Continuar" }).click();
+    await expect(client.getByLabel("Nombre del negocio")).toHaveAttribute("aria-invalid", "true");
+    check("onboarding-1", info.project.name, await review(client), info);
+    await client.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
+    await client.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
+    await client.getByLabel("Ciudad").fill("Guadalajara");
+    await client.getByRole("button", { name: "Continuar" }).click();
+    await expect(client.getByRole("heading", { level: 1, name: "¿Con qué condiciones trabajas?" })).toBeFocused();
+    check("onboarding-2", info.project.name, await review(client), info);
+    await client.getByRole("button", { name: "Continuar" }).click();
+    await client.getByRole("button", { name: "Pintura", exact: true }).click();
+    check("onboarding-3", info.project.name, await review(client), info);
   });
 
-  test("nueva: consola del agente con la cotización lista", async ({ page }, info) => {
+  test("nueva: agent console with the quote ready", async ({ page }, info) => {
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
-    comprobar("nueva-lista", info.project.name, await revisar(page), info);
+    check("new-quote-ready", info.project.name, await review(page), info);
   });
 
-  test("nueva: con el ejemplo cargado y con la cotización lista", async ({ page }, info) => {
+  test("nueva: with the example loaded and with the quote ready", async ({ page }, info) => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Usar el ejemplo" }).click();
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
-    comprobar("nueva-ejemplo", info.project.name, await revisar(page), info);
+    check("new-quote-example", info.project.name, await review(page), info);
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
-    comprobar("nueva-ejemplo-lista", info.project.name, await revisar(page), info);
+    check("new-quote-example-ready", info.project.name, await review(page), info);
   });
 
-  test("cotizacion: mensaje de WhatsApp desplegado", async ({ page }, info) => {
+  test("cotizacion: WhatsApp message expanded", async ({ page }, info) => {
     await page.goto("/cotizacion/e2e-borrador");
     await page.getByText("Ver el mensaje de WhatsApp").click();
-    comprobar("cotizacion-mensaje", info.project.name, await revisar(page), info);
+    check("quote-message", info.project.name, await review(page), info);
   });
 
-  test("cotizacion: editor abierto", async ({ page }, info) => {
+  test("cotizacion: editor open", async ({ page }, info) => {
     await page.goto("/cotizacion/e2e-borrador");
     await page.getByRole("button", { name: "Editar cotización" }).click();
     await expect(page.getByRole("heading", { name: "Editar cotización" })).toBeFocused();
-    comprobar("cotizacion-editor", info.project.name, await revisar(page), info);
+    check("quote-editor", info.project.name, await review(page), info);
   });
 
-  test("404 por defecto", async ({ page, allowConsole }, info) => {
+  test("default 404", async ({ page, allowConsole }, info) => {
     allowConsole.push(/status of 404/);
     await page.goto("/cotizacion/no-existe");
-    comprobar("404", info.project.name, await revisar(page), info);
+    check("404", info.project.name, await review(page), info);
   });
 });

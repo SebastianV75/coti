@@ -2,11 +2,11 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 /*
- * Caras de un botón que cambia de estado ("Guardar" → "Guardando…").
- * Todas viven en la misma celda de la rejilla: el botón toma el ancho de la
- * más larga y no brinca al cambiar. La cara nueva entra con opacidad, 3 px de
- * desplazamiento y un desenfoque leve que une las dos y evita ver un cruce.
- * Solo la cara activa se anuncia; las demás quedan ocultas para el lector.
+ * Faces of a button that changes state ("Guardar" → "Guardando…").
+ * All of them live in the same grid cell: the button takes the width of the
+ * longest and does not jump on change. The new face enters with opacity, 3 px of
+ * displacement and a slight blur that joins the two and avoids seeing a crossfade.
+ * Only the active face is announced; the others stay hidden from the reader.
  */
 function ButtonFaces<K extends string>({
   active,

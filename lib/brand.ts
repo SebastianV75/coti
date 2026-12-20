@@ -1,9 +1,9 @@
 /*
- * Marca de Coti: un solo origen para el logo de la app, el ícono y las
- * imágenes para compartir. Los trazos salen de Archivo ExtraBold al 75 % de
- * ancho, convertidos a curvas para que el
- * logo se vea igual aunque la fuente no haya cargado.
- * Se regenera con scripts/marca.py.
+ * Coti brand: a single source for the app logo, the icon and the
+ * images to share. The strokes come from Archivo ExtraBold at 75 % of
+ * width, converted to curves so the
+ * logo looks the same even if the font has not loaded.
+ * Regenerated with scripts/brand.py.
  */
 
 export const BRAND_COLORS = {
@@ -12,10 +12,10 @@ export const BRAND_COLORS = {
   "blue": "#2b3df0",
   "blueLight": "#8e9aff",
   "cream": "#ffffff",
-  "obra": "#f3cf4a"
+  "site": "#f3cf4a"
 } as const;
 
-/** "coti" + punto cuadrado. Origen arriba a la izquierda. */
+/** "coti" + square dot. Origin at the top left. */
 export const WORDMARK = {
   "w": 1680.3,
   "h": 736.4,
@@ -28,7 +28,7 @@ export const WORDMARK = {
   }
 } as const;
 
-/** "c." para el ícono, en un lienzo de 1024 × 1024. */
+/** "c." for the icon, on a 1024 × 1024 canvas. */
 export const MARK = {
   "size": 1024,
   "d": "M388.1 809Q314.4 809 265.7 778.1Q217 747.2 192.8 683.7Q168.7 620.2 168.7 522.5Q168.7 422.9 193.5 359.4Q218.4 296 267.4 265.8Q316.5 235.5 389 235.5Q439.3 235.5 478.8 247.9Q518.3 260.4 545.5 287.3Q572.8 314.3 586.7 357.9Q600.6 401.5 600.6 463.9H452.2Q452.2 423.5 446.4 399.4Q440.6 375.3 427 364.7Q413.5 354.2 389.8 354.2Q366.7 354.2 351.7 366.7Q336.7 379.2 329.7 407.5Q322.6 435.9 322.6 484.6V561.8Q322.6 602.5 329 631.4Q335.4 660.4 350.6 675.4Q365.9 690.5 391.5 690.5Q414.7 690.5 429 680.3Q443.4 670 450.1 645.8Q456.8 621.6 456.8 580.7H600.6Q600.6 637.9 586.9 680.8Q573.1 723.7 546.2 752.2Q519.2 780.8 479.5 794.9Q439.8 809 388.1 809Z",

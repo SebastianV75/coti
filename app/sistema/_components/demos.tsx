@@ -45,12 +45,12 @@ export function ToastDemo() {
   );
 }
 
-/* El ancho no cambia entre caras: el botón no brinca al guardar. */
+/* The width does not change between faces: the button does not jump on save. */
 export function ButtonFacesDemo() {
-  const [guardado, setGuardado] = useState(false);
+  const [saved, setSaved] = useState(false);
   return (
-    <Button variant="outline" onClick={() => setGuardado((v) => !v)}>
-      <ButtonFaces active={guardado ? "listo" : "guardar"} faces={{ guardar: "Guardar cambios", listo: "Guardado" }} />
+    <Button variant="outline" onClick={() => setSaved((v) => !v)}>
+      <ButtonFaces active={saved ? "ready" : "save"} faces={{ save: "Guardar cambios", ready: "Guardado" }} />
     </Button>
   );
 }

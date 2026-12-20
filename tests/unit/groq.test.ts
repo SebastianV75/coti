@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe("transcribeWithGroq", () => {
-  it("envía modelo, idioma y llave, y devuelve el texto recortado", async () => {
+  it("sends model, language and key, and returns the trimmed text", async () => {
     const fetchMock = vi.fn(async () => json({ text: "  hola mundo  " }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -34,14 +34,14 @@ describe("transcribeWithGroq", () => {
     expect(form.get("prompt")).toBe(GROQ_PROMPT);
   });
 
-  it("descarta el prompt devuelto como si fuera voz, pero no una nota corta", async () => {
+  it("discards the returned prompt taken as speech, but not a short note", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ text: GROQ_PROMPT })));
     expect(await transcribeWithGroq(audio, "audio/webm")).toBe("");
     vi.stubGlobal("fetch", vi.fn(async () => json({ text: "grietas" })));
     expect(await transcribeWithGroq(audio, "audio/webm")).toBe("grietas");
   });
 
-  it("falla sin llamar a la red si falta la llave", async () => {
+  it("fails without calling the network if the key is missing", async () => {
     vi.stubEnv("GROQ_API_KEY", "");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -49,7 +49,7 @@ describe("transcribeWithGroq", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("reintenta una vez ante 429 y usa la segunda respuesta", async () => {
+  it("retries once on 429 and uses the second response", async () => {
     vi.useFakeTimers();
     const fetchMock = vi
       .fn()
@@ -63,37 +63,37 @@ describe("transcribeWithGroq", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("reintenta una vez ante 5xx y luego falla con un mensaje claro", async () => {
+  it("retries once on 5xx and then fails with a clear message", async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(async () => json({ error: { message: "caído" } }, 503));
     vi.stubGlobal("fetch", fetchMock);
 
     const pending = transcribeWithGroq(audio, "audio/webm");
-    const assertion = expect(pending).rejects.toThrow(/Groq respondió 503: caído/);
+    const assertion = expect(pending).rejects.toThrow(/Groq responded 503: caído/);
     await vi.advanceTimersByTimeAsync(3000);
     await assertion;
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("no reintenta ante 401 y explica que la llave es inválida", async () => {
+  it("does not retry on 401 and explains that the key is invalid", async () => {
     const fetchMock = vi.fn(async () => json({ error: { message: "bad key" } }, 401));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(transcribeWithGroq(audio, "audio/webm")).rejects.toThrow(/llave/);
+    await expect(transcribeWithGroq(audio, "audio/webm")).rejects.toThrow(/API key/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("traduce un timeout a un error legible", async () => {
+  it("translates a timeout into a readable error", async () => {
     const timeout = Object.assign(new Error("timed out"), { name: "TimeoutError" });
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(timeout));
-    await expect(transcribeWithGroq(audio, "audio/webm")).rejects.toThrow(/tardó demasiado/);
+    await expect(transcribeWithGroq(audio, "audio/webm")).rejects.toThrow(/took too long/);
   });
 
-  it("traduce un fallo de red a un error legible", async () => {
+  it("translates a network failure into a readable error", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
-    await expect(transcribeWithGroq(audio, "audio/webm")).rejects.toThrow(/No pude conectar con Groq/);
+    await expect(transcribeWithGroq(audio, "audio/webm")).rejects.toThrow(/Could not connect to Groq/);
   });
 
-  it("devuelve vacío si la respuesta no trae texto", async () => {
+  it("returns empty if the response carries no text", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({})));
     expect(await transcribeWithGroq(audio, "audio/webm")).toBe("");
   });

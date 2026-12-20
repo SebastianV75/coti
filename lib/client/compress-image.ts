@@ -1,21 +1,21 @@
 /**
- * Comprime y reduce las fotos en el navegador antes de subirlas.
+ * Compresses and downsizes photos in the browser before uploading them.
  *
- * Una foto de celular pesa 3-8 MB; por 4G lento eso es lo que más tarda de todo
- * el flujo. Claude reduce por su cuenta cualquier imagen con lado mayor a
- * 1568 px, así que mandar más resolución solo gasta datos sin dar más detalle.
+ * A phone photo weighs 3-8 MB; over slow 4G that is what takes longest in the
+ * whole flow. Claude downsizes on its own any image with a longer side over
+ * 1568 px, so sending more resolution only spends data without adding detail.
  *
- * Solo corre en el navegador (usa createImageBitmap y canvas). Nunca lanza:
- * si la imagen no se puede decodificar (archivo renombrado o dañado, HEIC sin
- * soporte) devuelve null; si falla al recodificar, devuelve el archivo original.
+ * It only runs in the browser (it uses createImageBitmap and canvas). It never throws:
+ * if the image cannot be decoded (renamed or damaged file, unsupported HEIC)
+ * it returns null; if re-encoding fails, it returns the original file.
  */
 
-/** Lado mayor máximo: el que Claude usa como tope antes de redimensionar él mismo. */
+/** Maximum longer side: the one Claude uses as a cap before resizing by itself. */
 export const MAX_SIDE = 1568;
 export const JPEG_QUALITY = 0.8;
-/** Un JPEG/WebP ya chico y dentro de MAX_SIDE no se vuelve a codificar. */
+/** A JPEG/WebP that is already small and within MAX_SIDE is not encoded again. */
 export const SKIP_BELOW_BYTES = 350 * 1024;
-/** Cuántas fotos se procesan a la vez: decodificar una foto de 12 MP ocupa ~48 MB de RAM. */
+/** How many photos are processed at once: decoding a 12 MP photo takes ~48 MB of RAM. */
 export const CONCURRENCY = 2;
 
 export type CompressOptions = {
@@ -23,7 +23,7 @@ export type CompressOptions = {
   quality?: number;
 };
 
-/** Tamaño final con el lado mayor limitado a `maxSide`, sin agrandar y sin pasar de 1 px. */
+/** Final size with the longer side limited to `maxSide`, without enlarging and not below 1 px. */
 export function fitWithin(
   width: number,
   height: number,
@@ -49,7 +49,7 @@ type Decoded = { source: CanvasImageSource; width: number; height: number; relea
 
 async function decode(file: File): Promise<Decoded> {
   try {
-    // Los navegadores actuales aplican la orientación EXIF; se pide explícito donde se entiende.
+    // Current browsers apply the EXIF orientation; it is requested explicitly where it is understood.
     let bitmap: ImageBitmap;
     try {
       bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -59,7 +59,7 @@ async function decode(file: File): Promise<Decoded> {
     }
     return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
   } catch {
-    // Último recurso: <img>, que también respeta la orientación EXIF.
+    // Last resort: <img>, which also respects the EXIF orientation.
     const url = URL.createObjectURL(file);
     try {
       const img = new Image();
@@ -85,12 +85,12 @@ async function encode(
   height: number,
   quality: number
 ): Promise<Blob | null> {
-  // OffscreenCanvas codifica fuera del hilo principal, donde la interfaz sigue respondiendo.
+  // OffscreenCanvas encodes off the main thread, where the interface keeps responding.
   if (typeof OffscreenCanvas !== "undefined") {
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext("2d");
     if (ctx) {
-      ctx.fillStyle = "#fff"; // un PNG con transparencia no debe quedar negro en JPEG
+      ctx.fillStyle = "#fff"; // a PNG with transparency must not end up black in JPEG
       ctx.fillRect(0, 0, width, height);
       ctx.drawImage(source, 0, 0, width, height);
       return canvas.convertToBlob({ type: "image/jpeg", quality });
@@ -107,11 +107,11 @@ async function encode(
   return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
 }
 
-/** Devuelve la foto reducida a JPEG, la original si no hay ganancia, o null si no es una imagen legible. */
+/** Returns the photo downsized to JPEG, the original if there is no gain, or null if it is not a readable image. */
 export async function compressImage(file: File, options: CompressOptions = {}): Promise<File | null> {
   const maxSide = options.maxSide ?? MAX_SIDE;
   const quality = options.quality ?? JPEG_QUALITY;
-  // Lo que no dice ser imagen no se toca.
+  // What does not claim to be an image is not touched.
   if (!file.type.startsWith("image/")) return file;
 
   let decoded: Decoded;
@@ -121,7 +121,7 @@ export async function compressImage(file: File, options: CompressOptions = {}): 
     return null;
   }
   try {
-    // GIF puede ser animado: se comprueba que abre, pero no se recodifica.
+    // A GIF may be animated: it is checked that it opens, but it is not re-encoded.
     if (file.type === "image/gif") return file;
     const { width, height, scaled } = fitWithin(decoded.width, decoded.height, maxSide);
     const light = file.type === "image/jpeg" || file.type === "image/webp";
@@ -129,7 +129,7 @@ export async function compressImage(file: File, options: CompressOptions = {}): 
 
     const blob = await encode(decoded.source, width, height, quality);
     if (!blob || blob.type !== "image/jpeg") return file;
-    // Sin reducción de dimensiones y sin ahorro real: se queda la original.
+    // With no dimension reduction and no real savings: the original is kept.
     if (!scaled && blob.size >= file.size) return file;
     return new File([blob], jpegName(file.name), { type: "image/jpeg", lastModified: file.lastModified });
   } catch {
@@ -139,7 +139,7 @@ export async function compressImage(file: File, options: CompressOptions = {}): 
   }
 }
 
-/** Comprime varias fotos conservando el orden, con pocas a la vez para no agotar la memoria. */
+/** Compresses several photos keeping the order, with few at a time so as not to exhaust memory. */
 export async function compressImages(
   files: File[],
   options: CompressOptions = {},

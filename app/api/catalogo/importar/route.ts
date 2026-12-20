@@ -2,44 +2,44 @@ import { NextRequest, NextResponse } from "next/server";
 import { importConcepts, listCatalog } from "@/lib/catalog-store";
 import { CATALOG_LIMITS } from "@/lib/catalog-input";
 import { AppError, toErrorResponse } from "@/lib/errors";
-import { parseListaPegada } from "@/lib/lista-pegada";
+import { parsePastedList } from "@/lib/pasted-list";
 import { readJsonLimited } from "@/lib/security/body-limit";
-import { negocioDeApi } from "@/lib/sesion";
+import { businessFromApi } from "@/lib/session";
 
 export const runtime = "nodejs";
 
-/** El texto pegado (máx. 60 mil caracteres) en UTF-8 y como JSON cabe en 256 KB. */
+/** The pasted text (max. 60 thousand characters) in UTF-8 and as JSON fits in 256 KB. */
 const MAX_BODY = 256 * 1024;
 
 /**
- * Importa una lista pegada. El servidor vuelve a leer el texto con el mismo parser de la
- * vista previa (no confía en filas ya armadas por el navegador) y agrega solo las válidas.
+ * Imports a pasted list. The server parses the text again with the same parser as the
+ * preview (it does not trust rows already built by the browser) and adds only the valid ones.
  */
 export async function POST(req: NextRequest) {
   try {
-    const negocio = await negocioDeApi(req.headers);
+    const business = await businessFromApi(req.headers);
     const json = await readJsonLimited(req, MAX_BODY);
-    const texto = json && typeof json === "object" && !Array.isArray(json) ? (json as { texto?: unknown }).texto : undefined;
-    if (typeof texto !== "string" || !texto.trim()) {
+    const text = json && typeof json === "object" && !Array.isArray(json) ? (json as { text?: unknown }).text : undefined;
+    if (typeof text !== "string" || !text.trim()) {
       throw new AppError("Pega la lista: concepto, unidad y precio en cada fila.", 400);
     }
-    if (texto.length > CATALOG_LIMITS.maxTextoImportacion) {
+    if (text.length > CATALOG_LIMITS.maxImportText) {
       throw new AppError(
-        `La lista es demasiado larga. Pega hasta ${CATALOG_LIMITS.maxFilasImportacion} filas a la vez.`,
+        `La lista es demasiado larga. Pega hasta ${CATALOG_LIMITS.maxImportRows} filas a la vez.`,
         413
       );
     }
 
-    const actual = await listCatalog(negocio.id);
-    const lista = parseListaPegada(texto, { existentes: actual });
-    if (!lista.validas.length) {
+    const current = await listCatalog(business.id);
+    const list = parsePastedList(text, { existing: current });
+    if (!list.valid.length) {
       throw new AppError("Ninguna fila se puede cargar. Revisa que cada una tenga concepto, unidad y precio.", 400);
     }
-    const { agregados, omitidos } = await importConcepts(negocio.id, lista.validas);
-    const conErrores = lista.filas.flatMap((f) => (f.ok ? [] : [{ fila: f.fila, motivo: f.motivo }]));
+    const { added, skipped } = await importConcepts(business.id, list.valid);
+    const withErrors = list.rows.flatMap((f) => (f.ok ? [] : [{ row: f.row, reason: f.reason }]));
     return NextResponse.json({
-      agregados,
-      omitidos: [...conErrores.map((e) => ({ concepto: `Fila ${e.fila}`, motivo: e.motivo })), ...omitidos],
+      added,
+      skipped: [...withErrors.map((e) => ({ concept: `Fila ${e.row}`, reason: e.reason })), ...skipped],
     });
   } catch (err) {
     return toErrorResponse(err, "POST /api/catalogo/importar");
