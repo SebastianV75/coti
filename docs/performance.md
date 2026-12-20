@@ -25,6 +25,46 @@ The other routes (`/cotizacion/[id]`, `/pagar/[id]`, the PDF, `/precios`, `PATCH
 
 To reproduce: the steps are at the top of `scripts/perf/backend-bench.mjs`.
 
+## First visit and late pages (December 19, 2026)
+
+Pixel 7 emulated in Chromium, 300 ms of latency and 1.6 Mb/s, 300 quotes, production build in demo mode. "Before" is `b29b596` and "after" is `f6a5740`, both against the same database in five alternating rounds; medians.
+
+JS each page needs on a first visit (gzip, from the build manifest):
+
+| Page | Before | After |
+|---|---|---|
+| `/` (dashboard) | 169.5 kB | 151.3 kB |
+| `/nueva` | 176.8 kB | 158.5 kB |
+| `/negocio` | 199.3 kB | 183.5 kB |
+| `/ayuda` | 163.4 kB | 147.5 kB |
+| `/precios` | 210.4 kB | 198.8 kB |
+| `/cotizacion/[id]` | 218.1 kB | 206.4 kB |
+
+From the tap to something with the shape of the next page, and to the page itself, when it was not prefetched (measured with data saver on):
+
+| Journey | Shape, before | Shape, after | Page ready, before | Page ready, after |
+|---|---|---|---|---|
+| Cotizaciones → Mis precios | 724 ms | 193 ms | 724 ms | 1131 ms |
+| Mis precios → Mi negocio | 706 ms | 196 ms | 706 ms | 702 ms |
+| Mi negocio → Cotizaciones | 763 ms | 196 ms | 763 ms | 774 ms |
+| Cotizaciones → a quote | 420 ms | 187 ms | 420 ms | 1169 ms |
+| A quote → Cotizaciones | 755 ms | 195 ms | 755 ms | 771 ms |
+| Cotizaciones → Nueva cotización | 746 ms | 193 ms | 746 ms | 755 ms |
+
+- **The page does not arrive sooner; its shape does.** `components/ScreenSkeleton.tsx` draws it in the browser after 150 ms. A `loading.tsx` would not help: the wait is the network's, so the server's skeleton would arrive with the page. The current page stays mounted underneath.
+- **Two journeys are slower with data saver on**, and it is the cost of a fix. The dashboard prefetched its first three quotes even then (243 KB of JS instead of 165 KB), which left the JS of other pages downloaded. Now nothing that was not tapped is downloaded, and the first tap brings it (58–66 kB). Without data saver those quotes are still prefetched.
+- Prefetched pages did not change beyond noise: 34–66 ms (before, 35–85 ms). A quote further down the list is not prefetched until it is touched: 422 ms, with its shape at 189 ms.
+- **What left the first visit** is the Radix tooltip and its positioning, about 20 kB that phones downloaded for a desktop sidebar they never show. `components/HoverTip.tsx` requests it on the first hover or focus.
+- With everything prefetched, the total JS drops only about 5 KB: the same code is now split differently between pages. First paint did not change (1.06–1.24 s): it depends on the network, the HTML and the CSS.
+- No page is requested twice on load. If the app was opened without signal, the sections are prefetched when it returns.
+- On desktop the CSS entrance and the JS one ran together and moved the page diagonally; only the CSS one remains. On phones the slide takes 200 ms.
+
+To reproduce: `node scripts/perf/navigation.mjs <base> [another base]`; the steps are at the top of the file. `e2e/fluidity.spec.ts` covers the skeleton, the single request per section, data saver and the return of the signal.
+
+Pending:
+- zod is still 26 kB of `/precios`, `/negocio` and `/cotizacion/[id]`: their forms validate with the same schemas as the server. Taking it out means splitting `parseAmount` and the limits from the schemas, and validating on submit with a deferred import.
+- It has not been measured on a real phone or repeated with Lighthouse.
+
 ## Response to a tap (December 16, 2026)
 
 In production the server builds each page in 13–35 ms, but the response takes 290–400 ms to arrive: almost all of the wait is network. That is why the app requests the sections before they are tapped and shows changes without waiting for the server.
@@ -75,7 +115,7 @@ Mobile Lighthouse (default throttling) before and after the changes; the pages d
 
 To reproduce: `scripts/perf/serve.sh 3204 <data-folder>` and, in another terminal, `node scripts/perf/lighthouse.mjs http://localhost:3204 perf-0` (needs Chromium; `pnpm dlx` downloads Lighthouse).
 
-- Neither transformers, onnxruntime nor pdf-lib reach the browser. In the current build (`pnpm build`) the shared JS is 103 kB and the initial load per route reaches 175 kB at most. The native packages stay in `serverExternalPackages`.
+- Neither transformers, onnxruntime nor pdf-lib reach the browser. The JS of each page is in the December 19 section. The native packages stay in `serverExternalPackages`.
 - The fonts (Geist and Geist Mono, Latin subset, about 52 KB) are in the repo and served from the app itself with `font-display: swap`.
 - The static files under `/_next/static` already go out with `Cache-Control: public, max-age=31536000, immutable`.
 

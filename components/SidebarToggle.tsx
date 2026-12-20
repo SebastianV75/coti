@@ -2,8 +2,8 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import HoverTip from "@/components/HoverTip";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /** Narrow sidebar (icons only). The script in app/layout.tsx reads it before painting. */
 const SIDEBAR_KEY = "coti:sidebar";
@@ -60,23 +60,24 @@ export default function SidebarToggle() {
 
   const text = narrow ? "Expandir la barra" : "Contraer la barra";
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost-muted"
-          size="icon-sm"
-          onClick={toggle}
-          aria-label={text}
-          aria-keyshortcuts="["
-          className="hit-44 ml-auto shrink-0"
-        >
-          {narrow ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="right">
-        {text}
-        <kbd className="rounded-sm bg-background/20 px-1.5 font-mono">[</kbd>
-      </TooltipContent>
-    </Tooltip>
+    <HoverTip
+      content={
+        <>
+          {text}
+          <kbd className="rounded-sm bg-background/20 px-1.5 font-mono">[</kbd>
+        </>
+      }
+    >
+      <Button
+        variant="ghost-muted"
+        size="icon-sm"
+        onClick={toggle}
+        aria-label={text}
+        aria-keyshortcuts="["
+        className="hit-44 ml-auto shrink-0"
+      >
+        {narrow ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
+      </Button>
+    </HoverTip>
   );
 }

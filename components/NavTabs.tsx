@@ -2,8 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import AppLink from "@/components/AppLink";
-import { useSidebarRail } from "@/components/SidebarToggle";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { RailTooltip } from "@/components/HoverTip";
 import { EASE_OUT, reducedMotion } from "@/lib/client/motion";
 import { cn } from "@/lib/utils";
 
@@ -114,17 +113,5 @@ export default function NavTabs({
         );
       })}
     </nav>
-  );
-}
-
-/** Name of an icon in the narrow sidebar, in a tooltip. With the wide sidebar the name already shows, so it does not appear. */
-export function RailTooltip({ text, children }: { text: string; children: React.ReactElement }) {
-  const narrow = useSidebarRail();
-  const [open, setOpen] = useState(false);
-  return (
-    <Tooltip open={narrow && open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="right">{text}</TooltipContent>
-    </Tooltip>
   );
 }
