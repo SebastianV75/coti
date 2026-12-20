@@ -1,4 +1,5 @@
 import { expect, test } from "./base";
+import { ID } from "./seed";
 
 // Chromium logs every 404 as "Failed to load resource" in the console: here it is expected.
 const RESOURCE_404 = /status of 404/;
@@ -32,7 +33,7 @@ test.describe("Nonexistent routes", () => {
     const pdf = await request.get("/api/quotes/no-existe/pdf");
     expect(pdf.status()).toBe(404);
 
-    const invalidPatch = await request.patch("/api/quotes/e2e-borrador", { data: { status: "inventado" } });
+    const invalidPatch = await request.patch(`/api/quotes/${ID.borrador}`, { data: { status: "inventado" } });
     expect(invalidPatch.status()).toBe(400);
     expect((await invalidPatch.json()).error).toEqual(expect.any(String));
 
@@ -46,13 +47,13 @@ test.describe("Nonexistent routes", () => {
 });
 
 test("no API route is open to other origins", { tag: "@smoke" }, async ({ request }) => {
-  for (const route of ["/api/quotes", "/api/catalogo", "/api/quotes/e2e-enviada"]) {
+  for (const route of ["/api/quotes", "/api/catalogo", `/api/quotes/${ID.enviada}`]) {
     const res = await request.get(route, { headers: { Origin: "https://otro-sitio.example" } });
     expect(res.ok(), route).toBe(true);
     expect(res.headers()["access-control-allow-origin"], route).toBeUndefined();
     expect(res.headers()["x-content-type-options"], route).toBe("nosniff");
   }
-  const writing = await request.patch("/api/quotes/e2e-enviada", {
+  const writing = await request.patch(`/api/quotes/${ID.enviada}`, {
     headers: { Origin: "https://otro-sitio.example" },
     data: { status: "lost" },
   });

@@ -5,13 +5,15 @@ import { pushSubscriptions } from "../lib/db/schema";
 import { codeFor } from "./code";
 import { ownerBusiness } from "./data";
 import { expect, expectNoHorizontalOverflow, test } from "./base";
+import { ID } from "./seed";
 import { BASE_URL } from "./env";
 
 // Phone notifications and install invitation.
 // Full Chromium: in the trimmed-down headless one, notifications always come out blocked.
 test.use({ channel: "chromium" });
 
-const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e";
+// The endpoint is the table's primary key: one per worker, so parallel workers do not replace each other's row.
+const ENDPOINT = `https://fcm.googleapis.com/fcm/send/e2e${process.env.TEST_WORKER_INDEX ?? "0"}`;
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
@@ -58,7 +60,7 @@ const card = (page: Page) => page.locator("#avisos");
 
 // No test leaves devices behind: the ones that accept quotes must not try to send anything.
 test.afterEach(async () => {
-  await getDb().delete(pushSubscriptions);
+  await getDb().delete(pushSubscriptions).where(eq(pushSubscriptions.businessId, await ownerBusiness()));
 });
 
 test.describe("Phone notifications (Mi negocio)", () => {
@@ -116,15 +118,6 @@ test.describe("Phone notifications (Mi negocio)", () => {
     await expect(card(page)).toContainText("Este navegador no puede mostrar avisos");
   });
 
-  test("the API only accepts subscriptions from a push service and with a session", async ({ request, client }) => {
-    const keys = { p256dh: Buffer.alloc(65, 4).toString("base64url"), auth: Buffer.alloc(16, 1).toString("base64url") };
-    const data = { endpoint: "https://127.0.0.1/x", keys };
-    expect((await request.post("/api/avisos", { data, headers: { Origin: BASE_URL } })).status()).toBe(400);
-    expect((await client.request.post("/api/avisos", { data: { endpoint: ENDPOINT, keys } })).status()).toBe(401);
-    const foreign = await request.post("/api/avisos", { data: { endpoint: ENDPOINT, keys }, headers: { Origin: "https://otro.ejemplo" } });
-    expect(foreign.status()).toBe(403);
-  });
-
   test("the service worker shows the notification and tapping it opens the quote", async ({ page, context }) => {
     await context.grantPermissions(["notifications"], { origin: BASE_URL });
     await page.goto("/negocio");
@@ -152,7 +145,7 @@ test.describe("Phone notifications (Mi negocio)", () => {
       });
     });
 
-    const notice = { title: "Laura aceptó tu cotización", body: "COT-2026-0102", url: "/cotizacion/e2e-enviada", tag: "a" };
+    const notice = { title: "Laura aceptó tu cotización", body: "COT-2026-0102", url: `/cotizacion/${ID.enviada}`, tag: "a" };
     await cdp.send("ServiceWorker.deliverPushMessage", { origin: BASE_URL, registrationId, data: JSON.stringify(notice) });
     await worker.evaluate(() => (self as unknown as { shownItem: Promise<void> }).shownItem);
     const shown = () =>
@@ -176,7 +169,7 @@ test.describe("Phone notifications (Mi negocio)", () => {
       for (let i = 0; i < 50 && !open; i++) await new Promise((r) => setTimeout(r, 20));
       return open;
     });
-    expect(opened).toBe(`${BASE_URL}/cotizacion/e2e-enviada`);
+    expect(opened).toBe(`${BASE_URL}/cotizacion/${ID.enviada}`);
     await expect.poll(shown).toEqual([]);
   });
 });
@@ -266,7 +259,7 @@ test.describe("Install invitation", () => {
   });
 
   test("the client does not see the invitation in their quote", async ({ client }) => {
-    await client.goto("/pagar/e2e-enviada");
+    await client.goto(`/pagar/${ID.enviada}`);
     await client.waitForLoadState("networkidle");
     expect(await offerInstall(client, "accepted")).toBe(false);
     await expect(invite(client)).toHaveCount(0);

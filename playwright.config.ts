@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import webpush from "web-push";
-import { BASE_URL, MAIL_URL, DATABASE_URL, PORT, SESSION, SMTP_PORT } from "./e2e/env";
+import { BASE_URL, MAIL_URL, DATABASE_URL, PORT, SMTP_PORT } from "./e2e/env";
 
 // Chromium with a fake microphone: lets us test the voice note recording
 // without hardware or interactive permissions.
@@ -17,10 +17,12 @@ const vapid = webpush.generateVAPIDKeys();
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./test-results",
-  // All tests share a single server, a single account and a single database.
-  // With one worker, sign-ups and status changes do not collide.
-  fullyParallel: false,
-  workers: 1,
+  // One server and one database, but each worker signs up its own account and business with its own
+  // seed (see `account` in e2e/base.ts), so tests in different workers never touch the same data.
+  // Tests of one worker still share its business: a spec that needs its tests in order says so with
+  // `test.describe.configure({ mode: "serial" })`.
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 3,
   // In CI one retry tells a flaky test (it passes the second time and is reported as flaky, with the
   // trace of the first attempt kept) from a broken one. Locally a failure is a failure.
   retries: process.env.CI ? 1 : 0,
@@ -32,11 +34,10 @@ export default defineConfig({
     ...(process.env.CI ? ([["github"]] as const) : []),
     ["html", { open: "never", outputFolder: "playwright-report" }],
   ],
-  globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL: BASE_URL,
-    // All tests start with the owner's session; the client ones use the `client` fixture.
-    storageState: SESSION,
+    // Tests start with their worker's owner session (`storageState` fixture in e2e/base.ts);
+    // the client ones use the `client` fixture.
     locale: "es-MX",
     timezoneId: "America/Mexico_City",
     trace: "retain-on-failure",
@@ -54,6 +55,9 @@ export default defineConfig({
     {
       // Emulated Pixel 7 in Chromium (Coti's main use is on the phone).
       name: "mobile",
+      // Desktop runs everything; the phone only what depends on the viewport (@mobile) and the smoke
+      // tests. `--grep` on the command line is applied on top, so `--grep @smoke` still works.
+      grep: /@mobile|@smoke/,
       use: {
         ...devices["Pixel 7"],
         launchOptions: fakeMic,

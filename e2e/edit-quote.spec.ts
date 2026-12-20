@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, type PDFRef } from "pdf-lib";
 import { createQuote, expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
+import { ID } from "./seed";
 
 /** Text drawn in the PDF (pdf-lib writes each text as <hex> Tj). */
 async function pdfText(bytes: Uint8Array): Promise<string> {
@@ -140,7 +141,7 @@ test.describe("Edit quote (/cotizacion/[id])", () => {
     await expect(editor).toHaveCount(0);
   });
 
-  test("on a phone Guardar stays within reach while the form is filled in", async ({ page, request }, info) => {
+  test("on a phone Guardar stays within reach while the form is filled in", { tag: "@mobile" }, async ({ page, request }, info) => {
     test.skip(info.project.name !== "mobile", "The fixed bar is phone-only");
     const quote = await createQuote(request);
     await page.goto(`/cotizacion/${quote.id}#editar`);
@@ -153,7 +154,7 @@ test.describe("Edit quote (/cotizacion/[id])", () => {
   });
 
   test("an accepted quote is not edited", async ({ page }) => {
-    await page.goto("/cotizacion/e2e-aceptada#editar");
+    await page.goto(`/cotizacion/${ID.aceptada}#editar`);
     await expect(page.getByRole("region", { name: "Documento de la cotización" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Editar cotización" })).toHaveCount(0);
     await expect(page.getByRole("form", { name: "Editar cotización" })).toHaveCount(0);
