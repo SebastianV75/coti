@@ -22,16 +22,28 @@ There is only light mode.
 
 Once signed in, Coti is used like an app, not like a web page. Each screen is of one type:
 
-| Type | Screens | Phone | Desktop |
+| Type | Screens | Phone | Desktop (from `xl`) |
 |---|---|---|---|
-| Section | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Only the logo at the top; the section bar and the floating "Nueva" button at the bottom | Logo, tabs, "Nueva cotización" and the account in the top bar |
-| Detail or capture | A quote, Nueva cotización | "‹ Cotizaciones" at the top instead of the logo and no bottom bar: the screen is only for that task | Same as a section, with "Todas las cotizaciones" above the title |
+| Section | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Only the logo at the top; the section bar and the floating "Nueva" button at the bottom | Fixed sidebar with the section marked; the section name above the content |
+| Detail or capture | A quote, Nueva cotización | "‹ Cotizaciones" at the top instead of the logo and no bottom bar: the screen is only for that task | The same sidebar. A quote has "Todas las cotizaciones" above the title; on `/nueva` the "Nueva cotización" button is marked |
 
-- `TopBar` builds both bars: `active` marks the section, `volver` turns the screen into a detail screen and `title` puts the name next to the logo when the screen does not show it large (the dashboard).
+- Between `sm` and `xl` (tablets, medium windows) the sections are tabs in the top bar, with "Nueva cotización" and the account.
+- `TopBar` builds all the bars: `active` marks the section, `back` turns the screen into a detail screen and `title` puts the name next to the logo when the screen does not show it large (the dashboard).
 - **Title = section name.** A section's `h1` says where you are ("Mis precios") and the line below says what it is for. Task screens may name the task ("Cuéntale el trabajo a Coti.").
 - **Floating button.** "Nueva" sits at the bottom right, above the bar. It is blue when it is what comes next and ink (`inverse`) with `cta="quiet"`, so there are never two blues. It hides itself if the screen has a save bar.
 - **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On screens without a section bar it is 0.
 - **Safe areas.** The top bar adds `env(safe-area-inset-top)` and the bottom one `env(safe-area-inset-bottom)`.
+
+### Desktop
+
+It starts at `xl` (1280 px) and not at `lg`: there, with the wide sidebar, 976 px are left for content, the same as each screen's `lg:` columns have at 1024 px without a sidebar.
+
+- **Sidebar** (`Sidebar`, inside `TopBar`): logo, "Nueva cotización", sections with their icon and, at the bottom, the account (it leads to Mi negocio, where signing out is). It is the same paper as the page and the cut line separates them. The active section is a white chip (`bg-card shadow-sm`) with a blue icon; on hover, `bg-muted`.
+- **Wide or narrow.** The button next to the logo or the `[` key collapses it from 240 to 64 px, icons only with their name in a `Tooltip`. It starts wide and each device remembers the last choice (`localStorage`, `coti:sidebar`). The state lives in `<html data-sidebar="rail">`, set before painting by the script in `app/layout.tsx`: nothing jumps on load. While typing in a field, `[` is text.
+- **`--sidebar-width`** is its width and the space the `body` leaves for it. What hides when it collapses carries `data-rail-hidden`; the icons do not move.
+- **Content.** Up to 1120 px (760 on forms), centered in the space the sidebar leaves, with 32 px on the sides and at the top (24 at the top if it starts with "volver"). Gaps in multiples of 8.
+- **Density.** In the sidebar, controls look 40 px tall and are tapped at 44 (`hit-44`, with 4 px between sections so they do not overlap); the content keeps the usual 48 px.
+- **Motion.** Sidebar and content width, 200 ms; names, 150 ms of opacity; the section chip slides to the new one in 220 ms; each screen enters in 180 ms rising 6 px. All with `ease-out` and no JS on scroll. With reduced motion the width changes at once and nothing slides.
 
 ## Tokens
 
@@ -80,8 +92,9 @@ Before creating something, check whether it already exists:
 |---|---|
 | Page width and margins | `Container` |
 | Screen header | `PageHeader` |
-| App bars | `TopBar` when signed in (at the top and, on phones, the section bar; see "App navigation"), `PublicHeader` when signed out |
-| Page footer | `Footer`: when signed in it is a strip with help and legal links (the screens are already in the tabs); `landing` makes it ink-colored with the large brand and the credit for the example photo |
+| App bars | `TopBar` when signed in (on the side on desktop; at the top and, on phones, the section bar; see "App navigation"), `PublicHeader` when signed out |
+| Page footer | `Footer`: when signed in it is a strip with help and legal links (the screens are already in the navigation); `landing` makes it ink-colored with the large brand and the credit for the example photo |
+| Name of an icon without text, on desktop | `Tooltip`, in addition to its accessible name |
 | Internal link | `AppLink`, which shows the wait |
 | Action | `Button`; if it changes text on save, `ButtonFaces`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
 | Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick |

@@ -55,7 +55,7 @@ import type { QuoteStatus } from "@/lib/types";
 import { money2 } from "@/lib/format";
 import { ColorPair } from "./_components/color-pair";
 import { StateMatrix, previewState } from "./_components/state-matrix";
-import { ButtonFacesDemo, CollapsibleDemo, ConfirmDemo, ToastDemo } from "./_components/demos";
+import { ButtonFacesDemo, CollapsibleDemo, ConfirmDemo, ToastDemo, TooltipDemo } from "./_components/demos";
 
 export const metadata: Metadata = {
   title: "Sistema de diseño",
@@ -574,6 +574,9 @@ export default function SystemPage() {
             <div className="flex flex-col gap-4">
               <Demo title="Avisos flotantes (sonner)" note="Abajo al centro, donde está el pulgar.">
                 <ToastDemo />
+              </Demo>
+              <Demo title="Nombre de un ícono (Tooltip)" note="Solo donde un ícono va sin texto, como la barra lateral angosta. Nunca con algo que no esté en otro lado.">
+                <TooltipDemo />
               </Demo>
               <Demo title="Cargando" note="Skeleton con la forma real del contenido; Spinner dentro del botón.">
                 <div className="flex w-full flex-col gap-3">

@@ -20,7 +20,7 @@ export default async function BusinessPage() {
     <>
       {/* The blue button is "Guardar datos". */}
       <TopBar active="business" cta="quiet" />
-      <main id="contenido" className="ph-mask mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
+      <main id="contenido" className="ph-mask mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10 xl:px-8 xl:pt-8">
         <PageHeader title="Mi negocio" description="Lo que ve tu cliente de ti." />
         <BusinessForm initial={business} />
         {notifications && <PushNotifications publicKey={notifications.publicKey} />}

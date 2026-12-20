@@ -2,6 +2,8 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import AppLink from "@/components/AppLink";
+import { useSidebarRail } from "@/components/SidebarToggle";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { EASE_OUT, reducedMotion } from "@/lib/client/motion";
 import { cn } from "@/lib/utils";
 
@@ -16,16 +18,19 @@ let change: { from?: string; to?: string; start: number } = { start: 0 };
 /**
  * The app's sections. The tapped one is marked immediately, without waiting for its page to arrive.
  * `bar`: the phone's bottom bar, with the icon above the name, within reach of the thumb.
+ * `vertical`: the list in the desktop sidebar, one section per row with its icon.
  */
 export default function NavTabs({
   items,
   active,
   bar = false,
+  vertical = false,
   className,
 }: {
   items: { key: string; href: string; label: string; icon?: React.ReactNode }[];
   active?: string;
   bar?: boolean;
+  vertical?: boolean;
   className?: string;
 }) {
   const [touched, setTouched] = useState<string | null>(null);
@@ -45,7 +50,7 @@ export default function NavTabs({
     const animation = background.animate(
       {
         transform: [
-          `translateX(${origin.offsetLeft - target.offsetLeft}px) scaleX(${origin.offsetWidth / target.offsetWidth})`,
+          `translate(${origin.offsetLeft - target.offsetLeft}px, ${origin.offsetTop - target.offsetTop}px) scaleX(${origin.offsetWidth / target.offsetWidth})`,
           "none",
         ],
       },
@@ -59,7 +64,7 @@ export default function NavTabs({
     <nav ref={nav} aria-label="Principal" className={cn("relative isolate", className)}>
       {items.map((n) => {
         const on = n.key === marked;
-        return (
+        const link = (
           <AppLink
             key={n.key}
             href={n.href}
@@ -70,9 +75,11 @@ export default function NavTabs({
               "relative flex items-center font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",
               bar
                 ? "group/tab min-h-14 flex-1 flex-col justify-center gap-0.5 text-xs [-webkit-touch-callout:none]"
-                : "h-11 rounded-lg px-3 text-sm",
+                : vertical
+                  ? "hit-44 h-10 gap-3 rounded-lg px-3 text-sm"
+                  : "h-11 rounded-lg px-3 text-sm",
               on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-              !bar && !on && "hover:bg-card/60"
+              !bar && !on && (vertical ? "hover:bg-muted" : "hover:bg-card/60")
             )}
           >
             {bar ? (
@@ -86,12 +93,38 @@ export default function NavTabs({
                 </span>
               </span>
             ) : (
-              on && <span aria-hidden data-backdrop="" className="absolute inset-0 -z-10 origin-left rounded-lg bg-card shadow-sm" />
+              <>
+                {on && <span aria-hidden data-backdrop="" className="absolute inset-0 -z-10 origin-left rounded-lg bg-card shadow-sm" />}
+                {vertical && (
+                  <span aria-hidden className={cn("flex [&_svg]:size-[18px]", on && "text-primary-text")}>
+                    {n.icon}
+                  </span>
+                )}
+              </>
             )}
-            {n.label}
+            {vertical ? <span data-rail-hidden="">{n.label}</span> : n.label}
           </AppLink>
+        );
+        return vertical ? (
+          <RailTooltip key={n.key} text={n.label}>
+            {link}
+          </RailTooltip>
+        ) : (
+          link
         );
       })}
     </nav>
+  );
+}
+
+/** Name of an icon in the narrow sidebar, in a tooltip. With the wide sidebar the name already shows, so it does not appear. */
+export function RailTooltip({ text, children }: { text: string; children: React.ReactElement }) {
+  const narrow = useSidebarRail();
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip open={narrow && open} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right">{text}</TooltipContent>
+    </Tooltip>
   );
 }

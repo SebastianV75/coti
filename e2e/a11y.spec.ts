@@ -90,6 +90,13 @@ test.describe("Accessibility (axe, serious and critical)", () => {
     });
   }
 
+  test("dashboard: narrow sidebar", async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "there is no sidebar on phones");
+    await page.goto("/");
+    await page.getByRole("button", { name: "Contraer la barra" }).click();
+    check("dashboard-rail", info.project.name, await review(page), info);
+  });
+
   test("bienvenida: the three steps", async ({ client }, info) => {
     const email = `a11y-${info.project.name}-${Date.now()}@ejemplo.mx`;
     expect((await client.request.post("/api/acceso/codigo", { data: { email } })).ok()).toBe(true);

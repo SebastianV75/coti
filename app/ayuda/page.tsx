@@ -199,7 +199,7 @@ export default function HelpPage() {
     <>
       {/* The blue button is "Hacer una cotización", at the end of the help. */}
       <TopBar active="help" cta="quiet" />
-      <Container as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10">
+      <Container as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10 xl:gap-6 xl:pt-8">
         <PageHeader title="Ayuda" description="Cómo se usa Coti" />
         <CollapsibleTopics topics={topics(notificationsConfig() !== null)}>
           <div>

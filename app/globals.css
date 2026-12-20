@@ -380,6 +380,24 @@
       }
     }
   }
+  /*
+   * Desktop (from xl): the top bar becomes the fixed sidebar (Sidebar). The body leaves its width
+   * free, --sidebar-width, and there is no longer a bar height to reserve at the top.
+   * Narrow (`data-sidebar="rail"`, SidebarToggle) it is 4rem: icons only.
+   */
+  html:has([data-slot="sidebar"]) {
+    --sidebar-width: 15rem;
+    @media (width >= 80rem) {
+      scroll-padding-top: 1.5rem;
+      body {
+        padding-inline-start: calc(var(--sidebar-width) + env(safe-area-inset-left, 0px));
+        transition: padding-inline-start 200ms var(--ease-out);
+      }
+    }
+  }
+  html[data-sidebar="rail"] {
+    --sidebar-width: 4rem;
+  }
   /* Continue bar stuck to the bottom on phones (bienvenida): the focused field stays above it. */
   html:has([data-slot="sticky-bar"]) {
     @media (width < 40rem) {
@@ -442,6 +460,43 @@
   scale: 0 1;
   opacity: 0;
   pointer-events: none;
+}
+/*
+ * Sidebar: its width moves with the body's (200 ms). When it narrows, the names fade while the
+ * width clips them; the icons do not move. Without a layer so it beats `flex`.
+ */
+[data-slot="sidebar"] {
+  width: var(--sidebar-width);
+  transition: width 200ms var(--ease-out);
+  & [data-rail-hidden] {
+    transition: opacity 150ms var(--ease-out), visibility 150ms;
+  }
+}
+html[data-sidebar="rail"] [data-slot="sidebar"] [data-rail-hidden] {
+  opacity: 0;
+}
+/* The logo is left with no width: out of the keyboard's way too. The others only fade, to keep their accessible name. */
+html[data-sidebar="rail"] [data-slot="sidebar"] a[data-rail-hidden] {
+  visibility: hidden;
+}
+/* Desktop: each screen enters with a slight rise, without waiting for anything. */
+@media (width >= 80rem) and (prefers-reduced-motion: no-preference) {
+  html:has([data-slot="sidebar"]) main {
+    animation: screen-enter 180ms var(--ease-out);
+  }
+}
+@keyframes screen-enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+/* With the sidebar, the top bar has no height: the line runs along the top edge of the content. */
+@media (width >= 80rem) {
+  [data-slot="topbar"]:has([data-slot="sidebar"])::after {
+    top: 0;
+    bottom: auto;
+  }
 }
 html:has([data-pending]) [data-slot="topbar"]::after {
   animation: on-the-way 6s var(--ease-out) 120ms forwards;

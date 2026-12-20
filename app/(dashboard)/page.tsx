@@ -89,6 +89,10 @@ export default async function Home() {
       />
       <Container as="main" id="contenido" className="ph-mask flex flex-col gap-6 pb-24 pt-5 sm:gap-8 sm:pt-8">
         <h1 className="sr-only">Tablero de cotizaciones</h1>
+        {/* Desktop: the section name on top, as on the others. On phones it goes next to the logo. */}
+        <p aria-hidden className="type-title-lg -mb-2 hidden text-foreground xl:block">
+          Cotizaciones
+        </p>
 
         <InstallInvite />
 

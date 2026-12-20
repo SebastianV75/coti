@@ -318,7 +318,7 @@ export default async function QuotePage({
     <>
       <TopBar active="quotes" cta="quiet" back={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
       {/* Clip: the stamp comes in larger than its place and on phones it stuck out past the page width. */}
-      <Container as="main" id="contenido" className="ph-mask overflow-x-clip pb-24 pt-5 sm:pt-8">
+      <Container as="main" id="contenido" className="ph-mask overflow-x-clip pb-24 pt-5 sm:pt-8 xl:pt-6">
         {/* On phones, back goes in the top bar. */}
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2 h-11 max-sm:hidden">
           <AppLink href="/">

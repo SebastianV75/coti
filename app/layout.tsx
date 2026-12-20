@@ -51,7 +51,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-MX" className={cn(sans.variable, mono.variable)}>
+    // suppressHydrationWarning: the script below sets data-sidebar before React hydrates.
+    <html lang="es-MX" className={cn(sans.variable, mono.variable)} suppressHydrationWarning>
+      <head>
+        {/* Narrow sidebar if you left it that way, before painting: no jump. The key is SIDEBAR_KEY from
+            components/SidebarToggle.tsx (a value cannot be imported here from a client module). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("coti:sidebar")==="rail")document.documentElement.dataset.sidebar="rail"}catch(e){}`,
+          }}
+        />
+      </head>
       <body>
         {children}
         <Toaster />

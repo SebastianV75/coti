@@ -49,7 +49,7 @@ const TONE = {
 
 /**
  * Footer for long-reading screens: landing page, dashboard, help and legal texts.
- * With a session it is a single strip: the owner's screens are already in the tabs above.
+ * With a session it is a single strip: the owner's screens are already in the navigation.
  * `landing`: in ink, with the ticket finish, the brand at full width and the photo credit.
  */
 export default async function Footer({ landing = false }: { landing?: boolean }) {

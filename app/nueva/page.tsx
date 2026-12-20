@@ -20,7 +20,7 @@ export default async function NewQuotePage() {
   return (
     <>
       <TopBar active="newQuote" back={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
-      <Container as="main" id="contenido" className="ph-mask flex flex-col gap-4 pb-24 pt-5 sm:gap-6 sm:pt-10">
+      <Container as="main" id="contenido" className="ph-mask flex flex-col gap-4 pb-24 pt-5 sm:gap-6 sm:pt-10 xl:pt-8">
         <PageHeader
           eyebrow="Nueva cotización"
           title="Cuéntale el trabajo a Coti."

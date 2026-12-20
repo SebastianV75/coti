@@ -9,6 +9,7 @@ import IdentifyUser from "@/components/IdentifyUser";
 import Navigation from "@/components/Navigation";
 import NavTabs from "@/components/NavTabs";
 import Offline from "@/components/Offline";
+import Sidebar from "@/components/Sidebar";
 import CaptureInstallPrompt from "@/components/pwa/CaptureInstallPrompt";
 import { currentSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,8 @@ function initials(name: string): string {
 }
 
 /**
- * The app bar. On desktop: logo, tabs, "Nueva cotización" and the account.
+ * The app bar. On desktop (from `xl`), a fixed sidebar with the logo, "Nueva cotización", the
+ * sections and the account at the bottom. On tablets and medium windows, all of that in the top bar with tabs.
  * On phones, like an app: on top only the logo (or "volver" on a detail screen) and at the bottom
  * the sections bar with the floating "Nueva cotización" button above it.
  * - `cta="quiet"`: the view already has its blue button (the quote's next step, for
@@ -74,7 +76,7 @@ export default async function TopBar({
       {/* Solid background: translucent let the dark /nueva console show through on scroll and lowered the text contrast. */}
       <header
         data-slot="topbar"
-        className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background pt-[env(safe-area-inset-top,0px)]"
+        className="sticky top-0 z-30 border-b-[1.5px] border-dashed border-cut bg-background pt-[env(safe-area-inset-top,0px)] xl:border-b-0"
       >
         <Navigation />
         {session && <IdentifyUser userId={session.user.id} />}
@@ -86,7 +88,8 @@ export default async function TopBar({
         >
           Saltar al contenido
         </a>
-        <Container className="flex h-14 items-center justify-between gap-3 sm:h-16">
+        {/* From xl this bar becomes the sidebar below. */}
+        <Container className="flex h-14 items-center justify-between gap-3 sm:h-16 xl:hidden">
           <div className="flex min-w-0 items-center gap-5 lg:gap-8">
             {back && (
               <Button asChild variant="ghost" className="-ml-3 px-2 has-data-[icon=inline-start]:pl-2 sm:hidden">
@@ -148,6 +151,18 @@ export default async function TopBar({
             </AppLink>
           </div>
         </Container>
+
+        {/* Desktop: fixed full-height sidebar, wide or narrow (icons only). */}
+        <Sidebar
+          items={NAV}
+          active={active}
+          cta={cta}
+          business={{
+            name: business.name,
+            contactName: business.contactName,
+            initials: initials(business.contactName || business.name),
+          }}
+        />
         <Offline />
       </header>
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronDownIcon, LinkIcon, XCircleIcon } from "lucide-react";
+import { ChevronDownIcon, LinkIcon, TagsIcon, XCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ButtonFaces } from "@/components/ui/button-faces";
 import {
@@ -21,6 +21,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function ToastDemo() {
   return (
@@ -101,5 +102,20 @@ export function CollapsibleDemo() {
         </p>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+export function TooltipDemo() {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="outline" size="icon" aria-label="Mis precios">
+            <TagsIcon />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="right">Mis precios</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
