@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import { CATALOG } from "@/lib/catalog";
+import {
+  CATALOG_LIMITS,
+  conceptInputSchema,
+  increaseOf,
+  parseAmount,
+  priceWithIncrease,
+} from "@/lib/catalog-input";
+import { parsePastedList } from "@/lib/pasted-list";
+
+describe("precio con costo y aumento", () => {
+  it("el aumento es sobre el costo y el precio se redondea a centavos", () => {
+    expect(priceWithIncrease(100, 30)).toBe(130);
+    expect(priceWithIncrease(1900, 47.4)).toBe(2800.6);
+    expect(priceWithIncrease(33.33, 10)).toBe(36.66);
+    expect(priceWithIncrease(500, 0)).toBe(500);
+  });
+
+  it("aumentoDe es el inverso, con un decimal, y null sin costo", () => {
+    expect(increaseOf(100, 130)).toBe(30);
+    expect(increaseOf(1900, 2800)).toBe(47.4);
+    expect(increaseOf(100, 90)).toBe(-10);
+    expect(increaseOf(0, 100)).toBeNull();
+    expect(increaseOf(undefined, 100)).toBeNull();
+  });
+
+  it("parseMonto lee montos como se escriben en México o salen de Excel", () => {
+    expect(parseAmount("$1,450.50")).toBe(1450.5);
+    expect(parseAmount("1.450,50")).toBe(1450.5);
+    expect(parseAmount("1450,5")).toBe(1450.5);
+    expect(parseAmount("12,000")).toBe(12000);
+    expect(parseAmount("MXN 300")).toBe(300);
+    expect(parseAmount("$ 95 pesos")).toBe(95);
+    expect(parseAmount("abc")).toBeNull();
+    expect(parseAmount("")).toBeNull();
+    expect(parseAmount(Number.NaN)).toBeNull();
+  });
+});
+
+describe("conceptoInputSchema", () => {
+  const ok = { concept: "Carga de gas R410", category: "Climas", unit: "kg", price: "$450" };
+
+  it("normaliza unidad, montos y texto", () => {
+    const r = conceptInputSchema.parse({ ...ok, unit: "Kgs", cost: "" , concept: "  Carga   de gas <R410> " });
+    expect(r).toEqual({ concept: "Carga de gas R410", category: "Climas", unit: "kg", price: 450 });
+    expect(conceptInputSchema.parse({ ...ok, unit: "pza", cost: "300" })).toMatchObject({ unit: "pieza", cost: 300 });
+    expect(conceptInputSchema.parse({ ...ok, unit: "jornada" }).unit).toBe("día");
+    expect(conceptInputSchema.parse({ ...ok, unit: "hr" }).unit).toBe("hora");
+  });
+
+  it("rechaza unidades desconocidas, precios fuera de rango y textos vacíos o largos", () => {
+    const msg = (v: Record<string, unknown>) => {
+      const r = conceptInputSchema.safeParse({ ...ok, ...v });
+      return r.success ? null : r.error.issues[0].message;
+    };
+    expect(msg({ unit: "galaxia" })).toMatch(/Unidad no reconocida: usa m², ml/);
+    expect(msg({ price: 0 })).toMatch(/mayor que cero/);
+    expect(msg({ price: CATALOG_LIMITS.priceMax + 1 })).toMatch(/no puede pasar/);
+    expect(msg({ cost: -5 })).toMatch(/negativo/);
+    expect(msg({ concept: "x" })).toMatch(/Escribe el concepto/);
+    expect(msg({ concept: "a".repeat(CATALOG_LIMITS.concept + 1) })).toMatch(/no puede pasar de 120/);
+    expect(msg({ category: "" })).toMatch(/Escribe la categoría/);
+  });
+});
+
+describe("parseListaPegada", () => {
+  it("lee TSV de Excel sin encabezado, en el orden concepto, unidad, precio, categoría, costo", () => {
+    const r = parsePastedList(
+      "Instalación de minisplit 1 ton\tservicio\t$2,800\tClimas\t1900\nCarga de gas R410\tkg\t450\tClimas\n"
+    );
+    expect(r.separator).toBe("tab");
+    expect(r.header).toBe(false);
+    expect(r.valid).toEqual([
+      { concept: "Instalación de minisplit 1 ton", unit: "servicio", price: 2800, category: "Climas", cost: 1900 },
+      { concept: "Carga de gas R410", unit: "kg", price: 450, category: "Climas" },
+    ]);
+  });
+
+  it("detecta el encabezado y respeta el orden de sus columnas", () => {
+    const r = parsePastedList(
+      "Categoría\tDescripción\tPrecio de costo\tPrecio de venta\tUnidad\nClimas\tMantenimiento de minisplit\t350\t650\tservicio"
+    );
+    expect(r.header).toBe(true);
+    expect(r.rows[0]).toMatchObject({ row: 2, ok: true });
+    expect(r.valid).toEqual([
+      { concept: "Mantenimiento de minisplit", unit: "servicio", price: 650, category: "Climas", cost: 350 },
+    ]);
+  });
+
+  it("lee CSV con comillas y montos con coma, y CSV con punto y coma", () => {
+    const csv = parsePastedList('concepto,unidad,precio\n"Tubo de cobre 1/4"", rollo",ml,"1,250.00"\nCodo,pieza,35');
+    expect(csv.separator).toBe("coma");
+    expect(csv.header).toBe(true);
+    expect(csv.valid.map((v) => [v.concept, v.price, v.category])).toEqual([
+      ['Tubo de cobre 1/4", rollo', 1250, "General"],
+      ["Codo", 35, "General"],
+    ]);
+
+    const pc = parsePastedList("Resane de muro;m²;40,50;Pintura\nLija;pieza;12;Pintura");
+    expect(pc.separator).toBe("punto y coma");
+    expect(pc.valid.map((v) => v.price)).toEqual([40.5, 12]);
+  });
+
+  it("marca filas inválidas con el motivo y no las carga", () => {
+    const r = parsePastedList(
+      [
+        "Instalación de minisplit\tservicio\t2800\tClimas",
+        "Sin precio\tservicio",
+        "Mantenimiento\tgalaxia\t300",
+        "Gratis\tservicio\t0",
+        "Instalación de minisplit\tservicio\t2900\tclimas",
+      ].join("\n")
+    );
+    expect(r.valid).toHaveLength(1);
+    const errors = r.rows.filter((f) => !f.ok).map((f) => (f.ok ? "" : `${f.row}: ${f.reason}`));
+    expect(errors).toEqual([
+      "2: Falta el precio.",
+      expect.stringMatching(/^3: Unidad no reconocida/),
+      "4: El precio debe ser mayor que cero.",
+      "5: Repetido: ya viene más arriba en lo que pegaste.",
+    ]);
+  });
+
+  it("avisa de los conceptos que ya están en la lista", () => {
+    const seed = CATALOG[0];
+    const r = parsePastedList(`${seed.concept}\t${seed.unit}\t1\t${seed.category}`, { existing: CATALOG });
+    expect(r.valid).toEqual([]);
+    expect(r.rows[0]).toMatchObject({ ok: false, reason: expect.stringMatching(/^Ya está en tu lista/) });
+  });
+
+  it("no lee más de las filas permitidas por importación", () => {
+    const text = Array.from({ length: CATALOG_LIMITS.maxImportRows + 5 }, (_, i) => `Concepto ${i}\tpieza\t10`).join("\n");
+    const r = parsePastedList(text);
+    expect(r.valid).toHaveLength(CATALOG_LIMITS.maxImportRows);
+    expect(r.rows.filter((f) => !f.ok)).toHaveLength(5);
+  });
+
+  it("texto vacío no produce filas", () => {
+    expect(parsePastedList("  \n\n").rows).toEqual([]);
+  });
+});

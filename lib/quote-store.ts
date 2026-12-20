@@ -1,19 +1,19 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { calculateDeposit } from "./anticipo";
+import { calculateDeposit } from "./deposit";
 import { termsOf } from "./business";
-import { INCOMPLETE_STATUSES, removeMissing } from "./cliente";
-import { getDb, type Executor } from "./db/cliente";
-import { quotes, businesses } from "./db/esquema";
-import { applyDetails } from "./editar-datos";
-import { applyLineItems, editableLineItems } from "./editar-partidas";
+import { INCOMPLETE_STATUSES, removeMissing } from "./client-details";
+import { getDb, type Executor } from "./db/client";
+import { quotes, businesses } from "./db/schema";
+import { applyDetails } from "./edit-details";
+import { applyLineItems, editableLineItems } from "./edit-line-items";
 import { AppError } from "./errors";
-import { forClient } from "./ganancia";
+import { forClient } from "./profit";
 import { money2 } from "./format";
-import type { QuoteSummary } from "./quote-listado";
+import type { QuoteSummary } from "./quote-summary";
 import type { EditQuoteBody } from "./schemas";
-import { FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_STATUSES, isOverdue, addDays, alreadyExpired } from "./seguimiento";
+import { FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_STATUSES, isOverdue, addDays, alreadyExpired } from "./follow-up";
 import { statusOnReopen, type DepositRule, type Terms, type PriceEntry, type Quote } from "./types";
 
 /**
@@ -355,8 +355,8 @@ export async function completeClientDetails(
 }
 
 /**
- * Guarda lo que corrigió el dueño: las partidas, con sus totales (lib/editar-partidas.ts), y los
- * datos del cliente y del trabajo (lib/editar-datos.ts). Todo o nada. Solo en borrador o enviada:
+ * Guarda lo que corrigió el dueño: las partidas, con sus totales (lib/edit-line-items.ts), y los
+ * datos del cliente y del trabajo (lib/edit-details.ts). Todo o nada. Solo en borrador o enviada:
  * aceptada ya es un acuerdo. Los datos inválidos lanzan AppError 400.
  */
 export async function editQuote(

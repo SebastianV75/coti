@@ -3,7 +3,7 @@ import { demoRead, detectTrades, parseArea, parseClient, parseAddress } from "@/
 import { CATALOG } from "@/lib/catalog";
 import { normalizeRead } from "@/lib/ai";
 import { runAgent } from "@/lib/agent";
-import { TEMPLATES, exampleFor } from "@/lib/plantillas";
+import { TEMPLATES, exampleFor } from "@/lib/templates";
 import { CONTEXT, BUSINESS, noKey } from "./helpers";
 
 describe("modo demo: reglas simples sobre la nota", () => {

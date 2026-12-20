@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAgent } from "@/lib/agent";
 import { CATALOG } from "@/lib/catalog";
 import { money2 } from "@/lib/format";
-import { FOLLOW_UP_DAYS } from "@/lib/seguimiento";
+import { FOLLOW_UP_DAYS } from "@/lib/follow-up";
 import { CONTEXT, BUSINESS, noKey } from "./helpers";
 
 noKey();
@@ -22,7 +22,7 @@ describe("agente en modo demo (sin llave)", () => {
     expect(q.client.name).toBe("Laura Mendoza");
     expect(q.job.trade).toBe("impermeabilizacion");
 
-    expect(q.steps.map((s) => s.id)).toEqual(["escuchar", "mirar", "precios", "calcular", "pdf", "mensaje"]);
+    expect(q.steps.map((s) => s.id)).toEqual(["listen", "look", "prices", "calculate", "pdf", "message"]);
     expect(q.steps.map((s) => s.tool)).toEqual([
       "audio.transcribir",
       "vision.analizar",
@@ -32,10 +32,10 @@ describe("agente en modo demo (sin llave)", () => {
       "whatsapp.redactar",
     ]);
     expect(q.steps.every((s) => s.status === "ok" && s.label && s.detail)).toBe(true);
-    expect(q.steps.find((s) => s.id === "mirar")?.label).toContain("2 fotos");
+    expect(q.steps.find((s) => s.id === "look")?.label).toContain("2 fotos");
     // Los montos de los pasos salen con centavos, igual que en el resto de la app.
     const norm = (s: string) => s.replace(/ /g, " ");
-    expect(norm(q.steps.find((s) => s.id === "calcular")!.detail)).toBe(
+    expect(norm(q.steps.find((s) => s.id === "calculate")!.detail)).toBe(
       norm(`Subtotal ${money2(q.subtotal)} + IVA = ${money2(q.total)}`)
     );
     expect(q.steps.find((s) => s.id === "pdf")!.detail).toContain(`anticipo de ${money2(q.deposit)}`);
@@ -130,7 +130,7 @@ describe("agente con IA simulada", () => {
     });
     const q = await runAgent({ images: [], note: "" }, CONTEXT);
     expect(q.items.map((i) => i.description)).toEqual(["Pintura vinílica interior (2 manos)"]);
-    expect(q.steps.find((s) => s.id === "precios")?.status).toBe("ok");
+    expect(q.steps.find((s) => s.id === "prices")?.status).toBe("ok");
   });
 
   it("sin conceptos válidos no adivina un concepto: lo deja por confirmar", async () => {
@@ -138,7 +138,7 @@ describe("agente con IA simulada", () => {
     const q = await runAgent({ images: [], note: "" }, CONTEXT);
     expect(q.items).toHaveLength(0);
     expect(q.missing?.some((f) => /No encontré conceptos/.test(f))).toBe(true);
-    expect(q.steps.find((s) => s.id === "precios")?.status).toBe("warn");
+    expect(q.steps.find((s) => s.id === "prices")?.status).toBe("warn");
   });
 
   it("sin conceptos ni área deja la cotización en cero y avisa", async () => {
@@ -148,7 +148,7 @@ describe("agente con IA simulada", () => {
     const q = await runAgent({ images: [], note: "" }, CONTEXT);
     expect(q.items).toHaveLength(0);
     expect(q.total).toBe(0);
-    expect(q.steps.find((s) => s.id === "precios")?.status).toBe("warn");
+    expect(q.steps.find((s) => s.id === "prices")?.status).toBe("warn");
   });
 
   it("si la transcripción falla sigue con la nota escrita y lo dice en el paso", async () => {
@@ -161,7 +161,7 @@ describe("agente con IA simulada", () => {
       audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" },
       note: "pintar la sala",
     }, CONTEXT);
-    const step = q.steps.find((s) => s.id === "escuchar")!;
+    const step = q.steps.find((s) => s.id === "listen")!;
     expect(step.status).toBe("warn");
     expect(step.detail).toContain("No pude transcribir");
     expect(q.transcript).toBe("pintar la sala");
@@ -172,7 +172,7 @@ describe("agente con IA simulada", () => {
     const { runAgent, transcribe } = await loadWith({ read: baseRead });
     const q = await runAgent({ images: [], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" }, CONTEXT);
     expect(transcribe).toHaveBeenCalledOnce();
-    expect(q.steps.find((s) => s.id === "escuchar")).toMatchObject({ status: "ok" });
+    expect(q.steps.find((s) => s.id === "listen")).toMatchObject({ status: "ok" });
     expect(q.transcript).toBe("azotea de 33.333 metros");
   });
 });

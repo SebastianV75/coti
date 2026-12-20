@@ -10,9 +10,9 @@ import {
 import type { Quote } from "./types";
 import { tradeLabel } from "./catalog";
 import { calculationText, longDate, money2, number, mxPhone, TEXT } from "./format";
-import { clientMissing } from "./cliente";
+import { clientMissing } from "./client-details";
 import { termsOf, publicUrl, type BusinessProfile } from "./business";
-import { totalInWords } from "./numero-letra";
+import { totalInWords } from "./number-to-words";
 
 // Paleta de la marca: el azul solo para acentos.
 const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);

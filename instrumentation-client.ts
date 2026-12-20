@@ -1,6 +1,6 @@
 /** Se ejecuta en el navegador antes de hidratar. Analítica, grabación de sesiones y errores. */
-import { setPostHogClient } from "@/lib/client/analitica";
-import { cleanProperties, hideAttribute, noIds } from "@/lib/client/analitica-privacidad";
+import { setPostHogClient } from "@/lib/client/analytics";
+import { cleanProperties, hideAttribute, noIds } from "@/lib/client/analytics-privacy";
 
 // Se fija al construir la imagen. Sin llave (desarrollo local, pruebas) no se inicia nada.
 const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;

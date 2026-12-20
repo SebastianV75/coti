@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { canSendAnotherCode } from "@/lib/acceso";
-import { requestCodeSchema } from "@/lib/acceso-input";
+import { canSendAnotherCode } from "@/lib/access";
+import { requestCodeSchema } from "@/lib/access-input";
 import { getAuth, CODE_MINUTES } from "@/lib/auth";
-import { codeEmail, sendEmail } from "@/lib/correo";
+import { codeEmail, sendEmail } from "@/lib/email";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { firstIssue } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";

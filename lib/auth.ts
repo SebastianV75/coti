@@ -2,8 +2,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { publicUrl } from "./business";
-import { getDb, type Db } from "./db/cliente";
-import { account, session, user, verification } from "./db/esquema";
+import { getDb, type Db } from "./db/client";
+import { account, session, user, verification } from "./db/schema";
 
 /**
  * Cuentas con Better Auth: código de un solo uso por correo, sin contraseñas.

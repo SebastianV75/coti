@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import PublicHeader from "@/components/Cabecera";
-import SignInForm from "@/components/EntrarForm";
+import PublicHeader from "@/components/PublicHeader";
+import SignInForm from "@/components/SignInForm";
 import { CODE_MINUTES } from "@/lib/auth";
-import { currentSession } from "@/lib/sesion";
+import { currentSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Entrar" };
 export const dynamic = "force-dynamic";

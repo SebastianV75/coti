@@ -1,6 +1,6 @@
 import { asc, eq, gt, sql } from "drizzle-orm";
-import { getDb } from "../db/cliente";
-import { agentRuns, businesses } from "../db/esquema";
+import { getDb } from "../db/client";
+import { agentRuns, businesses } from "../db/schema";
 import { AppError } from "../errors";
 import { securityConfig } from "./config";
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { messages } from "./zod-mensajes";
+import { messages } from "./zod-messages";
 import { round2 } from "./format";
 import { cleanText } from "./security/sanitize-read";
 import { CATALOG_UNITS, catalogUnit } from "./pricing";
@@ -53,7 +53,7 @@ export function priceWithIncrease(cost: number, increasePct: number): number {
   return round2(cost * (1 + increasePct / 100));
 }
 
-/** Aumento sobre el costo que lleva a un precio (no es la ganancia: ver lib/ganancia.ts). null sin costo. */
+/** Aumento sobre el costo que lleva a un precio (no es la ganancia: ver lib/profit.ts). null sin costo. */
 export function increaseOf(cost: number | null | undefined, price: number): number | null {
   if (typeof cost !== "number" || !Number.isFinite(cost) || cost <= 0) return null;
   return Math.round(((price - cost) / cost) * 1000) / 10;

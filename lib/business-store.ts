@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { BusinessProfile } from "./business";
-import { getDb } from "./db/cliente";
-import { businesses } from "./db/esquema";
-import type { BusinessInput } from "./negocio-input";
+import { getDb } from "./db/client";
+import { businesses } from "./db/schema";
+import type { BusinessInput } from "./business-input";
 
 /** Un negocio guardado: su perfil, de quién es y si ya terminó los primeros pasos. */
 export type Business = BusinessProfile & { id: string; onboarding: boolean };

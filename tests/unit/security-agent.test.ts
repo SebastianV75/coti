@@ -9,8 +9,8 @@ import {
   semaphore,
 } from "@/lib/security/agent-guard";
 import * as quotesRoute from "@/app/api/quotes/route";
-import { getDb } from "@/lib/db/cliente";
-import { businesses } from "@/lib/db/esquema";
+import { getDb } from "@/lib/db/client";
+import { businesses } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { createAccount, account, request, setupDb } from "./helpers";
 

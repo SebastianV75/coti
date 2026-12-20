@@ -1,7 +1,7 @@
-import { noCosts } from "@/lib/ganancia";
+import { noCosts } from "@/lib/profit";
 import { NextRequest, NextResponse } from "next/server";
 import { deleteDraft, changeDeposit, completeClientDetails, editQuote, getQuote, postponeFollowUp, renewValidity, transitionQuote } from "@/lib/quote-store";
-import { businessFromApi } from "@/lib/sesion";
+import { businessFromApi } from "@/lib/session";
 import { listCatalog } from "@/lib/catalog-store";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
 import {

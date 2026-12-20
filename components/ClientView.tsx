@@ -1,0 +1,361 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { CheckIcon, CopyIcon, FileTextIcon, MessageCircleQuestionMarkIcon, TriangleAlertIcon } from "lucide-react";
+import { toast } from "sonner";
+import type { QuoteStatus } from "@/lib/types";
+import type { QuoteClient } from "@/lib/profit";
+import { depositLabel } from "@/lib/deposit";
+import { money2, TEXT, unitPlural } from "@/lib/format";
+import { apiError } from "@/lib/client/api-error";
+import Logo from "@/components/Logo";
+import Folio from "@/components/Folio";
+import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { receiptLink, questionLink } from "@/lib/whatsapp";
+
+/** "Impermeabilización de azotea" → "impermeabilización de azotea", para ir después de "Tu cotización de". */
+const lowercase = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1)}`;
+
+/** A dónde deposita el cliente. Sin CLABE no hay cuenta que mostrar. */
+export type Account = { clabe: string; bank: string; accountHolder: string };
+
+/**
+ * Lo que ve el cliente en su link, sin cuenta: la cotización, el botón para aceptarla y, ya
+ * aceptada, a dónde depositar el anticipo. Coti no cobra ni guarda datos de tarjetas.
+ */
+export default function ClientView({
+  quote,
+  version,
+  businessName,
+  businessPhone,
+  account,
+  validity,
+  overdue,
+  toConfirm,
+}: {
+  quote: QuoteClient;
+  /** Huella de esta versión (versionCliente): si el negocio la cambió, el servidor no la acepta. */
+  version: string;
+  businessName: string;
+  /** Teléfono del negocio para "Tengo una duda". Vacío: no se ofrece. */
+  businessPhone: string;
+  account: Account | null;
+  /** Fecha hasta la que vale la cotización, ya escrita ("26 de diciembre de 2026"). */
+  validity: string;
+  /** Pasó su vigencia sin que la aceptaran. */
+  overdue: boolean;
+  /** Lo que se confirma en la visita, ya sin los datos del cliente. */
+  toConfirm: string[];
+}) {
+  const [status, setStatus] = useState<QuoteStatus>(quote.status);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Al aceptar, el botón desaparece: el foco pasa al aviso para no perderse.
+  const readyRef = useRef<HTMLParagraphElement>(null);
+  const justAccepted = status === "accepted" && quote.status !== "accepted";
+  useEffect(() => {
+    if (justAccepted) readyRef.current?.focus();
+  }, [justAccepted]);
+
+  const accepted = status === "accepted";
+  const paid = status === "deposit_paid";
+  // Perdida: el negocio ya no la sigue. Vencida: los precios ya no están comprometidos.
+  const closed = status === "lost" || (overdue && !accepted && !paid);
+  const balance = Math.max(0, quote.total - quote.deposit);
+  const duda = questionLink(businessPhone, quote.folio);
+  const receipt = receiptLink(businessPhone, quote.folio, money2(quote.deposit));
+  const job = quote.job.description.trim();
+
+  async function accept() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/pagar/${quote.id}/aceptar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version }),
+      });
+      if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
+      else setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
+    } catch {
+      setError("Revise su conexión e inténtelo otra vez.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // wrap-anywhere se hereda: un nombre larguísimo sin espacios se parte en vez de ensanchar la página.
+  return (
+    <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
+      <div className="flex justify-center">
+        <Logo />
+      </div>
+
+      {/* Primero lo que se acepta: las partidas, los totales y lo que queda por confirmar. */}
+      {!closed && (
+        <section aria-labelledby="quote-title" className="ticket-shadow">
+          <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
+            <div className="flex flex-col gap-1">
+              <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+                <span>{businessName}</span>
+                <Folio>{quote.folio}</Folio>
+              </p>
+              <h1 id="quote-title" className="type-title text-foreground">
+                {job ? `Su cotización de ${lowercase(job)}` : "Su cotización"}
+              </h1>
+            </div>
+
+            <ul
+              aria-label="Conceptos"
+              className="divide-y-[1.5px] divide-dashed divide-cut border-y-[1.5px] border-dashed border-cut"
+            >
+              {quote.items.map((it, i) => (
+                <li key={i} className="flex items-start justify-between gap-3 py-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="type-body-sm text-foreground">{it.description}</span>
+                    <span className="type-code tnum text-muted-foreground">
+                      {it.quantity} {unitPlural(it.quantity, it.unit)}
+                    </span>
+                  </div>
+                  <span className="type-body-sm tnum shrink-0 text-right font-semibold text-foreground">
+                    {money2(it.total)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <dl className="flex flex-col gap-1.5">
+              <Row label="Subtotal" value={money2(quote.subtotal)} />
+              <Row label="IVA 16%" value={money2(quote.iva)} />
+              <Row label="Total" value={money2(quote.total)} strong />
+            </dl>
+
+            {toConfirm.length > 0 && (
+              <div className="flex flex-col gap-2 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
+                <p className="type-eyebrow text-muted-foreground">Por confirmar en la visita</p>
+                <ul className="type-body-sm flex list-disc flex-col gap-1 pl-4 text-foreground marker:text-primary-text">
+                  {toConfirm.map((f, i) => (
+                    <li key={i}>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <p className="type-micro text-muted-foreground">
+              {/* Ya aceptada, la vigencia no aplica y su fecha puede estar vencida. */}
+              {validity && !accepted && !paid ? `Válida hasta el ${validity}. ` : ""}La emite {businessName}. Precios en pesos mexicanos.
+            </p>
+
+            <div className="flex flex-col gap-2">
+              <Button asChild variant="outline" className="w-full">
+                <a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">
+                  <FileTextIcon data-icon="inline-start" />
+                  Descargar PDF
+                </a>
+              </Button>
+              {duda && (
+                <Button asChild variant="ghost-muted" className="h-11 w-full">
+                  <a href={duda} target="_blank" rel="noreferrer">
+                    <MessageCircleQuestionMarkIcon data-icon="inline-start" />
+                    Tengo una duda
+                  </a>
+                </Button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* El talón: el importe en tinta y, debajo, lo que toca hacer. */}
+      <div className={cn("ticket-shadow", justAccepted && "animate-thunk [animation-delay:200ms]")}>
+        <div className="edge-perforated rounded-md bg-card">
+          <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
+            {closed ? (
+              <>
+                <p className="type-caption text-console-muted">Cotización de</p>
+                <h1 className="type-heading">{businessName}</h1>
+                <Folio className="mt-2 self-start text-console-active">{quote.folio}</Folio>
+              </>
+            ) : (
+              <>
+                <h2 className="type-caption text-console-muted">{depositLabel(quote)} para apartar la fecha</h2>
+                <p className="type-amount-xl mt-1">{money2(quote.deposit)}</p>
+                <p className="type-caption tnum text-console-muted">
+                  de un total de {money2(quote.total)} · {TEXT.balance}: {money2(balance)}
+                </p>
+              </>
+            )}
+          </div>
+          <div className="ticket-cut [--notch:var(--secondary)]" />
+
+          <div className="flex flex-col gap-4 px-6 py-7">
+            {closed ? (
+              <div className="flex flex-col items-center gap-2 text-center">
+                <p role="status" className="type-title text-foreground">
+                  Esta cotización ya no está vigente
+                </p>
+                <p className="type-body text-muted-foreground">
+                  Si todavía quiere el trabajo, pídale a{" "}
+                  <strong className="font-semibold text-foreground">{businessName}</strong> una cotización nueva.
+                </p>
+                {duda && (
+                  <Button asChild variant="outline" className="mt-2 w-full">
+                    <a href={duda} target="_blank" rel="noreferrer">
+                      <WhatsAppIcon data-icon="inline-start" />
+                      Escribirle por WhatsApp
+                    </a>
+                  </Button>
+                )}
+              </div>
+            ) : paid ? (
+              <div className="flex flex-col items-center gap-2 text-center">
+                <span aria-hidden data-stamp="Pagado" className="stamp mb-3 text-[1.75rem] text-success" />
+                <p role="status" className="type-title text-foreground">
+                  Anticipo recibido
+                </p>
+                <p className="type-body text-muted-foreground">
+                  <strong className="font-semibold text-foreground">{businessName}</strong> ya recibió su anticipo. Su
+                  trabajo quedó apartado.
+                </p>
+              </div>
+            ) : accepted ? (
+              <>
+                <div className="flex flex-col items-center gap-2 text-center">
+                  <span
+                    aria-hidden
+                    data-stamp="Aceptada"
+                    className={cn("stamp mb-3 text-[1.75rem] text-info", justAccepted && "animate-stamp [animation-delay:80ms]")}
+                  />
+                  <p ref={readyRef} tabIndex={-1} role="status" className="type-title text-foreground outline-none">
+                    Usted aceptó la cotización
+                  </p>
+                  <p className="type-body text-muted-foreground">
+                    {account
+                      ? "Para apartar la fecha, deposite el anticipo a esta cuenta."
+                      : `${businessName} le dirá cómo dar el anticipo para apartar la fecha.`}
+                  </p>
+                </div>
+                {account && <AccountDetails account={account} business={businessName} folio={quote.folio} />}
+                {receipt && (
+                  <Button asChild size="lg" variant={account ? "default" : "outline"} className="w-full">
+                    <a href={account ? receipt : (duda ?? receipt)} target="_blank" rel="noreferrer">
+                      <WhatsAppIcon data-icon="inline-start" />
+                      {account ? "Mandar mi comprobante" : "Escribirle por WhatsApp"}
+                    </a>
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                {error && (
+                  <Alert variant="destructive">
+                    <TriangleAlertIcon />
+                    <AlertTitle>No se guardó su respuesta</AlertTitle>
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                )}
+                <Button type="button" size="lg" className="w-full" disabled={busy || quote.items.length === 0} aria-busy={busy} onClick={accept}>
+                  {busy ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
+                  Acepto la cotización
+                </Button>
+                <p className="type-caption text-center text-muted-foreground">
+                  {quote.items.length === 0
+                    ? `${businessName} todavía está preparando esta cotización.`
+                    : `Todavía no paga nada. Después le decimos cómo dar el anticipo a ${businessName}.`}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <p className="type-micro text-center text-muted-foreground">
+        Hecha con Coti. El trato y el pago son directamente con {businessName}.{" "}
+        <a href="/privacidad#cliente" className="font-semibold text-foreground underline underline-offset-2">
+          Cómo se usan sus datos
+        </a>
+      </p>
+    </div>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={cn("flex items-baseline gap-2", strong && "mt-1 border-t-[1.5px] border-dashed border-cut pt-2.5")}>
+      <dt className={cn(strong ? "type-heading text-foreground" : "type-caption text-muted-foreground", "leader-after")}>
+        {label}
+      </dt>
+      <dd className={cn("tnum break-all text-right", strong ? "type-amount text-foreground" : "type-caption text-foreground")}>
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+function AccountDetails({ account, business, folio }: { account: Account; business: string; folio: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1800);
+    return () => clearTimeout(t);
+  }, [copied]);
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
+      <div className="flex items-center justify-between gap-2">
+        <dl className="min-w-0">
+          <dt className="type-eyebrow text-muted-foreground">CLABE</dt>
+          {/* En grupos para revisarla contra la app del banco; al copiar van los 18 dígitos juntos. */}
+          <dd className="type-body-sm tnum font-mono font-semibold text-foreground">
+            {account.clabe.replace(/^(\d{3})(\d{3})(\d{11})(\d)$/, "$1 $2 $3 $4")}
+          </dd>
+        </dl>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={copied ? "CLABE copiada" : "Copiar CLABE"}
+          className="size-11 shrink-0"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(account.clabe);
+              setCopied(true);
+              toast.success("CLABE copiada");
+            } catch {
+              toast.error("No se pudo copiar", { description: "Mantenga presionada la CLABE para copiarla." });
+            }
+          }}
+        >
+          <span
+            key={copied ? "ok" : "copiar"}
+            aria-hidden
+            className="flex transition-[opacity,scale,filter] duration-200 ease-out starting:scale-50 starting:opacity-0 starting:blur-[2px]"
+          >
+            {copied ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <CopyIcon />}
+          </span>
+        </Button>
+      </div>
+      <dl className="flex flex-col gap-3">
+        {account.bank && <Detail label="Banco" value={account.bank} />}
+        <Detail label="A nombre de" value={account.accountHolder || business} />
+        <Detail label="Concepto" value={folio} />
+      </dl>
+    </div>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="type-eyebrow text-muted-foreground">{label}</dt>
+      <dd className="type-body-sm text-foreground">{value}</dd>
+    </div>
+  );
+}

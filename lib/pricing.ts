@@ -1,4 +1,4 @@
-import { calculateDeposit } from "./anticipo";
+import { calculateDeposit } from "./deposit";
 import { CATALOG, categoryKey } from "./catalog";
 import { number, round2 } from "./format";
 import type { DepositRule, LineItem, PriceEntry } from "./types";

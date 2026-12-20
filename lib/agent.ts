@@ -8,7 +8,7 @@ import { tradeLabel } from "./catalog";
 import type { BusinessProfile } from "./business";
 import { money2 } from "./format";
 import { folioOf, type NewQuoteInput } from "./quote-store";
-import { FOLLOW_UP_DAYS, addDays } from "./seguimiento";
+import { FOLLOW_UP_DAYS, addDays } from "./follow-up";
 import type { AgentStep, LineItem, PriceEntry } from "./types";
 
 export type AgentInput = {
@@ -44,7 +44,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
     transcript = read.transcript;
     const readNote = Boolean(input.note?.trim()) && !input.audio;
     steps.push({
-      id: "escuchar",
+      id: "listen",
       tool: "audio.transcribir",
       label: readNote ? "No había audio: leí la nota escrita" : "Escuché la nota de voz",
       detail: `${read.transcript.split(/\s+/).filter(Boolean).length} palabras${readNote ? " leídas" : " transcritas"}`,
@@ -52,7 +52,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
       status: "ok",
     });
     steps.push({
-      id: "mirar",
+      id: "look",
       tool: "vision.analizar",
       label: `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`,
       detail: read.findings.join(" · ") || (input.images.length ? "Modo demo: sin llave de IA las fotos no se analizan" : "Sin fotos: usé la nota"),
@@ -67,7 +67,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
       const heard = await transcribeAudio(input.audio);
       transcript = heard.text || input.note || "";
       steps.push({
-        id: "escuchar",
+        id: "listen",
         tool: "audio.transcribir",
         label: heard.warning ? "No pude escuchar la nota de voz" : "Escuché la nota de voz",
         detail: heard.warning ?? `"${transcript.slice(0, 120)}${transcript.length > 120 ? "…" : ""}"`,
@@ -77,7 +77,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
     } else {
       transcript = input.note || "";
       steps.push({
-        id: "escuchar",
+        id: "listen",
         tool: "audio.transcribir",
         label: "No había audio: leí la nota escrita",
         detail: input.note ? `"${input.note.slice(0, 100)}"` : "Sin nota",
@@ -101,7 +101,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
     });
     // Una sola llamada a Claude mira las fotos, extrae los datos y redacta el mensaje.
     steps.push({
-      id: "mirar",
+      id: "look",
       tool: "vision.analizar",
       label: `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`,
       detail: read.findings.join(" · ") || "Sin hallazgos relevantes",
@@ -109,7 +109,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
       status: "ok",
     });
     steps.push({
-      id: "entender",
+      id: "understand",
       tool: "datos.extraer",
       label: "Entendí el trabajo y al cliente",
       detail: `${read.client.name || "Cliente"} · ${read.job.description}`,
@@ -133,7 +133,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
   const items: LineItem[] = priced.items;
   const missing = [...read.missing.map((f) => f.trim()).filter(Boolean), ...priced.missing];
   steps.push({
-    id: "precios",
+    id: "prices",
     tool: "precios.consultar",
     label: "Consulté tus precios",
     detail: [`${items.length} concepto${items.length === 1 ? "" : "s"} de tu catálogo · ${tradeLabel(read.job.trade)}`, ...priced.settings].join(" · "),
@@ -146,7 +146,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
   const { subtotal, iva, total, deposit } = calculateTotals(items, depositRule);
 
   steps.push({
-    id: "calcular",
+    id: "calculate",
     tool: "cotizacion.calcular",
     label: "Calculé la cotización",
     detail: `Subtotal ${money2(subtotal)} + IVA = ${money2(total)}`,
@@ -188,7 +188,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
     status: "ok",
   });
   steps.push({
-    id: "mensaje",
+    id: "message",
     tool: "whatsapp.redactar",
     label: "Redacté el mensaje para el cliente",
     detail: quote.message.slice(0, 90) + (quote.message.length > 90 ? "…" : ""),

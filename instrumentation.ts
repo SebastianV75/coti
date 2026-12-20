@@ -10,7 +10,7 @@ export async function register() {
 
     const url = process.env.DATABASE_URL?.trim();
     if (url) {
-      const { runMigrations } = await import("./lib/db/migrar");
+      const { runMigrations } = await import("./lib/db/migrate");
       await runMigrations(url);
     }
 

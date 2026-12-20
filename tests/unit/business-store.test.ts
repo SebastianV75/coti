@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { businessOfUser, businessById, saveBusiness, finishOnboarding } from "@/lib/business-store";
-import { validClabe, businessInputSchema } from "@/lib/negocio-input";
+import { validClabe, businessInputSchema } from "@/lib/business-input";
 import { account, signIn, setupDb } from "./helpers";
 
 setupDb();

@@ -16,7 +16,7 @@ import {
   patchBodySchema,
   postponeBodySchema,
 } from "@/lib/schemas";
-import { requestCodeSchema } from "@/lib/acceso-input";
+import { requestCodeSchema } from "@/lib/access-input";
 import { AppError } from "@/lib/errors";
 import { file } from "./helpers";
 

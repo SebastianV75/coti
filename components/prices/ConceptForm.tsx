@@ -1,0 +1,253 @@
+"use client";
+
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Spinner } from "@/components/ui/spinner";
+import {
+  CATALOG_LIMITS,
+  conceptInputSchema,
+  increaseOf,
+  parseAmount,
+  priceWithIncrease,
+  type ConceptInput,
+} from "@/lib/catalog-input";
+import { profitText } from "@/lib/profit";
+import { CATALOG_UNITS } from "@/lib/pricing";
+import type { PriceEntry } from "@/lib/types";
+
+type FieldKey = "concept" | "category" | "unit" | "price" | "cost" | "increase";
+type Errors = Partial<Record<FieldKey | "form", string>>;
+
+const num = (s: string) => {
+  const n = parseAmount(s);
+  return n !== null && n >= 0 ? n : null;
+};
+const fmt = (n: number) => String(Math.round(n * 100) / 100);
+
+/**
+ * Alta o edición de un concepto. El precio se escribe directo o sale del costo más un
+ * aumento: al cambiar costo o aumento se recalcula el precio; al cambiar el precio, el aumento.
+ */
+export default function ConceptForm({
+  name,
+  initial,
+  categories,
+  buttonText,
+  send,
+  onCancel,
+}: {
+  /** Nombre accesible del formulario ("Agregar concepto", "Editar concepto"). */
+  name: string;
+  initial?: PriceEntry;
+  categories: string[];
+  buttonText: string;
+  /** Devuelve el mensaje de error de la API, o null si se guardó. */
+  send: (details: ConceptInput) => Promise<string | null>;
+  onCancel?: () => void;
+}) {
+  const uid = useId();
+  const id = (c: FieldKey) => `${uid}-${c}`;
+  const emptyValue = {
+    concept: initial?.concept ?? "",
+    category: initial?.category ?? "",
+    unit: initial?.unit ?? "servicio",
+    price: initial ? fmt(initial.price) : "",
+    cost: initial?.cost !== undefined ? fmt(initial.cost) : "",
+    increase: initial?.cost !== undefined ? String(increaseOf(initial.cost, initial.price) ?? "") : "",
+  };
+  const [v, setV] = useState(emptyValue);
+  const [errors, setErrors] = useState<Errors>({});
+  const [busy, setBusy] = useState(false);
+
+  const set = (field: FieldKey, value: string) => {
+    setV((prev) => {
+      const next = { ...prev, [field]: value };
+      const cost = num(next.cost);
+      if (field === "cost" || field === "increase") {
+        const increase = parseAmount(next.increase);
+        if (cost !== null && increase !== null && increase > -100) next.price = fmt(priceWithIncrease(cost, increase));
+        else if (field === "cost" && cost !== null && num(next.price) !== null) {
+          next.increase = String(increaseOf(cost, num(next.price)!) ?? "");
+        }
+      } else if (field === "price" && cost !== null && num(next.price) !== null) {
+        next.increase = String(increaseOf(cost, num(next.price)!) ?? "");
+      }
+      return next;
+    });
+  };
+
+  const costN = num(v.cost);
+  const priceN = num(v.price);
+  const profit = costN !== null && priceN !== null && priceN > 0 ? profitText(priceN, costN) : null;
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const r = conceptInputSchema.safeParse({
+      concept: v.concept,
+      category: v.category,
+      unit: v.unit,
+      price: v.price,
+      cost: v.cost.trim() === "" ? undefined : v.cost,
+    });
+    if (!r.success) {
+      const next: Errors = {};
+      for (const issue of r.error.issues) {
+        const field = issue.path[0] as FieldKey | undefined;
+        if (field && !next[field]) next[field] = issue.message;
+      }
+      setErrors(next);
+      const firstItem = (["concept", "category", "unit", "cost", "price"] as const).find((c) => next[c]);
+      if (firstItem) document.getElementById(id(firstItem))?.focus();
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    try {
+      const error = await send(r.data);
+      if (error) setErrors({ form: error });
+      else if (!initial) setV({ ...emptyValue, category: r.data.category, unit: r.data.unit });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const describe = (c: FieldKey, extra?: string) =>
+    [extra, errors[c] ? `${id(c)}-error` : undefined].filter(Boolean).join(" ") || undefined;
+
+  return (
+    <form onSubmit={submit} noValidate aria-label={name} className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Field data-invalid={errors.concept ? true : undefined}>
+          <Label htmlFor={id("concept")}>Concepto</Label>
+          <Input
+            id={id("concept")}
+            value={v.concept}
+            onChange={(e) => set("concept", e.target.value)}
+            placeholder="Ej. Instalación de minisplit 1 ton"
+            maxLength={CATALOG_LIMITS.concept}
+            autoComplete="off"
+            aria-invalid={errors.concept ? true : undefined}
+            aria-describedby={describe("concept")}
+          />
+          {errors.concept && <FieldError id={`${id("concept")}-error`}>{errors.concept}</FieldError>}
+        </Field>
+        <Field data-invalid={errors.category ? true : undefined}>
+          <Label htmlFor={id("category")}>Categoría</Label>
+          <Input
+            id={id("category")}
+            value={v.category}
+            onChange={(e) => set("category", e.target.value)}
+            placeholder="Ej. Climas"
+            list={`${uid}-categories`}
+            maxLength={CATALOG_LIMITS.category}
+            autoComplete="off"
+            aria-invalid={errors.category ? true : undefined}
+            aria-describedby={describe("category", `${id("category")}-help`)}
+          />
+          <datalist id={`${uid}-categories`}>
+            {categories.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+          <FieldDescription id={`${id("category")}-help`}>Escribe una nueva o elige una que ya tengas.</FieldDescription>
+          {errors.category && <FieldError id={`${id("category")}-error`}>{errors.category}</FieldError>}
+        </Field>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <Field data-invalid={errors.unit ? true : undefined}>
+          <Label htmlFor={id("unit")}>Unidad</Label>
+          <NativeSelect
+            id={id("unit")}
+            value={v.unit}
+            onChange={(e) => set("unit", e.target.value)}
+            aria-invalid={errors.unit ? true : undefined}
+            aria-describedby={describe("unit")}
+          >
+            {CATALOG_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
+          </NativeSelect>
+          {errors.unit && <FieldError id={`${id("unit")}-error`}>{errors.unit}</FieldError>}
+        </Field>
+        <Field data-invalid={errors.cost ? true : undefined}>
+          <Label htmlFor={id("cost")}>Costo (opcional)</Label>
+          <Input
+            id={id("cost")}
+            value={v.cost}
+            onChange={(e) => set("cost", e.target.value)}
+            inputMode="decimal"
+            placeholder="$0"
+            autoComplete="off"
+            aria-invalid={errors.cost ? true : undefined}
+            aria-describedby={describe("cost")}
+          />
+          {errors.cost && <FieldError id={`${id("cost")}-error`}>{errors.cost}</FieldError>}
+        </Field>
+        <Field>
+          <Label htmlFor={id("increase")}>Aumento %</Label>
+          <Input
+            id={id("increase")}
+            value={v.increase}
+            onChange={(e) => set("increase", e.target.value)}
+            inputMode="decimal"
+            placeholder="30"
+            autoComplete="off"
+            disabled={costN === null}
+            aria-describedby={`${id("increase")}-help`}
+          />
+          <FieldDescription id={`${id("increase")}-help`}>
+            {costN === null ? "Pon el costo para usarlo." : "Precio = costo + este %."}
+          </FieldDescription>
+        </Field>
+        <Field data-invalid={errors.price ? true : undefined}>
+          <Label htmlFor={id("price")}>Precio de venta</Label>
+          <Input
+            id={id("price")}
+            value={v.price}
+            onChange={(e) => set("price", e.target.value)}
+            inputMode="decimal"
+            placeholder="$0"
+            autoComplete="off"
+            aria-invalid={errors.price ? true : undefined}
+            aria-describedby={describe("price", `${id("price")}-help`)}
+          />
+          <FieldDescription id={`${id("price")}-help`}>
+            {profit !== null ? `${profit} por ${v.unit}.` : `Sin IVA, por ${v.unit}.`}
+          </FieldDescription>
+          {errors.price && <FieldError id={`${id("price")}-error`}>{errors.price}</FieldError>}
+        </Field>
+      </div>
+
+      {errors.form && (
+        <p role="alert" className="type-body-sm text-destructive">
+          {errors.form}
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={busy}>
+          {busy ? (
+            <>
+              <Spinner data-icon="inline-start" />
+              Guardando…
+            </>
+          ) : (
+            buttonText
+          )}
+        </Button>
+        {onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
+            Cancelar
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}

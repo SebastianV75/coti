@@ -1,0 +1,66 @@
+import { removeMissing } from "./client-details";
+import { standardMessage } from "./pricing";
+import type { EditedDetails } from "./schemas";
+import type { Quote } from "./types";
+
+/**
+ * El dueño corrige los datos del cliente y del trabajo que Coti entendió mal. El mensaje de
+ * WhatsApp ya estaba redactado con los datos anteriores, así que se corrige con ellos: si no,
+ * el cliente recibiría el nombre o el trabajo equivocado.
+ */
+
+const words = (s: string) => s.match(/[\p{L}\p{N}]+/gu) ?? [];
+const plan = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/** Sin acentos: se comparan con `plano`. */
+const TITLES = new Set(["sr", "sra", "srta", "senor", "senora", "senorita", "don", "dona", "ing", "lic", "arq", "dr", "dra", "mtro", "mtra"]);
+const startsWithTitle = (name: string) => TITLES.has(plan(words(name)[0] ?? ""));
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Cambia `antes` por `despues` solo donde aparece como palabra completa. */
+const replaceWord = (text: string, before: string, after: string) =>
+  text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(before)}(?![\\p{L}\\p{N}])`, "giu"), () => after);
+
+/**
+ * El mensaje con el nombre corregido; null si no se puede cambiar con seguridad (queda algo
+ * del nombre anterior o el saludo lleva un título como "Sra.").
+ */
+export function renameInMessage(message: string, before: string, after: string): string | null {
+  const tokens = (s: string) => words(s).map(plan).filter((p) => p.length > 2);
+  const previous = tokens(before);
+  const inMessage = new Set(tokens(message));
+  if (!previous.some((p) => inMessage.has(p))) return message;
+
+  let newValue = replaceWord(message, before.trim(), after);
+  if (newValue === message) {
+    if (startsWithTitle(before) || startsWithTitle(after)) return null;
+    newValue = replaceWord(message, words(before)[0] ?? before, words(after)[0] ?? after);
+  }
+  const inEffectOnes = new Set(tokens(after));
+  const remaining = new Set(tokens(newValue));
+  return previous.some((p) => !inEffectOnes.has(p) && remaining.has(p)) ? null : newValue;
+}
+
+export function applyDetails(
+  quote: Pick<Quote, "client" | "job" | "message" | "missing">,
+  details: EditedDetails
+): Pick<Quote, "client" | "job" | "message" | "missing"> {
+  const client = { ...quote.client, ...details.client };
+  const job = { ...quote.job, ...details.job };
+  const standard = () => standardMessage(client.name, job.description);
+
+  let message = quote.message;
+  if (job.description !== quote.job.description) message = standard();
+  else if (client.name !== quote.client.name) {
+    message = renameInMessage(message, quote.client.name, client.name) ?? standard();
+  }
+
+  return {
+    client,
+    job,
+    message,
+    missing: removeMissing(quote.missing, {
+      name: details.client?.name !== undefined,
+      phone: details.client?.phone !== undefined,
+    }),
+  };
+}

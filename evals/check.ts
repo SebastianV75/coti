@@ -21,7 +21,7 @@ export function checkCase(c: EvalCase, q: NewQuoteInput): CaseResult {
 
   // 1. Oficio principal. La IA responde con la categoría del catálogo ("Pintura"); los casos usan el slug.
   const trades = Array.isArray(c.expected.trade) ? c.expected.trade : [c.expected.trade];
-  add("oficio", trades.map(categoryKey).includes(categoryKey(q.job.trade)), q.job.trade);
+  add("trade", trades.map(categoryKey).includes(categoryKey(q.job.trade)), q.job.trade);
 
   // 2. Conceptos esperados presentes y sin conceptos de más.
   const fl = q.missing ?? [];
@@ -33,7 +33,7 @@ export function checkCase(c: EvalCase, q: NewQuoteInput): CaseResult {
   const allowed = new Set([...c.expected.concepts.map((e) => e.id), ...(c.expected.optionals ?? [])]);
   const extras = [...got.keys()].filter((id) => !allowed.has(id));
   add(
-    "conceptos",
+    "concepts",
     missingCount.length === 0 && extras.length === 0,
     [missingCount.length ? `faltan ${missingCount.join(", ")}` : "", extras.length ? `sobran ${extras.join(", ")}` : ""]
       .filter(Boolean)
@@ -50,11 +50,11 @@ export function checkCase(c: EvalCase, q: NewQuoteInput): CaseResult {
       badOnes.push(`${e.id}: ${item.quantity} (esperado ${e.quantity})`);
     }
   }
-  add("cantidades", badOnes.length === 0, badOnes.join("; "));
+  add("quantities", badOnes.length === 0, badOnes.join("; "));
 
   // 4. Faltantes esperados.
   const noNotice = (c.expected.missing ?? []).filter((re) => !fl.some((f) => re.test(f)));
-  add("faltantes", noNotice.length === 0, noNotice.length ? `sin ${noNotice.join(", ")}` : `${fl.length} anotados`);
+  add("missing", noNotice.length === 0, noNotice.length ? `sin ${noNotice.join(", ")}` : `${fl.length} anotados`);
 
   // 5. Ningún precio fuera del catálogo y aritmética correcta (IVA 16 %, anticipo 50 %).
   const prices: string[] = [];
@@ -67,16 +67,16 @@ export function checkCase(c: EvalCase, q: NewQuoteInput): CaseResult {
   const subtotal = round2(q.items.reduce((s, i) => s + i.total, 0));
   if (q.subtotal !== subtotal) prices.push("subtotal");
   if (q.iva !== round2(subtotal * 0.16)) prices.push("iva");
-  if (q.deposit !== round2(q.total * 0.5)) prices.push("anticipo");
+  if (q.deposit !== round2(q.total * 0.5)) prices.push("deposit");
   if (/\$\s?\d/.test(q.message)) prices.push("el WhatsApp lleva cifras de dinero");
-  add("precios", prices.length === 0, prices.join("; "));
+  add("prices", prices.length === 0, prices.join("; "));
 
   return { id: c.id, ok: checks.every((x) => x.ok), checks };
 }
 
 /** Tabla en markdown con una fila por caso. */
 export function table(results: CaseResult[]): string {
-  const cols = ["oficio", "conceptos", "cantidades", "faltantes", "precios"];
+  const cols = ["trade", "concepts", "quantities", "missing", "prices"];
   const head = `| caso | ${cols.join(" | ")} | resultado |\n|---|${cols.map(() => ":-:").join("|")}|:-:|`;
   const rows = results.map((r) => {
     const cell = (n: string) => (r.checks.find((c) => c.name === n)?.ok ? "✓" : "✗");

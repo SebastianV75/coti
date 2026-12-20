@@ -2,8 +2,8 @@ import { randomBytes } from "crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { categoryKey } from "./catalog";
 import { CATALOG_LIMITS, type ConceptInput } from "./catalog-input";
-import { getDb, type Executor } from "./db/cliente";
-import { concepts, businesses } from "./db/esquema";
+import { getDb, type Executor } from "./db/client";
+import { concepts, businesses } from "./db/schema";
 import { AppError } from "./errors";
 import type { PriceEntry } from "./types";
 

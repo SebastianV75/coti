@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { messages } from "@/lib/zod-mensajes";
+import { messages } from "@/lib/zod-messages";
 import { finishOnboarding } from "@/lib/business-store";
 import { CATALOG_LIMITS, conceptInputSchema } from "@/lib/catalog-input";
 import { importConcepts } from "@/lib/catalog-store";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { firstIssue } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
-import { businessFromApi } from "@/lib/sesion";
+import { businessFromApi } from "@/lib/session";
 
 export const runtime = "nodejs";
 

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import webpush from "web-push";
-import { BASE_URL, MAIL_URL, DATABASE_URL, PORT, SESSION, SMTP_PORT } from "./e2e/entorno";
+import { BASE_URL, MAIL_URL, DATABASE_URL, PORT, SESSION, SMTP_PORT } from "./e2e/env";
 
 // Chromium con micrófono falso: permite probar la grabación de la nota de voz
 // sin hardware ni permisos interactivos.
@@ -39,7 +39,7 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "escritorio",
+      name: "desktop",
       use: {
         ...devices["Desktop Chrome"],
         launchOptions: fakeMic,
@@ -47,7 +47,7 @@ export default defineConfig({
     },
     {
       // Pixel 7 emulado en Chromium (el uso principal de Coti es el celular).
-      name: "celular",
+      name: "mobile",
       use: {
         ...devices["Pixel 7"],
         launchOptions: fakeMic,
@@ -59,11 +59,11 @@ export default defineConfig({
   // visita a cada ruta compila y hace los tests lentos e inestables, y dev
   // además agrega overlays y warnings a la consola.
   webServer: [{
-    command: `node e2e/correo.mjs ${SMTP_PORT} ${new URL(MAIL_URL).port}`,
+    command: `node e2e/mail-server.mjs ${SMTP_PORT} ${new URL(MAIL_URL).port}`,
     url: MAIL_URL,
     reuseExistingServer: false,
   }, {
-    command: `node e2e/crear-base.mjs && pnpm build && pnpm exec next start -p ${PORT}`,
+    command: `node e2e/create-db.mjs && pnpm build && pnpm exec next start -p ${PORT}`,
     // Responde 503 hasta que la base está lista.
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: false,

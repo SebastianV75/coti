@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { InfoIcon } from "lucide-react";
-import Container from "@/components/Contenedor";
+import Container from "@/components/Container";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
-import PricesEditor from "@/components/precios/PreciosEditor";
+import PricesEditor from "@/components/prices/PricesEditor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CATALOG_LIMITS } from "@/lib/catalog-input";
 import { listCatalog } from "@/lib/catalog-store";
-import { requireBusiness } from "@/lib/sesion";
+import { requireBusiness } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Mis precios" };
 export const dynamic = "force-dynamic";

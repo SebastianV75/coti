@@ -58,7 +58,7 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 # Archivos públicos (ejemplo de /nueva: foto y nota de voz).
 COPY --from=build /app/public ./public
-# Migraciones de la base (lib/db/migrar.ts las lee de <cwd>/drizzle).
+# Migraciones de la base (lib/db/migrate.ts las lee de <cwd>/drizzle).
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /ort/onnxruntime-node ./node_modules/onnxruntime-node
 COPY --from=build /ort/onnxruntime-common ./node_modules/onnxruntime-common

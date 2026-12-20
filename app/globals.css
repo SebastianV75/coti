@@ -41,7 +41,7 @@
   --ink-900: #111111;
   --ink-950: #0d0d0c;
   --ink-000: #000000;
-  --obra-300: #f3cf4a;
+  --site-300: #f3cf4a;
   --cobalt-50: #f5f6ff;
   --cobalt-100: #e6e8fe;
   --cobalt-500: #2b3df0;
@@ -88,7 +88,7 @@
   --primary-soft-foreground: var(--cobalt-800);
   --inverse: var(--ink-900);
   --inverse-hover: #2a2a2a;
-  --highlight: var(--obra-300);
+  --highlight: var(--site-300);
   --highlight-foreground: var(--ink-900);
   --inverse-foreground: var(--paper-100);
   --success: var(--leaf-700);
@@ -201,8 +201,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Ancho de página (components/Contenedor.tsx). */
-  --container-pagina: 1120px;
+  /* Ancho de página (components/Container.tsx). */
+  --container-page: 1120px;
 
   /* Tamaños de letra para los componentes de ui/; las pantallas usan type-*. `xs` es 13 px, el mínimo. */
   --text-xs: 0.8125rem;
@@ -365,25 +365,25 @@
     scroll-padding-top: 5.5rem;
   }
   /*
-   * Barra de secciones abajo en celular (TopBar). --barra-app es su alto: lo que va pegado abajo
+   * Barra de secciones abajo en celular (TopBar). --app-bar es su alto: lo que va pegado abajo
    * (la barra de guardar, los avisos) se sube eso, y la página reserva ese espacio al final.
    */
   :root {
-    --barra-app: 0px;
+    --app-bar: 0px;
   }
-  html:has([data-slot="barra-app"]) {
+  html:has([data-slot="app-bar"]) {
     @media (width < 40rem) {
-      --barra-app: calc(3.5rem + 1.5px + env(safe-area-inset-bottom, 0px));
-      scroll-padding-bottom: calc(var(--barra-app) + 1rem);
+      --app-bar: calc(3.5rem + 1.5px + env(safe-area-inset-bottom, 0px));
+      scroll-padding-bottom: calc(var(--app-bar) + 1rem);
       body {
-        padding-bottom: var(--barra-app);
+        padding-bottom: var(--app-bar);
       }
     }
   }
   /* Barra de continuar pegada abajo en celular (bienvenida): el campo enfocado queda arriba de ella. */
-  html:has([data-slot="barra-fija"]) {
+  html:has([data-slot="sticky-bar"]) {
     @media (width < 40rem) {
-      scroll-padding-bottom: calc(var(--barra-app) + 10rem);
+      scroll-padding-bottom: calc(var(--app-bar) + 10rem);
     }
   }
   body {
@@ -403,7 +403,7 @@
   select {
     touch-action: manipulation;
   }
-  a[href]:not([data-slot="button"], .group, [data-pestana]):active {
+  a[href]:not([data-slot="button"], .group, [data-tab]):active {
     opacity: 0.65;
   }
   ::selection {
@@ -414,7 +414,7 @@
 
 /* Sin capa para ganarle a las utilidades del botón: el flotante de "Nueva cotización" taparía la barra de guardar. */
 @media (width < 40rem) {
-  html:has([data-slot="barra-fija"]) [data-flotante] {
+  html:has([data-slot="sticky-bar"]) [data-floating] {
     display: none;
   }
 }
@@ -429,7 +429,7 @@
 
 /*
  * Página en camino: la línea de corte de la barra se llena de izquierda a derecha. Espera
- * 120 ms para no parpadear cuando la página ya estaba lista. Lo marca components/Enlace.tsx.
+ * 120 ms para no parpadear cuando la página ya estaba lista. Lo marca components/AppLink.tsx.
  */
 [data-slot="topbar"]::after {
   content: "";
@@ -443,10 +443,10 @@
   opacity: 0;
   pointer-events: none;
 }
-html:has([data-pendiente]) [data-slot="topbar"]::after {
-  animation: en-camino 6s var(--ease-out) 120ms forwards;
+html:has([data-pending]) [data-slot="topbar"]::after {
+  animation: on-the-way 6s var(--ease-out) 120ms forwards;
 }
-@keyframes en-camino {
+@keyframes on-the-way {
   from { scale: 0 1; opacity: 1; }
   to { scale: 0.92 1; opacity: 1; }
 }
@@ -501,7 +501,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 }
 
 /* Hoja de libreta cuadriculada: donde se cotizaba antes. Solo el hero de la portada. */
-@utility bg-libreta {
+@utility bg-notebook {
   background-image:
     linear-gradient(var(--border) 1px, transparent 1px),
     linear-gradient(90deg, var(--border) 1px, transparent 1px);
@@ -553,7 +553,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
  * Talonario: las métricas son talones de una misma tira, separados por corte
  * punteado con muescas. Dos columnas en celular, cuatro en escritorio.
  */
-@utility talonario {
+@utility stub-pad {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   & > * {
@@ -654,10 +654,10 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 }
 
 /*
- * Sello de goma sobre el ticket. El texto sale de `data-sello` por CSS: el estado
+ * Sello de goma sobre el ticket. El texto sale de `data-stamp` por CSS: el estado
  * ya se anuncia en el encabezado y aquí es solo la tinta.
  */
-@utility sello {
+@utility stamp {
   display: inline-flex;
   align-items: center;
   width: fit-content;
@@ -671,7 +671,7 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   &::after {
-    content: attr(data-sello);
+    content: attr(data-stamp);
   }
 }
 
@@ -772,12 +772,12 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
   animation: fade-in 0.2s var(--ease-out) both;
 }
 
-/* Un dato que cambió sube a su lugar (components/Cambio.tsx). */
-@keyframes cambio {
+/* Un dato que cambió sube a su lugar (components/ChangedValue.tsx). */
+@keyframes change {
   from { opacity: 0; transform: translateY(40%); }
 }
-@utility animate-cambio {
-  animation: cambio 0.28s var(--ease-out) both;
+@utility animate-change {
+  animation: change 0.28s var(--ease-out) both;
 }
 
 /* Código equivocado: el campo se niega con dos vaivenes cortos. */
@@ -816,11 +816,11 @@ html:has([data-pendiente]) [data-slot="topbar"]::after {
 }
 
 /* Filtro de la lista del tablero (FiltroCotizaciones): oculta las filas de otros estados. */
-[data-filtro="borrador"] [data-status]:not([data-status="borrador"]),
-[data-filtro="enviada"] [data-status]:not([data-status="enviada"]),
-[data-filtro="aceptada"] [data-status]:not([data-status="aceptada"]),
-[data-filtro="anticipo_pagado"] [data-status]:not([data-status="anticipo_pagado"]),
-[data-filtro="perdida"] [data-status]:not([data-status="perdida"]) {
+[data-filter="draft"] [data-status]:not([data-status="draft"]),
+[data-filter="sent"] [data-status]:not([data-status="sent"]),
+[data-filter="accepted"] [data-status]:not([data-status="accepted"]),
+[data-filter="deposit_paid"] [data-status]:not([data-status="deposit_paid"]),
+[data-filter="lost"] [data-status]:not([data-status="lost"]) {
   display: none;
 }
 

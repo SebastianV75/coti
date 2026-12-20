@@ -3,26 +3,26 @@ import type { Result } from "axe-core";
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./base";
 import { A11Y_BASELINE } from "./a11y-baseline";
-import { codeFor } from "./codigo";
+import { codeFor } from "./code";
 
 const PAGES = [
-  { name: "tablero", route: "/" },
-  { name: "nueva", route: "/nueva" },
-  { name: "precios", route: "/precios" },
-  { name: "negocio", route: "/negocio" },
-  { name: "ayuda", route: "/ayuda" },
-  { name: "cotizacion", route: "/cotizacion/e2e-enviada" },
-  { name: "sistema", route: "/sistema" },
+  { name: "dashboard", route: "/" },
+  { name: "new-quote", route: "/nueva" },
+  { name: "prices", route: "/precios" },
+  { name: "business", route: "/negocio" },
+  { name: "help", route: "/ayuda" },
+  { name: "quote", route: "/cotizacion/e2e-enviada" },
+  { name: "design-system", route: "/sistema" },
 ];
 
 /** Lo que se abre sin cuenta. */
 const PUBLIC_PAGES = [
-  { name: "portada", route: "/" },
-  { name: "entrar", route: "/entrar" },
-  { name: "privacidad", route: "/privacidad" },
-  { name: "terminos", route: "/terminos" },
-  { name: "pagar-enviada", route: "/pagar/e2e-enviada" },
-  { name: "pagar-aceptada", route: "/pagar/e2e-aceptada" },
+  { name: "landing", route: "/" },
+  { name: "sign-in", route: "/entrar" },
+  { name: "privacy", route: "/privacidad" },
+  { name: "terms", route: "/terminos" },
+  { name: "client-sent", route: "/pagar/e2e-enviada" },
+  { name: "client-accepted", route: "/pagar/e2e-aceptada" },
 ];
 
 async function review(page: Page): Promise<Result[]> {
@@ -99,16 +99,16 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     await client.goto("/bienvenida");
     await client.getByRole("button", { name: "Continuar" }).click();
     await expect(client.getByLabel("Nombre del negocio")).toHaveAttribute("aria-invalid", "true");
-    check("bienvenida-1", info.project.name, await review(client), info);
+    check("onboarding-1", info.project.name, await review(client), info);
     await client.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
     await client.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
     await client.getByLabel("Ciudad").fill("Guadalajara");
     await client.getByRole("button", { name: "Continuar" }).click();
     await expect(client.getByRole("heading", { level: 1, name: "¿Con qué condiciones trabajas?" })).toBeFocused();
-    check("bienvenida-2", info.project.name, await review(client), info);
+    check("onboarding-2", info.project.name, await review(client), info);
     await client.getByRole("button", { name: "Continuar" }).click();
     await client.getByRole("button", { name: "Pintura", exact: true }).click();
-    check("bienvenida-3", info.project.name, await review(client), info);
+    check("onboarding-3", info.project.name, await review(client), info);
   });
 
   test("nueva: consola del agente con la cotización lista", async ({ page }, info) => {
@@ -116,30 +116,30 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
-    check("nueva-lista", info.project.name, await review(page), info);
+    check("new-quote-ready", info.project.name, await review(page), info);
   });
 
   test("nueva: con el ejemplo cargado y con la cotización lista", async ({ page }, info) => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Usar el ejemplo" }).click();
     await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
-    check("nueva-ejemplo", info.project.name, await review(page), info);
+    check("new-quote-example", info.project.name, await review(page), info);
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
-    check("nueva-ejemplo-lista", info.project.name, await review(page), info);
+    check("new-quote-example-ready", info.project.name, await review(page), info);
   });
 
   test("cotizacion: mensaje de WhatsApp desplegado", async ({ page }, info) => {
     await page.goto("/cotizacion/e2e-borrador");
     await page.getByText("Ver el mensaje de WhatsApp").click();
-    check("cotizacion-mensaje", info.project.name, await review(page), info);
+    check("quote-message", info.project.name, await review(page), info);
   });
 
   test("cotizacion: editor abierto", async ({ page }, info) => {
     await page.goto("/cotizacion/e2e-borrador");
     await page.getByRole("button", { name: "Editar cotización" }).click();
     await expect(page.getByRole("heading", { name: "Editar cotización" })).toBeFocused();
-    check("cotizacion-editor", info.project.name, await review(page), info);
+    check("quote-editor", info.project.name, await review(page), info);
   });
 
   test("404 por defecto", async ({ page, allowConsole }, info) => {

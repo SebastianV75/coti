@@ -1,16 +1,16 @@
 import { ChevronLeftIcon, CircleHelpIcon, PlusIcon, ReceiptTextIcon, StoreIcon, TagsIcon } from "lucide-react";
-import Container from "@/components/Contenedor";
+import Container from "@/components/Container";
 import Logo from "@/components/Logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import PublicHeader from "@/components/Cabecera";
-import AppLink from "@/components/Enlace";
-import IdentifyUser from "@/components/Identificar";
-import Navigation from "@/components/Navegacion";
-import NavTabs from "@/components/Pestanas";
-import Offline from "@/components/SinConexion";
-import CaptureInstallPrompt from "@/components/pwa/CapturarInstalacion";
-import { currentSession } from "@/lib/sesion";
+import PublicHeader from "@/components/PublicHeader";
+import AppLink from "@/components/AppLink";
+import IdentifyUser from "@/components/IdentifyUser";
+import Navigation from "@/components/Navigation";
+import NavTabs from "@/components/NavTabs";
+import Offline from "@/components/Offline";
+import CaptureInstallPrompt from "@/components/pwa/CaptureInstallPrompt";
+import { currentSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 export { default as Logo } from "@/components/Logo";
@@ -152,17 +152,17 @@ export default async function TopBar({
       </header>
 
       {/* Celular: secciones abajo, al alcance del pulgar. Lo que va pegado abajo (la barra de guardar,
-          los avisos) se sube con --barra-app, definida en globals.css. */}
+          los avisos) se sube con --app-bar, definida en globals.css. */}
       {!volver && (
         <div
-          data-slot="barra-app"
+          data-slot="app-bar"
           className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-dashed border-cut bg-background pb-[env(safe-area-inset-bottom,0px)] sm:hidden"
         >
           {active !== "newQuote" && (
             <Button
               asChild
               variant={cta === "primary" ? "default" : "inverse"}
-              data-flotante=""
+              data-floating=""
               className="absolute right-4 bottom-[calc(100%+0.75rem)] rounded-full pr-5"
             >
               <AppLink href="/nueva" aria-label="Nueva cotización">

@@ -13,16 +13,16 @@ import {
   RefreshCwIcon,
   RotateCcwIcon,
 } from "lucide-react";
-import { DIALOG_CLOSE_MS } from "@/lib/client/movimiento";
-import { useRefresh } from "@/lib/client/refrescar";
+import { DIALOG_CLOSE_MS } from "@/lib/client/motion";
+import { useRefresh } from "@/lib/client/refresh";
 import { statusOnReopen, type Quote, type QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
-import { track } from "@/lib/client/analitica";
-import ChangedValue from "@/components/Cambio";
-import ChangeDeposit from "@/components/CambiarAnticipo";
-import { changeStatus, paymentLink, quoteMessage, useOrigin } from "@/lib/client/enviar";
-import { reminderMessage } from "@/lib/seguimiento";
+import { track } from "@/lib/client/analytics";
+import ChangedValue from "@/components/ChangedValue";
+import ChangeDeposit from "@/components/ChangeDeposit";
+import { changeStatus, paymentLink, quoteMessage, useOrigin } from "@/lib/client/send";
+import { reminderMessage } from "@/lib/follow-up";
 import { cn } from "@/lib/utils";
 import { waLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
@@ -187,7 +187,7 @@ export default function QuoteActions({
    */
   const waButton = (label: string, href: string, principal: boolean, onClick?: () => void) =>
     noPhone ? (
-      <Button key={label} variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-sin-telefono">
+      <Button key={label} variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-no-phone">
         <WhatsAppIcon data-icon="inline-start" />
         <span className="truncate">{label}</span>
       </Button>
@@ -200,7 +200,7 @@ export default function QuoteActions({
       </Button>
     );
   const noPhoneNotice = noPhone && (
-    <p id="wa-sin-telefono" className="type-caption text-center text-muted-foreground">
+    <p id="wa-no-phone" className="type-caption text-center text-muted-foreground">
       Escribe el teléfono arriba para mandarla.
     </p>
   );
@@ -478,7 +478,7 @@ function Shortcut({
   const className = "h-auto min-h-16 w-full min-w-0 flex-col gap-1 px-2 py-2.5 whitespace-normal text-center leading-tight";
   if (!href) {
     return (
-      <Button variant="outline" size="sm" className={className} disabled aria-label={name} aria-describedby="wa-sin-telefono">
+      <Button variant="outline" size="sm" className={className} disabled aria-label={name} aria-describedby="wa-no-phone">
         {icon}
         {label}
       </Button>

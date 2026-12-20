@@ -11,7 +11,7 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import Container from "@/components/Contenedor";
+import Container from "@/components/Container";
 import Logo from "@/components/Logo";
 import StatusBadge from "@/components/StatusBadge";
 import PageHeader from "@/components/PageHeader";
@@ -123,7 +123,7 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
       ["stone-600", "Texto secundario"],
       ["ink-900", "Tinta"],
       ["ink-950", "Consola"],
-      ["obra-300", "Amarillo de obra"],
+      ["site-300", "Amarillo de obra"],
     ],
   },
   {
@@ -283,7 +283,7 @@ export default function SystemPage() {
           <ul className="type-body-sm grid gap-2 text-muted-foreground md:grid-cols-3">
             <li>El punto siempre es el acento que más contrasta con el fondo: azul sobre papel y azul claro sobre oscuro.</li>
             <li>El punto es cuadrado con esquinas suaves, como los sellos y las muestras de color. Nunca redondo.</li>
-            <li>Los trazos viven en lib/brand.ts y se regeneran con scripts/marca.py. Las imágenes para compartir usan los mismos.</li>
+            <li>Los trazos viven en lib/brand.ts y se regeneran con scripts/brand.py. Las imágenes para compartir usan los mismos.</li>
           </ul>
         </Section>
 
@@ -490,17 +490,17 @@ export default function SystemPage() {
               <CardContent>
                 <FieldGroup>
                   <Field>
-                    <FieldLabel htmlFor="s-nombre">Nombre en la tarjeta</FieldLabel>
-                    <Input id="s-nombre" placeholder="Como aparece en la tarjeta" autoComplete="off" />
+                    <FieldLabel htmlFor="s-name">Nombre en la tarjeta</FieldLabel>
+                    <Input id="s-name" placeholder="Como aparece en la tarjeta" autoComplete="off" />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="s-tarjeta">Número de tarjeta</FieldLabel>
-                    <Input id="s-tarjeta" className="tnum" defaultValue="4242 4242 4242 4242" inputMode="numeric" />
+                    <FieldLabel htmlFor="s-card">Número de tarjeta</FieldLabel>
+                    <Input id="s-card" className="tnum" defaultValue="4242 4242 4242 4242" inputMode="numeric" />
                     <FieldDescription>Son los 16 números del frente.</FieldDescription>
                   </Field>
                   <Field data-invalid>
-                    <FieldLabel htmlFor="s-vence">Vence (mes/año)</FieldLabel>
-                    <Input id="s-vence" aria-invalid defaultValue="13/2" />
+                    <FieldLabel htmlFor="s-expiry">Vence (mes/año)</FieldLabel>
+                    <Input id="s-expiry" aria-invalid defaultValue="13/2" />
                     <FieldError>Revisa la fecha: el mes va del 01 al 12.</FieldError>
                   </Field>
                   <Field data-disabled>
@@ -525,15 +525,15 @@ export default function SystemPage() {
                   )}
                 />
                 <Field>
-                  <FieldLabel htmlFor="s-nota">Nota escrita (opcional)</FieldLabel>
+                  <FieldLabel htmlFor="s-note">Nota escrita (opcional)</FieldLabel>
                   <Textarea
-                    id="s-nota"
+                    id="s-note"
                     placeholder="Ej. El cliente es Roberto, su cel es 33 1677 2210 y quiere que sea para el viernes."
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="s-unidad">Unidad (NativeSelect)</FieldLabel>
-                  <NativeSelect id="s-unidad" defaultValue="m2">
+                  <FieldLabel htmlFor="s-unit">Unidad (NativeSelect)</FieldLabel>
+                  <NativeSelect id="s-unit" defaultValue="m2">
                     <option value="m2">m²</option>
                     <option value="ml">metro lineal</option>
                     <option value="pieza">pieza</option>

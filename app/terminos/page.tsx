@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import AppLink from "@/components/Enlace";
-import LegalPage, { legalLink } from "@/components/PaginaLegal";
-import type { Topic } from "@/components/Temas";
+import AppLink from "@/components/AppLink";
+import LegalPage, { legalLink } from "@/components/LegalPage";
+import type { Topic } from "@/components/Topics";
 import { contactName } from "@/lib/legal";
 
 export const dynamic = "force-dynamic";

@@ -1,4 +1,4 @@
-import { normalizePhone } from "./cliente";
+import { normalizePhone } from "./client-details";
 
 /** Teléfono para wa.me: 52 + 10 dígitos si es de México (quita el 1 de celular viejo); si no, solo los dígitos. */
 export function waPhone(phone: string): string {

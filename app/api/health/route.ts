@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import { aiStatusResult } from "@/lib/ai-estado";
-import { hasEmail } from "@/lib/correo";
-import { getDb } from "@/lib/db/cliente";
+import { aiStatusResult } from "@/lib/ai-status";
+import { hasEmail } from "@/lib/email";
+import { getDb } from "@/lib/db/client";
 import { sttProvider } from "@/lib/stt/config";
 import pkg from "../../../package.json";
 

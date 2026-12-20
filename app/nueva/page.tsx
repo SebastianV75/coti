@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { ListPlusIcon } from "lucide-react";
-import Container from "@/components/Contenedor";
-import AppLink from "@/components/Enlace";
+import Container from "@/components/Container";
+import AppLink from "@/components/AppLink";
 import TopBar from "@/components/TopBar";
-import NewQuote from "@/components/nueva/NuevaCotizacion";
+import NewQuote from "@/components/new-quote/NewQuote";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { listCatalog } from "@/lib/catalog-store";
-import { exampleFor } from "@/lib/plantillas";
-import { requireBusiness } from "@/lib/sesion";
+import { exampleFor } from "@/lib/templates";
+import { requireBusiness } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Nueva cotización" };
 export const dynamic = "force-dynamic";

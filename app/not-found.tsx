@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, SearchXIcon } from "lucide-react";
-import Container from "@/components/Contenedor";
-import AppLink from "@/components/Enlace";
+import Container from "@/components/Container";
+import AppLink from "@/components/AppLink";
 import TopBar from "@/components/TopBar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";

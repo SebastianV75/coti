@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { PREFETCH_TTL_S } from "./lib/client/precarga";
+import { PREFETCH_TTL_S } from "./lib/client/prefetch";
 import { headerRules } from "./lib/security/headers";
 
 const nextConfig: NextConfig = {
@@ -18,9 +18,9 @@ const nextConfig: NextConfig = {
     // `radix-ui` es un barril: sin esto, el Slot del botón arrastra Dialog, Popover, Select…
     // a un chunk de ~80 KB que cargaba cada página.
     optimizePackageImports: ["radix-ui"],
-    // Cuánto se reutiliza una página precargada (components/Navegacion.tsx) o recién vista, para
+    // Cuánto se reutiliza una página precargada (components/Navigation.tsx) o recién vista, para
     // que volver al tablero sea inmediato. Todo lo que cambia datos vacía esa memoria
-    // (lib/client/refrescar.ts); el tope es para lo que cambia desde fuera, como un cliente que
+    // (lib/client/refresh.ts); el tope es para lo que cambia desde fuera, como un cliente que
     // acepta desde su link.
     staleTimes: { static: PREFETCH_TTL_S, dynamic: PREFETCH_TTL_S },
   },

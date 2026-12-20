@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { messages } from "./zod-mensajes";
-import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "./anticipo";
+import { messages } from "./zod-messages";
+import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "./deposit";
 import { AppError } from "./errors";
-import { MAX_NAME_CHARS, MIN_DESCRIPTION_CHARS, normalizeName, normalizePhone } from "./cliente";
+import { MAX_NAME_CHARS, MIN_DESCRIPTION_CHARS, normalizeName, normalizePhone } from "./client-details";
 import { round2 } from "./format";
 import { TEXT_LIMITS, cleanText } from "./security/sanitize-read";
-import { MAX_POSTPONE_DAYS } from "./seguimiento";
+import { MAX_POSTPONE_DAYS } from "./follow-up";
 import { STATUSES, type QuoteStatus } from "./types";
 
 /* ---------- Identificadores ---------- */
@@ -99,7 +99,7 @@ export type CompleteDetailsBody = z.infer<typeof completeDetailsBodySchema>;
  * Las partidas al editar una cotización. El cliente manda solo qué partida se queda
  * (por su posición) o qué concepto de Mis precios se agrega (por su id), con su cantidad.
  * Nunca precios: el objeto es estricto y rechaza cualquier otro campo. El tope por unidad
- * y la existencia de cada partida o concepto se revisan en el servidor (lib/editar-partidas.ts).
+ * y la existencia de cada partida o concepto se revisan en el servidor (lib/edit-line-items.ts).
  */
 export const MAX_LINE_ITEMS = 40;
 

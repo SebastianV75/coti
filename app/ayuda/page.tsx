@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import Container from "@/components/Contenedor";
-import AppLink from "@/components/Enlace";
+import Container from "@/components/Container";
+import AppLink from "@/components/AppLink";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
-import Footer from "@/components/PieDePagina";
-import type { Topic } from "@/components/Temas";
-import CollapsibleTopics from "@/components/TemasPlegables";
+import Footer from "@/components/Footer";
+import type { Topic } from "@/components/Topics";
+import CollapsibleTopics from "@/components/CollapsibleTopics";
 import { Button } from "@/components/ui/button";
-import { notificationsConfig } from "@/lib/avisos-config";
+import { notificationsConfig } from "@/lib/notifications-config";
 
 export const metadata: Metadata = {
   title: "Ayuda",

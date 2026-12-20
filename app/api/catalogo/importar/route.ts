@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { importConcepts, listCatalog } from "@/lib/catalog-store";
 import { CATALOG_LIMITS } from "@/lib/catalog-input";
 import { AppError, toErrorResponse } from "@/lib/errors";
-import { parsePastedList } from "@/lib/lista-pegada";
+import { parsePastedList } from "@/lib/pasted-list";
 import { readJsonLimited } from "@/lib/security/body-limit";
-import { businessFromApi } from "@/lib/sesion";
+import { businessFromApi } from "@/lib/session";
 
 export const runtime = "nodejs";
 

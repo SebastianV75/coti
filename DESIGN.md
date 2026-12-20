@@ -30,7 +30,7 @@ Con sesión, Coti se usa como una app, no como una página. Cada pantalla es de 
 - `TopBar` arma las dos barras: `active` marca la sección, `volver` convierte la pantalla en detalle y `titulo` pone el nombre junto al logo cuando la pantalla no lo muestra en grande (el tablero).
 - **Título = nombre de la sección.** El `h1` de una sección dice dónde estás ("Mis precios") y la línea de abajo, para qué sirve. Las pantallas de una tarea pueden decir la tarea ("Cuéntale el trabajo a Coti.").
 - **Botón flotante.** "Nueva" va abajo a la derecha, sobre la barra. Es azul cuando es lo que sigue y en tinta (`inverse`) con `cta="quiet"`, para no tener dos azules. Se esconde solo si la pantalla tiene barra de guardar.
-- **Lo que va pegado abajo** se sube `--barra-app` (el alto de la barra de secciones más el área segura): la barra de guardar (`max-sm:bottom-(--barra-app)`), los avisos y el relleno final de la página. En pantallas sin barra de secciones vale 0.
+- **Lo que va pegado abajo** se sube `--app-bar` (el alto de la barra de secciones más el área segura): la barra de guardar (`max-sm:bottom-(--app-bar)`), los avisos y el relleno final de la página. En pantallas sin barra de secciones vale 0.
 - **Áreas seguras.** La barra de arriba suma `env(safe-area-inset-top)` y la de abajo `env(safe-area-inset-bottom)`.
 
 ## Tokens
@@ -62,7 +62,7 @@ Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](com
 
 **Movimiento.** `ease-out` para entrar y responder, `ease-in-out` para mover en pantalla, nunca `ease-in`. Presionar 150–160 ms, menús y avisos 200 ms. Todo respeta `prefers-reduced-motion`. En la portada, el movimiento con el scroll usa `scroll-rise`, `scroll-tilt`, `scroll-drift`, `scroll-ticker` y `scroll-stamp` (escalonar con `--retraso`): solo mueve, gira o escala, nunca cambia la opacidad, y queda quieto sin `animation-timeline` o con movimiento reducido. Fuera de la portada no se usa.
 
-**Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta. Lo mismo `type-eyebrow` (mono en mayúsculas): rotula el ticket; fuera de él, encabezados de pantalla, paneles y la consola, la etiqueta es `type-label` en minúsculas. `type-hero` (tamaño según su `@container`) y la cuadrícula `bg-libreta` son solo del hero de la portada.
+**Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta. Lo mismo `type-eyebrow` (mono en mayúsculas): rotula el ticket; fuera de él, encabezados de pantalla, paneles y la consola, la etiqueta es `type-label` en minúsculas. `type-hero` (tamaño según su `@container`) y la cuadrícula `bg-notebook` son solo del hero de la portada.
 
 **Hero de la portada.** Primero de qué trata, luego cómo: el `h1` dice "Cotizaciones en un dos por tres." y la suma "Foto + nota de voz = cotización." va debajo como texto (`type-title-lg`, `type-display` desde `sm`). `type-hero` está calculado para que el título quepa en dos renglones desde 360 px; "dos por tres." no se parte. A 390 × 844 el primer pantallazo llega hasta los checks. El bloque va en tres grupos (qué es, qué te da, qué haces) con poco aire dentro de cada uno y más entre ellos. "Cotización" se dice una vez por renglón: el subtítulo la retoma con "Mándala".
 
@@ -84,14 +84,14 @@ Antes de crear algo, revisa si ya existe:
 | Pie de página | `PieDePagina`: con sesión es una franja con ayuda y lo legal (las pantallas ya están en las pestañas); `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
 | Enlace interno | `Enlace`, que marca la espera |
 | Acción | `Button`; si cambia de texto al guardar, `ButtonFaces`. Las de consulta de una cotización (PDF, vista del cliente, reenviar) van en una fila de atajos, no apiladas |
-| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`, o `max-sm:bottom-(--barra-app)` si la pantalla tiene barra de secciones, como `/negocio`), como en `/nueva`, `/negocio`, `/bienvenida` y el editor de la cotización. Con `data-slot="barra-fija"` el foco de un campo con error no queda tapado por ella. Dentro de una `Card`, la tarjeta lleva `overflow-clip`: con `overflow-hidden` la barra no se pega |
+| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`, o `max-sm:bottom-(--app-bar)` si la pantalla tiene barra de secciones, como `/negocio`), como en `/nueva`, `/negocio`, `/bienvenida` y el editor de la cotización. Con `data-slot="sticky-bar"` el foco de un campo con error no queda tapado por ella. Dentro de una `Card`, la tarjeta lleva `overflow-clip`: con `overflow-hidden` la barra no se pega |
 | Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |
 | Error de un campo | `FieldError`, con `aria-invalid` en el campo |
 | Detalle escondido | `Collapsible`, no `<details>` |
 | Confirmar algo que no se deshace | `AlertDialog`, no `window.confirm` |
 | Aviso dentro de la página / flotante | `Alert` / `toast` |
 | Lista vacía | `Empty` |
-| Buscar en una lista larga | `Input type="search"` con `SearchIcon`, sin acentos ni mayúsculas (`lib/buscar.ts`), y un "Borrar la búsqueda" cuando no hay resultados |
+| Buscar en una lista larga | `Input type="search"` con `SearchIcon`, sin acentos ni mayúsculas (`lib/search.ts`), y un "Borrar la búsqueda" cuando no hay resultados |
 | Texto por temas que se consulta de vez en cuando | `TemasPlegables` (Ayuda); `Temas` con índice para lo legal |
 | Espera | `Skeleton` con la forma del contenido; `Spinner` dentro del botón |
 | Estado, folio | `StatusBadge`, `Folio` |

@@ -1,7 +1,7 @@
 // Mide el backend con una cuenta real contra un build de producción en modo demo.
 //
 // 1. Postgres de `docker compose up -d` y una base vacía:  docker exec coti-db-1 psql -U coti -c "create database coti_perf"
-// 2. Receptor de correo:   node e2e/correo.mjs 4311 4312
+// 2. Receptor de correo:   node e2e/mail-server.mjs 4311 4312
 // 3. Servidor:             pnpm build && DATABASE_URL=postgres://coti:coti@127.0.0.1:5433/coti_perf \
 //                          SMTP_URL=smtp://127.0.0.1:4311 COTI_CORREO_DE="Coti <c@ejemplo.mx>" COTI_MODO_DEMO=true \
 //                          COTI_URL_PUBLICA=http://localhost:3311 COTI_TRUST_PROXY=false COTI_RATE_READ=100000/60 \

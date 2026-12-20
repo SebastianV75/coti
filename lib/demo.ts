@@ -2,7 +2,7 @@ import { CATALOG, tradeLabel } from "./catalog";
 import type { AgentRead } from "./ai";
 import { canonUnit, conceptInText, OUTSIDE_CATALOG, matchByText, norm, roots, type ParsedConcept } from "./pricing";
 import type { PriceEntry } from "./types";
-import { DEMO_MARK } from "./cliente";
+import { DEMO_MARK } from "./client-details";
 
 /**
  * Modo demo (sin llave de IA). Sin nota devuelve la cotización de ejemplo de siempre.

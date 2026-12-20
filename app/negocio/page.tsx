@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
-import SignOutButton from "@/components/BotonSalir";
-import PushNotifications from "@/components/negocio/Avisos";
-import BusinessForm from "@/components/negocio/NegocioForm";
+import SignOutButton from "@/components/SignOutButton";
+import PushNotifications from "@/components/business/PushNotifications";
+import BusinessForm from "@/components/business/BusinessForm";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { notificationsConfig } from "@/lib/avisos-config";
-import { requireBusiness, currentSession } from "@/lib/sesion";
+import { notificationsConfig } from "@/lib/notifications-config";
+import { requireBusiness, currentSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Mi negocio" };
 export const dynamic = "force-dynamic";

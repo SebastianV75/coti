@@ -1,6 +1,6 @@
 import { APIError } from "better-auth/api";
 import { NextRequest, NextResponse } from "next/server";
-import { signInSchema } from "@/lib/acceso-input";
+import { signInSchema } from "@/lib/access-input";
 import { getAuth } from "@/lib/auth";
 import { businessOfUser } from "@/lib/business-store";
 import { AppError, toErrorResponse } from "@/lib/errors";

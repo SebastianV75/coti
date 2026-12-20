@@ -3,7 +3,7 @@
  * imágenes para compartir. Los trazos salen de Archivo ExtraBold al 75 % de
  * ancho, convertidos a curvas para que el
  * logo se vea igual aunque la fuente no haya cargado.
- * Se regenera con scripts/marca.py.
+ * Se regenera con scripts/brand.py.
  */
 
 export const BRAND_COLORS = {

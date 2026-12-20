@@ -1,39 +1,39 @@
-import Container from "@/components/Contenedor";
-import ChangedValue from "@/components/Cambio";
-import AppLink from "@/components/Enlace";
-import { estimatedProfit, noCosts } from "@/lib/ganancia";
+import Container from "@/components/Container";
+import ChangedValue from "@/components/ChangedValue";
+import AppLink from "@/components/AppLink";
+import { estimatedProfit, noCosts } from "@/lib/profit";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, ChevronDownIcon, MessageSquareQuoteIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
 import QuoteActions from "@/components/QuoteActions";
-import CompleteDetails from "@/components/CompletarDatos";
-import EstimatedProfit from "@/components/GananciaEstimada";
-import AddConcepts from "@/components/editar/AgregarConceptos";
-import EditQuote from "@/components/editar/EditarCotizacion";
+import CompleteDetails from "@/components/CompleteDetails";
+import EstimatedProfit from "@/components/EstimatedProfit";
+import AddConcepts from "@/components/edit-quote/AddConcepts";
+import EditQuote from "@/components/edit-quote/EditQuote";
 import { listCatalog } from "@/lib/catalog-store";
-import { editableLineItems, quantityQuestions } from "@/lib/editar-partidas";
+import { editableLineItems, quantityQuestions } from "@/lib/edit-line-items";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
-import Stamp from "@/components/Sello";
+import Stamp from "@/components/Stamp";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { cache } from "react";
 import { getQuote } from "@/lib/quote-store";
-import { depositLabel } from "@/lib/anticipo";
+import { depositLabel } from "@/lib/deposit";
 import { termsOf } from "@/lib/business";
-import { isOverdue } from "@/lib/seguimiento";
-import { requireBusiness } from "@/lib/sesion";
+import { isOverdue } from "@/lib/follow-up";
+import { requireBusiness } from "@/lib/session";
 
 // Una sola lectura por petición para los metadatos y la página.
 const loadQuote = cache(async (id: string) => getQuote((await requireBusiness()).id, id));
 import { calculationText, money2, longDate, relative, mxPhone, TEXT } from "@/lib/format";
 import { tradeLabel } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
-import { detailsToComplete, missingPhone, removeMissing } from "@/lib/cliente";
+import { detailsToComplete, missingPhone, removeMissing } from "@/lib/client-details";
 
 export const dynamic = "force-dynamic";
 

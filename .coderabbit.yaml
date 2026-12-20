@@ -56,7 +56,7 @@ reviews:
     - path: "app/api/**"
       instructions: |
         Each business only sees its own data. Every read and write must be scoped to the business
-        from the session (lib/sesion.ts, lib/auth.ts), never to an id that comes from the request body or URL alone.
+        from the session (lib/session.ts, lib/auth.ts), never to an id that comes from the request body or URL alone.
         Validate input with the zod schemas in lib/schemas.ts or the *-input.ts modules before using it.
         Totals and prices are always recalculated on the server (lib/pricing.ts): flag any route that
         trusts a price, total or advance amount sent by the browser.

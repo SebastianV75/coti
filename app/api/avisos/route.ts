@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { notificationsConfig } from "@/lib/avisos-config";
-import { unsubscribeSchema, subscriptionSchema } from "@/lib/avisos-input";
-import { deleteSubscription, saveSubscription } from "@/lib/avisos-store";
+import { notificationsConfig } from "@/lib/notifications-config";
+import { unsubscribeSchema, subscriptionSchema } from "@/lib/notifications-input";
+import { deleteSubscription, saveSubscription } from "@/lib/notifications-store";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { firstIssue } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
-import { businessFromApi } from "@/lib/sesion";
+import { businessFromApi } from "@/lib/session";
 
 export const runtime = "nodejs";
 

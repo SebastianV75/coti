@@ -1,10 +1,10 @@
 import { expect, request } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { getDb } from "../lib/db/cliente";
-import { businesses } from "../lib/db/esquema";
-import { ownerBusiness, resetData } from "./datos";
-import { BASE_URL, OWNER_EMAIL, SESSION } from "./entorno";
-import { codeFor } from "./codigo";
+import { getDb } from "../lib/db/client";
+import { businesses } from "../lib/db/schema";
+import { ownerBusiness, resetData } from "./data";
+import { BASE_URL, OWNER_EMAIL, SESSION } from "./env";
+import { codeFor } from "./code";
 
 /**
  * Crea la cuenta del dueño por el camino real (código por correo y datos del negocio),

@@ -1,9 +1,9 @@
 import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import type { Quote } from "../lib/types";
-import type { QuoteSummary } from "../lib/quote-listado";
+import type { QuoteSummary } from "../lib/quote-summary";
 
-export { PORT } from "./entorno";
-export { expireFollowUp } from "./datos";
+export { PORT } from "./env";
+export { expireFollowUp } from "./data";
 
 type Fixtures = {
   /** Patrones de mensajes de consola que este test permite de forma explícita. */

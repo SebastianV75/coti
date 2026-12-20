@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import ClientView from "@/components/VistaCliente";
+import ClientView from "@/components/ClientView";
 import { cache } from "react";
 import { getPublicQuote, clientVersion } from "@/lib/quote-store";
 import { businessById } from "@/lib/business-store";
 import { termsOf } from "@/lib/business";
-import { forClient } from "@/lib/ganancia";
+import { forClient } from "@/lib/profit";
 import { longDate, money2 } from "@/lib/format";
-import { clientMissing } from "@/lib/cliente";
-import { expiresAt, alreadyExpired } from "@/lib/seguimiento";
+import { clientMissing } from "@/lib/client-details";
+import { expiresAt, alreadyExpired } from "@/lib/follow-up";
 
 // Una sola lectura por petición para los metadatos y la página.
 const loadQuote = cache(async (id: string) => {

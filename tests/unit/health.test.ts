@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/health/route";
-import { getDb, setDb, type Db } from "@/lib/db/cliente";
+import { getDb, setDb, type Db } from "@/lib/db/client";
 import { setupDb } from "./helpers";
 
 setupDb();

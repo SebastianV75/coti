@@ -15,7 +15,7 @@
 
 <br>
 
-<img src="docs/cotizacion.png" alt="Cotización con seguimiento por WhatsApp, total y partidas" width="900">
+<img src="docs/quote.png" alt="Cotización con seguimiento por WhatsApp, total y partidas" width="900">
 
 <img src="docs/checkout.png" alt="El cliente revisa conceptos e importes antes de apartar el trabajo" width="700">
 
@@ -149,7 +149,7 @@ pnpm test:e2e       # recorridos en navegador con Playwright
 - **IA:** Claude lee las fotos, entiende el trabajo y redacta el mensaje.
 - **Audio:** Groq (Whisper en la nube) si hay llave; si no, Whisper en el equipo.
 - **PDF:** generado en el servidor con `pdf-lib`.
-- **Datos:** Postgres con Drizzle. Para cambiar las tablas: se edita `lib/db/esquema.ts` y `pnpm db:generar` escribe la migración, que se aplica sola al arrancar.
+- **Datos:** Postgres con Drizzle. Para cambiar las tablas: se edita `lib/db/schema.ts` y `pnpm db:generar` escribe la migración, que se aplica sola al arrancar.
 - **Cuentas:** Better Auth con código por correo, en la misma base.
 
 El agente es una secuencia de pasos con nombre (transcribir, analizar fotos, extraer datos, consultar precios, calcular, generar PDF, redactar WhatsApp). La pantalla muestra cada paso en vivo con el tiempo real que tardó.

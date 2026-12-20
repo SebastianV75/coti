@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { RotateCcwIcon, TriangleAlertIcon } from "lucide-react";
-import Container from "@/components/Contenedor";
-import AppLink from "@/components/Enlace";
+import Container from "@/components/Container";
+import AppLink from "@/components/AppLink";
 import Logo from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";

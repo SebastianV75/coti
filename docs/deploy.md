@@ -15,7 +15,7 @@ arrancar) y el endpoint `GET /api/health`.
 | Producción | `main` | `ghcr.io/sebastianv75/coti:main` | propia |
 
 GitHub Actions construye la imagen en cada push a esas ramas
-([`imagen.yml`](../.github/workflows/imagen.yml)). El servidor solo la descarga.
+([`imagen.yml`](../.github/workflows/image.yml)). El servidor solo la descarga.
 
 ### De una rama a producción
 
@@ -87,7 +87,7 @@ manda nada.
 | `POSTHOG_IA_CONTENIDO` | Coolify, opcional | Apagado si no se define: van modelo, tokens, costo, latencia y errores. Con `1` van además el prompt y la respuesta de la IA, con datos del cliente. Producción no la lleva. |
 
 La llave entra al construir (`NEXT_PUBLIC_POSTHOG_KEY`): después de crear o cambiar la variable en GitHub hay que
-volver a correr [`imagen.yml`](../.github/workflows/imagen.yml) sobre `main`. Ponerla en Coolify no sirve.
+volver a correr [`imagen.yml`](../.github/workflows/image.yml) sobre `main`. Ponerla en Coolify no sirve.
 
 El navegador habla con `/ingest`, que [`next.config.ts`](../next.config.ts) reenvía a PostHog sin la cookie de
 sesión. Las grabaciones ocultan los campos y todo lo marcado con la clase `ph-mask`: una pantalla nueva con datos
@@ -151,7 +151,7 @@ hacia Cloudflare: no se abren puertos ni se expone la IP. Cloudflare pone el cer
 
 ### Despliegue automático
 
-Cada push a `dev` o `main` corre [`imagen.yml`](../.github/workflows/imagen.yml):
+Cada push a `dev` o `main` corre [`imagen.yml`](../.github/workflows/image.yml):
 
 1. GitHub corre las revisiones (en `dev`, [`ci.yml`](../.github/workflows/ci.yml); en `main`, además
    [`e2e.yml`](../.github/workflows/e2e.yml)). Si pasan, construye la imagen y la publica en GHCR con la etiqueta de la
@@ -183,7 +183,7 @@ que se pueda leer y conserva 14 por ambiente en `/var/backups/coti`.
 ```bash
 sudo install -d /usr/local/lib/coti /etc/coti
 sudo install -d -m 2750 -g "$USER" /var/backups/coti
-sudo install -m 755 scripts/servidor/respaldo.sh /usr/local/lib/coti/
+sudo install -m 755 scripts/server/backup.sh /usr/local/lib/coti/
 sudo install -m 644 scripts/servidor/coti-respaldo.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now coti-respaldo.timer

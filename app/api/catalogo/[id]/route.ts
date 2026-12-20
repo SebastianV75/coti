@@ -4,7 +4,7 @@ import { conceptInputSchema } from "@/lib/catalog-input";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
 import { firstIssue, idSchema } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
-import { businessFromApi } from "@/lib/sesion";
+import { businessFromApi } from "@/lib/session";
 
 export const runtime = "nodejs";
 

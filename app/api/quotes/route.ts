@@ -1,8 +1,8 @@
-import { noCosts } from "@/lib/ganancia";
+import { noCosts } from "@/lib/profit";
 import { NextRequest, NextResponse } from "next/server";
 import { insertQuote, listSummaries } from "@/lib/quote-store";
 import { listCatalog } from "@/lib/catalog-store";
-import { businessFromApi, userAndBusinessFromApi } from "@/lib/sesion";
+import { businessFromApi, userAndBusinessFromApi } from "@/lib/session";
 import { runAgent } from "@/lib/agent";
 import { hasAI } from "@/lib/ai";
 import { AppError, toErrorResponse } from "@/lib/errors";

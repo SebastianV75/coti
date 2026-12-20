@@ -1,12 +1,12 @@
 import { after, NextRequest, NextResponse } from "next/server";
-import { notifyBusiness, acceptedNotice } from "@/lib/avisos";
+import { notifyBusiness, acceptedNotice } from "@/lib/notifications";
 import { ownerOf, businessOfUser } from "@/lib/business-store";
 import { errorResponse, toErrorResponse } from "@/lib/errors";
 import { getPostHogServer } from "@/lib/posthog-server";
 import { acceptByClient } from "@/lib/quote-store";
 import { parseId } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
-import { userOf } from "@/lib/sesion";
+import { userOf } from "@/lib/session";
 import type { Quote } from "@/lib/types";
 
 export const runtime = "nodejs";

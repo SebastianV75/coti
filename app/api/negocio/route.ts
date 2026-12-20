@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { saveBusiness } from "@/lib/business-store";
 import { AppError, toErrorResponse } from "@/lib/errors";
-import { businessInputSchema } from "@/lib/negocio-input";
+import { businessInputSchema } from "@/lib/business-input";
 import { firstIssue } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
-import { userFromApi } from "@/lib/sesion";
+import { userFromApi } from "@/lib/session";
 
 export const runtime = "nodejs";
 

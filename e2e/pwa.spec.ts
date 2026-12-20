@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import type { BrowserContext, Page } from "@playwright/test";
-import { getDb } from "../lib/db/cliente";
-import { pushSubscriptions } from "../lib/db/esquema";
-import { codeFor } from "./codigo";
-import { ownerBusiness } from "./datos";
+import { getDb } from "../lib/db/client";
+import { pushSubscriptions } from "../lib/db/schema";
+import { codeFor } from "./code";
+import { ownerBusiness } from "./data";
 import { expect, expectNoHorizontalOverflow, test } from "./base";
-import { BASE_URL } from "./entorno";
+import { BASE_URL } from "./env";
 
 // Avisos al celular e invitación a instalar.
 // El Chromium completo: en el headless recortado las notificaciones siempre salen bloqueadas.
@@ -192,7 +192,7 @@ test.describe("Avisos en iPhone sin instalar", () => {
     await invite.getByRole("button", { name: "No mostrar más" }).click();
     await expect(invite).toHaveCount(0);
     await page.reload();
-    await expect(page.getByTestId("cotizaciones")).toBeVisible();
+    await expect(page.getByTestId("quotes")).toBeVisible();
     await expect(invite).toHaveCount(0);
   });
 });
@@ -247,7 +247,7 @@ test.describe("Invitación a instalar", () => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     await offerInstall(page, "accepted");
-    await expect(page.getByTestId("cotizaciones")).toBeVisible();
+    await expect(page.getByTestId("quotes")).toBeVisible();
     await expect(invite(page)).toHaveCount(0);
   });
 
