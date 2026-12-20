@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { getPublicQuote } from "@/lib/quote-store";
+import { getPublicQuoteOg } from "@/lib/quote-store";
 import { money2 } from "@/lib/format";
 import { OG_SIZE, OG_TONES, OgFrame, OgFolio, OgLabel, ogFonts, ogMontoSize } from "@/lib/og";
 
@@ -9,7 +9,7 @@ export const contentType = "image/png";
 
 export default async function QuoteOg({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const q = (await getPublicQuote(id))?.quote;
+  const q = await getPublicQuoteOg(id);
   const t = OG_TONES.paper;
 
   return new ImageResponse(
@@ -17,7 +17,7 @@ export default async function QuoteOg({ params }: { params: Promise<{ id: string
       <OgFrame tone="paper" corner={q ? <OgFolio tone="paper">{q.folio}</OgFolio> : undefined}>
         {q ? (
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <OgLabel tone="paper">{`Cotización para ${q.client.name}`}</OgLabel>
+            <OgLabel tone="paper">{`Cotización para ${q.clientName}`}</OgLabel>
             <div style={{ display: "flex", fontFamily: "Display", fontSize: ogMontoSize(money2(q.total), 150), lineHeight: 1, marginTop: 14 }}>
               {money2(q.total)}
             </div>

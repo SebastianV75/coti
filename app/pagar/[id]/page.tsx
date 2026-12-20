@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ClientView from "@/components/ClientView";
 import { cache } from "react";
-import { getPublicQuote, clientVersion } from "@/lib/quote-store";
-import { businessById } from "@/lib/business-store";
+import { getPublicQuoteWithBusiness, clientVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { forClient } from "@/lib/profit";
 import { longDate, money2 } from "@/lib/format";
@@ -11,11 +10,7 @@ import { clientMissing } from "@/lib/client-details";
 import { expiresAt, alreadyExpired } from "@/lib/follow-up";
 
 // A single read per request for the metadata and the page.
-const loadQuote = cache(async (id: string) => {
-  const r = await getPublicQuote(id);
-  const business = r && (await businessById(r.businessId));
-  return business && { quote: r.quote, business };
-});
+const loadQuote = cache(async (id: string) => getPublicQuoteWithBusiness(id));
 
 export const dynamic = "force-dynamic";
 

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPublicQuote } from "@/lib/quote-store";
-import { businessById } from "@/lib/business-store";
+import { getPublicQuoteWithBusiness } from "@/lib/quote-store";
 import { errorResponse, toErrorResponse } from "@/lib/errors";
 import { parseId } from "@/lib/schemas";
 import { buildQuotePdf } from "@/lib/pdf";
@@ -19,11 +18,10 @@ function safeFilename(folio: string): string {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const id = parseId((await params).id);
-    const publicQuote = await getPublicQuote(id);
-    const business = publicQuote && (await businessById(publicQuote.businessId));
-    if (!publicQuote || !business) return errorResponse("No encontramos esa cotización.", 404);
+    const found = await getPublicQuoteWithBusiness(id);
+    if (!found) return errorResponse("No encontramos esa cotización.", 404);
 
-    const { quote } = publicQuote;
+    const { quote, business } = found;
 
     // It is always revalidated (the quote may change), but if it did not change, building and sending the PDF is avoided.
     // The PDF's payment link uses the configured public URL or, if there is none, the origin of this request.

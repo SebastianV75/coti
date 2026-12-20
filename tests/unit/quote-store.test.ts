@@ -4,6 +4,8 @@ import {
   completeClientDetails,
   folioOf,
   getPublicQuote,
+  getPublicQuoteOg,
+  getPublicQuoteWithBusiness,
   insertQuote,
   listSummaries,
   postponeFollowUp,
@@ -102,6 +104,17 @@ describe("each business sees only its own", () => {
     expect(await completeClientDetails(other, "mia", { name: "X" })).toMatchObject({ ok: false, reason: "not_found" });
     // The client's link does find it, and says which business it belongs to.
     expect((await getPublicQuote("mia"))?.businessId).toBe(me());
+    const joined = await getPublicQuoteWithBusiness("mia");
+    expect(joined?.quote.id).toBe("mia");
+    expect(joined?.business.id).toBe(me());
+    expect(await getPublicQuoteWithBusiness("no-existe")).toBeUndefined();
+    expect(await getPublicQuoteOg("mia")).toEqual({
+      folio: joined!.quote.folio,
+      clientName: joined!.quote.client.name,
+      total: joined!.quote.total,
+      deposit: joined!.quote.deposit,
+    });
+    expect(await getPublicQuoteOg("no-existe")).toBeUndefined();
   });
 });
 
@@ -192,6 +205,8 @@ describe("vencidas", () => {
   it("without saved terms it uses the business's validity", async () => {
     await save(makeQuote({ id: "sin-copia", status: "sent", createdAt: ago(400) }));
     expect((await listSummaries(me()))[0].overdue).toBe(true);
+    expect((await listSummaries(me(), 15))[0].overdue).toBe(true);
+    expect((await listSummaries(me(), 500))[0].overdue).toBeUndefined();
   });
 
   it("renew sets the date to today, keeps the terms and makes it acceptable again", async () => {

@@ -14,7 +14,7 @@ import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { MarkDepositButton, ReminderButton } from "@/components/QuoteShortcuts";
 import { Card, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { listCatalog } from "@/lib/catalog-store";
+import { hasCatalogConcepts } from "@/lib/catalog-store";
 import { listSummaries } from "@/lib/quote-store";
 import { money2, shortDate } from "@/lib/format";
 import { TRADE_LABEL } from "@/lib/catalog";
@@ -34,25 +34,43 @@ export default async function Home() {
   // The root is the landing page for visitors who have not signed in and the dashboard for those who have.
   if (!(await currentSession())) return <Landing />;
   const business = await requireBusiness();
-  const [quotes, catalog] = await Promise.all([listSummaries(business.id), listCatalog(business.id)]);
+  const [quotes, hasPrices] = await Promise.all([
+    listSummaries(business.id, business.validityDays),
+    hasCatalogConcepts(business.id),
+  ]);
 
-  // Active: neither lost nor expired, which the client can no longer accept.
-  const validValue = quotes.filter((q) => q.status !== "lost" && !q.overdue);
-  const quoted = validValue.reduce((s, q) => s + q.total, 0);
-  const collected = quotes
-    .filter((q) => q.status === "deposit_paid")
-    .reduce((s, q) => s + q.deposit, 0);
-  const toCollect = quotes
-    .filter((q) => q.status === "accepted")
-    .reduce((s, q) => s + q.deposit, 0);
+  let validCount = 0;
+  let quoted = 0;
+  let collected = 0;
+  let toCollect = 0;
+  let decidedCount = 0;
+  let wonCount = 0;
+  let pastFirstSteps = false;
+  let hasSent = false;
 
-  const decided = quotes.filter((q) =>
-    ["accepted", "deposit_paid", "lost"].includes(q.status)
-  );
-  const won = quotes.filter((q) =>
-    ["accepted", "deposit_paid"].includes(q.status)
-  );
-  const closing = decided.length ? Math.round((won.length / decided.length) * 100) : 0;
+  for (const q of quotes) {
+    // Active: neither lost nor expired, which the client can no longer accept.
+    if (q.status !== "lost" && !q.overdue) {
+      validCount++;
+      quoted += q.total;
+    }
+    if (q.status === "deposit_paid") {
+      collected += q.deposit;
+      decidedCount++;
+      wonCount++;
+    } else if (q.status === "accepted") {
+      toCollect += q.deposit;
+      decidedCount++;
+      wonCount++;
+    } else if (q.status === "lost") {
+      decidedCount++;
+    }
+    if (q.status !== "draft") {
+      pastFirstSteps = true;
+      if (q.status !== "lost" || q.sentAt) hasSent = true;
+    }
+  }
+  const closing = decidedCount ? Math.round((wonCount / decidedCount) * 100) : 0;
 
   const recentQuotes = quotes.slice(0, MAX_ROWS);
   const rows: SearchableRow[] = recentQuotes.map((q) => ({
@@ -89,9 +107,6 @@ export default async function Home() {
 
   // Until the first quote goes out, FirstSteps is what comes next; from then on, the quotes say it.
   // Same rule as FirstSteps, so one of the two always shows.
-  const pastFirstSteps = quotes.some((q) => q.status !== "draft");
-  // A draft marked lost never reached anyone: it does not count as the moment Coti proved useful.
-  const hasSent = quotes.some((q) => q.status !== "draft" && (q.status !== "lost" || q.sentAt));
 
   return (
     <>
@@ -107,7 +122,7 @@ export default async function Home() {
         {pastFirstSteps ? (
           <NextStepCard step={nextStep(quotes)} />
         ) : (
-          <FirstSteps withPrices={catalog.length > 0} quotes={quotes} />
+          <FirstSteps withPrices={hasPrices} quotes={quotes} />
         )}
 
         {/* Installing is offered once Coti has proven useful (a quote sent), not on the empty first visit. */}
@@ -262,11 +277,11 @@ export default async function Home() {
                 pending={toCollect > 0}
               />
               <Stat label="Anticipos cobrados" value={money2(collected)} note="ya en tu cuenta" tone="success" />
-              <Stat label="Total cotizado" value={money2(quoted)} note={validValue.length === 1 ? "1 cotización vigente" : `${validValue.length} cotizaciones vigentes`} />
+              <Stat label="Total cotizado" value={money2(quoted)} note={validCount === 1 ? "1 cotización vigente" : `${validCount} cotizaciones vigentes`} />
               <Stat
                 label="Trabajos ganados"
                 value={`${closing}%`}
-                note={`${won.length} de ${decided.length} que ya decidieron`}
+                note={`${wonCount} de ${decidedCount} que ya decidieron`}
               />
             </section>
           </>

@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { calculateDeposit } from "./deposit";
 import { termsOf } from "./business";
+import { toBusiness, type Business } from "./business-store";
 import { INCOMPLETE_STATUSES, removeMissing } from "./client-details";
 import { getDb, type Executor } from "./db/client";
 import { quotes, businesses } from "./db/schema";
@@ -116,7 +117,11 @@ const textOf = (column: AnyPgColumn, key: string) => sql<string>`coalesce(${colu
  * Only the summary: the line items, the steps, the transcript and the message (two thirds
  * of each row) stay in the database.
  */
-export async function listSummaries(businessId: string): Promise<QuoteSummary[]> {
+export async function listSummaries(businessId: string, defaultValidityDays?: number): Promise<QuoteSummary[]> {
+  const validityExpr =
+    defaultValidityDays !== undefined
+      ? sql<number | null>`(${quotes.terms}->>'validityDays')::int`
+      : sql<number>`coalesce((${quotes.terms}->>'validityDays')::int, (select ${businesses.validityDays} from ${businesses} where ${businesses.id} = ${quotes.businessId}))`;
   const rows = await getDb()
     .select({
       id: quotes.id,
@@ -135,27 +140,32 @@ export async function listSummaries(businessId: string): Promise<QuoteSummary[]>
       sentAt: quotes.sentAt,
       paidAt: quotes.paidAt,
       // The validity frozen when it was sent or, if there is no copy, the business's (as termsOf).
-      validityDays: sql<number>`coalesce((${quotes.terms}->>'validityDays')::int, (select ${businesses.validityDays} from ${businesses} where ${businesses.id} = ${quotes.businessId}))`,
+      validityDays: validityExpr,
     })
     .from(quotes)
     .where(eq(quotes.businessId, businessId))
     .orderBy(desc(quotes.createdAt));
-  return rows.map((f) => ({
-    id: f.id,
-    folio: f.folio,
-    createdAt: f.createdAt.toISOString(),
-    status: f.status,
-    client: { name: f.name, phone: f.phone },
-    job: { trade: f.trade, description: f.description },
-    subtotal: f.subtotal,
-    iva: f.iva,
-    total: f.total,
-    deposit: f.deposit,
-    followUpAt: f.followUpAt.toISOString(),
-    ...(f.sentAt ? { sentAt: f.sentAt.toISOString() } : {}),
-    ...(f.paidAt ? { paidAt: f.paidAt.toISOString() } : {}),
-    ...(isOverdue(f.status, f.createdAt.toISOString(), Number(f.validityDays)) ? { overdue: true as const } : {}),
-  }));
+  const now = new Date();
+  return rows.map((f) => {
+    const createdAt = f.createdAt.toISOString();
+    const validity = f.validityDays == null ? (defaultValidityDays ?? 0) : Number(f.validityDays);
+    return {
+      id: f.id,
+      folio: f.folio,
+      createdAt,
+      status: f.status,
+      client: { name: f.name, phone: f.phone },
+      job: { trade: f.trade, description: f.description },
+      subtotal: f.subtotal,
+      iva: f.iva,
+      total: f.total,
+      deposit: f.deposit,
+      followUpAt: f.followUpAt.toISOString(),
+      ...(f.sentAt ? { sentAt: f.sentAt.toISOString() } : {}),
+      ...(f.paidAt ? { paidAt: f.paidAt.toISOString() } : {}),
+      ...(isOverdue(f.status, createdAt, validity, now) ? { overdue: true as const } : {}),
+    };
+  });
 }
 
 export async function getQuote(businessId: string, id: string): Promise<Quote | undefined> {
@@ -167,6 +177,34 @@ export async function getQuote(businessId: string, id: string): Promise<Quote | 
 export async function getPublicQuote(id: string): Promise<{ quote: Quote; businessId: string } | undefined> {
   const [f] = await getDb().select().from(quotes).where(eq(quotes.id, id)).limit(1);
   return f && { quote: aQuote(f), businessId: f.businessId };
+}
+
+/** Public quote and its business in a single join (client page and PDF). */
+export async function getPublicQuoteWithBusiness(id: string): Promise<{ quote: Quote; business: Business } | undefined> {
+  const [row] = await getDb()
+    .select({ quote: quotes, business: businesses })
+    .from(quotes)
+    .innerJoin(businesses, eq(businesses.id, quotes.businessId))
+    .where(eq(quotes.id, id))
+    .limit(1);
+  return row && { quote: aQuote(row.quote), business: toBusiness(row.business) };
+}
+
+/** Minimal fields needed for Open Graph images, without reading line items, steps or transcript. */
+export async function getPublicQuoteOg(
+  id: string
+): Promise<{ folio: string; clientName: string; total: number; deposit: number } | undefined> {
+  const [row] = await getDb()
+    .select({
+      folio: quotes.folio,
+      clientName: textOf(quotes.client, "name"),
+      total: quotes.total,
+      deposit: quotes.deposit,
+    })
+    .from(quotes)
+    .where(eq(quotes.id, id))
+    .limit(1);
+  return row;
 }
 
 /** Saves the quote with the business's next folio. Two simultaneous ones never share a folio. */
@@ -201,11 +239,18 @@ async function withLock(
     const [f] = await tx.select().from(quotes).where(where).limit(1).for("update");
     if (!f) return { ok: false as const, reason: "not_found" as const };
     const current = aQuote(f);
-    const [business] = await tx
-      .select({ validityDays: businesses.validityDays, paymentTerms: businesses.paymentTerms, warranty: businesses.warranty })
-      .from(businesses)
-      .where(eq(businesses.id, f.businessId));
-    const terms = termsOf(current, business);
+    // Non-draft quotes already have frozen terms; only drafts need the business's current terms.
+    const terms = current.terms
+      ? current.terms
+      : termsOf(
+          current,
+          (
+            await tx
+              .select({ validityDays: businesses.validityDays, paymentTerms: businesses.paymentTerms, warranty: businesses.warranty })
+              .from(businesses)
+              .where(eq(businesses.id, f.businessId))
+          )[0]
+        );
     const changes = applyChange(current, terms, f.businessId);
     if (!changes) return { ok: false as const, reason: "invalid" as const, from: current.status };
     if (changes === "no_concepts" || changes === "change") return { ok: false as const, reason: changes, from: current.status };
@@ -298,7 +343,8 @@ export async function deleteDraft(businessId: string, id: string): Promise<{ ok:
     .where(and(belongsTo(businessId, id), eq(quotes.status, "draft")))
     .returning({ id: quotes.id });
   if (f) return { ok: true };
-  return { ok: false, reason: (await getQuote(businessId, id)) ? "invalid" : "not_found" };
+  const [exists] = await getDb().select({ id: quotes.id }).from(quotes).where(belongsTo(businessId, id)).limit(1);
+  return { ok: false, reason: exists ? "invalid" : "not_found" };
 }
 
 /** Moves the follow-up `days` days from now. Only if it is waiting for a reply or a deposit. */
