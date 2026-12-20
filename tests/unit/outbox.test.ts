@@ -1,0 +1,137 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Quote } from "@/lib/types";
+
+/** What the browser saves, shared by the "loads" of the page within a test. */
+const disk = new Map<string, unknown>();
+vi.mock("@/lib/client/local-db", () => ({
+  write: async (entries: [string, unknown][]) => {
+    for (const [k, v] of entries) if (v === undefined) disk.delete(k);
+    else disk.set(k, v);
+  },
+  readAll: async (prefix: string) => [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]),
+}));
+
+const nav = { onLine: true };
+const server = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+const answer = (status: number, body: unknown) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+const ready = (id: string) => answer(200, { quote: { id, items: [], steps: [] } as unknown as Quote, demo: false });
+const keyOf = (call: number) => new Headers(server.mock.calls[call][1].headers).get("idempotency-key");
+
+const shipment = (key: string, createdAt = 1) => ({ key, createdAt, photos: [], audio: null, seconds: 0, note: `Trabajo ${key}`, example: false });
+
+/** Another load of the page: the module starts from scratch and only what was saved remains. */
+async function load() {
+  vi.resetModules();
+  return import("@/lib/client/outbox");
+}
+
+beforeEach(() => {
+  disk.clear();
+  nav.onLine = true;
+  server.mockReset();
+  vi.useFakeTimers();
+  vi.stubGlobal("navigator", nav);
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
+  vi.stubGlobal("fetch", server);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("outbox", () => {
+  it("without signal it does not call the server; when signal returns it sends it once and announces it", async () => {
+    const outbox = await load();
+    const announced = vi.fn();
+    await outbox.openOutbox("b1", announced);
+    nav.onLine = false;
+    expect((await outbox.send("b1", shipment("k1"))).type).toBe("offline");
+    expect(server).not.toHaveBeenCalled();
+    outbox.release();
+    expect(outbox.getPending()).toMatchObject([{ key: "k1", sending: false }]);
+    expect([...disk.keys()]).toEqual(["outbox/b1/k1"]);
+
+    nav.onLine = true;
+    server.mockResolvedValue(ready("k1"));
+    window.dispatchEvent(new Event("online"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(announced).toHaveBeenCalledOnce());
+    expect(server).toHaveBeenCalledOnce();
+    expect(outbox.getPending()).toEqual([]);
+    expect(disk.size).toBe(0);
+  });
+
+  it("if the response is lost, the resend after reloading carries the same key", async () => {
+    let outbox = await load();
+    await outbox.openOutbox("b1", vi.fn());
+    server.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await outbox.send("b1", shipment("k1"));
+
+    outbox = await load();
+    const announced = vi.fn();
+    server.mockResolvedValueOnce(ready("k1"));
+    await outbox.openOutbox("b1", announced);
+    expect(announced).toHaveBeenCalledOnce();
+    expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
+  });
+
+  it("retries on its own even if the phone never announces that signal returned", async () => {
+    const outbox = await load();
+    await outbox.openOutbox("b1", vi.fn());
+    server.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(ready("k1"));
+    await outbox.send("b1", shipment("k1"));
+    outbox.release();
+    await vi.advanceTimersByTimeAsync(outbox.RETRY_MS);
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(outbox.getPending()).toEqual([]);
+  });
+
+  it("what the server rejects is not resent on its own and does not stop the others", async () => {
+    disk.set("outbox/b1/bad", shipment("bad", 1));
+    disk.set("outbox/b1/good", shipment("good", 2));
+    const outbox = await load();
+    const announced = vi.fn();
+    server.mockResolvedValueOnce(answer(400, { error: "No es una foto." })).mockResolvedValueOnce(ready("good"));
+    await outbox.openOutbox("b1", announced);
+    expect(announced).toHaveBeenCalledOnce();
+    expect(outbox.getPending()).toMatchObject([{ key: "bad", failure: { message: "No es una foto.", fixable: true } }]);
+    await outbox.flush();
+    expect(server).toHaveBeenCalledTimes(2);
+
+    // By hand, yes.
+    server.mockResolvedValueOnce(answer(502, "<html>Bad Gateway</html>"));
+    await outbox.deliver("bad");
+    expect(outbox.getPending()[0].failure).toEqual({ message: "Coti no respondió bien. Inténtalo en un momento.", fixable: false });
+  });
+
+  it("does not show or send what another business left on the same phone", async () => {
+    disk.set("outbox/b1/k1", shipment("k1"));
+    const outbox = await load();
+    await outbox.openOutbox("b2", vi.fn());
+    expect(outbox.getPending()).toEqual([]);
+    expect(server).not.toHaveBeenCalled();
+    expect(disk.has("outbox/b1/k1")).toBe(true);
+  });
+
+  it("the one on screen is told by the screen, unless the person leaves before it finishes", async () => {
+    const outbox = await load();
+    const announced = vi.fn();
+    await outbox.openOutbox("b1", announced);
+    server.mockResolvedValueOnce(ready("k1"));
+    const sent = outbox.send("b1", shipment("k1"));
+    expect(outbox.getPending()).toEqual([]);
+    expect((await sent).type).toBe("ready");
+    expect(announced).not.toHaveBeenCalled();
+    outbox.release();
+
+    let respond: (res: Response) => void = () => {};
+    server.mockReturnValueOnce(new Promise((r) => (respond = r)));
+    const other = outbox.send("b1", shipment("k2"));
+    outbox.release();
+    expect(outbox.getPending()).toMatchObject([{ key: "k2", sending: true }]);
+    respond(ready("k2"));
+    await other;
+    expect(announced).toHaveBeenCalledOnce();
+  });
+});

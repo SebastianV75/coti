@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TriangleAlertIcon } from "lucide-react";
+import { HistoryIcon, TriangleAlertIcon } from "lucide-react";
 import { EXAMPLE_MEDIA } from "@/components/new-quote/example";
 import AgentConsole from "@/components/new-quote/AgentConsole";
+import ConfirmDiscard from "@/components/new-quote/ConfirmDiscard";
 import ExampleCoupon from "@/components/new-quote/ExampleCoupon";
+import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { EMPTY, saveCapture, readCapture } from "@/components/new-quote/capture";
+import { draftRestored, EMPTY, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
@@ -25,15 +27,20 @@ const stacked = () => window.matchMedia("(max-width: 1023px)").matches;
 const scroll = (): ScrollBehavior =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-/** `example`: a job of the business's trade, so the test comes out with its prices. */
-export default function NewQuote({ initialExample }: { initialExample: NewQuoteExample | null }) {
-  const [note, setNote] = useState(() => readCapture().note);
-  const [example, setExample] = useState(() => readCapture().example);
+/** `initialExample`: a job of the business's trade, so the test comes out with its prices. */
+export default function NewQuote({ business, initialExample }: { business: string; initialExample: NewQuoteExample | null }) {
+  const [note, setNote] = useState(() => readCapture(business).note);
+  const [example, setExample] = useState(() => readCapture(business).example);
+  const [recovered, setRecovered] = useState(false);
+  // This phone does not let the draft be saved (private mode, no space left).
+  const [unsaved, setUnsaved] = useState(false);
   const [loadingExample, setLoadingExample] = useState(false);
 
   const consoleRef = useRef<HTMLElement | null>(null);
   const generateRef = useRef<HTMLButtonElement | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
+  const pendingRef = useRef<HTMLDivElement | null>(null);
+  const recoveredRef = useRef<HTMLDivElement | null>(null);
 
   /** Keeps the generate button at hand: it focuses it and, on phones, brings it into view if it is not visible. */
   const focusGenerate = () =>
@@ -42,8 +49,9 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
       if (stacked()) generateRef.current?.scrollIntoView({ behavior: scroll(), block: "nearest" });
     });
 
-  const photoState = usePhotos();
+  const photoState = usePhotos(business);
   const voiceNote = useVoiceNote({
+    business,
     onStart: () => setExample(false),
     onRecorded: focusGenerate,
     onError: (message) => setError(message),
@@ -51,18 +59,58 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
   const { photos } = photoState;
   const { audio, audioUrl, seconds, recording } = voiceNote;
 
+  const reset = () => {
+    photoState.clear();
+    voiceNote.erase();
+    setNote("");
+    setExample(false);
+    photoState.removeNotice();
+    setRecovered(false);
+    setUnsaved(false);
+  };
+
   const generation = useGenerate({
-    photos,
-    audio,
-    note,
+    business,
+    draft: { photos: photos.map((p) => p.file), audio, seconds, note, example },
     signature: [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#"),
     onStart() {
       // The console is shown on phones only once it starts: we scroll down to it already painted.
       if (stacked())
         requestAnimationFrame(() => consoleRef.current?.scrollIntoView({ behavior: scroll(), block: "start" }));
     },
+    onQueued(untouched) {
+      // It is already safe in the outbox: the form is left free for the next job.
+      if (untouched) reset();
+      requestAnimationFrame(() => {
+        pendingRef.current?.focus({ preventScroll: true });
+        pendingRef.current?.scrollIntoView({ behavior: scroll(), block: "center" });
+      });
+    },
   });
-  const { phase, error, generated, generate, setError, clearError } = generation;
+  const { phase, error, handedOff, generate, setError, clearError } = generation;
+
+  const applyDraft = (draft: Draft) => {
+    photoState.restore(draft.photos);
+    if (draft.audio) voiceNote.load(draft.audio, draft.seconds);
+    setNote((written) => written || draft.note);
+    setExample(draft.example);
+  };
+
+  // What was left half-done when the page was closed or reloaded.
+  useEffect(() => {
+    let current = true;
+    void readDraft().then((draft) => {
+      if (!current) return;
+      draftRestored();
+      if (!draft) return;
+      applyDraft(draft);
+      setRecovered(true);
+    });
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (phase !== "done") return;
@@ -104,23 +152,29 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
     }
   };
 
-  const clearExample = () => {
-    photoState.clear();
-    voiceNote.erase();
-    setNote("");
-    setExample(false);
-    photoState.removeNotice();
+  const startOver = () => {
+    reset();
     clearError();
   };
 
+  // On reload the browser goes back to where the page was scrolled, with the notice out of view.
+  useEffect(() => {
+    if (recovered) recoveredRef.current?.scrollIntoView({ block: "center" });
+  }, [recovered]);
+
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
   const busy = phase === "working";
-  const alreadyGenerated = phase === "done" && generated;
+  const alreadyGenerated = phase === "done" && handedOff;
 
-  // What already became a quote is not kept: the next one starts blank.
+  // What was already handed over is kept by the outbox until it is a quote: the next one starts blank.
+  // While recording, useVoiceNote saves the audio so far.
   useEffect(() => {
-    saveCapture(generated ? EMPTY : { photos, audio, audioUrl, seconds, note, example });
-  }, [generated, photos, audio, audioUrl, seconds, note, example]);
+    void saveCapture(
+      handedOff ? EMPTY : { photos, seconds, note, example, ...(recording ? {} : { audio, audioUrl }) }
+    ).then((ok) => {
+      if (!ok) setUnsaved(true);
+    });
+  }, [handedOff, photos, audio, audioUrl, seconds, note, example, recording]);
 
   // On phones, with something loaded, "Generar" stays stuck to the bottom while the form is filled in.
   const fixedBar = ready && !alreadyGenerated;
@@ -128,14 +182,41 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
       <div className="flex flex-col gap-4">
+        <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy} onEdit={applyDraft} />
+        {recovered && !handedOff && (
+          <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
+            <HistoryIcon className="shrink-0" />
+            <AlertDescription className="min-w-0 flex-1 text-foreground">
+              <b className="font-semibold">Borrador recuperado.</b> Sigue donde te quedaste.
+            </AlertDescription>
+            <ConfirmDiscard
+              title="¿Empezar de cero?"
+              text="Se borran las fotos, la nota de voz y lo que escribiste."
+              action="Empezar de cero"
+              onConfirm={startOver}
+            >
+              <Button type="button" variant="ghost" size="sm" className="h-11 shrink-0">
+                Empezar de cero
+              </Button>
+            </ConfirmDiscard>
+          </Alert>
+        )}
+        {unsaved && ready && !handedOff && (
+          <Alert variant="warning" className="animate-rise">
+            <TriangleAlertIcon />
+            <AlertDescription>Este teléfono no dejó guardar el borrador. No cierres Coti hasta generar la cotización.</AlertDescription>
+          </Alert>
+        )}
         {initialExample && (
           <ExampleCoupon
             example={example}
+            // Loading the example replaces what is there: with a job of one's own, it would be lost.
+            own={ready && !example}
             loading={loadingExample}
             busy={busy}
             recording={recording}
             onUse={() => void loadExample()}
-            onRemove={clearExample}
+            onRemove={startOver}
           />
         )}
         <PhotosStep
@@ -169,7 +250,7 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
             // With the quote ready, the next step is the ticket: this one drops to secondary.
             variant={phase === "done" ? "outline" : "default"}
             onClick={generate}
-            disabled={!ready || busy || alreadyGenerated}
+            disabled={!ready || busy || alreadyGenerated || recording}
             aria-busy={busy}
             aria-describedby="generate-help"
             className="w-full px-7 sm:w-auto"
@@ -189,7 +270,9 @@ export default function NewQuote({ initialExample }: { initialExample: NewQuoteE
           </Button>
           <p id="generate-help" className={cn("type-body-sm text-muted-foreground", fixedBar && "max-sm:type-caption max-sm:text-center")}>
             {busy
-              ? "Tarda unos segundos. No cierres la pantalla."
+              ? "Tarda unos segundos. Si sales de aquí, se sigue armando."
+              : recording
+                ? "Termina la grabación para generarla."
               : alreadyGenerated
                 ? "Ya está lista. Cambia las fotos o las notas para armar otra."
                 : ready

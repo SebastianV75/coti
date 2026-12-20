@@ -5,18 +5,20 @@ import { saveCapture, readCapture } from "@/components/new-quote/capture";
 
 /** The voice note: record it with the microphone, delete it or load the example's. */
 export function useVoiceNote({
+  business,
   onStart,
   onRecorded,
   onError,
 }: {
+  business: string;
   onStart: () => void;
   /** The freshly recorded note is already loaded. */
   onRecorded: () => void;
   onError: (message: string) => void;
 }) {
-  const [audio, setAudio] = useState(() => readCapture().audio);
-  const [audioUrl, setAudioUrl] = useState(() => readCapture().audioUrl);
-  const [seconds, setSeconds] = useState(() => readCapture().seconds);
+  const [audio, setAudio] = useState(() => readCapture(business).audio);
+  const [audioUrl, setAudioUrl] = useState(() => readCapture(business).audioUrl);
+  const [seconds, setSeconds] = useState(() => readCapture(business).seconds);
   const [recording, setRecording] = useState(false);
 
   const recorder = useRef<MediaRecorder | null>(null);
@@ -44,7 +46,21 @@ export function useVoiceNote({
     };
   }, []);
 
+  // Pocketing the phone or switching apps may close the page: what is recorded so far is asked for, to save it.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.hidden && recorder.current?.state === "recording") recorder.current.requestData();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, []);
+
+  const releaseUrl = () => {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+  };
+
   const load = (blob: Blob, durationSeconds?: number) => {
+    releaseUrl();
     setAudio(blob);
     setAudioUrl(URL.createObjectURL(blob));
     if (durationSeconds !== undefined) setSeconds(durationSeconds);
@@ -59,17 +75,22 @@ export function useVoiceNote({
         MediaRecorder.isTypeSupported(t)
       );
       const mr = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
       mr.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.current.push(e.data);
+        if (mr.state === "recording") void saveCapture({ audio: new Blob(chunks.current, { type }) });
       };
+      // Also when the phone stops it on its own (a call, the screen locking on iPhone).
       mr.onstop = () => {
-        const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
         const voice = new Blob(chunks.current, { type });
         stream.getTracks().forEach((t) => t.stop());
+        if (timer.current) clearInterval(timer.current);
         if (!mounted.current) {
-          saveCapture({ audio: voice, audioUrl: URL.createObjectURL(voice) });
+          void saveCapture({ audio: voice, audioUrl: URL.createObjectURL(voice) });
           return;
         }
+        recorder.current = null;
+        setRecording(false);
         justRecorded.current = true;
         load(voice);
       };
@@ -94,6 +115,7 @@ export function useVoiceNote({
   };
 
   const erase = () => {
+    releaseUrl();
     setAudio(null);
     setAudioUrl(null);
     setSeconds(0);

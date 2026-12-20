@@ -136,6 +136,24 @@ test.describe("Accessibility (axe, serious and critical)", () => {
     check("new-quote-example-ready", info.project.name, await review(page), info);
   });
 
+  test("nueva: with a quote waiting for signal and a recovered draft", async ({ page, allowConsole }, info) => {
+    allowConsole.push(/ERR_FAILED/);
+    await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await note.fill("Pintar la sala de Roberto, 40 metros");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(page.getByText("Pendiente de mandar")).toBeVisible();
+    await note.fill("Resanar el muro de la entrada");
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByText("Pendiente de mandar")).toBeVisible();
+    check("new-quote-pending", info.project.name, await review(page), info);
+    await page.goto("/");
+    await expect(page.getByText("Tienes 1 cotización por mandar.")).toBeVisible();
+    check("dashboard-pending", info.project.name, await review(page), info);
+  });
+
   test("cotizacion: WhatsApp message expanded", async ({ page }, info) => {
     await page.goto("/cotizacion/e2e-borrador");
     await page.getByText("Ver el mensaje de WhatsApp").click();
