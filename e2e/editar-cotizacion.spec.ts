@@ -24,8 +24,8 @@ async function pdfText(bytes: Uint8Array): Promise<string> {
 test.describe("Editar cotización (/cotizacion/[id])", () => {
   test("cambia una cantidad, quita una partida y agrega un concepto: total y PDF al día", async ({ page, request }) => {
     const quote = await createQuote(request);
-    expect(quote.status).toBe("borrador");
-    expect(quote.items.map((i) => i.descripcion)).toEqual([
+    expect(quote.status).toBe("draft");
+    expect(quote.items.map((i) => i.description)).toEqual([
       "Limpieza y preparación de superficie",
       "Impermeabilizante acrílico 5 años (3 capas)",
     ]);
@@ -40,9 +40,9 @@ test.describe("Editar cotización (/cotizacion/[id])", () => {
 
     await editor.getByLabel("Agregar concepto").selectOption("imp-grietas");
     await editor.getByRole("button", { name: "Agregar", exact: true }).click();
-    const grietas = editor.getByLabel("Sellado de grietas y fisuras", { exact: true });
-    await expect(grietas).toBeFocused();
-    await grietas.fill("12");
+    const cracks = editor.getByLabel("Sellado de grietas y fisuras", { exact: true });
+    await expect(cracks).toBeFocused();
+    await cracks.fill("12");
     await expectNoHorizontalOverflow(page);
     await editor.getByRole("button", { name: "Guardar" }).click();
 
@@ -56,7 +56,7 @@ test.describe("Editar cotización (/cotizacion/[id])", () => {
     await expect(page.getByRole("form", { name: "Editar cotización" })).toHaveCount(0);
 
     const saved = await getQuote(request, quote.id);
-    expect(saved.items.map((i) => [i.descripcion, i.cantidad, i.total])).toEqual([
+    expect(saved.items.map((i) => [i.description, i.quantity, i.total])).toEqual([
       ["Impermeabilizante acrílico 5 años (3 capas)", 80, 16800],
       ["Sellado de grietas y fisuras", 12, 2160],
     ]);
@@ -113,14 +113,14 @@ test.describe("Editar cotización (/cotizacion/[id])", () => {
     await expect(page.getByRole("button", { name: "Editar cotización" })).toBeFocused();
     expect(new URL(page.url()).hash).toBe("");
     const doc = page.getByRole("region", { name: "Documento de la cotización" });
-    for (const texto of ["Lorena Díaz", "Av. Juárez 10, Centro", "Sellado de la azotea", "El lunes", "Llevar escalera"]) {
-      await expect(doc).toContainText(texto);
+    for (const text of ["Lorena Díaz", "Av. Juárez 10, Centro", "Sellado de la azotea", "El lunes", "Llevar escalera"]) {
+      await expect(doc).toContainText(text);
     }
     const href = (await page.getByRole("link", { name: "Enviar por WhatsApp" }).getAttribute("href"))!;
     expect(href).toContain("525598765432");
-    const mensaje = new URL(href).searchParams.get("text")!;
-    expect(mensaje).toContain("Hola Lorena");
-    expect(mensaje).toContain("sellado de la azotea");
+    const message = new URL(href).searchParams.get("text")!;
+    expect(message).toContain("Hola Lorena");
+    expect(message).toContain("sellado de la azotea");
 
     const saved = await getQuote(request, quote.id);
     expect(saved.items).toEqual(quote.items);

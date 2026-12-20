@@ -8,11 +8,11 @@ import {
   type PDFPage,
 } from "pdf-lib";
 import type { Quote } from "./types";
-import { etiquetaOficio } from "./catalog";
-import { calculoTexto, longDate, money2, numero, telefonoMx, TEXTO } from "./format";
-import { faltantesDelCliente } from "./cliente";
-import { condicionesDe, urlPublica, type BusinessProfile } from "./business";
-import { totalConLetra } from "./numero-letra";
+import { tradeLabel } from "./catalog";
+import { calculationText, longDate, money2, number, mxPhone, TEXT } from "./format";
+import { clientMissing } from "./cliente";
+import { termsOf, publicUrl, type BusinessProfile } from "./business";
+import { totalInWords } from "./numero-letra";
 
 // Paleta de la marca: el azul solo para acentos.
 const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
@@ -108,8 +108,8 @@ export function sanitize(font: PDFFont, value: string): string {
 function wrapText(font: PDFFont, size: number, value: string, maxW: number): string[] {
   const lines: string[] = [];
   const paragraphs = String(value ?? "").split(/\r?\n/);
-  for (const para of paragraphs) {
-    const clean = sanitize(font, para);
+  for (const forValue of paragraphs) {
+    const clean = sanitize(font, forValue);
     if (!clean) {
       if (paragraphs.length > 1) lines.push("");
       continue;
@@ -158,17 +158,17 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   const { regular, bold, italic } = fonts;
 
   const created = validDate(quote.createdAt);
-  const { vigenciaDias, condicionesPago, garantia } = condicionesDe(quote, biz);
-  const expires = new Date(created.getTime() + vigenciaDias * 86_400_000);
-  const clienteNombre = sanitize(regular, quote.cliente?.nombre ?? "") || "Cliente";
-  const oficio = etiquetaOficio(quote.trabajo?.oficio ?? "") || "Trabajo";
-  const base = (options.baseUrl ?? urlPublica()).replace(/\/+$/, "");
+  const { validityDays, paymentTerms, warranty } = termsOf(quote, biz);
+  const expires = new Date(created.getTime() + validityDays * 86_400_000);
+  const clientName = sanitize(regular, quote.client?.name ?? "") || "Cliente";
+  const trade = tradeLabel(quote.job?.trade ?? "") || "Trabajo";
+  const base = (options.baseUrl ?? publicUrl()).replace(/\/+$/, "");
   const payUrl = base && /^[\x21-\x7e]+$/.test(quote.id) ? `${base}/pagar/${quote.id}` : "";
 
-  doc.setTitle(sanitize(regular, `Cotización ${quote.folio} - ${biz.nombre}`));
-  doc.setAuthor(sanitize(regular, biz.nombre));
-  doc.setSubject(sanitize(regular, `Cotización de ${oficio.toLowerCase()} para ${clienteNombre}`));
-  doc.setKeywords(["cotización", quote.folio, oficio].map((k) => sanitize(regular, k)));
+  doc.setTitle(sanitize(regular, `Cotización ${quote.folio} - ${biz.name}`));
+  doc.setAuthor(sanitize(regular, biz.name));
+  doc.setSubject(sanitize(regular, `Cotización de ${trade.toLowerCase()} para ${clientName}`));
+  doc.setKeywords(["cotización", quote.folio, trade].map((k) => sanitize(regular, k)));
   doc.setCreator("Coti");
   doc.setProducer("Coti (pdf-lib)");
   doc.setCreationDate(created);
@@ -230,8 +230,8 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
       return;
     }
     // Páginas siguientes: encabezado compacto con folio para no perder el hilo.
-    put(bold, biz.nombre, M, H - 34, 10, INK);
-    putRight(regular, `Cotización ${quote.folio} · ${clienteNombre}`, R, H - 34, 9, MUTED);
+    put(bold, biz.name, M, H - 34, 10, INK);
+    putRight(regular, `Cotización ${quote.folio} · ${clientName}`, R, H - 34, 9, MUTED);
     rule(H - 44);
     y = H - 64;
     if (opts.tableHeader) drawTableHeader();
@@ -246,12 +246,12 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   newPage();
 
   const idLines = [
-    [biz.responsable, biz.ciudad].filter(Boolean).join(" · "),
-    [biz.telefono && `Tel. ${biz.telefono}`, biz.correo].filter(Boolean).join(" · "),
+    [biz.contactName, biz.city].filter(Boolean).join(" · "),
+    [biz.phone && `Tel. ${biz.phone}`, biz.email].filter(Boolean).join(" · "),
     biz.rfc && `RFC ${biz.rfc}`,
   ].filter(Boolean) as string[];
 
-  const nameLines = wrapText(bold, 18, biz.nombre, 300);
+  const nameLines = wrapText(bold, 18, biz.name, 300);
   let ly = y;
   for (const l of nameLines) {
     put(bold, l, M, ly, 18, INK);
@@ -277,30 +277,30 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   put(bold, "PREPARADA PARA", M, y, 7.5, ACCENT);
   put(bold, "TRABAJO", colB, y, 7.5, ACCENT);
 
-  type Linea = { font: PDFFont; text: string; size: number; color: ReturnType<typeof rgb> };
+  type Line = { font: PDFFont; text: string; size: number; color: ReturnType<typeof rgb> };
   // Un nombre largo se parte en renglones: en una sola línea taparía la columna "Trabajo".
-  const left: Linea[] = wrapText(bold, 12, clienteNombre, 250).map((text) => ({ font: bold, text, size: 12, color: INK }));
-  if (quote.cliente?.telefono) left.push({ font: regular, text: `Tel. ${telefonoMx(quote.cliente.telefono)}`, size: 9.5, color: MUTED });
-  for (const l of wrapText(regular, 9.5, quote.cliente?.direccion || TEXTO.sinDireccion, 250)) {
+  const left: Line[] = wrapText(bold, 12, clientName, 250).map((text) => ({ font: bold, text, size: 12, color: INK }));
+  if (quote.client?.phone) left.push({ font: regular, text: `Tel. ${mxPhone(quote.client.phone)}`, size: 9.5, color: MUTED });
+  for (const l of wrapText(regular, 9.5, quote.client?.address || TEXT.noAddress, 250)) {
     left.push({ font: regular, text: l, size: 9.5, color: MUTED });
   }
-  const right: Linea[] = [{ font: bold, text: oficio, size: 12, color: INK }];
-  for (const l of wrapText(regular, 9.5, quote.trabajo?.descripcion || "Trabajo descrito con el cliente", R - colB)) {
+  const right: Line[] = [{ font: bold, text: trade, size: 12, color: INK }];
+  for (const l of wrapText(regular, 9.5, quote.job?.description || "Trabajo descrito con el cliente", R - colB)) {
     right.push({ font: regular, text: l, size: 9.5, color: INK });
   }
-  right.push({ font: regular, text: `Inicio: ${quote.trabajo?.cuando || TEXTO.sinFecha}`, size: 9.5, color: MUTED });
+  right.push({ font: regular, text: `Inicio: ${quote.job?.timing || TEXT.noDate}`, size: 9.5, color: MUTED });
 
   // Los renglones de 12 pt (nombre, oficio) bajan 15; los de 9.5 pt, 12.5.
-  const bajar = (l: Linea, next: Linea | undefined) => (l.size === 12 && next?.size === 12 ? 14 : l.size === 12 ? 15 : 12.5);
+  const lower = (l: Line, next: Line | undefined) => (l.size === 12 && next?.size === 12 ? 14 : l.size === 12 ? 15 : 12.5);
   let ay = y - 17;
   let by = y - 17;
   left.forEach((l, i) => {
     put(l.font, l.text, M, ay, l.size, l.color);
-    ay -= bajar(l, left[i + 1]);
+    ay -= lower(l, left[i + 1]);
   });
   right.forEach((l, i) => {
     put(l.font, l.text, colB, by, l.size, l.color);
-    by -= bajar(l, right[i + 1]);
+    by -= lower(l, right[i + 1]);
   });
   y = Math.min(ay, by) - 10;
 
@@ -316,9 +316,9 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     rule(y, 0.5);
   }
   for (const item of items) {
-    const lines = wrapText(regular, 9, item.descripcion || "Concepto", COL_CONCEPT_W);
+    const lines = wrapText(regular, 9, item.description || "Concepto", COL_CONCEPT_W);
     // Segunda línea gris con el cálculo de la cantidad, si lo hay.
-    const calc = calculoTexto(item);
+    const calc = calculationText(item);
     const calcLines = calc ? wrapText(regular, 7.5, calc, COL_CONCEPT_W) : [];
     const CALC_H = 9.5;
     const rowH = Math.max(1, lines.length) * LINE_H + calcLines.length * CALC_H + 11;
@@ -329,18 +329,18 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     calcLines.forEach((l, i) =>
       put(regular, l, COL_CONCEPT_X, base1 - Math.max(1, lines.length) * LINE_H - 1 - i * CALC_H, 7.5, MUTED)
     );
-    putRight(regular, numero(item.cantidad), COL_QTY_R, base1, 9, INK);
-    put(regular, item.unidad || "", COL_UNIT_X, base1, 9, MUTED);
-    putRight(regular, money2(item.precioUnitario), COL_PRICE_R, base1, 9, INK);
+    putRight(regular, number(item.quantity), COL_QTY_R, base1, 9, INK);
+    put(regular, item.unit || "", COL_UNIT_X, base1, 9, MUTED);
+    putRight(regular, money2(item.unitPrice), COL_PRICE_R, base1, 9, INK);
     putRight(bold, money2(item.total), COL_TOTAL_R, base1, 9, INK);
     y -= rowH;
     rule(y, 0.5);
   }
 
   // ── Totales ───────────────────────────────────────────────────────────────
-  const letra = totalConLetra(quote.total);
-  const letraLines = wrapText(italic, 9, letra, 270);
-  const totalsH = Math.max(86, 30 + letraLines.length * 12.5);
+  const inWords = totalInWords(quote.total);
+  const wordsLines = wrapText(italic, 9, inWords, 270);
+  const totalsH = Math.max(86, 30 + wordsLines.length * 12.5);
   y -= 16;
   ensure(totalsH + 4);
 
@@ -355,24 +355,24 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   put(bold, "Total", tLeft, y - 55, 12, INK);
   putRight(bold, money2(quote.total), R, y - 55, 15, INK);
 
-  if (letra) {
+  if (inWords) {
     put(bold, "TOTAL CON LETRA", M, y - 9, 7.5, MUTED);
-    letraLines.forEach((l, i) => put(italic, l, M, y - 24 - i * 12.5, 9, INK));
+    wordsLines.forEach((l, i) => put(italic, l, M, y - 24 - i * 12.5, 9, INK));
   }
   y -= totalsH;
 
   // Anticipo destacado
-  const saldo = Math.max(0, quote.total - quote.anticipo);
+  const balance = Math.max(0, quote.total - quote.deposit);
   const boxH = 74;
   ensure(boxH + 8);
   y -= 6;
   rect(M, y - boxH, CW, boxH, ACCENT_TINT);
   rect(M, y - boxH, 4, boxH, ACCENT);
-  put(bold, quote.anticipoRegla.tipo === "porcentaje" ? `ANTICIPO PARA ARRANCAR · ${quote.anticipoRegla.valor}%` : "ANTICIPO PARA ARRANCAR", M + 18, y - 17, 7.5, ACCENT);
-  put(bold, money2(quote.anticipo), M + 18, y - 40, 20, INK);
-  putRight(regular, TEXTO.saldo, R - 14, y - 17, 8.5, MUTED);
-  putRight(bold, money2(saldo), R - 14, y - 32, 12, INK);
-  if (quote.status === "anticipo_pagado") {
+  put(bold, quote.depositRule.type === "percent" ? `ANTICIPO PARA ARRANCAR · ${quote.depositRule.value}%` : "ANTICIPO PARA ARRANCAR", M + 18, y - 17, 7.5, ACCENT);
+  put(bold, money2(quote.deposit), M + 18, y - 40, 20, INK);
+  putRight(regular, TEXT.balance, R - 14, y - 17, 8.5, MUTED);
+  putRight(bold, money2(balance), R - 14, y - 32, 12, INK);
+  if (quote.status === "deposit_paid") {
     // Ya pagada: el link solo confundiría a quien la vuelva a abrir.
     put(bold, "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
   } else if (payUrl) {
@@ -385,12 +385,12 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
 
   // ── Por confirmar en la visita ────────────────────────────────────────────
   // El PDF es del cliente: sin nombre ni teléfono (se piden en la app) ni el aviso del demo.
-  const faltantes = faltantesDelCliente((quote.faltantes ?? []).map((f) => String(f ?? ""))).filter((f) =>
+  const missing = clientMissing((quote.missing ?? []).map((f) => String(f ?? ""))).filter((f) =>
     sanitize(regular, f)
   );
-  if (faltantes.length) {
+  if (missing.length) {
     const textW = CW - 44;
-    const wrapped = faltantes.map((f) => wrapText(regular, 9.5, f, textW));
+    const wrapped = missing.map((f) => wrapText(regular, 9.5, f, textW));
     const itemH = (i: number) => wrapped[i].length * 12.5 + 4;
     let i = 0;
     let first = true;
@@ -423,9 +423,9 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   }
 
   // ── Notas ─────────────────────────────────────────────────────────────────
-  const notas = quote.trabajo?.notas?.trim();
-  if (notas) {
-    const lines = wrapText(regular, 9.5, notas, CW);
+  const notes = quote.job?.notes?.trim();
+  if (notes) {
+    const lines = wrapText(regular, 9.5, notes, CW);
     ensure(14 + 12.5 * Math.min(lines.length, 3) + 6);
     put(bold, "NOTAS DEL TRABAJO", M, y, 7.5, MUTED);
     y -= 15;
@@ -439,23 +439,23 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
 
   // ── Condiciones ───────────────────────────────────────────────────────────
   const LABEL_W = 92;
-  const condiciones: [string, string][] = [
-    ["Vigencia", `Esta cotización es válida por ${vigenciaDias} días naturales, hasta el ${longDate(expires.toISOString())}.`],
-    ["Forma de pago", condicionesPago],
-    ["Garantía", garantia],
+  const terms: [string, string][] = [
+    ["Vigencia", `Esta cotización es válida por ${validityDays} días naturales, hasta el ${longDate(expires.toISOString())}.`],
+    ["Forma de pago", paymentTerms],
+    ["Garantía", warranty],
     [
       "Precios",
       "Importes en pesos mexicanos (MXN). Los precios de cada concepto son antes de IVA; el total ya incluye el IVA del 16%.",
     ],
   ];
-  const wrappedCond = condiciones.map(([, text]) => wrapText(regular, 9, text, CW - LABEL_W));
+  const wrappedCond = terms.map(([, text]) => wrapText(regular, 9, text, CW - LABEL_W));
   // La sección entera se mantiene junta: si no cabe, pasa completa a la página siguiente.
   ensure(20 + wrappedCond.reduce((sum, lines) => sum + lines.length * 12.5 + 7, 0));
   put(bold, "CONDICIONES", M, y, 7.5, MUTED);
   y -= 7;
   rule(y, 0.8, INK);
   y -= 6;
-  condiciones.forEach(([label], idx) => {
+  terms.forEach(([label], idx) => {
     const lines = wrappedCond[idx];
     put(bold, label, M, y - 9, 9, INK);
     lines.forEach((l) => {
@@ -472,7 +472,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   pages.forEach((p, i) => {
     page = p;
     rule(46, 0.6);
-    put(regular, `${biz.nombre} · ${quote.folio}`, M, 33, 7.5, MUTED);
+    put(regular, `${biz.name} · ${quote.folio}`, M, 33, 7.5, MUTED);
     const mid = "Generada con Coti";
     put(bold, mid, W / 2 - width(bold, 7.5, mid) / 2, 33, 7.5, ACCENT);
     putRight(regular, `Página ${i + 1} de ${total}`, R, 33, 7.5, MUTED);

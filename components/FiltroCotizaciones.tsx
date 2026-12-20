@@ -4,21 +4,21 @@ import * as React from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { coincide } from "@/lib/buscar";
+import { isMatch } from "@/lib/buscar";
 import type { QuoteStatus } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Filtro = "todas" | QuoteStatus;
+type Filter = "all" | QuoteStatus;
 
 /* Orden del filtro: el camino de una cotización, con "Perdida" al final. */
-const ORDEN: QuoteStatus[] = ["borrador", "enviada", "aceptada", "anticipo_pagado", "perdida"];
+const ORDER: QuoteStatus[] = ["draft", "sent", "accepted", "deposit_paid", "lost"];
 
 /** Con más filas que estas, la lista ya no cabe en una pantalla del celular y aparece el buscador. */
-export const BUSCAR_DESDE = 5;
+export const SEARCH_FROM = 5;
 
 /** Lo que el buscador necesita de cada fila: `id` es el `data-id` de su `<li>`. */
-export type FilaBuscable = { id: string; status: QuoteStatus; texto: string };
+export type SearchableRow = { id: string; status: QuoteStatus; text: string };
 
 /*
  * Filtro por estado de la lista del tablero. Las filas las pinta el servidor
@@ -30,63 +30,63 @@ export type FilaBuscable = { id: string; status: QuoteStatus; texto: string };
  * El buscador (nombre, folio o trabajo) sigue la misma idea: las filas que no coinciden se
  * ocultan con una regla de CSS por `data-id`, sin volver a pintar la lista.
  */
-export default function FiltroCotizaciones({
-  filas,
+export default function QuoteFilter({
+  rows,
   children,
 }: {
-  filas: FilaBuscable[];
+  rows: SearchableRow[];
   children: React.ReactNode;
 }) {
-  const [filtro, setFiltro] = React.useState<Filtro>("todas");
-  const [busqueda, setBusqueda] = React.useState("");
-  const buscador = filas.length > BUSCAR_DESDE;
-  const termino = buscador ? busqueda.trim() : "";
-  const halladas = termino ? filas.filter((f) => coincide(f.texto, termino)) : filas;
-  const ocultas = termino ? filas.filter((f) => !halladas.includes(f)) : [];
+  const [filter, setFilter] = React.useState<Filter>("all");
+  const [query, setQuery] = React.useState("");
+  const searchBox = rows.length > SEARCH_FROM;
+  const term = searchBox ? query.trim() : "";
+  const matches = term ? rows.filter((f) => isMatch(f.text, term)) : rows;
+  const hidden = term ? rows.filter((f) => !matches.includes(f)) : [];
 
-  const conteo: Partial<Record<QuoteStatus, number>> = {};
-  const hay: Partial<Record<QuoteStatus, boolean>> = {};
-  for (const f of filas) hay[f.status] = true;
-  for (const f of halladas) conteo[f.status] = (conteo[f.status] ?? 0) + 1;
+  const counts: Partial<Record<QuoteStatus, number>> = {};
+  const has: Partial<Record<QuoteStatus, boolean>> = {};
+  for (const f of rows) has[f.status] = true;
+  for (const f of matches) counts[f.status] = (counts[f.status] ?? 0) + 1;
 
   // Los botones son los de todas las filas, para que no se muevan al escribir; el número sí cambia.
-  const opciones: { key: Filtro; label: string; n: number }[] = [
-    { key: "todas", label: "Todas", n: halladas.length },
-    ...ORDEN.filter((s) => hay[s]).map((s) => ({
+  const options: { key: Filter; label: string; n: number }[] = [
+    { key: "all", label: "Todas", n: matches.length },
+    ...ORDER.filter((s) => has[s]).map((s) => ({
       key: s,
       label: STATUS_LABEL[s],
-      n: conteo[s] ?? 0,
+      n: counts[s] ?? 0,
     })),
   ];
 
-  const pista = React.useRef<HTMLDivElement>(null);
-  const [marca, setMarca] = React.useState<{ x: number; w: number } | null>(null);
+  const hint = React.useRef<HTMLDivElement>(null);
+  const [brand, setBrand] = React.useState<{ x: number; w: number } | null>(null);
   // La primera medida se pinta sin transición para que el fondo no entre deslizándose.
-  const [listo, setListo] = React.useState(false);
+  const [ready, setReady] = React.useState(false);
 
   React.useLayoutEffect(() => {
-    const el = pista.current;
+    const el = hint.current;
     if (!el) return;
-    const medir = () => {
-      const activo = el.querySelector<HTMLElement>('[aria-pressed="true"]');
-      if (activo) setMarca({ x: activo.offsetLeft, w: activo.offsetWidth });
+    const measure = () => {
+      const active = el.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (active) setBrand({ x: active.offsetLeft, w: active.offsetWidth });
     };
-    medir();
-    const ro = new ResizeObserver(medir);
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [filtro]);
+  }, [filter]);
 
   React.useEffect(() => {
-    if (marca && !listo) requestAnimationFrame(() => setListo(true));
-  }, [marca, listo]);
+    if (brand && !ready) requestAnimationFrame(() => setReady(true));
+  }, [brand, ready]);
 
-  const visibles = filtro === "todas" ? halladas.length : (conteo[filtro] ?? 0);
+  const visible = filter === "all" ? matches.length : (counts[filter] ?? 0);
 
   return (
     <>
       <div className="flex flex-col gap-3 border-b-[1.5px] border-dashed border-cut px-4 py-3 sm:px-6">
-        {buscador && (
+        {searchBox && (
           <div className="relative">
             <SearchIcon
               aria-hidden
@@ -94,8 +94,8 @@ export default function FiltroCotizaciones({
             />
             <Input
               type="search"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
               aria-label="Buscar cotización"
               placeholder="Buscar por cliente, folio o trabajo"
               enterKeyHint="search"
@@ -106,30 +106,30 @@ export default function FiltroCotizaciones({
         )}
         <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
-            ref={pista}
+            ref={hint}
             role="group"
             aria-label="Filtrar por estado"
             className="relative inline-flex gap-0.5 rounded-xl bg-muted p-1 inset-shadow-well"
           >
-            {marca && (
+            {brand && (
               <span
                 aria-hidden
                 className={cn(
                   "absolute top-1 bottom-1 left-0 rounded-lg bg-card key",
-                  listo && "transition-[translate,width] duration-200 ease-out motion-reduce:transition-none"
+                  ready && "transition-[translate,width] duration-200 ease-out motion-reduce:transition-none"
                 )}
-                style={{ translate: `${marca.x}px 0`, width: marca.w }}
+                style={{ translate: `${brand.x}px 0`, width: brand.w }}
               />
             )}
-            {opciones.map((o) => {
-              const on = o.key === filtro;
+            {options.map((o) => {
+              const on = o.key === filter;
               return (
                 <button
                   key={o.key}
                   type="button"
                   aria-pressed={on}
                   onClick={(e) => {
-                    setFiltro(o.key);
+                    setFilter(o.key);
                     e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
                   }}
                   className={cn(
@@ -146,23 +146,23 @@ export default function FiltroCotizaciones({
         </div>
       </div>
 
-      {ocultas.length > 0 && (
-        <style>{ocultas.map((f) => `[data-filtro] [data-id="${CSS.escape(f.id)}"]`).join(",") + "{display:none}"}</style>
+      {hidden.length > 0 && (
+        <style>{hidden.map((f) => `[data-filtro] [data-id="${CSS.escape(f.id)}"]`).join(",") + "{display:none}"}</style>
       )}
-      <div data-filtro={filtro}>{children}</div>
-      {visibles === 0 && termino && (
+      <div data-filtro={filter}>{children}</div>
+      {visible === 0 && term && (
         <div className="flex flex-col items-start gap-2 px-4 py-5 sm:px-6">
           <p className="type-body-sm text-foreground">
-            Ninguna cotización {filtro === "todas" ? "" : `${STATUS_LABEL[filtro].toLowerCase()} `}coincide con «{termino}».
+            Ninguna cotización {filter === "all" ? "" : `${STATUS_LABEL[filter].toLowerCase()} `}coincide con «{term}».
           </p>
-          <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => setBusqueda("")}>
+          <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => setQuery("")}>
             <XIcon data-icon="inline-start" />
             Borrar la búsqueda
           </Button>
         </div>
       )}
       <p role="status" className="sr-only">
-        {filtro === "todas" && !termino ? "" : `${visibles} ${visibles === 1 ? "cotización" : "cotizaciones"}`}
+        {filter === "all" && !term ? "" : `${visible} ${visible === 1 ? "cotización" : "cotizaciones"}`}
       </p>
     </>
   );

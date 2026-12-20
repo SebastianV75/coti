@@ -1,20 +1,20 @@
 import { MicIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
 import { StepTitle } from "@/components/nueva/Paso";
-import type { useNotaDeVoz } from "@/components/nueva/useNotaDeVoz";
+import type { useVoiceNote } from "@/components/nueva/useNotaDeVoz";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 
-export default function PasoVoz({
-  voz,
+export default function VoiceStep({
+  voice,
   example,
   ready,
 }: {
-  voz: ReturnType<typeof useNotaDeVoz>;
+  voice: ReturnType<typeof useVoiceNote>;
   example: boolean;
   /** Ya hay algo con qué cotizar: el micrófono deja de ser la acción principal. */
   ready: boolean;
 }) {
-  const { audio, audioUrl, seconds, recording } = voz;
+  const { audio, audioUrl, seconds, recording } = voice;
   return (
     <Card>
       <CardHeader>
@@ -32,13 +32,13 @@ export default function PasoVoz({
             variant={recording ? "destructive" : audio || ready ? "outline" : "default"}
             onClick={
               recording
-                ? voz.terminar
+                ? voice.finish
                 : audio
                   ? () => {
-                      voz.borrar();
-                      void voz.grabar();
+                      voice.erase();
+                      void voice.record();
                     }
-                  : voz.grabar
+                  : voice.record
             }
             className="size-14 shrink-0 rounded-full"
             aria-label={

@@ -6,7 +6,7 @@ import { preloadWhisper, transcribeBuffer } from "./whisper";
 export type Transcription = {
   text: string;
   /** Motor que respondió; "ninguno" si todos fallaron. */
-  engine: "groq" | "hex" | "whisper" | "ninguno";
+  engine: "groq" | "hex" | "whisper" | "none";
   /** Mensaje para el usuario cuando algo no salió como se esperaba. */
   warning?: string;
 };
@@ -31,18 +31,18 @@ function chain(): Engine[] {
  * (12 con lada 52) al final de la racha se reescribe con espacios: "33 12 34 56 78". Montos como
  * "1,200" no cambian: ahí la coma no lleva espacio.
  */
-export function juntarTelefonos(text: string): string {
+export function mergePhones(text: string): string {
   return text.replace(/\d{1,4}(?:[,.]?\s+\d{1,4}){2,}/g, (run) => {
-    const grupos = run.split(/[,.]?\s+/);
+    const groups = run.split(/[,.]?\s+/);
     const seps = run.match(/[,.]?\s+/g) ?? [];
     // El teléfono es la cola de la racha ("Patria 1200, 33, 12, …"): se busca el inicio que deja 10 o 12 dígitos al final.
-    const j = grupos.length - 1;
+    const j = groups.length - 1;
     for (let i = 0; i <= j - 2; i++) {
-      const digitos = grupos.slice(i).join("").length;
-      if (digitos === 10 || (digitos === 12 && grupos[i].startsWith("52"))) {
+      const digits = groups.slice(i).join("").length;
+      if (digits === 10 || (digits === 12 && groups[i].startsWith("52"))) {
         let out = "";
-        for (let k = 0; k < grupos.length; k++) {
-          out += grupos[k];
+        for (let k = 0; k < groups.length; k++) {
+          out += groups[k];
           if (k < seps.length) out += k >= i ? " " : seps[k];
         }
         return out;
@@ -70,14 +70,14 @@ export async function transcribeAudio(audio: Audio): Promise<Transcription> {
     try {
       const raw = await run(engine, audio);
       if (raw === null) continue;
-      const text = juntarTelefonos(raw);
+      const text = mergePhones(raw);
       return text ? { text, engine } : { text: "", engine, warning: NO_VOICE };
     } catch (err) {
       failures.push(`${engine}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   if (failures.length) console.error("[coti] transcripción fallida:", failures.join("; "));
-  return { text: "", engine: "ninguno", warning: NO_ENGINE };
+  return { text: "", engine: "none", warning: NO_ENGINE };
 }
 
 /**

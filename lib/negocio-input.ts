@@ -1,36 +1,36 @@
 import { z } from "zod";
-import { mensajes } from "./zod-mensajes";
-import { ANTICIPO_PCT_MAX, ANTICIPO_PCT_MIN } from "./anticipo";
-import { normalizarTelefono } from "./cliente";
+import { messages } from "./zod-mensajes";
+import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "./anticipo";
+import { normalizePhone } from "./cliente";
 import { cleanPhone, cleanText } from "./security/sanitize-read";
 
 /** Datos del negocio que se editan desde la app. Compartido por el formulario y la API (sin Node). */
 
-export const NEGOCIO_LIMITS = {
-  nombre: 80,
-  responsable: 80,
-  telefono: 20,
-  ciudad: 80,
-  giro: 120,
-  condicionesPago: 600,
-  garantia: 600,
+export const BUSINESS_LIMITS = {
+  name: 80,
+  contactName: 80,
+  phone: 20,
+  city: 80,
+  industry: 120,
+  paymentTerms: 600,
+  warranty: 600,
   rfc: 13,
-  correo: 120,
-  banco: 40,
-  titular: 80,
-  vigenciaMin: 1,
-  vigenciaMax: 365,
+  email: 120,
+  bank: 40,
+  accountHolder: 80,
+  validityMin: 1,
+  validityMax: 365,
 } as const;
 
-const texto = (campo: string, max: number, { requerido = true, multiline = false } = {}) =>
+const text = (field: string, max: number, { required = true, multiline = false } = {}) =>
   z
-    .string(mensajes(`${campo} debe ser texto.`, `Falta ${campo}.`))
-    .max(max * 4, `${campo} es demasiado largo.`)
+    .string(messages(`${field} debe ser texto.`, `Falta ${field}.`))
+    .max(max * 4, `${field} es demasiado largo.`)
     .transform((s) => cleanText(s, Number.MAX_SAFE_INTEGER, { multiline }))
     .pipe(
       z
         .string()
-        .min(requerido ? 2 : 0, `Escribe ${campo}.`)
+        .min(required ? 2 : 0, `Escribe ${field}.`)
         .max(max, `No puede pasar de ${max} caracteres.`)
     );
 
@@ -39,66 +39,66 @@ const texto = (campo: string, max: number, { requerido = true, multiline = false
  * se suma el último dígito de cada producto. Detecta el error de dedo antes de que el
  * cliente intente depositar a una cuenta que no existe.
  */
-export function clabeValida(clabe: string): boolean {
+export function validClabe(clabe: string): boolean {
   if (!/^\d{18}$/.test(clabe)) return false;
-  const suma = [...clabe.slice(0, 17)].reduce((s, d, i) => s + ((Number(d) * [3, 7, 1][i % 3]) % 10), 0);
-  return (10 - (suma % 10)) % 10 === Number(clabe[17]);
+  const sum = [...clabe.slice(0, 17)].reduce((s, d, i) => s + ((Number(d) * [3, 7, 1][i % 3]) % 10), 0);
+  return (10 - (sum % 10)) % 10 === Number(clabe[17]);
 }
 
-const opcional = (max: number) =>
+const optional = (max: number) =>
   z
-    .string(mensajes("Debe ser texto."))
+    .string(messages("Debe ser texto."))
     .max(max * 4, "Es demasiado largo.")
     .transform((s) => cleanText(s, Number.MAX_SAFE_INTEGER))
     .pipe(z.string().max(max, `No puede pasar de ${max} caracteres.`))
     .default("");
 
-export const negocioInputSchema = z.object(
+export const businessInputSchema = z.object(
   {
-    nombre: texto("el nombre del negocio", NEGOCIO_LIMITS.nombre),
-    responsable: texto("el responsable", NEGOCIO_LIMITS.responsable, { requerido: false }),
-    telefono: z
-      .string(mensajes("El teléfono debe ser texto.", "Falta el teléfono."))
+    name: text("el nombre del negocio", BUSINESS_LIMITS.name),
+    contactName: text("el responsable", BUSINESS_LIMITS.contactName, { required: false }),
+    phone: z
+      .string(messages("El teléfono debe ser texto.", "Falta el teléfono."))
       .max(60, "El teléfono es demasiado largo.")
       .transform(cleanPhone)
       // El cliente le escribe a este número por WhatsApp: una extensión pegada lo volvería otro número.
-      .refine((t) => normalizarTelefono(t) !== null, "Escribe el WhatsApp del negocio a 10 dígitos, sin extensión, por ejemplo 33 3615 2048."),
-    ciudad: texto("la ciudad", NEGOCIO_LIMITS.ciudad),
-    giro: texto("el giro", NEGOCIO_LIMITS.giro, { requerido: false }),
-    condicionesPago: texto("las condiciones de pago", NEGOCIO_LIMITS.condicionesPago, { multiline: true }),
-    garantia: texto("la garantía", NEGOCIO_LIMITS.garantia, { multiline: true }),
-    vigenciaDias: z.preprocess(
+      .refine((t) => normalizePhone(t) !== null, "Escribe el WhatsApp del negocio a 10 dígitos, sin extensión, por ejemplo 33 3615 2048."),
+    city: text("la ciudad", BUSINESS_LIMITS.city),
+    industry: text("el giro", BUSINESS_LIMITS.industry, { required: false }),
+    paymentTerms: text("las condiciones de pago", BUSINESS_LIMITS.paymentTerms, { multiline: true }),
+    warranty: text("la garantía", BUSINESS_LIMITS.warranty, { multiline: true }),
+    validityDays: z.preprocess(
       (v) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v),
       z
-        .number(mensajes("La vigencia debe ser un número de días.", "Falta la vigencia."))
+        .number(messages("La vigencia debe ser un número de días.", "Falta la vigencia."))
         .int("La vigencia debe ser un número entero de días.")
-        .min(NEGOCIO_LIMITS.vigenciaMin, "La vigencia es de al menos 1 día.")
-        .max(NEGOCIO_LIMITS.vigenciaMax, "La vigencia no puede pasar de 365 días.")
+        .min(BUSINESS_LIMITS.validityMin, "La vigencia es de al menos 1 día.")
+        .max(BUSINESS_LIMITS.validityMax, "La vigencia no puede pasar de 365 días.")
     ),
-    anticipoPct: z.preprocess(
+    depositPct: z.preprocess(
       (v) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v),
       z
-        .number(mensajes("El anticipo debe ser un porcentaje.", "Falta el anticipo."))
+        .number(messages("El anticipo debe ser un porcentaje.", "Falta el anticipo."))
         .int("El anticipo debe ser un porcentaje sin decimales.")
-        .min(ANTICIPO_PCT_MIN, "El anticipo es de al menos 1%.")
-        .max(ANTICIPO_PCT_MAX, "El anticipo no puede pasar del 100%.")
+        .min(DEPOSIT_PCT_MIN, "El anticipo es de al menos 1%.")
+        .max(DEPOSIT_PCT_MAX, "El anticipo no puede pasar del 100%.")
     ),
-    rfc: opcional(NEGOCIO_LIMITS.rfc).transform((s) => s.toUpperCase()),
-    correo: opcional(NEGOCIO_LIMITS.correo).refine(
+    rfc: optional(BUSINESS_LIMITS.rfc).transform((s) => s.toUpperCase()),
+    email: optional(BUSINESS_LIMITS.email).refine(
       (s) => s === "" || z.string().email().safeParse(s).success,
       "Revisa el correo, por ejemplo hola@minegocio.mx."
     ),
-    banco: opcional(NEGOCIO_LIMITS.banco),
+    bank: optional(BUSINESS_LIMITS.bank),
     clabe: z
-      .string(mensajes("La CLABE debe ser texto."))
+      .string(messages("La CLABE debe ser texto."))
       .max(60, "La CLABE lleva 18 dígitos.")
       .transform((s) => s.replace(/[\s-]/g, ""))
       .refine((s) => s === "" || /^\d{18}$/.test(s), "La CLABE lleva 18 dígitos.")
-      .refine((s) => s === "" || !/^\d{18}$/.test(s) || clabeValida(s), "Esa CLABE no es válida. Revisa los dígitos.")
+      .refine((s) => s === "" || !/^\d{18}$/.test(s) || validClabe(s), "Esa CLABE no es válida. Revisa los dígitos.")
       .default(""),
-    titular: opcional(NEGOCIO_LIMITS.titular),
+    accountHolder: optional(BUSINESS_LIMITS.accountHolder),
   },
-  mensajes("Los datos del negocio deben ser un objeto JSON.")
+  messages("Los datos del negocio deben ser un objeto JSON.")
 );
 
-export type NegocioInput = z.infer<typeof negocioInputSchema>;
+export type BusinessInput = z.infer<typeof businessInputSchema>;

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import Contenedor from "@/components/Contenedor";
-import Enlace from "@/components/Enlace";
+import Container from "@/components/Contenedor";
+import AppLink from "@/components/Enlace";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
-import PieDePagina from "@/components/PieDePagina";
-import type { Tema } from "@/components/Temas";
-import TemasPlegables from "@/components/TemasPlegables";
+import Footer from "@/components/PieDePagina";
+import type { Topic } from "@/components/Temas";
+import CollapsibleTopics from "@/components/TemasPlegables";
 import { Button } from "@/components/ui/button";
-import { configAvisos } from "@/lib/avisos-config";
+import { notificationsConfig } from "@/lib/avisos-config";
 
 export const metadata: Metadata = {
   title: "Ayuda",
@@ -15,13 +15,13 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-const enlace = "font-semibold text-foreground underline underline-offset-2";
+const link = "font-semibold text-foreground underline underline-offset-2";
 
-const temas = (avisos: boolean): Tema[] => [
+const topics = (notifications: boolean): Topic[] => [
   {
     id: "cotizar",
-    titulo: "Hacer una cotización",
-    contenido: (
+    title: "Hacer una cotización",
+    content: (
       <>
         <ol>
           <li>
@@ -37,8 +37,8 @@ const temas = (avisos: boolean): Tema[] => [
   },
   {
     id: "nota",
-    titulo: "Qué decir en la nota de voz",
-    contenido: (
+    title: "Qué decir en la nota de voz",
+    content: (
       <>
         <ul>
           <li>
@@ -63,8 +63,8 @@ const temas = (avisos: boolean): Tema[] => [
   },
   {
     id: "corregir",
-    titulo: "Corregir lo que salió mal",
-    contenido: (
+    title: "Corregir lo que salió mal",
+    content: (
       <>
         <p>
           Toca <b>Editar cotización</b>, en el ticket recién hecho o al abrirla. Puedes cambiar cantidades, quitar o
@@ -73,9 +73,9 @@ const temas = (avisos: boolean): Tema[] => [
         </p>
         <p>
           Los precios se cambian en{" "}
-          <Enlace href="/precios" className={enlace}>
+          <AppLink href="/precios" className={link}>
             Mis precios
-          </Enlace>{" "}
+          </AppLink>{" "}
           y aplican a las cotizaciones nuevas.
         </p>
       </>
@@ -83,8 +83,8 @@ const temas = (avisos: boolean): Tema[] => [
   },
   {
     id: "mandar",
-    titulo: "Mandarla al cliente",
-    contenido: (
+    title: "Mandarla al cliente",
+    content: (
       <>
         <p>
           <b>Enviar por WhatsApp</b> abre el chat con el mensaje escrito y un link. Tú lo revisas y lo mandas.
@@ -98,14 +98,14 @@ const temas = (avisos: boolean): Tema[] => [
   },
   {
     id: "anticipo",
-    titulo: "Cobrar el anticipo",
-    contenido: (
+    title: "Cobrar el anticipo",
+    content: (
       <>
         <p>
           Pon tu CLABE en{" "}
-          <Enlace href="/negocio#cuenta" className={enlace}>
+          <AppLink href="/negocio#cuenta" className={link}>
             Mi negocio
-          </Enlace>
+          </AppLink>
           . Cuando tu cliente acepta, su link le muestra a dónde depositar y un botón para mandarte el comprobante.
         </p>
         <p>
@@ -114,9 +114,9 @@ const temas = (avisos: boolean): Tema[] => [
         </p>
         <p>
           El porcentaje que pides siempre se pone en{" "}
-          <Enlace href="/negocio#condiciones" className={enlace}>
+          <AppLink href="/negocio#condiciones" className={link}>
             Mi negocio
-          </Enlace>
+          </AppLink>
           . Para un solo trabajo, abre la cotización y toca <b>Cambiar anticipo</b>: puede ser otro porcentaje o un monto
           fijo. Si ya la aceptaron, el anticipo no cambia.
         </p>
@@ -125,18 +125,18 @@ const temas = (avisos: boolean): Tema[] => [
   },
   {
     id: "seguimiento",
-    titulo: "Dar seguimiento",
-    contenido: (
+    title: "Dar seguimiento",
+    content: (
       <p>
         Si un cliente no contesta en 3 días, o aceptó y no ha dado el anticipo en 2, aparece en{" "}
         <b>Seguimiento de hoy</b> con un mensaje listo. Esos recordatorios se ven al abrir Coti.
-        {avisos && (
+        {notifications && (
           <>
             {" "}
             Cuando un cliente acepta desde su link, te puede llegar un aviso al celular: actívalo en{" "}
-            <Enlace href="/negocio#avisos" className={enlace}>
+            <AppLink href="/negocio#avisos" className={link}>
               Mi negocio
-            </Enlace>
+            </AppLink>
             . En iPhone, primero agrega Coti a tu pantalla de inicio.
           </>
         )}
@@ -145,8 +145,8 @@ const temas = (avisos: boolean): Tema[] => [
   },
   {
     id: "precios",
-    titulo: "Tus precios y tu ganancia",
-    contenido: (
+    title: "Tus precios y tu ganancia",
+    content: (
       <>
         <p>
           Coti solo cotiza con los conceptos de tu lista. Si el trabajo pide algo que no está, no inventa un precio: lo deja
@@ -161,25 +161,25 @@ const temas = (avisos: boolean): Tema[] => [
   },
   {
     id: "datos",
-    titulo: "Tus datos y tu cuenta",
-    contenido: (
+    title: "Tus datos y tu cuenta",
+    content: (
       <p>
         Coti no guarda las fotos ni el audio. En el{" "}
-        <Enlace href="/privacidad" className={enlace}>
+        <AppLink href="/privacidad" className={link}>
           Aviso de privacidad
-        </Enlace>{" "}
+        </AppLink>{" "}
         dice qué sí guarda, con quién lo comparte y cómo pedir que se borre. Las reglas para usar Coti están en los{" "}
-        <Enlace href="/terminos" className={enlace}>
+        <AppLink href="/terminos" className={link}>
           Términos de uso
-        </Enlace>
+        </AppLink>
         .
       </p>
     ),
   },
   {
     id: "problemas",
-    titulo: "Si algo no funciona",
-    contenido: (
+    title: "Si algo no funciona",
+    content: (
       <dl>
         <dt>No me llega el código para entrar</dt>
         <dd>Busca en Spam o Promociones y revisa que el correo esté bien escrito. Puedes pedir otro a los 30 segundos.</dd>
@@ -194,22 +194,22 @@ const temas = (avisos: boolean): Tema[] => [
   },
 ];
 
-export default function AyudaPage() {
+export default function HelpPage() {
   return (
     <>
       {/* El botón azul es "Hacer una cotización", al final de la ayuda. */}
-      <TopBar active="ayuda" cta="quiet" />
-      <Contenedor as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10">
+      <TopBar active="help" cta="quiet" />
+      <Container as="main" id="contenido" className="flex flex-col gap-8 pb-24 pt-6 sm:pt-10">
         <PageHeader title="Ayuda" description="Cómo se usa Coti" />
-        <TemasPlegables temas={temas(configAvisos() !== null)}>
+        <CollapsibleTopics topics={topics(notificationsConfig() !== null)}>
           <div>
             <Button asChild size="lg">
-              <Enlace href="/nueva">Hacer una cotización</Enlace>
+              <AppLink href="/nueva">Hacer una cotización</AppLink>
             </Button>
           </div>
-        </TemasPlegables>
-      </Contenedor>
-      <PieDePagina />
+        </CollapsibleTopics>
+      </Container>
+      <Footer />
     </>
   );
 }

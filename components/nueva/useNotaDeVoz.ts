@@ -1,22 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { guardarCaptura, leerCaptura } from "@/components/nueva/captura";
+import { saveCapture, readCapture } from "@/components/nueva/captura";
 
 /** La nota de voz: grabarla con el micrófono, borrarla o cargar la del ejemplo. */
-export function useNotaDeVoz({
-  onEmpezar,
-  onGrabada,
+export function useVoiceNote({
+  onStart,
+  onRecorded,
   onError,
 }: {
-  onEmpezar: () => void;
+  onStart: () => void;
   /** La nota recién grabada ya está cargada. */
-  onGrabada: () => void;
-  onError: (mensaje: string) => void;
+  onRecorded: () => void;
+  onError: (message: string) => void;
 }) {
-  const [audio, setAudio] = useState(() => leerCaptura().audio);
-  const [audioUrl, setAudioUrl] = useState(() => leerCaptura().audioUrl);
-  const [seconds, setSeconds] = useState(() => leerCaptura().seconds);
+  const [audio, setAudio] = useState(() => readCapture().audio);
+  const [audioUrl, setAudioUrl] = useState(() => readCapture().audioUrl);
+  const [seconds, setSeconds] = useState(() => readCapture().seconds);
   const [recording, setRecording] = useState(false);
 
   const recorder = useRef<MediaRecorder | null>(null);
@@ -25,32 +25,32 @@ export function useNotaDeVoz({
 
   // Al terminar de grabar, lo siguiente es generar. Se espera a que la nota quede cargada:
   // antes, el botón sigue desactivado y no recibe el foco.
-  const recienGrabada = useRef(false);
+  const justRecorded = useRef(false);
   useEffect(() => {
-    if (!audio || !recienGrabada.current) return;
-    recienGrabada.current = false;
-    onGrabada();
+    if (!audio || !justRecorded.current) return;
+    justRecorded.current = false;
+    onRecorded();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audio]);
 
-  const montada = useRef(false);
+  const mounted = useRef(false);
   useEffect(() => {
-    montada.current = true;
+    mounted.current = true;
     return () => {
-      montada.current = false;
+      mounted.current = false;
       // Salir a media grabación la termina: el micrófono se apaga y lo grabado se conserva.
       recorder.current?.stop();
       if (timer.current) clearInterval(timer.current);
     };
   }, []);
 
-  const cargar = (blob: Blob, segundos?: number) => {
+  const load = (blob: Blob, secondsCount?: number) => {
     setAudio(blob);
     setAudioUrl(URL.createObjectURL(blob));
-    if (segundos !== undefined) setSeconds(segundos);
+    if (secondsCount !== undefined) setSeconds(secondsCount);
   };
 
-  const grabar = async () => {
+  const record = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       chunks.current = [];
@@ -64,17 +64,17 @@ export function useNotaDeVoz({
       };
       mr.onstop = () => {
         const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
-        const voz = new Blob(chunks.current, { type });
+        const voice = new Blob(chunks.current, { type });
         stream.getTracks().forEach((t) => t.stop());
-        if (!montada.current) {
-          guardarCaptura({ audio: voz, audioUrl: URL.createObjectURL(voz) });
+        if (!mounted.current) {
+          saveCapture({ audio: voice, audioUrl: URL.createObjectURL(voice) });
           return;
         }
-        recienGrabada.current = true;
-        cargar(voz);
+        justRecorded.current = true;
+        load(voice);
       };
       mr.start();
-      onEmpezar();
+      onStart();
       recorder.current = mr;
       setRecording(true);
       setSeconds(0);
@@ -86,18 +86,18 @@ export function useNotaDeVoz({
     }
   };
 
-  const terminar = () => {
+  const finish = () => {
     recorder.current?.stop();
     recorder.current = null;
     setRecording(false);
     if (timer.current) clearInterval(timer.current);
   };
 
-  const borrar = () => {
+  const erase = () => {
     setAudio(null);
     setAudioUrl(null);
     setSeconds(0);
   };
 
-  return { audio, audioUrl, seconds, recording, cargar, grabar, terminar, borrar };
+  return { audio, audioUrl, seconds, recording, load, record, finish, erase };
 }

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { estadoIA } from "@/lib/ai-estado";
-import { hayCorreo } from "@/lib/correo";
+import { aiStatusResult } from "@/lib/ai-estado";
+import { hasEmail } from "@/lib/correo";
 import { getDb } from "@/lib/db/cliente";
 import { sttProvider } from "@/lib/stt/config";
 import pkg from "../../../package.json";
@@ -23,16 +23,16 @@ async function baseOk(): Promise<boolean> {
  * Una llave de IA rechazada se reporta, pero no baja el 200: lo demás sigue funcionando.
  */
 export async function GET() {
-  const [ok, ia] = await Promise.all([baseOk(), estadoIA()]);
+  const [ok, ia] = await Promise.all([baseOk(), aiStatusResult()]);
   return Response.json(
     {
       ok,
       version: pkg.version,
       ai: ia === "ok",
-      aiEstado: ia,
+      aiStatus: ia,
       stt: sttProvider(),
       db: ok ? "ok" : "error",
-      correo: hayCorreo(),
+      email: hasEmail(),
     },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } }
   );

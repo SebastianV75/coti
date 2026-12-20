@@ -1,6 +1,6 @@
 import { PlusIcon, Trash2Icon } from "lucide-react";
-import ListaViva from "@/components/ListaViva";
-import type { usePartidas } from "@/components/editar/usePartidas";
+import AnimatedList from "@/components/ListaViva";
+import type { useLineItems } from "@/components/editar/usePartidas";
 import { money2 } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -8,33 +8,33 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 
-export const SIN_CONCEPTOS = "No reconocí ninguno de tus conceptos en la nota. Elige abajo los que lleva el trabajo.";
+export const NO_CONCEPTS = "No reconocí ninguno de tus conceptos en la nota. Elige abajo los que lleva el trabajo.";
 
 /** La lista de partidas con su cantidad, y el selector para agregar conceptos. */
-export default function CamposPartidas({ p, vacia }: { p: ReturnType<typeof usePartidas>; vacia: string }) {
+export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useLineItems>; empty: string }) {
   return (
     <>
-      {p.filas.length === 0 ? (
+      {p.rows.length === 0 ? (
         <p className="type-body-sm rounded-xl border border-dashed border-input px-3 py-3 text-muted-foreground">
-          {vacia}
+          {empty}
         </p>
       ) : (
-        <ListaViva
+        <AnimatedList
           className="flex flex-col divide-y rounded-xl border"
-          items={p.filas}
-          clave={(f) => f.key}
-          fila={(f) => {
+          items={p.rows}
+          getKey={(f) => f.key}
+          row={(f) => {
             const id = p.inputId(f);
-            const mala = p.invalidas.has(f.key);
+            const badOne = p.invalid.has(f.key);
             return (
               <div className="flex flex-col gap-2 px-3 py-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <Label htmlFor={id} className="type-body-sm break-words text-foreground">
-                      {f.descripcion}
+                      {f.description}
                     </Label>
                     <span className="type-micro tnum text-muted-foreground">
-                      {money2(f.precio)} por {f.unidad}
+                      {money2(f.price)} por {f.unit}
                     </span>
                   </div>
                   <Button
@@ -43,8 +43,8 @@ export default function CamposPartidas({ p, vacia }: { p: ReturnType<typeof useP
                     variant="destructive-ghost"
                     size="icon-sm"
                     className="hit-44"
-                    aria-label={`Quitar ${f.descripcion}`}
-                    onClick={() => p.quitar(f.key)}
+                    aria-label={`Quitar ${f.description}`}
+                    onClick={() => p.remove(f.key)}
                   >
                     <Trash2Icon />
                   </Button>
@@ -54,46 +54,46 @@ export default function CamposPartidas({ p, vacia }: { p: ReturnType<typeof useP
                     id={id}
                     inputMode="decimal"
                     autoComplete="off"
-                    value={f.cantidad}
-                    onChange={(e) => p.cambiar(f.key, e.target.value)}
+                    value={f.quantity}
+                    onChange={(e) => p.applyChange(f.key, e.target.value)}
                     placeholder="0"
                     maxLength={12}
                     className="tnum w-32"
-                    aria-invalid={mala ? true : undefined}
-                    aria-describedby={mala ? `${id}-error` : undefined}
+                    aria-invalid={badOne ? true : undefined}
+                    aria-describedby={badOne ? `${id}-error` : undefined}
                   />
-                  <span className="type-caption text-muted-foreground">{f.unidad}</span>
+                  <span className="type-caption text-muted-foreground">{f.unit}</span>
                 </div>
-                {mala && <FieldError id={`${id}-error`}>Escribe una cantidad mayor que cero.</FieldError>}
+                {badOne && <FieldError id={`${id}-error`}>Escribe una cantidad mayor que cero.</FieldError>}
               </div>
             );
           }}
         />
       )}
 
-      {p.disponibles.length > 0 && (
+      {p.available.length > 0 && (
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${p.uid}-nuevo`}>Agregar concepto</Label>
           <div className="flex gap-2">
             <NativeSelect
               id={`${p.uid}-nuevo`}
-              value={p.nuevo}
-              onChange={(e) => p.setNuevo(e.target.value)}
+              value={p.newValue}
+              onChange={(e) => p.setNewValue(e.target.value)}
             >
               <option value="">Elige de Mis precios…</option>
-              {p.categorias.map((cat) => (
+              {p.categories.map((cat) => (
                 <optgroup key={cat} label={cat}>
-                  {p.disponibles
-                    .filter((c) => c.categoria === cat)
+                  {p.available
+                    .filter((c) => c.category === cat)
                     .map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.concepto} · {money2(c.precio)}/{c.unidad}
+                        {c.concept} · {money2(c.price)}/{c.unit}
                       </option>
                     ))}
                 </optgroup>
               ))}
             </NativeSelect>
-            <Button type="button" variant="outline" size="icon" aria-label="Agregar" disabled={!p.nuevo} onClick={p.agregar}>
+            <Button type="button" variant="outline" size="icon" aria-label="Agregar" disabled={!p.newValue} onClick={p.add}>
               <PlusIcon />
             </Button>
           </div>

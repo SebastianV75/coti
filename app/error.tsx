@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { RotateCcwIcon, TriangleAlertIcon } from "lucide-react";
-import Contenedor from "@/components/Contenedor";
-import Enlace from "@/components/Enlace";
+import Container from "@/components/Contenedor";
+import AppLink from "@/components/Enlace";
 import Logo from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -22,13 +22,13 @@ export default function Error({
   return (
     <>
       <header className="border-b-[1.5px] border-dashed border-cut">
-        <Contenedor className="flex h-16 items-center">
-          <Enlace href="/" aria-label="Coti, ir al inicio">
+        <Container className="flex h-16 items-center">
+          <AppLink href="/" aria-label="Coti, ir al inicio">
             <Logo />
-          </Enlace>
-        </Contenedor>
+          </AppLink>
+        </Container>
       </header>
-      <Contenedor as="main" id="contenido" className="flex pb-24 pt-10 sm:pt-16">
+      <Container as="main" id="contenido" className="flex pb-24 pt-10 sm:pt-16">
         <Empty className="w-full bg-card py-14 shadow-md">
           <EmptyHeader>
             <EmptyMedia variant="icon" className="bg-destructive-soft text-destructive">
@@ -45,11 +45,11 @@ export default function Error({
               Intentar otra vez
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Enlace href="/">Ir a mis cotizaciones</Enlace>
+              <AppLink href="/">Ir a mis cotizaciones</AppLink>
             </Button>
           </EmptyContent>
         </Empty>
-      </Contenedor>
+      </Container>
     </>
   );
 }

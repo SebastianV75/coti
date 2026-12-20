@@ -3,17 +3,17 @@
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import {
-  CAMPOS_CONDICIONES,
-  CAMPOS_CUENTA,
-  CAMPOS_DATOS,
-  CamposNegocio,
-  guardarNegocio,
-  validar,
-  valoresDe,
-  type Campo,
-  type Errores,
+  TERMS_FIELDS,
+  ACCOUNT_FIELDS,
+  DETAILS_FIELDS,
+  BusinessFields,
+  saveBusiness,
+  validate,
+  valuesOf,
+  type FieldKey,
+  type Errors,
 } from "@/components/negocio/campos";
-import { useRefrescar } from "@/lib/client/refrescar";
+import { useRefresh } from "@/lib/client/refrescar";
 import { ChevronDownIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -21,76 +21,76 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Spinner } from "@/components/ui/spinner";
 import type { BusinessProfile } from "@/lib/business";
 
-const SECCIONES: { id: string; titulo: string; descripcion: string; campos: Campo[]; extra?: Campo[] }[] = [
+const SECTIONS: { id: string; title: string; description: string; fields: FieldKey[]; extra?: FieldKey[] }[] = [
   {
     id: "datos",
-    titulo: "Datos",
-    descripcion: "Salen en el PDF y en el link de tu cliente.",
-    campos: CAMPOS_DATOS,
+    title: "Datos",
+    description: "Salen en el PDF y en el link de tu cliente.",
+    fields: DETAILS_FIELDS,
     // Opcionales que casi nadie llena: cerrados hasta que se necesitan.
-    extra: ["giro", "rfc", "correo"],
+    extra: ["industry", "rfc", "email"],
   },
   {
     id: "condiciones",
-    titulo: "Condiciones",
-    descripcion: "Las cotizaciones que ya mandaste no cambian.",
-    campos: CAMPOS_CONDICIONES,
+    title: "Condiciones",
+    description: "Las cotizaciones que ya mandaste no cambian.",
+    fields: TERMS_FIELDS,
   },
   {
     id: "cuenta",
-    titulo: "Cuenta para el anticipo",
-    descripcion: "Tu cliente la ve al aceptar. Coti no toca ese dinero.",
-    campos: CAMPOS_CUENTA,
+    title: "Cuenta para el anticipo",
+    description: "Tu cliente la ve al aceptar. Coti no toca ese dinero.",
+    fields: ACCOUNT_FIELDS,
   },
 ];
 
-const TODOS = SECCIONES.flatMap((s) => [...s.campos, ...(s.extra ?? [])]);
+const ALL = SECTIONS.flatMap((s) => [...s.fields, ...(s.extra ?? [])]);
 
 /** "Mi negocio": los datos que salen en el encabezado, la cotización, el PDF y el link del cliente. */
-export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
+export default function BusinessForm({ initial }: { initial: BusinessProfile }) {
   const uid = useId();
-  const refrescar = useRefrescar();
-  const [v, setV] = useState(() => valoresDe(inicial));
-  const [errores, setErrores] = useState<Errores>({});
+  const refresh = useRefresh();
+  const [v, setV] = useState(() => valuesOf(initial));
+  const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
-  const [masDatos, setMasDatos] = useState(false);
+  const [moreDetails, setMoreDetails] = useState(false);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const r = validar(v, TODOS, uid);
-    if ("errores" in r) return setErrores(r.errores);
+    const r = validate(v, ALL, uid);
+    if ("errors" in r) return setErrors(r.errors);
     setBusy(true);
-    const form = await guardarNegocio(r.data);
+    const form = await saveBusiness(r.data);
     setBusy(false);
-    if (form) return setErrores({ form });
-    setErrores({});
+    if (form) return setErrors({ form });
+    setErrors({});
     toast.success("Datos del negocio guardados.");
-    refrescar();
+    refresh();
   }
 
   return (
     <form onSubmit={submit} noValidate aria-label="Datos del negocio" className="flex flex-col gap-5">
-      {SECCIONES.map((s) => (
+      {SECTIONS.map((s) => (
         <Card key={s.id} id={s.id} className="scroll-mt-32">
           <CardHeader>
-            <CardTitle as="h2">{s.titulo}</CardTitle>
-            <CardDescription>{s.descripcion}</CardDescription>
+            <CardTitle as="h2">{s.title}</CardTitle>
+            <CardDescription>{s.description}</CardDescription>
           </CardHeader>
           <CardContent>
             <fieldset disabled={busy}>
-              <legend className="sr-only">{s.titulo}</legend>
-              <CamposNegocio
+              <legend className="sr-only">{s.title}</legend>
+              <BusinessFields
                 uid={uid}
-                campos={s.campos}
-                valores={v}
-                errores={errores}
-                onCambio={(campo, valor) => setV((prev) => ({ ...prev, [campo]: valor }))}
+                fields={s.fields}
+                values={v}
+                errors={errors}
+                onChangeValue={(field, value) => setV((prev) => ({ ...prev, [field]: value }))}
               />
               {s.extra && (
                 // Abierto si ya tienen algo o si alguno trae error: nada queda escondido.
                 <Collapsible
-                  open={masDatos || s.extra.some((c) => v[c].trim() || errores[c])}
-                  onOpenChange={setMasDatos}
+                  open={moreDetails || s.extra.some((c) => v[c].trim() || errors[c])}
+                  onOpenChange={setMoreDetails}
                   className="mt-4"
                 >
                   <CollapsibleTrigger asChild>
@@ -103,12 +103,12 @@ export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
                     </Button>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="pt-2">
-                    <CamposNegocio
+                    <BusinessFields
                       uid={uid}
-                      campos={s.extra}
-                      valores={v}
-                      errores={errores}
-                      onCambio={(campo, valor) => setV((prev) => ({ ...prev, [campo]: valor }))}
+                      fields={s.extra}
+                      values={v}
+                      errors={errors}
+                      onChangeValue={(field, value) => setV((prev) => ({ ...prev, [field]: value }))}
                     />
                   </CollapsibleContent>
                 </Collapsible>
@@ -117,9 +117,9 @@ export default function NegocioForm({ inicial }: { inicial: BusinessProfile }) {
           </CardContent>
         </Card>
       ))}
-      {errores.form && (
+      {errors.form && (
         <p role="alert" className="type-body-sm text-destructive">
-          {errores.form}
+          {errors.form}
         </p>
       )}
       {/* En celular el formulario es largo: guardar se queda a la mano, pegado abajo. */}

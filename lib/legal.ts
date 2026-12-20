@@ -4,12 +4,12 @@
  */
 export const LEGAL_ACTUALIZADO = "17 de diciembre de 2026";
 
-export type Responsable = { nombre: string; domicilio: string; correo: string };
+export type ContactName = { name: string; homeAddress: string; email: string };
 
 /** null: falta algún dato y las páginas se muestran como borrador. */
-export function responsable(env: Record<string, string | undefined> = process.env): Responsable | null {
-  const nombre = env.COTI_RESPONSABLE?.trim();
-  const domicilio = env.COTI_RESPONSABLE_DOMICILIO?.trim();
-  const correo = env.COTI_RESPONSABLE_CORREO?.trim();
-  return nombre && domicilio && correo ? { nombre, domicilio, correo } : null;
+export function contactName(env: Record<string, string | undefined> = process.env): ContactName | null {
+  const name = env.COTI_RESPONSABLE?.trim();
+  const homeAddress = env.COTI_RESPONSABLE_DOMICILIO?.trim();
+  const email = env.COTI_RESPONSABLE_CORREO?.trim();
+  return name && homeAddress && email ? { name, homeAddress, email } : null;
 }

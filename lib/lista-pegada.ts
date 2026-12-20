@@ -1,10 +1,10 @@
-import { categoriaKey } from "./catalog";
+import { categoryKey } from "./catalog";
 import {
   CATALOG_LIMITS,
-  CATEGORIA_POR_DEFECTO,
-  conceptoInputSchema,
-  parseMonto,
-  type ConceptoInput,
+  DEFAULT_CATEGORY,
+  conceptInputSchema,
+  parseAmount,
+  type ConceptInput,
 } from "./catalog-input";
 
 /**
@@ -14,24 +14,24 @@ import {
  * Sin dependencias de Node: corre en el navegador para la vista previa y en el servidor al importar.
  */
 
-export type Separador = "tab" | "coma" | "punto y coma";
+export type Separator = "tab" | "coma" | "punto y coma";
 
-export type FilaLista =
-  | { fila: number; ok: true; datos: ConceptoInput }
-  | { fila: number; ok: false; motivo: string; texto: string };
+export type ListRow =
+  | { row: number; ok: true; details: ConceptInput }
+  | { row: number; ok: false; reason: string; text: string };
 
-export type ListaPegada = {
-  filas: FilaLista[];
-  validas: ConceptoInput[];
-  encabezado: boolean;
-  separador: Separador;
+export type PastedList = {
+  rows: ListRow[];
+  valid: ConceptInput[];
+  header: boolean;
+  separator: Separator;
 };
 
-type Campo = "concepto" | "unidad" | "precio" | "categoria" | "costo";
+type FieldKey = "concept" | "unit" | "price" | "category" | "cost";
 
-const ORDEN: Campo[] = ["concepto", "unidad", "precio", "categoria", "costo"];
+const ORDER: FieldKey[] = ["concept", "unit", "price", "category", "cost"];
 
-const plano = (s: string) =>
+const plan = (s: string) =>
   s
     .toLowerCase()
     .normalize("NFD")
@@ -41,37 +41,37 @@ const plano = (s: string) =>
     .trim();
 
 /** Nombre de columna → campo. El costo se revisa antes que el precio ("precio de costo" es costo). */
-function campoDeEncabezado(celda: string): Campo | null {
-  const t = plano(celda);
+function headerField(cell: string): FieldKey | null {
+  const t = plan(cell);
   if (!t) return null;
-  if (/\bcosto\b|\bcompra\b/.test(t)) return "costo";
-  if (/\bprecio\b|\bventa\b|\bimporte\b|\btarifa\b|^p ?u$|\bmonto\b/.test(t)) return "precio";
-  if (/\bunidad\b|^u ?m$|^um$|^u$|\bmedida\b/.test(t)) return "unidad";
-  if (/\bcategoria\b|\boficio\b|\brubro\b|\btipo\b|\bfamilia\b|\bgrupo\b/.test(t)) return "categoria";
-  if (/\bconcepto\b|\bdescripcion\b|\bnombre\b|\bservicio\b|\bproducto\b|\btrabajo\b|\bpartida\b/.test(t)) return "concepto";
+  if (/\bcosto\b|\bcompra\b/.test(t)) return "cost";
+  if (/\bprecio\b|\bventa\b|\bimporte\b|\btarifa\b|^p ?u$|\bmonto\b/.test(t)) return "price";
+  if (/\bunidad\b|^u ?m$|^um$|^u$|\bmedida\b/.test(t)) return "unit";
+  if (/\bcategoria\b|\boficio\b|\brubro\b|\btipo\b|\bfamilia\b|\bgrupo\b/.test(t)) return "category";
+  if (/\bconcepto\b|\bdescripcion\b|\bnombre\b|\bservicio\b|\bproducto\b|\btrabajo\b|\bpartida\b/.test(t)) return "concept";
   return null;
 }
 
-function detectarSeparador(lineas: string[]): Separador {
-  if (lineas.some((l) => l.includes("\t"))) return "tab";
-  const muestra = lineas.slice(0, 10).join("\n");
-  const fuera = muestra.replace(/"[^"]*"/g, "");
-  const pc = (fuera.match(/;/g) ?? []).length;
-  const c = (fuera.match(/,/g) ?? []).length;
+function detectSeparator(lines: string[]): Separator {
+  if (lines.some((l) => l.includes("\t"))) return "tab";
+  const sample = lines.slice(0, 10).join("\n");
+  const outside = sample.replace(/"[^"]*"/g, "");
+  const pc = (outside.match(/;/g) ?? []).length;
+  const c = (outside.match(/,/g) ?? []).length;
   return pc > 0 && pc >= c / 2 ? "punto y coma" : "coma";
 }
 
 /** Separa una línea respetando comillas dobles ("Tubo 1/2"", con coma"). */
-function celdas(linea: string, sep: Separador): string[] {
-  if (sep === "tab") return linea.split("\t").map((c) => c.trim().replace(/^"(.*)"$/s, "$1").replace(/""/g, '"'));
+function cells(line: string, sep: Separator): string[] {
+  if (sep === "tab") return line.split("\t").map((c) => c.trim().replace(/^"(.*)"$/s, "$1").replace(/""/g, '"'));
   const delim = sep === "coma" ? "," : ";";
   const out: string[] = [];
   let cur = "";
   let quoted = false;
-  for (let i = 0; i < linea.length; i++) {
-    const ch = linea[i];
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
     if (quoted) {
-      if (ch === '"' && linea[i + 1] === '"') {
+      if (ch === '"' && line[i + 1] === '"') {
         cur += '"';
         i++;
       } else if (ch === '"') {
@@ -93,83 +93,83 @@ function celdas(linea: string, sep: Separador): string[] {
   return out;
 }
 
-export function parseListaPegada(
-  texto: string,
-  opts: { existentes?: readonly { concepto: string; categoria: string }[] } = {}
-): ListaPegada {
-  const lineas = (texto ?? "")
-    .slice(0, CATALOG_LIMITS.maxTextoImportacion)
+export function parsePastedList(
+  text: string,
+  opts: { existing?: readonly { concept: string; category: string }[] } = {}
+): PastedList {
+  const lines = (text ?? "")
+    .slice(0, CATALOG_LIMITS.maxImportText)
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((l, i) => ({ l, n: i + 1 }))
     .filter(({ l }) => l.trim() !== "");
-  const separador = detectarSeparador(lineas.map(({ l }) => l));
-  const tabla = lineas.map(({ l, n }) => ({ n, c: celdas(l, separador), l }));
+  const separator = detectSeparator(lines.map(({ l }) => l));
+  const table = lines.map(({ l, n }) => ({ n, c: cells(l, separator), l }));
 
   // Encabezado: la primera fila nombra al menos dos columnas conocidas y no trae montos.
-  let columnas: Partial<Record<Campo, number>> = {};
-  let encabezado = false;
-  if (tabla.length) {
-    const primera = tabla[0].c;
-    const campos = primera.map(campoDeEncabezado);
-    const conocidos = campos.filter(Boolean).length;
-    const traeMonto = primera.some((c) => /\d/.test(c) && parseMonto(c) !== null);
-    if (conocidos >= 2 && !traeMonto && campos.includes("concepto")) {
-      encabezado = true;
-      campos.forEach((campo, i) => {
-        if (campo && columnas[campo] === undefined) columnas[campo] = i;
+  let columns: Partial<Record<FieldKey, number>> = {};
+  let header = false;
+  if (table.length) {
+    const first = table[0].c;
+    const fields = first.map(headerField);
+    const known = fields.filter(Boolean).length;
+    const hasAmount = first.some((c) => /\d/.test(c) && parseAmount(c) !== null);
+    if (known >= 2 && !hasAmount && fields.includes("concept")) {
+      header = true;
+      fields.forEach((field, i) => {
+        if (field && columns[field] === undefined) columns[field] = i;
       });
     }
   }
-  if (!encabezado) columnas = Object.fromEntries(ORDEN.map((c, i) => [c, i]));
+  if (!header) columns = Object.fromEntries(ORDER.map((c, i) => [c, i]));
 
-  const existentes = new Set(
-    (opts.existentes ?? []).map((e) => `${categoriaKey(e.categoria)}|${plano(e.concepto)}`)
+  const existing = new Set(
+    (opts.existing ?? []).map((e) => `${categoryKey(e.category)}|${plan(e.concept)}`)
   );
-  const vistos = new Set<string>();
-  const filas: FilaLista[] = [];
-  const validas: ConceptoInput[] = [];
-  const cuerpo = encabezado ? tabla.slice(1) : tabla;
+  const seenItems = new Set<string>();
+  const rows: ListRow[] = [];
+  const valid: ConceptInput[] = [];
+  const body = header ? table.slice(1) : table;
 
-  for (const [i, { n, c, l }] of cuerpo.entries()) {
-    const texto = l.trim().slice(0, 200);
-    if (i >= CATALOG_LIMITS.maxFilasImportacion) {
-      filas.push({ fila: n, ok: false, motivo: `Pasa del máximo de ${CATALOG_LIMITS.maxFilasImportacion} filas por importación.`, texto });
+  for (const [i, { n, c, l }] of body.entries()) {
+    const text = l.trim().slice(0, 200);
+    if (i >= CATALOG_LIMITS.maxImportRows) {
+      rows.push({ row: n, ok: false, reason: `Pasa del máximo de ${CATALOG_LIMITS.maxImportRows} filas por importación.`, text });
       continue;
     }
-    const get = (campo: Campo) => {
-      const idx = columnas[campo];
+    const get = (field: FieldKey) => {
+      const idx = columns[field];
       return idx === undefined ? "" : (c[idx] ?? "").trim();
     };
-    const crudo = {
-      concepto: get("concepto"),
-      unidad: get("unidad"),
-      precio: get("precio"),
-      categoria: get("categoria") || CATEGORIA_POR_DEFECTO,
-      costo: get("costo") || undefined,
+    const raw = {
+      concept: get("concept"),
+      unit: get("unit"),
+      price: get("price"),
+      category: get("category") || DEFAULT_CATEGORY,
+      cost: get("cost") || undefined,
     };
-    if (!crudo.precio) {
-      filas.push({ fila: n, ok: false, motivo: crudo.concepto ? "Falta el precio." : "Faltan columnas: concepto, unidad y precio.", texto });
+    if (!raw.price) {
+      rows.push({ row: n, ok: false, reason: raw.concept ? "Falta el precio." : "Faltan columnas: concepto, unidad y precio.", text });
       continue;
     }
-    const r = conceptoInputSchema.safeParse(crudo);
+    const r = conceptInputSchema.safeParse(raw);
     if (!r.success) {
-      filas.push({ fila: n, ok: false, motivo: r.error.issues[0]?.message ?? "Fila inválida.", texto });
+      rows.push({ row: n, ok: false, reason: r.error.issues[0]?.message ?? "Fila inválida.", text });
       continue;
     }
-    const clave = `${categoriaKey(r.data.categoria)}|${plano(r.data.concepto)}`;
-    if (existentes.has(clave)) {
-      filas.push({ fila: n, ok: false, motivo: `Ya está en tu lista: «${r.data.concepto}» en ${r.data.categoria}.`, texto });
+    const key = `${categoryKey(r.data.category)}|${plan(r.data.concept)}`;
+    if (existing.has(key)) {
+      rows.push({ row: n, ok: false, reason: `Ya está en tu lista: «${r.data.concept}» en ${r.data.category}.`, text });
       continue;
     }
-    if (vistos.has(clave)) {
-      filas.push({ fila: n, ok: false, motivo: "Repetido: ya viene más arriba en lo que pegaste.", texto });
+    if (seenItems.has(key)) {
+      rows.push({ row: n, ok: false, reason: "Repetido: ya viene más arriba en lo que pegaste.", text });
       continue;
     }
-    vistos.add(clave);
-    filas.push({ fila: n, ok: true, datos: r.data });
-    validas.push(r.data);
+    seenItems.add(key);
+    rows.push({ row: n, ok: true, details: r.data });
+    valid.push(r.data);
   }
 
-  return { filas, validas, encabezado, separador };
+  return { rows, valid, header, separator };
 }

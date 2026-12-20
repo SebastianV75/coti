@@ -7,44 +7,44 @@ import type { CaptureOptions, PostHog } from "posthog-js";
  * y tipos de error.
  */
 
-export type Evento =
+export type Event =
   | "quote_generated"
   | "quote_generation_failed"
   | "quote_link_copied"
   | "quote_status_changed"
   | "onboarding_completed";
 
-let cliente: Promise<PostHog> | undefined;
+let client: Promise<PostHog> | undefined;
 
-export function usarPostHog(cargando: Promise<PostHog>) {
-  cliente = cargando;
+export function setPostHogClient(loading: Promise<PostHog>) {
+  client = loading;
 }
 
 /** Que PostHog no cargue o falle nunca se nota en la app. */
-function conPostHog(hacer: (posthog: PostHog) => void) {
-  void cliente?.then(hacer).catch(() => {});
+function withPostHog(doIt: (posthog: PostHog) => void) {
+  void client?.then(doIt).catch(() => {});
 }
 
-export function registrar(evento: Evento, propiedades?: Record<string, unknown>, opciones?: CaptureOptions) {
-  conPostHog((posthog) => posthog.capture(evento, propiedades, opciones));
+export function track(event: Event, properties?: Record<string, unknown>, options?: CaptureOptions) {
+  withPostHog((posthog) => posthog.capture(event, properties, options));
 }
 
 /** Solo el id del usuario: ni correo ni nombre. */
-export function identificar(usuarioId: string) {
-  conPostHog((posthog) => {
-    if (posthog.get_distinct_id() === usuarioId) return;
+export function identify(userId: string) {
+  withPostHog((posthog) => {
+    if (posthog.get_distinct_id() === userId) return;
     // Otra cuenta en el mismo navegador (la sesión venció sin "Cerrar sesión"): no mezclarlas.
     if (posthog.get_property("$user_state") === "identified") posthog.reset();
-    posthog.identify(usuarioId);
+    posthog.identify(userId);
   });
 }
 
-export function olvidarUsuario() {
-  conPostHog((posthog) => posthog.reset());
+export function forgetUser() {
+  withPostHog((posthog) => posthog.reset());
 }
 
 /** Tipo de falla al generar, por el código HTTP. Sin código: no hubo conexión. */
-export function tipoDeError(status?: number): string {
+export function errorType(status?: number): string {
   if (status === undefined) return "network";
   if (status === 401) return "session";
   if (status === 413) return "too_large";

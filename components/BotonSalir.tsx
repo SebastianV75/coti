@@ -4,11 +4,11 @@ import { useState } from "react";
 import { LogOutIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { olvidarUsuario } from "@/lib/client/analitica";
-import { desactivarAvisos } from "@/lib/client/avisos";
+import { forgetUser } from "@/lib/client/analitica";
+import { disableNotifications } from "@/lib/client/avisos";
 
 /** Cierra la sesión. Recarga completa: así no queda ninguna pantalla de la cuenta en memoria. */
-export default function BotonSalir({
+export default function SignOutButton({
   variant = "outline",
   className,
 }: {
@@ -17,14 +17,14 @@ export default function BotonSalir({
 }) {
   const [busy, setBusy] = useState(false);
 
-  async function salir() {
+  async function signOut() {
     setBusy(true);
     try {
       // Sin sesión este equipo no debe seguir recibiendo avisos de la cuenta. Con tope: nunca impide salir.
-      await Promise.race([desactivarAvisos().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
+      await Promise.race([disableNotifications().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
       const res = await fetch("/api/acceso/salir", { method: "POST" });
       if (!res.ok) throw new Error();
-      olvidarUsuario();
+      forgetUser();
       window.location.assign("/");
     } catch {
       setBusy(false);
@@ -33,7 +33,7 @@ export default function BotonSalir({
   }
 
   return (
-    <Button type="button" variant={variant} className={className} disabled={busy} aria-busy={busy} onClick={salir}>
+    <Button type="button" variant={variant} className={className} disabled={busy} aria-busy={busy} onClick={signOut}>
       <LogOutIcon data-icon="inline-start" />
       Cerrar sesión
     </Button>

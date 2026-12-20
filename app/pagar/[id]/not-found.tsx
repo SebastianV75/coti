@@ -6,7 +6,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
  * Link de pago que no existe. Lo abre el cliente, no el dueño: sin la barra de Coti
  * ni el botón a "mis cotizaciones", que no son suyas.
  */
-export default function PagoNoEncontrado() {
+export default function PaymentNotFound() {
   return (
     <main className="flex min-h-dvh items-start justify-center bg-secondary px-4 py-8 sm:py-12">
       <div className="flex w-full max-w-[420px] flex-col gap-4">

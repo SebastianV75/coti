@@ -13,62 +13,62 @@ import { Textarea } from "@/components/ui/textarea";
 import { CATALOG_LIMITS } from "@/lib/catalog-input";
 import { apiError } from "@/lib/client/api-error";
 import { money2 } from "@/lib/format";
-import { parseListaPegada } from "@/lib/lista-pegada";
+import { parsePastedList } from "@/lib/lista-pegada";
 import type { PriceEntry } from "@/lib/types";
 
-const EJEMPLO = "Instalación de minisplit 1 ton\tservicio\t2800\tClimas\t1900";
-const VISTA_MAX = 8;
+const EXAMPLE = "Instalación de minisplit 1 ton\tservicio\t2800\tClimas\t1900";
+const VIEW_MAX = 8;
 
 /**
  * Pegar una lista desde Excel, Google Sheets o un CSV. La vista previa usa el mismo
  * parser que el servidor; al confirmar, el servidor vuelve a leer el texto.
  */
-export default function ImportarLista({
-  existentes,
-  disponibles,
-  onImportados,
+export default function ImportList({
+  existing,
+  available,
+  onImported,
 }: {
-  existentes: readonly PriceEntry[];
+  existing: readonly PriceEntry[];
   /** Cuántos conceptos caben antes de llegar al máximo. */
-  disponibles: number;
-  onImportados: (nuevos: PriceEntry[]) => void;
+  available: number;
+  onImported: (newItems: PriceEntry[]) => void;
 }) {
   const uid = useId();
-  const [texto, setTexto] = useState("");
+  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [abierta, setAbierta] = useState(false);
-  const diferido = useDeferredValue(texto);
-  const lista = useMemo(
-    () => (diferido.trim() ? parseListaPegada(diferido, { existentes }) : null),
-    [diferido, existentes]
+  const [open, setOpen] = useState(false);
+  const deferred = useDeferredValue(text);
+  const list = useMemo(
+    () => (deferred.trim() ? parsePastedList(deferred, { existing }) : null),
+    [deferred, existing]
   );
-  const validas = lista?.filas.filter((f) => f.ok) ?? [];
-  const conError = lista?.filas.filter((f) => !f.ok) ?? [];
-  const aCargar = Math.min(validas.length, disponibles);
-  const largo = texto.length > CATALOG_LIMITS.maxTextoImportacion;
+  const valid = list?.rows.filter((f) => f.ok) ?? [];
+  const withError = list?.rows.filter((f) => !f.ok) ?? [];
+  const toLoad = Math.min(valid.length, available);
+  const length = text.length > CATALOG_LIMITS.maxImportText;
 
-  async function cargar() {
+  async function load() {
     setBusy(true);
     try {
       const res = await fetch("/api/catalogo/importar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ texto }),
+        body: JSON.stringify({ text }),
       });
       if (!res.ok) {
         toast.error(await apiError(res, "No se pudo cargar la lista. Intenta de nuevo."));
         return;
       }
-      const { agregados, omitidos } = (await res.json()) as {
-        agregados: PriceEntry[];
-        omitidos: { concepto: string; motivo: string }[];
+      const { added, skipped } = (await res.json()) as {
+        added: PriceEntry[];
+        skipped: { concept: string; reason: string }[];
       };
-      onImportados(agregados);
-      setTexto("");
-      const n = agregados.length;
+      onImported(added);
+      setText("");
+      const n = added.length;
       toast.success(
         `${n === 1 ? "Se cargó 1 concepto" : `Se cargaron ${n} conceptos`}${
-          omitidos.length ? `; ${omitidos.length} ${omitidos.length === 1 ? "fila quedó fuera" : "filas quedaron fuera"}` : ""
+          skipped.length ? `; ${skipped.length} ${skipped.length === 1 ? "fila quedó fuera" : "filas quedaron fuera"}` : ""
         }.`
       );
     } catch {
@@ -83,7 +83,7 @@ export default function ImportarLista({
 
   return (
     // Cerrada por defecto: se usa una vez, al empezar. Con algo pegado se queda abierta.
-    <Collapsible asChild open={abierta || texto.length > 0} onOpenChange={setAbierta}>
+    <Collapsible asChild open={open || text.length > 0} onOpenChange={setOpen}>
     <Card className="gap-0 py-2.5 sm:py-3">
       <CollapsibleTrigger asChild>
         <Button variant="ghost" className="mx-2 h-auto justify-between rounded-xl px-3 py-2.5 text-left whitespace-normal sm:mx-4">
@@ -106,9 +106,9 @@ export default function ImportarLista({
           <Label htmlFor={`${uid}-texto`}>Lista para pegar</Label>
           <Textarea
             id={`${uid}-texto`}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder={EJEMPLO}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={EXAMPLE}
             rows={5}
             spellCheck={false}
             className="type-code max-h-72 overflow-auto"
@@ -116,86 +116,86 @@ export default function ImportarLista({
           />
           <FieldDescription id={`${uid}-ayuda`}>
             Columnas: concepto, unidad, precio y, si quieres, categoría y costo. Hasta{" "}
-            {CATALOG_LIMITS.maxFilasImportacion} filas.
+            {CATALOG_LIMITS.maxImportRows} filas.
           </FieldDescription>
         </Field>
 
-        {lista && (
+        {list && (
           <div className="flex flex-col gap-3" aria-live="polite" data-testid="vista-previa">
             <p className="type-body-sm text-foreground">
-              {validas.length} {validas.length === 1 ? "fila lista" : "filas listas"}
-              {conError.length ? ` · ${conError.length} con error` : ""}
+              {valid.length} {valid.length === 1 ? "fila lista" : "filas listas"}
+              {withError.length ? ` · ${withError.length} con error` : ""}
               <span className="text-muted-foreground">
                 {" "}
-                · separado por {lista.separador}
-                {lista.encabezado ? ", con encabezado" : ""}
+                · separado por {list.separator}
+                {list.header ? ", con encabezado" : ""}
               </span>
             </p>
 
-            {validas.length > 0 && (
+            {valid.length > 0 && (
               <ul className="flex flex-col gap-1" aria-label="Filas que se van a cargar">
-                {validas.slice(0, VISTA_MAX).map((f) =>
+                {valid.slice(0, VIEW_MAX).map((f) =>
                   f.ok ? (
-                    <li key={f.fila} className="type-body-sm flex items-start gap-2">
+                    <li key={f.row} className="type-body-sm flex items-start gap-2">
                       <CircleCheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
                       <span className="min-w-0 break-words">
-                        {f.datos.concepto}{" "}
+                        {f.details.concept}{" "}
                         <span className="text-muted-foreground">
-                          · {money2(f.datos.precio)} por {f.datos.unidad} · {f.datos.categoria}
-                          {f.datos.costo !== undefined ? ` · costo ${money2(f.datos.costo)}` : ""}
+                          · {money2(f.details.price)} por {f.details.unit} · {f.details.category}
+                          {f.details.cost !== undefined ? ` · costo ${money2(f.details.cost)}` : ""}
                         </span>
                       </span>
                     </li>
                   ) : null
                 )}
-                {validas.length > VISTA_MAX && (
-                  <li className="type-code text-muted-foreground">y {validas.length - VISTA_MAX} más</li>
+                {valid.length > VIEW_MAX && (
+                  <li className="type-code text-muted-foreground">y {valid.length - VIEW_MAX} más</li>
                 )}
               </ul>
             )}
 
-            {conError.length > 0 && (
+            {withError.length > 0 && (
               <ul className="flex flex-col gap-1" aria-label="Filas con error">
-                {conError.slice(0, VISTA_MAX).map((f) =>
+                {withError.slice(0, VIEW_MAX).map((f) =>
                   !f.ok ? (
-                    <li key={f.fila} className="type-body-sm flex items-start gap-2">
+                    <li key={f.row} className="type-body-sm flex items-start gap-2">
                       <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
                       <span className="min-w-0 break-words">
-                        Fila {f.fila}: {f.motivo}
-                        {f.texto && <span className="type-code block truncate text-muted-foreground">{f.texto}</span>}
+                        Fila {f.row}: {f.reason}
+                        {f.text && <span className="type-code block truncate text-muted-foreground">{f.text}</span>}
                       </span>
                     </li>
                   ) : null
                 )}
-                {conError.length > VISTA_MAX && (
-                  <li className="type-code text-muted-foreground">y {conError.length - VISTA_MAX} más con error</li>
+                {withError.length > VIEW_MAX && (
+                  <li className="type-code text-muted-foreground">y {withError.length - VIEW_MAX} más con error</li>
                 )}
               </ul>
             )}
 
-            {validas.length > disponibles && (
+            {valid.length > available && (
               <p className="type-body-sm text-warning">
-                Solo caben {disponibles} conceptos más; el resto no se carga.
+                Solo caben {available} conceptos más; el resto no se carga.
               </p>
             )}
           </div>
         )}
 
-        {largo && (
+        {length && (
           <p role="alert" className="type-body-sm text-destructive">
-            La lista es demasiado larga. Pega hasta {CATALOG_LIMITS.maxFilasImportacion} filas a la vez.
+            La lista es demasiado larga. Pega hasta {CATALOG_LIMITS.maxImportRows} filas a la vez.
           </p>
         )}
 
         <div>
-          <Button type="button" onClick={cargar} disabled={busy || aCargar === 0 || largo}>
+          <Button type="button" onClick={load} disabled={busy || toLoad === 0 || length}>
             {busy ? (
               <>
                 <Spinner data-icon="inline-start" />
                 Cargando…
               </>
-            ) : aCargar > 0 ? (
-              `Cargar ${aCargar} ${aCargar === 1 ? "concepto" : "conceptos"}`
+            ) : toLoad > 0 ? (
+              `Cargar ${toLoad} ${toLoad === 1 ? "concepto" : "conceptos"}`
             ) : (
               "Cargar lista"
             )}

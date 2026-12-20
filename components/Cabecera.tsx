@@ -1,9 +1,9 @@
-import Contenedor from "@/components/Contenedor";
-import Enlace from "@/components/Enlace";
+import Container from "@/components/Contenedor";
+import AppLink from "@/components/Enlace";
 import Logo from "@/components/Logo";
 
 /** Encabezado de las pantallas sin sesión y de la bienvenida: logo y, si acaso, una acción. */
-export default function Cabecera({ children }: { children?: React.ReactNode }) {
+export default function PublicHeader({ children }: { children?: React.ReactNode }) {
   return (
     <header data-slot="topbar" className="relative border-b-[1.5px] border-dashed border-cut bg-background">
       <a
@@ -12,12 +12,12 @@ export default function Cabecera({ children }: { children?: React.ReactNode }) {
       >
         Saltar al contenido
       </a>
-      <Contenedor className="flex h-14 items-center justify-between gap-3 sm:h-16">
-        <Enlace href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">
+      <Container className="flex h-14 items-center justify-between gap-3 sm:h-16">
+        <AppLink href="/" aria-label="Coti, inicio" className="flex h-11 items-center rounded-lg">
           <Logo />
-        </Enlace>
+        </AppLink>
         {children && <div className="flex items-center gap-2">{children}</div>}
-      </Contenedor>
+      </Container>
     </header>
   );
 }

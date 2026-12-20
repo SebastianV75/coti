@@ -1,81 +1,81 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import Enlace from "@/components/Enlace";
-import { EASE_OUT, movimientoReducido } from "@/lib/client/movimiento";
+import AppLink from "@/components/Enlace";
+import { EASE_OUT, reducedMotion } from "@/lib/client/movimiento";
 import { cn } from "@/lib/utils";
 
-const DURACION = 220;
+const DURATION = 220;
 
 /**
  * Cambio de pestaña en curso. Vive fuera del componente: el fondo empieza a deslizarse al
  * tocar, y si la página nueva llega antes de que termine, su barra lo sigue desde donde iba.
  */
-let cambio: { de?: string; a?: string; inicio: number } = { inicio: 0 };
+let change: { de?: string; a?: string; start: number } = { start: 0 };
 
 /**
  * Las secciones de la app. La tocada se marca de inmediato, sin esperar a que llegue su página.
  * `barra`: la barra de abajo del celular, con el ícono sobre el nombre, al alcance del pulgar.
  */
-export default function Pestanas({
+export default function NavTabs({
   items,
   active,
-  barra = false,
+  bar = false,
   className,
 }: {
   items: { key: string; href: string; label: string; icon?: React.ReactNode }[];
   active?: string;
-  barra?: boolean;
+  bar?: boolean;
   className?: string;
 }) {
-  const [tocada, setTocada] = useState<string | null>(null);
-  const marcada = tocada ?? active;
+  const [touched, setTouched] = useState<string | null>(null);
+  const marked = touched ?? active;
   const nav = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
-    if (cambio.a !== marcada) cambio = { de: cambio.a, a: marcada, inicio: performance.now() };
-    const { de, a, inicio } = cambio;
-    const transcurrido = performance.now() - inicio;
-    if (!de || !a || transcurrido >= DURACION || movimientoReducido()) return;
-    const buscar = (key: string) => nav.current?.querySelector<HTMLElement>(`[data-pestana="${key}"]`);
-    const [origen, destino] = [buscar(de), buscar(a)];
-    const fondo = destino?.querySelector("[data-fondo]");
+    if (change.a !== marked) change = { de: change.a, a: marked, start: performance.now() };
+    const { de, a, start } = change;
+    const elapsed = performance.now() - start;
+    if (!de || !a || elapsed >= DURATION || reducedMotion()) return;
+    const search = (key: string) => nav.current?.querySelector<HTMLElement>(`[data-pestana="${key}"]`);
+    const [origin, target] = [search(de), search(a)];
+    const background = target?.querySelector("[data-fondo]");
     // Ancho 0: es la barra del otro tamaño de pantalla, que está oculta.
-    if (!origen?.offsetWidth || !destino?.offsetWidth || !fondo) return;
-    const animacion = fondo.animate(
+    if (!origin?.offsetWidth || !target?.offsetWidth || !background) return;
+    const animation = background.animate(
       {
         transform: [
-          `translateX(${origen.offsetLeft - destino.offsetLeft}px) scaleX(${origen.offsetWidth / destino.offsetWidth})`,
+          `translateX(${origin.offsetLeft - target.offsetLeft}px) scaleX(${origin.offsetWidth / target.offsetWidth})`,
           "none",
         ],
       },
-      { duration: DURACION, easing: EASE_OUT }
+      { duration: DURATION, easing: EASE_OUT }
     );
-    animacion.currentTime = transcurrido;
-    return () => animacion.cancel();
-  }, [marcada]);
+    animation.currentTime = elapsed;
+    return () => animation.cancel();
+  }, [marked]);
 
   return (
     <nav ref={nav} aria-label="Principal" className={cn("relative isolate", className)}>
       {items.map((n) => {
-        const on = n.key === marcada;
+        const on = n.key === marked;
         return (
-          <Enlace
+          <AppLink
             key={n.key}
             href={n.href}
             data-pestana={n.key}
             aria-current={n.key === active ? "page" : undefined}
-            onNavigate={() => setTocada(n.key)}
+            onNavigate={() => setTouched(n.key)}
             className={cn(
               "relative flex items-center font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",
-              barra
+              bar
                 ? "group/pestana min-h-14 flex-1 flex-col justify-center gap-0.5 text-xs [-webkit-touch-callout:none]"
                 : "h-11 rounded-lg px-3 text-sm",
               on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-              !barra && !on && "hover:bg-card/60"
+              !bar && !on && "hover:bg-card/60"
             )}
           >
-            {barra ? (
+            {bar ? (
               /* El fondo va detrás del ícono, como una ficha: se ve con el pulgar encima del nombre. */
               <span className="relative isolate flex h-8 w-14 items-center justify-center">
                 {on && (
@@ -89,7 +89,7 @@ export default function Pestanas({
               on && <span aria-hidden data-fondo="" className="absolute inset-0 -z-10 origin-left rounded-lg bg-card shadow-sm" />
             )}
             {n.label}
-          </Enlace>
+          </AppLink>
         );
       })}
     </nav>

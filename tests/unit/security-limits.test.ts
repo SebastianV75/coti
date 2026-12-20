@@ -91,9 +91,9 @@ describe("clientIp", () => {
 
   it("con una cabecera propia del proxy ignora las que puede escribir el visitante", () => {
     const { ipHeader } = securityConfig({ COTI_CABECERA_IP: "CF-Connecting-IP" });
-    const falsas = { "x-real-ip": "6.6.6.6", "x-forwarded-for": "6.6.6.7, 9.9.9.9" };
-    expect(clientIp(h({ ...falsas, "cf-connecting-ip": "9.9.9.9" }), true, ipHeader)).toBe("9.9.9.9");
-    expect(clientIp(h(falsas), true, ipHeader)).toBe("unknown");
+    const fake = { "x-real-ip": "6.6.6.6", "x-forwarded-for": "6.6.6.7, 9.9.9.9" };
+    expect(clientIp(h({ ...fake, "cf-connecting-ip": "9.9.9.9" }), true, ipHeader)).toBe("9.9.9.9");
+    expect(clientIp(h(fake), true, ipHeader)).toBe("unknown");
     expect(securityConfig({}).ipHeader).toBeUndefined();
   });
 
@@ -208,10 +208,10 @@ describe("MemoryRateStore: podar respeta la ventana de cada clave", () => {
   it("500 visitas de 1 min no borran el contador de crear (10 min)", () => {
     const store = new MemoryRateStore();
     const t0 = 1_000_000_000_000;
-    const crear = 10 * 60_000;
-    for (let i = 0; i < 8; i++) expect(store.hitSync("create:1.1.1.1", 8, crear, t0).ok).toBe(true);
+    const create = 10 * 60_000;
+    for (let i = 0; i < 8; i++) expect(store.hitSync("create:1.1.1.1", 8, create, t0).ok).toBe(true);
     // Dos minutos después, muchas visitas de otra IP disparan la poda.
     for (let i = 0; i < 600; i++) store.hitSync(`page:2.2.2.${i % 200}`, 10_000, 60_000, t0 + 2 * 60_000);
-    expect(store.hitSync("create:1.1.1.1", 8, crear, t0 + 2 * 60_000).ok).toBe(false);
+    expect(store.hitSync("create:1.1.1.1", 8, create, t0 + 2 * 60_000).ok).toBe(false);
   });
 });

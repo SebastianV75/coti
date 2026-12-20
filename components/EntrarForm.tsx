@@ -1,22 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Enlace from "@/components/Enlace";
+import AppLink from "@/components/Enlace";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { correoSchema } from "@/lib/acceso-input";
+import { emailSchema } from "@/lib/acceso-input";
 import { apiError } from "@/lib/client/api-error";
 import { cn } from "@/lib/utils";
 
-const DIGITOS = 6;
+const DIGITS = 6;
 /** Segundos antes de ofrecer otro código: lo que suele tardar un correo. */
-const ESPERA = 30;
-const SIN_RED = "Revisa tu internet e inténtalo otra vez.";
+const WAIT = 30;
+const NO_NETWORK = "Revisa tu internet e inténtalo otra vez.";
 
-async function enviar(url: string, body: unknown): Promise<{ data?: { destino?: string }; error?: string; status?: number }> {
+async function send(url: string, body: unknown): Promise<{ data?: { target?: string }; error?: string; status?: number }> {
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -26,66 +26,66 @@ async function enviar(url: string, body: unknown): Promise<{ data?: { destino?: 
     if (!res.ok) return { error: await apiError(res, "Algo falló. Inténtalo otra vez."), status: res.status };
     return { data: await res.json() };
   } catch {
-    return { error: SIN_RED };
+    return { error: NO_NETWORK };
   }
 }
 
 /** Entrar y crear cuenta son lo mismo: correo, código de 6 números y listo. */
-export default function EntrarForm({ minutos }: { minutos: number }) {
-  const [correo, setCorreo] = useState("");
-  const [enviado, setEnviado] = useState(false);
-  const [codigo, setCodigo] = useState("");
+export default function SignInForm({ minutes }: { minutes: number }) {
+  const [email, setEmail] = useState("");
+  const [sentItem, setSentItem] = useState(false);
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [espera, setEspera] = useState(0);
-  const campo = useRef<HTMLInputElement>(null);
+  const [wait, setWait] = useState(0);
+  const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (espera <= 0) return;
-    const t = setTimeout(() => setEspera((s) => s - 1), 1000);
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((s) => s - 1), 1000);
     return () => clearTimeout(t);
-  }, [espera]);
+  }, [wait]);
 
-  useEffect(() => campo.current?.focus(), [enviado]);
+  useEffect(() => field.current?.focus(), [sentItem]);
 
-  async function pedir() {
-    const leido = correoSchema.safeParse(correo);
-    if (!leido.success) {
-      setError(leido.error.issues[0].message);
-      campo.current?.focus();
+  async function request() {
+    const readItem = emailSchema.safeParse(email);
+    if (!readItem.success) {
+      setError(readItem.error.issues[0].message);
+      field.current?.focus();
       return;
     }
     setBusy(true);
     setError(null);
-    setAviso("");
-    const r = await enviar("/api/acceso/codigo", { correo: leido.data });
+    setNotice("");
+    const r = await send("/api/acceso/codigo", { email: readItem.data });
     setBusy(false);
     if (r.error) return setError(r.error);
-    if (enviado) setAviso("Te mandamos otro código. El anterior ya no sirve.");
-    setCorreo(leido.data);
-    setCodigo("");
-    setEnviado(true);
-    setEspera(ESPERA);
-    campo.current?.focus();
+    if (sentItem) setNotice("Te mandamos otro código. El anterior ya no sirve.");
+    setEmail(readItem.data);
+    setCode("");
+    setSentItem(true);
+    setWait(WAIT);
+    field.current?.focus();
   }
 
-  async function entrar(valor: string) {
-    if (valor.length !== DIGITOS) {
-      setError(`Escribe los ${DIGITOS} números del código.`);
+  async function signIn(value: string) {
+    if (value.length !== DIGITS) {
+      setError(`Escribe los ${DIGITS} números del código.`);
       return;
     }
     setBusy(true);
     setError(null);
-    const r = await enviar("/api/acceso/entrar", { correo, codigo: valor });
+    const r = await send("/api/acceso/entrar", { email, code: value });
     // Recarga completa: lo que el navegador guardó sin sesión ya no aplica.
-    if (r.data) return window.location.assign(r.data.destino ?? "/");
+    if (r.data) return window.location.assign(r.data.target ?? "/");
     setBusy(false);
     setError(r.error ?? null);
     // El código murió: no hay que esperar para pedir otro.
-    if (r.status === 410) setEspera(0);
-    setCodigo("");
-    requestAnimationFrame(() => campo.current?.focus());
+    if (r.status === 410) setWait(0);
+    setCode("");
+    requestAnimationFrame(() => field.current?.focus());
   }
 
   return (
@@ -94,16 +94,16 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
       className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!busy) void (enviado ? entrar(codigo) : pedir());
+        if (!busy) void (sentItem ? signIn(code) : request());
       }}
     >
       <div className="flex flex-col gap-2">
-        <h1 className="type-title-lg text-foreground">{enviado ? "Revisa tu correo" : "Entra o crea tu cuenta"}</h1>
+        <h1 className="type-title-lg text-foreground">{sentItem ? "Revisa tu correo" : "Entra o crea tu cuenta"}</h1>
         <p className="type-body text-muted-foreground">
-          {enviado ? (
+          {sentItem ? (
             <>
-              Mandamos un código de {DIGITOS} números a{" "}
-              <strong className="ph-mask break-all font-semibold text-foreground">{correo}</strong>. Vence en {minutos} minutos.
+              Mandamos un código de {DIGITS} números a{" "}
+              <strong className="ph-mask break-all font-semibold text-foreground">{email}</strong>. Vence en {minutes} minutos.
             </>
           ) : (
             "Escribe tu correo y te mandamos un código. No necesitas contraseña."
@@ -111,13 +111,13 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
         </p>
       </div>
 
-      {enviado ? (
+      {sentItem ? (
         <Field key="codigo" className="animate-rise" data-invalid={error ? true : undefined}>
           <Label htmlFor="codigo">Código</Label>
           <Input
-            ref={campo}
+            ref={field}
             id="codigo"
-            value={codigo}
+            value={code}
             inputMode="numeric"
             autoComplete="one-time-code"
             readOnly={busy}
@@ -125,10 +125,10 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
             aria-describedby={error ? "acceso-error" : "codigo-ayuda"}
             className={cn("tnum h-14 text-center text-2xl font-semibold tracking-[0.4em]", error && "animate-no")}
             onChange={(e) => {
-              const v = e.target.value.replace(/\D/g, "").slice(0, DIGITOS);
-              setCodigo(v);
+              const v = e.target.value.replace(/\D/g, "").slice(0, DIGITS);
+              setCode(v);
               setError(null);
-              if (v.length === DIGITOS && !busy) void entrar(v);
+              if (v.length === DIGITS && !busy) void signIn(v);
             }}
           />
           {error && <FieldError id="acceso-error">{error}</FieldError>}
@@ -138,19 +138,19 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
         <Field key="correo" data-invalid={error ? true : undefined}>
           <Label htmlFor="correo">Correo</Label>
           <Input
-            ref={campo}
+            ref={field}
             id="correo"
             type="email"
             inputMode="email"
             autoComplete="email"
-            value={correo}
+            value={email}
             maxLength={254}
             placeholder="nombre@gmail.com"
             readOnly={busy}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "acceso-error" : undefined}
             onChange={(e) => {
-              setCorreo(e.target.value);
+              setEmail(e.target.value);
               setError(null);
             }}
           />
@@ -160,27 +160,27 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
 
       <Button type="submit" size="lg" className="w-full" disabled={busy} aria-busy={busy}>
         {busy && <Spinner data-icon="inline-start" />}
-        {enviado ? "Entrar" : "Mandarme el código"}
+        {sentItem ? "Entrar" : "Mandarme el código"}
       </Button>
 
-      {!enviado && (
+      {!sentItem && (
         <p className="type-caption text-center text-muted-foreground">
           Usamos tu correo para tu cuenta. Al continuar aceptas los{" "}
-          <Enlace href="/terminos" className="font-semibold text-foreground underline underline-offset-2">
+          <AppLink href="/terminos" className="font-semibold text-foreground underline underline-offset-2">
             Términos de uso
-          </Enlace>{" "}
+          </AppLink>{" "}
           y el{" "}
-          <Enlace href="/privacidad" className="font-semibold text-foreground underline underline-offset-2">
+          <AppLink href="/privacidad" className="font-semibold text-foreground underline underline-offset-2">
             Aviso de privacidad
-          </Enlace>
+          </AppLink>
           .
         </p>
       )}
 
-      {enviado && (
+      {sentItem && (
         <div className="flex flex-col items-center gap-1">
-          <Button type="button" variant="ghost-muted" className="h-11" disabled={busy || espera > 0} onClick={() => void pedir()}>
-            {espera > 0 ? `Mandar otro código (${espera} s)` : "Mandar otro código"}
+          <Button type="button" variant="ghost-muted" className="h-11" disabled={busy || wait > 0} onClick={() => void request()}>
+            {wait > 0 ? `Mandar otro código (${wait} s)` : "Mandar otro código"}
           </Button>
           <Button
             type="button"
@@ -188,15 +188,15 @@ export default function EntrarForm({ minutos }: { minutos: number }) {
             className="h-11"
             disabled={busy}
             onClick={() => {
-              setEnviado(false);
+              setSentItem(false);
               setError(null);
-              setAviso("");
+              setNotice("");
             }}
           >
             Usar otro correo
           </Button>
           <p role="status" className="type-caption text-center text-muted-foreground">
-            {aviso}
+            {notice}
           </p>
         </div>
       )}

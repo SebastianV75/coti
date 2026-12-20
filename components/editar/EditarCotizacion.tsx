@@ -3,153 +3,153 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChevronDownIcon, MessageSquareQuoteIcon, PencilIcon } from "lucide-react";
-import CamposDatos from "@/components/editar/CamposDatos";
-import CamposPartidas, { SIN_CONCEPTOS } from "@/components/editar/CamposPartidas";
-import TextoGuardar from "@/components/editar/TextoGuardar";
-import { CAMPOS, DEL_CLIENTE, datosDe, errorDe, type Campo } from "@/components/editar/datos";
-import { guardarCambios } from "@/components/editar/guardar";
-import { usePartidas, type ConceptoElegible, type Partida } from "@/components/editar/usePartidas";
-import { useRefrescar } from "@/lib/client/refrescar";
+import DetailsFields from "@/components/editar/CamposDatos";
+import LineItemFields, { NO_CONCEPTS } from "@/components/editar/CamposPartidas";
+import SaveLabel from "@/components/editar/TextoGuardar";
+import { FIELDS, FROM_CLIENT, detailsOf, errorOf, type FieldKey } from "@/components/editar/datos";
+import { saveChanges } from "@/components/editar/guardar";
+import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/editar/usePartidas";
+import { useRefresh } from "@/lib/client/refrescar";
 import { money2 } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
-const ANCLA_EDITAR = "#editar";
+const EDIT_ANCHOR = "#editar";
 
-type Editable = Pick<Quote, "id" | "status" | "cliente" | "trabajo" | "transcripcion"> & { items: Partida[] };
+type Editable = Pick<Quote, "id" | "status" | "client" | "job" | "transcript"> & { items: EditableLineItem[] };
 
 /**
  * El dueño corrige lo que entendió Coti: partidas, datos del cliente y del trabajo, en un solo
  * formulario que se guarda de una vez. Mientras está abierto, la cotización (`children`) se
  * oculta: así no se manda una versión a medio corregir. Al guardar, la página se vuelve a leer.
  */
-export default function EditarCotizacion({
+export default function EditQuote({
   quote,
-  catalogo,
-  encabezado,
+  catalog,
+  header,
   children,
 }: {
   quote: Editable;
-  catalogo: ConceptoElegible[];
-  encabezado: React.ReactNode;
+  catalog: SelectableConcept[];
+  header: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const refrescar = useRefrescar();
+  const refresh = useRefresh();
   const uid = useId();
-  const [abierto, setAbierto] = useState(false);
-  const [base, setBase] = useState(() => datosDe(quote));
-  const [datos, setDatos] = useState(base);
-  const [errores, setErrores] = useState<Partial<Record<Campo, string>>>({});
+  const [open, setOpen] = useState(false);
+  const [base, setBase] = useState(() => detailsOf(quote));
+  const [details, setDetails] = useState(base);
+  const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [busy, setBusy] = useState(false);
   // El botón que abre el editor y el título: el foco va y vuelve entre ellos al abrir y cerrar.
-  const abrirRef = useRef<HTMLButtonElement>(null);
-  const tituloRef = useRef<HTMLHeadingElement>(null);
-  const p = usePartidas(quote.items, catalogo, tituloRef);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const p = useLineItems(quote.items, catalog, titleRef);
 
   // Se llegó con "Editar cotización" desde el ticket de /nueva. El ancla se quita al abrir, para
   // que recargar o volver no lo abra otra vez; al guardar no, porque Next aplicaría el cambio de
   // dirección después de refresh() y dejaría en pantalla los datos anteriores.
   useLayoutEffect(() => {
-    if (window.location.hash !== ANCLA_EDITAR) return;
-    setAbierto(true);
+    if (window.location.hash !== EDIT_ANCHOR) return;
+    setOpen(true);
     requestAnimationFrame(() => window.history.replaceState(null, "", window.location.pathname));
   }, []);
 
   // El foco se mueve cuando el título o el botón ya están en la página.
-  const estaba = useRef(abierto);
+  const was = useRef(open);
   useEffect(() => {
-    if (estaba.current === abierto) return;
-    estaba.current = abierto;
-    (abierto ? tituloRef : abrirRef).current?.focus();
-  }, [abierto]);
+    if (was.current === open) return;
+    was.current = open;
+    (open ? titleRef : openRef).current?.focus();
+  }, [open]);
 
-  const campoId = (c: Campo) => `${uid}-${c}`;
+  const fieldId = (c: FieldKey) => `${uid}-${c}`;
   // Vacía desde el principio: se pueden corregir los datos y dejar los conceptos para después.
-  const sinPartidas = p.filas.length === 0 && p.base.length > 0;
+  const noLineItems = p.rows.length === 0 && p.base.length > 0;
 
-  function abrir() {
-    const actuales = datosDe(quote);
-    setBase(actuales);
-    setDatos(actuales);
-    setErrores({});
-    p.reiniciar();
-    setAbierto(true);
+  function openIt() {
+    const currentOnes = detailsOf(quote);
+    setBase(currentOnes);
+    setDetails(currentOnes);
+    setErrors({});
+    p.reset();
+    setOpen(true);
   }
 
-  const cerrar = () => setAbierto(false);
+  const close = () => setOpen(false);
 
-  function escribir(campo: Campo, valor: string) {
-    setDatos((d) => ({ ...d, [campo]: valor }));
-    if (errores[campo]) setErrores((e) => ({ ...e, [campo]: undefined }));
+  function write(field: FieldKey, value: string) {
+    setDetails((d) => ({ ...d, [field]: value }));
+    if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
   }
 
-  async function guardar(e: React.FormEvent<HTMLFormElement>) {
+  async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (sinPartidas) return;
-    const cambiados = CAMPOS.filter((c) => datos[c].trim() !== base[c].trim());
-    const malos = cambiados.filter((c) => errorDe(c, datos[c]));
-    setErrores(Object.fromEntries(malos.map((c) => [c, errorDe(c, datos[c])])));
-    const partidaMala = p.cambiadas ? p.revisar() : null;
-    const primero = partidaMala ?? (malos.length ? campoId(malos[0]) : null);
-    if (primero) return document.getElementById(primero)?.focus();
-    if (!p.cambiadas && cambiados.length === 0) return cerrar();
+    if (noLineItems) return;
+    const changedItems = FIELDS.filter((c) => details[c].trim() !== base[c].trim());
+    const badValues = changedItems.filter((c) => errorOf(c, details[c]));
+    setErrors(Object.fromEntries(badValues.map((c) => [c, errorOf(c, details[c])])));
+    const badLineItem = p.changedOnes ? p.review() : null;
+    const firstItem = badLineItem ?? (badValues.length ? fieldId(badValues[0]) : null);
+    if (firstItem) return document.getElementById(firstItem)?.focus();
+    if (!p.changedOnes && changedItems.length === 0) return close();
 
-    const de = (campos: Campo[]) => (campos.length ? Object.fromEntries(campos.map((c) => [c, datos[c]])) : undefined);
+    const de = (fields: FieldKey[]) => (fields.length ? Object.fromEntries(fields.map((c) => [c, details[c]])) : undefined);
     setBusy(true);
-    const r = await guardarCambios(quote.id, {
-      partidas: p.cambiadas ? p.cuerpo() : undefined,
-      datos: cambiados.length
+    const r = await saveChanges(quote.id, {
+      lineItems: p.changedOnes ? p.body() : undefined,
+      details: changedItems.length
         ? {
-            cliente: de(cambiados.filter((c) => DEL_CLIENTE.includes(c))),
-            trabajo: de(cambiados.filter((c) => !DEL_CLIENTE.includes(c))),
+            client: de(changedItems.filter((c) => FROM_CLIENT.includes(c))),
+            job: de(changedItems.filter((c) => !FROM_CLIENT.includes(c))),
           }
         : undefined,
     });
     setBusy(false);
     if ("error" in r) {
-      toast.error(r.error, { description: r.detalle });
+      toast.error(r.error, { description: r.detailText });
       return;
     }
-    const avisos = [
-      p.cambiadas && `Nuevo total: ${money2(r.quote.total)}.`,
-      quote.status === "enviada" && "El cliente tiene la versión anterior: reenvíasela por WhatsApp.",
+    const notifications = [
+      p.changedOnes && `Nuevo total: ${money2(r.quote.total)}.`,
+      quote.status === "sent" && "El cliente tiene la versión anterior: reenvíasela por WhatsApp.",
     ].filter(Boolean);
-    toast.success("Cotización guardada", { description: avisos.join(" ") || undefined });
-    cerrar();
-    refrescar();
+    toast.success("Cotización guardada", { description: notifications.join(" ") || undefined });
+    close();
+    refresh();
   }
 
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
-        {encabezado}
-        {!abierto && (
-          <Button ref={abrirRef} variant="outline" className="h-11 w-full sm:w-auto" onClick={abrir}>
+        {header}
+        {!open && (
+          <Button ref={openRef} variant="outline" className="h-11 w-full sm:w-auto" onClick={openIt}>
             <PencilIcon data-icon="inline-start" />
             Editar cotización
           </Button>
         )}
       </div>
 
-      {abierto && (
+      {open && (
         /* overflow-clip y no hidden: hidden haría de la tarjeta un contenedor de scroll y la barra de Guardar no se pegaría. */
         <Card className="animate-rise mt-6 overflow-clip">
           <form
-            onSubmit={guardar}
+            onSubmit={save}
             noValidate
             aria-labelledby={`${uid}-titulo`}
             className="flex flex-col gap-6 px-(--card-spacing)"
           >
             <div className="flex flex-col gap-1">
-              <h2 id={`${uid}-titulo`} ref={tituloRef} tabIndex={-1} className="type-title text-foreground outline-none">
+              <h2 id={`${uid}-titulo`} ref={titleRef} tabIndex={-1} className="type-title text-foreground outline-none">
                 Editar cotización
               </h2>
               <p className="type-body-sm text-muted-foreground">Corrige lo que haga falta y guarda todo junto.</p>
             </div>
 
-            {quote.transcripcion && (
+            {quote.transcript && (
               <Collapsible className="rounded-xl bg-muted inset-shadow-well">
                 <CollapsibleTrigger asChild>
                   <Button type="button" variant="ghost" className="w-full justify-between rounded-xl px-3.5 font-medium">
@@ -164,7 +164,7 @@ export default function EditarCotizacion({
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                  <blockquote className="type-body-sm break-words px-3.5 pb-3 text-foreground">“{quote.transcripcion}”</blockquote>
+                  <blockquote className="type-body-sm break-words px-3.5 pb-3 text-foreground">“{quote.transcript}”</blockquote>
                 </CollapsibleContent>
               </Collapsible>
             )}
@@ -179,13 +179,13 @@ export default function EditarCotizacion({
                     Los precios salen de Mis precios; Coti recalcula el total al guardar.
                   </p>
                 </div>
-                <CamposPartidas
+                <LineItemFields
                   p={p}
-                  vacia={p.base.length === 0 ? SIN_CONCEPTOS : "Deja al menos una partida: agrega un concepto de Mis precios."}
+                  empty={p.base.length === 0 ? NO_CONCEPTS : "Deja al menos una partida: agrega un concepto de Mis precios."}
                 />
               </section>
 
-              <CamposDatos uid={uid} campoId={campoId} datos={datos} errores={errores} escribir={escribir} />
+              <DetailsFields uid={uid} fieldId={fieldId} details={details} errors={errors} write={write} />
             </div>
 
             {/* En celular el formulario es largo: Guardar queda pegado abajo, como en /negocio. */}
@@ -195,19 +195,19 @@ export default function EditarCotizacion({
                 variant="outline"
                 className="h-11 flex-1 sm:min-w-36 sm:flex-none"
                 disabled={busy}
-                onClick={cerrar}
+                onClick={close}
               >
                 Cancelar
               </Button>
-              <Button type="submit" className="h-11 flex-1 sm:min-w-36 sm:flex-none" disabled={busy || sinPartidas}>
-                <TextoGuardar busy={busy} />
+              <Button type="submit" className="h-11 flex-1 sm:min-w-36 sm:flex-none" disabled={busy || noLineItems}>
+                <SaveLabel busy={busy} />
               </Button>
             </div>
           </form>
         </Card>
       )}
 
-      <div hidden={abierto}>{children}</div>
+      <div hidden={open}>{children}</div>
     </>
   );
 }

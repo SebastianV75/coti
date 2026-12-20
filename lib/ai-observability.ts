@@ -37,7 +37,7 @@ export type GenerationResult = {
   error?: string;
 };
 
-function contenidoDe(obs: AiObservation, r: GenerationResult) {
+function contentOf(obs: AiObservation, r: GenerationResult) {
   return {
     $ai_input: obs.input,
     $ai_output_choices: [
@@ -69,7 +69,7 @@ export function captureGeneration(obs: AiObservation | undefined, r: GenerationR
         $ai_span_name: "analizar_trabajo",
         $ai_model: r.model,
         $ai_provider: r.provider ?? "anthropic",
-        ...(process.env.POSTHOG_IA_CONTENIDO === "1" ? contenidoDe(obs, r) : {}),
+        ...(process.env.POSTHOG_IA_CONTENIDO === "1" ? contentOf(obs, r) : {}),
         $ai_input_tokens: r.usage?.input_tokens,
         $ai_output_tokens: r.usage?.output_tokens,
         $ai_cache_read_input_tokens: r.usage?.cache_read_input_tokens,

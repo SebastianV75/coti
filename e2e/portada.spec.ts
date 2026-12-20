@@ -2,24 +2,24 @@ import type { Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test } from "./base";
 
 /** Enlaces internos del pie: cada uno abre una página que existe y, si lleva ancla, la sección existe. */
-async function revisarPie(page: Page) {
-  const pie = page.getByRole("contentinfo");
-  const hrefs = await pie.locator("a[href^='/']").evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+async function reviewFooter(page: Page) {
+  const footer = page.getByRole("contentinfo");
+  const hrefs = await footer.locator("a[href^='/']").evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
   expect(hrefs.length).toBeGreaterThan(0);
   for (const href of hrefs) {
-    const [ruta, ancla] = href.split("#");
-    const r = await page.request.get(ruta || "/");
+    const [route, anchor] = href.split("#");
+    const r = await page.request.get(route || "/");
     expect(r.status(), `${href} debe abrir`).toBeLessThan(400);
-    if (ancla) {
+    if (anchor) {
       const html = await r.text();
-      expect(html, `${href}: la sección #${ancla} debe existir`).toContain(`id="${ancla}"`);
+      expect(html, `${href}: la sección #${anchor} debe existir`).toContain(`id="${anchor}"`);
     }
   }
   return hrefs;
 }
 
 test.describe("Portada (/ sin sesión)", () => {
-  test("dice qué es, para quién, y lleva a crear la cuenta", async ({ cliente: page }) => {
+  test("dice qué es, para quién, y lleva a crear la cuenta", async ({ client: page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cotizaciones en un dos por tres.");
     await expect(page.getByText("Foto + nota de voz = cotización.")).toBeVisible();
@@ -39,16 +39,16 @@ test.describe("Portada (/ sin sesión)", () => {
     await expect(page).toHaveURL(/\/entrar$/);
   });
 
-  test("el pie no tiene enlaces rotos y da crédito a la foto", async ({ cliente: page }) => {
+  test("el pie no tiene enlaces rotos y da crédito a la foto", async ({ client: page }) => {
     await page.goto("/");
-    const hrefs = await revisarPie(page);
+    const hrefs = await reviewFooter(page);
     expect(hrefs).toEqual(expect.arrayContaining(["/ayuda", "/entrar", "/privacidad", "/terminos"]));
     await expect(page.getByRole("contentinfo").getByRole("link", { name: "Adriano Agulló" })).toBeVisible();
   });
 
-  test("ayuda y textos legales llevan el mismo pie, sin desbordar", async ({ cliente: page }) => {
-    for (const ruta of ["/ayuda", "/privacidad", "/terminos"]) {
-      await page.goto(ruta);
+  test("ayuda y textos legales llevan el mismo pie, sin desbordar", async ({ client: page }) => {
+    for (const route of ["/ayuda", "/privacidad", "/terminos"]) {
+      await page.goto(route);
       await expect(page.getByRole("contentinfo").getByRole("link", { name: "Aviso de privacidad" })).toBeVisible();
       await expectNoHorizontalOverflow(page);
     }
@@ -58,29 +58,29 @@ test.describe("Portada (/ sin sesión)", () => {
 test.describe("Pie con sesión", () => {
   test("es una franja con ayuda y lo legal, sin repetir las pestañas ni llevar a la portada", async ({ page }) => {
     await page.goto("/");
-    const pie = page.getByRole("contentinfo");
-    await expect(pie.getByRole("link", { name: "Ayuda" })).toBeVisible();
-    await expect(pie.getByRole("link", { name: "Aviso de privacidad" })).toBeVisible();
-    await expect(pie.getByRole("link", { name: "Nueva cotización" })).toHaveCount(0);
-    await expect(pie.getByRole("link", { name: "Cómo funciona" })).toHaveCount(0);
-    await revisarPie(page);
+    const footer = page.getByRole("contentinfo");
+    await expect(footer.getByRole("link", { name: "Ayuda" })).toBeVisible();
+    await expect(footer.getByRole("link", { name: "Aviso de privacidad" })).toBeVisible();
+    await expect(footer.getByRole("link", { name: "Nueva cotización" })).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: "Cómo funciona" })).toHaveCount(0);
+    await reviewFooter(page);
   });
 });
 
 test.describe("Ayuda", () => {
   test("los temas se abren uno por uno y el ancla abre el suyo", async ({ page }) => {
     await page.goto("/ayuda");
-    const tema = (nombre: string) => page.getByRole("button", { name: nombre, exact: true });
+    const topic = (name: string) => page.getByRole("button", { name: name, exact: true });
     // El primero llega abierto; los demás cerrados para ver la lista completa.
-    await expect(tema("Hacer una cotización")).toHaveAttribute("aria-expanded", "true");
-    await expect(tema("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "false");
+    await expect(topic("Hacer una cotización")).toHaveAttribute("aria-expanded", "true");
+    await expect(topic("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByText(/Coti no lo cobra ni sabe si llegó/)).toHaveCount(0);
 
-    await tema("Si algo no funciona").click();
+    await topic("Si algo no funciona").click();
     await expect(page.getByText("No me llega el código para entrar")).toBeVisible();
 
     await page.goto("/ayuda#anticipo");
-    await expect(tema("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "true");
+    await expect(topic("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "true");
     await expectNoHorizontalOverflow(page);
   });
 });

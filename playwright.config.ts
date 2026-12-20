@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import webpush from "web-push";
-import { BASE_URL, CORREO_URL, DATABASE_URL, PORT, SESION, SMTP_PORT } from "./e2e/entorno";
+import { BASE_URL, MAIL_URL, DATABASE_URL, PORT, SESSION, SMTP_PORT } from "./e2e/entorno";
 
 // Chromium con micrófono falso: permite probar la grabación de la nota de voz
 // sin hardware ni permisos interactivos.
@@ -30,7 +30,7 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     // Todas las pruebas empiezan con la sesión del dueño; las del cliente usan el fixture `cliente`.
-    storageState: SESION,
+    storageState: SESSION,
     locale: "es-MX",
     timezoneId: "America/Mexico_City",
     trace: "retain-on-failure",
@@ -59,8 +59,8 @@ export default defineConfig({
   // visita a cada ruta compila y hace los tests lentos e inestables, y dev
   // además agrega overlays y warnings a la consola.
   webServer: [{
-    command: `node e2e/correo.mjs ${SMTP_PORT} ${new URL(CORREO_URL).port}`,
-    url: CORREO_URL,
+    command: `node e2e/correo.mjs ${SMTP_PORT} ${new URL(MAIL_URL).port}`,
+    url: MAIL_URL,
     reuseExistingServer: false,
   }, {
     command: `node e2e/crear-base.mjs && pnpm build && pnpm exec next start -p ${PORT}`,

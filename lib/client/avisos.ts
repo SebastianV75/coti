@@ -1,36 +1,36 @@
 /** Los avisos push desde el navegador del dueño: qué puede hacer este equipo, activar y desactivar. */
 import { apiError } from "./api-error";
-import { esIos, estaInstalada } from "./instalacion";
+import { isIos, isInstalled } from "./instalacion";
 
-export type EstadoAvisos = "no-soportado" | "instalar-primero" | "bloqueado" | "activo" | "inactivo";
+export type NotificationsStatus = "unsupported" | "install-first" | "blocked" | "active" | "inactive";
 
-export function estadoAvisos(e: {
-  soportado: boolean;
+export function notificationsStatus(e: {
+  supported: boolean;
   ios: boolean;
-  instalada: boolean;
-  permiso: NotificationPermission;
-  suscrito: boolean;
-}): EstadoAvisos {
+  installed: boolean;
+  permission: NotificationPermission;
+  subscribed: boolean;
+}): NotificationsStatus {
   // En iPhone y iPad el push solo existe con Coti agregada a la pantalla de inicio.
-  if (e.ios && !e.instalada) return "instalar-primero";
-  if (!e.soportado) return "no-soportado";
-  if (e.permiso === "denied") return "bloqueado";
-  return e.permiso === "granted" && e.suscrito ? "activo" : "inactivo";
+  if (e.ios && !e.installed) return "install-first";
+  if (!e.supported) return "unsupported";
+  if (e.permission === "denied") return "blocked";
+  return e.permission === "granted" && e.subscribed ? "active" : "inactive";
 }
 
-const soportado = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 const bytes = (base64url: string) =>
   Uint8Array.from(atob(base64url.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
 /** La suscripción de este equipo, sin registrar nada si nunca se activaron. */
-async function suscripcionActual(): Promise<PushSubscription | null> {
-  if (!soportado()) return null;
-  const registro = await navigator.serviceWorker.getRegistration("/");
-  return (await registro?.pushManager.getSubscription()) ?? null;
+async function currentSubscription(): Promise<PushSubscription | null> {
+  if (!supported()) return null;
+  const entry = await navigator.serviceWorker.getRegistration("/");
+  return (await entry?.pushManager.getSubscription()) ?? null;
 }
 
-async function registrar(sub: PushSubscription): Promise<void> {
+async function track(sub: PushSubscription): Promise<void> {
   const res = await fetch("/api/avisos", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -40,52 +40,52 @@ async function registrar(sub: PushSubscription): Promise<void> {
 }
 
 /** Una suscripción hecha con otras llaves VAPID ya no recibe nada. */
-function conEstaLlave(sub: PushSubscription, clavePublica: string): boolean {
-  const usada = sub.options?.applicationServerKey;
-  return !usada || new Uint8Array(usada).join() === bytes(clavePublica).join();
+function withThisKey(sub: PushSubscription, publicKey: string): boolean {
+  const used = sub.options?.applicationServerKey;
+  return !used || new Uint8Array(used).join() === bytes(publicKey).join();
 }
 
 /** Cómo está este equipo. No pide permisos; si ya estaba activo, vuelve a avisarle al servidor. */
-export async function leerEstadoAvisos(clavePublica: string): Promise<EstadoAvisos> {
+export async function readNotificationsStatus(publicKey: string): Promise<NotificationsStatus> {
   const base = {
-    soportado: soportado(),
-    ios: esIos(),
-    instalada: estaInstalada(),
-    permiso: "Notification" in window ? Notification.permission : ("default" as const),
+    supported: supported(),
+    ios: isIos(),
+    installed: isInstalled(),
+    permission: "Notification" in window ? Notification.permission : ("default" as const),
   };
-  let suscrito = false;
-  if (base.permiso === "granted") {
+  let subscribed = false;
+  if (base.permission === "granted") {
     try {
-      const sub = await suscripcionActual();
-      if (sub && conEstaLlave(sub, clavePublica)) {
-        await registrar(sub);
-        suscrito = true;
+      const sub = await currentSubscription();
+      if (sub && withThisKey(sub, publicKey)) {
+        await track(sub);
+        subscribed = true;
       }
     } catch {
       // Sin red o sin sesión: se ofrece activarlos otra vez.
     }
   }
-  return estadoAvisos({ ...base, suscrito });
+  return notificationsStatus({ ...base, subscribed });
 }
 
 /** Pide el permiso y suscribe este equipo. Solo desde un toque: iPhone lo exige y así debe ser. */
-export async function activarAvisos(clavePublica: string): Promise<EstadoAvisos> {
-  const permiso = await Notification.requestPermission();
-  if (permiso !== "granted") return permiso === "denied" ? "bloqueado" : "inactivo";
+export async function enableNotifications(publicKey: string): Promise<NotificationsStatus> {
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") return permission === "denied" ? "blocked" : "inactive";
   await navigator.serviceWorker.register("/sw.js", { scope: "/" });
   const { pushManager } = await navigator.serviceWorker.ready;
   let sub = await pushManager.getSubscription();
-  if (sub && !conEstaLlave(sub, clavePublica)) {
+  if (sub && !withThisKey(sub, publicKey)) {
     await sub.unsubscribe();
     sub = null;
   }
-  sub ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(clavePublica) });
-  await registrar(sub);
-  return "activo";
+  sub ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey) });
+  await track(sub);
+  return "active";
 }
 
-export async function desactivarAvisos(): Promise<void> {
-  const sub = await suscripcionActual();
+export async function disableNotifications(): Promise<void> {
+  const sub = await currentSubscription();
   if (!sub) return;
   // Primero en el equipo: aunque falle la red, ya no llega nada y el servidor borra la fila al fallar.
   const { endpoint } = sub;

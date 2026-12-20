@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
-import { urlPublica } from "./business";
+import { publicUrl } from "./business";
 import { getDb, type Db } from "./db/cliente";
 import { account, session, user, verification } from "./db/esquema";
 
@@ -13,11 +13,11 @@ import { account, session, user, verification } from "./db/esquema";
  * Auth las esconde) y no quedan expuestos endpoints que Coti no usa.
  */
 
-export const MINUTOS_CODIGO = 10;
-export const DIGITOS_CODIGO = 6;
-const DIAS_SESION = 60;
+export const CODE_MINUTES = 10;
+export const CODE_DIGITS = 6;
+const SESSION_DAYS = 60;
 
-function secreto(): string {
+function secret(): string {
   const s = process.env.BETTER_AUTH_SECRET?.trim();
   if (s && s.length >= 32) return s;
   if (process.env.NODE_ENV === "production") {
@@ -26,15 +26,15 @@ function secreto(): string {
   return "solo-para-desarrollo-no-usar-en-produccion";
 }
 
-function crear(db: Db) {
-  const url = urlPublica();
+function create(db: Db) {
+  const url = publicUrl();
   return betterAuth({
     appName: "Coti",
-    secret: secreto(),
+    secret: secret(),
     baseURL: url || "http://localhost:3000",
     database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification }, transaction: true }),
     session: {
-      expiresIn: DIAS_SESION * 86_400,
+      expiresIn: SESSION_DAYS * 86_400,
       // La sesión dura 60 días desde que se entró; leerla nunca escribe en la base.
       disableSessionRefresh: true,
     },
@@ -46,8 +46,8 @@ function crear(db: Db) {
     telemetry: { enabled: false },
     plugins: [
       emailOTP({
-        otpLength: DIGITOS_CODIGO,
-        expiresIn: MINUTOS_CODIGO * 60,
+        otpLength: CODE_DIGITS,
+        expiresIn: CODE_MINUTES * 60,
         allowedAttempts: 3,
         storeOTP: "hashed",
         sendVerificationOTP: async () => {
@@ -58,12 +58,12 @@ function crear(db: Db) {
   });
 }
 
-type Auth = ReturnType<typeof crear>;
-let actual: { db: Db; auth: Auth } | null = null;
+type Auth = ReturnType<typeof create>;
+let current: { db: Db; auth: Auth } | null = null;
 
 /** Se crea al usarse (el build no tiene base ni secreto) y otra vez si cambia la base (pruebas). */
 export function getAuth(): Auth {
   const db = getDb();
-  if (actual?.db !== db) actual = { db, auth: crear(db) };
-  return actual.auth;
+  if (current?.db !== db) current = { db, auth: create(db) };
+  return current.auth;
 }

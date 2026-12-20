@@ -4,7 +4,7 @@
  * `sobra` si un objeto estricto trae campos de más y `tipo` para lo demás.
  * Sin dependencias de Node: lo usan también los formularios.
  */
-export const mensajes = (tipo: string | undefined, falta = tipo, sobra = tipo) => ({
+export const messages = (type: string | undefined, absent = type, extra = type) => ({
   error: (iss: { code?: string; input?: unknown }) =>
-    iss.code === "unrecognized_keys" ? sobra : iss.input === undefined ? falta : tipo,
+    iss.code === "unrecognized_keys" ? extra : iss.input === undefined ? absent : type,
 });

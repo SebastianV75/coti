@@ -1,13 +1,13 @@
 import { expect } from "@playwright/test";
-import { CORREO_URL } from "./entorno";
+import { MAIL_URL } from "./entorno";
 
 /** Código de acceso del último correo que recibió esa dirección. */
-export async function codigoPara(correo: string): Promise<string> {
-  let codigo = "";
+export async function codeFor(email: string): Promise<string> {
+  let code = "";
   await expect(async () => {
-    const ultimo = (await (await fetch(`${CORREO_URL}/ultimo?para=${encodeURIComponent(correo)}`)).json()) as { asunto: string } | null;
-    codigo = /\d{6}/.exec(ultimo?.asunto ?? "")?.[0] ?? "";
-    expect(codigo, `código de acceso para ${correo}`).toMatch(/^\d{6}$/);
+    const last = (await (await fetch(`${MAIL_URL}/ultimo?para=${encodeURIComponent(email)}`)).json()) as { subject: string } | null;
+    code = /\d{6}/.exec(last?.subject ?? "")?.[0] ?? "";
+    expect(code, `código de acceso para ${email}`).toMatch(/^\d{6}$/);
   }).toPass({ timeout: 10_000 });
-  return codigo;
+  return code;
 }

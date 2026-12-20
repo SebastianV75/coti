@@ -1,29 +1,29 @@
 import { expect, expectNoHorizontalOverflow, getQuote, test } from "./base";
-import { codigoPara } from "./codigo";
+import { codeFor } from "./codigo";
 import type { Page } from "@playwright/test";
 
 // Recorrido de alguien que no conoce Coti: sin sesión y con un correo que nadie ha usado.
 
 let n = 0;
-const correoNuevo = (proyecto: string) => `nuevo-${proyecto}-${Date.now()}-${++n}@ejemplo.mx`;
+const newEmail = (project: string) => `nuevo-${project}-${Date.now()}-${++n}@ejemplo.mx`;
 
-async function entrar(page: Page, correo: string) {
-  await page.getByLabel("Correo").fill(correo);
+async function signIn(page: Page, email: string) {
+  await page.getByLabel("Correo").fill(email);
   await page.getByRole("button", { name: "Mandarme el código" }).click();
   await expect(page.getByRole("heading", { name: "Revisa tu correo" })).toBeVisible();
   // Con los 6 números entra solo, sin tocar el botón.
-  await page.getByLabel("Código").pressSequentially(await codigoPara(correo));
+  await page.getByLabel("Código").pressSequentially(await codeFor(email));
 }
 
 test.describe("Cuenta nueva", () => {
-  test("de la portada a la primera cotización enviada, y volver a entrar", async ({ cliente: page, externalHits }, info) => {
+  test("de la portada a la primera cotización enviada, y volver a entrar", async ({ client: page, externalHits }, info) => {
     test.setTimeout(90_000);
-    const correo = correoNuevo(info.project.name);
+    const email = newEmail(info.project.name);
 
     await page.goto("/");
     await page.getByRole("link", { name: "Crear mi cuenta" }).first().click();
     await expect(page).toHaveURL(/\/entrar$/);
-    await entrar(page, correo);
+    await signIn(page, email);
 
     // Paso 1: los datos del negocio. Sin lo obligatorio no avanza.
     await expect(page).toHaveURL(/\/bienvenida$/);
@@ -64,7 +64,7 @@ test.describe("Cuenta nueva", () => {
     const id = page.url().split("/").pop()!;
     const q = await getQuote(page.request, id);
     expect(q.folio).toMatch(/^COT-\d{4}-0001$/);
-    expect(q.items.find((i) => i.descripcion === "Limpieza y preparación de superficie")?.precioUnitario).toBe(48);
+    expect(q.items.find((i) => i.description === "Limpieza y preparación de superficie")?.unitPrice).toBe(48);
     expect(q.total).toBeGreaterThan(0);
 
     const popup = page.waitForEvent("popup");
@@ -84,57 +84,57 @@ test.describe("Cuenta nueva", () => {
     await expect(page.getByRole("link", { name: "Crear mi cuenta" }).first()).toBeVisible();
     await page.goto("/precios");
     await expect(page).toHaveURL(/\/entrar/);
-    await entrar(page, correo);
-    await expect(page.getByTestId("cotizaciones").getByRole("link", { name: new RegExp(q.cliente.nombre) })).toBeVisible();
+    await signIn(page, email);
+    await expect(page.getByTestId("cotizaciones").getByRole("link", { name: new RegExp(q.client.name) })).toBeVisible();
   });
 
-  test("un código equivocado se avisa y el campo queda listo para otro intento", async ({ cliente: page, allowConsole }, info) => {
+  test("un código equivocado se avisa y el campo queda listo para otro intento", async ({ client: page, allowConsole }, info) => {
     allowConsole.push(/status of 400/);
-    const correo = correoNuevo(info.project.name);
+    const email = newEmail(info.project.name);
     await page.goto("/entrar");
     await page.getByLabel("Correo").fill("no-es-un-correo");
     await page.getByRole("button", { name: "Mandarme el código" }).click();
     await expect(page.getByLabel("Correo")).toHaveAttribute("aria-invalid", "true");
 
-    await page.getByLabel("Correo").fill(correo);
+    await page.getByLabel("Correo").fill(email);
     await page.getByRole("button", { name: "Mandarme el código" }).click();
-    const codigo = await codigoPara(correo);
-    const campo = page.getByLabel("Código");
-    await campo.pressSequentially(codigo === "111111" ? "222222" : "111111");
+    const code = await codeFor(email);
+    const field = page.getByLabel("Código");
+    await field.pressSequentially(code === "111111" ? "222222" : "111111");
     await expect(page.getByRole("alert").filter({ hasText: "no es correcto" })).toBeVisible();
-    await expect(campo).toHaveValue("");
-    await expect(campo).toBeFocused();
-    await campo.pressSequentially(codigo);
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+    await field.pressSequentially(code);
     await expect(page).toHaveURL(/\/bienvenida$/);
   });
 });
 
 test.describe("Cada negocio ve solo lo suyo", () => {
-  test("otra cuenta no abre ni cambia una cotización ajena", async ({ cliente: page, request, allowConsole }, info) => {
+  test("otra cuenta no abre ni cambia una cotización ajena", async ({ client: page, request, allowConsole }, info) => {
     allowConsole.push(/status of 404/);
     await page.goto("/entrar");
-    await entrar(page, correoNuevo(info.project.name));
+    await signIn(page, newEmail(info.project.name));
     await expect(page).toHaveURL(/\/bienvenida$/);
-    const negocio = { nombre: "Otro negocio", telefono: "33 1111 2222", ciudad: "Tepic", vigenciaDias: 15, anticipoPct: 50, condicionesPago: "50%", garantia: "Sin garantía", responsable: "", giro: "", rfc: "", correo: "", banco: "", clabe: "", titular: "" };
-    expect((await page.request.put("/api/negocio", { data: negocio })).ok()).toBe(true);
-    expect((await page.request.post("/api/bienvenida", { data: { conceptos: [] } })).ok()).toBe(true);
+    const business = { name: "Otro negocio", phone: "33 1111 2222", city: "Tepic", validityDays: 15, depositPct: 50, paymentTerms: "50%", warranty: "Sin garantía", contactName: "", industry: "", rfc: "", email: "", bank: "", clabe: "", accountHolder: "" };
+    expect((await page.request.put("/api/negocio", { data: business })).ok()).toBe(true);
+    expect((await page.request.post("/api/bienvenida", { data: { concepts: [] } })).ok()).toBe(true);
 
     expect((await page.goto("/cotizacion/e2e-enviada"))?.status()).toBe(404);
     expect((await page.request.get("/api/quotes/e2e-enviada")).status()).toBe(404);
-    expect((await page.request.patch("/api/quotes/e2e-enviada", { data: { status: "perdida" } })).status()).toBe(404);
+    expect((await page.request.patch("/api/quotes/e2e-enviada", { data: { status: "lost" } })).status()).toBe(404);
     expect(((await (await page.request.get("/api/quotes")).json()) as { quotes: unknown[] }).quotes).toEqual([]);
-    expect((await getQuote(request, "e2e-enviada")).status).toBe("enviada");
+    expect((await getQuote(request, "e2e-enviada")).status).toBe("sent");
   });
 
-  test("sin sesión, las páginas mandan a entrar y la API responde 401", async ({ cliente: page }) => {
-    for (const ruta of ["/nueva", "/precios", "/negocio", "/cotizacion/e2e-enviada"]) {
-      await page.goto(ruta);
-      await expect(page, ruta).toHaveURL(/\/entrar/);
+  test("sin sesión, las páginas mandan a entrar y la API responde 401", async ({ client: page }) => {
+    for (const route of ["/nueva", "/precios", "/negocio", "/cotizacion/e2e-enviada"]) {
+      await page.goto(route);
+      await expect(page, route).toHaveURL(/\/entrar/);
     }
-    for (const ruta of ["/api/quotes", "/api/quotes/e2e-enviada", "/api/catalogo"]) {
-      const res = await page.request.get(ruta);
-      expect(res.status(), ruta).toBe(401);
-      expect(res.headers()["access-control-allow-origin"], ruta).toBeUndefined();
+    for (const route of ["/api/quotes", "/api/quotes/e2e-enviada", "/api/catalogo"]) {
+      const res = await page.request.get(route);
+      expect(res.status(), route).toBe(401);
+      expect(res.headers()["access-control-allow-origin"], route).toBeUndefined();
     }
     expect((await page.request.put("/api/negocio", { data: {} })).status()).toBe(401);
     expect((await page.request.post("/api/quotes", { multipart: { note: "Pintar una sala" } })).status()).toBe(401);

@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
  * Ancho y márgenes laterales de toda página: 1120 px como máximo, 16 px a los lados en celular
  * y 24 px desde `sm`. El espacio vertical y la distribución los pone cada pantalla.
  */
-export default function Contenedor({
-  as: Etiqueta = "div",
+export default function Container({
+  as: Label = "div",
   className,
   ...props
 }: React.ComponentProps<"div"> & { as?: "div" | "main" }) {
-  return <Etiqueta className={cn("mx-auto max-w-pagina px-4 sm:px-6", className)} {...props} />;
+  return <Label className={cn("mx-auto max-w-pagina px-4 sm:px-6", className)} {...props} />;
 }

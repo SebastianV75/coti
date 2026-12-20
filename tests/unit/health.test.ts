@@ -23,12 +23,12 @@ describe("GET /api/health", () => {
     const res = await GET();
     expect(res.status).toBe(200);
     expect(await res.clone().text()).not.toMatch(/secreta|ejemplo\.mx/);
-    expect(await res.json()).toMatchObject({ ok: true, ai: true, aiEstado: "ok", stt: "groq", db: "ok", correo: true });
+    expect(await res.json()).toMatchObject({ ok: true, ai: true, aiStatus: "ok", stt: "groq", db: "ok", email: true });
   });
 
   it("sin llaves reporta ai y correo en false y respeta COTI_STT", async () => {
     vi.stubEnv("COTI_STT", "none");
-    expect(await (await GET()).json()).toMatchObject({ ai: false, aiEstado: "sin_llave", stt: "none", db: "ok", correo: false });
+    expect(await (await GET()).json()).toMatchObject({ ai: false, aiStatus: "no_key", stt: "none", db: "ok", email: false });
   });
 
   // Cada prueba usa otra llave: el resultado se recuerda por llave.
@@ -39,7 +39,7 @@ describe("GET /api/health", () => {
     vi.stubGlobal("fetch", fetchMock);
     const res = await GET();
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ ok: true, ai: false, aiEstado: "llave_rechazada" });
+    expect(await res.json()).toMatchObject({ ok: true, ai: false, aiStatus: "key_rejected" });
     await GET();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("401"));
@@ -50,15 +50,15 @@ describe("GET /api/health", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-sin-red");
     const fetchMock = vi.fn<() => Promise<Response>>().mockRejectedValue(new Error("sin red"));
     vi.stubGlobal("fetch", fetchMock);
-    const ahora = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
-    expect(await (await GET()).json()).toMatchObject({ ok: true, ai: false, aiEstado: "sin_comprobar" });
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    expect(await (await GET()).json()).toMatchObject({ ok: true, ai: false, aiStatus: "unchecked" });
 
     fetchMock.mockResolvedValueOnce(Response.json({ data: [] }));
-    ahora.mockReturnValue(1_000_000 + 61_000);
-    expect(await (await GET()).json()).toMatchObject({ ai: true, aiEstado: "ok" });
+    now.mockReturnValue(1_000_000 + 61_000);
+    expect(await (await GET()).json()).toMatchObject({ ai: true, aiStatus: "ok" });
 
-    ahora.mockReturnValue(1_000_000 + 12 * 60_000);
-    expect(await (await GET()).json()).toMatchObject({ ai: true, aiEstado: "ok" });
+    now.mockReturnValue(1_000_000 + 12 * 60_000);
+    expect(await (await GET()).json()).toMatchObject({ ai: true, aiStatus: "ok" });
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -69,8 +69,8 @@ describe("GET /api/health", () => {
     const res = await GET();
     setDb(db);
     expect(res.status).toBe(503);
-    const texto = await res.text();
-    expect(JSON.parse(texto)).toMatchObject({ ok: false, db: "error" });
-    expect(texto).not.toContain("10.0.0.5");
+    const text = await res.text();
+    expect(JSON.parse(text)).toMatchObject({ ok: false, db: "error" });
+    expect(text).not.toContain("10.0.0.5");
   });
 });

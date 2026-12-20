@@ -2,13 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useRefrescar } from "@/lib/client/refrescar";
-import { anticipoDeCosto, contradiceAnticipo } from "@/lib/anticipo";
-import { parseMonto } from "@/lib/catalog-input";
+import { useRefresh } from "@/lib/client/refrescar";
+import { depositFromCost, contradictsDeposit } from "@/lib/anticipo";
+import { parseAmount } from "@/lib/catalog-input";
 import { apiError } from "@/lib/client/api-error";
 import { money2 } from "@/lib/format";
-import { anticipoBodySchema, firstIssue } from "@/lib/schemas";
-import type { AnticipoRegla, Quote } from "@/lib/types";
+import { depositBodySchema, firstIssue } from "@/lib/schemas";
+import type { DepositRule, Quote } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -17,56 +17,56 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 
 /** Cambia el anticipo de una cotización: un porcentaje del total o un monto fijo. El importe lo calcula el servidor. */
-export default function CambiarAnticipo({
+export default function ChangeDeposit({
   quote,
-  costo,
-  condicionesPago,
+  cost,
+  paymentTerms,
 }: {
-  quote: Pick<Quote, "id" | "status" | "total" | "anticipoRegla">;
+  quote: Pick<Quote, "id" | "status" | "total" | "depositRule">;
   /** Lo que le cuesta el trabajo al negocio; null si falta el costo de alguna partida. */
-  costo: number | null;
-  condicionesPago: string;
+  cost: number | null;
+  paymentTerms: string;
 }) {
-  const refrescar = useRefrescar();
+  const refresh = useRefresh();
   const uid = useId();
-  const [abierto, setAbierto] = useState(false);
-  const [tipo, setTipo] = useState<AnticipoRegla["tipo"]>(quote.anticipoRegla.tipo);
-  const [valor, setValor] = useState(String(quote.anticipoRegla.valor));
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState<DepositRule["type"]>(quote.depositRule.type);
+  const [value, setValue] = useState(String(quote.depositRule.value));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const abrirRef = useRef<HTMLButtonElement>(null);
-  const valorRef = useRef<HTMLInputElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const valueRef = useRef<HTMLInputElement>(null);
 
   // Al abrir o cerrar, el botón tocado desaparece: el foco pasa al campo o vuelve al botón, ya dibujados.
-  const abiertoAntes = useRef(false);
+  const openBefore = useRef(false);
   useEffect(() => {
-    if (abiertoAntes.current === abierto) return;
-    abiertoAntes.current = abierto;
-    (abierto ? valorRef : abrirRef).current?.focus();
-  }, [abierto]);
+    if (openBefore.current === open) return;
+    openBefore.current = open;
+    (open ? valueRef : openRef).current?.focus();
+  }, [open]);
 
-  const sugerido = costo ? anticipoDeCosto(costo, quote.total) : null;
-  const contradice = contradiceAnticipo(condicionesPago, tipo === "porcentaje" ? parseMonto(valor) : null);
+  const suggested = cost ? depositFromCost(cost, quote.total) : null;
+  const contradicts = contradictsDeposit(paymentTerms, type === "percent" ? parseAmount(value) : null);
 
-  function abrir() {
-    setTipo(quote.anticipoRegla.tipo);
-    setValor(String(quote.anticipoRegla.valor));
+  function openIt() {
+    setType(quote.depositRule.type);
+    setValue(String(quote.depositRule.value));
     setError(null);
-    setAbierto(true);
+    setOpen(true);
   }
 
-  function fallar(mensaje: string) {
-    setError(mensaje);
-    valorRef.current?.focus();
+  function fail(message: string) {
+    setError(message);
+    valueRef.current?.focus();
   }
 
-  async function guardar(e: React.FormEvent<HTMLFormElement>) {
+  async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const n = parseMonto(valor);
-    if (n === null) return fallar(tipo === "porcentaje" ? "Escribe un porcentaje, por ejemplo 30." : "Escribe el monto.");
-    const body = anticipoBodySchema.safeParse({ anticipo: { tipo, valor: n } });
-    if (!body.success) return fallar(firstIssue(body.error));
-    if (tipo === "monto" && n > quote.total) return fallar(`No puede pasar del total (${money2(quote.total)}).`);
+    const n = parseAmount(value);
+    if (n === null) return fail(type === "percent" ? "Escribe un porcentaje, por ejemplo 30." : "Escribe el monto.");
+    const body = depositBodySchema.safeParse({ deposit: { type, value: n } });
+    if (!body.success) return fail(firstIssue(body.error));
+    if (type === "amount" && n > quote.total) return fail(`No puede pasar del total (${money2(quote.total)}).`);
 
     setBusy(true);
     try {
@@ -76,13 +76,13 @@ export default function CambiarAnticipo({
         body: JSON.stringify(body.data),
       });
       if (res.ok) {
-        const { quote: nueva } = (await res.json()) as { quote: Quote };
-        toast.success(`Anticipo de ${money2(nueva.anticipo)}`, {
+        const { quote: newQuote } = (await res.json()) as { quote: Quote };
+        toast.success(`Anticipo de ${money2(newQuote.deposit)}`, {
           description:
-            quote.status === "enviada" ? "El cliente tiene el anticipo anterior: reenvíasela por WhatsApp." : undefined,
+            quote.status === "sent" ? "El cliente tiene el anticipo anterior: reenvíasela por WhatsApp." : undefined,
         });
-        setAbierto(false);
-        refrescar();
+        setOpen(false);
+        refresh();
       } else {
         setError(await apiError(res, "No se pudo guardar. Inténtalo otra vez."));
       }
@@ -93,45 +93,45 @@ export default function CambiarAnticipo({
     }
   }
 
-  if (!abierto) {
+  if (!open) {
     return (
-      <Button ref={abrirRef} type="button" variant="ghost-muted" className="h-11 self-start" onClick={abrir}>
+      <Button ref={openRef} type="button" variant="ghost-muted" className="h-11 self-start" onClick={openIt}>
         Cambiar anticipo
       </Button>
     );
   }
 
-  const describe = [contradice && `${uid}-aviso`, error && `${uid}-error`].filter(Boolean).join(" ") || undefined;
+  const describe = [contradicts && `${uid}-aviso`, error && `${uid}-error`].filter(Boolean).join(" ") || undefined;
   return (
-    <form onSubmit={guardar} noValidate aria-label="Cambiar anticipo" className="animate-rise flex flex-col gap-3 rounded-xl border p-4">
+    <form onSubmit={save} noValidate aria-label="Cambiar anticipo" className="animate-rise flex flex-col gap-3 rounded-xl border p-4">
       <div className="grid grid-cols-2 gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor={`${uid}-tipo`}>Anticipo</Label>
           <NativeSelect
             id={`${uid}-tipo`}
-            value={tipo}
+            value={type}
             onChange={(e) => {
-              setTipo(e.target.value as AnticipoRegla["tipo"]);
-              setValor("");
+              setType(e.target.value as DepositRule["type"]);
+              setValue("");
               setError(null);
             }}
           >
-            <option value="porcentaje">Porcentaje</option>
-            <option value="monto">Monto fijo</option>
+            <option value="percent">Porcentaje</option>
+            <option value="amount">Monto fijo</option>
           </NativeSelect>
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor={`${uid}-valor`}>{tipo === "porcentaje" ? "% del total" : "Pesos"}</Label>
+          <Label htmlFor={`${uid}-valor`}>{type === "percent" ? "% del total" : "Pesos"}</Label>
           <Input
             id={`${uid}-valor`}
-            ref={valorRef}
-            inputMode={tipo === "porcentaje" ? "numeric" : "decimal"}
+            ref={valueRef}
+            inputMode={type === "percent" ? "numeric" : "decimal"}
             autoComplete="off"
             maxLength={14}
             className="tnum"
-            value={valor}
+            value={value}
             onChange={(e) => {
-              setValor(e.target.value);
+              setValue(e.target.value);
               setError(null);
             }}
             aria-invalid={error ? true : undefined}
@@ -139,28 +139,28 @@ export default function CambiarAnticipo({
           />
         </div>
       </div>
-      {sugerido !== null && (
+      {suggested !== null && (
         <Button
           type="button"
           variant="outline"
           className="h-auto min-h-11 whitespace-normal py-2"
           onClick={() => {
-            setTipo("monto");
-            setValor(String(sugerido));
+            setType("amount");
+            setValue(String(suggested));
             setError(null);
           }}
         >
-          Cubrir mi costo: {money2(sugerido)}
+          Cubrir mi costo: {money2(suggested)}
         </Button>
       )}
-      {contradice && (
+      {contradicts && (
         <p id={`${uid}-aviso`} className="type-caption text-warning">
           Las condiciones de pago de esta cotización mencionan otro porcentaje. Tu cliente leerá los dos.
         </p>
       )}
       {error && <FieldError id={`${uid}-error`}>{error}</FieldError>}
       <div className="flex gap-2">
-        <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => setAbierto(false)}>
+        <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => setOpen(false)}>
           Cancelar
         </Button>
         <Button type="submit" className="flex-1" disabled={busy} aria-busy={busy}>

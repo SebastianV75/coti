@@ -4,82 +4,82 @@
  * evento y solo se puede explicar el camino.
  */
 
-export type Invitacion = "boton" | "ios" | null;
+export type Invite = "button" | "ios" | null;
 
-export function queInvitacion(e: { instalada: boolean; descartada: boolean; hayPrompt: boolean; ios: boolean }): Invitacion {
-  if (e.instalada || e.descartada) return null;
-  if (e.hayPrompt) return "boton";
+export function whichInvite(e: { installed: boolean; dismissed: boolean; hasPrompt: boolean; ios: boolean }): Invite {
+  if (e.installed || e.dismissed) return null;
+  if (e.hasPrompt) return "button";
   return e.ios ? "ios" : null;
 }
 
-export const CLAVE_DESCARTADA = "coti:instalar-descartada";
+export const DISMISSED_KEY = "coti:instalar-descartada";
 
-export function esIos(nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator): boolean {
+export function isIos(nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator): boolean {
   // El iPad se presenta como Mac; la diferencia es que tiene pantalla táctil.
   return /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.userAgent.includes("Macintosh") && nav.maxTouchPoints > 1);
 }
 
-export function estaInstalada(): boolean {
+export function isInstalled(): boolean {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
 }
 
-export function fueDescartada(): boolean {
+export function wasDismissed(): boolean {
   try {
-    return window.localStorage.getItem(CLAVE_DESCARTADA) !== null;
+    return window.localStorage.getItem(DISMISSED_KEY) !== null;
   } catch {
     return false;
   }
 }
 
-export function descartar(): void {
+export function dismiss(): void {
   try {
-    window.localStorage.setItem(CLAVE_DESCARTADA, "1");
+    window.localStorage.setItem(DISMISSED_KEY, "1");
   } catch {
     // Sin almacenamiento (modo privado): se vuelve a ofrecer en la siguiente carga.
   }
 }
 
-type PromptDeInstalar = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
-let guardado: PromptDeInstalar | null = null;
-const oyentes = new Set<() => void>();
-const avisar = () => oyentes.forEach((f) => f());
+let saved: InstallPrompt | null = null;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((f) => f());
 
-export const hayPrompt = () => guardado !== null;
+export const hasPrompt = () => saved !== null;
 
-export function alCambiarPrompt(f: () => void): () => void {
-  oyentes.add(f);
-  return () => oyentes.delete(f);
+export function onPromptChange(f: () => void): () => void {
+  listeners.add(f);
+  return () => listeners.delete(f);
 }
 
-let escuchando = false;
+let listening = false;
 
 /** Empieza a escuchar. Se llama en las pantallas del dueño (components/pwa/CapturarInstalacion.tsx). */
-export function capturarInstalacion(): void {
-  if (escuchando) return;
-  escuchando = true;
+export function captureInstallPrompt(): void {
+  if (listening) return;
+  listening = true;
   window.addEventListener("beforeinstallprompt", (e) => {
     // Sin la barra del navegador: la invitación la pone Coti.
     e.preventDefault();
-    guardado = e as PromptDeInstalar;
-    avisar();
+    saved = e as InstallPrompt;
+    notify();
   });
   window.addEventListener("appinstalled", () => {
-    guardado = null;
-    avisar();
+    saved = null;
+    notify();
   });
 }
 
 /** Abre el diálogo del navegador. El evento sirve una sola vez. */
-export async function instalar(): Promise<"accepted" | "dismissed" | null> {
-  const evento = guardado;
-  if (!evento) return null;
-  guardado = null;
-  await evento.prompt();
-  const { outcome } = await evento.userChoice;
-  avisar();
+export async function install(): Promise<"accepted" | "dismissed" | null> {
+  const event = saved;
+  if (!event) return null;
+  saved = null;
+  await event.prompt();
+  const { outcome } = await event.userChoice;
+  notify();
   return outcome;
 }

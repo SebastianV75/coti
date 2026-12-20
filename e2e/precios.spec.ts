@@ -1,4 +1,4 @@
-import { CATALOG, categoriasDe } from "../lib/catalog";
+import { CATALOG, categoriesOf } from "../lib/catalog";
 import { expect, expectNoHorizontalOverflow, mx0, mx2, test } from "./base";
 
 // Los dos proyectos (escritorio y celular) comparten la cuenta y su lista, así que cada
@@ -13,91 +13,91 @@ test.describe("Mis precios (/precios)", () => {
       "page"
     );
 
-    for (const categoria of categoriasDe(CATALOG)) {
-      await expect(page.getByRole("heading", { level: 3, name: categoria, exact: true })).toBeVisible();
+    for (const category of categoriesOf(CATALOG)) {
+      await expect(page.getByRole("heading", { level: 3, name: category, exact: true })).toBeVisible();
     }
 
     for (const p of CATALOG) {
-      const fila = page.getByTestId("concepto").filter({ has: page.getByText(p.concepto, { exact: true }) });
-      await expect(fila, p.concepto).toBeVisible();
-      await expect(fila).toContainText(mx0(p.precio));
-      await expect(fila).toContainText(`por ${p.unidad}`);
-      await expect(fila.getByRole("button", { name: `Editar ${p.concepto}` })).toBeVisible();
-      await expect(fila.getByRole("button", { name: `Borrar ${p.concepto}` })).toBeVisible();
+      const row = page.getByTestId("concepto").filter({ has: page.getByText(p.concept, { exact: true }) });
+      await expect(row, p.concept).toBeVisible();
+      await expect(row).toContainText(mx0(p.price));
+      await expect(row).toContainText(`por ${p.unit}`);
+      await expect(row.getByRole("button", { name: `Editar ${p.concept}` })).toBeVisible();
+      await expect(row.getByRole("button", { name: `Borrar ${p.concept}` })).toBeVisible();
     }
     await expectNoHorizontalOverflow(page);
   });
 
   test("el buscador filtra la lista por concepto o categoría", async ({ page }) => {
     await page.goto("/precios");
-    const buscar = page.getByRole("searchbox", { name: "Buscar en tu lista" });
-    await buscar.fill("plomeria");
+    const search = page.getByRole("searchbox", { name: "Buscar en tu lista" });
+    await search.fill("plomeria");
     await expect(page.getByRole("heading", { level: 3, name: "Plomería", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 3, name: "Pintura", exact: true })).toHaveCount(0);
 
-    await buscar.fill("esmalte");
+    await search.fill("esmalte");
     await expect(page.getByTestId("concepto")).toHaveCount(1);
     await expect(page.getByTestId("concepto")).toContainText("Pintura de esmalte en herrería");
 
-    await buscar.fill("zzz");
+    await search.fill("zzz");
     await expect(page.getByText("Nada en tu lista se llama «zzz».")).toBeVisible();
     await page.getByRole("button", { name: "Borrar la búsqueda" }).click();
-    await expect(buscar).toHaveValue("");
+    await expect(search).toHaveValue("");
     await expect(page.getByRole("heading", { level: 3, name: "Pintura", exact: true })).toBeVisible();
   });
 
   test("agrega un concepto en una categoría nueva, lo edita y lo borra", async ({ page }, info) => {
-    const categoria = `Climas ${info.project.name}`;
-    const concepto = `Instalación de minisplit 1 ton ${info.project.name}`;
+    const category = `Climas ${info.project.name}`;
+    const concept = `Instalación de minisplit 1 ton ${info.project.name}`;
     await page.goto("/precios");
 
     // Con la lista llena, agregar queda cerrado para que la lista se vea primero.
     await expect(page.getByRole("form", { name: "Agregar concepto" })).toHaveCount(0);
     await page.getByRole("button", { name: /Agregar un concepto/ }).click();
-    const alta = page.getByRole("form", { name: "Agregar concepto" });
-    await alta.getByLabel("Concepto", { exact: true }).fill(concepto);
-    await alta.getByLabel("Categoría", { exact: true }).fill(categoria);
-    await alta.getByLabel("Unidad").selectOption("servicio");
-    await alta.getByLabel("Costo (opcional)").fill("1900");
-    await alta.getByLabel("Aumento %").fill("50");
+    const created = page.getByRole("form", { name: "Agregar concepto" });
+    await created.getByLabel("Concepto", { exact: true }).fill(concept);
+    await created.getByLabel("Categoría", { exact: true }).fill(category);
+    await created.getByLabel("Unidad").selectOption("servicio");
+    await created.getByLabel("Costo (opcional)").fill("1900");
+    await created.getByLabel("Aumento %").fill("50");
     // El precio sugerido sale del costo y el aumento.
-    await expect(alta.getByLabel("Precio de venta")).toHaveValue("2850");
-    await alta.getByRole("button", { name: "Agregar a mi lista" }).click();
+    await expect(created.getByLabel("Precio de venta")).toHaveValue("2850");
+    await created.getByRole("button", { name: "Agregar a mi lista" }).click();
 
-    await expect(page.getByText(`Agregaste «${concepto}» en ${categoria}.`)).toBeVisible();
-    await expect(page.getByRole("heading", { level: 3, name: categoria, exact: true })).toBeVisible();
-    const fila = page.getByTestId("concepto").filter({ has: page.getByText(concepto, { exact: true }) });
-    await expect(fila).toContainText(mx0(2850));
-    await expect(fila).toContainText("por servicio");
-    await expect(fila).toContainText(`Costo ${mx2(1900)} · Ganancia ${mx2(950)} (33% del precio)`);
+    await expect(page.getByText(`Agregaste «${concept}» en ${category}.`)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 3, name: category, exact: true })).toBeVisible();
+    const row = page.getByTestId("concepto").filter({ has: page.getByText(concept, { exact: true }) });
+    await expect(row).toContainText(mx0(2850));
+    await expect(row).toContainText("por servicio");
+    await expect(row).toContainText(`Costo ${mx2(1900)} · Ganancia ${mx2(950)} (33% del precio)`);
 
     // Editar: al cambiar el precio se recalcula el aumento.
-    await fila.getByRole("button", { name: `Editar ${concepto}` }).click();
-    const edicion = page.getByRole("form", { name: `Editar ${concepto}` });
-    await edicion.getByLabel("Precio de venta").fill("3100");
-    await expect(edicion.getByLabel("Aumento %")).toHaveValue("63.2");
-    await edicion.getByRole("button", { name: "Guardar cambios" }).click();
+    await row.getByRole("button", { name: `Editar ${concept}` }).click();
+    const editMode = page.getByRole("form", { name: `Editar ${concept}` });
+    await editMode.getByLabel("Precio de venta").fill("3100");
+    await expect(editMode.getByLabel("Aumento %")).toHaveValue("63.2");
+    await editMode.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Cambios guardados.")).toBeVisible();
-    await expect(fila).toContainText(mx0(3100));
+    await expect(row).toContainText(mx0(3100));
 
     // Queda guardado en el servidor.
     await page.reload();
-    await expect(fila).toContainText(mx0(3100));
+    await expect(row).toContainText(mx0(3100));
 
-    await fila.getByRole("button", { name: `Borrar ${concepto}` }).click();
-    const dialogo = page.getByRole("alertdialog");
-    await expect(dialogo).toContainText(`¿Borrar «${concepto}»?`);
-    await dialogo.getByRole("button", { name: "Borrar concepto" }).click();
-    await expect(page.getByText(`Borraste «${concepto}».`)).toBeVisible();
-    await expect(fila).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 3, name: categoria, exact: true })).toHaveCount(0);
+    await row.getByRole("button", { name: `Borrar ${concept}` }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText(`¿Borrar «${concept}»?`);
+    await dialog.getByRole("button", { name: "Borrar concepto" }).click();
+    await expect(page.getByText(`Borraste «${concept}».`)).toBeVisible();
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 3, name: category, exact: true })).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByText(concepto, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(concept, { exact: true })).toHaveCount(0);
   });
 
   test("importa una lista pegada con vista previa de filas válidas y con error", async ({ page }, info) => {
-    const categoria = `Refrigeración ${info.project.name}`;
+    const category = `Refrigeración ${info.project.name}`;
     const a = `Carga de gas R410 ${info.project.name}`;
     const b = `Mantenimiento de minisplit ${info.project.name}`;
     await page.goto("/precios");
@@ -105,37 +105,37 @@ test.describe("Mis precios (/precios)", () => {
     // Pegar una lista se usa poco: está cerrada hasta que se abre.
     await expect(page.getByLabel("Lista para pegar")).toBeHidden();
     await page.getByRole("button", { name: /Pegar una lista/ }).click();
-    const lista = page.getByLabel("Lista para pegar");
-    await lista.fill(
+    const list = page.getByLabel("Lista para pegar");
+    await list.fill(
       [
         "Concepto\tUnidad\tPrecio\tCategoría\tCosto",
-        `${a}\tkg\t$450\t${categoria}\t300`,
-        `${b}\tservicio\t650\t${categoria}`,
+        `${a}\tkg\t$450\t${category}\t300`,
+        `${b}\tservicio\t650\t${category}`,
         "Sin precio\tservicio",
       ].join("\n")
     );
 
-    const vista = page.getByTestId("vista-previa");
-    await expect(vista).toContainText("2 filas listas · 1 con error");
-    await expect(vista).toContainText("con encabezado");
-    await expect(vista.getByRole("list", { name: "Filas que se van a cargar" })).toContainText(a);
-    await expect(vista.getByRole("list", { name: "Filas con error" })).toContainText("Fila 4: Falta el precio.");
+    const view = page.getByTestId("vista-previa");
+    await expect(view).toContainText("2 filas listas · 1 con error");
+    await expect(view).toContainText("con encabezado");
+    await expect(view.getByRole("list", { name: "Filas que se van a cargar" })).toContainText(a);
+    await expect(view.getByRole("list", { name: "Filas con error" })).toContainText("Fila 4: Falta el precio.");
 
     await page.getByRole("button", { name: "Cargar 2 conceptos" }).click();
     await expect(page.getByText("Se cargaron 2 conceptos; 1 fila quedó fuera.")).toBeVisible();
-    await expect(lista).toHaveValue("");
-    await expect(page.getByRole("heading", { level: 3, name: categoria, exact: true })).toBeVisible();
+    await expect(list).toHaveValue("");
+    await expect(page.getByRole("heading", { level: 3, name: category, exact: true })).toBeVisible();
 
     await page.reload();
-    const filaA = page.getByTestId("concepto").filter({ has: page.getByText(a, { exact: true }) });
-    await expect(filaA).toContainText(mx0(450));
-    await expect(filaA).toContainText("por kg");
+    const rowA = page.getByTestId("concepto").filter({ has: page.getByText(a, { exact: true }) });
+    await expect(rowA).toContainText(mx0(450));
+    await expect(rowA).toContainText("por kg");
     await expect(page.getByTestId("concepto").filter({ has: page.getByText(b, { exact: true }) })).toContainText(mx0(650));
   });
 });
 
 test.describe("Mi negocio (/negocio)", () => {
-  test("cambia los datos y salen en la página del cliente; una CLABE mal escrita se avisa", async ({ page, cliente }, info) => {
+  test("cambia los datos y salen en la página del cliente; una CLABE mal escrita se avisa", async ({ page, client }, info) => {
     await page.goto("/negocio");
     const form = page.getByRole("form", { name: "Datos del negocio" });
     await expect(form.getByLabel("Nombre del negocio")).toHaveValue("Impermeabilizaciones Valenzuela");
@@ -149,14 +149,14 @@ test.describe("Mi negocio (/negocio)", () => {
     await expect(page.getByText("Datos del negocio guardados.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
-    await cliente.goto("/pagar/e2e-aceptada");
-    await expect(cliente.getByText(`Banco ${info.project.name}`)).toBeVisible();
+    await client.goto("/pagar/e2e-aceptada");
+    await expect(client.getByText(`Banco ${info.project.name}`)).toBeVisible();
 
     await form.getByLabel("Banco (opcional)").fill("BBVA");
     // Sin esperar la respuesta, la recarga puede llegar antes que el guardado.
-    const guardado = page.waitForResponse((r) => r.request().method() !== "GET" && r.url().includes("/api/") && r.ok());
+    const saved = page.waitForResponse((r) => r.request().method() !== "GET" && r.url().includes("/api/") && r.ok());
     await form.getByRole("button", { name: "Guardar datos" }).click();
-    await guardado;
+    await saved;
     await page.reload();
     await expect(form.getByLabel("Banco (opcional)")).toHaveValue("BBVA");
   });

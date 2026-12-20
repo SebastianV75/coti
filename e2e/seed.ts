@@ -2,58 +2,58 @@ import type { LineItem, Quote, QuoteStatus } from "../lib/types";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-function item(descripcion: string, cantidad: number, unidad: string, precioUnitario: number): LineItem {
-  return { descripcion, cantidad, unidad, precioUnitario, total: round2(cantidad * precioUnitario) };
+function item(description: string, quantity: number, unit: string, unitPrice: number): LineItem {
+  return { description, quantity, unit, unitPrice, total: round2(quantity * unitPrice) };
 }
 
 function quote(
   id: string,
   folio: string,
   status: QuoteStatus,
-  cliente: Quote["cliente"],
-  oficio: string,
-  descripcion: string,
+  client: Quote["client"],
+  trade: string,
+  description: string,
   items: LineItem[],
-  diasAtras: number,
+  daysAgo: number,
   over: Partial<Quote> = {}
 ): Quote {
   const subtotal = round2(items.reduce((s, i) => s + i.total, 0));
   const iva = round2(subtotal * 0.16);
   const total = round2(subtotal + iva);
-  const createdAt = new Date(Date.now() - diasAtras * 86_400_000).toISOString();
+  const createdAt = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
   return {
     id,
     folio,
     createdAt,
     status,
-    cliente,
-    trabajo: { oficio, descripcion, areaM2: null, notas: `Notas de ${id}.`, cuando: "Esta semana" },
+    client,
+    job: { trade, description, areaM2: null, notes: `Notas de ${id}.`, timing: "Esta semana" },
     items,
     subtotal,
     iva,
     total,
-    anticipo: round2(total * 0.5),
-    anticipoRegla: { tipo: "porcentaje", valor: 50 },
-    transcripcion: `Transcripción de ${id}.`,
-    mensaje: `Hola ${cliente.nombre.split(" ")[0]}, le comparto la cotización.`,
+    deposit: round2(total * 0.5),
+    depositRule: { type: "percent", value: 50 },
+    transcript: `Transcripción de ${id}.`,
+    message: `Hola ${client.name.split(" ")[0]}, le comparto la cotización.`,
     steps: [],
     followUpAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
-    ...(status === "anticipo_pagado" ? { pagadoAt: createdAt } : {}),
-    fotos: 1,
-    origen: "agente",
+    ...(status === "deposit_paid" ? { paidAt: createdAt } : {}),
+    photos: 1,
+    origin: "agent",
     ...over,
   };
 }
 
-const dias = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
 
 /** Datos conocidos: un registro por estado, con teléfonos de 10 y 13 dígitos. */
 export const SEED: Quote[] = [
   quote(
     "e2e-pagada",
     "COT-2026-0101",
-    "anticipo_pagado",
-    { nombre: "Laura Mendoza", telefono: "5213318425590", direccion: "Av. Guadalupe 1420, Chapalita" },
+    "deposit_paid",
+    { name: "Laura Mendoza", phone: "5213318425590", address: "Av. Guadalupe 1420, Chapalita" },
     "impermeabilizacion",
     "Impermeabilización de azotea de 78 m²",
     [item("Limpieza y preparación de superficie", 78, "m²", 35), item("Impermeabilizante acrílico 5 años (3 capas)", 78, "m²", 210)],
@@ -62,35 +62,35 @@ export const SEED: Quote[] = [
   quote(
     "e2e-enviada",
     "COT-2026-0102",
-    "enviada",
-    { nombre: "Roberto Salas", telefono: "5213316772210", direccion: "Calle Volcán Vesubio 88" },
+    "sent",
+    { name: "Roberto Salas", phone: "5213316772210", address: "Calle Volcán Vesubio 88" },
     "pintura",
     "Pintura de casa completa por dentro",
     [
-      { ...item("Resane y plastecido de muros", 48, "m²", 120), fuente: "estimado" },
-      { ...item("Pintura vinílica interior (2 manos)", 210, "m²", 95), calculo: "14 × 15 = 210 m²", fuente: "foto" },
+      { ...item("Resane y plastecido de muros", 48, "m²", 120), source: "estimate" },
+      { ...item("Pintura vinílica interior (2 manos)", 210, "m²", 95), calculation: "14 × 15 = 210 m²", source: "photo" },
     ],
     10,
     // Enviada hace 4 días y con el seguimiento ya vencido: sale en "Seguimiento de hoy".
-    { enviadaAt: dias(-4), followUpAt: dias(-1) }
+    { sentAt: days(-4), followUpAt: days(-1) }
   ),
   quote(
     "e2e-aceptada",
     "COT-2026-0103",
-    "aceptada",
-    { nombre: "Casa Ferretera del Sur", telefono: "5213330109988", direccion: "Av. Colón 640, Centro" },
+    "accepted",
+    { name: "Casa Ferretera del Sur", phone: "5213330109988", address: "Av. Colón 640, Centro" },
     "electricidad",
     "Cambio de centro de carga y 6 contactos",
     [item("Cambio de centro de carga", 1, "servicio", 2800), item("Salida nueva de contacto", 6, "punto", 780)],
     8,
     // Aceptada y sin anticipo, con el seguimiento de hoy.
-    { enviadaAt: dias(-7), followUpAt: dias(0) }
+    { sentAt: days(-7), followUpAt: days(0) }
   ),
   quote(
     "e2e-perdida",
     "COT-2026-0104",
-    "perdida",
-    { nombre: "Ana Karen Ríos", telefono: "5213315550012", direccion: "Paseo de los Virreyes 231" },
+    "lost",
+    { name: "Ana Karen Ríos", phone: "5213315550012", address: "Paseo de los Virreyes 231" },
     "plomeria",
     "Reparación de fuga en baño principal",
     [item("Visita y diagnóstico", 1, "servicio", 450), item("Reparación de fuga en muro", 1, "servicio", 1650)],
@@ -99,9 +99,9 @@ export const SEED: Quote[] = [
   quote(
     "e2e-borrador",
     "COT-2026-0105",
-    "borrador",
+    "draft",
     // Teléfono de 10 dígitos: el link de WhatsApp debe anteponer el 52.
-    { nombre: "Mario Pérez", telefono: "33 1234 5678", direccion: "Calle Hidalgo 12, Zapopan" },
+    { name: "Mario Pérez", phone: "33 1234 5678", address: "Calle Hidalgo 12, Zapopan" },
     "albanileria",
     "Muro de block de 12 cm en patio",
     [item("Muro de block (12 cm)", 10, "m²", 620)],

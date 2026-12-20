@@ -6,12 +6,12 @@ export async function register() {
     // Las rutas atrapan sus errores (lib/errors.ts) y onRequestError no los ve: se avisan aquí.
     // Va por globalThis porque lib/errors.ts también llega al navegador y no puede importar posthog-node.
     const { getPostHogServer } = await import("./lib/posthog-server");
-    globalThis.cotiReportarError = (err) => getPostHogServer()?.captureException(err);
+    globalThis.cotiReportError = (err) => getPostHogServer()?.captureException(err);
 
     const url = process.env.DATABASE_URL?.trim();
     if (url) {
-      const { migrar } = await import("./lib/db/migrar");
-      await migrar(url);
+      const { runMigrations } = await import("./lib/db/migrar");
+      await runMigrations(url);
     }
 
     // Sin llave de IA nunca se transcribe; COTI_PRELOAD=0 lo apaga.

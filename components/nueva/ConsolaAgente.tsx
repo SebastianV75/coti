@@ -1,12 +1,12 @@
 import { CheckIcon } from "lucide-react";
-import Enlace from "@/components/Enlace";
-import TicketImpreso from "@/components/nueva/TicketImpreso";
-import { PASOS_EN_CURSO, type useGenerar } from "@/components/nueva/useGenerar";
+import AppLink from "@/components/Enlace";
+import PrintedTicket from "@/components/nueva/TicketImpreso";
+import { STEPS_IN_PROGRESS, type useGenerate } from "@/components/nueva/useGenerar";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
 /** Lo que se ve antes de generar: en infinitivo, porque todavía no empieza. */
-const PASOS_PREVIOS = [
+const PREVIOUS_STEPS = [
   "Escuchar la nota de voz",
   "Leer las fotos del trabajo",
   "Buscar en tus precios",
@@ -15,16 +15,16 @@ const PASOS_PREVIOS = [
 ];
 
 /** El avance del agente y, al terminar, el ticket con la cotización. */
-export default function ConsolaAgente({
-  generacion,
+export default function AgentConsole({
+  generation,
   ref,
   ticketRef,
 }: {
-  generacion: ReturnType<typeof useGenerar>;
+  generation: ReturnType<typeof useGenerate>;
   ref: React.Ref<HTMLElement>;
   ticketRef: React.Ref<HTMLDivElement>;
 }) {
-  const { phase, waitIndex, steps, quote, demo, limited } = generacion;
+  const { phase, waitIndex, steps, quote, demo, limited } = generation;
   const busy = phase === "working";
   const statusLabel =
     phase === "done" ? "Listo" : busy ? "Trabajando" : phase === "error" ? "Se detuvo" : "Agente Coti";
@@ -56,7 +56,7 @@ export default function ConsolaAgente({
         </div>
 
         {/* El ticket sale impreso por la ranura, arriba del registro de pasos. */}
-        {phase === "done" && quote && <TicketImpreso ref={ticketRef} quote={quote} />}
+        {phase === "done" && quote && <PrintedTicket ref={ticketRef} quote={quote} />}
 
         <div className="px-5 py-5">
           {phase === "done" && <p className="type-label mb-4 text-console-muted">Cómo la armé</p>}
@@ -66,7 +66,7 @@ export default function ConsolaAgente({
                 Cuando le des generar, Coti va a hacer esto por ti:
               </p>
               <ol className="flex flex-col gap-3">
-                {PASOS_PREVIOS.map((p, i) => (
+                {PREVIOUS_STEPS.map((p, i) => (
                   <li key={p} className="type-body-sm flex items-baseline gap-3 text-console-muted">
                     <span className="type-code w-6 shrink-0 text-console-subtle">
                       {String(i + 1).padStart(2, "0")}
@@ -80,7 +80,7 @@ export default function ConsolaAgente({
 
           {busy && steps.length === 0 && (
             <ol className="animate-fade-in flex flex-col gap-3 py-1">
-              {PASOS_EN_CURSO.map((p, i) => (
+              {STEPS_IN_PROGRESS.map((p, i) => (
                 <li
                   key={p}
                   className={cn(
@@ -132,9 +132,9 @@ export default function ConsolaAgente({
 
       <p className="type-caption px-1 text-muted-foreground">
         Coti no inventa precios: usa tu catálogo de{" "}
-        <Enlace href="/precios" className="font-semibold text-foreground underline underline-offset-2">
+        <AppLink href="/precios" className="font-semibold text-foreground underline underline-offset-2">
           Mis precios
-        </Enlace>
+        </AppLink>
         . Si falta un dato, lo deja anotado para la visita.
       </p>
     </aside>

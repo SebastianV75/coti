@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getQuotePublica } from "@/lib/quote-store";
-import { negocioPorId } from "@/lib/business-store";
+import { getPublicQuote } from "@/lib/quote-store";
+import { businessById } from "@/lib/business-store";
 import { errorResponse, toErrorResponse } from "@/lib/errors";
 import { parseId } from "@/lib/schemas";
 import { buildQuotePdf } from "@/lib/pdf";
-import { urlPublica } from "@/lib/business";
+import { publicUrl } from "@/lib/business";
 import { contentEtag, etagMatches } from "@/lib/etag";
 
 export const runtime = "nodejs";
@@ -19,15 +19,15 @@ function safeFilename(folio: string): string {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const id = parseId((await params).id);
-    const publica = await getQuotePublica(id);
-    const business = publica && (await negocioPorId(publica.negocioId));
-    if (!publica || !business) return errorResponse("No encontramos esa cotización.", 404);
+    const publicValue = await getPublicQuote(id);
+    const business = publicValue && (await businessById(publicValue.businessId));
+    if (!publicValue || !business) return errorResponse("No encontramos esa cotización.", 404);
 
-    const { quote } = publica;
+    const { quote } = publicValue;
 
     // Se revalida siempre (la cotización puede cambiar), pero si no cambió se evita armar y mandar el PDF.
     // El link de pago del PDF usa la URL pública configurada o, si no hay, el origen de esta petición.
-    const baseUrl = urlPublica() || req.nextUrl.origin;
+    const baseUrl = publicUrl() || req.nextUrl.origin;
     const etag = contentEtag({ quote, business, baseUrl });
     if (etagMatches(req.headers.get("if-none-match"), etag)) {
       return new NextResponse(null, {

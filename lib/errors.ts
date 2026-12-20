@@ -41,13 +41,13 @@ export function errorResponse(message: string, status: number, headers?: Record<
 
 declare global {
   /** Lo pone instrumentation.ts en el servidor para mandar las fallas internas a PostHog. */
-  var cotiReportarError: ((err: unknown) => void) | undefined;
+  var cotiReportError: ((err: unknown) => void) | undefined;
 }
 
 /** Convierte cualquier excepción en una respuesta segura (sin stack ni rutas internas). */
 export function toErrorResponse(err: unknown, context = "api") {
   if (err instanceof AppError) return errorResponse(err.message, err.status, err.headers);
   console.error(`[coti] error en ${context}:`, err);
-  globalThis.cotiReportarError?.(err);
+  globalThis.cotiReportError?.(err);
   return errorResponse(INTERNAL_MESSAGE, 500);
 }

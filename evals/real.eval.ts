@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CONTEXTO } from "@/tests/unit/helpers";
+import { CONTEXT } from "@/tests/unit/helpers";
 import { CASES } from "./cases";
 import { checkCase, failures, table, type CaseResult } from "./check";
 
@@ -54,11 +54,11 @@ afterAll(() => {
 
 describe.skipIf(!hasKey).concurrent("evals del agente contra Claude real", () => {
   for (const c of CASES) {
-    it(`${c.id}: ${c.titulo}`, async () => {
+    it(`${c.id}: ${c.title}`, async () => {
       const { runAgent } = await import("@/lib/agent");
-      const images = c.foto ? [{ buffer: readFileSync(path.join(process.cwd(), c.foto)), mimeType: "image/jpeg" }] : [];
-      const q = await runAgent({ images, note: c.nota }, CONTEXTO);
-      raw[c.id] = { items: q.items, faltantes: q.faltantes, trabajo: q.trabajo, mensaje: q.mensaje, steps: q.steps };
+      const images = c.photo ? [{ buffer: readFileSync(path.join(process.cwd(), c.photo)), mimeType: "image/jpeg" }] : [];
+      const q = await runAgent({ images, note: c.note }, CONTEXT);
+      raw[c.id] = { items: q.items, missing: q.missing, job: q.job, message: q.message, steps: q.steps };
       const r = checkCase(c, q);
       results.push(r);
       expect(r.checks.filter((x) => !x.ok)).toEqual([]);

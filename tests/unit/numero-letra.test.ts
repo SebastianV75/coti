@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { totalConLetra } from "@/lib/numero-letra";
+import { totalInWords } from "@/lib/numero-letra";
 
 describe("totalConLetra", () => {
   it.each([
@@ -25,17 +25,17 @@ describe("totalConLetra", () => {
     [21000000, "Veintiún millones de pesos 00/100 M.N."],
     [1.05, "Un peso 05/100 M.N."],
     [0.5, "Cero pesos 50/100 M.N."],
-  ])("%s", (monto, esperado) => {
-    expect(totalConLetra(monto)).toBe(esperado);
+  ])("%s", (amount, expected) => {
+    expect(totalInWords(amount)).toBe(expected);
   });
 
   it("redondea los centavos sin perder el acarreo", () => {
-    expect(totalConLetra(99.999)).toBe("Cien pesos 00/100 M.N.");
-    expect(totalConLetra(1234.567)).toBe("Mil doscientos treinta y cuatro pesos 57/100 M.N.");
+    expect(totalInWords(99.999)).toBe("Cien pesos 00/100 M.N.");
+    expect(totalInWords(1234.567)).toBe("Mil doscientos treinta y cuatro pesos 57/100 M.N.");
   });
 
   it("devuelve vacío con valores no finitos", () => {
-    expect(totalConLetra(NaN)).toBe("");
-    expect(totalConLetra(Infinity)).toBe("");
+    expect(totalInWords(NaN)).toBe("");
+    expect(totalInWords(Infinity)).toBe("");
   });
 });

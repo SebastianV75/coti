@@ -1,39 +1,39 @@
-import Contenedor from "@/components/Contenedor";
-import Cambio from "@/components/Cambio";
-import Enlace from "@/components/Enlace";
-import { gananciaEstimada, sinCostos } from "@/lib/ganancia";
+import Container from "@/components/Contenedor";
+import ChangedValue from "@/components/Cambio";
+import AppLink from "@/components/Enlace";
+import { estimatedProfit, noCosts } from "@/lib/ganancia";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, ChevronDownIcon, MessageSquareQuoteIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import StatusBadge from "@/components/StatusBadge";
 import QuoteActions from "@/components/QuoteActions";
-import CompletarDatos from "@/components/CompletarDatos";
-import GananciaEstimada from "@/components/GananciaEstimada";
-import AgregarConceptos from "@/components/editar/AgregarConceptos";
-import EditarCotizacion from "@/components/editar/EditarCotizacion";
+import CompleteDetails from "@/components/CompletarDatos";
+import EstimatedProfit from "@/components/GananciaEstimada";
+import AddConcepts from "@/components/editar/AgregarConceptos";
+import EditQuote from "@/components/editar/EditarCotizacion";
 import { listCatalog } from "@/lib/catalog-store";
-import { partidasEditables, preguntasDeCantidad } from "@/lib/editar-partidas";
+import { editableLineItems, quantityQuestions } from "@/lib/editar-partidas";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import Ruler from "@/components/Ruler";
-import Sello from "@/components/Sello";
+import Stamp from "@/components/Sello";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { cache } from "react";
 import { getQuote } from "@/lib/quote-store";
-import { etiquetaAnticipo } from "@/lib/anticipo";
-import { condicionesDe } from "@/lib/business";
-import { estaVencida } from "@/lib/seguimiento";
-import { requireNegocio } from "@/lib/sesion";
+import { depositLabel } from "@/lib/anticipo";
+import { termsOf } from "@/lib/business";
+import { isOverdue } from "@/lib/seguimiento";
+import { requireBusiness } from "@/lib/sesion";
 
 // Una sola lectura por petición para los metadatos y la página.
-const loadQuote = cache(async (id: string) => getQuote((await requireNegocio()).id, id));
-import { calculoTexto, money2, longDate, relative, telefonoMx, TEXTO } from "@/lib/format";
-import { etiquetaOficio } from "@/lib/catalog";
+const loadQuote = cache(async (id: string) => getQuote((await requireBusiness()).id, id));
+import { calculationText, money2, longDate, relative, mxPhone, TEXT } from "@/lib/format";
+import { tradeLabel } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
-import { datosPorCompletar, faltaTelefono, quitarFaltantes } from "@/lib/cliente";
+import { detailsToComplete, missingPhone, removeMissing } from "@/lib/cliente";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +46,7 @@ export async function generateMetadata({
   const { id } = await params;
   const quote = await loadQuote(id);
   return {
-    title: quote ? `${quote.cliente.nombre || "Cotización"} · ${quote.folio}` : "Cotización no encontrada",
+    title: quote ? `${quote.client.name || "Cotización"} · ${quote.folio}` : "Cotización no encontrada",
     robots: { index: false, follow: false },
   };
 }
@@ -59,45 +59,45 @@ export default async function QuotePage({
   const { id } = await params;
   const quote = await loadQuote(id);
   if (!quote) notFound();
-  const business = await requireNegocio();
-  const condiciones = condicionesDe(quote, business);
-  const vencida = estaVencida(quote.status, quote.createdAt, condiciones.vigenciaDias);
-  const costos = gananciaEstimada(quote.items);
-  const falta = datosPorCompletar(quote);
-  const editable = partidasEditables(quote.status);
+  const business = await requireBusiness();
+  const terms = termsOf(quote, business);
+  const overdue = isOverdue(quote.status, quote.createdAt, terms.validityDays);
+  const costs = estimatedProfit(quote.items);
+  const absent = detailsToComplete(quote);
+  const editable = editableLineItems(quote.status);
   // Para agregar conceptos: Mis precios sin costos, que no salen del servidor.
-  const catalogo = editable
-    ? (await listCatalog(business.id)).map(({ id, concepto, unidad, precio, categoria }) => ({ id, concepto, unidad, precio, categoria }))
+  const catalog = editable
+    ? (await listCatalog(business.id)).map(({ id, concept, unit, price, category }) => ({ id, concept, unit, price, category }))
     : [];
   // Cantidades que la nota no traía y que Coti puede preguntar: solo si las partidas se pueden cambiar.
-  const cantidades = editable ? preguntasDeCantidad(quote.faltantes, catalogo, quote.items) : [];
+  const quantities = editable ? quantityQuestions(quote.missing, catalog, quote.items) : [];
   // Si Coti todavía pregunta algo, ese es el siguiente paso y el único botón azul.
-  const preguntando = falta.nombre || falta.telefono || cantidades.length > 0;
+  const asking = absent.name || absent.phone || quantities.length > 0;
   // En $0.00 y sin cantidades que preguntar: lo primero es elegir los conceptos.
-  const sinConceptos = editable && quote.items.length === 0;
-  const pideConceptos = sinConceptos && cantidades.length === 0;
-  const conceptos = <AgregarConceptos quoteId={quote.id} catalogo={catalogo} />;
+  const noConcepts = editable && quote.items.length === 0;
+  const asksConcepts = noConcepts && quantities.length === 0;
+  const concepts = <AddConcepts quoteId={quote.id} catalog={catalog} />;
   // Lo que pregunta la tarjeta "Coti pregunta" no se repite en la lista de la visita.
-  const preguntado = new Set(cantidades.map((c) => c.faltante));
-  const porConfirmar = quitarFaltantes(quote.faltantes, { nombre: true, telefono: true }).filter((f) => !preguntado.has(f));
+  const asked = new Set(quantities.map((c) => c.missingItem));
+  const toConfirm = removeMissing(quote.missing, { name: true, phone: true }).filter((f) => !asked.has(f));
 
   // El key evita el aviso de React en dev: este elemento nace en el servidor y EditarCotizacion
   // (cliente) lo pinta junto al botón Editar, y React lo valida como si viniera en una lista.
-  const encabezado = (
+  const header = (
     <div key="encabezado" className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="type-title-lg min-w-0 break-words text-foreground">
-          {quote.cliente.nombre || "Cliente sin nombre"}
+          {quote.client.name || "Cliente sin nombre"}
         </h1>
-        <Cambio valor={quote.status}>
-          <StatusBadge status={quote.status} vencida={vencida} />
-        </Cambio>
+        <ChangedValue value={quote.status}>
+          <StatusBadge status={quote.status} overdue={overdue} />
+        </ChangedValue>
       </div>
       <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
         <Folio>{quote.folio}</Folio>
         <span>
           creada {relative(quote.createdAt)} ·{" "}
-          {etiquetaOficio(quote.trabajo.oficio)}
+          {tradeLabel(quote.job.trade)}
         </span>
       </p>
     </div>
@@ -108,26 +108,26 @@ export default async function QuotePage({
     acciones, el ticket y, al final, lo de consulta. En escritorio, el ticket a la izquierda y lo
     demás en la columna derecha, en ese mismo orden.
   */
-  const cuerpo = (
+  const body = (
     <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:gap-y-4">
       <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1">
-        {preguntando && (
-          <CompletarDatos
+        {asking && (
+          <CompleteDetails
             quoteId={quote.id}
-            falta={falta}
-            cantidades={cantidades}
-            partidas={quote.items.map((it) => it.cantidad)}
+            absent={absent}
+            quantities={quantities}
+            lineItems={quote.items.map((it) => it.quantity)}
           />
         )}
-        {pideConceptos && conceptos}
+        {asksConcepts && concepts}
         <QuoteActions
-          quote={sinCostos(quote)}
-          preguntando={preguntando}
-          vencida={vencida}
-          sinTelefono={faltaTelefono(quote.cliente)}
-          anticipo={
+          quote={noCosts(quote)}
+          asking={asking}
+          overdue={overdue}
+          noPhone={missingPhone(quote.client)}
+          deposit={
             editable && quote.total > 0
-              ? { costo: costos.sinCosto === 0 ? costos.costo : null, condicionesPago: condiciones.condicionesPago }
+              ? { cost: costs.noCost === 0 ? costs.cost : null, paymentTerms: terms.paymentTerms }
               : null
           }
         />
@@ -141,8 +141,8 @@ export default async function QuotePage({
             <div className="flex items-start justify-between gap-4">
               <div className="flex min-w-0 flex-col gap-1">
                 <Logo size="sm" />
-                <p className="type-micro text-muted-foreground">{business.nombre}</p>
-                {business.giro && <p className="type-micro text-muted-foreground">{business.giro}</p>}
+                <p className="type-micro text-muted-foreground">{business.name}</p>
+                {business.industry && <p className="type-micro text-muted-foreground">{business.industry}</p>}
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1 text-right">
                 <p className="type-eyebrow text-muted-foreground">Cotización</p>
@@ -157,22 +157,22 @@ export default async function QuotePage({
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="type-eyebrow text-muted-foreground">Para</p>
                 <p className="type-heading break-words text-foreground">
-                  {quote.cliente.nombre || "Cliente sin nombre"}
+                  {quote.client.name || "Cliente sin nombre"}
                 </p>
                 <p className="type-caption break-words text-muted-foreground">
-                  {quote.cliente.direccion || TEXTO.sinDireccion}
+                  {quote.client.address || TEXT.noAddress}
                 </p>
-                {quote.cliente.telefono && (
-                  <p className="type-caption tnum text-muted-foreground">Tel. {telefonoMx(quote.cliente.telefono)}</p>
+                {quote.client.phone && (
+                  <p className="type-caption tnum text-muted-foreground">Tel. {mxPhone(quote.client.phone)}</p>
                 )}
               </div>
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="type-eyebrow text-muted-foreground">Trabajo</p>
                 <p className="type-body-sm break-words font-medium text-foreground">
-                  {quote.trabajo.descripcion}
+                  {quote.job.description}
                 </p>
                 <p className="type-caption text-muted-foreground">
-                  Inicio: {quote.trabajo.cuando || TEXTO.sinFecha}
+                  Inicio: {quote.job.timing || TEXT.noDate}
                 </p>
               </div>
             </div>
@@ -196,15 +196,15 @@ export default async function QuotePage({
                     {/* En celular: concepto e importe arriba, cantidad por precio abajo. */}
                     <div className="flex items-start justify-between gap-3 sm:contents">
                       <div className="flex min-w-0 flex-col gap-0.5">
-                        <span className="type-body-sm break-words text-foreground">{it.descripcion}</span>
-                        {calculoTexto(it) && (
+                        <span className="type-body-sm break-words text-foreground">{it.description}</span>
+                        {calculationText(it) && (
                           <span
                             className={cn(
                               "type-micro break-words",
-                              it.fuente === "estimado" ? "text-warning" : "text-muted-foreground"
+                              it.source === "estimate" ? "text-warning" : "text-muted-foreground"
                             )}
                           >
-                            {calculoTexto(it)}
+                            {calculationText(it)}
                           </span>
                         )}
                       </div>
@@ -213,13 +213,13 @@ export default async function QuotePage({
                       </span>
                     </div>
                     <p className="type-code mt-1 text-muted-foreground sm:hidden">
-                      {it.cantidad} {it.unidad} × {money2(it.precioUnitario)}
+                      {it.quantity} {it.unit} × {money2(it.unitPrice)}
                     </p>
                     <span className="type-code hidden text-right text-muted-foreground sm:block">
-                      {it.cantidad} {it.unidad}
+                      {it.quantity} {it.unit}
                     </span>
                     <span className="type-caption tnum hidden text-right text-muted-foreground sm:block">
-                      {money2(it.precioUnitario)}
+                      {money2(it.unitPrice)}
                     </span>
                   </li>
                 ))}
@@ -229,7 +229,7 @@ export default async function QuotePage({
             {/* El sello cae en el hueco junto a los totales: no tapa ningún importe. */}
             <div className="flex flex-col-reverse items-end gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 sm:pl-2">
-                <Sello status={quote.status} />
+                <Stamp status={quote.status} />
               </div>
               <dl className="flex w-full max-w-[320px] flex-col gap-1.5">
                 <Row label="Subtotal" value={money2(quote.subtotal)} />
@@ -246,19 +246,19 @@ export default async function QuotePage({
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="type-eyebrow text-primary-text">Para arrancar</p>
                 <p className="type-title tnum break-words text-foreground">
-                  {etiquetaAnticipo(quote)} · {money2(quote.anticipo)}
+                  {depositLabel(quote)} · {money2(quote.deposit)}
                 </p>
               </div>
               <p className="type-micro tnum text-muted-foreground">
-                {TEXTO.saldo} · {money2(Math.max(0, quote.total - quote.anticipo))}
+                {TEXT.balance} · {money2(Math.max(0, quote.total - quote.deposit))}
               </p>
             </div>
 
-            {porConfirmar.length > 0 && (
+            {toConfirm.length > 0 && (
               <div className="flex flex-col gap-2 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
                 <p className="type-eyebrow text-muted-foreground">Por confirmar en la visita</p>
                 <ul className="type-body-sm flex list-disc flex-col gap-1 pl-4 text-foreground marker:text-primary-text">
-                  {porConfirmar.map((f, i) => (
+                  {toConfirm.map((f, i) => (
                     <li key={i} className="break-words">
                       {f}
                     </li>
@@ -267,16 +267,16 @@ export default async function QuotePage({
               </div>
             )}
 
-            {quote.trabajo.notas && (
+            {quote.job.notes && (
               <div className="flex flex-col gap-1">
                 <p className="type-eyebrow text-muted-foreground">Notas</p>
-                <p className="type-caption break-words text-muted-foreground">{quote.trabajo.notas}</p>
+                <p className="type-caption break-words text-muted-foreground">{quote.job.notes}</p>
               </div>
             )}
 
             <Separator />
             <p className="type-micro text-muted-foreground">
-              Cotización válida por {condiciones.vigenciaDias} días naturales. Precios en pesos mexicanos.
+              Cotización válida por {terms.validityDays} días naturales. Precios en pesos mexicanos.
             </p>
           </div>
         </section>
@@ -284,10 +284,10 @@ export default async function QuotePage({
 
       {/* Lo de consulta: en celular, después del documento. */}
       <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2 lg:self-start">
-        {sinConceptos && !pideConceptos && conceptos}
-        <GananciaEstimada items={quote.items} />
+        {noConcepts && !asksConcepts && concepts}
+        <EstimatedProfit items={quote.items} />
 
-        {quote.transcripcion && (
+        {quote.transcript && (
           /* Dato de consulta: cerrado y hundido, para que no compita con las acciones. */
           <Collapsible className="rounded-2xl bg-muted inset-shadow-well">
             <CollapsibleTrigger asChild>
@@ -305,7 +305,7 @@ export default async function QuotePage({
             </CollapsibleTrigger>
             <CollapsibleContent>
               <blockquote className="type-body-sm break-words px-4 pb-4 text-foreground">
-                “{quote.transcripcion}”
+                “{quote.transcript}”
               </blockquote>
             </CollapsibleContent>
           </Collapsible>
@@ -316,28 +316,28 @@ export default async function QuotePage({
 
   return (
     <>
-      <TopBar active="cotizaciones" cta="quiet" volver={{ href: "/", texto: "Cotizaciones", etiqueta: "Todas las cotizaciones" }} />
+      <TopBar active="quotes" cta="quiet" volver={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
       {/* Clip: el sello entra más grande que su lugar y en celular sobresalía del ancho de la página. */}
-      <Contenedor as="main" id="contenido" className="ph-mask overflow-x-clip pb-24 pt-5 sm:pt-8">
+      <Container as="main" id="contenido" className="ph-mask overflow-x-clip pb-24 pt-5 sm:pt-8">
         {/* En celular, volver va en la barra de arriba. */}
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2 h-11 max-sm:hidden">
-          <Enlace href="/">
+          <AppLink href="/">
             <ArrowLeftIcon data-icon="inline-start" />
             Todas las cotizaciones
-          </Enlace>
+          </AppLink>
         </Button>
 
         {editable ? (
-          <EditarCotizacion quote={sinCostos(quote)} catalogo={catalogo} encabezado={encabezado}>
-            {cuerpo}
-          </EditarCotizacion>
+          <EditQuote quote={noCosts(quote)} catalog={catalog} header={header}>
+            {body}
+          </EditQuote>
         ) : (
           <>
-            <div className="sm:mt-3">{encabezado}</div>
-            {cuerpo}
+            <div className="sm:mt-3">{header}</div>
+            {body}
           </>
         )}
-      </Contenedor>
+      </Container>
     </>
   );
 }

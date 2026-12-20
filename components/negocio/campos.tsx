@@ -4,69 +4,69 @@ import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { contradiceAnticipo } from "@/lib/anticipo";
+import { contradictsDeposit } from "@/lib/anticipo";
 import type { BusinessProfile } from "@/lib/business";
 import { apiError } from "@/lib/client/api-error";
-import { NEGOCIO_LIMITS, negocioInputSchema, type NegocioInput } from "@/lib/negocio-input";
+import { BUSINESS_LIMITS, businessInputSchema, type BusinessInput } from "@/lib/negocio-input";
 
 /** Campos del negocio que comparten /bienvenida y /negocio: etiqueta, ayuda, validación y guardado. */
 
-export type Campo = keyof BusinessProfile;
-export type Valores = Record<Campo, string>;
-export type Errores = Partial<Record<Campo | "form", string>>;
+export type FieldKey = keyof BusinessProfile;
+export type Values = Record<FieldKey, string>;
+export type Errors = Partial<Record<FieldKey | "form", string>>;
 
 type Def = {
   label: string;
   max: number;
-  ayuda?: string;
+  help?: string;
   multiline?: boolean;
   inputMode?: "tel" | "numeric" | "email";
   autoComplete?: string;
 };
 
-const DEFS: Record<Campo, Def> = {
-  nombre: { label: "Nombre del negocio", max: NEGOCIO_LIMITS.nombre, autoComplete: "organization", ayuda: "Si no tienes uno, pon tu nombre." },
-  responsable: { label: "Responsable (opcional)", max: NEGOCIO_LIMITS.responsable, autoComplete: "name" },
-  telefono: { label: "WhatsApp del negocio", max: NEGOCIO_LIMITS.telefono, inputMode: "tel", autoComplete: "tel", ayuda: "Para que tu cliente te escriba." },
-  ciudad: { label: "Ciudad", max: NEGOCIO_LIMITS.ciudad, autoComplete: "address-level2" },
-  giro: { label: "Giro (opcional)", max: NEGOCIO_LIMITS.giro, ayuda: "Por ejemplo, «Climas y refrigeración»." },
-  rfc: { label: "RFC (opcional)", max: NEGOCIO_LIMITS.rfc },
-  correo: { label: "Correo para tus clientes (opcional)", max: NEGOCIO_LIMITS.correo, inputMode: "email", autoComplete: "email" },
-  vigenciaDias: { label: "Vigencia de la cotización (días)", max: 3, inputMode: "numeric", ayuda: "Después, tu cliente ya no la puede aceptar." },
-  anticipoPct: { label: "Anticipo (% del total)", max: 3, inputMode: "numeric", ayuda: "Para las nuevas. En cada una lo puedes cambiar." },
-  condicionesPago: { label: "Condiciones de pago", max: NEGOCIO_LIMITS.condicionesPago, multiline: true, ayuda: "Sin porcentaje: el anticipo ya sale aparte." },
-  garantia: { label: "Garantía", max: NEGOCIO_LIMITS.garantia, multiline: true, ayuda: "Sale en el PDF." },
-  banco: { label: "Banco (opcional)", max: NEGOCIO_LIMITS.banco },
-  clabe: { label: "CLABE (opcional)", max: 24, inputMode: "numeric", ayuda: "18 dígitos." },
-  titular: { label: "A nombre de (opcional)", max: NEGOCIO_LIMITS.titular },
+const DEFS: Record<FieldKey, Def> = {
+  name: { label: "Nombre del negocio", max: BUSINESS_LIMITS.name, autoComplete: "organization", help: "Si no tienes uno, pon tu nombre." },
+  contactName: { label: "Responsable (opcional)", max: BUSINESS_LIMITS.contactName, autoComplete: "name" },
+  phone: { label: "WhatsApp del negocio", max: BUSINESS_LIMITS.phone, inputMode: "tel", autoComplete: "tel", help: "Para que tu cliente te escriba." },
+  city: { label: "Ciudad", max: BUSINESS_LIMITS.city, autoComplete: "address-level2" },
+  industry: { label: "Giro (opcional)", max: BUSINESS_LIMITS.industry, help: "Por ejemplo, «Climas y refrigeración»." },
+  rfc: { label: "RFC (opcional)", max: BUSINESS_LIMITS.rfc },
+  email: { label: "Correo para tus clientes (opcional)", max: BUSINESS_LIMITS.email, inputMode: "email", autoComplete: "email" },
+  validityDays: { label: "Vigencia de la cotización (días)", max: 3, inputMode: "numeric", help: "Después, tu cliente ya no la puede aceptar." },
+  depositPct: { label: "Anticipo (% del total)", max: 3, inputMode: "numeric", help: "Para las nuevas. En cada una lo puedes cambiar." },
+  paymentTerms: { label: "Condiciones de pago", max: BUSINESS_LIMITS.paymentTerms, multiline: true, help: "Sin porcentaje: el anticipo ya sale aparte." },
+  warranty: { label: "Garantía", max: BUSINESS_LIMITS.warranty, multiline: true, help: "Sale en el PDF." },
+  bank: { label: "Banco (opcional)", max: BUSINESS_LIMITS.bank },
+  clabe: { label: "CLABE (opcional)", max: 24, inputMode: "numeric", help: "18 dígitos." },
+  accountHolder: { label: "A nombre de (opcional)", max: BUSINESS_LIMITS.accountHolder },
 };
 
-export const CAMPOS_DATOS: Campo[] = ["nombre", "responsable", "telefono", "ciudad"];
-export const CAMPOS_CONDICIONES: Campo[] = ["anticipoPct", "vigenciaDias", "condicionesPago", "garantia"];
-export const CAMPOS_CUENTA: Campo[] = ["clabe", "banco", "titular"];
+export const DETAILS_FIELDS: FieldKey[] = ["name", "contactName", "phone", "city"];
+export const TERMS_FIELDS: FieldKey[] = ["depositPct", "validityDays", "paymentTerms", "warranty"];
+export const ACCOUNT_FIELDS: FieldKey[] = ["clabe", "bank", "accountHolder"];
 
-export function valoresDe(b: BusinessProfile): Valores {
-  return { ...b, vigenciaDias: String(b.vigenciaDias), anticipoPct: String(b.anticipoPct) };
+export function valuesOf(b: BusinessProfile): Values {
+  return { ...b, validityDays: String(b.validityDays), depositPct: String(b.depositPct) };
 }
 
-export const idCampo = (uid: string, campo: Campo) => `${uid}-${campo}`;
+export const fieldId = (uid: string, field: FieldKey) => `${uid}-${field}`;
 
 /** Revisa con las mismas reglas que el servidor. Con error, enfoca el primero de `orden`. */
-export function validar(valores: Valores, orden: Campo[], uid: string): { data: NegocioInput } | { errores: Errores } {
-  const r = negocioInputSchema.safeParse(valores);
+export function validate(values: Values, position: FieldKey[], uid: string): { data: BusinessInput } | { errors: Errors } {
+  const r = businessInputSchema.safeParse(values);
   if (r.success) return { data: r.data };
-  const errores: Errores = {};
+  const errors: Errors = {};
   for (const issue of r.error.issues) {
-    const campo = issue.path[0] as Campo | undefined;
-    if (campo && !errores[campo]) errores[campo] = issue.message;
+    const field = issue.path[0] as FieldKey | undefined;
+    if (field && !errors[field]) errors[field] = issue.message;
   }
-  const primero = orden.find((c) => errores[c]);
-  if (primero) document.getElementById(idCampo(uid, primero))?.focus();
-  return { errores };
+  const firstItem = position.find((c) => errors[c]);
+  if (firstItem) document.getElementById(fieldId(uid, firstItem))?.focus();
+  return { errors };
 }
 
 /** Guarda en la API. Devuelve null si quedó, o el mensaje de error. */
-export async function guardarNegocio(data: NegocioInput): Promise<string | null> {
+export async function saveBusiness(data: BusinessInput): Promise<string | null> {
   try {
     const res = await fetch("/api/negocio", {
       method: "PUT",
@@ -79,50 +79,50 @@ export async function guardarNegocio(data: NegocioInput): Promise<string | null>
   }
 }
 
-export function CamposNegocio({
+export function BusinessFields({
   uid,
-  campos,
-  valores,
-  errores,
-  onCambio,
+  fields,
+  values,
+  errors,
+  onChangeValue,
 }: {
   uid: string;
-  campos: Campo[];
-  valores: Valores;
-  errores: Errores;
-  onCambio: (campo: Campo, valor: string) => void;
+  fields: FieldKey[];
+  values: Values;
+  errors: Errors;
+  onChangeValue: (field: FieldKey, value: string) => void;
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {campos.map((campo) => {
-        const { label, max, ayuda, multiline, inputMode, autoComplete } = DEFS[campo];
-        const id = idCampo(uid, campo);
-        const error = errores[campo];
-        const aviso =
-          campo === "condicionesPago" && contradiceAnticipo(valores.condicionesPago, Number(valores.anticipoPct))
-            ? `Este texto menciona un porcentaje que no es tu anticipo del ${valores.anticipoPct || 0}%. Revísalo: tu cliente lee los dos.`
+      {fields.map((field) => {
+        const { label, max, help, multiline, inputMode, autoComplete } = DEFS[field];
+        const id = fieldId(uid, field);
+        const error = errors[field];
+        const notice =
+          field === "paymentTerms" && contradictsDeposit(values.paymentTerms, Number(values.depositPct))
+            ? `Este texto menciona un porcentaje que no es tu anticipo del ${values.depositPct || 0}%. Revísalo: tu cliente lee los dos.`
             : undefined;
-        const comunes = {
+        const common = {
           id,
-          value: valores[campo],
-          onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onCambio(campo, e.target.value),
+          value: values[field],
+          onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChangeValue(field, e.target.value),
           maxLength: max,
           "aria-invalid": error ? true : undefined,
           "aria-describedby":
-            [ayuda && `${id}-ayuda`, aviso && `${id}-aviso`, error && `${id}-error`].filter(Boolean).join(" ") || undefined,
+            [help && `${id}-ayuda`, notice && `${id}-aviso`, error && `${id}-error`].filter(Boolean).join(" ") || undefined,
         };
         return (
-          <Field key={campo} data-invalid={error ? true : undefined} className={multiline ? "sm:col-span-2" : undefined}>
+          <Field key={field} data-invalid={error ? true : undefined} className={multiline ? "sm:col-span-2" : undefined}>
             <Label htmlFor={id}>{label}</Label>
             {multiline ? (
-              <Textarea {...comunes} rows={3} />
+              <Textarea {...common} rows={3} />
             ) : (
-              <Input {...comunes} inputMode={inputMode} autoComplete={autoComplete ?? "off"} />
+              <Input {...common} inputMode={inputMode} autoComplete={autoComplete ?? "off"} />
             )}
-            {ayuda && <FieldDescription id={`${id}-ayuda`}>{ayuda}</FieldDescription>}
-            {aviso && (
+            {help && <FieldDescription id={`${id}-ayuda`}>{help}</FieldDescription>}
+            {notice && (
               <p id={`${id}-aviso`} role="status" className="type-caption text-warning">
-                {aviso}
+                {notice}
               </p>
             )}
             {error && <FieldError id={`${id}-error`}>{error}</FieldError>}

@@ -19,13 +19,13 @@ export default function Logo({
   // Ancho explícito: dentro de un flex en columna el SVG se estiraría y quedaría centrado.
   const height = size === "sm" ? 1.125 : 1.375;
   // "fluid": ocupa el ancho de su contenedor (la marca grande del pie de la portada).
-  const medida = size === "fluid" ? { width: "100%", height: "auto" } : { height: `${height}rem`, width: `${(height * WORDMARK.w) / WORDMARK.h}rem` };
+  const measurement = size === "fluid" ? { width: "100%", height: "auto" } : { height: `${height}rem`, width: `${(height * WORDMARK.w) / WORDMARK.h}rem` };
   return (
     <svg
       viewBox={`0 0 ${WORDMARK.w} ${WORDMARK.h}`}
       role="img"
       aria-label="Coti"
-      style={medida}
+      style={measurement}
       className={cn(
         "block shrink-0",
         tone === "paper" ? "text-console-foreground" : "text-foreground",

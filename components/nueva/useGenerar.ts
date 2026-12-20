@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { registrar, tipoDeError } from "@/lib/client/analitica";
-import { useRefrescar } from "@/lib/client/refrescar";
+import { track, errorType } from "@/lib/client/analitica";
+import { useRefresh } from "@/lib/client/refrescar";
 import type { AgentStep, Quote } from "@/lib/types";
-import { VACIA, guardarCaptura, type Foto } from "@/components/nueva/captura";
+import { EMPTY, saveCapture, type Photo } from "@/components/nueva/captura";
 
-export type Fase = "idle" | "working" | "done" | "error";
+export type Phase = "idle" | "working" | "done" | "error";
 
 /** Lo que se ve mientras Coti trabaja: en gerundio, porque está pasando. */
-export const PASOS_EN_CURSO = [
+export const STEPS_IN_PROGRESS = [
   "Escuchando la nota de voz",
   "Leyendo las fotos del trabajo",
   "Buscando en tus precios",
@@ -27,24 +27,24 @@ class ApiFailure extends Error {
 }
 
 /** Hubo respuesta, pero no se pudo leer (un 502 del proxy, una página HTML…). */
-const RESPUESTA_ILEGIBLE = "Coti no respondió bien. Inténtalo en un momento y toca “Generar cotización” otra vez.";
+const UNREADABLE_RESPONSE = "Coti no respondió bien. Inténtalo en un momento y toca “Generar cotización” otra vez.";
 
 /** Manda lo capturado al agente y lleva el avance, el resultado y el error. */
-export function useGenerar({
+export function useGenerate({
   photos,
   audio,
   note,
-  firma,
-  onEmpezar,
+  signature,
+  onStart,
 }: {
-  photos: Foto[];
+  photos: Photo[];
   audio: Blob | null;
   note: string;
   /** Identifica las fotos, el audio y la nota actuales. */
-  firma: string;
-  onEmpezar: () => void;
+  signature: string;
+  onStart: () => void;
 }) {
-  const [phase, setPhase] = useState<Fase>("idle");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [waitIndex, setWaitIndex] = useState(0);
   const [steps, setSteps] = useState<AgentStep[]>([]);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -53,9 +53,9 @@ export function useGenerar({
   // Si la API frenó la solicitud por límite de uso (429/503): esperar en vez de reintentar ya.
   const [limited, setLimited] = useState(false);
   // Con qué fotos, audio y nota se armó la última cotización: sin cambios no se vuelve a generar.
-  const [firmaGenerada, setFirmaGenerada] = useState<string | null>(null);
+  const [generatedSignature, setGeneratedSignature] = useState<string | null>(null);
 
-  const refrescar = useRefrescar();
+  const refresh = useRefresh();
   const reveal = useRef<ReturnType<typeof setInterval> | null>(null);
   // Evita dos envíos si tocan el botón dos veces antes de que se deshabilite.
   const submitting = useRef(false);
@@ -67,7 +67,7 @@ export function useGenerar({
     []
   );
 
-  const generar = async () => {
+  const generate = async () => {
     if (submitting.current) return;
     submitting.current = true;
     setPhase("working");
@@ -76,11 +76,11 @@ export function useGenerar({
     setSteps([]);
     setQuote(null);
     setWaitIndex(0);
-    onEmpezar();
+    onStart();
 
     // Avanza hasta el último paso y se queda ahí: volver al primero parece que empezó otra vez.
     const wait = setInterval(
-      () => setWaitIndex((i) => Math.min(i + 1, PASOS_EN_CURSO.length - 1)),
+      () => setWaitIndex((i) => Math.min(i + 1, STEPS_IN_PROGRESS.length - 1)),
       1400
     );
 
@@ -96,7 +96,7 @@ export function useGenerar({
         data = (await res.json()) as typeof data;
       } catch {
         // Llegó algo que no es la respuesta de Coti: no es culpa del internet de la persona.
-        throw new ApiFailure(RESPUESTA_ILEGIBLE, res.status);
+        throw new ApiFailure(UNREADABLE_RESPONSE, res.status);
       }
       clearInterval(wait);
 
@@ -104,23 +104,23 @@ export function useGenerar({
         throw new ApiFailure(
           typeof data.error === "string" && data.error.trim()
             ? `${data.error} Toca “Generar cotización” otra vez.`
-            : RESPUESTA_ILEGIBLE,
+            : UNREADABLE_RESPONSE,
           res.status
         );
       }
 
-      registrar("quote_generated", {
+      track("quote_generated", {
         photos_count: photos.length,
         has_audio: Boolean(audio),
         has_text: Boolean(note.trim()),
         items_count: data.quote.items.length,
         demo: Boolean(data.demo),
       });
-      guardarCaptura(VACIA);
+      saveCapture(EMPTY);
       setQuote(data.quote);
-      refrescar();
+      refresh();
       setDemo(Boolean(data.demo));
-      setFirmaGenerada(firma);
+      setGeneratedSignature(signature);
 
       // Revelamos los pasos del agente uno por uno para que se vea el trabajo.
       let i = 0;
@@ -136,12 +136,12 @@ export function useGenerar({
     } catch (e) {
       clearInterval(wait);
       const status = e instanceof ApiFailure ? e.status : undefined;
-      registrar("quote_generation_failed", { error_type: tipoDeError(status), status });
+      track("quote_generation_failed", { error_type: errorType(status), status });
       if (e instanceof ApiFailure) {
         // La API ya dice qué pasó y, si hay que esperar, cuánto: se muestra tal cual.
-        const hayQueEsperar = e.status === 429 || e.status === 503;
-        setLimited(hayQueEsperar);
-        setError(hayQueEsperar ? e.message.replace(/ Toca “Generar cotización” otra vez\.$/, "") : e.message);
+        const mustWait = e.status === 429 || e.status === 503;
+        setLimited(mustWait);
+        setError(mustWait ? e.message.replace(/ Toca “Generar cotización” otra vez\.$/, "") : e.message);
       } else {
         setError("No hubo conexión con Coti. Revisa tu internet y toca “Generar cotización” otra vez.");
       }
@@ -159,10 +159,10 @@ export function useGenerar({
     error,
     limited,
     // Ya se armó con esto mismo: otro toque solo crearía un duplicado.
-    generada: firmaGenerada === firma,
-    generar,
+    generated: generatedSignature === signature,
+    generate,
     setError,
-    limpiarError() {
+    clearError() {
       setError(null);
       setLimited(false);
     },

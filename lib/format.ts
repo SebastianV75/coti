@@ -15,25 +15,25 @@ const PESOS = new Intl.NumberFormat("es-MX", {
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 });
-const PESOS_CENTAVOS = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 });
-const MILES = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 });
-const CANTIDAD = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 });
+const PESOS_CENTS = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 });
+const THOUSANDS = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 });
+const QUANTITY = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 });
 
 export function money(n: number, compact = false): string {
   if (!Number.isFinite(n)) return DASH;
-  if (compact && Math.abs(n) >= 1000) return `$${MILES.format(n / 1000)}k`;
+  if (compact && Math.abs(n) >= 1000) return `$${THOUSANDS.format(n / 1000)}k`;
   return PESOS.format(n);
 }
 
 export function money2(n: number): string {
   if (!Number.isFinite(n)) return DASH;
-  return PESOS_CENTAVOS.format(n);
+  return PESOS_CENTS.format(n);
 }
 
 /** Cantidad para leerla: miles con coma y hasta dos decimales. */
-export function numero(n: number): string {
+export function number(n: number): string {
   if (!Number.isFinite(n)) return DASH;
-  return CANTIDAD.format(n);
+  return QUANTITY.format(n);
 }
 
 /** Redondeo a centavos: la única forma en que la app redondea importes y cantidades. */
@@ -45,10 +45,10 @@ export function round2(n: number): number {
  * Unidad en plural cuando la cantidad no es 1: "20 servicios", "3 puntos".
  * Las abreviaturas (m², ml, kg, pza) no cambian.
  */
-const ABREVIATURAS = new Set(["pza", "pzas", "lt", "lts", "gal", "hr", "hrs", "cm", "mm", "km", "kg", "ml", "ton"]);
-export function unidadPlural(cantidad: number, unidad: string): string {
-  const u = (unidad ?? "").trim();
-  if (cantidad === 1 || !/^[a-záéíóúñ]{3,}$/i.test(u) || ABREVIATURAS.has(u.toLowerCase())) return u;
+const ABBREVIATIONS = new Set(["pza", "pzas", "lt", "lts", "gal", "hr", "hrs", "cm", "mm", "km", "kg", "ml", "ton"]);
+export function unitPlural(quantity: number, unit: string): string {
+  const u = (unit ?? "").trim();
+  if (quantity === 1 || !/^[a-záéíóúñ]{3,}$/i.test(u) || ABBREVIATIONS.has(u.toLowerCase())) return u;
   if (/[aeiouáéó]$/i.test(u)) return `${u}s`;
   if (/[dlnrj]$/i.test(u)) return `${u}es`;
   return u;
@@ -58,7 +58,7 @@ export function unidadPlural(cantidad: number, unidad: string): string {
  * Teléfono mexicano para leerlo: "5213318425590" -> "33 1842 5590".
  * Si no es un número de 10 dígitos (con o sin lada 52 / 521) se deja como llegó.
  */
-export function telefonoMx(raw: string): string {
+export function mxPhone(raw: string): string {
   let d = (raw ?? "").replace(/\D/g, "");
   if (d.length === 13 && d.startsWith("521")) d = d.slice(3);
   else if (d.length === 12 && d.startsWith("52")) d = d.slice(2);
@@ -67,25 +67,25 @@ export function telefonoMx(raw: string): string {
 }
 
 /** Los mismos textos en la página, el PDF y el cobro. */
-export const TEXTO = {
-  saldo: "Saldo al terminar el trabajo",
-  sinFecha: "por definir",
-  sinDireccion: "Dirección por confirmar",
+export const TEXT = {
+  balance: "Saldo al terminar el trabajo",
+  noDate: "por definir",
+  noAddress: "Dirección por confirmar",
 } as const;
 
 /** Las fechas se muestran en hora de México, aunque el servidor corra en UTC. */
 const TZ = "America/Mexico_City";
-const FECHA_CORTA = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: TZ });
-const FECHA_LARGA = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: TZ });
+const SHORT_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: TZ });
+const LONG_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: TZ });
 
 export function shortDate(iso: string): string {
   const d = toDate(iso);
-  return d ? FECHA_CORTA.format(d) : DASH;
+  return d ? SHORT_DATE.format(d) : DASH;
 }
 
 export function longDate(iso: string): string {
   const d = toDate(iso);
-  return d ? FECHA_LARGA.format(d) : DASH;
+  return d ? LONG_DATE.format(d) : DASH;
 }
 
 export function relative(iso: string): string {
@@ -100,10 +100,10 @@ export function relative(iso: string): string {
   return `hace ${Math.floor(days / 30)} meses`;
 }
 
-const FUENTE_TEXTO = {
-  nota: "de la nota",
-  foto: "de la foto",
-  estimado: "estimado, confirmar en la visita",
+const SOURCE_TEXT = {
+  note: "de la nota",
+  photo: "de la foto",
+  estimate: "estimado, confirmar en la visita",
 } as const;
 
 /**
@@ -111,14 +111,14 @@ const FUENTE_TEXTO = {
  * "8 × 12 = 96 m² · de la foto", "estimado, confirmar en la visita". Null si no hay nada que decir.
  * Lo dicho en la nota sin cálculo no se anota: es lo esperado y solo haría ruido.
  */
-export function calculoTexto(it: {
-  calculo?: string;
-  fuente?: "nota" | "foto" | "estimado";
+export function calculationText(it: {
+  calculation?: string;
+  source?: "note" | "photo" | "estimate";
   conversion?: string;
 }): string | null {
-  const partes: string[] = [];
-  if (it.calculo) partes.push(it.calculo);
-  if (it.conversion) partes.push(it.conversion);
-  if (it.fuente && (it.fuente !== "nota" || it.calculo)) partes.push(FUENTE_TEXTO[it.fuente]);
-  return partes.length ? partes.join(" · ") : null;
+  const parts: string[] = [];
+  if (it.calculation) parts.push(it.calculation);
+  if (it.conversion) parts.push(it.conversion);
+  if (it.source && (it.source !== "note" || it.calculation)) parts.push(SOURCE_TEXT[it.source]);
+  return parts.length ? parts.join(" · ") : null;
 }

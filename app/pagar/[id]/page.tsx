@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import VistaCliente from "@/components/VistaCliente";
+import ClientView from "@/components/VistaCliente";
 import { cache } from "react";
-import { getQuotePublica, versionCliente } from "@/lib/quote-store";
-import { negocioPorId } from "@/lib/business-store";
-import { condicionesDe } from "@/lib/business";
-import { paraCliente } from "@/lib/ganancia";
+import { getPublicQuote, clientVersion } from "@/lib/quote-store";
+import { businessById } from "@/lib/business-store";
+import { termsOf } from "@/lib/business";
+import { forClient } from "@/lib/ganancia";
 import { longDate, money2 } from "@/lib/format";
-import { faltantesDelCliente } from "@/lib/cliente";
-import { venceAt, yaVencio } from "@/lib/seguimiento";
+import { clientMissing } from "@/lib/cliente";
+import { expiresAt, alreadyExpired } from "@/lib/seguimiento";
 
 // Una sola lectura por petición para los metadatos y la página.
 const loadQuote = cache(async (id: string) => {
-  const r = await getQuotePublica(id);
-  const negocio = r && (await negocioPorId(r.negocioId));
-  return negocio && { quote: r.quote, negocio };
+  const r = await getPublicQuote(id);
+  const business = r && (await businessById(r.businessId));
+  return business && { quote: r.quote, business };
 });
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function generateMetadata({
   const { id } = await params;
   const r = await loadQuote(id);
   if (!r) return { title: "Cotización no encontrada", robots: { index: false, follow: false } };
-  const title = `Cotización ${r.quote.folio} · ${r.negocio.nombre}`;
+  const title = `Cotización ${r.quote.folio} · ${r.business.name}`;
   const description = `Total ${money2(r.quote.total)} con IVA. Ábrala para ver los conceptos y aceptarla.`;
   return {
     title,
@@ -46,24 +46,24 @@ export default async function PayPage({
   const { id } = await params;
   const r = await loadQuote(id);
   if (!r) notFound();
-  const { quote, negocio } = r;
+  const { quote, business } = r;
   // Las fechas se escriben aquí: en el navegador podrían salir en otra zona horaria y no coincidir al hidratar.
-  const { vigenciaDias } = condicionesDe(quote, negocio);
-  const vence = venceAt(quote.createdAt, vigenciaDias);
+  const { validityDays } = termsOf(quote, business);
+  const expires = expiresAt(quote.createdAt, validityDays);
 
   return (
     <main id="contenido" className="ph-mask flex min-h-dvh items-start justify-center bg-secondary px-4 py-8 sm:py-12">
       {/* Sin costos: este componente se serializa al navegador del cliente. */}
-      <VistaCliente
-        quote={paraCliente(quote)}
-        version={versionCliente(quote)}
-        businessName={negocio.nombre}
-        businessPhone={negocio.telefono}
-        cuenta={negocio.clabe ? { clabe: negocio.clabe, banco: negocio.banco, titular: negocio.titular } : null}
-        vigencia={longDate(vence.toISOString())}
-        vencida={yaVencio(quote.createdAt, vigenciaDias)}
+      <ClientView
+        quote={forClient(quote)}
+        version={clientVersion(quote)}
+        businessName={business.name}
+        businessPhone={business.phone}
+        account={business.clabe ? { clabe: business.clabe, bank: business.bank, accountHolder: business.accountHolder } : null}
+        validity={longDate(expires.toISOString())}
+        overdue={alreadyExpired(quote.createdAt, validityDays)}
         // Nombre y teléfono no son dudas del cliente, y los avisos del demo son solo para el dueño.
-        porConfirmar={faltantesDelCliente(quote.faltantes)}
+        toConfirm={clientMissing(quote.missing)}
       />
     </main>
   );

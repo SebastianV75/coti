@@ -4,20 +4,20 @@ import { ButtonFaces } from "@/components/ui/button-faces";
 import { Spinner } from "@/components/ui/spinner";
 
 /** Invitación a probar con un trabajo inventado; con el ejemplo cargado, sirve para quitarlo. */
-export default function CuponEjemplo({
+export default function ExampleCoupon({
   example,
-  cargando,
-  ocupado,
-  grabando,
-  onUsar,
-  onQuitar,
+  loading,
+  busy,
+  recording,
+  onUse,
+  onRemove,
 }: {
   example: boolean;
-  cargando: boolean;
-  ocupado: boolean;
-  grabando: boolean;
-  onUsar: () => void;
-  onQuitar: () => void;
+  loading: boolean;
+  busy: boolean;
+  recording: boolean;
+  onUse: () => void;
+  onRemove: () => void;
 }) {
   return (
     <section
@@ -50,8 +50,8 @@ export default function CuponEjemplo({
           type="button"
           variant="outline"
           size="sm"
-          onClick={onQuitar}
-          disabled={ocupado}
+          onClick={onRemove}
+          disabled={busy}
           className="h-11 shrink-0 sm:h-10 sm:px-4"
         >
           <XIcon data-icon="inline-start" />
@@ -62,13 +62,13 @@ export default function CuponEjemplo({
           type="button"
           variant="outline"
           size="sm"
-          onClick={onUsar}
-          disabled={ocupado || grabando || cargando}
-          aria-busy={cargando}
+          onClick={onUse}
+          disabled={busy || recording || loading}
+          aria-busy={loading}
           className="h-11 shrink-0 sm:h-10 sm:px-4"
         >
           <ButtonFaces
-            active={cargando ? "busy" : "idle"}
+            active={loading ? "busy" : "idle"}
             faces={{
               idle: "Usar el ejemplo",
               busy: (

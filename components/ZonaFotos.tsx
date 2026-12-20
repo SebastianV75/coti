@@ -5,14 +5,14 @@ import { CameraIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Zona para tomar, elegir o soltar fotos. Quien la usa valida y guarda los archivos. */
-export default function ZonaFotos({
-  titulo,
-  nota,
-  onArchivos,
+export default function PhotoDropzone({
+  title,
+  note,
+  onFiles,
 }: {
-  titulo: string;
-  nota: string;
-  onArchivos: (archivos: FileList) => void;
+  title: string;
+  note: string;
+  onFiles: (files: FileList) => void;
 }) {
   const [dragging, setDragging] = useState(false);
   return (
@@ -25,7 +25,7 @@ export default function ZonaFotos({
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        onArchivos(e.dataTransfer.files);
+        onFiles(e.dataTransfer.files);
       }}
       className={cn(
         "group/drop flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed px-4 py-4 text-center sm:py-7 inset-shadow-well transition-[border-color,background-color,scale] duration-200 ease-out active:scale-[0.99] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring",
@@ -40,7 +40,7 @@ export default function ZonaFotos({
         multiple
         className="sr-only"
         onChange={(e) => {
-          if (e.target.files) onArchivos(e.target.files);
+          if (e.target.files) onFiles(e.target.files);
           e.target.value = "";
         }}
       />
@@ -53,9 +53,9 @@ export default function ZonaFotos({
         <CameraIcon aria-hidden className="size-5" />
       </span>
       <span className="type-body font-semibold text-foreground">
-        {titulo}
+        {title}
       </span>
-      <span className="type-caption text-muted-foreground">{nota}</span>
+      <span className="type-caption text-muted-foreground">{note}</span>
     </label>
   );
 }

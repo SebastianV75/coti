@@ -5,7 +5,7 @@ import type { Quote } from "./types";
  * `listResumen` en lib/quote-store.ts). La dirección, la transcripción, las partidas y el mensaje
  * se quedan en `GET /api/quotes/[id]`. Sin costos: no hay partidas.
  */
-export type QuoteResumen = Pick<
+export type QuoteSummary = Pick<
   Quote,
   | "id"
   | "folio"
@@ -14,13 +14,13 @@ export type QuoteResumen = Pick<
   | "subtotal"
   | "iva"
   | "total"
-  | "anticipo"
+  | "deposit"
   | "followUpAt"
-  | "enviadaAt"
-  | "pagadoAt"
+  | "sentAt"
+  | "paidAt"
 > & {
-  cliente: Pick<Quote["cliente"], "nombre" | "telefono">;
-  trabajo: Pick<Quote["trabajo"], "oficio" | "descripcion">;
+  client: Pick<Quote["client"], "name" | "phone">;
+  job: Pick<Quote["job"], "trade" | "description">;
   /** Enviada y ya pasó su vigencia (ver estaVencida); solo viene cuando es cierto. */
-  vencida?: true;
+  overdue?: true;
 };

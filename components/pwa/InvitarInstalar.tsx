@@ -3,37 +3,37 @@
 import { useEffect, useState } from "react";
 import { DownloadIcon, ShareIcon, XIcon } from "lucide-react";
 import {
-  alCambiarPrompt,
-  descartar,
-  esIos,
-  estaInstalada,
-  fueDescartada,
-  hayPrompt,
-  instalar,
-  queInvitacion,
-  type Invitacion,
+  onPromptChange,
+  dismiss,
+  isIos,
+  isInstalled,
+  wasDismissed,
+  hasPrompt,
+  install,
+  whichInvite,
+  type Invite,
 } from "@/lib/client/instalacion";
 import { Button } from "@/components/ui/button";
 
 /** Franja discreta del tablero para instalar Coti. No sale si ya está instalada o se cerró antes. */
-export default function InvitarInstalar() {
+export default function InstallInvite() {
   // En el servidor no se sabe nada del equipo: se decide después de montar.
-  const [invitacion, setInvitacion] = useState<Invitacion>(null);
+  const [invite, setInvite] = useState<Invite>(null);
 
   useEffect(() => {
-    const revisar = () =>
-      setInvitacion(
-        queInvitacion({ instalada: estaInstalada(), descartada: fueDescartada(), hayPrompt: hayPrompt(), ios: esIos() })
+    const review = () =>
+      setInvite(
+        whichInvite({ installed: isInstalled(), dismissed: wasDismissed(), hasPrompt: hasPrompt(), ios: isIos() })
       );
-    revisar();
-    return alCambiarPrompt(revisar);
+    review();
+    return onPromptChange(review);
   }, []);
 
-  if (!invitacion) return null;
+  if (!invite) return null;
 
-  function cerrar() {
-    descartar();
-    setInvitacion(null);
+  function close() {
+    dismiss();
+    setInvite(null);
   }
 
   return (
@@ -41,7 +41,7 @@ export default function InvitarInstalar() {
       aria-label="Instalar Coti"
       className="flex items-center gap-3 rounded-2xl border border-dashed border-cut bg-muted py-2 pl-4 pr-2"
     >
-      {invitacion === "boton" ? (
+      {invite === "button" ? (
         <>
           <p className="type-caption min-w-0 flex-1 text-foreground">Abre Coti desde tu pantalla de inicio.</p>
           <Button
@@ -50,7 +50,7 @@ export default function InvitarInstalar() {
             size="sm"
             className="hit-44 shrink-0"
             onClick={async () => {
-              if ((await instalar()) === "dismissed") cerrar();
+              if ((await install()) === "dismissed") close();
             }}
           >
             <DownloadIcon data-icon="inline-start" />
@@ -63,7 +63,7 @@ export default function InvitarInstalar() {
           <b>Compartir</b> y luego <b>Agregar a inicio</b>.
         </p>
       )}
-      <Button type="button" variant="ghost-muted" size="icon-sm" className="hit-44 shrink-0" aria-label="No mostrar más" onClick={cerrar}>
+      <Button type="button" variant="ghost-muted" size="icon-sm" className="hit-44 shrink-0" aria-label="No mostrar más" onClick={close}>
         <XIcon />
       </Button>
     </section>

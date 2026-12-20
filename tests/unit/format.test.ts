@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { calculoTexto, longDate, money, money2, numero, relative, round2, shortDate, telefonoMx, unidadPlural } from "@/lib/format";
+import { calculationText, longDate, money, money2, number, relative, round2, shortDate, mxPhone, unitPlural } from "@/lib/format";
 
 const norm = (s: string) => s.replace(/ /g, " ");
 
@@ -72,54 +72,54 @@ describe("relative", () => {
 
 describe("calculoTexto", () => {
   it("junta cálculo y fuente en una línea corta", () => {
-    expect(calculoTexto({ calculo: "8 × 12 = 96 m²", fuente: "foto" })).toBe("8 × 12 = 96 m² · de la foto");
-    expect(calculoTexto({ calculo: "dicho en la nota", fuente: "nota" })).toBe("dicho en la nota · de la nota");
-    expect(calculoTexto({ fuente: "estimado" })).toBe("estimado, confirmar en la visita");
-    expect(calculoTexto({ conversion: "350 cm → 3.5 ml", fuente: "nota" })).toBe("350 cm → 3.5 ml");
+    expect(calculationText({ calculation: "8 × 12 = 96 m²", source: "photo" })).toBe("8 × 12 = 96 m² · de la foto");
+    expect(calculationText({ calculation: "dicho en la nota", source: "note" })).toBe("dicho en la nota · de la nota");
+    expect(calculationText({ source: "estimate" })).toBe("estimado, confirmar en la visita");
+    expect(calculationText({ conversion: "350 cm → 3.5 ml", source: "note" })).toBe("350 cm → 3.5 ml");
   });
 
   it("lo dicho en la nota sin cálculo y las partidas antiguas no llevan línea", () => {
-    expect(calculoTexto({ fuente: "nota" })).toBeNull();
-    expect(calculoTexto({})).toBeNull();
+    expect(calculationText({ source: "note" })).toBeNull();
+    expect(calculationText({})).toBeNull();
   });
 });
 
 describe("telefonoMx", () => {
   it("da formato a los números mexicanos con o sin lada", () => {
-    expect(telefonoMx("5213318425590")).toBe("33 1842 5590");
-    expect(telefonoMx("523344556677")).toBe("33 4455 6677");
-    expect(telefonoMx("3312345678")).toBe("33 1234 5678");
-    expect(telefonoMx("4421234567")).toBe("442 123 4567");
+    expect(mxPhone("5213318425590")).toBe("33 1842 5590");
+    expect(mxPhone("523344556677")).toBe("33 4455 6677");
+    expect(mxPhone("3312345678")).toBe("33 1234 5678");
+    expect(mxPhone("4421234567")).toBe("442 123 4567");
   });
 
   it("deja como llegó lo que no es un número de 10 dígitos", () => {
-    expect(telefonoMx(" 12345 ")).toBe("12345");
-    expect(telefonoMx("")).toBe("");
+    expect(mxPhone(" 12345 ")).toBe("12345");
+    expect(mxPhone("")).toBe("");
   });
 });
 
 describe("unidadPlural", () => {
   it("pone en plural las unidades que son palabras", () => {
-    expect(unidadPlural(20, "servicio")).toBe("servicios");
-    expect(unidadPlural(3, "punto")).toBe("puntos");
-    expect(unidadPlural(2, "unidad")).toBe("unidades");
-    expect(unidadPlural(120, "día")).toBe("días");
-    expect(unidadPlural(1, "servicio")).toBe("servicio");
+    expect(unitPlural(20, "servicio")).toBe("servicios");
+    expect(unitPlural(3, "punto")).toBe("puntos");
+    expect(unitPlural(2, "unidad")).toBe("unidades");
+    expect(unitPlural(120, "día")).toBe("días");
+    expect(unitPlural(1, "servicio")).toBe("servicio");
   });
 
   it("no toca las abreviaturas", () => {
-    expect(unidadPlural(5000, "m²")).toBe("m²");
-    expect(unidadPlural(300, "ml")).toBe("ml");
-    expect(unidadPlural(10, "kg")).toBe("kg");
-    expect(unidadPlural(4, "pza")).toBe("pza");
+    expect(unitPlural(5000, "m²")).toBe("m²");
+    expect(unitPlural(300, "ml")).toBe("ml");
+    expect(unitPlural(10, "kg")).toBe("kg");
+    expect(unitPlural(4, "pza")).toBe("pza");
   });
 });
 
 describe("numero / round2", () => {
   it("separa miles, deja hasta dos decimales y no imprime valores inválidos", () => {
-    expect(numero(1234.5)).toBe("1,234.5");
-    expect(numero(3.14159)).toBe("3.14");
-    expect(numero(Number.NaN)).toBe("—");
+    expect(number(1234.5)).toBe("1,234.5");
+    expect(number(3.14159)).toBe("3.14");
+    expect(number(Number.NaN)).toBe("—");
   });
 
   it("redondea a centavos", () => {

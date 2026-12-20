@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { BellIcon, BellOffIcon, BellRingIcon, ShareIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
-import { activarAvisos, desactivarAvisos, leerEstadoAvisos, type EstadoAvisos } from "@/lib/client/avisos";
+import { enableNotifications, disableNotifications, readNotificationsStatus, type NotificationsStatus } from "@/lib/client/avisos";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,24 +11,24 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 
 /** "Mi negocio": activar los avisos al celular en este equipo. El permiso se pide al tocar el botón. */
-export default function Avisos({ clavePublica }: { clavePublica: string }) {
-  const [estado, setEstado] = useState<EstadoAvisos | null>(null);
+export default function PushNotifications({ publicKey }: { publicKey: string }) {
+  const [status, setStatus] = useState<NotificationsStatus | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    let vigente = true;
-    void leerEstadoAvisos(clavePublica).then((e) => vigente && setEstado(e));
+    let inEffect = true;
+    void readNotificationsStatus(publicKey).then((e) => inEffect && setStatus(e));
     return () => {
-      vigente = false;
+      inEffect = false;
     };
-  }, [clavePublica]);
+  }, [publicKey]);
 
-  async function activar() {
+  async function enable() {
     setBusy(true);
     try {
-      const nuevo = await activarAvisos(clavePublica);
-      setEstado(nuevo);
-      if (nuevo === "activo") toast.success("Avisos activados en este equipo.");
+      const newValue = await enableNotifications(publicKey);
+      setStatus(newValue);
+      if (newValue === "active") toast.success("Avisos activados en este equipo.");
     } catch {
       toast.error("No se pudieron activar los avisos", { description: "Revisa tu internet e inténtalo otra vez." });
     } finally {
@@ -36,11 +36,11 @@ export default function Avisos({ clavePublica }: { clavePublica: string }) {
     }
   }
 
-  async function desactivar() {
+  async function disable() {
     setBusy(true);
     try {
-      await desactivarAvisos();
-      setEstado("inactivo");
+      await disableNotifications();
+      setStatus("inactive");
       toast.success("Avisos desactivados en este equipo.");
     } catch {
       toast.error("No se pudieron desactivar los avisos", { description: "Revisa tu internet e inténtalo otra vez." });
@@ -56,33 +56,33 @@ export default function Avisos({ clavePublica }: { clavePublica: string }) {
         <CardDescription>Te avisamos cuando un cliente acepta, aunque Coti esté cerrada.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-3">
-        {estado === null && <Skeleton className="h-12 w-full sm:w-48" />}
-        {estado === "inactivo" && (
-          <Button type="button" variant="outline" className="max-sm:w-full" disabled={busy} aria-busy={busy} onClick={activar}>
+        {status === null && <Skeleton className="h-12 w-full sm:w-48" />}
+        {status === "inactive" && (
+          <Button type="button" variant="outline" className="max-sm:w-full" disabled={busy} aria-busy={busy} onClick={enable}>
             {busy ? <Spinner data-icon="inline-start" /> : <BellIcon data-icon="inline-start" />}
             Activar avisos
           </Button>
         )}
-        {estado === "activo" && (
+        {status === "active" && (
           <>
             <p role="status" className="type-body-sm flex items-center gap-2 font-semibold text-success">
               <BellRingIcon aria-hidden className="size-[1.125rem] shrink-0" />
               Avisos activados en este equipo
             </p>
-            <Button type="button" variant="outline" className="max-sm:w-full" disabled={busy} aria-busy={busy} onClick={desactivar}>
+            <Button type="button" variant="outline" className="max-sm:w-full" disabled={busy} aria-busy={busy} onClick={disable}>
               {busy ? <Spinner data-icon="inline-start" /> : <BellOffIcon data-icon="inline-start" />}
               Desactivar avisos
             </Button>
           </>
         )}
-        {estado === "bloqueado" && (
+        {status === "blocked" && (
           <Alert variant="warning">
             <TriangleAlertIcon />
             <AlertTitle>Tu navegador tiene bloqueados los avisos de Coti</AlertTitle>
             <AlertDescription>Permítelos en los ajustes del navegador o del celular y vuelve a abrir esta pantalla.</AlertDescription>
           </Alert>
         )}
-        {estado === "instalar-primero" && (
+        {status === "install-first" && (
           <Alert variant="muted" role="status">
             <ShareIcon />
             <AlertTitle>En iPhone, primero instala Coti</AlertTitle>
@@ -91,7 +91,7 @@ export default function Avisos({ clavePublica }: { clavePublica: string }) {
             </AlertDescription>
           </Alert>
         )}
-        {estado === "no-soportado" && (
+        {status === "unsupported" && (
           <Alert variant="muted" role="status">
             <BellOffIcon />
             <AlertTitle>Este navegador no puede mostrar avisos</AlertTitle>

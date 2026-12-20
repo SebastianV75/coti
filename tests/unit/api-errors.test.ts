@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiError } from "@/lib/errors";
-import { pedir, setupDb } from "./helpers";
+import { request, setupDb } from "./helpers";
 
 setupDb();
 
@@ -17,7 +17,7 @@ async function postNote() {
   const { POST } = await import("@/app/api/quotes/route");
   const form = new FormData();
   form.append("note", "pintar");
-  return POST(pedir("/api/quotes", { method: "POST", body: form }));
+  return POST(request("/api/quotes", { method: "POST", body: form }));
 }
 
 describe("errores del agente en POST /api/quotes", () => {
@@ -48,6 +48,6 @@ describe("errores del agente en POST /api/quotes", () => {
     runAgent.mockRejectedValue(new AiError("falló", 502));
     await postNote();
     const { GET } = await import("@/app/api/quotes/route");
-    expect((await (await GET(pedir("/api/quotes"))).json()).quotes).toHaveLength(0);
+    expect((await (await GET(request("/api/quotes"))).json()).quotes).toHaveLength(0);
   });
 });

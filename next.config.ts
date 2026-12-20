@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { VIGENCIA_PRECARGA_S } from "./lib/client/precarga";
+import { PREFETCH_TTL_S } from "./lib/client/precarga";
 import { headerRules } from "./lib/security/headers";
 
 const nextConfig: NextConfig = {
@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
     // que volver al tablero sea inmediato. Todo lo que cambia datos vacía esa memoria
     // (lib/client/refrescar.ts); el tope es para lo que cambia desde fuera, como un cliente que
     // acepta desde su link.
-    staleTimes: { static: VIGENCIA_PRECARGA_S, dynamic: VIGENCIA_PRECARGA_S },
+    staleTimes: { static: PREFETCH_TTL_S, dynamic: PREFETCH_TTL_S },
   },
   // PostHog por el mismo origen (instrumentation-client.ts). middleware.ts les quita la cookie.
   async rewrites() {

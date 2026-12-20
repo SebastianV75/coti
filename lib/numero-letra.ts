@@ -1,10 +1,10 @@
-const UNIDADES = [
+const UNITS = [
   "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve",
   "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve",
   "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve",
 ];
-const DECENAS = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
-const CENTENAS = [
+const TENS = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
+const HUNDREDS = [
   "", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos",
   "seiscientos", "setecientos", "ochocientos", "novecientos",
 ];
@@ -22,54 +22,54 @@ function below1000(n: number): string {
   const c = Math.floor(n / 100);
   const r = n % 100;
   const parts: string[] = [];
-  if (c) parts.push(CENTENAS[c]);
+  if (c) parts.push(HUNDREDS[c]);
   if (r) {
-    if (r < 30) parts.push(UNIDADES[r]);
+    if (r < 30) parts.push(UNITS[r]);
     else {
       const d = Math.floor(r / 10);
       const u = r % 10;
-      parts.push(u ? `${DECENAS[d]} y ${UNIDADES[u]}` : DECENAS[d]);
+      parts.push(u ? `${TENS[d]} y ${UNITS[u]}` : TENS[d]);
     }
   }
   return parts.join(" ");
 }
 
 function below1e6(n: number): string {
-  const miles = Math.floor(n / 1000);
-  const resto = n % 1000;
+  const thousands = Math.floor(n / 1000);
+  const rest = n % 1000;
   const parts: string[] = [];
-  if (miles === 1) parts.push("mil");
-  else if (miles > 1) parts.push(`${apocope(below1000(miles))} mil`);
-  if (resto) parts.push(below1000(resto));
+  if (thousands === 1) parts.push("mil");
+  else if (thousands > 1) parts.push(`${apocope(below1000(thousands))} mil`);
+  if (rest) parts.push(below1000(rest));
   return parts.join(" ");
 }
 
 /** Entero de 0 a 999 999 999 999 en palabras, sin apócope final. */
-export function enteroEnLetra(n: number): string {
+export function integerToWords(n: number): string {
   if (n === 0) return "cero";
-  const millones = Math.floor(n / 1e6);
-  const resto = n % 1e6;
+  const millions = Math.floor(n / 1e6);
+  const rest = n % 1e6;
   const parts: string[] = [];
-  if (millones === 1) parts.push("un millón");
-  else if (millones > 1) parts.push(`${apocope(below1e6(millones))} millones`);
-  if (resto) parts.push(below1e6(resto));
+  if (millions === 1) parts.push("un millón");
+  else if (millions > 1) parts.push(`${apocope(below1e6(millions))} millones`);
+  if (rest) parts.push(below1e6(rest));
   return parts.join(" ");
 }
 
 /** "Dieciocho mil quinientos sesenta pesos 50/100 M.N." */
-export function totalConLetra(monto: number): string {
-  if (!Number.isFinite(monto)) return "";
-  const negativo = monto < 0;
-  const centavosTotales = Math.round(Math.abs(monto) * 100);
-  const pesos = Math.floor(centavosTotales / 100);
-  const centavos = String(centavosTotales % 100).padStart(2, "0");
+export function totalInWords(amount: number): string {
+  if (!Number.isFinite(amount)) return "";
+  const negative = amount < 0;
+  const totalCents = Math.round(Math.abs(amount) * 100);
+  const pesos = Math.floor(totalCents / 100);
+  const cents = String(totalCents % 100).padStart(2, "0");
   if (pesos > 999_999_999_999) return "";
 
-  let palabras = apocope(enteroEnLetra(pesos));
+  let words = apocope(integerToWords(pesos));
   // "un millón de pesos", "dos millones de pesos": se agrega "de" cuando no sobran miles ni unidades.
-  const deMillones = pesos >= 1e6 && pesos % 1e6 === 0;
-  const moneda = pesos === 1 ? "peso" : deMillones ? "de pesos" : "pesos";
-  if (negativo && pesos > 0) palabras = `menos ${palabras}`;
-  const texto = `${palabras} ${moneda} ${centavos}/100 M.N.`;
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
+  const ofMillions = pesos >= 1e6 && pesos % 1e6 === 0;
+  const currency = pesos === 1 ? "peso" : ofMillions ? "de pesos" : "pesos";
+  if (negative && pesos > 0) words = `menos ${words}`;
+  const text = `${words} ${currency} ${cents}/100 M.N.`;
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

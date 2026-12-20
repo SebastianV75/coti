@@ -1,47 +1,47 @@
-import type { Condiciones, Quote } from "./types";
+import type { Terms, Quote } from "./types";
 
 /** Perfil del negocio que emite las cotizaciones. Se guarda en Postgres (lib/business-store.ts). */
 export type BusinessProfile = {
-  nombre: string;
-  responsable: string;
-  telefono: string;
-  ciudad: string;
+  name: string;
+  contactName: string;
+  phone: string;
+  city: string;
   /** Giro o descripción corta ("Climas y refrigeración"). Opcional. */
-  giro: string;
+  industry: string;
   /** Opcional: si viene vacío no se imprime. */
   rfc: string;
   /** Opcional: si viene vacío no se imprime. */
-  correo: string;
+  email: string;
   /** Días naturales que vale la cotización desde su fecha de emisión. */
-  vigenciaDias: number;
+  validityDays: number;
   /** Porcentaje del total que se pide de anticipo en las cotizaciones nuevas. */
-  anticipoPct: number;
-  condicionesPago: string;
-  garantia: string;
+  depositPct: number;
+  paymentTerms: string;
+  warranty: string;
   /** Cuenta para el anticipo. Sin CLABE, la página del cliente no muestra datos de transferencia. */
-  banco: string;
+  bank: string;
   clabe: string;
-  titular: string;
+  accountHolder: string;
 };
 
 /** Con lo que arranca un negocio nuevo. El dueño lo revisa en /bienvenida antes de cotizar. */
-export const CONDICIONES_INICIALES = {
-  vigenciaDias: 15,
-  anticipoPct: 50,
-  condicionesPago:
+export const INITIAL_TERMS = {
+  validityDays: 15,
+  depositPct: 50,
+  paymentTerms:
     "Con el anticipo se programa y arranca la obra; el resto se liquida al terminar el trabajo.",
-  garantia:
+  warranty:
     "12 meses en mano de obra. Los materiales conservan la garantía de su fabricante. La garantía no cubre daños por golpes, perforaciones o modificaciones posteriores a la obra.",
 } as const;
 
 /** Las condiciones que valen para una cotización: las que se guardaron al mandarla o, en borrador, las del negocio. */
-export function condicionesDe(quote: Pick<Quote, "condiciones">, negocio: Condiciones): Condiciones {
-  const { vigenciaDias, condicionesPago, garantia } = quote.condiciones ?? negocio;
-  return { vigenciaDias, condicionesPago, garantia };
+export function termsOf(quote: Pick<Quote, "terms">, business: Terms): Terms {
+  const { validityDays, paymentTerms, warranty } = quote.terms ?? business;
+  return { validityDays, paymentTerms, warranty };
 }
 
 /** URL pública de la app, sin barra final. Vacía si no se conoce. */
-export function urlPublica(env: Record<string, string | undefined> = process.env): string {
+export function publicUrl(env: Record<string, string | undefined> = process.env): string {
   const raw = env.COTI_URL_PUBLICA?.trim() || "";
   if (!raw) return "";
   const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;

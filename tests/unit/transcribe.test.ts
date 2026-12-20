@@ -59,7 +59,7 @@ describe("transcribeAudio", () => {
     const t = await load(async () => { throw new Error("hex roto"); }, async () => { throw new Error("sin ffmpeg"); });
     const r = await t(audio);
     expect(r.text).toBe("");
-    expect(r.engine).toBe("ninguno");
+    expect(r.engine).toBe("none");
     expect(r.warning).toMatch(/No pude transcribir/);
   });
 
@@ -103,7 +103,7 @@ describe("transcribeAudio", () => {
       throw new Error("groq caído");
     });
     const r = await t(audio);
-    expect(r.engine).toBe("ninguno");
+    expect(r.engine).toBe("none");
     expect(t.hexMock).not.toHaveBeenCalled();
     expect(t.whisperMock).not.toHaveBeenCalled();
   });
@@ -120,7 +120,7 @@ describe("transcribeAudio", () => {
     vi.stubEnv("COTI_STT", "none");
     const t = await load(async () => "hex", async () => "whisper");
     const r = await t(audio);
-    expect(r).toMatchObject({ text: "", engine: "ninguno" });
+    expect(r).toMatchObject({ text: "", engine: "none" });
     expect(r.warning).toMatch(/No pude transcribir/);
     expect(t.hexMock).not.toHaveBeenCalled();
   });
@@ -156,17 +156,17 @@ describe("warmUpTranscription", () => {
 
 describe("juntarTelefonos", () => {
   it("quita las comas que Whisper pone entre los grupos de un teléfono", async () => {
-    const { juntarTelefonos } = await import("@/lib/transcribe");
-    expect(juntarTelefonos("Su celular es 33, 12, 34, 56, 78.")).toBe("Su celular es 33 12 34 56 78.");
-    expect(juntarTelefonos("Su cel es 33. 1677. 2210 y quiere")).toBe("Su cel es 33 1677 2210 y quiere");
-    expect(juntarTelefonos("Avenida Patria 1200, 33, 12, 34, 56, 78")).toBe("Avenida Patria 1200, 33 12 34 56 78");
-    expect(juntarTelefonos("52, 33, 12, 34, 56, 78")).toBe("52 33 12 34 56 78");
+    const { mergePhones } = await import("@/lib/transcribe");
+    expect(mergePhones("Su celular es 33, 12, 34, 56, 78.")).toBe("Su celular es 33 12 34 56 78.");
+    expect(mergePhones("Su cel es 33. 1677. 2210 y quiere")).toBe("Su cel es 33 1677 2210 y quiere");
+    expect(mergePhones("Avenida Patria 1200, 33, 12, 34, 56, 78")).toBe("Avenida Patria 1200, 33 12 34 56 78");
+    expect(mergePhones("52, 33, 12, 34, 56, 78")).toBe("52 33 12 34 56 78");
   });
 
   it("no toca medidas, montos ni listas cortas", async () => {
-    const { juntarTelefonos } = await import("@/lib/transcribe");
+    const { mergePhones } = await import("@/lib/transcribe");
     for (const t of ["Mide 8 por 12, son 96 metros.", "Cuesta 1,200 pesos.", "Son 10, 20 y 30 metros.", "Tiene 3, 4, 5 grietas."]) {
-      expect(juntarTelefonos(t)).toBe(t);
+      expect(mergePhones(t)).toBe(t);
     }
   });
 });

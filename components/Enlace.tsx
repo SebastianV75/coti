@@ -3,7 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { cuandoLibre, pedir } from "@/lib/client/precarga";
+import { timingFree, request } from "@/lib/client/precarga";
 
 /**
  * Enlace entre pantallas de la app. Las páginas se arman en cada petición, así que sin esto
@@ -13,16 +13,16 @@ import { cuandoLibre, pedir } from "@/lib/client/precarga";
  *   (globals.css).
  * `pronto` la pide al terminar de pintar, para los destinos más probables.
  */
-export default function Enlace({
+export default function AppLink({
   href,
-  pronto = false,
+  soon = false,
   children,
   onMouseEnter,
   onTouchStart,
   ...props
-}: Omit<React.ComponentProps<typeof Link>, "href" | "prefetch"> & { href: string; pronto?: boolean }) {
+}: Omit<React.ComponentProps<typeof Link>, "href" | "prefetch"> & { href: string; soon?: boolean }) {
   const router = useRouter();
-  useEffect(() => (pronto ? cuandoLibre(() => pedir(router, href)) : undefined), [pronto, href, router]);
+  useEffect(() => (soon ? timingFree(() => request(router, href)) : undefined), [soon, href, router]);
 
   return (
     <Link
@@ -30,21 +30,21 @@ export default function Enlace({
       prefetch={false}
       onMouseEnter={(e) => {
         onMouseEnter?.(e);
-        pedir(router, href);
+        request(router, href);
       }}
       onTouchStart={(e) => {
         onTouchStart?.(e);
-        pedir(router, href);
+        request(router, href);
       }}
       {...props}
     >
       {children}
-      <Pendiente />
+      <Pending />
     </Link>
   );
 }
 
-function Pendiente() {
+function Pending() {
   const { pending } = useLinkStatus();
   return pending ? <span hidden data-pendiente="" /> : null;
 }

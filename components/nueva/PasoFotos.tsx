@@ -1,20 +1,20 @@
 import { CircleAlertIcon, XIcon } from "lucide-react";
-import ZonaFotos from "@/components/ZonaFotos";
-import type { Foto } from "@/components/nueva/captura";
+import PhotoDropzone from "@/components/ZonaFotos";
+import type { Photo } from "@/components/nueva/captura";
 import { StepTitle } from "@/components/nueva/Paso";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 
-export default function PasoFotos({
+export default function PhotosStep({
   photos,
-  aviso,
-  onAgregar,
-  onQuitar,
+  notice,
+  onAdd,
+  onRemove,
 }: {
-  photos: Foto[];
-  aviso: string | null;
-  onAgregar: (archivos: FileList) => void;
-  onQuitar: (url: string) => void;
+  photos: Photo[];
+  notice: string | null;
+  onAdd: (files: FileList) => void;
+  onRemove: (url: string) => void;
 }) {
   return (
     <Card>
@@ -27,16 +27,16 @@ export default function PasoFotos({
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <ZonaFotos
-          titulo={photos.length > 0 ? "Agregar otra foto" : "Tomar o subir foto"}
-          nota="Hasta 6 fotos"
-          onArchivos={onAgregar}
+        <PhotoDropzone
+          title={photos.length > 0 ? "Agregar otra foto" : "Tomar o subir foto"}
+          note="Hasta 6 fotos"
+          onFiles={onAdd}
         />
 
-        {aviso && (
+        {notice && (
           <Alert role="status" className="animate-rise">
             <CircleAlertIcon />
-            <AlertDescription>{aviso}</AlertDescription>
+            <AlertDescription>{notice}</AlertDescription>
           </Alert>
         )}
 
@@ -56,7 +56,7 @@ export default function PasoFotos({
                 {/* Siempre visible: en celular no existe el hover. */}
                 <button
                   type="button"
-                  onClick={() => onQuitar(p.url)}
+                  onClick={() => onRemove(p.url)}
                   className="group/quitar absolute right-0 top-0 flex size-11 items-start justify-end p-1.5"
                   aria-label={`Quitar foto ${i + 1}`}
                 >

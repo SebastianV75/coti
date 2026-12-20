@@ -6,17 +6,17 @@ import {
   MAX_PHOTO_BYTES,
   TRANSITIONS,
   STATUSES,
-  anticipoBodySchema,
+  depositBodySchema,
   canTransition,
-  completarDatosBodySchema,
+  completeDetailsBodySchema,
   normalizeMime,
   parseId,
   parseQuoteForm,
-  tipoDeImagen,
+  imageType,
   patchBodySchema,
-  posponerBodySchema,
+  postponeBodySchema,
 } from "@/lib/schemas";
-import { pedirCodigoSchema } from "@/lib/acceso-input";
+import { requestCodeSchema } from "@/lib/acceso-input";
 import { AppError } from "@/lib/errors";
 import { file } from "./helpers";
 
@@ -74,15 +74,15 @@ describe("estado", () => {
   });
 
   it("transiciones: flujo normal, estado final y reapertura", () => {
-    expect(canTransition("borrador", "enviada")).toBe(true);
-    expect(canTransition("enviada", "aceptada")).toBe(true);
-    expect(canTransition("aceptada", "anticipo_pagado")).toBe(true);
-    expect(canTransition("perdida", "enviada")).toBe(true);
-    expect(canTransition("enviada", "enviada")).toBe(true);
-    expect(canTransition("anticipo_pagado", "perdida")).toBe(false);
-    expect(canTransition("anticipo_pagado", "borrador")).toBe(false);
-    expect(canTransition("aceptada", "borrador")).toBe(false);
-    expect(canTransition("perdida", "anticipo_pagado")).toBe(false);
+    expect(canTransition("draft", "sent")).toBe(true);
+    expect(canTransition("sent", "accepted")).toBe(true);
+    expect(canTransition("accepted", "deposit_paid")).toBe(true);
+    expect(canTransition("lost", "sent")).toBe(true);
+    expect(canTransition("sent", "sent")).toBe(true);
+    expect(canTransition("deposit_paid", "lost")).toBe(false);
+    expect(canTransition("deposit_paid", "draft")).toBe(false);
+    expect(canTransition("accepted", "draft")).toBe(false);
+    expect(canTransition("lost", "deposit_paid")).toBe(false);
   });
 
   it("la tabla cubre todos los estados", () => {
@@ -101,7 +101,7 @@ describe("normalizeMime", () => {
 });
 
 describe("tipoDeImagen", () => {
-  const de = (s: string) => tipoDeImagen(Buffer.from(s, "latin1"));
+  const de = (s: string) => imageType(Buffer.from(s, "latin1"));
 
   it("reconoce JPG, PNG, GIF y WebP por su firma", () => {
     expect(de("\xFF\xD8\xFF\xE0")).toBe("image/jpeg");
@@ -194,69 +194,69 @@ describe("parseQuoteForm", () => {
 });
 
 describe("completarDatosBodySchema", () => {
-  const ok = (cliente: unknown) => completarDatosBodySchema.safeParse({ cliente });
-  const mensaje = (cliente: unknown) => {
-    const r = ok(cliente);
+  const ok = (client: unknown) => completeDetailsBodySchema.safeParse({ client });
+  const messageOf = (client: unknown) => {
+    const r = ok(client);
     return r.success ? null : r.error.issues[0].message;
   };
 
   it("acepta nombre y teléfono, y normaliza el teléfono a 52 + 10 dígitos", () => {
-    const r = ok({ nombre: "  Laura   Mendoza ", telefono: "33 1234-5678" });
-    expect(r.success && r.data.cliente).toEqual({ nombre: "Laura Mendoza", telefono: "523312345678" });
+    const r = ok({ name: "  Laura   Mendoza ", phone: "33 1234-5678" });
+    expect(r.success && r.data.client).toEqual({ name: "Laura Mendoza", phone: "523312345678" });
   });
 
   it("acepta solo uno de los dos datos", () => {
-    expect(ok({ nombre: "Laura" }).success).toBe(true);
-    const r = ok({ telefono: "3312345678" });
-    expect(r.success && r.data.cliente).toEqual({ telefono: "523312345678" });
+    expect(ok({ name: "Laura" }).success).toBe(true);
+    const r = ok({ phone: "3312345678" });
+    expect(r.success && r.data.client).toEqual({ phone: "523312345678" });
   });
 
   it("acepta teléfonos con lada: 52 + 10 y el formato viejo 521 + 10", () => {
-    const a = ok({ telefono: "+52 33 1234 5678" });
-    const b = ok({ telefono: "52 1 33 1234 5678" });
-    expect(a.success && a.data.cliente.telefono).toBe("523312345678");
-    expect(b.success && b.data.cliente.telefono).toBe("523312345678");
+    const a = ok({ phone: "+52 33 1234 5678" });
+    const b = ok({ phone: "52 1 33 1234 5678" });
+    expect(a.success && a.data.client.phone).toBe("523312345678");
+    expect(b.success && b.data.client.phone).toBe("523312345678");
   });
 
   it("rechaza teléfonos que no son de 10 dígitos", () => {
-    for (const telefono of ["", "123", "331234567", "33123456789", "abcdefghij", "1234567890123456"]) {
-      expect(mensaje({ telefono }), telefono).toMatch(/10 dígitos/);
+    for (const phone of ["", "123", "331234567", "33123456789", "abcdefghij", "1234567890123456"]) {
+      expect(messageOf({ phone }), phone).toMatch(/10 dígitos/);
     }
   });
 
   it("rechaza nombres vacíos, de una letra o demasiado largos", () => {
-    expect(mensaje({ nombre: "   " })).toMatch(/nombre del cliente/);
-    expect(mensaje({ nombre: "A" })).toMatch(/nombre del cliente/);
-    expect(mensaje({ nombre: "x".repeat(81) })).toMatch(/80 caracteres/);
+    expect(messageOf({ name: "   " })).toMatch(/nombre del cliente/);
+    expect(messageOf({ name: "A" })).toMatch(/nombre del cliente/);
+    expect(messageOf({ name: "x".repeat(81) })).toMatch(/80 caracteres/);
   });
 
   it("exige al menos un dato y el tipo correcto", () => {
-    expect(mensaje({})).toMatch(/al menos el nombre o el teléfono/);
-    expect(mensaje(undefined)).toMatch(/datos del cliente/);
-    expect(mensaje("Laura")).toMatch(/objeto/);
-    expect(mensaje({ nombre: 5 })).toMatch(/texto/);
-    expect(mensaje({ telefono: 3312345678 })).toMatch(/texto/);
-    expect(completarDatosBodySchema.safeParse(null).success).toBe(false);
+    expect(messageOf({})).toMatch(/al menos el nombre o el teléfono/);
+    expect(messageOf(undefined)).toMatch(/datos del cliente/);
+    expect(messageOf("Laura")).toMatch(/objeto/);
+    expect(messageOf({ name: 5 })).toMatch(/texto/);
+    expect(messageOf({ phone: 3312345678 })).toMatch(/texto/);
+    expect(completeDetailsBodySchema.safeParse(null).success).toBe(false);
   });
 });
 
 describe("mensajes de error (zod 4)", () => {
-  const primero = (r: { success: boolean; error?: { issues: { message: string }[] } }) => r.error?.issues[0]?.message;
+  const firstItem = (r: { success: boolean; error?: { issues: { message: string }[] } }) => r.error?.issues[0]?.message;
 
   it("distingue el valor que falta del que llega con otro tipo", () => {
-    expect(primero(posponerBodySchema.safeParse({}))).toBe("Falta cuántos días posponer.");
-    expect(primero(posponerBodySchema.safeParse({ posponerDias: "3" }))).toBe("Los días deben ser un número.");
-    expect(primero(posponerBodySchema.safeParse("x"))).toBe("El cuerpo debe ser un objeto JSON con el campo posponerDias.");
-    expect(primero(pedirCodigoSchema.safeParse({}))).toBe("Escribe tu correo.");
+    expect(firstItem(postponeBodySchema.safeParse({}))).toBe("Falta cuántos días posponer.");
+    expect(firstItem(postponeBodySchema.safeParse({ postponeDays: "3" }))).toBe("Los días deben ser un número.");
+    expect(firstItem(postponeBodySchema.safeParse("x"))).toBe("El cuerpo debe ser un objeto JSON con el campo posponerDias.");
+    expect(firstItem(requestCodeSchema.safeParse({}))).toBe("Escribe tu correo.");
   });
 
   it("anticipo: falta, tipo desconocido, campos de más y números fuera de rango", () => {
-    expect(primero(anticipoBodySchema.safeParse({}))).toBe("Falta el anticipo.");
-    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "otro", valor: 1 } }))).toBe("El anticipo es un porcentaje o un monto.");
-    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "monto", valor: 10 }, total: 1 }))).toBe("Solo se manda el anticipo.");
-    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "porcentaje" } }))).toBe("Falta el porcentaje.");
-    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "porcentaje", valor: 1.5 } }))).toBe("El porcentaje va sin decimales.");
-    expect(primero(anticipoBodySchema.safeParse({ anticipo: { tipo: "monto", valor: Infinity } }))).toBe("El monto debe ser un número.");
-    expect(anticipoBodySchema.parse({ anticipo: { tipo: "monto", valor: 10.005 } })).toEqual({ anticipo: { tipo: "monto", valor: 10.01 } });
+    expect(firstItem(depositBodySchema.safeParse({}))).toBe("Falta el anticipo.");
+    expect(firstItem(depositBodySchema.safeParse({ deposit: { type: "otro", value: 1 } }))).toBe("El anticipo es un porcentaje o un monto.");
+    expect(firstItem(depositBodySchema.safeParse({ deposit: { type: "amount", value: 10 }, total: 1 }))).toBe("Solo se manda el anticipo.");
+    expect(firstItem(depositBodySchema.safeParse({ deposit: { type: "percent" } }))).toBe("Falta el porcentaje.");
+    expect(firstItem(depositBodySchema.safeParse({ deposit: { type: "percent", value: 1.5 } }))).toBe("El porcentaje va sin decimales.");
+    expect(firstItem(depositBodySchema.safeParse({ deposit: { type: "amount", value: Infinity } }))).toBe("El monto debe ser un número.");
+    expect(depositBodySchema.parse({ deposit: { type: "amount", value: 10.005 } })).toEqual({ deposit: { type: "amount", value: 10.01 } });
   });
 });

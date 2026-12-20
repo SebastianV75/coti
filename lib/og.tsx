@@ -52,7 +52,7 @@ export const OG_TONES = {
 } as const;
 
 /** Tamaño de letra para un monto: hasta $999,999.99 (11 caracteres) cabe completo; más largo, se reduce. */
-export const ogMontoSize = (monto: string, base: number) => Math.round(base * Math.min(1, 11 / monto.length));
+export const ogMontoSize = (amount: string, base: number) => Math.round(base * Math.min(1, 11 / amount.length));
 
 export type OgTone = keyof typeof OG_TONES;
 
@@ -72,7 +72,7 @@ export function OgWordmark({ height, tone }: { height: number; tone: OgTone }) {
 }
 
 /** Línea de corte del ticket: los mismos guiones que Ruler en la app, a escala de la imagen. */
-function Corte({ color }: { color: string }) {
+function Cut({ color }: { color: string }) {
   return (
     <div style={{ display: "flex", width: "100%", height: 4, overflow: "hidden" }}>
       {Array.from({ length: 44 }, (_, i) => (
@@ -127,7 +127,7 @@ export function OgFrame({
             <OgWordmark height={64} tone={tone} />
             {corner}
           </div>
-          <Corte color={t.cut} />
+          <Cut color={t.cut} />
         </div>
         {children}
       </div>

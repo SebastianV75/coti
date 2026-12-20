@@ -2,17 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TriangleAlertIcon } from "lucide-react";
-import { EJEMPLO_MEDIOS } from "@/components/nueva/ejemplo";
-import ConsolaAgente from "@/components/nueva/ConsolaAgente";
-import CuponEjemplo from "@/components/nueva/CuponEjemplo";
-import PasoFotos from "@/components/nueva/PasoFotos";
-import PasoNota from "@/components/nueva/PasoNota";
-import PasoVoz from "@/components/nueva/PasoVoz";
-import { VACIA, guardarCaptura, leerCaptura } from "@/components/nueva/captura";
-import { useFotos } from "@/components/nueva/useFotos";
-import { useGenerar } from "@/components/nueva/useGenerar";
-import { useNotaDeVoz } from "@/components/nueva/useNotaDeVoz";
-import type { EjemploNueva } from "@/lib/plantillas";
+import { EXAMPLE_MEDIA } from "@/components/nueva/ejemplo";
+import AgentConsole from "@/components/nueva/ConsolaAgente";
+import ExampleCoupon from "@/components/nueva/CuponEjemplo";
+import PhotosStep from "@/components/nueva/PasoFotos";
+import NoteStep from "@/components/nueva/PasoNota";
+import VoiceStep from "@/components/nueva/PasoVoz";
+import { EMPTY, saveCapture, readCapture } from "@/components/nueva/captura";
+import { usePhotos } from "@/components/nueva/useFotos";
+import { useGenerate } from "@/components/nueva/useGenerar";
+import { useVoiceNote } from "@/components/nueva/useNotaDeVoz";
+import type { NewQuoteExample } from "@/lib/plantillas";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,14 +21,14 @@ import { Spinner } from "@/components/ui/spinner";
 
 // En celular la consola queda debajo del formulario: la traemos a la vista
 // para que se vea el avance y, al final, el total con el botón para enviar.
-const apilado = () => window.matchMedia("(max-width: 1023px)").matches;
-const desplazar = (): ScrollBehavior =>
+const stacked = () => window.matchMedia("(max-width: 1023px)").matches;
+const scroll = (): ScrollBehavior =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
 /** `ejemplo`: un trabajo del oficio del negocio, para que la prueba salga con sus precios. */
-export default function NuevaCotizacion({ ejemplo }: { ejemplo: EjemploNueva | null }) {
-  const [note, setNote] = useState(() => leerCaptura().note);
-  const [example, setExample] = useState(() => leerCaptura().example);
+export default function NewQuote({ initialExample }: { initialExample: NewQuoteExample | null }) {
+  const [note, setNote] = useState(() => readCapture().note);
+  const [example, setExample] = useState(() => readCapture().example);
   const [loadingExample, setLoadingExample] = useState(false);
 
   const consoleRef = useRef<HTMLElement | null>(null);
@@ -36,67 +36,67 @@ export default function NuevaCotizacion({ ejemplo }: { ejemplo: EjemploNueva | n
   const resultRef = useRef<HTMLDivElement | null>(null);
 
   /** Deja a mano el botón de generar: lo enfoca y, en celular, lo trae a la vista si no se ve. */
-  const enfocarGenerar = () =>
+  const focusGenerate = () =>
     requestAnimationFrame(() => {
       generateRef.current?.focus({ preventScroll: true });
-      if (apilado()) generateRef.current?.scrollIntoView({ behavior: desplazar(), block: "nearest" });
+      if (stacked()) generateRef.current?.scrollIntoView({ behavior: scroll(), block: "nearest" });
     });
 
-  const fotos = useFotos();
-  const voz = useNotaDeVoz({
-    onEmpezar: () => setExample(false),
-    onGrabada: enfocarGenerar,
-    onError: (mensaje) => setError(mensaje),
+  const photoState = usePhotos();
+  const voiceNote = useVoiceNote({
+    onStart: () => setExample(false),
+    onRecorded: focusGenerate,
+    onError: (message) => setError(message),
   });
-  const { photos } = fotos;
-  const { audio, audioUrl, seconds, recording } = voz;
+  const { photos } = photoState;
+  const { audio, audioUrl, seconds, recording } = voiceNote;
 
-  const generacion = useGenerar({
+  const generation = useGenerate({
     photos,
     audio,
     note,
-    firma: [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#"),
-    onEmpezar() {
+    signature: [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#"),
+    onStart() {
       // La consola se muestra en celular hasta que empieza: se baja a ella ya pintada.
-      if (apilado())
-        requestAnimationFrame(() => consoleRef.current?.scrollIntoView({ behavior: desplazar(), block: "start" }));
+      if (stacked())
+        requestAnimationFrame(() => consoleRef.current?.scrollIntoView({ behavior: scroll(), block: "start" }));
     },
   });
-  const { phase, error, generada, generar, setError, limpiarError } = generacion;
+  const { phase, error, generated, generate, setError, clearError } = generation;
 
   useEffect(() => {
     if (phase !== "done") return;
     // El ticket tiene que verse salir. En celular subimos hasta la ranura; en
     // escritorio volvemos arriba, porque la consola fija es más alta que la
     // pantalla y desde el botón de generar el ticket queda fuera de la vista.
-    if (apilado()) resultRef.current?.scrollIntoView({ behavior: desplazar(), block: "start" });
-    else window.scrollTo({ top: 0, behavior: desplazar() });
+    if (stacked()) resultRef.current?.scrollIntoView({ behavior: scroll(), block: "start" });
+    else window.scrollTo({ top: 0, behavior: scroll() });
   }, [phase]);
 
   // El ejemplo usa la misma ruta que las fotos y la nota del usuario (compressImages,
   // el mismo audio, el mismo POST): solo cambia de dónde salen los archivos.
   const loadExample = async () => {
-    if (!ejemplo) return;
-    limpiarError();
+    if (!initialExample) return;
+    clearError();
     setLoadingExample(true);
     try {
-      fotos.vaciar();
-      if (ejemplo.conMedios) {
-        const { foto, audio: medio } = EJEMPLO_MEDIOS;
-        const [imagen, nota] = await Promise.all([fetch(foto.url), fetch(medio.url)]);
-        if (!imagen.ok || !nota.ok) throw new Error("ejemplo no disponible");
-        const photo = new File([await imagen.blob()], foto.nombre, { type: foto.tipo });
-        const voice = new Blob([await nota.blob()], { type: "audio/webm" });
-        await fotos.agregar([photo]);
-        voz.cargar(voice, medio.segundos);
+      photoState.clear();
+      if (initialExample.withMedia) {
+        const { photo, audio: middle } = EXAMPLE_MEDIA;
+        const [imageRes, audioRes] = await Promise.all([fetch(photo.url), fetch(middle.url)]);
+        if (!imageRes.ok || !audioRes.ok) throw new Error("ejemplo no disponible");
+        const file = new File([await imageRes.blob()], photo.name, { type: photo.type });
+        const voice = new Blob([await audioRes.blob()], { type: "audio/webm" });
+        await photoState.add([file]);
+        voiceNote.load(voice, middle.secondsCount);
       } else {
-        voz.borrar();
+        voiceNote.erase();
       }
-      fotos.quitarAviso();
-      setNote(ejemplo.nota);
+      photoState.removeNotice();
+      setNote(initialExample.note);
       setExample(true);
       // Que se vea lo cargado y el botón de generar quede a mano (sobre todo en celular).
-      enfocarGenerar();
+      focusGenerate();
     } catch {
       setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Usar el ejemplo”.");
     } finally {
@@ -105,47 +105,47 @@ export default function NuevaCotizacion({ ejemplo }: { ejemplo: EjemploNueva | n
   };
 
   const clearExample = () => {
-    fotos.vaciar();
-    voz.borrar();
+    photoState.clear();
+    voiceNote.erase();
     setNote("");
     setExample(false);
-    fotos.quitarAviso();
-    limpiarError();
+    photoState.removeNotice();
+    clearError();
   };
 
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
   const busy = phase === "working";
-  const yaGenerada = phase === "done" && generada;
+  const alreadyGenerated = phase === "done" && generated;
 
   // Lo que ya se volvió cotización no se conserva: la próxima empieza en blanco.
   useEffect(() => {
-    guardarCaptura(generada ? VACIA : { photos, audio, audioUrl, seconds, note, example });
-  }, [generada, photos, audio, audioUrl, seconds, note, example]);
+    saveCapture(generated ? EMPTY : { photos, audio, audioUrl, seconds, note, example });
+  }, [generated, photos, audio, audioUrl, seconds, note, example]);
 
   // En celular, con algo cargado, "Generar" se queda pegado abajo mientras se llena el formulario.
-  const barraFija = ready && !yaGenerada;
+  const fixedBar = ready && !alreadyGenerated;
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
       <div className="flex flex-col gap-4">
-        {ejemplo && (
-          <CuponEjemplo
+        {initialExample && (
+          <ExampleCoupon
             example={example}
-            cargando={loadingExample}
-            ocupado={busy}
-            grabando={recording}
-            onUsar={() => void loadExample()}
-            onQuitar={clearExample}
+            loading={loadingExample}
+            busy={busy}
+            recording={recording}
+            onUse={() => void loadExample()}
+            onRemove={clearExample}
           />
         )}
-        <PasoFotos
+        <PhotosStep
           photos={photos}
-          aviso={fotos.aviso}
-          onAgregar={(archivos) => void fotos.agregar(archivos)}
-          onQuitar={fotos.quitar}
+          notice={photoState.notice}
+          onAdd={(files) => void photoState.add(files)}
+          onRemove={photoState.remove}
         />
-        <PasoVoz voz={voz} example={example} ready={ready} />
-        <PasoNota note={note} onNote={setNote} />
+        <VoiceStep voice={voiceNote} example={example} ready={ready} />
+        <NoteStep note={note} onNote={setNote} />
 
         {error && (
           <Alert variant="destructive" className="animate-rise">
@@ -158,7 +158,7 @@ export default function NuevaCotizacion({ ejemplo }: { ejemplo: EjemploNueva | n
           className={cn(
             "flex flex-col gap-3 sm:flex-row sm:items-center",
             // Barra pegada abajo en celular; respeta la zona del gesto de inicio del iPhone.
-            barraFija &&
+            fixedBar &&
               "max-sm:animate-rise max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
           )}
         >
@@ -168,8 +168,8 @@ export default function NuevaCotizacion({ ejemplo }: { ejemplo: EjemploNueva | n
             size="lg"
             // Con la cotización lista, el siguiente paso es el ticket: este baja a secundario.
             variant={phase === "done" ? "outline" : "default"}
-            onClick={generar}
-            disabled={!ready || busy || yaGenerada}
+            onClick={generate}
+            disabled={!ready || busy || alreadyGenerated}
             aria-busy={busy}
             aria-describedby="generar-ayuda"
             className="w-full px-7 sm:w-auto"
@@ -187,10 +187,10 @@ export default function NuevaCotizacion({ ejemplo }: { ejemplo: EjemploNueva | n
               }}
             />
           </Button>
-          <p id="generar-ayuda" className={cn("type-body-sm text-muted-foreground", barraFija && "max-sm:type-caption max-sm:text-center")}>
+          <p id="generar-ayuda" className={cn("type-body-sm text-muted-foreground", fixedBar && "max-sm:type-caption max-sm:text-center")}>
             {busy
               ? "Tarda unos segundos. No cierres la pantalla."
-              : yaGenerada
+              : alreadyGenerated
                 ? "Ya está lista. Cambia las fotos o las notas para armar otra."
                 : ready
                 ? "Tarda unos segundos."
@@ -199,7 +199,7 @@ export default function NuevaCotizacion({ ejemplo }: { ejemplo: EjemploNueva | n
         </div>
       </div>
 
-      <ConsolaAgente generacion={generacion} ref={consoleRef} ticketRef={resultRef} />
+      <AgentConsole generation={generation} ref={consoleRef} ticketRef={resultRef} />
     </div>
   );
 }

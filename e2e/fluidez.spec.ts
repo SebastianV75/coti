@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./base";
-import { cambiarDesdeOtroLado, resetData } from "./datos";
+import { changeFromElsewhere, resetData } from "./datos";
 
 test.describe("Respuesta inmediata", () => {
   test.beforeEach(resetData);
@@ -10,29 +10,29 @@ test.describe("Respuesta inmediata", () => {
 
     test("borrar un concepto: la fila se va al confirmar y vuelve a su lugar", async ({ page }) => {
       await page.goto("/precios");
-      const nombres = page.getByTestId("concepto").getByRole("button", { name: /^Borrar / });
-      const etiquetas = () => nombres.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? b.textContent));
-      const antes = await etiquetas();
+      const names = page.getByTestId("concepto").getByRole("button", { name: /^Borrar / });
+      const labels = () => names.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? b.textContent));
+      const before = await labels();
       let responder = () => {};
-      const espera = new Promise<void>((r) => (responder = r));
+      const wait = new Promise<void>((r) => (responder = r));
       await page.route("**/api/catalogo/*", async (route) => {
-        await espera;
+        await wait;
         await route.fulfill({ status: 500, json: { error: "Falla de prueba" } });
       });
-      await nombres.nth(1).click();
+      await names.nth(1).click();
       await page.getByRole("button", { name: "Borrar concepto" }).click();
-      await expect.poll(async () => (await etiquetas()).length).toBe(antes.length - 1);
+      await expect.poll(async () => (await labels()).length).toBe(before.length - 1);
       responder();
       await expect(page.getByText("Falla de prueba")).toBeVisible();
-      await expect.poll(etiquetas).toEqual(antes);
+      await expect.poll(labels).toEqual(before);
     });
 
     test("marcar aceptada: el siguiente paso sale sin esperar y se regresa", async ({ page }) => {
       await page.goto("/cotizacion/e2e-enviada");
       let responder = () => {};
-      const espera = new Promise<void>((r) => (responder = r));
+      const wait = new Promise<void>((r) => (responder = r));
       await page.route("**/api/quotes/e2e-enviada", async (route) => {
-        await espera;
+        await wait;
         await route.fulfill({ status: 500, json: { error: "Falla de prueba" } });
       });
       await page.getByRole("button", { name: "Me dijo que sí" }).click();
@@ -44,12 +44,12 @@ test.describe("Respuesta inmediata", () => {
   });
 
   test("con red lenta, tocar una sección la marca y muestra la línea de carga", async ({ page }) => {
-    let soltar = () => {};
-    const espera = new Promise<void>((r) => (soltar = r));
+    let dropFiles = () => {};
+    const wait = new Promise<void>((r) => (dropFiles = r));
     await page.route(
       (url) => url.searchParams.has("_rsc"),
       async (route) => {
-        await espera;
+        await wait;
         await route.continue();
       }
     );
@@ -57,42 +57,42 @@ test.describe("Respuesta inmediata", () => {
     await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
     await expect(page.locator("[data-pendiente]")).toHaveCount(1);
     await expect(page).toHaveURL("/");
-    const linea = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-slot="topbar"]')!, "::after").opacity);
-    await expect.poll(linea).toBe("1");
-    soltar();
+    const line = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-slot="topbar"]')!, "::after").opacity);
+    await expect.poll(line).toBe("1");
+    dropFiles();
     await expect(page).toHaveURL(/\/negocio$/);
     await expect(page.locator("[data-pendiente]")).toHaveCount(0);
-    expect(await linea()).toBe("0");
+    expect(await line()).toBe("0");
   });
 
   test("el cliente acepta mientras la app está en segundo plano: el tablero ya lo sabe", async ({ page }) => {
     await page.goto("/");
-    const fila = page.locator("li[data-status]").filter({ has: page.locator('a[href="/cotizacion/e2e-enviada"]') });
-    await expect(fila).toHaveAttribute("data-status", "enviada");
+    const row = page.locator("li[data-status]").filter({ has: page.locator('a[href="/cotizacion/e2e-enviada"]') });
+    await expect(row).toHaveAttribute("data-status", "sent");
     await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Ayuda" }).click();
     await expect(page).toHaveURL(/\/ayuda$/);
-    await cambiarDesdeOtroLado("e2e-enviada", "aceptada");
+    await changeFromElsewhere("e2e-enviada", "accepted");
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Cotizaciones" }).click();
-    await expect(fila).toHaveAttribute("data-status", "aceptada");
+    await expect(row).toHaveAttribute("data-status", "accepted");
   });
 
   test("con movimiento reducido no se desliza nada", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await page.evaluate(() => {
-      const w = window as unknown as { movidos: number };
-      w.movidos = 0;
+      const w = window as unknown as { moved: number };
+      w.moved = 0;
       const original = Element.prototype.animate;
       Element.prototype.animate = function (k, o) {
-        if (k && ("translate" in k || "transform" in k)) w.movidos++;
+        if (k && ("translate" in k || "transform" in k)) w.moved++;
         return original.call(this, k, o);
       };
     });
     await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis precios" }).click();
     await expect(page).toHaveURL(/\/precios$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(await page.evaluate(() => (window as unknown as { movidos: number }).movidos)).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBe(0);
   });
 
   test.describe("sin señal", () => {
@@ -104,14 +104,14 @@ test.describe("Respuesta inmediata", () => {
       // Con la red cortada a media carga, la página nunca llega a escuchar el regreso a la app.
       await page.waitForLoadState("networkidle");
       await context.setOffline(true);
-      const fallo = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/health"));
+      const failure = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/health"));
       await page.evaluate(() => {
-        (window as unknown as { viva: boolean }).viva = true;
+        (window as unknown as { live: boolean }).live = true;
         document.dispatchEvent(new Event("visibilitychange"));
       });
-      await fallo;
+      await failure;
       await page.waitForTimeout(500);
-      expect(await page.evaluate(() => (window as unknown as { viva?: boolean }).viva)).toBe(true);
+      expect(await page.evaluate(() => (window as unknown as { live?: boolean }).live)).toBe(true);
       await expect(page.locator("li[data-status]").first()).toBeVisible();
       await context.setOffline(false);
     });
@@ -120,14 +120,14 @@ test.describe("Respuesta inmediata", () => {
 
 test.describe("Lo capturado en Nueva cotización", () => {
   /** Salir de /nueva: por las pestañas en escritorio y por "volver" en celular, donde /nueva no tiene barra de secciones. */
-  const salir = (page: Page) =>
+  const signOut = (page: Page) =>
     page
       .getByRole("navigation", { name: "Principal" })
       .getByRole("link", { name: "Mis precios" })
       .or(page.getByRole("link", { name: "Todas las cotizaciones" }))
       .click();
-  const irYVolver = async (page: Page) => {
-    await salir(page);
+  const goAndReturn = async (page: Page) => {
+    await signOut(page);
     await expect(page).toHaveURL(/\/(precios)?$/);
     await page.getByRole("link", { name: "Nueva cotización" }).first().click();
     await expect(page).toHaveURL(/\/nueva$/);
@@ -138,13 +138,13 @@ test.describe("Lo capturado en Nueva cotización", () => {
     await page.getByLabel("Tomar o subir foto").setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
     await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
-    await irYVolver(page);
+    await goAndReturn(page);
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible({ timeout: 20_000 });
-    await irYVolver(page);
+    await goAndReturn(page);
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
   });
@@ -160,7 +160,7 @@ test.describe("Lo capturado en Nueva cotización", () => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Grabar nota de voz" }).click();
     await expect(page.getByText("Grabando 0:01")).toBeVisible();
-    await salir(page);
+    await signOut(page);
     await expect(page).toHaveURL(/\/(precios)?$/);
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { micro: MediaStream }).micro.getTracks().map((t) => t.readyState)))

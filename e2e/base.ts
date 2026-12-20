@@ -1,9 +1,9 @@
 import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import type { Quote } from "../lib/types";
-import type { QuoteResumen } from "../lib/quote-listado";
+import type { QuoteSummary } from "../lib/quote-listado";
 
 export { PORT } from "./entorno";
-export { vencerSeguimiento } from "./datos";
+export { expireFollowUp } from "./datos";
 
 type Fixtures = {
   /** Patrones de mensajes de consola que este test permite de forma explícita. */
@@ -13,7 +13,7 @@ type Fixtures = {
   /** Falla el test si hay errores de consola, errores de página o de hidratación. */
   consoleGuard: (context: BrowserContext) => Promise<void>;
   /** Página de alguien sin sesión: el cliente que abre su link o quien visita Coti por primera vez. */
-  cliente: Page;
+  client: Page;
 };
 
 export const test = base.extend<Fixtures>({
@@ -39,7 +39,7 @@ export const test = base.extend<Fixtures>({
         page.on("pageerror", (err) => problems.push(`[pageerror] ${err.message}`));
       };
 
-      const vigilar = async (ctx: BrowserContext) => {
+      const watchContext = async (ctx: BrowserContext) => {
         // Sin red externa: todo lo que no sea localhost se responde en local.
         await ctx.route(
           (url) => /^https?:$/.test(url.protocol) && url.hostname !== "localhost",
@@ -55,15 +55,15 @@ export const test = base.extend<Fixtures>({
         ctx.on("page", watch);
         for (const p of ctx.pages()) watch(p);
       };
-      await vigilar(context);
+      await watchContext(context);
 
-      await use(vigilar);
+      await use(watchContext);
 
       expect(problems, "La consola del navegador debe quedar sin errores").toEqual([]);
     },
     { auto: true },
   ],
-  cliente: async ({ browser, consoleGuard }, use) => {
+  client: async ({ browser, consoleGuard }, use) => {
     // newContext hereda las opciones del proyecto (celular o escritorio) y la sesión: la sesión se vacía.
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     await consoleGuard(ctx);
@@ -97,10 +97,10 @@ export async function createQuote(request: APIRequestContext, note = "Impermeabi
   return body.quote;
 }
 
-export async function listQuotes(request: APIRequestContext): Promise<(Quote & Pick<QuoteResumen, "vencida">)[]> {
+export async function listQuotes(request: APIRequestContext): Promise<(Quote & Pick<QuoteSummary, "overdue">)[]> {
   const res = await request.get("/api/quotes");
   expect(res.ok()).toBe(true);
-  return ((await res.json()) as { quotes: (Quote & Pick<QuoteResumen, "vencida">)[] }).quotes;
+  return ((await res.json()) as { quotes: (Quote & Pick<QuoteSummary, "overdue">)[] }).quotes;
 }
 
 export async function getQuote(request: APIRequestContext, id: string): Promise<Quote> {
@@ -113,7 +113,7 @@ export async function getQuote(request: APIRequestContext, id: string): Promise<
  * Estado guardado después de un clic. La pantalla lo muestra antes de que el servidor responda,
  * así que leer la API una sola vez puede traer todavía el estado anterior.
  */
-export async function expectEstado(request: APIRequestContext, id: string, status: Quote["status"]) {
+export async function expectStatus(request: APIRequestContext, id: string, status: Quote["status"]) {
   await expect.poll(async () => (await getQuote(request, id)).status).toBe(status);
 }
 
@@ -124,6 +124,6 @@ export async function expectNoHorizontalOverflow(page: Page) {
 }
 
 /** Texto contiguo sin importar los saltos entre elementos (textContent no lleva espacios entre bloques). */
-export function juntos(...partes: string[]): RegExp {
-  return new RegExp(partes.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
+export function together(...parts: string[]): RegExp {
+  return new RegExp(parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
 }

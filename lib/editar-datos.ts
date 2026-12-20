@@ -1,6 +1,6 @@
-import { quitarFaltantes } from "./cliente";
-import { mensajeEstandar } from "./pricing";
-import type { DatosEditados } from "./schemas";
+import { removeMissing } from "./cliente";
+import { standardMessage } from "./pricing";
+import type { EditedDetails } from "./schemas";
 import type { Quote } from "./types";
 
 /**
@@ -9,58 +9,58 @@ import type { Quote } from "./types";
  * el cliente recibiría el nombre o el trabajo equivocado.
  */
 
-const palabras = (s: string) => s.match(/[\p{L}\p{N}]+/gu) ?? [];
-const plano = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const words = (s: string) => s.match(/[\p{L}\p{N}]+/gu) ?? [];
+const plan = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 /** Sin acentos: se comparan con `plano`. */
-const TITULOS = new Set(["sr", "sra", "srta", "senor", "senora", "senorita", "don", "dona", "ing", "lic", "arq", "dr", "dra", "mtro", "mtra"]);
-const empiezaConTitulo = (nombre: string) => TITULOS.has(plano(palabras(nombre)[0] ?? ""));
+const TITLES = new Set(["sr", "sra", "srta", "senor", "senora", "senorita", "don", "dona", "ing", "lic", "arq", "dr", "dra", "mtro", "mtra"]);
+const startsWithTitle = (name: string) => TITLES.has(plan(words(name)[0] ?? ""));
 
-const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Cambia `antes` por `despues` solo donde aparece como palabra completa. */
-const cambiarPalabra = (texto: string, antes: string, despues: string) =>
-  texto.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapar(antes)}(?![\\p{L}\\p{N}])`, "giu"), () => despues);
+const replaceWord = (text: string, before: string, after: string) =>
+  text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(before)}(?![\\p{L}\\p{N}])`, "giu"), () => after);
 
 /**
  * El mensaje con el nombre corregido; null si no se puede cambiar con seguridad (queda algo
  * del nombre anterior o el saludo lleva un título como "Sra.").
  */
-export function cambiarNombreEnMensaje(mensaje: string, antes: string, despues: string): string | null {
-  const tokens = (s: string) => palabras(s).map(plano).filter((p) => p.length > 2);
-  const anteriores = tokens(antes);
-  const enMensaje = new Set(tokens(mensaje));
-  if (!anteriores.some((p) => enMensaje.has(p))) return mensaje;
+export function renameInMessage(message: string, before: string, after: string): string | null {
+  const tokens = (s: string) => words(s).map(plan).filter((p) => p.length > 2);
+  const previous = tokens(before);
+  const inMessage = new Set(tokens(message));
+  if (!previous.some((p) => inMessage.has(p))) return message;
 
-  let nuevo = cambiarPalabra(mensaje, antes.trim(), despues);
-  if (nuevo === mensaje) {
-    if (empiezaConTitulo(antes) || empiezaConTitulo(despues)) return null;
-    nuevo = cambiarPalabra(mensaje, palabras(antes)[0] ?? antes, palabras(despues)[0] ?? despues);
+  let newValue = replaceWord(message, before.trim(), after);
+  if (newValue === message) {
+    if (startsWithTitle(before) || startsWithTitle(after)) return null;
+    newValue = replaceWord(message, words(before)[0] ?? before, words(after)[0] ?? after);
   }
-  const vigentes = new Set(tokens(despues));
-  const quedan = new Set(tokens(nuevo));
-  return anteriores.some((p) => !vigentes.has(p) && quedan.has(p)) ? null : nuevo;
+  const inEffectOnes = new Set(tokens(after));
+  const remaining = new Set(tokens(newValue));
+  return previous.some((p) => !inEffectOnes.has(p) && remaining.has(p)) ? null : newValue;
 }
 
-export function aplicarDatos(
-  quote: Pick<Quote, "cliente" | "trabajo" | "mensaje" | "faltantes">,
-  datos: DatosEditados
-): Pick<Quote, "cliente" | "trabajo" | "mensaje" | "faltantes"> {
-  const cliente = { ...quote.cliente, ...datos.cliente };
-  const trabajo = { ...quote.trabajo, ...datos.trabajo };
-  const estandar = () => mensajeEstandar(cliente.nombre, trabajo.descripcion);
+export function applyDetails(
+  quote: Pick<Quote, "client" | "job" | "message" | "missing">,
+  details: EditedDetails
+): Pick<Quote, "client" | "job" | "message" | "missing"> {
+  const client = { ...quote.client, ...details.client };
+  const job = { ...quote.job, ...details.job };
+  const standard = () => standardMessage(client.name, job.description);
 
-  let mensaje = quote.mensaje;
-  if (trabajo.descripcion !== quote.trabajo.descripcion) mensaje = estandar();
-  else if (cliente.nombre !== quote.cliente.nombre) {
-    mensaje = cambiarNombreEnMensaje(mensaje, quote.cliente.nombre, cliente.nombre) ?? estandar();
+  let message = quote.message;
+  if (job.description !== quote.job.description) message = standard();
+  else if (client.name !== quote.client.name) {
+    message = renameInMessage(message, quote.client.name, client.name) ?? standard();
   }
 
   return {
-    cliente,
-    trabajo,
-    mensaje,
-    faltantes: quitarFaltantes(quote.faltantes, {
-      nombre: datos.cliente?.nombre !== undefined,
-      telefono: datos.cliente?.telefono !== undefined,
+    client,
+    job,
+    message,
+    missing: removeMissing(quote.missing, {
+      name: details.client?.name !== undefined,
+      phone: details.client?.phone !== undefined,
     }),
   };
 }

@@ -1,6 +1,6 @@
 import { asc, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "../db/cliente";
-import { corridas, negocios } from "../db/esquema";
+import { agentRuns, businesses } from "../db/esquema";
 import { AppError } from "../errors";
 import { securityConfig } from "./config";
 
@@ -18,10 +18,10 @@ import { securityConfig } from "./config";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** Un negocio con menos de esto desde su alta cuenta como nuevo (sin historial). */
-export const NEGOCIO_NUEVO_MS = 7 * DAY;
+export const NEW_BUSINESS_MS = 7 * DAY;
 
-type Alcance = "business" | "businessHour" | "hour" | "day";
-export type Reservation = { ok: true } | { ok: false; scope: Alcance; retryAfter: number };
+type Scope = "business" | "businessHour" | "hour" | "day";
+export type Reservation = { ok: true } | { ok: false; scope: Scope; retryAfter: number };
 export type RunLimits = {
   perBusinessDay: number;
   perHour: number;
@@ -35,45 +35,45 @@ export type RunLimits = {
 };
 
 /** Comprueba los topes y, si caben, apunta una corrida en la misma transacción. */
-export async function reservarCorrida(negocioId: string, limits: RunLimits, now = new Date()): Promise<Reservation> {
+export async function reserveRun(businessId: string, limits: RunLimits, now = new Date()): Promise<Reservation> {
   return getDb().transaction(async (tx) => {
     // Candado hasta el fin de la transacción: dos corridas a la vez no pasan juntas el último lugar.
     await tx.execute(sql`select pg_advisory_xact_lock(7264842)`);
-    const filas = await tx
-      .select({ negocioId: corridas.negocioId, t: corridas.createdAt, alta: negocios.createdAt })
-      .from(corridas)
-      .innerJoin(negocios, eq(negocios.id, corridas.negocioId))
-      .where(gt(corridas.createdAt, new Date(now.getTime() - DAY)))
-      .orderBy(asc(corridas.createdAt));
-    const [propio] = await tx.select({ alta: negocios.createdAt }).from(negocios).where(eq(negocios.id, negocioId));
-    const esNuevo = (alta: Date) => now.getTime() - alta.getTime() < NEGOCIO_NUEVO_MS;
-    const nuevo = !propio || esNuevo(propio.alta);
+    const rows = await tx
+      .select({ businessId: agentRuns.businessId, t: agentRuns.createdAt, created: businesses.createdAt })
+      .from(agentRuns)
+      .innerJoin(businesses, eq(businesses.id, agentRuns.businessId))
+      .where(gt(agentRuns.createdAt, new Date(now.getTime() - DAY)))
+      .orderBy(asc(agentRuns.createdAt));
+    const [own] = await tx.select({ created: businesses.createdAt }).from(businesses).where(eq(businesses.id, businessId));
+    const isNew = (created: Date) => now.getTime() - created.getTime() < NEW_BUSINESS_MS;
+    const newValue = !own || isNew(own.created);
 
-    const enHora = (t: number) => t > now.getTime() - HOUR;
-    const dia = filas.map((f) => f.t.getTime());
-    const hora = dia.filter(enHora);
-    const propias = filas.filter((f) => f.negocioId === negocioId).map((f) => f.t.getTime());
-    const deNuevos = filas.filter((f) => esNuevo(f.alta)).map((f) => f.t.getTime());
+    const onTime = (t: number) => t > now.getTime() - HOUR;
+    const day = rows.map((f) => f.t.getTime());
+    const hour = day.filter(onTime);
+    const ownOnes = rows.filter((f) => f.businessId === businessId).map((f) => f.t.getTime());
+    const ofNew = rows.filter((f) => isNew(f.created)).map((f) => f.t.getTime());
 
-    const topes: [Alcance, number[], number, number][] = [
-      ["business", propias, nuevo ? Math.min(limits.perBusinessDay, limits.perNewBusinessDay ?? Infinity) : limits.perBusinessDay, DAY],
-      ["businessHour", propias.filter(enHora), limits.perBusinessHour ?? Infinity, HOUR],
-      ["day", dia, limits.perDay, DAY],
-      ["hour", hora, limits.perHour, HOUR],
+    const caps: [Scope, number[], number, number][] = [
+      ["business", ownOnes, newValue ? Math.min(limits.perBusinessDay, limits.perNewBusinessDay ?? Infinity) : limits.perBusinessDay, DAY],
+      ["businessHour", ownOnes.filter(onTime), limits.perBusinessHour ?? Infinity, HOUR],
+      ["day", day, limits.perDay, DAY],
+      ["hour", hour, limits.perHour, HOUR],
     ];
     // Lo que queda fuera de la parte de los nuevos es para los negocios con historial.
-    if (nuevo && limits.newBusinessShare !== undefined) {
-      topes.push(
-        ["day", deNuevos, Math.floor(limits.perDay * limits.newBusinessShare), DAY],
-        ["hour", deNuevos.filter(enHora), Math.floor(limits.perHour * limits.newBusinessShare), HOUR]
+    if (newValue && limits.newBusinessShare !== undefined) {
+      caps.push(
+        ["day", ofNew, Math.floor(limits.perDay * limits.newBusinessShare), DAY],
+        ["hour", ofNew.filter(onTime), Math.floor(limits.perHour * limits.newBusinessShare), HOUR]
       );
     }
-    for (const [scope, runs, max, ventana] of topes) {
+    for (const [scope, runs, max, window] of caps) {
       if (runs.length >= max) {
-        return { ok: false, scope, retryAfter: secondsUntil(runs, runs.length - max, ventana, now.getTime()) };
+        return { ok: false, scope, retryAfter: secondsUntil(runs, runs.length - max, window, now.getTime()) };
       }
     }
-    await tx.insert(corridas).values({ negocioId, createdAt: now });
+    await tx.insert(agentRuns).values({ businessId, createdAt: now });
     return { ok: true };
   });
 }
@@ -88,7 +88,7 @@ function secondsUntil(runs: number[], index: number, windowMs: number, now: numb
 export class Semaphore {
   private active = 0;
   private waiting: { resolve: (release: () => void) => void; timer: ReturnType<typeof setTimeout>; owner?: string }[] = [];
-  private porDueno = new Map<string, number>();
+  private byOwner = new Map<string, number>();
 
   get running(): number {
     return this.active;
@@ -102,21 +102,21 @@ export class Semaphore {
    * o `owner` ya tiene `maxPerOwner` corridas activas o en cola.
    */
   acquire(max: number, maxQueue: number, timeoutMs: number, owner?: string, maxPerOwner = Infinity): Promise<(() => void) | null> {
-    if (owner !== undefined && (this.porDueno.get(owner) ?? 0) >= maxPerOwner) return Promise.resolve(null);
+    if (owner !== undefined && (this.byOwner.get(owner) ?? 0) >= maxPerOwner) return Promise.resolve(null);
     if (this.active < max) {
       this.active++;
-      this.sumar(owner, 1);
+      this.sumUp(owner, 1);
       return Promise.resolve(this.releaser(owner));
     }
     if (this.waiting.length >= maxQueue) return Promise.resolve(null);
-    this.sumar(owner, 1);
+    this.sumUp(owner, 1);
     return new Promise((resolve) => {
       const entry = {
         resolve,
         owner,
         timer: setTimeout(() => {
           this.waiting = this.waiting.filter((w) => w !== entry);
-          this.sumar(owner, -1);
+          this.sumUp(owner, -1);
           resolve(null);
         }, timeoutMs),
       };
@@ -124,11 +124,11 @@ export class Semaphore {
     });
   }
 
-  private sumar(owner: string | undefined, n: number) {
+  private sumUp(owner: string | undefined, n: number) {
     if (owner === undefined) return;
-    const v = (this.porDueno.get(owner) ?? 0) + n;
-    if (v > 0) this.porDueno.set(owner, v);
-    else this.porDueno.delete(owner);
+    const v = (this.byOwner.get(owner) ?? 0) + n;
+    if (v > 0) this.byOwner.set(owner, v);
+    else this.byOwner.delete(owner);
   }
 
   private releaser(owner: string | undefined): () => void {
@@ -136,7 +136,7 @@ export class Semaphore {
     return () => {
       if (done) return;
       done = true;
-      this.sumar(owner, -1);
+      this.sumUp(owner, -1);
       const next = this.waiting.shift();
       if (next) {
         clearTimeout(next.timer);
@@ -148,7 +148,7 @@ export class Semaphore {
   }
 }
 
-export const BUDGET_MESSAGE: Record<Alcance, string> = {
+export const BUDGET_MESSAGE: Record<Scope, string> = {
   business: "Llegaste al máximo de cotizaciones con IA por día. Mañana puedes armar más; las que ya tienes siguen disponibles.",
   businessHour: "Llegaste al máximo de cotizaciones con IA por hora. Vuelve a intentarlo en un rato; las que ya tienes siguen disponibles.",
   hour: "Coti está recibiendo muchas cotizaciones y pausó la IA un momento. Vuelve a intentarlo en unos minutos.",
@@ -160,10 +160,10 @@ export const BUSY_MESSAGE =
 
 // En globalThis para que todas las copias del módulo (y la recarga en desarrollo) compartan el semáforo.
 const KEY = Symbol.for("coti.security.semaforo");
-type GlobalConSemaforo = typeof globalThis & { [KEY]?: Semaphore };
+type GlobalWithSemaphore = typeof globalThis & { [KEY]?: Semaphore };
 
-export function semaforo(): Semaphore {
-  return ((globalThis as GlobalConSemaforo)[KEY] ??= new Semaphore());
+export function semaphore(): Semaphore {
+  return ((globalThis as GlobalWithSemaphore)[KEY] ??= new Semaphore());
 }
 
 /**
@@ -171,14 +171,14 @@ export function semaforo(): Semaphore {
  * Lanza AppError 429 (tope) o 503 (ocupado) con Retry-After y un mensaje en español.
  * La corrida se cuenta cuando obtiene lugar, aunque luego falle: la IA pudo cobrar igual.
  */
-export async function guardAgentRun<T>(negocioId: string, fn: () => Promise<T>): Promise<T> {
+export async function guardAgentRun<T>(businessId: string, fn: () => Promise<T>): Promise<T> {
   const { agent } = securityConfig();
 
-  const release = await semaforo().acquire(agent.concurrency, agent.queue, agent.queueTimeoutMs, negocioId, agent.perBusinessSlots);
+  const release = await semaphore().acquire(agent.concurrency, agent.queue, agent.queueTimeoutMs, businessId, agent.perBusinessSlots);
   if (!release) throw new AppError(BUSY_MESSAGE, 503, { "Retry-After": "30" });
 
   try {
-    const r = await reservarCorrida(negocioId, {
+    const r = await reserveRun(businessId, {
       perBusinessDay: agent.maxPerBusinessDay,
       perHour: agent.maxPerHour,
       perDay: agent.maxPerDay,

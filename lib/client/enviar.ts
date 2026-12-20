@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { money2 } from "@/lib/format";
 import type { Quote, QuoteStatus } from "@/lib/types";
-import { registrar } from "./analitica";
+import { track } from "./analitica";
 import { apiError } from "./api-error";
 
 /**
@@ -21,20 +21,20 @@ export function useOrigin(): string {
   return origin;
 }
 
-export const linkDePago = (origin: string, id: Quote["id"]) => `${origin}/pagar/${id}`;
+export const paymentLink = (origin: string, id: Quote["id"]) => `${origin}/pagar/${id}`;
 
 /** El mensaje con el que se manda la cotización por primera vez. */
-export function mensajeCotizacion(q: Pick<Quote, "mensaje" | "folio" | "total" | "anticipo">, payUrl: string): string {
-  return `${q.mensaje}\n\nAquí está la cotización ${q.folio}: ${payUrl}\n\nTotal ${money2(q.total)} · Anticipo ${money2(
-    q.anticipo
+export function quoteMessage(q: Pick<Quote, "message" | "folio" | "total" | "deposit">, payUrl: string): string {
+  return `${q.message}\n\nAquí está la cotización ${q.folio}: ${payUrl}\n\nTotal ${money2(q.total)} · Anticipo ${money2(
+    q.deposit
   )}`;
 }
 
 /** Cambia el estado en el servidor. Nunca lanza: devuelve el mensaje de error para mostrarlo. */
-export async function cambiarEstado(
+export async function changeStatus(
   id: Quote["id"],
   status: QuoteStatus
-): Promise<{ ok: true } | { ok: false; titulo: string; detalle: string }> {
+): Promise<{ ok: true } | { ok: false; title: string; detailText: string }> {
   try {
     const res = await fetch(`/api/quotes/${id}`, {
       method: "PATCH",
@@ -42,11 +42,11 @@ export async function cambiarEstado(
       body: JSON.stringify({ status }),
     });
     if (res.ok) {
-      registrar("quote_status_changed", { status });
+      track("quote_status_changed", { status });
       return { ok: true };
     }
-    return { ok: false, titulo: "No se pudo guardar el cambio", detalle: await apiError(res, "Inténtalo otra vez.") };
+    return { ok: false, title: "No se pudo guardar el cambio", detailText: await apiError(res, "Inténtalo otra vez.") };
   } catch {
-    return { ok: false, titulo: "Sin conexión", detalle: "Revisa tu internet e inténtalo otra vez." };
+    return { ok: false, title: "Sin conexión", detailText: "Revisa tu internet e inténtalo otra vez." };
   }
 }

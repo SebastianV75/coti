@@ -11,7 +11,7 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import Contenedor from "@/components/Contenedor";
+import Container from "@/components/Contenedor";
 import Logo from "@/components/Logo";
 import StatusBadge from "@/components/StatusBadge";
 import PageHeader from "@/components/PageHeader";
@@ -200,18 +200,18 @@ const BUTTON_VARIANTS = [
 ] as const;
 
 const STATUSES: [QuoteStatus, string][] = [
-  ["borrador", "Coti la armó, falta mandarla."],
-  ["enviada", "Ya la tiene el cliente. Hay que dar seguimiento."],
-  ["aceptada", "El cliente dijo que sí. Falta cobrar el anticipo."],
-  ["anticipo_pagado", "Anticipo en la cuenta. Fecha apartada."],
-  ["perdida", "El cliente no siguió adelante."],
+  ["draft", "Coti la armó, falta mandarla."],
+  ["sent", "Ya la tiene el cliente. Hay que dar seguimiento."],
+  ["accepted", "El cliente dijo que sí. Falta cobrar el anticipo."],
+  ["deposit_paid", "Anticipo en la cuenta. Fecha apartada."],
+  ["lost", "El cliente no siguió adelante."],
 ];
 
-export default function SistemaPage() {
+export default function SystemPage() {
   return (
     <div className="min-h-screen">
       <header className="border-b bg-card">
-        <Contenedor className="flex flex-col gap-6 py-8 sm:py-12">
+        <Container className="flex flex-col gap-6 py-8 sm:py-12">
           <Logo />
           <PageHeader
             eyebrow="Sistema de diseño · v1"
@@ -226,10 +226,10 @@ export default function SistemaPage() {
               </Button>
             ))}
           </nav>
-        </Contenedor>
+        </Container>
       </header>
 
-      <Contenedor as="main" className="flex flex-col gap-16 py-12">
+      <Container as="main" className="flex flex-col gap-16 py-12">
         <Section id="personalidad" title="Personalidad" lead="Para quien cotiza con el celular en la mano, a pleno sol y a veces con guantes.">
           <div className="grid gap-4 md:grid-cols-3">
             {[
@@ -657,7 +657,7 @@ export default function SistemaPage() {
               </div>
             </DoDont>
             <DoDont kind="do" rule="El estado siempre con su nombre.">
-              <StatusBadge status="aceptada" />
+              <StatusBadge status="accepted" />
             </DoDont>
             <DoDont kind="dont" rule="Un punto de color solo no dice nada a quien no distingue colores.">
               <span aria-hidden className="size-3 rounded-full bg-info" />
@@ -676,8 +676,8 @@ export default function SistemaPage() {
             <Card className="py-0">
               <div className="flex flex-col divide-y">
                 {[
-                  { n: "Constructora y Desarrolladora Inmobiliaria de Occidente del Valle de Atemajac S.A. de C.V.", d: "Impermeabilización · Azotea de 1,200 m² con sistema prefabricado", t: 1234567.89, s: "enviada" as const },
-                  { n: "Roberto Salas", d: "Impermeabilización · Azotea de 80 m²", t: 18420, s: "aceptada" as const },
+                  { n: "Constructora y Desarrolladora Inmobiliaria de Occidente del Valle de Atemajac S.A. de C.V.", d: "Impermeabilización · Azotea de 1,200 m² con sistema prefabricado", t: 1234567.89, s: "sent" as const },
+                  { n: "Roberto Salas", d: "Impermeabilización · Azotea de 80 m²", t: 18420, s: "accepted" as const },
                 ].map((q) => (
                   <div key={q.n} className="flex flex-col gap-2 px-5 py-4">
                     <div className="flex items-start justify-between gap-3">
@@ -708,7 +708,7 @@ export default function SistemaPage() {
             </Card>
           </div>
         </Section>
-      </Contenedor>
+      </Container>
     </div>
   );
 }

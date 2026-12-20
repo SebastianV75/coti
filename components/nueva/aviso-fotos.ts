@@ -1,9 +1,9 @@
 /** Lo que se le dice a la persona sobre los archivos que no se agregaron, o null si entraron todos. */
-export function avisoFotos(rechazadas: string[], sobran: number): string | null {
-  const partes: string[] = [];
-  if (rechazadas.length === 1) partes.push(`“${rechazadas[0]}” no es una foto y no se agregó.`);
-  else if (rechazadas.length > 1) partes.push(`${rechazadas.length} archivos no son fotos y no se agregaron.`);
-  if (rechazadas.length > 0) partes.push("Sube imágenes JPG o PNG.");
-  if (sobran > 0) partes.push(`Solo caben 6 fotos; ${sobran} no se ${sobran === 1 ? "añadió" : "añadieron"}.`);
-  return partes.length ? partes.join(" ") : null;
+export function photoNotice(rejected: string[], extras: number): string | null {
+  const parts: string[] = [];
+  if (rejected.length === 1) parts.push(`“${rejected[0]}” no es una foto y no se agregó.`);
+  else if (rejected.length > 1) parts.push(`${rejected.length} archivos no son fotos y no se agregaron.`);
+  if (rejected.length > 0) parts.push("Sube imágenes JPG o PNG.");
+  if (extras > 0) parts.push(`Solo caben 6 fotos; ${extras} no se ${extras === 1 ? "añadió" : "añadieron"}.`);
+  return parts.length ? parts.join(" ") : null;
 }

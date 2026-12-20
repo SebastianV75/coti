@@ -2,62 +2,62 @@
 
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import CamposPartidas, { SIN_CONCEPTOS } from "@/components/editar/CamposPartidas";
-import TextoGuardar from "@/components/editar/TextoGuardar";
-import { guardarCambios } from "@/components/editar/guardar";
-import { usePartidas, type ConceptoElegible, type Partida } from "@/components/editar/usePartidas";
-import { useRefrescar } from "@/lib/client/refrescar";
+import LineItemFields, { NO_CONCEPTS } from "@/components/editar/CamposPartidas";
+import SaveLabel from "@/components/editar/TextoGuardar";
+import { saveChanges } from "@/components/editar/guardar";
+import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/editar/usePartidas";
+import { useRefresh } from "@/lib/client/refrescar";
 import { money2 } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-const SIN_PARTIDAS: Partida[] = [];
+const NO_LINE_ITEMS: EditableLineItem[] = [];
 
 /** La cotización quedó sin conceptos: lo primero es elegirlos, sin abrir el editor completo. */
-export default function AgregarConceptos({ quoteId, catalogo }: { quoteId: Quote["id"]; catalogo: ConceptoElegible[] }) {
-  const refrescar = useRefrescar();
+export default function AddConcepts({ quoteId, catalog }: { quoteId: Quote["id"]; catalog: SelectableConcept[] }) {
+  const refresh = useRefresh();
   const uid = useId();
-  const tituloRef = useRef<HTMLHeadingElement>(null);
-  const p = usePartidas(SIN_PARTIDAS, catalogo, tituloRef);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const p = useLineItems(NO_LINE_ITEMS, catalog, titleRef);
   const [busy, setBusy] = useState(false);
 
-  async function guardar(e: React.FormEvent<HTMLFormElement>) {
+  async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const mala = p.revisar();
-    if (mala) return document.getElementById(mala)?.focus();
-    if (p.filas.length === 0) return;
+    const badOne = p.review();
+    if (badOne) return document.getElementById(badOne)?.focus();
+    if (p.rows.length === 0) return;
     setBusy(true);
-    const r = await guardarCambios(quoteId, { partidas: p.cuerpo() });
+    const r = await saveChanges(quoteId, { lineItems: p.body() });
     if ("error" in r) {
       setBusy(false);
-      toast.error(r.error, { description: r.detalle });
+      toast.error(r.error, { description: r.detailText });
       return;
     }
     // Sigue ocupado: con las partidas guardadas, la página se vuelve a leer y quita este formulario.
     toast.success("Conceptos guardados", { description: `Nuevo total: ${money2(r.quote.total)}.` });
-    refrescar();
+    refresh();
   }
 
   return (
     <Card size="sm">
       <form
-        onSubmit={guardar}
+        onSubmit={save}
         noValidate
         aria-labelledby={`${uid}-titulo`}
         className="flex flex-col gap-4 px-(--card-spacing)"
       >
         <div className="flex flex-col gap-1">
-          <h2 id={`${uid}-titulo`} ref={tituloRef} tabIndex={-1} className="type-heading text-foreground outline-none">
+          <h2 id={`${uid}-titulo`} ref={titleRef} tabIndex={-1} className="type-heading text-foreground outline-none">
             Agrega los conceptos
           </h2>
           <p className="type-body-sm text-muted-foreground">
             Los precios salen de Mis precios; Coti recalcula el total al guardar.
           </p>
         </div>
-        <CamposPartidas p={p} vacia={SIN_CONCEPTOS} />
-        <Button type="submit" className="w-full" disabled={busy || p.filas.length === 0}>
-          <TextoGuardar busy={busy} />
+        <LineItemFields p={p} empty={NO_CONCEPTS} />
+        <Button type="submit" className="w-full" disabled={busy || p.rows.length === 0}>
+          <SaveLabel busy={busy} />
         </Button>
       </form>
     </Card>
