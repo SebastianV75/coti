@@ -1,4 +1,5 @@
 import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { resetData } from "./data";
 import { createWorkerAccount } from "./worker-account";
 import type { Quote } from "../lib/types";
 import type { QuoteSummary } from "../lib/quote-summary";
@@ -12,6 +13,8 @@ type WorkerFixtures = {
 };
 
 type Fixtures = {
+  /** Puts the worker's business back to the seed before each test. */
+  freshData: void;
   /** Patterns of console messages that this test explicitly allows. */
   allowConsole: RegExp[];
   /** External URLs the page tried to open (answered with an empty page). */
@@ -30,6 +33,15 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       await use(await createWorkerAccount());
     },
     { scope: "worker", auto: true },
+  ],
+  // Tests of one worker share its business and the file order is not kept (fullyParallel): every test starts from the seed.
+  freshData: [
+    async ({ account }, use) => {
+      void account;
+      await resetData();
+      await use();
+    },
+    { auto: true },
   ],
   storageState: async ({ account }, use) => {
     await use(account);

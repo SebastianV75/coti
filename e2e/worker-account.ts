@@ -2,13 +2,13 @@ import { expect, request, type APIRequestContext } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "../lib/db/client";
 import { businesses } from "../lib/db/schema";
-import { ownerBusiness, resetData } from "./data";
+import { ownerBusiness } from "./data";
 import { BASE_URL, ownerEmail } from "./env";
 import { codeFor } from "./code";
 
 /**
- * Creates the current worker's account through the real path (code by email and business details),
- * leaves known data in its business and returns its session. The server is already up.
+ * Creates the current worker's account through the real path (code by email and business details)
+ * and returns its session. The seed data is put in by the `freshData` fixture. The server is already up.
  */
 export async function createWorkerAccount(): Promise<Awaited<ReturnType<APIRequestContext["storageState"]>>> {
   const email = ownerEmail();
@@ -37,7 +37,6 @@ export async function createWorkerAccount(): Promise<Awaited<ReturnType<APIReque
   });
   expect(res.ok(), await res.text()).toBe(true);
   await getDb().update(businesses).set({ onboardedAt: new Date() }).where(eq(businesses.id, await ownerBusiness()));
-  await resetData();
 
   const state = await api.storageState();
   await api.dispose();
