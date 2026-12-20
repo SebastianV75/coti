@@ -1,22 +1,22 @@
-# Créditos del ejemplo de /nueva
+# Credits for the /nueva example
 
-Archivos que carga el botón "Probar con un ejemplo".
+Files loaded by the "Probar con un ejemplo" button.
 
 ## azotea.jpg
 
-- Foto: Adriano Agulló, "azotea, cemento, grietas, hierros" (Flickr).
-- Origen: https://www.flickr.com/photos/21770219@N04/4537585125
-- Licencia: Creative Commons Atribución 2.0 (CC BY 2.0), https://creativecommons.org/licenses/by/2.0/
-- Cambios: reducida de tamaño (609 × 1024 px), recodificada como JPEG y sin metadatos. Pesa unos 210 KB.
-- No es una azotea de Guadalajara: es una losa de concreto con grietas y manchas de óxido, que es lo que lee el agente.
+- Photo: Adriano Agulló, "azotea, cemento, grietas, hierros" (Flickr).
+- Source: https://www.flickr.com/photos/21770219@N04/4537585125
+- License: Creative Commons Attribution 2.0 (CC BY 2.0), https://creativecommons.org/licenses/by/2.0/
+- Changes: resized (609 × 1024 px), re-encoded as JPEG and stripped of metadata. It weighs about 210 KB.
+- It is not a rooftop in Guadalajara: it is a concrete slab with cracks and rust stains, which is what the agent reads.
 
 ## nota.webm
 
-- Nota de voz sintetizada (no es una persona real), español de México, 17 s.
-- Voz: Piper `es_MX-claude-high` (https://huggingface.co/rhasspy/piper-voices), licencia Apache 2.0.
-- Se generó con `piper-tts` y se convirtió a Opus/WebM con ffmpeg (mono, 24 kHz, 24 kb/s).
-- Texto hablado (los números se dicen con letra):
+- Synthesized voice note (not a real person), Mexican Spanish, 17 s.
+- Voice: Piper `es_MX-claude-high` (https://huggingface.co/rhasspy/piper-voices), Apache 2.0 license.
+- Generated with `piper-tts` and converted to Opus/WebM with ffmpeg (mono, 24 kHz, 24 kb/s).
+- Spoken text (numbers are spoken out in words):
   "Es para el señor Ricardo Ortega, Avenida Patria mil doscientos, en Zapopan. Su celular es treinta y tres,
   doce treinta y cuatro, cincuenta y seis setenta y ocho. La azotea mide como ocho por doce, tiene grietas
   y se filtra junto al tinaco. La quiere para la próxima semana."
-- El cliente, la dirección y el teléfono son inventados.
+- The client, the address and the phone number are made up.

@@ -1,142 +1,142 @@
-# Despliegue
+# Deployment
 
-Coti es un contenedor (Next.js + ffmpeg) y una base Postgres. La imagen no guarda nada en disco:
-cualquier hosting que corra contenedores y dé un Postgres sirve, y cambiar de uno a otro es copiar
-la base y las variables.
+Coti is a container (Next.js + ffmpeg) and a Postgres database. The image stores nothing on disk:
+any hosting that runs containers and provides a Postgres will do, and moving from one to another is
+copying the database and the variables.
 
-La imagen ya trae todo: [`Dockerfile`](../Dockerfile), migraciones de la base (se aplican solas al
-arrancar) y el endpoint `GET /api/health`.
+The image already includes everything: the [`Dockerfile`](../Dockerfile), database migrations (applied
+automatically on startup) and the `GET /api/health` endpoint.
 
-## Ambientes
+## Environments
 
-| Ambiente | Rama | Imagen | Base |
+| Environment | Branch | Image | Database |
 |---|---|---|---|
-| Pruebas | `dev` | `ghcr.io/sebastianv75/coti:dev` | propia |
-| Producción | `main` | `ghcr.io/sebastianv75/coti:main` | propia |
+| Testing | `dev` | `ghcr.io/sebastianv75/coti:dev` | its own |
+| Production | `main` | `ghcr.io/sebastianv75/coti:main` | its own |
 
-GitHub Actions construye la imagen en cada push a esas ramas
-([`imagen.yml`](../.github/workflows/image.yml)). El servidor solo la descarga.
+GitHub Actions builds the image on every push to those branches
+([`image.yml`](../.github/workflows/image.yml)). The server only pulls it.
 
-### De una rama a producción
+### From a branch to production
 
-| Momento | Qué se revisa |
+| Moment | What is checked |
 |---|---|
-| En la rama, antes de integrarla a `dev` | `pnpm typecheck`, `pnpm lint`, `pnpm test` y las E2E de lo que cambió: `E2E_PORT=<libre> pnpm test:e2e e2e/<archivo>.spec.ts` |
-| Push a `dev` | [`ci.yml`](../.github/workflows/ci.yml): tipos, lint, unitarias y build. Si falla, no se publica ni se despliega |
-| PR de `dev` a `main` | Lo mismo y todas las E2E ([`e2e.yml`](../.github/workflows/e2e.yml)) |
-| Push a `main` | Se repiten las dos sobre el commit fusionado. Si una falla, no se publica ni se despliega |
+| On the branch, before merging it into `dev` | `pnpm typecheck`, `pnpm lint`, `pnpm test` and the E2E tests for what changed: `E2E_PORT=<free port> pnpm test:e2e e2e/<file>.spec.ts` |
+| Push to `dev` | [`ci.yml`](../.github/workflows/ci.yml): types, lint, unit tests and build. If it fails, nothing is published or deployed |
+| PR from `dev` to `main` | The same, plus all the E2E tests ([`e2e.yml`](../.github/workflows/e2e.yml)) |
+| Push to `main` | Both are repeated on the merged commit. If either fails, nothing is published or deployed |
 
-`main` está protegida en GitHub: solo recibe PR, con las dos revisiones en verde, y la regla también vale para el
-dueño del repo. El PR se fusiona con «Create a merge commit»: con squash, `dev` y `main` dejarían de compartir historia.
+`main` is protected on GitHub: it only accepts PRs, with both checks green, and the rule also applies to the
+repo owner. The PR is merged with "Create a merge commit": with squash, `dev` and `main` would stop sharing history.
 
-Si dos ramas se integran a `dev` casi al mismo tiempo, la revisión de la primera se cancela; la última incluye a las dos.
+If two branches are merged into `dev` almost at the same time, the first one's check is cancelled; the last one includes both.
 
 ## Variables
 
-Obligatorias:
+Required:
 
-| Nombre | Valor |
+| Name | Value |
 |---|---|
-| `DATABASE_URL` | `postgres://usuario:clave@servidor:5432/base` |
-| `BETTER_AUTH_SECRET` | `openssl rand -base64 32`. Firma las sesiones: cambiarla cierra la de todos. Distinta en cada ambiente. |
-| `COTI_URL_PUBLICA` | La dirección con la que se entra, con `https://`. La usan las cookies de sesión y el link del PDF. |
-| `RESEND_API_KEY` o `SMTP_URL` | Correo para los códigos de acceso. Sin una de las dos nadie puede entrar. Ver [Correo](#correo). |
-| `ANTHROPIC_API_KEY` | `sk-ant-…`. Sin ella no se puede cotizar. |
+| `DATABASE_URL` | `postgres://user:password@server:5432/database` |
+| `BETTER_AUTH_SECRET` | `openssl rand -base64 32`. Signs the sessions: changing it signs everyone out. Different in each environment. |
+| `COTI_URL_PUBLICA` | The address used to reach the app, with `https://`. Session cookies and the PDF link use it. |
+| `RESEND_API_KEY` or `SMTP_URL` | Email for the access codes. Without one of the two nobody can sign in. See [Email](#email). |
+| `ANTHROPIC_API_KEY` | `sk-ant-…`. Without it quoting is not possible. |
 
-Opcionales:
+Optional:
 
-| Nombre | Nota |
+| Name | Note |
 |---|---|
-| `COTI_CORREO_DE` | Remitente: `Coti <hola@ejemplo.mx>`. Obligatoria con Resend. |
-| `COTI_RESPONSABLE`, `COTI_RESPONSABLE_DOMICILIO` y `COTI_RESPONSABLE_CORREO` | Quién aparece en el aviso de privacidad y los términos. Obligatorias antes de abrir Coti a otros: si falta una, las dos páginas salen como borrador. |
-| `GROQ_API_KEY` y `COTI_STT=groq` | Transcripción de la nota de voz en la nube. Recomendado: responde en segundos y no gasta memoria del servidor. |
-| `ANTHROPIC_MODEL` | Por defecto `claude-haiku-5-5`. `claude-sonnet-5-5` también funciona, pero cuesta unas 20 veces más por token. |
-| `COTI_MODO_DEMO=true` | Deja cotizar sin llave de Anthropic, con reglas simples. Solo para pruebas. |
-| `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` | Activan los [avisos al celular](#avisos-al-celular). |
-| `VAPID_SUBJECT` | Contacto para el servicio push (`mailto:…` o `https://…`). Si falta, se usa `COTI_URL_PUBLICA`. |
+| `COTI_CORREO_DE` | Sender: `Coti <hola@ejemplo.mx>`. Required with Resend. |
+| `COTI_RESPONSABLE`, `COTI_RESPONSABLE_DOMICILIO` and `COTI_RESPONSABLE_CORREO` | Who appears in the privacy notice and the terms. Required before opening Coti to others: if one is missing, both pages come out as a draft. |
+| `GROQ_API_KEY` and `COTI_STT=groq` | Cloud transcription of the voice note. Recommended: it answers in seconds and does not use server memory. |
+| `ANTHROPIC_MODEL` | Defaults to `claude-haiku-5-5`. `claude-sonnet-5-5` also works, but costs about 20 times more per token. |
+| `COTI_MODO_DEMO=true` | Allows quoting without an Anthropic key, with simple rules. For testing only. |
+| `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` | Enable [push notifications](#push-notifications). |
+| `VAPID_SUBJECT` | Contact for the push service (`mailto:…` or `https://…`). If missing, `COTI_URL_PUBLICA` is used. |
 
-Límites de gasto y abuso (el valor es el que se usa si no se definen):
+Spending and abuse limits (the value shown is the one used if they are not defined):
 
-| Variable | Por defecto | Para qué |
+| Variable | Default | Purpose |
 |---|---|---|
-| `COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY` | `30` | Cotizaciones con IA por negocio en 24 horas. |
-| `COTI_MAX_AGENT_RUNS_PER_BUSINESS_HOUR` | `10` | Cotizaciones con IA por negocio en una hora. |
-| `COTI_MAX_AGENT_RUNS_PER_NEW_BUSINESS_DAY` | `10` | Tope en 24 horas de un negocio con menos de 7 días. |
-| `COTI_AGENT_NEW_BUSINESS_PCT` | `50` | Porcentaje de los topes por hora y por día de la app que pueden usar, entre todos, los negocios nuevos. |
-| `COTI_AGENT_PER_BUSINESS` | `2` | Cotizaciones de un mismo negocio corriendo o en cola a la vez. |
-| `COTI_MAX_AGENT_RUNS_PER_HOUR` | `40` | Cotizaciones con IA por hora, sumando a todos. |
-| `COTI_MAX_AGENT_RUNS_PER_DAY` | `300` | Lo mismo, por día. |
-| `COTI_AGENT_CONCURRENCY` | `2` | Cotizaciones al mismo tiempo; `COTI_AGENT_QUEUE` (4) esperan turno. |
-| `COTI_RATE_ACCESS` | `20/600` | Códigos e intentos de entrar por IP: `límite/segundos`. |
-| `COTI_RATE_CREATE` | `8/600` | Cotizaciones nuevas por IP. También `COTI_RATE_WRITE` (cambios a datos, `120/600`), `COTI_RATE_READ` y `COTI_RATE_PAGE`. |
-| `COTI_TRUST_PROXY` | `true` en producción | Toma la IP del cliente de `X-Real-IP` / `X-Forwarded-For`. |
-| `COTI_CABECERA_IP` | vacío | Toma la IP solo de esta cabecera. Detrás de Cloudflare es obligatoria: `cf-connecting-ip`, porque las otras dos las puede escribir el visitante. |
-| `COTI_ALLOWED_ORIGINS` | vacío | Orígenes extra, separados por coma, que pueden escribir en la API. |
-| `COTI_FRAME_ANCESTORS` | vacío | Sitios que pueden mostrar Coti en un iframe. Se lee al construir la imagen. |
+| `COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY` | `30` | AI quotes per business in 24 hours. |
+| `COTI_MAX_AGENT_RUNS_PER_BUSINESS_HOUR` | `10` | AI quotes per business in one hour. |
+| `COTI_MAX_AGENT_RUNS_PER_NEW_BUSINESS_DAY` | `10` | 24-hour cap for a business less than 7 days old. |
+| `COTI_AGENT_NEW_BUSINESS_PCT` | `50` | Percentage of the app's hourly and daily caps that new businesses can use, all together. |
+| `COTI_AGENT_PER_BUSINESS` | `2` | Quotes from the same business running or queued at once. |
+| `COTI_MAX_AGENT_RUNS_PER_HOUR` | `40` | AI quotes per hour, all businesses combined. |
+| `COTI_MAX_AGENT_RUNS_PER_DAY` | `300` | The same, per day. |
+| `COTI_AGENT_CONCURRENCY` | `2` | Quotes at the same time; `COTI_AGENT_QUEUE` (4) wait their turn. |
+| `COTI_RATE_ACCESS` | `20/600` | Codes and sign-in attempts per IP: `limit/seconds`. |
+| `COTI_RATE_CREATE` | `8/600` | New quotes per IP. Also `COTI_RATE_WRITE` (data changes, `120/600`), `COTI_RATE_READ` and `COTI_RATE_PAGE`. |
+| `COTI_TRUST_PROXY` | `true` in production | Takes the client IP from `X-Real-IP` / `X-Forwarded-For`. |
+| `COTI_CABECERA_IP` | empty | Takes the IP only from this header. Behind Cloudflare it is required: `cf-connecting-ip`, because the other two can be written by the visitor. |
+| `COTI_ALLOWED_ORIGINS` | empty | Extra origins, comma-separated, that can write to the API. |
+| `COTI_FRAME_ANCESTORS` | empty | Sites that can show Coti in an iframe. Read when the image is built. |
 
-Aparte, fijar un tope mensual en la consola de Anthropic y en la de Groq.
+Also, set a monthly cap in the Anthropic console and in the Groq console.
 
 ### PostHog
 
-Analítica, grabación de sesiones y errores, **solo en producción**: la imagen `dev` se construye sin llave y no
-manda nada.
+Analytics, session recording and errors, **production only**: the `dev` image is built without a key and sends
+nothing.
 
-| Nombre | Dónde | Valor |
+| Name | Where | Value |
 |---|---|---|
-| `POSTHOG_KEY` | GitHub, variable del repo | Llave (`phc_…`) del proyecto de PostHog. La usa la imagen `main`. |
-| `POSTHOG_IA_CONTENIDO` | Coolify, opcional | Apagado si no se define: van modelo, tokens, costo, latencia y errores. Con `1` van además el prompt y la respuesta de la IA, con datos del cliente. Producción no la lleva. |
+| `POSTHOG_KEY` | GitHub, repo variable | Key (`phc_…`) of the PostHog project. The `main` image uses it. |
+| `POSTHOG_IA_CONTENIDO` | Coolify, optional | Off if not defined: model, tokens, cost, latency and errors are sent. With `1`, the AI prompt and response are sent too, with client data. Production does not have it. |
 
-La llave entra al construir (`NEXT_PUBLIC_POSTHOG_KEY`): después de crear o cambiar la variable en GitHub hay que
-volver a correr [`imagen.yml`](../.github/workflows/image.yml) sobre `main`. Ponerla en Coolify no sirve.
+The key is baked in at build time (`NEXT_PUBLIC_POSTHOG_KEY`): after creating or changing the variable in GitHub you have to
+run [`image.yml`](../.github/workflows/image.yml) again on `main`. Setting it in Coolify does not work.
 
-El navegador habla con `/ingest`, que [`next.config.ts`](../next.config.ts) reenvía a PostHog sin la cookie de
-sesión. Las grabaciones ocultan los campos y todo lo marcado con la clase `ph-mask`: una pantalla nueva con datos
-de cotizaciones, clientes o del negocio tiene que llevarla. En el panel de PostHog hay que activar
-*Session replay* en el proyecto.
+The browser talks to `/ingest`, which [`next.config.ts`](../next.config.ts) forwards to PostHog without the session
+cookie. Recordings hide the fields and everything marked with the `ph-mask` class: a new screen with data
+about quotes, clients or the business has to carry it. In the PostHog panel you have to enable
+*Session replay* on the project.
 
-### Correo
+### Email
 
-**Resend** (recomendado; sirve aunque el hosting bloquee SMTP):
+**Resend** (recommended; works even if the hosting blocks SMTP):
 
-1. Verificar un dominio propio en <https://resend.com/domains> con los registros DNS que indica. Sin dominio,
-   Resend solo manda correos a la dirección de la propia cuenta.
-2. Crear una llave con permiso de envío.
-3. `RESEND_API_KEY=re_…` y `COTI_CORREO_DE=Coti <hola@tudominio.mx>`.
+1. Verify your own domain at <https://resend.com/domains> with the DNS records it gives. Without a domain,
+   Resend only sends email to the address of the account itself.
+2. Create a key with send permission.
+3. `RESEND_API_KEY=re_…` and `COTI_CORREO_DE=Coti <hola@yourdomain.mx>`.
 
-**Gmail por SMTP**, para empezar sin dominio donde SMTP esté permitido, como un servidor propio (Google limita
-a unos 500 correos por día):
+**Gmail over SMTP**, to get started without a domain where SMTP is allowed, such as your own server (Google limits
+it to about 500 emails per day):
 
-1. Activar la verificación en dos pasos de la cuenta.
-2. Crear una contraseña de aplicación en <https://myaccount.google.com/apppasswords>.
-3. `SMTP_URL=smtps://cuenta%40gmail.com:contraseñadeaplicación@smtp.gmail.com:465` (la arroba va como `%40` y la contraseña sin espacios).
+1. Turn on two-step verification for the account.
+2. Create an app password at <https://myaccount.google.com/apppasswords>.
+3. `SMTP_URL=smtps://account%40gmail.com:apppassword@smtp.gmail.com:465` (the at sign goes as `%40` and the password without spaces).
 
-## Avisos al celular
+## Push notifications
 
-Cuando un cliente acepta desde su link, Coti le manda al dueño un aviso push. El dueño lo activa en cada equipo,
-en **Mi negocio**; en iPhone y iPad primero tiene que agregar Coti a la pantalla de inicio.
+When a client accepts from their link, Coti sends the owner a push notification. The owner turns it on on each device,
+in **Mi negocio**; on iPhone and iPad they first have to add Coti to the home screen.
 
-1. Generar las llaves una vez por ambiente: `pnpm exec web-push generate-vapid-keys`.
-2. Ponerlas en `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` y redesplegar. Se leen al arrancar, no al construir la imagen.
-3. Guardarlas junto con `BETTER_AUTH_SECRET`: si se cambian, cada quien tiene que volver a activar los avisos.
+1. Generate the keys once per environment: `pnpm exec web-push generate-vapid-keys`.
+2. Put them in `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` and redeploy. They are read at startup, not when the image is built.
+3. Store them together with `BETTER_AUTH_SECRET`: if they change, everyone has to turn notifications on again.
 
-Sin las llaves no aparece el botón y todo lo demás funciona igual. El servidor necesita salir por HTTPS a los servicios
-push (`fcm.googleapis.com`, `jmt17.google.com`, `*.push.apple.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`). Si un aviso no
-sale, el motivo queda en los logs como `[coti] no se pudo mandar un aviso push: …`.
+Without the keys the button does not appear and everything else works the same. The server needs outbound HTTPS to the push
+services (`fcm.googleapis.com`, `jmt17.google.com`, `*.push.apple.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`). If a notification does not
+go out, the reason is left in the logs as `[coti] no se pudo mandar un aviso push: …`.
 
 ## Coolify
 
-1. Una base Postgres 18 por ambiente, sin puerto público.
-2. Una aplicación por ambiente, de tipo **Docker Image**, con la etiqueta de su rama y las variables de arriba.
-   `DATABASE_URL` usa la dirección interna que da Coolify.
-3. Healthcheck en `/api/health`.
+1. One Postgres 18 database per environment, with no public port.
+2. One application per environment, of type **Docker Image**, with the tag of its branch and the variables above.
+   `DATABASE_URL` uses the internal address that Coolify gives.
+3. Healthcheck at `/api/health`.
 
-### Publicar con Cloudflare Tunnel
+### Publishing with Cloudflare Tunnel
 
-Producción está en <https://coti.sebasval.dev>. El túnel (`cloudflared`, servicio de systemd) sale del servidor
-hacia Cloudflare: no se abren puertos ni se expone la IP. Cloudflare pone el certificado.
+Production is at <https://coti.sebasval.dev>. The tunnel (`cloudflared`, a systemd service) goes out from the server
+to Cloudflare: no ports are opened and the IP is not exposed. Cloudflare provides the certificate.
 
-1. `cloudflared tunnel login` y `cloudflared tunnel create rem-sebas`.
-2. En `/etc/cloudflared/config.yml`, un bloque por proyecto antes del `http_status:404` final:
+1. `cloudflared tunnel login` and `cloudflared tunnel create rem-sebas`.
+2. In `/etc/cloudflared/config.yml`, one block per project before the final `http_status:404`:
 
    ```yaml
    ingress:
@@ -145,22 +145,22 @@ hacia Cloudflare: no se abren puertos ni se expone la IP. Cloudflare pone el cer
      - service: http_status:404
    ```
 
-3. `cloudflared tunnel route dns rem-sebas coti.sebasval.dev` crea el registro DNS, y
-   `sudo systemctl restart cloudflared` aplica la configuración.
-4. En Coti, `COTI_URL_PUBLICA=https://coti.sebasval.dev` y `COTI_CABECERA_IP=cf-connecting-ip`.
+3. `cloudflared tunnel route dns rem-sebas coti.sebasval.dev` creates the DNS record, and
+   `sudo systemctl restart cloudflared` applies the configuration.
+4. In Coti, `COTI_URL_PUBLICA=https://coti.sebasval.dev` and `COTI_CABECERA_IP=cf-connecting-ip`.
 
-### Despliegue automático
+### Automatic deployment
 
-Cada push a `dev` o `main` corre [`imagen.yml`](../.github/workflows/image.yml):
+Every push to `dev` or `main` runs [`image.yml`](../.github/workflows/image.yml):
 
-1. GitHub corre las revisiones (en `dev`, [`ci.yml`](../.github/workflows/ci.yml); en `main`, además
-   [`e2e.yml`](../.github/workflows/e2e.yml)). Si pasan, construye la imagen y la publica en GHCR con la etiqueta de la
-   rama.
-2. Cuando ya está publicada, GitHub le avisa a Coolify: `POST https://coolify.sebasval.dev/api/v1/deploy`, con un token
-   y el uuid de la aplicación de esa rama.
-3. Coolify descarga la imagen y reemplaza el contenedor.
+1. GitHub runs the checks (on `dev`, [`ci.yml`](../.github/workflows/ci.yml); on `main`, also
+   [`e2e.yml`](../.github/workflows/e2e.yml)). If they pass, it builds the image and publishes it to GHCR with the tag of the
+   branch.
+2. Once it is published, GitHub notifies Coolify: `POST https://coolify.sebasval.dev/api/v1/deploy`, with a token
+   and the uuid of that branch's application.
+3. Coolify pulls the image and replaces the container.
 
-El túnel solo deja pasar esa ruta; el panel sigue en la red privada. En `/etc/cloudflared/config.yml`:
+The tunnel only lets that route through; the panel stays on the private network. In `/etc/cloudflared/config.yml`:
 
 ```yaml
 - hostname: coolify.sebasval.dev
@@ -168,80 +168,90 @@ El túnel solo deja pasar esa ruta; el panel sigue en la red privada. En `/etc/c
   service: http://127.0.0.1:8000
 ```
 
-En GitHub (Settings → Secrets and variables → Actions):
+In GitHub (Settings → Secrets and variables → Actions):
 
-- Secreto `COOLIFY_TOKEN`: token de la API de Coolify con permiso `deploy` nada más.
-- Variables `COOLIFY_APP_MAIN` y `COOLIFY_APP_DEV`: uuid de cada aplicación.
+- Secret `COOLIFY_TOKEN`: Coolify API token with `deploy` permission only.
+- Variables `COOLIFY_APP_MAIN` and `COOLIFY_APP_DEV`: uuid of each application.
 
-Para repetir un despliegue: volver a correr el trabajo «Avisar a Coolify», o Redeploy en el panel.
+To repeat a deployment: run the "Notify Coolify" job again, or Redeploy in the panel.
 
-### Respaldos
+Migration `0004` renames the tables, columns and stored values to English in a single transaction when the new
+container starts. During the changeover the old container, if it is still up, returns errors for the few seconds
+until it is replaced. To go back to an image from before it, stop the app and run `scripts/db/revert-0004.sql`,
+which keeps the data.
 
-`coti-respaldo.timer`, en [`scripts/servidor`](../scripts/servidor), saca cada noche un `pg_dump` de cada base, revisa
-que se pueda leer y conserva 14 por ambiente en `/var/backups/coti`.
+### Backups
+
+`coti-backup.timer`, in [`scripts/server`](../scripts/server), takes a `pg_dump` of each database every night, checks
+that it can be read and keeps 14 per environment in `/var/backups/coti`.
 
 ```bash
 sudo install -d /usr/local/lib/coti /etc/coti
 sudo install -d -m 2750 -g "$USER" /var/backups/coti
 sudo install -m 755 scripts/server/backup.sh /usr/local/lib/coti/
-sudo install -m 644 scripts/servidor/coti-respaldo.{service,timer} /etc/systemd/system/
+sudo install -m 644 scripts/server/coti-backup.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now coti-respaldo.timer
+sudo systemctl enable --now coti-backup.timer
 ```
 
-Antes de activarla, crear el archivo de configuración con permisos `600`:
+Before enabling it, create the configuration file with `600` permissions:
 
 ```bash
-# /etc/coti/respaldo.env
-COTI_BASES="pruebas=contenedor-base-pruebas produccion=contenedor-base-produccion"
+# /etc/coti/backup.env
+COTI_DATABASES="pruebas=contenedor-base-pruebas produccion=contenedor-base-produccion"
 ```
 
-`copiar-respaldos.sh usuario@servidor ~/Respaldos/coti` se corre en otra computadora: trae los archivos por
-SSH, los conserva 90 días y avisa si el último tiene más de 3 días.
+The server that is already installed keeps the old names (`coti-respaldo.timer`, `/usr/local/lib/coti/respaldo.sh`,
+`/etc/coti/respaldo.env` with `COTI_BASES`, `COTI_RESPALDOS` and `COTI_RESPALDOS_MAX`) and works as is. To switch to the
+new names, install the new unit and `backup.env` as above, then disable the old timer with
+`sudo systemctl disable --now coti-respaldo.timer`.
 
-Para recuperar una base: `docker exec -i <contenedor> pg_restore --no-owner --clean --if-exists -U <usuario> -d <base> < archivo.dump`.
+`copy-backups.sh user@server ~/Respaldos/coti` is run on another computer: it pulls the files over
+SSH, keeps them for 90 days and warns if the latest is more than 3 days old.
 
-## Mudarse de hosting
+To restore a database: `docker exec -i <container> pg_restore --no-owner --clean --if-exists -U <user> -d <database> < file.dump`.
+
+## Moving to another host
 
 ```bash
-pg_dump --format=custom --no-owner "$BASE_VIEJA" > coti.dump
-pg_restore --no-owner --clean --if-exists --dbname "$BASE_NUEVA" coti.dump
+pg_dump --format=custom --no-owner "$OLD_DB" > coti.dump
+pg_restore --no-owner --clean --if-exists --dbname "$NEW_DB" coti.dump
 ```
 
-Después se copian las variables (con el mismo `BETTER_AUTH_SECRET`, para que nadie tenga que volver a
-entrar) y se cambia el dominio.
+Then copy the variables (with the same `BETTER_AUTH_SECRET`, so nobody has to sign in
+again) and change the domain.
 
-## Comprobar que está sano
+## Checking that it is healthy
 
 ```bash
-curl https://<dominio>/api/health
-# {"ok":true,"version":"0.1.0","ai":true,"aiEstado":"ok","stt":"groq","db":"ok","correo":true}
+curl https://<domain>/api/health
+# {"ok":true,"version":"0.1.0","ai":true,"aiStatus":"ok","stt":"groq","db":"ok","email":true}
 ```
 
-- `db: "error"` (HTTP 503) → la base no responde o no tiene las tablas.
-- `correo: false` → falta `RESEND_API_KEY` con `COTI_CORREO_DE`, o `SMTP_URL`: nadie puede entrar.
-- `ai: false` → la IA no sirve o no se sabe; `aiEstado` dice por qué:
-  - `sin_llave`: falta `ANTHROPIC_API_KEY`.
-  - `llave_rechazada`: Anthropic no la acepta (vencida, revocada o mal copiada). Hay que cambiarla y redesplegar.
-  - `sin_comprobar`: no hubo respuesta clara de Anthropic; se vuelve a intentar al minuto.
+- `db: "error"` (HTTP 503) → the database does not respond or does not have the tables.
+- `email: false` → `RESEND_API_KEY` with `COTI_CORREO_DE`, or `SMTP_URL`, is missing: nobody can sign in.
+- `ai: false` → the AI does not work or it is unknown; `aiStatus` says why:
+  - `no_key`: `ANTHROPIC_API_KEY` is missing.
+  - `key_rejected`: Anthropic does not accept it (expired, revoked or copied wrong). It has to be replaced and redeployed.
+  - `unchecked`: there was no clear answer from Anthropic; it is retried after a minute.
 
-La llave buena se revisa cada 10 minutos. No se revisa si la cuenta tiene saldo: esa falla sale en los logs
-como `[coti] Anthropic <código>: …` al generar una cotización.
+A good key is rechecked every 10 minutes. Whether the account has a balance is not checked: that failure shows up in the logs
+as `[coti] Anthropic <code>: …` when generating a quote.
 
-## Transcripción de la nota de voz
+## Voice note transcription
 
-Con `COTI_STT=auto` el orden es: **Groq** (si hay `GROQ_API_KEY`) → **Hex** (solo existe en la máquina del
-autor) → **Whisper local** → aviso “No pude transcribir la nota de voz”, y la cotización sigue con fotos y
-nota escrita.
+With `COTI_STT=auto` the order is: **Groq** (if there is a `GROQ_API_KEY`) → **Hex** (it only exists on the
+author's machine) → **local Whisper** → the notice “No pude transcribir la nota de voz”, and the quote carries on with photos and
+the written note.
 
-La imagen no trae modelos. Sin Groq y con llave de Anthropic, Whisper descarga el suyo (unos 80 MB) al
-arrancar y lo guarda en `/data/.cache`: conviene un volumen en `/data` y memoria extra. `COTI_PRELOAD=0` lo
-deja para la primera nota de voz. Con `COTI_STT=groq` no se usa nada más.
+The image ships no models. Without Groq and with an Anthropic key, Whisper downloads its own (about 80 MB) on
+startup and stores it in `/data/.cache`: a volume at `/data` and extra memory are advisable. `COTI_PRELOAD=0` leaves it
+for the first voice note. With `COTI_STT=groq` nothing else is used.
 
-## Probar la imagen en local
+## Running the image locally
 
 ```bash
-docker compose up -d        # Postgres en 127.0.0.1:5433
+docker compose up -d        # Postgres at 127.0.0.1:5433
 docker build -t coti .
 docker run --rm --network host -e PORT=3206 \
   -e DATABASE_URL=postgres://coti:coti@127.0.0.1:5433/coti \
@@ -250,12 +260,12 @@ docker run --rm --network host -e PORT=3206 \
   coti
 ```
 
-## Comprobar que la IP del cliente no se puede falsificar
+## Checking that the client IP cannot be spoofed
 
-Este comando no gasta IA (cada petición responde 401). Con la misma IP real, debe aparecer un `429` a partir
-de la petición 9 aunque cada una mande otra `X-Real-IP`. Si nunca aparece, el proxy deja pasar la cabecera y
-hay que tomar la IP de otra forma (ver `lib/security/client-ip.ts`).
+This command does not spend AI (each request answers 401). With the same real IP, a `429` must appear from
+request 9 on even though each one sends a different `X-Real-IP`. If it never appears, the proxy lets the header through and
+the IP has to be taken some other way (see `lib/security/client-ip.ts`).
 
 ```sh
-for i in $(seq 1 10); do curl -s -o /dev/null -w '%{http_code} ' -X POST -H "X-Real-IP: 6.6.6.$i" -F note= https://<dominio>/api/quotes; done
+for i in $(seq 1 10); do curl -s -o /dev/null -w '%{http_code} ' -X POST -H "X-Real-IP: 6.6.6.$i" -F note= https://<domain>/api/quotes; done
 ```
