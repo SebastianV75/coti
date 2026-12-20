@@ -82,7 +82,7 @@ export default function PendingQuotes({
                     className="h-11"
                     onClick={() => {
                       onEdit(item);
-                      discard(key);
+                      void discard(key);
                     }}
                   >
                     Volver a editar
