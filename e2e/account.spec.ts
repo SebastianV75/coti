@@ -1,5 +1,6 @@
 import { expect, expectNoHorizontalOverflow, getQuote, test } from "./base";
 import { codeFor } from "./code";
+import { mockReading } from "./reading";
 import type { Page } from "@playwright/test";
 
 // Walkthrough of someone who does not know Coti: signed out and with an email nobody has used.
@@ -33,23 +34,26 @@ test.describe("New account", () => {
     await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
     await page.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
     await page.getByLabel("Ciudad").fill("Guadalajara");
+    // The conditions come filled in and folded: they say what is being promised.
+    await expect(page.getByText(/Anticipo del 50 %/)).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await page.getByRole("button", { name: "Continuar" }).click();
 
     // Step 2: if they close and come back, it continues where they left off.
-    await expect(page.getByRole("heading", { name: "¿Con qué condiciones trabajas?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "¿Qué trabajos haces?" })).toBeVisible();
     await page.goto("/");
     await expect(page).toHaveURL(/\/bienvenida$/);
-    await expect(page.getByRole("heading", { name: "¿Con qué condiciones trabajas?" })).toBeVisible();
-    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByRole("heading", { name: "¿Qué trabajos haces?" })).toBeVisible();
 
-    // Step 3: a starter price list, which can be corrected right there.
+    // A starter price list, which can be corrected right there.
     await page.getByRole("button", { name: "Impermeabilización", exact: true }).click();
     await page.getByRole("textbox", { name: /Limpieza y preparación de superficie/ }).fill("48");
     await expectNoHorizontalOverflow(page);
-    await page.getByRole("button", { name: /^Guardar \d+ precios y entrar$/ }).click();
+    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
 
-    // The empty dashboard guides to the next step.
+    // It goes straight to the first quote. If they leave, the empty dashboard guides them back.
+    await expect(page).toHaveURL(/\/nueva$/);
+    await page.goto("/");
     await expect(page.getByRole("heading", { name: "Manda tu primera cotización" })).toBeVisible();
     await expect(page.getByText("1 de 3 pasos listos")).toBeVisible();
     await page.getByRole("link", { name: "Hacer una cotización" }).click();
@@ -86,6 +90,67 @@ test.describe("New account", () => {
     await expect(page).toHaveURL(/\/entrar/);
     await signIn(page, email);
     await expect(page.getByTestId("quotes").getByRole("link", { name: new RegExp(q.client.name) })).toBeVisible();
+  });
+
+  test("what is typed before the page finishes loading is not erased", async ({ client: page }, info) => {
+    await page.goto("/entrar");
+    await signIn(page, newEmail(info.project.name));
+    await expect(page).toHaveURL(/\/bienvenida$/);
+
+    // Bad signal: the page is visible but its scripts have not arrived.
+    let arrive = () => {};
+    const signal = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await page.reload({ waitUntil: "commit" });
+    await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
+    arrive();
+
+    await page.getByRole("button", { name: /Cambiar las condiciones/ }).click();
+    await expect(page.getByRole("button", { name: /Cerrar las condiciones/ })).toBeVisible();
+    await page.getByLabel("Ciudad").fill("Guadalajara");
+    await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Azoteas del Valle");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByLabel("WhatsApp del negocio")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Nombre del negocio")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("in the onboarding, the prices read from a photo are saved with the sample ones", async ({ client: page }, info) => {
+    await page.goto("/entrar");
+    await signIn(page, newEmail(info.project.name));
+    await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
+    await page.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
+    await page.getByLabel("Ciudad").fill("Guadalajara");
+    // An error inside the folded conditions opens them.
+    await page.getByRole("button", { name: /Cambiar las condiciones/ }).click();
+    await page.getByLabel(/Anticipo/).fill("500");
+    await page.getByRole("button", { name: /Cerrar las condiciones/ }).click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByLabel(/Anticipo/)).toHaveAttribute("aria-invalid", "true");
+    await page.getByLabel(/Anticipo/).fill("40");
+    await page.getByRole("button", { name: "Continuar" }).click();
+
+    await mockReading(page);
+    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await expect(page.getByTestId("read-row")).toHaveCount(2);
+    await page.getByRole("button", { name: "Pintura", exact: true }).click();
+
+    // A row without a price stops the save and takes the person to it.
+    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Completa o quita la fila marcada." })).toBeVisible();
+    const price = page.getByLabel("Precio de Sellado de domo");
+    await expect(price).toBeFocused();
+    await price.fill("850");
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+    await expect(page).toHaveURL(/\/nueva$/);
+
+    const { concepts } = (await (await page.request.get("/api/catalogo")).json()) as { concepts: { concept: string; price: number }[] };
+    expect(concepts.find((p) => p.concept === "Impermeabilizante acrílico")?.price).toBe(185);
+    expect(concepts.find((p) => p.concept === "Sellado de domo")?.price).toBe(850);
+    expect(concepts.length).toBeGreaterThan(2);
   });
 
   test("a wrong code is flagged and the field is ready for another attempt", async ({ client: page, allowConsole }, info) => {

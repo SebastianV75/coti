@@ -69,7 +69,7 @@ export default function BusinessForm({ initial }: { initial: BusinessProfile }) 
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Datos del negocio" className="flex flex-col gap-5">
+    <form onSubmit={submit} noValidate aria-label="Datos del negocio" className="flex flex-col gap-6">
       {SECTIONS.map((s) => (
         <Card key={s.id} id={s.id} className="scroll-mt-32">
           <CardHeader>

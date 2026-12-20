@@ -9,7 +9,7 @@ export default function Topics({ topics, children }: { topics: Topic[]; children
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14">
       <nav aria-label="Temas" className="lg:sticky lg:top-24">
-        <ul className="flex flex-col border-y-[1.5px] border-dashed border-cut py-2">
+        <ul className="flex flex-col border-y py-2">
           {topics.map((t) => (
             <li key={t.id}>
               <a
