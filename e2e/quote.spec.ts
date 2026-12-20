@@ -257,6 +257,37 @@ test.describe("Quote (/cotizacion/[id])", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:${PORT}/pagar/${draft.id}`);
   });
 
+  test("on the phone, the system sheet shares the message; closing it changes nothing", async ({ page, request }, info) => {
+    test.skip(info.project.name !== "mobile", "the system sheet is only offered on touch screens");
+    // Chromium on Linux has no navigator.share: a stand-in that the person first closes and then uses.
+    await page.addInitScript(() => {
+      const w = window as unknown as { shareCalls: ShareData[]; closeSheet: boolean };
+      w.shareCalls = [];
+      w.closeSheet = true;
+      navigator.share = async (data) => {
+        w.shareCalls.push(data ?? {});
+        if (w.closeSheet) throw new DOMException("Share canceled", "AbortError");
+      };
+    });
+    const q = await createQuote(request);
+    await page.goto(`/cotizacion/${q.id}`);
+    await expect(page.getByRole("button", { name: "Copiar link del cliente" })).toHaveCount(0);
+    const share = page.getByRole("button", { name: "Mandar por otra app" });
+
+    await share.click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { shareCalls: unknown[] }).shareCalls.length)).toBe(1);
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await expect(page.getByText("Mándasela al cliente por WhatsApp.")).toBeVisible();
+    expect((await getQuote(request, q.id)).status).toBe("draft");
+
+    await page.evaluate(() => ((window as unknown as { closeSheet: boolean }).closeSheet = false));
+    await share.click();
+    await expect(page.getByText("Espera su respuesta o mándale un recordatorio.")).toBeVisible();
+    await expectStatus(request, q.id, "sent");
+    const data = await page.evaluate(() => (window as unknown as { shareCalls: ShareData[] }).shareCalls[1]);
+    expect(data.text).toContain(`http://localhost:${PORT}/pagar/${q.id}`);
+  });
+
   test("go back to the dashboard from the quote", async ({ page }) => {
     await page.goto(`/cotizacion/${sent.id}`);
     await page.getByRole("link", { name: /Todas las cotizaciones/ }).click();
@@ -442,6 +473,14 @@ test.describe("Quote (/cotizacion/[id])", () => {
   test("change the deposit: percentage and fixed amount, and the client sees the new one", async ({ page, client, request }) => {
     const q = await createQuote(request);
     await page.goto(`/cotizacion/${q.id}`);
+    // A sheet that traps focus: the keyboard opens on the amount, Escape closes it and focus returns.
+    await page.getByRole("button", { name: "Cambiar anticipo" }).click();
+    const sheet = page.getByRole("dialog", { name: "Cambiar anticipo" });
+    await expect(sheet.getByLabel("% del total")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Cambiar anticipo" })).toBeFocused();
+
     await page.getByRole("button", { name: "Cambiar anticipo" }).click();
     const form = page.getByRole("form", { name: "Cambiar anticipo" });
     await form.getByLabel("% del total").fill("130");

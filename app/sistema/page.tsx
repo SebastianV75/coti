@@ -55,7 +55,7 @@ import type { QuoteStatus } from "@/lib/types";
 import { money2 } from "@/lib/format";
 import { ColorPair } from "./_components/color-pair";
 import { StateMatrix, previewState } from "./_components/state-matrix";
-import { ButtonFacesDemo, CollapsibleDemo, ConfirmDemo, ToastDemo, TooltipDemo } from "./_components/demos";
+import { ButtonFacesDemo, CollapsibleDemo, ConfirmDemo, SheetDemo, ToastDemo, TooltipDemo } from "./_components/demos";
 
 export const metadata: Metadata = {
   title: "Sistema de diseño",
@@ -630,6 +630,9 @@ export default function SystemPage() {
             </Card>
             <Demo title="Confirmación (AlertDialog)" note="Para lo que no se deshace solo. Reemplaza a window.confirm.">
               <ConfirmDemo />
+            </Demo>
+            <Demo title="Hoja (Sheet)" note="Una tarea corta sobre la pantalla: abajo en el celular, al centro en computadora.">
+              <SheetDemo />
             </Demo>
             <Demo title="Desplegable (Collapsible) y avatar" note="El detalle va escondido; lo importante, afuera.">
               <div className="flex w-full flex-col gap-4">
