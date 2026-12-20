@@ -28,7 +28,8 @@ export default function BarraLateral({
   negocio: { nombre: string; responsable?: string; iniciales: string };
 }) {
   return (
-    <TooltipProvider delayDuration={150}>
+    // Sin contenido "flotable": el nombre se va en cuanto el puntero sale del ícono, no cuando se vuelve a mover.
+    <TooltipProvider delayDuration={150} disableHoverableContent>
       <div
         data-slot="sidebar"
         className="fixed inset-y-0 left-0 hidden flex-col gap-4 overflow-x-hidden border-r-[1.5px] border-dashed border-cut bg-background px-3 pt-4 pb-3 xl:flex"

@@ -30,6 +30,8 @@ test.describe("Barra lateral de escritorio", () => {
     const nav = page.getByRole("navigation", { name: "Principal" });
     await nav.getByRole("link", { name: "Mis precios" }).hover();
     await expect(page.getByRole("tooltip", { name: "Mis precios" })).toBeVisible();
+    await page.mouse.move(700, 600);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
     await nav.getByRole("link", { name: "Mis precios" }).click();
     await expect(page).toHaveURL(/\/precios$/);
     expect(await ancho(page)).toBe(64);
