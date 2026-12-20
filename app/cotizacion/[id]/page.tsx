@@ -318,7 +318,7 @@ export default async function QuotePage({
     <>
       <TopBar active="cotizaciones" cta="quiet" volver={{ href: "/", texto: "Cotizaciones", etiqueta: "Todas las cotizaciones" }} />
       {/* Clip: el sello entra más grande que su lugar y en celular sobresalía del ancho de la página. */}
-      <Contenedor as="main" id="contenido" className="ph-mask overflow-x-clip pb-24 pt-5 sm:pt-8">
+      <Contenedor as="main" id="contenido" className="ph-mask overflow-x-clip pb-24 pt-5 sm:pt-8 lg:pt-6">
         {/* En celular, volver va en la barra de arriba. */}
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2 h-11 max-sm:hidden">
           <Enlace href="/">

@@ -380,6 +380,24 @@
       }
     }
   }
+  /*
+   * Escritorio (desde lg): la barra de arriba se vuelve la lateral fija (BarraLateral). El cuerpo
+   * deja libre su ancho, --barra-lateral, y ya no hace falta reservar arriba el alto de una barra.
+   * Angosta (`data-sidebar="rail"`, ColapsarBarra) queda en 4rem: solo íconos.
+   */
+  html:has([data-slot="sidebar"]) {
+    --barra-lateral: 15rem;
+    @media (width >= 64rem) {
+      scroll-padding-top: 1.5rem;
+      body {
+        padding-inline-start: calc(var(--barra-lateral) + env(safe-area-inset-left, 0px));
+        transition: padding-inline-start 200ms var(--ease-out);
+      }
+    }
+  }
+  html[data-sidebar="rail"] {
+    --barra-lateral: 4rem;
+  }
   /* Barra de continuar pegada abajo en celular (bienvenida): el campo enfocado queda arriba de ella. */
   html:has([data-slot="barra-fija"]) {
     @media (width < 40rem) {
@@ -442,6 +460,44 @@
   scale: 0 1;
   opacity: 0;
   pointer-events: none;
+}
+/*
+ * Barra lateral: el ancho se mueve con el del cuerpo (200 ms). Al angostarla, los nombres se
+ * desvanecen mientras el ancho los recorta; los íconos no se mueven. Sin capa: le gana a `flex`.
+ */
+[data-slot="sidebar"] {
+  width: var(--barra-lateral);
+  transition: width 200ms var(--ease-out);
+  & [data-etiqueta] {
+    transition: opacity 150ms var(--ease-out), visibility 150ms;
+  }
+}
+html[data-sidebar="rail"] [data-slot="sidebar"] [data-etiqueta] {
+  opacity: 0;
+}
+/* El logo queda sin ancho: fuera también del teclado. Los demás solo se desvanecen, para conservar su nombre accesible. */
+html[data-sidebar="rail"] [data-slot="sidebar"] a[data-etiqueta] {
+  visibility: hidden;
+}
+/* Escritorio: cada pantalla entra con un leve ascenso, sin esperar nada. */
+@media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+  html:has([data-slot="sidebar"]) main {
+    animation: entrar 180ms var(--ease-out);
+  }
+}
+@keyframes entrar {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Con barra lateral la de arriba no tiene alto: la línea corre por el borde de arriba del contenido. */
+@media (width >= 64rem) {
+  [data-slot="topbar"]::after {
+    top: 0;
+    bottom: auto;
+  }
 }
 html:has([data-pendiente]) [data-slot="topbar"]::after {
   animation: en-camino 6s var(--ease-out) 120ms forwards;

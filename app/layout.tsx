@@ -51,7 +51,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-MX" className={cn(sans.variable, mono.variable)}>
+    // suppressHydrationWarning: el script de abajo pone data-sidebar antes de que React hidrate.
+    <html lang="es-MX" className={cn(sans.variable, mono.variable)} suppressHydrationWarning>
+      <head>
+        {/* Barra lateral angosta si así la dejaste, antes de pintar: sin salto. La clave es CLAVE_BARRA de
+            components/ColapsarBarra.tsx (de un módulo de cliente no se puede importar un valor aquí). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("coti:barra-lateral")==="rail")document.documentElement.dataset.sidebar="rail"}catch(e){}`,
+          }}
+        />
+      </head>
       <body>
         {children}
         <Toaster />

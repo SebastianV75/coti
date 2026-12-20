@@ -22,16 +22,26 @@ Solo hay modo claro.
 
 Con sesión, Coti se usa como una app, no como una página. Cada pantalla es de un tipo:
 
-| Tipo | Pantallas | Celular | Escritorio |
+| Tipo | Pantallas | Celular | Escritorio (desde `lg`) |
 |---|---|---|---|
-| Sección | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Arriba solo el logo; abajo la barra de secciones y el botón flotante "Nueva" | Logo, pestañas, "Nueva cotización" y la cuenta en la barra de arriba |
-| Detalle o captura | Una cotización, Nueva cotización | Arriba "‹ Cotizaciones" en lugar del logo y sin barra de abajo: la pantalla es solo de esa tarea | Igual que una sección, con "Todas las cotizaciones" sobre el título |
+| Sección | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Arriba solo el logo; abajo la barra de secciones y el botón flotante "Nueva" | Barra lateral fija con la sección marcada; el nombre de la sección arriba del contenido |
+| Detalle o captura | Una cotización, Nueva cotización | Arriba "‹ Cotizaciones" en lugar del logo y sin barra de abajo: la pantalla es solo de esa tarea | La misma barra lateral. Una cotización lleva "Todas las cotizaciones" sobre el título; en `/nueva` queda marcado el botón "Nueva cotización" |
 
-- `TopBar` arma las dos barras: `active` marca la sección, `volver` convierte la pantalla en detalle y `titulo` pone el nombre junto al logo cuando la pantalla no lo muestra en grande (el tablero).
+- Entre `sm` y `lg` (tableta) las secciones van como pestañas en la barra de arriba, con "Nueva cotización" y la cuenta.
+- `TopBar` arma todas las barras: `active` marca la sección, `volver` convierte la pantalla en detalle y `titulo` pone el nombre junto al logo cuando la pantalla no lo muestra en grande (el tablero).
 - **Título = nombre de la sección.** El `h1` de una sección dice dónde estás ("Mis precios") y la línea de abajo, para qué sirve. Las pantallas de una tarea pueden decir la tarea ("Cuéntale el trabajo a Coti.").
 - **Botón flotante.** "Nueva" va abajo a la derecha, sobre la barra. Es azul cuando es lo que sigue y en tinta (`inverse`) con `cta="quiet"`, para no tener dos azules. Se esconde solo si la pantalla tiene barra de guardar.
 - **Lo que va pegado abajo** se sube `--barra-app` (el alto de la barra de secciones más el área segura): la barra de guardar (`max-sm:bottom-(--barra-app)`), los avisos y el relleno final de la página. En pantallas sin barra de secciones vale 0.
 - **Áreas seguras.** La barra de arriba suma `env(safe-area-inset-top)` y la de abajo `env(safe-area-inset-bottom)`.
+
+### Escritorio
+
+- **Barra lateral** (`BarraLateral`, dentro de `TopBar`): logo, "Nueva cotización", secciones con ícono y, al pie, la cuenta (lleva a Mi negocio, donde está cerrar sesión). Es del mismo papel que la página y la separa la línea de corte. La sección activa es una ficha blanca (`bg-card shadow-sm`) con el ícono azul; al pasar el puntero, `bg-muted`.
+- **Ancha o angosta.** El botón junto al logo o la tecla `[` la contraen de 240 a 64 px, solo íconos con su nombre en un `Tooltip`. Empieza ancha y cada equipo recuerda la última elección (`localStorage`, `coti:barra-lateral`). El estado vive en `<html data-sidebar="rail">`, puesto antes de pintar por el script de `app/layout.tsx`: no hay salto al cargar. Escribiendo en un campo, `[` es texto.
+- **`--barra-lateral`** es su ancho y el espacio que el `body` le deja. Lo que se esconde al contraerla lleva `data-etiqueta`; los íconos no cambian de lugar.
+- **Contenido.** Hasta 1120 px (760 en formularios), centrado en el espacio que deja la barra, con 32 px a los lados y arriba (24 arriba si empieza con "volver"). Separaciones en múltiplos de 8.
+- **Densidad.** En la barra los controles miden 40 px; en el contenido siguen los 48 px de siempre.
+- **Movimiento.** Ancho de la barra y del contenido, 200 ms; nombres, 150 ms de opacidad; la ficha de la sección se desliza a la nueva en 220 ms; cada pantalla entra en 180 ms subiendo 6 px. Todo con `ease-out` y sin JS en el scroll. Con movimiento reducido el ancho cambia de golpe y no se desliza nada.
 
 ## Tokens
 
@@ -80,14 +90,15 @@ Antes de crear algo, revisa si ya existe:
 |---|---|
 | Ancho y márgenes de página | `Contenedor` |
 | Encabezado de pantalla | `PageHeader` |
-| Barras de la app | `TopBar` con sesión (arriba y, en celular, la barra de secciones; ver "Navegación de app"), `Cabecera` sin sesión |
-| Pie de página | `PieDePagina`: con sesión es una franja con ayuda y lo legal (las pantallas ya están en las pestañas); `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
+| Barras de la app | `TopBar` con sesión (lateral en escritorio; arriba y, en celular, la barra de secciones; ver "Navegación de app"), `Cabecera` sin sesión |
+| Pie de página | `PieDePagina`: con sesión es una franja con ayuda y lo legal (las pantallas ya están en la navegación); `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
 | Enlace interno | `Enlace`, que marca la espera |
 | Acción | `Button`; si cambia de texto al guardar, `ButtonFaces`. Las de consulta de una cotización (PDF, vista del cliente, reenviar) van en una fila de atajos, no apiladas |
 | Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`, o `max-sm:bottom-(--barra-app)` si la pantalla tiene barra de secciones, como `/negocio`), como en `/nueva`, `/negocio`, `/bienvenida` y el editor de la cotización. Con `data-slot="barra-fija"` el foco de un campo con error no queda tapado por ella. Dentro de una `Card`, la tarjeta lleva `overflow-clip`: con `overflow-hidden` la barra no se pega |
 | Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |
 | Error de un campo | `FieldError`, con `aria-invalid` en el campo |
 | Detalle escondido | `Collapsible`, no `<details>` |
+| Nombre de un ícono sin texto, en escritorio | `Tooltip`, además de su nombre accesible |
 | Confirmar algo que no se deshace | `AlertDialog`, no `window.confirm` |
 | Aviso dentro de la página / flotante | `Alert` / `toast` |
 | Lista vacía | `Empty` |

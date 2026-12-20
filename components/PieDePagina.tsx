@@ -49,7 +49,7 @@ const TONO = {
 
 /**
  * Pie de las pantallas con lectura larga: portada, tablero, ayuda y textos legales.
- * Con sesión es una sola franja: las pantallas del dueño ya están en las pestañas de arriba.
+ * Con sesión es una sola franja: las pantallas del dueño ya están en la navegación.
  * `portada`: en tinta, con el remate de ticket, la marca a todo lo ancho y el crédito de la foto.
  */
 export default async function PieDePagina({ portada = false }: { portada?: boolean }) {

@@ -90,6 +90,13 @@ test.describe("Accesibilidad (axe, serias y críticas)", () => {
     });
   }
 
+  test("tablero: barra lateral angosta", async ({ page }, info) => {
+    test.skip(info.project.name !== "escritorio", "en celular no hay barra lateral");
+    await page.goto("/");
+    await page.getByRole("button", { name: "Contraer la barra" }).click();
+    comprobar("tablero-angosta", info.project.name, await revisar(page), info);
+  });
+
   test("bienvenida: los tres pasos", async ({ cliente }, info) => {
     const correo = `a11y-${info.project.name}-${Date.now()}@ejemplo.mx`;
     expect((await cliente.request.post("/api/acceso/codigo", { data: { correo } })).ok()).toBe(true);
