@@ -5,9 +5,9 @@ import { preloadWhisper, transcribeBuffer } from "./whisper";
 
 export type Transcription = {
   text: string;
-  /** Motor que respondió; "ninguno" si todos fallaron. */
-  engine: "groq" | "hex" | "whisper" | "ninguno";
-  /** Mensaje para el usuario cuando algo no salió como se esperaba. */
+  /** Engine that responded; "none" if all failed. */
+  engine: "groq" | "hex" | "whisper" | "none";
+  /** Message for the user when something did not go as expected. */
   warning?: string;
 };
 
@@ -17,7 +17,7 @@ type Engine = "groq" | "hex" | "whisper";
 const NO_VOICE = "No se escuchó voz en la nota. Seguí con las fotos y la nota escrita.";
 const NO_ENGINE = "No pude transcribir la nota de voz. Seguí con las fotos y la nota escrita.";
 
-/** Cadena de motores según COTI_STT. En "auto": Groq (si hay llave), Hex y Whisper local. */
+/** Engine chain according to COTI_STT. In "auto": Groq (if there is a key), Hex and local Whisper. */
 function chain(): Engine[] {
   const mode = sttMode();
   if (mode === "none") return [];
@@ -26,23 +26,23 @@ function chain(): Engine[] {
 }
 
 /**
- * Whisper dicta los teléfonos por grupos y a veces los separa con comas o puntos
- * ("33, 12, 34, 56, 78"). Una racha de 3 o más grupos cortos que suma 10 dígitos
- * (12 con lada 52) al final de la racha se reescribe con espacios: "33 12 34 56 78". Montos como
- * "1,200" no cambian: ahí la coma no lleva espacio.
+ * Whisper dictates phone numbers in groups and sometimes separates them with commas or periods
+ * ("33, 12, 34, 56, 78"). A run of 3 or more short groups that adds up to 10 digits
+ * (12 with the 52 prefix) at the end of the run is rewritten with spaces: "33 12 34 56 78". Amounts like
+ * "1,200" do not change: there the comma has no space.
  */
-export function juntarTelefonos(text: string): string {
+export function mergePhones(text: string): string {
   return text.replace(/\d{1,4}(?:[,.]?\s+\d{1,4}){2,}/g, (run) => {
-    const grupos = run.split(/[,.]?\s+/);
+    const groups = run.split(/[,.]?\s+/);
     const seps = run.match(/[,.]?\s+/g) ?? [];
-    // El teléfono es la cola de la racha ("Patria 1200, 33, 12, …"): se busca el inicio que deja 10 o 12 dígitos al final.
-    const j = grupos.length - 1;
+    // The phone is the tail of the run ("Patria 1200, 33, 12, …"): the start that leaves 10 or 12 digits at the end is searched for.
+    const j = groups.length - 1;
     for (let i = 0; i <= j - 2; i++) {
-      const digitos = grupos.slice(i).join("").length;
-      if (digitos === 10 || (digitos === 12 && grupos[i].startsWith("52"))) {
+      const digits = groups.slice(i).join("").length;
+      if (digits === 10 || (digits === 12 && groups[i].startsWith("52"))) {
         let out = "";
-        for (let k = 0; k < grupos.length; k++) {
-          out += grupos[k];
+        for (let k = 0; k < groups.length; k++) {
+          out += groups[k];
           if (k < seps.length) out += k >= i ? " " : seps[k];
         }
         return out;
@@ -52,7 +52,7 @@ export function juntarTelefonos(text: string): string {
   });
 }
 
-/** Devuelve el texto, o null si el motor no está disponible (Hex sin instalar). */
+/** Returns the text, or null if the engine is not available (Hex not installed). */
 async function run(engine: Engine, audio: Audio): Promise<string | null> {
   if (engine === "groq") return transcribeWithGroq(audio.buffer, audio.mimeType);
   if (engine === "hex") return transcribeWithHex(audio.buffer, audio.mimeType);
@@ -60,9 +60,9 @@ async function run(engine: Engine, audio: Audio): Promise<string | null> {
 }
 
 /**
- * Transcribe con el primer motor que funcione (ver `chain`). Nunca lanza: si
- * no hay forma de transcribir devuelve texto vacío y un aviso, para que el
- * flujo siga con la nota escrita y las fotos.
+ * Transcribes with the first engine that works (see `chain`). Never throws: if
+ * there is no way to transcribe it returns empty text and a notice, so the
+ * flow continues with the written note and the photos.
  */
 export async function transcribeAudio(audio: Audio): Promise<Transcription> {
   const failures: string[] = [];
@@ -70,33 +70,33 @@ export async function transcribeAudio(audio: Audio): Promise<Transcription> {
     try {
       const raw = await run(engine, audio);
       if (raw === null) continue;
-      const text = juntarTelefonos(raw);
+      const text = mergePhones(raw);
       return text ? { text, engine } : { text: "", engine, warning: NO_VOICE };
     } catch (err) {
       failures.push(`${engine}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  if (failures.length) console.error("[coti] transcripción fallida:", failures.join("; "));
-  return { text: "", engine: "ninguno", warning: NO_ENGINE };
+  if (failures.length) console.error("[coti] transcription failed:", failures.join("; "));
+  return { text: "", engine: "none", warning: NO_ENGINE };
 }
 
 /**
- * Se llama una vez al arrancar el servidor. Si Hex no está instalado, la primera
- * nota de voz caería a Whisper y pagaría la descarga y carga del modelo (decenas
- * de segundos la primera vez); aquí se hace antes, en segundo plano. Con Hex
- * instalado no se hace nada: cargar Whisper sería memoria gastada. Nunca lanza.
+ * Called once when the server starts. If Hex is not installed, the first
+ * voice note would fall to Whisper and pay for downloading and loading the model (tens
+ * of seconds the first time); here it is done beforehand, in the background. With Hex
+ * installed nothing is done: loading Whisper would be wasted memory. Never throws.
  */
 export async function warmUpTranscription(): Promise<"groq" | "hex" | "whisper" | "none" | "error"> {
   try {
     const engines = chain();
-    // Whisper solo se precarga si es el motor que de verdad va a contestar primero.
+    // Whisper is only preloaded if it is the engine that will actually answer first.
     if (engines[0] === "groq") return "groq";
     if (!engines.includes("whisper")) return engines.length ? "hex" : "none";
     if (engines.includes("hex") && (await hexInstalled())) return "hex";
     await preloadWhisper();
     return "whisper";
   } catch (err) {
-    console.error("[coti] no pude precargar Whisper:", err instanceof Error ? err.message : err);
+    console.error("[coti] could not preload Whisper:", err instanceof Error ? err.message : err);
     return "error";
   }
 }

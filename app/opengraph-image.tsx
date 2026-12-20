@@ -24,7 +24,7 @@ export default async function OpengraphImage() {
             <span>Cotizaciones</span>
             <span style={{ display: "flex" }}>
               <span>en un&nbsp;</span>
-              <span style={{ background: BRAND_COLORS.obra, padding: "0 14px", margin: "6px -14px 0" }}>
+              <span style={{ background: BRAND_COLORS.site, padding: "0 14px", margin: "6px -14px 0" }}>
                 dos por tres.
               </span>
             </span>

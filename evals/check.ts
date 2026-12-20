@@ -1,94 +1,94 @@
-import { CATALOG, categoriaKey } from "@/lib/catalog";
-import type { QuoteNueva } from "@/lib/quote-store";
+import { CATALOG, categoryKey } from "@/lib/catalog";
+import type { NewQuoteInput } from "@/lib/quote-store";
 import type { EvalCase } from "./cases";
 
-export type Check = { nombre: string; ok: boolean; detalle: string };
+export type Check = { name: string; ok: boolean; detail: string };
 export type CaseResult = { id: string; ok: boolean; checks: Check[] };
 
-/** Tolerancia relativa por defecto para cantidades. */
+/** Default relative tolerance for quantities. */
 const TOL = 0.05;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * Califica una cotización contra lo esperado en un caso. Las mismas reglas sirven
- * para la corrida real y para la versión unitaria.
+ * Grades a quote against what is expected in a case. The same rules serve
+ * the real run and the unit version.
  */
-export function checkCase(c: EvalCase, q: QuoteNueva): CaseResult {
+export function checkCase(c: EvalCase, q: NewQuoteInput): CaseResult {
   const checks: Check[] = [];
-  const add = (nombre: string, ok: boolean, detalle = "") => checks.push({ nombre, ok, detalle });
-  const byConcept = new Map(CATALOG.map((p) => [p.concepto, p]));
-  const got = new Map(q.items.map((i) => [byConcept.get(i.descripcion)?.id ?? `?${i.descripcion}`, i]));
+  const add = (name: string, ok: boolean, detail = "") => checks.push({ name, ok, detail });
+  const byConcept = new Map(CATALOG.map((p) => [p.concept, p]));
+  const got = new Map(q.items.map((i) => [byConcept.get(i.description)?.id ?? `?${i.description}`, i]));
 
-  // 1. Oficio principal. La IA responde con la categoría del catálogo ("Pintura"); los casos usan el slug.
-  const oficios = Array.isArray(c.esperado.oficio) ? c.esperado.oficio : [c.esperado.oficio];
-  add("oficio", oficios.map(categoriaKey).includes(categoriaKey(q.trabajo.oficio)), q.trabajo.oficio);
+  // 1. Main trade. The AI answers with the catalog category ("Pintura"); the cases use the slug.
+  const trades = Array.isArray(c.expected.trade) ? c.expected.trade : [c.expected.trade];
+  add("trade", trades.map(categoryKey).includes(categoryKey(q.job.trade)), q.job.trade);
 
-  // 2. Conceptos esperados presentes y sin conceptos de más.
-  const fl = q.faltantes ?? [];
-  const nombre = (id: string) => CATALOG.find((p) => p.id === id)?.concepto ?? id;
-  const anotado = (id: string) => fl.some((f) => f.includes(nombre(id)));
-  const faltan = c.esperado.conceptos
-    .filter((e) => !got.has(e.id) && !(e.porConfirmar && anotado(e.id)))
+  // 2. Expected concepts present and no extra concepts.
+  const fl = q.missing ?? [];
+  const name = (id: string) => CATALOG.find((p) => p.id === id)?.concept ?? id;
+  const annotated = (id: string) => fl.some((f) => f.includes(name(id)));
+  const missingCount = c.expected.concepts
+    .filter((e) => !got.has(e.id) && !(e.toConfirm && annotated(e.id)))
     .map((e) => e.id);
-  const permitidos = new Set([...c.esperado.conceptos.map((e) => e.id), ...(c.esperado.opcionales ?? [])]);
-  const sobran = [...got.keys()].filter((id) => !permitidos.has(id));
+  const allowed = new Set([...c.expected.concepts.map((e) => e.id), ...(c.expected.optionals ?? [])]);
+  const extras = [...got.keys()].filter((id) => !allowed.has(id));
   add(
-    "conceptos",
-    faltan.length === 0 && sobran.length === 0,
-    [faltan.length ? `faltan ${faltan.join(", ")}` : "", sobran.length ? `sobran ${sobran.join(", ")}` : ""]
+    "concepts",
+    missingCount.length === 0 && extras.length === 0,
+    [missingCount.length ? `missing ${missingCount.join(", ")}` : "", extras.length ? `extra ${extras.join(", ")}` : ""]
       .filter(Boolean)
       .join("; ") || [...got.keys()].join(", ")
   );
 
-  // 3. Cantidades dentro de la tolerancia.
-  const malas: string[] = [];
-  for (const e of c.esperado.conceptos) {
+  // 3. Quantities within tolerance.
+  const invalidKeys: string[] = [];
+  for (const e of c.expected.concepts) {
     const item = got.get(e.id);
-    if (!item || e.cantidad === undefined) continue;
-    const tol = e.tolerancia ?? TOL;
-    if (Math.abs(item.cantidad - e.cantidad) > Math.max(tol * e.cantidad, 0.01)) {
-      malas.push(`${e.id}: ${item.cantidad} (esperado ${e.cantidad})`);
+    if (!item || e.quantity === undefined) continue;
+    const tol = e.tolerance ?? TOL;
+    if (Math.abs(item.quantity - e.quantity) > Math.max(tol * e.quantity, 0.01)) {
+      invalidKeys.push(`${e.id}: ${item.quantity} (expected ${e.quantity})`);
     }
   }
-  add("cantidades", malas.length === 0, malas.join("; "));
+  add("quantities", invalidKeys.length === 0, invalidKeys.join("; "));
 
-  // 4. Faltantes esperados.
-  const sinAviso = (c.esperado.faltantes ?? []).filter((re) => !fl.some((f) => re.test(f)));
-  add("faltantes", sinAviso.length === 0, sinAviso.length ? `sin ${sinAviso.join(", ")}` : `${fl.length} anotados`);
+  // 4. Expected missing items.
+  const noNotice = (c.expected.missing ?? []).filter((re) => !fl.some((f) => re.test(f)));
+  add("missing", noNotice.length === 0, noNotice.length ? `without ${noNotice.join(", ")}` : `${fl.length} noted`);
 
-  // 5. Ningún precio fuera del catálogo y aritmética correcta (IVA 16 %, anticipo 50 %).
-  const precios: string[] = [];
+  // 5. No price outside the catalog and correct arithmetic (IVA 16 %, deposit 50 %).
+  const prices: string[] = [];
   for (const i of q.items) {
-    const p = byConcept.get(i.descripcion);
-    if (!p) precios.push(`no existe en catálogo: ${i.descripcion}`);
-    else if (p.precio !== i.precioUnitario || p.unidad !== i.unidad) precios.push(`precio o unidad cambiados: ${i.descripcion}`);
-    if (Math.abs(i.total - round2(i.cantidad * i.precioUnitario)) > 0.01) precios.push(`total mal: ${i.descripcion}`);
+    const p = byConcept.get(i.description);
+    if (!p) prices.push(`not in the catalog: ${i.description}`);
+    else if (p.price !== i.unitPrice || p.unit !== i.unit) prices.push(`price or unit changed: ${i.description}`);
+    if (Math.abs(i.total - round2(i.quantity * i.unitPrice)) > 0.01) prices.push(`wrong total: ${i.description}`);
   }
   const subtotal = round2(q.items.reduce((s, i) => s + i.total, 0));
-  if (q.subtotal !== subtotal) precios.push("subtotal");
-  if (q.iva !== round2(subtotal * 0.16)) precios.push("iva");
-  if (q.anticipo !== round2(q.total * 0.5)) precios.push("anticipo");
-  if (/\$\s?\d/.test(q.mensaje)) precios.push("el WhatsApp lleva cifras de dinero");
-  add("precios", precios.length === 0, precios.join("; "));
+  if (q.subtotal !== subtotal) prices.push("subtotal");
+  if (q.iva !== round2(subtotal * 0.16)) prices.push("iva");
+  if (q.deposit !== round2(q.total * 0.5)) prices.push("deposit");
+  if (/\$\s?\d/.test(q.message)) prices.push("the WhatsApp message contains amounts of money");
+  add("prices", prices.length === 0, prices.join("; "));
 
   return { id: c.id, ok: checks.every((x) => x.ok), checks };
 }
 
-/** Tabla en markdown con una fila por caso. */
+/** Markdown table with one row per case. */
 export function table(results: CaseResult[]): string {
-  const cols = ["oficio", "conceptos", "cantidades", "faltantes", "precios"];
-  const head = `| caso | ${cols.join(" | ")} | resultado |\n|---|${cols.map(() => ":-:").join("|")}|:-:|`;
+  const cols = ["trade", "concepts", "quantities", "missing", "prices"];
+  const head = `| case | ${cols.join(" | ")} | result |\n|---|${cols.map(() => ":-:").join("|")}|:-:|`;
   const rows = results.map((r) => {
-    const cell = (n: string) => (r.checks.find((c) => c.nombre === n)?.ok ? "✓" : "✗");
-    return `| ${r.id} | ${cols.map(cell).join(" | ")} | ${r.ok ? "**pasa**" : "falla"} |`;
+    const cell = (n: string) => (r.checks.find((c) => c.name === n)?.ok ? "✓" : "✗");
+    return `| ${r.id} | ${cols.map(cell).join(" | ")} | ${r.ok ? "**pass**" : "fail"} |`;
   });
   const ok = results.filter((r) => r.ok).length;
-  return `${head}\n${rows.join("\n")}\n\n${ok}/${results.length} casos pasan.`;
+  return `${head}\n${rows.join("\n")}\n\n${ok}/${results.length} cases pass.`;
 }
 
-/** Detalle de los checks que fallaron, para depurar. */
+/** Detail of the checks that failed, for debugging. */
 export function failures(results: CaseResult[]): string {
   return results
-    .flatMap((r) => r.checks.filter((c) => !c.ok).map((c) => `- ${r.id} · ${c.nombre}: ${c.detalle}`))
+    .flatMap((r) => r.checks.filter((c) => !c.ok).map((c) => `- ${r.id} · ${c.name}: ${c.detail}`))
     .join("\n");
 }

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { urlPublica } from "@/lib/business";
+import { publicUrl } from "@/lib/business";
 
 describe("urlPublica", () => {
-  it("sin variables queda vacía", () => {
-    expect(urlPublica({})).toBe("");
-    expect(urlPublica({ COTI_URL_PUBLICA: "  " })).toBe("");
+  it("without variables it is empty", () => {
+    expect(publicUrl({})).toBe("");
+    expect(publicUrl({ COTI_URL_PUBLICA: "  " })).toBe("");
   });
 
-  it("quita la barra final y completa https", () => {
-    expect(urlPublica({ COTI_URL_PUBLICA: "https://coti.rios.mx/" })).toBe("https://coti.rios.mx");
-    expect(urlPublica({ COTI_URL_PUBLICA: "coti.rios.mx" })).toBe("https://coti.rios.mx");
-    expect(urlPublica({ COTI_URL_PUBLICA: "http://localhost:3000" })).toBe("http://localhost:3000");
+  it("removes the trailing slash and adds https", () => {
+    expect(publicUrl({ COTI_URL_PUBLICA: "https://coti.rios.mx/" })).toBe("https://coti.rios.mx");
+    expect(publicUrl({ COTI_URL_PUBLICA: "coti.rios.mx" })).toBe("https://coti.rios.mx");
+    expect(publicUrl({ COTI_URL_PUBLICA: "http://localhost:3000" })).toBe("http://localhost:3000");
   });
 });

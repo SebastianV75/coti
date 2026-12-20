@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/* Encabezado de pantalla: sección, título y una línea que dice qué hacer. */
+/* Screen header: section, title and a line that says what to do. */
 export default function PageHeader({
   eyebrow,
   title,

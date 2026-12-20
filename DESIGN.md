@@ -1,118 +1,118 @@
-# Diseño de Coti
+# Coti design
 
-Reglas para construir o cambiar cualquier pantalla. Los valores viven en [`app/globals.css`](app/globals.css) y se ven funcionando en `/sistema`. Si este archivo y el CSS no coinciden, manda el CSS y se corrige este archivo.
+Rules for building or changing any screen. The values live in [`app/globals.css`](app/globals.css) and you can see them working at `/sistema`. If this file and the CSS disagree, the CSS wins and this file gets fixed.
 
-## Marca: Ticket
+## Brand: Ticket
 
-La cotización es un comprobante: papel hueso, tinta negra, un solo azul eléctrico, cifras grandes y líneas de corte punteadas.
+The quote is a receipt: bone-colored paper, black ink, a single electric blue, large figures and dotted cut lines.
 
-Quien la usa cotiza con el celular en la mano, a pleno sol y a veces con guantes. Por eso:
+The person using it quotes with a phone in hand, in full sun and sometimes wearing gloves. So:
 
-- **Un paso por pantalla.** Un solo botón azul por vista: lo que sigue. Lo demás es `outline` o `ghost`.
-- **Táctil.** Botones y campos de 48 px; áreas táctiles de 44 px como mínimo (`hit-44` en controles compactos).
-- **Contraste AA.** Texto a 4.5:1, bordes de control y foco a 3:1.
-- **Español llano.** "Mándasela por WhatsApp", no "Compartir recurso". Los errores dicen qué hacer.
-- **Poco texto.** Una línea de ayuda como máximo por tarjeta o campo, y solo si evita un error, explica un estado o es legal. Lo que se usa poco (pegar una lista, la transcripción, el mensaje de WhatsApp) va cerrado en un `Collapsible`.
-- **Lo frecuente primero.** Si una pantalla ya tiene su lista, el formulario para agregar va cerrado (abierto solo con la lista vacía). Una lista que no cabe en una pantalla del celular lleva buscador.
-- **Mala señal es lo normal.** Sin conexión, `SinConexion` lo avisa bajo la barra y lo escrito no se pierde.
+- **One step per screen.** A single blue button per view: whatever comes next. Everything else is `outline` or `ghost`.
+- **Touch-first.** Buttons and fields 48 px tall; touch targets of at least 44 px (`hit-44` on compact controls).
+- **AA contrast.** Text at 4.5:1, control borders and focus at 3:1.
+- **Plain Spanish.** "Mándasela por WhatsApp", not "Compartir recurso". Errors say what to do.
+- **Little text.** At most one help line per card or field, and only if it prevents an error, explains a state or is legal. Whatever is rarely used (pasting a list, the transcript, the WhatsApp message) goes closed inside a `Collapsible`.
+- **The frequent thing first.** If a screen already has its list, the form to add is closed (open only when the list is empty). A list that does not fit on one phone screen gets a search box.
+- **Bad signal is the norm.** Without a connection, `Offline` announces it under the bar and what was typed is not lost.
 
-Solo hay modo claro.
+There is only light mode.
 
-## Navegación de app
+## App navigation
 
-Con sesión, Coti se usa como una app, no como una página. Cada pantalla es de un tipo:
+Once signed in, Coti is used like an app, not like a web page. Each screen is of one type:
 
-| Tipo | Pantallas | Celular | Escritorio |
+| Type | Screens | Phone | Desktop |
 |---|---|---|---|
-| Sección | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Arriba solo el logo; abajo la barra de secciones y el botón flotante "Nueva" | Logo, pestañas, "Nueva cotización" y la cuenta en la barra de arriba |
-| Detalle o captura | Una cotización, Nueva cotización | Arriba "‹ Cotizaciones" en lugar del logo y sin barra de abajo: la pantalla es solo de esa tarea | Igual que una sección, con "Todas las cotizaciones" sobre el título |
+| Section | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Only the logo at the top; the section bar and the floating "Nueva" button at the bottom | Logo, tabs, "Nueva cotización" and the account in the top bar |
+| Detail or capture | A quote, Nueva cotización | "‹ Cotizaciones" at the top instead of the logo and no bottom bar: the screen is only for that task | Same as a section, with "Todas las cotizaciones" above the title |
 
-- `TopBar` arma las dos barras: `active` marca la sección, `volver` convierte la pantalla en detalle y `titulo` pone el nombre junto al logo cuando la pantalla no lo muestra en grande (el tablero).
-- **Título = nombre de la sección.** El `h1` de una sección dice dónde estás ("Mis precios") y la línea de abajo, para qué sirve. Las pantallas de una tarea pueden decir la tarea ("Cuéntale el trabajo a Coti.").
-- **Botón flotante.** "Nueva" va abajo a la derecha, sobre la barra. Es azul cuando es lo que sigue y en tinta (`inverse`) con `cta="quiet"`, para no tener dos azules. Se esconde solo si la pantalla tiene barra de guardar.
-- **Lo que va pegado abajo** se sube `--barra-app` (el alto de la barra de secciones más el área segura): la barra de guardar (`max-sm:bottom-(--barra-app)`), los avisos y el relleno final de la página. En pantallas sin barra de secciones vale 0.
-- **Áreas seguras.** La barra de arriba suma `env(safe-area-inset-top)` y la de abajo `env(safe-area-inset-bottom)`.
+- `TopBar` builds both bars: `active` marks the section, `volver` turns the screen into a detail screen and `title` puts the name next to the logo when the screen does not show it large (the dashboard).
+- **Title = section name.** A section's `h1` says where you are ("Mis precios") and the line below says what it is for. Task screens may name the task ("Cuéntale el trabajo a Coti.").
+- **Floating button.** "Nueva" sits at the bottom right, above the bar. It is blue when it is what comes next and ink (`inverse`) with `cta="quiet"`, so there are never two blues. It hides itself if the screen has a save bar.
+- **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On screens without a section bar it is 0.
+- **Safe areas.** The top bar adds `env(safe-area-inset-top)` and the bottom one `env(safe-area-inset-bottom)`.
 
 ## Tokens
 
-Los componentes usan roles (`bg-card`, `text-muted-foreground`), nunca primitivos (`--cobalt-500`), colores de Tailwind ni valores hex.
+Components use roles (`bg-card`, `text-muted-foreground`), never primitives (`--cobalt-500`), Tailwind colors or hex values.
 
-| Rol | Uso |
+| Role | Use |
 |---|---|
-| `background` / `card` / `muted` | Página / tarjeta / zona hundida |
-| `foreground` / `muted-foreground` | Texto / texto secundario |
-| `primary` | Siguiente paso. Como texto: `primary-text` |
-| `inverse` | Tinta sólida |
-| `highlight` | Amarillo de obra, solo en "Qué sigue" (`mark-highlight`) |
-| `success`, `warning`, `info`, `destructive` | Estados; cada uno con su `-soft` |
-| `border` / `input` / `cut` | Línea decorativa / borde de control / guiones del ticket |
-| `console-*` | Consola oscura de `/nueva` |
+| `background` / `card` / `muted` | Page / card / sunken area |
+| `foreground` / `muted-foreground` | Text / secondary text |
+| `primary` | Next step. As text: `primary-text` |
+| `inverse` | Solid ink |
+| `highlight` | Construction-site yellow, only in "Qué sigue" (`mark-highlight`) |
+| `success`, `warning`, `info`, `destructive` | States; each with its `-soft` |
+| `border` / `input` / `cut` | Decorative line / control border / ticket dashes |
+| `console-*` | Dark console of `/nueva` |
 
-Los estados de cotización toman su tono de `STATUS_TONE` en [`StatusBadge`](components/StatusBadge.tsx) y siempre llevan su nombre.
+Quote states take their tone from `STATUS_TONE` in [`StatusBadge`](components/StatusBadge.tsx) and always carry their name.
 
-**Tipografía.** Geist para leer, títulos y montos; Geist Mono para folios, medidas y etiquetas. Nada por debajo de 13 px.
+**Typography.** Geist for reading, titles and amounts; Geist Mono for folio numbers, measurements and labels. Nothing below 13 px.
 
-- Pantallas: `type-display`, `type-title-lg`, `type-title`, `type-heading`, `type-body-lg`, `type-body`, `type-body-sm`, `type-caption`, `type-micro`, `type-label`, `type-eyebrow`, `type-code`.
-- Montos: `type-amount-xl`, `type-amount`. Cualquier cifra que se compara lleva `tnum`.
-- `text-xs` (13 px), `text-sm` (14), `text-base` (16) y `text-lg` (17) son para los componentes de `ui/`.
+- Screens: `type-display`, `type-title-lg`, `type-title`, `type-heading`, `type-body-lg`, `type-body`, `type-body-sm`, `type-caption`, `type-micro`, `type-label`, `type-eyebrow`, `type-code`.
+- Amounts: `type-amount-xl`, `type-amount`. Any figure that gets compared carries `tnum`.
+- `text-xs` (13 px), `text-sm` (14), `text-base` (16) and `text-lg` (17) are for the `ui/` components.
 
-**Radios.** `sm` 4 px sellos · `md` 6 tickets y miniaturas · `lg` 6 botones chicos · `xl` 8 botones, campos y avisos · `2xl` 10 tarjetas y diálogos · `3xl` 12 consola.
+**Radii.** `sm` 4 px stamps · `md` 6 tickets and thumbnails · `lg` 6 small buttons · `xl` 8 buttons, fields and notices · `2xl` 10 cards and dialogs · `3xl` 12 console.
 
-**Elevación.** `shadow-md` tarjeta, `shadow-lg` tarjeta destacada, `shadow-xl` diálogos y avisos. `key` da relieve a los botones e `inset-shadow-well` hunde campos y filtros.
+**Elevation.** `shadow-md` card, `shadow-lg` featured card, `shadow-xl` dialogs and notices. `key` gives buttons relief and `inset-shadow-well` sinks fields and filters.
 
-**Movimiento.** `ease-out` para entrar y responder, `ease-in-out` para mover en pantalla, nunca `ease-in`. Presionar 150–160 ms, menús y avisos 200 ms. Todo respeta `prefers-reduced-motion`. En la portada, el movimiento con el scroll usa `scroll-rise`, `scroll-tilt`, `scroll-drift`, `scroll-ticker` y `scroll-stamp` (escalonar con `--retraso`): solo mueve, gira o escala, nunca cambia la opacidad, y queda quieto sin `animation-timeline` o con movimiento reducido. Fuera de la portada no se usa.
+**Motion.** `ease-out` to enter and respond, `ease-in-out` to move on screen, never `ease-in`. Press 150–160 ms, menus and notices 200 ms. Everything respects `prefers-reduced-motion`. On the landing page, scroll-driven motion uses `scroll-rise`, `scroll-tilt`, `scroll-drift`, `scroll-ticker` and `scroll-stamp` (stagger with `--delay`): it only moves, rotates or scales, never changes opacity, and stays still without `animation-timeline` or with reduced motion. It is not used outside the landing page.
 
-**Motivos del ticket.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` y `sello` son para la cotización y sus comprobantes, no para decorar cualquier tarjeta. Lo mismo `type-eyebrow` (mono en mayúsculas): rotula el ticket; fuera de él, encabezados de pantalla, paneles y la consola, la etiqueta es `type-label` en minúsculas. `type-hero` (tamaño según su `@container`) y la cuadrícula `bg-libreta` son solo del hero de la portada.
+**Ticket motifs.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` and `stamp` are for the quote and its receipts, not for decorating any card. The same goes for `type-eyebrow` (uppercase mono): it labels the ticket; outside it, in screen headings, panels and the console, the label is `type-label` in lowercase. `type-hero` (sized by its `@container`) and the `bg-notebook` grid belong only to the landing page hero.
 
-**Hero de la portada.** Primero de qué trata, luego cómo: el `h1` dice "Cotizaciones en un dos por tres." y la suma "Foto + nota de voz = cotización." va debajo como texto (`type-title-lg`, `type-display` desde `sm`). `type-hero` está calculado para que el título quepa en dos renglones desde 360 px; "dos por tres." no se parte. A 390 × 844 el primer pantallazo llega hasta los checks. El bloque va en tres grupos (qué es, qué te da, qué haces) con poco aire dentro de cada uno y más entre ellos. "Cotización" se dice una vez por renglón: el subtítulo la retoma con "Mándala".
+**Landing page hero.** First what it is about, then how: the `h1` says "Cotizaciones en un dos por tres." and the sum "Foto + nota de voz = cotización." goes below as text (`type-title-lg`, `type-display` from `sm`). `type-hero` is calculated so the title fits on two lines from 360 px; "dos por tres." is never split. At 390 × 844 the first screenful reaches down to the checks. The block comes in three groups (what it is, what it gives you, what you do) with little air inside each and more between them. "Cotización" is said once per line: the subtitle picks it up with "Mándala".
 
-## Componentes
+## Components
 
-| Carpeta | Qué va |
+| Folder | What goes there |
 |---|---|
-| `components/ui/` | Básicos de shadcn (estilo `radix-maia`) adaptados a Coti. No conocen el negocio |
-| `components/` | Piezas propias que usan varias pantallas |
-| `components/<tema>/` | Piezas de una sola función: `nueva`, `editar`, `precios`, `negocio`, `bienvenida`, `portada` |
+| `components/ui/` | shadcn basics (`radix-maia` style) adapted to Coti. They know nothing about the business |
+| `components/` | Own pieces used by several screens |
+| `components/<topic>/` | Single-purpose pieces: `new-quote`, `edit-quote`, `prices`, `business`, `onboarding`, `landing` |
 
-Antes de crear algo, revisa si ya existe:
+Before creating something, check whether it already exists:
 
-| Necesitas | Usa |
+| You need | Use |
 |---|---|
-| Ancho y márgenes de página | `Contenedor` |
-| Encabezado de pantalla | `PageHeader` |
-| Barras de la app | `TopBar` con sesión (arriba y, en celular, la barra de secciones; ver "Navegación de app"), `Cabecera` sin sesión |
-| Pie de página | `PieDePagina`: con sesión es una franja con ayuda y lo legal (las pantallas ya están en las pestañas); `portada` lo pone en tinta con la marca grande y el crédito de la foto del ejemplo |
-| Enlace interno | `Enlace`, que marca la espera |
-| Acción | `Button`; si cambia de texto al guardar, `ButtonFaces`. Las de consulta de una cotización (PDF, vista del cliente, reenviar) van en una fila de atajos, no apiladas |
-| Guardar un formulario largo en celular | Barra pegada abajo (`max-sm:sticky max-sm:bottom-0`, o `max-sm:bottom-(--barra-app)` si la pantalla tiene barra de secciones, como `/negocio`), como en `/nueva`, `/negocio`, `/bienvenida` y el editor de la cotización. Con `data-slot="barra-fija"` el foco de un campo con error no queda tapado por ella. Dentro de una `Card`, la tarjeta lleva `overflow-clip`: con `overflow-hidden` la barra no se pega |
-| Campo | `Field` + `FieldLabel` + `Input`, `Textarea` o `NativeSelect` |
-| Error de un campo | `FieldError`, con `aria-invalid` en el campo |
-| Detalle escondido | `Collapsible`, no `<details>` |
-| Confirmar algo que no se deshace | `AlertDialog`, no `window.confirm` |
-| Aviso dentro de la página / flotante | `Alert` / `toast` |
-| Lista vacía | `Empty` |
-| Buscar en una lista larga | `Input type="search"` con `SearchIcon`, sin acentos ni mayúsculas (`lib/buscar.ts`), y un "Borrar la búsqueda" cuando no hay resultados |
-| Texto por temas que se consulta de vez en cuando | `TemasPlegables` (Ayuda); `Temas` con índice para lo legal |
-| Espera | `Skeleton` con la forma del contenido; `Spinner` dentro del botón |
-| Estado, folio | `StatusBadge`, `Folio` |
-| Lista que agrega o quita filas | `ListaViva` |
-| Tomar o subir fotos | `ZonaFotos` |
+| Page width and margins | `Container` |
+| Screen header | `PageHeader` |
+| App bars | `TopBar` when signed in (at the top and, on phones, the section bar; see "App navigation"), `PublicHeader` when signed out |
+| Page footer | `Footer`: when signed in it is a strip with help and legal links (the screens are already in the tabs); `landing` makes it ink-colored with the large brand and the credit for the example photo |
+| Internal link | `AppLink`, which shows the wait |
+| Action | `Button`; if it changes text on save, `ButtonFaces`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
+| Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick |
+| Field | `Field` + `FieldLabel` + `Input`, `Textarea` or `NativeSelect` |
+| Field error | `FieldError`, with `aria-invalid` on the field |
+| Hidden detail | `Collapsible`, not `<details>` |
+| Confirming something that cannot be undone | `AlertDialog`, not `window.confirm` |
+| In-page notice / floating notice | `Alert` / `toast` |
+| Empty list | `Empty` |
+| Searching a long list | `Input type="search"` with `SearchIcon`, accent- and case-insensitive (`lib/search.ts`), and a "Borrar la búsqueda" when there are no results |
+| Text by topic that is consulted now and then | `CollapsibleTopics` (Ayuda); `Topics` with an index for legal text |
+| Waiting | `Skeleton` with the shape of the content; `Spinner` inside the button |
+| State, folio number | `StatusBadge`, `Folio` |
+| List that adds or removes rows | `AnimatedList` |
+| Taking or uploading photos | `PhotoDropzone` |
 
-### Agregar uno de shadcn
+### Adding one from shadcn
 
-1. `pnpm dlx shadcn@latest add <nombre>`. No sobrescribas los que ya existen: tienen cambios de Coti.
-2. Importa `cn` de `@/lib/utils` (lo revisa ESLint).
-3. Ajusta alto táctil, radios y foco. Un campo nuevo usa `controlClass` de `components/ui/control.ts`.
-4. Agrégalo a `/sistema` con sus estados.
+1. `pnpm dlx shadcn@latest add <name>`. Do not overwrite the ones that already exist: they have Coti changes.
+2. Import `cn` from `@/lib/utils` (ESLint checks it).
+3. Adjust touch height, radii and focus. A new field uses `controlClass` from `components/ui/control.ts`.
+4. Add it to `/sistema` with its states.
 
-## Evitar
+## Avoid
 
-- Dos botones azules en la misma vista.
-- Color como única señal de un estado.
-- `<button>`, `<input>` o `<select>` nativos con estilos propios si hay un componente que sirve.
-- Tamaños sueltos como `text-[15px]`. Excepciones actuales: los 15 px de `Button`, `Card` y los avisos, el sello grande de `/pagar` y el código de acceso.
-- Degradados, brillos y sombras grises.
+- Two blue buttons in the same view.
+- Color as the only signal of a state.
+- Native `<button>`, `<input>` or `<select>` with custom styles if a component that fits exists.
+- Loose sizes like `text-[15px]`. Current exceptions: the 15 px of `Button`, `Card` and the notices, the large stamp of `/pagar` and the access code.
+- Gradients, glows and gray shadows.
 
-## Antes de terminar
+## Before finishing
 
-`pnpm lint`, `pnpm typecheck` y `pnpm test`. Si cambió la interfaz, también `pnpm test:e2e`, que incluye accesibilidad en escritorio y celular.
+`pnpm lint`, `pnpm typecheck` and `pnpm test`. If the interface changed, also `pnpm test:e2e`, which includes accessibility on desktop and phone.

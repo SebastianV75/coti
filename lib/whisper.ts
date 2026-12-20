@@ -12,7 +12,7 @@ export const WHISPER_TIMEOUT_MS = 120_000;
 
 let asr: Promise<AutomaticSpeechRecognitionPipeline> | null = null;
 
-/** Carga el modelo bajo demanda (la librería es pesada) y reintenta si la carga falló. */
+/** Loads the model on demand (the library is heavy) and retries if loading failed. */
 function getPipeline(): Promise<AutomaticSpeechRecognitionPipeline> {
   if (!asr) {
     asr = import("@huggingface/transformers")
@@ -39,8 +39,8 @@ function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> 
 }
 
 /**
- * Transcribe localmente con Whisper (ONNX). El audio nunca sale de la máquina:
- * ffmpeg lo pasa a PCM 16 kHz y el modelo corre en CPU.
+ * Transcribes locally with Whisper (ONNX). The audio never leaves the machine:
+ * ffmpeg converts it to 16 kHz PCM and the model runs on CPU.
  */
 export async function transcribeBuffer(buffer: Buffer): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coti-whisper-"));
@@ -56,11 +56,11 @@ export async function transcribeBuffer(buffer: Buffer): Promise<string> {
         { timeout: FFMPEG_TIMEOUT_MS, killSignal: "SIGKILL" }
       );
     } catch (err) {
-      if ((err as NodeJS.ErrnoException)?.code === "ENOENT") throw new Error("ffmpeg no está instalado");
-      throw new Error("No pude leer el audio (formato dañado o no compatible)");
+      if ((err as NodeJS.ErrnoException)?.code === "ENOENT") throw new Error("ffmpeg is not installed");
+      throw new Error("Could not read the audio (damaged or unsupported format)");
     }
     const pcm = await fs.readFile(raw);
-    // Se copia a un ArrayBuffer propio: el Buffer de readFile puede estar desalineado a 4 bytes.
+    // It is copied into its own ArrayBuffer: the Buffer from readFile may be misaligned to 4 bytes.
     const samples = Math.floor(pcm.byteLength / 4);
     if (samples === 0) return "";
     const audio = new Float32Array(
@@ -78,7 +78,7 @@ export async function transcribeBuffer(buffer: Buffer): Promise<string> {
   }
 }
 
-/** Descarga y carga el modelo sin transcribir nada, para que la primera nota de voz no pague ese arranque. */
+/** Downloads and loads the model without transcribing anything, so the first voice note does not pay for that startup. */
 export async function preloadWhisper(): Promise<void> {
   await getPipeline();
 }

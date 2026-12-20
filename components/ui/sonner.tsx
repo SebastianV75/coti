@@ -3,14 +3,14 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-/* Coti es solo modo claro. Los avisos salen abajo al centro, donde está el pulgar. */
+/* Coti is light mode only. Notices appear at the bottom center, where the thumb is. */
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme="light"
       position="bottom-center"
-      // Encima de la barra de secciones del celular (--barra-app) o del borde de la pantalla.
-      mobileOffset={{ bottom: "calc(16px + max(var(--barra-app, 0px), env(safe-area-inset-bottom, 0px)))" }}
+      // Above the phone's sections bar (--app-bar) or the screen edge.
+      mobileOffset={{ bottom: "calc(16px + max(var(--app-bar, 0px), env(safe-area-inset-bottom, 0px)))" }}
       className="ph-mask toaster group"
       icons={{
         success: <CircleCheckIcon className="size-5 text-success" />,

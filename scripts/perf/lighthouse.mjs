@@ -1,6 +1,6 @@
-// Lighthouse móvil (throttling por defecto) sobre cada página. Resumen en tabla.
-// Uso: node scripts/perf/lighthouse.mjs <baseUrl> <idCotizacion>
-// Requiere Chromium (CHROME_PATH, por defecto /usr/bin/chromium) y `lighthouse` (pnpm dlx lo descarga).
+// Mobile Lighthouse (default throttling) on each page. Summary as a table.
+// Usage: node scripts/perf/lighthouse.mjs <baseUrl> <quoteId>
+// Needs Chromium (CHROME_PATH, /usr/bin/chromium by default) and `lighthouse` (pnpm dlx downloads it).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import os from "node:os";
@@ -12,7 +12,7 @@ const pages = ["/", "/nueva", `/cotizacion/${id}`, `/pagar/${id}`, "/precios"];
 const out = mkdtempSync(path.join(os.tmpdir(), "coti-lh-"));
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH ?? "/usr/bin/chromium" };
 
-console.log("| Página | Perf | LCP (s) | TBT (ms) | CLS | Peso (KB) | Peticiones |");
+console.log("| Page | Perf | LCP (s) | TBT (ms) | CLS | Weight (KB) | Requests |");
 console.log("|---|---|---|---|---|---|---|");
 for (const p of pages) {
   const file = path.join(out, `lh${p.replace(/\W+/g, "_")}.json`);

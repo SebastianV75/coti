@@ -1,10 +1,10 @@
 name: E2E
 
-# Último filtro antes de producción: corre en el PR de dev a main. También se puede lanzar a mano
-# sobre cualquier rama (Actions > E2E > Run workflow).
-# Va en su propio archivo a propósito: si fuera un trabajo de ci.yml que se salta en dev, GitHub
-# contaría ese salto como aprobado y el PR se podría fusionar sin haberlo corrido.
-# imagen.yml also calls it on pushes to main, before publishing the production image.
+# Last gate before production: runs on the PR from dev to main. It can also be started by hand
+# on any branch (Actions > E2E > Run workflow).
+# It has its own file on purpose: as a ci.yml job skipped on dev, GitHub would count the skip
+# as passed and the PR could be merged without having run it.
+# image.yml also calls it on pushes to main, before publishing the production image.
 on:
   workflow_call:
   pull_request:
@@ -18,10 +18,11 @@ concurrency:
 
 jobs:
   e2e:
+    # Required check of main's branch protection: renaming it means updating the protection too.
     name: Pruebas E2E (Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Mismos datos que compose.yml: la suite crea ahí su propia base.
+    # Same settings as compose.yml: the suite creates its own database there.
     services:
       db:
         image: postgres:18-alpine

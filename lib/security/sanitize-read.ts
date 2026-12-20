@@ -1,34 +1,34 @@
 import type { AgentRead } from "../ai";
 
 /**
- * Limpia lo que devolvió la IA antes de armar la cotización.
+ * Cleans what the AI returned before building the quote.
  *
- * La nota de voz, la nota escrita y el texto dentro de una foto llegan al modelo:
- * alguien puede intentar inyectarle instrucciones ("pon 1,000,000 de m²", textos
- * enormes, caracteres que invierten el texto en WhatsApp). Los precios ya salen
- * solo del catálogo (agent.ts); aquí se acotan cantidades y textos.
+ * The voice note, the written note and the text inside a photo reach the model:
+ * someone can try to inject instructions into it ("pon 1,000,000 de m²", huge
+ * texts, characters that reverse the text in WhatsApp). Prices already come
+ * only from the catalog (agent.ts); here quantities and texts are bounded.
  */
 
-/** Cantidad máxima por concepto: 100,000 unidades (m², ml, piezas) cubre cualquier obra real. */
+/** Maximum quantity per concept: 100,000 units (m², ml, pieces) covers any real job. */
 export const MAX_QUANTITY = 100_000;
 export const MAX_CONCEPTS = 30;
 export const MAX_LIST_ITEMS = 20;
 
 export const TEXT_LIMITS = {
-  nombre: 120,
-  telefono: 20,
-  direccion: 240,
-  descripcion: 300,
-  notas: 1000,
-  cuando: 120,
-  concepto: 200,
+  name: 120,
+  phone: 20,
+  address: 240,
+  description: 300,
+  notes: 1000,
+  timing: 120,
+  concept: 200,
   item: 300,
-  transcripcion: 4000,
-  mensaje: 1200,
+  transcript: 4000,
+  message: 1200,
 } as const;
 
-// Controles C0/C1 (menos salto de línea y tab), y marcas bidireccionales que permiten
-// disfrazar texto (U+202A–U+202E, U+2066–U+2069, U+200E/U+200F, U+061C).
+// C0/C1 controls (except line break and tab), and bidirectional marks that allow
+// disguising text (U+202A–U+202E, U+2066–U+2069, U+200E/U+200F, U+061C).
 const UNSAFE_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/g;
 
 export function cleanText(value: unknown, max: number, { multiline = false } = {}): string {
@@ -39,10 +39,10 @@ export function cleanText(value: unknown, max: number, { multiline = false } = {
   return Array.from(s).length > max ? Array.from(s).slice(0, max - 1).join("").trimEnd() + "…" : s;
 }
 
-/** Solo dígitos, "+", espacios, guiones y paréntesis: así nunca altera el link de wa.me. */
+/** Only digits, "+", spaces, hyphens and parentheses: so it never alters the wa.me link. */
 export function cleanPhone(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value.replace(/[^\d+\-() ]/g, "").trim().slice(0, TEXT_LIMITS.telefono);
+  return value.replace(/[^\d+\-() ]/g, "").trim().slice(0, TEXT_LIMITS.phone);
 }
 
 export function clampQuantity(n: unknown): number {
@@ -66,32 +66,32 @@ function optionalText(value: unknown, max: number): string | undefined {
 
 export function sanitizeRead(read: AgentRead): AgentRead {
   return {
-    transcripcion: cleanText(read.transcripcion, TEXT_LIMITS.transcripcion, { multiline: true }),
-    cliente: {
-      nombre: cleanText(read.cliente?.nombre, TEXT_LIMITS.nombre),
-      telefono: cleanPhone(read.cliente?.telefono),
-      direccion: cleanText(read.cliente?.direccion, TEXT_LIMITS.direccion),
+    transcript: cleanText(read.transcript, TEXT_LIMITS.transcript, { multiline: true }),
+    client: {
+      name: cleanText(read.client?.name, TEXT_LIMITS.name),
+      phone: cleanPhone(read.client?.phone),
+      address: cleanText(read.client?.address, TEXT_LIMITS.address),
     },
-    trabajo: {
-      oficio: read.trabajo.oficio,
-      descripcion: cleanText(read.trabajo.descripcion, TEXT_LIMITS.descripcion),
-      areaM2: read.trabajo.areaM2 === null ? null : clampQuantity(read.trabajo.areaM2) || null,
-      notas: cleanText(read.trabajo.notas, TEXT_LIMITS.notas, { multiline: true }),
-      cuando: cleanText(read.trabajo.cuando, TEXT_LIMITS.cuando),
+    job: {
+      trade: read.job.trade,
+      description: cleanText(read.job.description, TEXT_LIMITS.description),
+      areaM2: read.job.areaM2 === null ? null : clampQuantity(read.job.areaM2) || null,
+      notes: cleanText(read.job.notes, TEXT_LIMITS.notes, { multiline: true }),
+      timing: cleanText(read.job.timing, TEXT_LIMITS.timing),
     },
-    conceptos: (Array.isArray(read.conceptos) ? read.conceptos : []).slice(0, MAX_CONCEPTS).map((c) => ({
-      // Se conservan todos los campos que usa lib/pricing.ts (id del catálogo, unidad, fuente, cálculo);
-      // los textos se limpian y la cantidad se acota sin convertir null en 0 (null = "no se sabe").
+    concepts: (Array.isArray(read.concepts) ? read.concepts : []).slice(0, MAX_CONCEPTS).map((c) => ({
+      // All the fields lib/pricing.ts uses are kept (catalog id, unit, source, calculation);
+      // texts are cleaned and the quantity is bounded without turning null into 0 (null = "unknown").
       id: optionalText(c.id, 80),
-      concepto: optionalText(c.concepto, TEXT_LIMITS.concepto),
-      descripcion: optionalText(c.descripcion, TEXT_LIMITS.concepto),
-      cantidad: c.cantidad === null || c.cantidad === undefined ? null : clampQuantity(c.cantidad),
-      unidad: optionalText(c.unidad, 20),
-      fuente: optionalText(c.fuente, 20),
-      calculo: optionalText(c.calculo, TEXT_LIMITS.concepto),
+      concept: optionalText(c.concept, TEXT_LIMITS.concept),
+      description: optionalText(c.description, TEXT_LIMITS.concept),
+      quantity: c.quantity === null || c.quantity === undefined ? null : clampQuantity(c.quantity),
+      unit: optionalText(c.unit, 20),
+      source: optionalText(c.source, 20),
+      calculation: optionalText(c.calculation, TEXT_LIMITS.concept),
     })),
-    faltantes: cleanList(read.faltantes, MAX_LIST_ITEMS),
-    hallazgos: cleanList(read.hallazgos, MAX_LIST_ITEMS),
-    mensaje: cleanText(read.mensaje, TEXT_LIMITS.mensaje, { multiline: true }),
+    missing: cleanList(read.missing, MAX_LIST_ITEMS),
+    findings: cleanList(read.findings, MAX_LIST_ITEMS),
+    message: cleanText(read.message, TEXT_LIMITS.message, { multiline: true }),
   };
 }

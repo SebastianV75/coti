@@ -1,15 +1,15 @@
 import { randomBytes } from "crypto";
 import { and, asc, eq } from "drizzle-orm";
-import { categoriaKey } from "./catalog";
-import { CATALOG_LIMITS, type ConceptoInput } from "./catalog-input";
-import { getDb, type Ejecutor } from "./db/cliente";
-import { conceptos, negocios } from "./db/esquema";
+import { categoryKey } from "./catalog";
+import { CATALOG_LIMITS, type ConceptInput } from "./catalog-input";
+import { getDb, type Executor } from "./db/client";
+import { concepts, businesses } from "./db/schema";
 import { AppError } from "./errors";
 import type { PriceEntry } from "./types";
 
-/** "Mis precios" de cada negocio, en Postgres. Un negocio nuevo arranca con la lista vacía. */
+/** Each business's "Mis precios", in Postgres. A new business starts with an empty list. */
 
-const plano = (s: string) =>
+const plan = (s: string) =>
   s
     .toLowerCase()
     .normalize("NFD")
@@ -17,129 +17,129 @@ const plano = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-const claveDe = (p: { concepto: string; categoria: string }) => `${categoriaKey(p.categoria)}|${plano(p.concepto)}`;
+const keyOf = (p: { concept: string; category: string }) => `${categoryKey(p.category)}|${plan(p.concept)}`;
 
-function aEntrada(f: typeof conceptos.$inferSelect): PriceEntry {
+function toInput(f: typeof concepts.$inferSelect): PriceEntry {
   return {
     id: f.id,
-    categoria: f.categoria,
-    concepto: f.concepto,
-    unidad: f.unidad,
-    precio: f.precio,
-    ...(f.costo !== null ? { costo: f.costo } : {}),
+    category: f.category,
+    concept: f.concept,
+    unit: f.unit,
+    price: f.price,
+    ...(f.cost !== null ? { cost: f.cost } : {}),
   };
 }
 
-/** Catálogo vigente, en el orden en que se guardó. */
-export async function listCatalog(negocioId: string, db: Ejecutor = getDb()): Promise<PriceEntry[]> {
-  const filas = await db.select().from(conceptos).where(eq(conceptos.negocioId, negocioId)).orderBy(asc(conceptos.orden));
-  return filas.map(aEntrada);
+/** Current catalog, in the order it was saved. */
+export async function listCatalog(businessId: string, db: Executor = getDb()): Promise<PriceEntry[]> {
+  const rows = await db.select().from(concepts).where(eq(concepts.businessId, businessId)).orderBy(asc(concepts.position));
+  return rows.map(toInput);
 }
 
 /**
- * Cambios al catálogo de un negocio, uno a la vez: se bloquea la fila del negocio para que
- * dos altas simultáneas no pasen juntas la revisión de duplicados ni la del máximo.
+ * Changes to a business's catalog, one at a time: the business row is locked so that
+ * two simultaneous additions do not pass the duplicate check or the maximum check together.
  */
-async function conCatalogo<T>(negocioId: string, fn: (all: PriceEntry[], tx: Ejecutor) => Promise<T>): Promise<T> {
+async function withCatalog<T>(businessId: string, fn: (all: PriceEntry[], tx: Executor) => Promise<T>): Promise<T> {
   return getDb().transaction(async (tx) => {
-    await tx.select({ id: negocios.id }).from(negocios).where(eq(negocios.id, negocioId)).for("update");
-    return fn(await listCatalog(negocioId, tx), tx);
+    await tx.select({ id: businesses.id }).from(businesses).where(eq(businesses.id, businessId)).for("update");
+    return fn(await listCatalog(businessId, tx), tx);
   });
 }
 
-const esDe = (negocioId: string, id: string) => and(eq(conceptos.negocioId, negocioId), eq(conceptos.id, id));
+const belongsTo = (businessId: string, id: string) => and(eq(concepts.businessId, businessId), eq(concepts.id, id));
 
-/** Id estable y legible para la IA: el concepto en minúsculas sin acentos y un sufijo al azar. */
-function newId(concepto: string, existing: readonly PriceEntry[]): string {
-  const slug = plano(concepto).replace(/ /g, "-").slice(0, 40).replace(/-+$/, "") || "concepto";
+/** Stable, readable id for the AI: the concept in lowercase without accents and a random suffix. */
+function newId(concept: string, existing: readonly PriceEntry[]): string {
+  const slug = plan(concept).replace(/ /g, "-").slice(0, 40).replace(/-+$/, "") || "concepto";
   for (;;) {
     const id = `${slug}-${randomBytes(3).toString("hex")}`;
     if (!existing.some((p) => p.id === id)) return id;
   }
 }
 
-/** Si la categoría ya existe con otra escritura ("climas" y "Climas") se usa la que ya está. */
-function categoriaCanonica(categoria: string, entries: readonly PriceEntry[]): string {
-  const k = categoriaKey(categoria);
-  return entries.find((p) => categoriaKey(p.categoria) === k)?.categoria ?? categoria;
+/** If the category already exists with another spelling ("climas" and "Climas") the existing one is used. */
+function canonicalCategory(category: string, entries: readonly PriceEntry[]): string {
+  const k = categoryKey(category);
+  return entries.find((p) => categoryKey(p.category) === k)?.category ?? category;
 }
 
-function duplicado(input: { concepto: string; categoria: string }, entries: readonly PriceEntry[], exceptId?: string) {
-  const k = claveDe(input);
-  return entries.find((p) => p.id !== exceptId && claveDe(p) === k);
+function duplicate(input: { concept: string; category: string }, entries: readonly PriceEntry[], exceptId?: string) {
+  const k = keyOf(input);
+  return entries.find((p) => p.id !== exceptId && keyOf(p) === k);
 }
 
-function toStored(input: ConceptoInput, id: string, entries: readonly PriceEntry[]): PriceEntry {
+function toStored(input: ConceptInput, id: string, entries: readonly PriceEntry[]): PriceEntry {
   return {
     id,
-    categoria: categoriaCanonica(input.categoria, entries),
-    concepto: input.concepto,
-    unidad: input.unidad,
-    precio: input.precio,
-    ...(input.costo !== undefined ? { costo: input.costo } : {}),
+    category: canonicalCategory(input.category, entries),
+    concept: input.concept,
+    unit: input.unit,
+    price: input.price,
+    ...(input.cost !== undefined ? { cost: input.cost } : {}),
   };
 }
 
-/** Agrega un concepto ya validado con `conceptoInputSchema`. */
-export async function addConcept(negocioId: string, input: ConceptoInput): Promise<PriceEntry> {
-  return conCatalogo(negocioId, async (all, tx) => {
-    if (all.length >= CATALOG_LIMITS.maxConceptos) {
-      throw new AppError(`Tu lista ya tiene ${CATALOG_LIMITS.maxConceptos} conceptos, el máximo. Borra alguno para agregar otro.`, 409);
+/** Adds a concept already validated with `conceptInputSchema`. */
+export async function addConcept(businessId: string, input: ConceptInput): Promise<PriceEntry> {
+  return withCatalog(businessId, async (all, tx) => {
+    if (all.length >= CATALOG_LIMITS.maxConcepts) {
+      throw new AppError(`Tu lista ya tiene ${CATALOG_LIMITS.maxConcepts} conceptos, el máximo. Borra alguno para agregar otro.`, 409);
     }
-    const dup = duplicado(input, all);
-    if (dup) throw new AppError(`Ya tienes «${dup.concepto}» en ${dup.categoria}.`, 409);
-    const entry = toStored(input, newId(input.concepto, all), all);
-    await tx.insert(conceptos).values({ ...entry, negocioId });
+    const dup = duplicate(input, all);
+    if (dup) throw new AppError(`Ya tienes «${dup.concept}» en ${dup.category}.`, 409);
+    const entry = toStored(input, newId(input.concept, all), all);
+    await tx.insert(concepts).values({ ...entry, businessId });
     return entry;
   });
 }
 
-export async function updateConcept(negocioId: string, id: string, input: ConceptoInput): Promise<PriceEntry | undefined> {
-  return conCatalogo(negocioId, async (all, tx) => {
+export async function updateConcept(businessId: string, id: string, input: ConceptInput): Promise<PriceEntry | undefined> {
+  return withCatalog(businessId, async (all, tx) => {
     if (!all.some((p) => p.id === id)) return undefined;
-    const dup = duplicado(input, all, id);
-    if (dup) throw new AppError(`Ya tienes «${dup.concepto}» en ${dup.categoria}.`, 409);
-    // El id no cambia: las cotizaciones y la IA lo siguen reconociendo.
+    const dup = duplicate(input, all, id);
+    if (dup) throw new AppError(`Ya tienes «${dup.concept}» en ${dup.category}.`, 409);
+    // The id does not change: quotes and the AI keep recognizing it.
     const entry = toStored(input, id, all.filter((p) => p.id !== id));
-    await tx.update(conceptos).set({ ...entry, costo: entry.costo ?? null }).where(esDe(negocioId, id));
+    await tx.update(concepts).set({ ...entry, cost: entry.cost ?? null }).where(belongsTo(businessId, id));
     return entry;
   });
 }
 
-export async function deleteConcept(negocioId: string, id: string): Promise<boolean> {
-  const borradas = await getDb().delete(conceptos).where(esDe(negocioId, id)).returning({ id: conceptos.id });
-  return borradas.length > 0;
+export async function deleteConcept(businessId: string, id: string): Promise<boolean> {
+  const deleted = await getDb().delete(concepts).where(belongsTo(businessId, id)).returning({ id: concepts.id });
+  return deleted.length > 0;
 }
 
 export type ImportResult = {
-  agregados: PriceEntry[];
-  omitidos: { concepto: string; motivo: string }[];
+  added: PriceEntry[];
+  skipped: { concept: string; reason: string }[];
 };
 
 /**
- * Agrega varios conceptos ya validados. Los que ya existen se omiten (no se pisan precios)
- * y al llegar al máximo se dejan de agregar; ambos casos se reportan.
+ * Adds several already-validated concepts. Those that already exist are skipped (prices are not
+ * overwritten) and on reaching the maximum no more are added; both cases are reported.
  */
-export async function importConcepts(negocioId: string, rows: readonly ConceptoInput[]): Promise<ImportResult> {
-  return conCatalogo(negocioId, async (guardados, tx) => {
-    const all = [...guardados];
-    const agregados: PriceEntry[] = [];
-    const omitidos: ImportResult["omitidos"] = [];
-    for (const row of rows.slice(0, CATALOG_LIMITS.maxFilasImportacion)) {
-      const dup = duplicado(row, all);
+export async function importConcepts(businessId: string, rows: readonly ConceptInput[]): Promise<ImportResult> {
+  return withCatalog(businessId, async (savedItems, tx) => {
+    const all = [...savedItems];
+    const added: PriceEntry[] = [];
+    const skipped: ImportResult["skipped"] = [];
+    for (const row of rows.slice(0, CATALOG_LIMITS.maxImportRows)) {
+      const dup = duplicate(row, all);
       if (dup) {
-        omitidos.push({ concepto: row.concepto, motivo: `Ya está en tu lista en ${dup.categoria}.` });
+        skipped.push({ concept: row.concept, reason: `Ya está en tu lista en ${dup.category}.` });
         continue;
       }
-      if (all.length >= CATALOG_LIMITS.maxConceptos) {
-        omitidos.push({ concepto: row.concepto, motivo: `Tu lista llegó al máximo de ${CATALOG_LIMITS.maxConceptos} conceptos.` });
+      if (all.length >= CATALOG_LIMITS.maxConcepts) {
+        skipped.push({ concept: row.concept, reason: `Tu lista llegó al máximo de ${CATALOG_LIMITS.maxConcepts} conceptos.` });
         continue;
       }
-      const entry = toStored(row, newId(row.concepto, all), all);
+      const entry = toStored(row, newId(row.concept, all), all);
       all.push(entry);
-      agregados.push(entry);
+      added.push(entry);
     }
-    if (agregados.length) await tx.insert(conceptos).values(agregados.map((e) => ({ ...e, negocioId })));
-    return { agregados, omitidos };
+    if (added.length) await tx.insert(concepts).values(added.map((e) => ({ ...e, businessId })));
+    return { added, skipped };
   });
 }

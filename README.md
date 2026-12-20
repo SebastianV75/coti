@@ -2,24 +2,24 @@
 
 # coti.
 
-### Cotizaciones con fotos y nota de voz.
+### Quotes from photos and a voice note.
 
-**Manda una foto y una nota de voz. Coti arma la cotización y deja listo el WhatsApp para enviarla.**
+**Send a photo and a voice note. Coti builds the quote and gets the WhatsApp message ready to send.**
 
-[Entrar a Coti](https://coti.sebasval.dev) · [Cómo funciona](#cómo-funciona) · [Probarlo en tu equipo](#probarlo-en-tu-equipo)
+[Open Coti](https://coti.sebasval.dev) · [How it works](#how-it-works) · [Try it on your machine](#try-it-on-your-machine)
 
-![Tablero de Coti con cotizaciones, anticipos cobrados y tasa de cierre](docs/screenshot.png)
+![Coti dashboard with quotes, collected deposits and close rate](docs/screenshot.png)
 
 <details>
-<summary><strong>Ver la cotización, la página del cliente y el PDF</strong></summary>
+<summary><strong>See the quote, the client page and the PDF</strong></summary>
 
 <br>
 
-<img src="docs/cotizacion.png" alt="Cotización con seguimiento por WhatsApp, total y partidas" width="900">
+<img src="docs/quote.png" alt="Quote with WhatsApp follow-up, total and line items" width="900">
 
-<img src="docs/checkout.png" alt="El cliente revisa conceptos e importes antes de apartar el trabajo" width="700">
+<img src="docs/checkout.png" alt="The client reviews concepts and amounts before booking the job" width="700">
 
-<img src="docs/pdf.png" alt="PDF de una cotización Coti" width="480">
+<img src="docs/pdf.png" alt="PDF of a Coti quote" width="480">
 
 </details>
 
@@ -27,154 +27,154 @@
 
 ---
 
-## El problema
+## The problem
 
-En México hay millones de oficios independientes: impermeabilizadores, pintores, plomeros, electricistas, albañiles. Son buenos en su trabajo, pero vender les cuesta:
+Mexico has millions of independent tradespeople: waterproofers, painters, plumbers, electricians, masons. They are good at their work, but selling is hard for them:
 
-- **Cotizan de noche**, en una libreta o en Excel, después de una jornada en la obra.
-- **Tardan uno o dos días** en mandar el precio, y para entonces el cliente ya llamó a alguien más.
-- **Se les olvida dar seguimiento** a las cotizaciones que no contestaron.
-- **El anticipo lo cobran en efectivo** cuando ya están en la obra, si es que lo cobran.
+- **They quote at night**, in a notebook or in Excel, after a day on the job site.
+- **They take a day or two** to send the price, and by then the client has already called someone else.
+- **They forget to follow up** on quotes that got no reply.
+- **They collect the deposit in cash** once they are already on site, if they collect it at all.
 
-Las agencias cobran entre $10,000 y $60,000 pesos por un bot que resuelve solo una parte de esto. La mayoría de estos negocios nunca va a pagar eso.
+Agencies charge between $10,000 and $60,000 pesos for a bot that solves only part of this. Most of these businesses will never pay that.
 
-## La solución
+## The solution
 
-Coti es un asistente que hace todo el trámite de vender un trabajo, desde el celular y en el tiempo que tardas en mandar un audio.
+Coti is an assistant that handles the whole process of selling a job, from your phone and in the time it takes to send an audio message.
 
-Le cuentas el trabajo **como se lo contarías a tu ayudante**: una foto de la azotea y un audio que diga “es para doña Rosa, en Jardines del Sur, son 62 metros, tiene dos grietas y lo quiere para el viernes”. Coti hace el resto.
+You describe the job **the way you would tell your helper**: a photo of the roof and an audio that says “es para doña Rosa, en Jardines del Sur, son 62 metros, tiene dos grietas y lo quiere para el viernes”. Coti does the rest.
 
-> **De dos días a dos minutos**, con el cliente aceptando desde su celular.
+> **From two days to two minutes**, with the client accepting from their phone.
 
-## Cómo funciona
+## How it works
 
 | | | |
 |---|---|---|
-| **1. Mandas foto y audio** | **2. Coti arma la cotización** | **3. Tu cliente la acepta** |
-| Desde el celular, sin llenar formularios. También puedes escribir la nota si no quieres hablar. | Escucha el audio, mira las fotos, entiende el trabajo y lo cotiza con **tus** precios. | Sale el PDF listo, el mensaje de WhatsApp redactado y un link donde el cliente la acepta y ve a dónde depositar el anticipo. |
+| **1. You send a photo and audio** | **2. Coti builds the quote** | **3. Your client accepts it** |
+| From your phone, without filling in forms. You can also type the note if you do not want to talk. | It listens to the audio, looks at the photos, understands the job and prices it with **your** prices. | You get the finished PDF, the WhatsApp message already written and a link where the client accepts it and sees where to send the deposit. |
 
-Mientras trabaja, Coti te enseña qué está haciendo en cada momento: escuchar el audio, revisar las fotos, buscar tus precios, calcular, armar el PDF. No es una caja negra ni un chat; ves el trabajo hecho paso por paso.
+While it works, Coti shows you what it is doing at each moment: listening to the audio, reviewing the photos, looking up your prices, calculating, building the PDF. It is not a black box or a chat; you see the work done step by step.
 
-## Qué hace Coti por ti
+## What Coti does for you
 
-- **🎙️ Te escucha.** Entiende notas de voz en español, dichas como hablas normalmente. El audio se transcribe con Groq (Whisper en la nube) y no se guarda: solo queda el texto. Si corres Coti en tu equipo, también puede transcribir ahí mismo, sin internet.
-- **📸 Ve el trabajo.** Lee las fotos y detecta lo que importa para cotizar: grietas, humedad, tipo de superficie, accesos.
-- **💰 Cotiza con tus precios.** Nunca inventa cifras. Usa tu lista de precios, y si le falta un dato lo deja marcado como “por confirmar en la visita”.
-- **❓ Pregunta lo que falta.** Si no viene el nombre o el teléfono, te lo pide. Si falta la cantidad de un concepto de tu lista, puedes responder ahí mismo o dejarlo para la visita.
-- **📄 Entrega un documento profesional.** PDF con folio, datos del cliente, partidas con su cálculo, IVA y anticipo.
-- **✏️ Te deja corregirlo.** Con **Editar cotización** cambia cantidades, quita o agrega conceptos de Mis precios y corrige los datos del cliente y del trabajo; el servidor vuelve a calcular los totales.
-- **💬 Te ayuda a mandarlo por WhatsApp.** Puedes enviarlo desde el ticket o desde la cotización. Coti abre WhatsApp con el mensaje y el link; tú confirmas el envío.
-- **🧾 El cliente la acepta desde su link, sin crear cuenta.** Ve conceptos, importes y lo que queda por confirmar; puede descargar el PDF o escribirte una duda.
-- **💳 El anticipo llega directo a tu banco.** Al aceptar, el cliente ve tu CLABE y te manda su comprobante. Coti no toca ese dinero: tú confirmas cuando llegó.
-- **🔒 Cada negocio ve solo lo suyo.** Entras con tu correo y un código, sin contraseña.
-- **🔔 No deja que se te escape nadie.** El tablero te dice a quién toca escribirle hoy; también recupera borradores que llevan más de tres horas sin mandar.
-- **📊 Te muestra cómo va tu negocio.** Cuánto has cotizado, cuánto ya cobraste, cuánto falta por cobrar y cuántas cotizaciones cierras.
+- **🎙️ It listens to you.** It understands voice notes in Spanish, spoken the way you normally talk. The audio is transcribed with Groq (cloud Whisper) and is not stored: only the text is kept. If you run Coti on your own machine, it can also transcribe right there, offline.
+- **📸 It sees the job.** It reads the photos and spots what matters for quoting: cracks, moisture, surface type, access.
+- **💰 It quotes with your prices.** It never makes up figures. It uses your price list, and if a piece of data is missing it marks it “por confirmar en la visita”.
+- **❓ It asks for what is missing.** If the name or phone number is not there, it asks you for it. If a concept from your list has no quantity, you can answer right there or leave it for the site visit.
+- **📄 It delivers a professional document.** A PDF with folio number, client details, line items with their calculation, VAT and deposit.
+- **✏️ It lets you correct it.** With **Editar cotización** you change quantities, remove or add concepts from Mis precios and fix the client and job details; the server recalculates the totals.
+- **💬 It helps you send it by WhatsApp.** You can send it from the ticket or from the quote. Coti opens WhatsApp with the message and the link; you confirm the send.
+- **🧾 The client accepts from their link, without creating an account.** They see concepts, amounts and what is still to be confirmed; they can download the PDF or write you a question.
+- **💳 The deposit goes straight to your bank.** On accepting, the client sees your CLABE and sends you their payment receipt. Coti never touches that money: you confirm when it arrived.
+- **🔒 Each business sees only its own data.** You sign in with your email and a code, no password.
+- **🔔 It does not let anyone slip away.** The dashboard tells you who to write to today; it also recovers drafts that have gone more than three hours without being sent.
+- **📊 It shows how your business is doing.** How much you have quoted, how much you have collected, how much is still to collect and how many quotes you close.
 
-## Para quién es
+## Who it is for
 
-Para cualquier negocio que cotiza por trabajo. Al crear tu cuenta eliges tus oficios y Coti te carga una lista para empezar, con precios de muestra que cambias por los tuyos.
+Any business that quotes per job. When you create your account you choose your trades and Coti loads a starter list for you, with sample prices that you replace with your own.
 
-En **Mis precios** agregas, editas y borras tus conceptos (con su unidad, precio y categoría), creas categorías nuevas con solo escribirlas, o pegas tu lista desde Excel o Google Sheets. Coti cotiza solo con esos números: lo que no esté en tu lista queda pendiente para la visita.
+In **Mis precios** you add, edit and delete your concepts (with their unit, price and category), create new categories just by typing them, or paste your list from Excel or Google Sheets. Coti quotes only with those numbers: anything not on your list is left pending for the visit.
 
-Si anotas tu costo, Coti te sugiere el precio con el aumento sobre el costo que elijas y muestra la ganancia en dinero y como porcentaje del precio, en Mis precios y en la cotización. El costo y la ganancia no se incluyen en el PDF, el mensaje de WhatsApp ni el link del cliente. En **Mi negocio** pones el nombre, el teléfono, las condiciones de pago, la garantía y la cuenta para el anticipo.
+If you enter your cost, Coti suggests the price with the markup over cost that you choose and shows the profit in money and as a percentage of the price, in Mis precios and in the quote. The cost and the profit are not included in the PDF, the WhatsApp message or the client link. In **Mi negocio** you enter the name, phone number, payment terms, warranty and the account for the deposit.
 
-## Qué funciona hoy
+## What works today
 
-| Parte | Estado |
+| Part | Status |
 |---|---|
-| Entender el audio | ✅ Funciona: en la nube con Groq, o en tu equipo con Whisper |
-| Leer las fotos y entender el trabajo | ✅ Funciona, con IA |
-| Cotizar con tus precios | ✅ Funciona |
-| PDF de la cotización | ✅ Funciona |
-| Cuentas, cada negocio con sus datos | ✅ Funciona: entras con un código por correo |
-| Mensaje de WhatsApp | ✅ Se abre WhatsApp con el mensaje ya escrito; lo envías tú |
-| El cliente acepta desde su link | ✅ Funciona, sin cuenta |
-| Cobro del anticipo | ✋ Por transferencia a tu cuenta; tú marcas cuándo llegó. El cobro con tarjeta, OXXO o SPEI es la siguiente prioridad de la [hoja de ruta](docs/roadmap.md) |
-| Avisos al celular | ✅ Cuando el cliente acepta; los recordatorios de seguimiento se ven al abrir Coti |
+| Understanding the audio | ✅ Works: in the cloud with Groq, or on your machine with Whisper |
+| Reading the photos and understanding the job | ✅ Works, with AI |
+| Quoting with your prices | ✅ Works |
+| Quote PDF | ✅ Works |
+| Accounts, each business with its own data | ✅ Works: you sign in with a code sent by email |
+| WhatsApp message | ✅ WhatsApp opens with the message already written; you send it |
+| The client accepts from their link | ✅ Works, no account needed |
+| Deposit collection | ✋ By transfer to your account; you mark when it arrived. Collecting by card, OXXO or SPEI is the next priority on the [roadmap](docs/roadmap.md) |
+| Phone notifications | ✅ When the client accepts; follow-up reminders show up when you open Coti |
 
-## Lo que sigue
+## What is next
 
-**Cobros reales con Mercado Pago o Stripe.** El anticipo se deposita en la cuenta del contratista y la cotización pasa a pagada cuando lo confirma el procesador.
+**Real payments with Mercado Pago or Stripe.** The deposit goes to the contractor's account and the quote becomes paid when the processor confirms it.
 
-La lista completa está en la [hoja de ruta](docs/roadmap.md).
+The full list is on the [roadmap](docs/roadmap.md).
 
 ---
 
-## Probarlo en tu equipo
+## Try it on your machine
 
-Necesitas [Node.js](https://nodejs.org) 22 o más reciente, [pnpm](https://pnpm.io/installation), Docker (para la base de datos) y `ffmpeg`.
+You need [Node.js](https://nodejs.org) 22 or newer, [pnpm](https://pnpm.io/installation), Docker (for the database) and `ffmpeg`.
 
 ```bash
 git clone https://github.com/SebastianV75/coti.git
 cd coti
 pnpm install
 cp .env.example .env
-docker compose up -d   # Postgres en 127.0.0.1:5433
+docker compose up -d   # Postgres at 127.0.0.1:5433
 pnpm dev
 ```
 
-Abre <http://localhost:3000> y crea tu cuenta con cualquier correo: en tu equipo, sin servidor de correo configurado, **el código de acceso sale en la terminal** donde corre `pnpm dev`.
+Open <http://localhost:3000> and create your account with any email: on your machine, with no mail server configured, **the access code is printed in the terminal** where `pnpm dev` is running.
 
-Sin llave de Anthropic, Coti corre en modo demo: lee la nota escrita con reglas simples y no analiza las fotos. En **Nueva cotización**, el botón **Usar el ejemplo** carga un trabajo de muestra.
+Without an Anthropic key, Coti runs in demo mode: it reads the written note with simple rules and does not analyze the photos. In **Nueva cotización**, the **Usar el ejemplo** button loads a sample job.
 
-**Para usarlo con tus propias fotos y audios**, agrega a `.env` tu llave de Anthropic. La de Groq es opcional y sirve para transcribir en la nube:
+**To use it with your own photos and audio**, add your Anthropic key to `.env`. The Groq key is optional and is used to transcribe in the cloud:
 
 ```bash
 ANTHROPIC_API_KEY=sk-ant-...
 GROQ_API_KEY=gsk_...
 ```
 
-Sin la llave de Groq, el audio se transcribe en tu equipo; la primera vez se descarga el modelo de Whisper (unos 80 MB). El resto de las variables está en [`.env.example`](.env.example) y los pasos para publicarlo, en [`docs/deploy.md`](docs/deploy.md).
+Without the Groq key, the audio is transcribed on your machine; the first time, the Whisper model is downloaded (about 80 MB). The rest of the variables are in [`.env.example`](.env.example) and the steps to publish it are in [`docs/deploy.md`](docs/deploy.md).
 
-La imagen de vista previa para GitHub está en [`docs/social-preview.png`](docs/social-preview.png) (1280 × 640).
+The preview image for GitHub is at [`docs/social-preview.png`](docs/social-preview.png) (1280 × 640).
 
-### Pruebas
+### Tests
 
 ```bash
 pnpm lint
 pnpm typecheck
-pnpm test           # pruebas unitarias
-pnpm exec playwright install chromium   # solo la primera vez
-pnpm test:e2e       # recorridos en navegador con Playwright
+pnpm test           # unit tests
+pnpm exec playwright install chromium   # first time only
+pnpm test:e2e       # browser flows with Playwright
 ```
 
-`pnpm test:e2e` construye la app, usa el puerto 3202 (se cambia con `E2E_PORT`) y el Postgres de `docker compose up -d`, en una base aparte que borra antes de empezar.
+`pnpm test:e2e` builds the app, uses port 3202 (change it with `E2E_PORT`) and the Postgres from `docker compose up -d`, in a separate database that it drops before starting.
 
 <details>
-<summary><strong>Cómo está hecho (para quien quiera ver el código)</strong></summary>
+<summary><strong>How it is built (for anyone who wants to see the code)</strong></summary>
 
 <br>
 
-- **App:** Next.js y React, pensada primero para celular.
-- **IA:** Claude lee las fotos, entiende el trabajo y redacta el mensaje.
-- **Audio:** Groq (Whisper en la nube) si hay llave; si no, Whisper en el equipo.
-- **PDF:** generado en el servidor con `pdf-lib`.
-- **Datos:** Postgres con Drizzle. Para cambiar las tablas: se edita `lib/db/esquema.ts` y `pnpm db:generar` escribe la migración, que se aplica sola al arrancar.
-- **Cuentas:** Better Auth con código por correo, en la misma base.
+- **App:** Next.js and React, designed phone-first.
+- **AI:** Claude reads the photos, understands the job and writes the message.
+- **Audio:** Groq (cloud Whisper) if there is a key; otherwise, Whisper on the machine.
+- **PDF:** generated on the server with `pdf-lib`.
+- **Data:** Postgres with Drizzle. To change the tables: edit `lib/db/schema.ts` and `pnpm db:generate` writes the migration, which is applied automatically on startup.
+- **Accounts:** Better Auth with an email code, in the same database.
 
-El agente es una secuencia de pasos con nombre (transcribir, analizar fotos, extraer datos, consultar precios, calcular, generar PDF, redactar WhatsApp). La pantalla muestra cada paso en vivo con el tiempo real que tardó.
+The agent is a sequence of named steps (transcribe, analyze photos, extract data, look up prices, calculate, generate PDF, write WhatsApp). The screen shows each step live with the real time it took.
 
 ```
-app/          Pantallas (portada, registro, tablero, cotizaciones, link del cliente, precios, ayuda) y la API
-components/   Componentes de la interfaz
-lib/          El agente, la IA, la transcripción, los precios y el PDF
-drizzle/      Migraciones de la base
-tests/, e2e/  Pruebas unitarias y de navegador
-evals/        Casos para medir las respuestas de la IA
-DESIGN.md     Reglas de diseño: marca, tokens y componentes (se ven en /sistema)
-docs/         Capturas, despliegue, rendimiento y hoja de ruta
+app/          Screens (landing, sign-up, dashboard, quotes, client link, prices, help) and the API
+components/   Interface components
+lib/          The agent, the AI, transcription, prices and the PDF
+drizzle/      Database migrations
+tests/, e2e/  Unit and browser tests
+evals/        Cases to measure the AI's answers
+DESIGN.md     Design rules: brand, tokens and components (shown at /sistema)
+docs/         Screenshots, deployment, performance and roadmap
 ```
 
 </details>
 
-## Licencia
+## License
 
-El código está bajo licencia [MIT](LICENSE). Las tipografías de `assets/fonts/` tienen su propia licencia (SIL OFL), incluida en la misma carpeta.
+The code is under the [MIT](LICENSE) license. The typefaces in `assets/fonts/` have their own license (SIL OFL), included in the same folder.
 
 ---
 
 <div align="center">
 
-**Coti** · Hecho en México
+**Coti** · Made in Mexico
 
 </div>

@@ -1,36 +1,36 @@
 /*
- * Service worker de Coti: solo muestra los avisos push (lib/avisos.ts) y abre la cotización al
- * tocarlos. A propósito no tiene `fetch` ni caché: Coti necesita red y una versión guardada
- * enseñaría estados y precios viejos.
+ * Coti's service worker: it only shows push notifications (lib/notifications.ts) and opens the quote
+ * when they are tapped. It has no `fetch` handler or cache on purpose: Coti needs the network, and a
+ * saved version would show old statuses and prices.
  */
 
 self.addEventListener("push", (event) => {
-  let aviso = {};
+  let notice = {};
   try {
-    aviso = event.data?.json() ?? {};
+    notice = event.data?.json() ?? {};
   } catch {
-    // Un mensaje ilegible se muestra igual: el navegador exige una notificación por cada push.
+    // An unreadable message is shown anyway: the browser requires one notification per push.
   }
   event.waitUntil(
-    self.registration.showNotification(aviso.titulo || "Coti", {
-      body: aviso.cuerpo || "Tienes una novedad en tus cotizaciones.",
+    self.registration.showNotification(notice.title || "Coti", {
+      body: notice.body || "Tienes una novedad en tus cotizaciones.",
       icon: "/brand/icono-192.png",
-      tag: aviso.tag,
-      data: { url: aviso.url || "/" },
+      tag: notice.tag,
+      data: { url: notice.url || "/" },
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  let destino = new URL(event.notification.data?.url || "/", self.location.origin);
-  if (destino.origin !== self.location.origin) destino = new URL("/", self.location.origin);
+  let target = new URL(event.notification.data?.url || "/", self.location.origin);
+  if (target.origin !== self.location.origin) target = new URL("/", self.location.origin);
   event.waitUntil(
     (async () => {
-      const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      // Si ya está abierta, se enfoca. No se navega otra ventana: podría tener algo a medio escribir.
-      const abierta = ventanas.find((v) => new URL(v.url).pathname === destino.pathname);
-      await (abierta ? abierta.focus() : self.clients.openWindow(destino.href));
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      // If it is already open, it is focused. Other windows are not navigated: they could have unsaved input.
+      const open = windows.find((w) => new URL(w.url).pathname === target.pathname);
+      await (open ? open.focus() : self.clients.openWindow(target.href));
     })()
   );
 });

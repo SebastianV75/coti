@@ -1,9 +1,9 @@
 #!/bin/sh
-# Los volúmenes nuevos (docker -v) suelen montarse como root. Se
-# arregla el dueño de la carpeta de datos y el proceso baja al usuario "node".
+# New volumes (docker -v) are usually mounted as root. The owner of the
+# data folder is fixed and the process drops to the "node" user.
 set -e
 
-# Escuchar en todas las interfaces (algunos hostings fijan HOSTNAME al id del contenedor).
+# Listen on every interface (some hostings set HOSTNAME to the container id).
 export HOSTNAME=0.0.0.0
 
 DATA_DIR="${COTI_DATA_DIR:-/data}"

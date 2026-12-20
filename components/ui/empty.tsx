@@ -30,7 +30,7 @@ const emptyMediaVariants = cva(
     variants: {
       variant: {
         default: "bg-transparent",
-        /* Un talón en miniatura, perforado arriba y abajo. */
+        /* A miniature stub, perforated on top and bottom. */
         icon: "edge-perforated flex h-16 w-[54px] shrink-0 items-center justify-center rounded-sm bg-primary-soft text-primary-text [&_svg:not([class*='size-'])]:size-6",
       },
     },

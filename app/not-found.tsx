@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, SearchXIcon } from "lucide-react";
-import Contenedor from "@/components/Contenedor";
-import Enlace from "@/components/Enlace";
+import Container from "@/components/Container";
+import AppLink from "@/components/AppLink";
 import TopBar from "@/components/TopBar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -9,7 +9,7 @@ export default function NotFound() {
   return (
     <>
       <TopBar cta="quiet" />
-      <Contenedor as="main" id="contenido" className="flex pb-24 pt-10 sm:pt-16">
+      <Container as="main" id="contenido" className="flex pb-24 pt-10 sm:pt-16">
         <Empty className="w-full bg-card py-14 shadow-md">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -23,14 +23,14 @@ export default function NotFound() {
           </EmptyHeader>
           <EmptyContent>
             <Button asChild size="lg">
-              <Enlace href="/">
+              <AppLink href="/">
                 <ArrowLeftIcon data-icon="inline-start" />
                 Ir al inicio
-              </Enlace>
+              </AppLink>
             </Button>
           </EmptyContent>
         </Empty>
-      </Contenedor>
+      </Container>
     </>
   );
 }

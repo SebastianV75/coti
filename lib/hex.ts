@@ -9,9 +9,9 @@ const run = promisify(execFile);
 export const HEX_TIMEOUT_MS = 60_000;
 
 /**
- * Hex es el dictado local de la máquina (Parakeet v3, multilingüe).
- * Acepta webm/opus directo, así que no hay que convertir nada.
- * Devuelve null si Hex no está disponible, para caer a Whisper.
+ * Hex is the machine's local dictation (Parakeet v3, multilingual).
+ * It accepts webm/opus directly, so nothing needs to be converted.
+ * Returns null if Hex is not available, to fall back to Whisper.
  */
 export async function transcribeWithHex(buffer: Buffer, mimeType: string): Promise<string | null> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coti-hex-"));
@@ -43,11 +43,11 @@ export async function transcribeWithHex(buffer: Buffer, mimeType: string): Promi
     };
     if (data.status === "error") {
       if (data.message?.includes("no speech")) return "";
-      throw new Error(data.message || "Hex no pudo transcribir");
+      throw new Error(data.message || "Hex could not transcribe");
     }
     return (data.text || data.transcript || data.result?.text || data.result?.transcript || "").trim();
   } catch (err) {
-    // Hex no está instalado: el llamador cae a Whisper.
+    // Hex is not installed: the caller falls back to Whisper.
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return null;
     throw err;
   } finally {
@@ -55,7 +55,7 @@ export async function transcribeWithHex(buffer: Buffer, mimeType: string): Promi
   }
 }
 
-/** ¿Está instalado el comando `hex`? Solo distingue "no existe" de "existe". */
+/** Is the `hex` command installed? It only tells "does not exist" from "exists". */
 export async function hexInstalled(): Promise<boolean> {
   try {
     await run("hex", ["--help"], { timeout: 10_000, killSignal: "SIGKILL" });

@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
-# Imagen de Coti para la nube (Coolify u otro hosting de contenedores). Necesita
-# Postgres (DATABASE_URL): las migraciones de drizzle/ se aplican al arrancar.
-# No incluye modelos de Whisper: con GROQ_API_KEY no hacen falta, y sin ella
-# se descargan bajo demanda a /data/.cache (conviene un volumen ahí).
+# Coti's image for the cloud (Coolify or another container hosting). It needs
+# Postgres (DATABASE_URL): the migrations in drizzle/ are applied at startup.
+# It does not include Whisper models: with GROQ_API_KEY they are not needed, and without it
+# they are downloaded on demand to /data/.cache (a volume there is advisable).
 
 FROM node:22-bookworm-slim AS base
 WORKDIR /app
 COPY package.json ./
-# pnpm en la versión fija de "packageManager" (package.json). Se instala con npm
-# porque el paquete de pnpm trae su binario como dependencia opcional por plataforma.
+# pnpm at the version pinned in "packageManager" (package.json). It is installed with npm
+# because the pnpm package ships its binary as an optional dependency per platform.
 RUN npm install -g --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
 
 FROM base AS deps
@@ -17,20 +17,20 @@ RUN pnpm install --frozen-lockfile
 
 FROM base AS build
 ENV NEXT_TELEMETRY_DISABLED=1
-# Llave del proyecto de PostHog (es pública). Queda escrita en el bundle; sin ella no hay analítica.
+# PostHog project key (it is public). It is written into the bundle; without it there is no analytics.
 ARG NEXT_PUBLIC_POSTHOG_KEY=""
 ENV NEXT_PUBLIC_POSTHOG_KEY=$NEXT_PUBLIC_POSTHOG_KEY
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build
 
-# Next no rastrea el binario nativo de Whisper local (onnxruntime-node se carga
-# con require dinámico). Se copia aparte, solo con la plataforma de la imagen.
-# Con pnpm no está en node_modules/ de la raíz: se toma su ruta real desde
-# transformers, y se lleva también onnxruntime-common, su dependencia (en pnpm
-# queda junto a él, en la misma carpeta node_modules de .pnpm). pnpm no
-# corre su postinstall (pnpm-workspace.yaml), así que no baja CUDA/TensorRT; el
-# rm de abajo queda por si acaso.
+# Next does not trace the native binary of local Whisper (onnxruntime-node is loaded
+# with a dynamic require). It is copied separately, only for the image's platform.
+# With pnpm it is not in the root node_modules/: its real path is resolved from
+# transformers, and onnxruntime-common, its dependency, is taken too (in pnpm
+# it sits next to it, in the same node_modules folder of .pnpm). pnpm does not
+# run its postinstall (pnpm-workspace.yaml), so CUDA/TensorRT are not downloaded; the
+# rm below stays just in case.
 RUN ARCH="$(node -p process.arch)" \
   && ORT="$(node -p "path.dirname(require.resolve('onnxruntime-node/package.json', { paths: [require.resolve('@huggingface/transformers')] }))")" \
   && ORT_COMMON="$(dirname "$ORT")/onnxruntime-common" \
@@ -53,18 +53,18 @@ ENV NODE_ENV=production \
     COTI_DATA_DIR=/data \
     TZ=America/Mexico_City
 
-# Servidor standalone de Next + estáticos.
+# Next standalone server + static files.
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
-# Archivos públicos (ejemplo de /nueva: foto y nota de voz).
+# Public files (the /nueva example: photo and voice note).
 COPY --from=build /app/public ./public
-# Migraciones de la base (lib/db/migrar.ts las lee de <cwd>/drizzle).
+# Database migrations (lib/db/migrate.ts reads them from <cwd>/drizzle).
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /ort/onnxruntime-node ./node_modules/onnxruntime-node
 COPY --from=build /ort/onnxruntime-common ./node_modules/onnxruntime-common
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
-# Whisper local guarda sus modelos en <cwd>/.cache: se redirige al volumen.
+# Local Whisper stores its models in <cwd>/.cache: it is redirected to the volume.
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
   && mkdir -p /data \
   && chown -R node:node /app /data \
@@ -74,6 +74,6 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-# El entrypoint corrige permisos del volumen y baja al usuario "node".
+# The entrypoint fixes the volume's permissions and drops to the "node" user.
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["node", "server.js"]

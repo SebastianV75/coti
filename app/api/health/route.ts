@@ -1,38 +1,38 @@
 import { sql } from "drizzle-orm";
-import { estadoIA } from "@/lib/ai-estado";
-import { hayCorreo } from "@/lib/correo";
-import { getDb } from "@/lib/db/cliente";
+import { aiStatusResult } from "@/lib/ai-status";
+import { hasEmail } from "@/lib/email";
+import { getDb } from "@/lib/db/client";
 import { sttProvider } from "@/lib/stt/config";
 import pkg from "../../../package.json";
 
 export const dynamic = "force-dynamic";
 
-/** La base responde y ya tiene las tablas (las migraciones corren al arrancar). */
-async function baseOk(): Promise<boolean> {
+/** The database responds and already has the tables (migrations run at startup). */
+async function databaseOk(): Promise<boolean> {
   try {
-    await getDb().execute(sql`select 1 from negocios limit 1`);
+    await getDb().execute(sql`select 1 from businesses limit 1`);
     return true;
   } catch (err) {
-    console.error("[coti] healthcheck: la base no responde:", err instanceof Error ? err.message : err);
+    console.error("[coti] healthcheck: the database is not responding:", err instanceof Error ? err.message : err);
     return false;
   }
 }
 
 /**
- * Healthcheck para el hosting: nunca expone llaves ni direcciones, solo estados.
- * Una llave de IA rechazada se reporta, pero no baja el 200: lo demás sigue funcionando.
+ * Healthcheck for the hosting: never exposes keys or addresses, only statuses.
+ * A rejected AI key is reported, but does not lower the 200: everything else keeps working.
  */
 export async function GET() {
-  const [ok, ia] = await Promise.all([baseOk(), estadoIA()]);
+  const [ok, aiStatus] = await Promise.all([databaseOk(), aiStatusResult()]);
   return Response.json(
     {
       ok,
       version: pkg.version,
-      ai: ia === "ok",
-      aiEstado: ia,
+      ai: aiStatus === "ok",
+      aiStatus,
       stt: sttProvider(),
       db: ok ? "ok" : "error",
-      correo: hayCorreo(),
+      email: hasEmail(),
     },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } }
   );

@@ -1,17 +1,17 @@
 import type { Quota, SecurityConfig } from "./config";
 
 /**
- * Qué límite aplica a cada solicitud. Sin dependencias de Node: lo usa el middleware.
+ * Which limit applies to each request. No Node dependencies: the middleware uses it.
  */
 
 export type Bucket = "create" | "access" | "write" | "read" | "page";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** Rutas que nunca se limitan ni se bloquean (chequeo de salud del hosting). */
+/** Routes that are never limited or blocked (hosting health check). */
 const EXEMPT = [/^\/api\/health\/?$/];
 
-/** Imágenes generadas en el servidor: cuestan CPU como una lectura de la API. */
+/** Images generated on the server: they cost CPU like an API read. */
 const GENERATED_ASSET = /\/(opengraph-image|twitter-image|apple-icon|icon)(?:[-.\w]*)?$/;
 
 export function isExempt(pathname: string): boolean {
@@ -49,11 +49,11 @@ function firstHost(value: string | null): string | null {
 }
 
 /**
- * true si una escritura (POST, PATCH…) viene de otro sitio: protege contra CSRF
- * (un formulario o fetch desde otra página que cambie estados o gaste IA).
- * Se compara el Origin con el host al que llegó la solicitud y con la lista
- * `allowedOrigins`. Sin Origin (curl, servidor a servidor) se deja pasar y
- * el límite de tasa se encarga.
+ * true if a write (POST, PATCH…) comes from another site: protects against CSRF
+ * (a form or fetch from another page that changes statuses or spends AI).
+ * The Origin is compared with the host the request arrived at and with the
+ * `allowedOrigins` list. Without Origin (curl, server to server) it is let through and
+ * the rate limit takes care of it.
  */
 export function isCrossSiteWrite(method: string, headers: Headers, allowedOrigins: readonly string[] = []): boolean {
   if (SAFE_METHODS.has(method.toUpperCase())) return false;

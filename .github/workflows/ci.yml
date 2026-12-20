@@ -1,6 +1,6 @@
 name: CI
 
-# Runs on the PR to main, and from imagen.yml on every push to dev or main, before publishing.
+# Runs on the PR to main, and from image.yml on every push to dev or main, before publishing.
 # No push trigger here: it would run the same checks twice.
 on:
   workflow_call:
@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   checks:
+    # Required check of main's branch protection: renaming it means updating the protection too.
     name: Typecheck, lint, unit tests y build
     runs-on: ubuntu-latest
     timeout-minutes: 15

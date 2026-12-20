@@ -3,8 +3,8 @@ import { controlClass } from "@/components/ui/control"
 import { cn } from "@/lib/utils"
 
 /**
- * `<select>` del navegador con el mismo aspecto que `Input`: en celular abre el selector
- * nativo, que es más fácil de usar con el pulgar que un menú propio.
+ * Browser `<select>` with the same look as `Input`: on phones it opens the native
+ * picker, which is easier to use with the thumb than a custom menu.
  */
 function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
   return (

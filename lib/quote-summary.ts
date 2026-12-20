@@ -1,0 +1,26 @@
+import type { Quote } from "./types";
+
+/**
+ * What each quote carries in `GET /api/quotes` and on the dashboard: a summary (read by
+ * `listSummaries` in lib/quote-store.ts). The address, the transcript, the line items and the message
+ * stay in `GET /api/quotes/[id]`. No costs: there are no line items.
+ */
+export type QuoteSummary = Pick<
+  Quote,
+  | "id"
+  | "folio"
+  | "createdAt"
+  | "status"
+  | "subtotal"
+  | "iva"
+  | "total"
+  | "deposit"
+  | "followUpAt"
+  | "sentAt"
+  | "paidAt"
+> & {
+  client: Pick<Quote["client"], "name" | "phone">;
+  job: Pick<Quote["job"], "trade" | "description">;
+  /** Sent and past its validity (see isOverdue); it only comes when true. */
+  overdue?: true;
+};

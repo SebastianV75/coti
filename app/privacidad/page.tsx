@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Enlace from "@/components/Enlace";
-import PaginaLegal, { enlaceLegal } from "@/components/PaginaLegal";
-import type { Tema } from "@/components/Temas";
-import { responsable } from "@/lib/legal";
+import AppLink from "@/components/AppLink";
+import LegalPage, { legalLink } from "@/components/LegalPage";
+import type { Topic } from "@/components/Topics";
+import { contactName } from "@/lib/legal";
 
 export const dynamic = "force-dynamic";
 
@@ -10,30 +10,30 @@ export function generateMetadata(): Metadata {
   return {
     title: "Aviso de privacidad",
     description: "Qué datos guarda Coti, para qué los usa, con quién los comparte y cómo pedir que los borre.",
-    ...(responsable() ? {} : { robots: { index: false } }),
+    ...(contactName() ? {} : { robots: { index: false } }),
   };
 }
 
-export default function PrivacidadPage() {
-  const r = responsable();
-  const correo = r ? (
-    <a href={`mailto:${r.correo}`} className={enlaceLegal}>
-      {r.correo}
+export default function PrivacyPage() {
+  const r = contactName();
+  const email = r ? (
+    <a href={`mailto:${r.email}`} className={legalLink}>
+      {r.email}
     </a>
   ) : (
     <b>[correo de contacto]</b>
   );
 
-  const temas: Tema[] = [
+  const topics: Topic[] = [
     {
       id: "responsable",
-      titulo: "Quién es responsable",
-      contenido: (
+      title: "Quién es responsable",
+      content: (
         <>
           <p>
-            <b>{r?.nombre ?? "[nombre del responsable]"}</b>, con domicilio en {r?.domicilio ?? "[domicilio]"}, es
+            <b>{r?.name ?? "[nombre del responsable]"}</b>, con domicilio en {r?.homeAddress ?? "[domicilio]"}, es
             responsable de los datos personales que Coti recaba de quienes tienen una cuenta. También atiende las
-            solicitudes sobre esos datos, en {correo}.
+            solicitudes sobre esos datos, en {email}.
           </p>
           <p>
             Los datos que un negocio pone de sus propios clientes son responsabilidad de ese negocio. Coti los trata por su
@@ -44,8 +44,8 @@ export default function PrivacidadPage() {
     },
     {
       id: "datos",
-      titulo: "Qué datos usamos",
-      contenido: (
+      title: "Qué datos usamos",
+      content: (
         <>
           <dl>
             <dt>De tu cuenta</dt>
@@ -78,8 +78,8 @@ export default function PrivacidadPage() {
     },
     {
       id: "finalidades",
-      titulo: "Para qué los usamos",
-      contenido: (
+      title: "Para qué los usamos",
+      content: (
         <>
           <p>Todos estos usos son necesarios para darte el servicio:</p>
           <ul>
@@ -95,8 +95,8 @@ export default function PrivacidadPage() {
     },
     {
       id: "terceros",
-      titulo: "Con quién los compartimos",
-      contenido: (
+      title: "Con quién los compartimos",
+      content: (
         <>
           <p>Coti usa estos servicios, que reciben solo lo que necesitan para su parte. Varios procesan los datos fuera de México, por ejemplo en Estados Unidos:</p>
           <dl>
@@ -134,8 +134,8 @@ export default function PrivacidadPage() {
     },
     {
       id: "cliente",
-      titulo: "Si recibió una cotización",
-      contenido: (
+      title: "Si recibió una cotización",
+      content: (
         <>
           <p>
             El negocio que le cotizó puso en Coti su nombre, su teléfono y los datos del trabajo. Coti guarda también la
@@ -144,7 +144,7 @@ export default function PrivacidadPage() {
             usamos sus datos para nada más.
           </p>
           <p>
-            Para corregirlos o borrarlos, pídaselo a ese negocio. También puede escribirnos a {correo} con el folio de la
+            Para corregirlos o borrarlos, pídaselo a ese negocio. También puede escribirnos a {email} con el folio de la
             cotización y le pasamos su solicitud.
           </p>
         </>
@@ -152,8 +152,8 @@ export default function PrivacidadPage() {
     },
     {
       id: "derechos",
-      titulo: "Ver, corregir o borrar tus datos",
-      contenido: (
+      title: "Ver, corregir o borrar tus datos",
+      content: (
         <>
           <p>
             Puedes pedir acceso a tus datos, corregirlos, cancelarlos u oponerte a su uso (derechos ARCO), limitar cómo los
@@ -161,7 +161,7 @@ export default function PrivacidadPage() {
           </p>
           <ol>
             <li>
-              Escribe a {correo} <b>desde el correo de tu cuenta</b>. Di tu nombre, qué datos y qué quieres que hagamos. Si
+              Escribe a {email} <b>desde el correo de tu cuenta</b>. Di tu nombre, qué datos y qué quieres que hagamos. Si
               es una corrección, pon el dato correcto.
             </li>
             <li>Podemos pedirte una identificación para confirmar que eres tú, o la de quien te representa.</li>
@@ -180,8 +180,8 @@ export default function PrivacidadPage() {
     },
     {
       id: "conservacion",
-      titulo: "Cuánto tiempo los guardamos",
-      contenido: (
+      title: "Cuánto tiempo los guardamos",
+      content: (
         <p>
           Mientras tengas tu cuenta. Si pides borrarla, quitamos tus datos, tus precios y tus cotizaciones, y los links que
           mandaste dejan de funcionar. Las copias de respaldo se borran en un máximo de 90 días. Solo conservamos más tiempo
@@ -191,8 +191,8 @@ export default function PrivacidadPage() {
     },
     {
       id: "cookies",
-      titulo: "Cookies",
-      contenido: (
+      title: "Cookies",
+      content: (
         <p>
           Coti usa una cookie para mantener tu sesión abierta, hasta 60 días. PostHog guarda en tu navegador una cookie y
           datos locales, hasta un año, para medir el uso y unir las visitas. No usamos cookies de publicidad. Si cierras la
@@ -202,19 +202,19 @@ export default function PrivacidadPage() {
     },
     {
       id: "cambios",
-      titulo: "Cambios a este aviso",
-      contenido: (
+      title: "Cambios a este aviso",
+      content: (
         <p>
           Publicamos los cambios en esta página, con su fecha. Si cambia para qué usamos tus datos o con quién los
           compartimos, te avisamos antes al correo de tu cuenta. Lee también los{" "}
-          <Enlace href="/terminos" className={enlaceLegal}>
+          <AppLink href="/terminos" className={legalLink}>
             Términos de uso
-          </Enlace>
+          </AppLink>
           .
         </p>
       ),
     },
   ];
 
-  return <PaginaLegal titulo="Aviso de privacidad" temas={temas} borrador={!r} />;
+  return <LegalPage title="Aviso de privacidad" topics={topics} draft={!r} />;
 }
