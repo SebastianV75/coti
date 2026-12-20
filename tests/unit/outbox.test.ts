@@ -150,4 +150,23 @@ describe("outbox", () => {
     await other;
     expect(announced).toHaveBeenCalledOnce();
   });
+
+  it("discarding leaves the screen only once it is deleted from the phone, so a reload does not bring it back", async () => {
+    let outbox = await load();
+    await outbox.openOutbox("b1", vi.fn());
+    nav.onLine = false;
+    await outbox.send("b1", shipment("k1"));
+    outbox.release();
+
+    const discarding = outbox.discard("k1");
+    // Still on screen while the delete is pending.
+    expect(outbox.getPending()).toMatchObject([{ key: "k1" }]);
+    await discarding;
+    expect(outbox.getPending()).toEqual([]);
+    expect(disk.size).toBe(0);
+
+    outbox = await load();
+    await outbox.openOutbox("b1", vi.fn());
+    expect(outbox.getPending()).toEqual([]);
+  });
 });

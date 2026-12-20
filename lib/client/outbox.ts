@@ -104,9 +104,13 @@ export function release() {
   update(items);
 }
 
-export function discard(key: string) {
+/**
+ * Deletes it from the phone first and only then from the screen: if the delete were still pending when the page
+ * closes or reloads, the quote would come back.
+ */
+export async function discard(key: string): Promise<void> {
+  if (owner) await write([[recordKey(owner, key), undefined]]).catch(() => {});
   update(items.filter((i) => i.key !== key));
-  if (owner) void write([[recordKey(owner, key), undefined]]).catch(() => {});
 }
 
 /** One attempt. If there is already one under way, it is that one. */
@@ -127,7 +131,7 @@ async function attemptOf(key: string): Promise<Outcome> {
   // Another account came in meanwhile: it is not told about this client. Its owner gets the same quote on coming back.
   if (owner !== business) return { type: "offline" };
   if (outcome.type === "ready") {
-    discard(key);
+    await discard(key);
     if (key !== foreground) onReady?.(outcome.quote);
   } else if (outcome.type === "rejected") {
     const { message, status } = outcome;

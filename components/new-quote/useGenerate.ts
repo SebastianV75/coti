@@ -126,7 +126,7 @@ export function useGenerate({
     }
     // The server answered that it cannot: it goes back to being the draft on screen.
     failed.current = { signature, key };
-    discard(key);
+    await discard(key);
     release();
     // The API already says what happened and, if there is a wait, how long: it is shown as is.
     const mustWait = outcome.status === 429 || outcome.status === 503;
