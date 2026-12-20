@@ -191,7 +191,7 @@ export const runs = pgTable(
   (t) => [
     index("runs_business_idx").on(t.businessId, t.createdAt),
     // The spending cap reads the runs of the last 24 hours across the whole app; without this index
-    // it scans the full table, which grows with every quote and is never cleaned.
+    // it scans the full table (reserveRun deletes runs older than two days now and then).
     index("runs_created_at_idx").on(t.createdAt),
   ]
 );

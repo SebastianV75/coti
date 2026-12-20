@@ -5,12 +5,13 @@ import {
   BUSY_MESSAGE,
   Semaphore,
   guardAgentRun,
+  purgeOldRuns,
   reserveRun,
   semaphore,
 } from "@/lib/security/agent-guard";
 import * as quotesRoute from "@/app/api/quotes/route";
 import { getDb } from "@/lib/db/client";
-import { businesses } from "@/lib/db/schema";
+import { businesses, runs } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { createAccount, account, request, setupDb } from "./helpers";
 
@@ -88,6 +89,37 @@ describe("reserveRun (spending cap)", () => {
     expect(passed).toBe(5);
     expect(await reserveRun(newAccounts[0].businessId, limits, en(50))).toMatchObject({ ok: false, scope: "hour" });
     for (let i = 0; i < 5; i++) expect((await reserveRun(oldValue.businessId, limits, en(60 + i))).ok).toBe(true);
+  });
+
+  it("retryAfter points at the oldest run of the window that blocks, not of another one", async () => {
+    const { businessId } = account();
+    const limits = { ...WIDE, perBusinessDay: 2 };
+    await reserveRun(businessId, limits, en(0));
+    await reserveRun(businessId, limits, en(5 * HOUR));
+    // The day window blocks: it frees up when the run at t=0 leaves, 24 h after it.
+    expect(await reserveRun(businessId, limits, en(6 * HOUR))).toMatchObject({
+      ok: false,
+      scope: "business",
+      retryAfter: 18 * 3600,
+    });
+    // The hourly window of the app is not blocking and the oldest run in the last hour is the second one.
+    const hourly = { ...WIDE, perHour: 1 };
+    expect(await reserveRun(businessId, hourly, en(5 * HOUR + 1000))).toMatchObject({
+      ok: false,
+      scope: "hour",
+      retryAfter: 3599,
+    });
+  });
+
+  it("cleans up runs older than two days and keeps the rest", async () => {
+    const { businessId } = account();
+    const db = getDb();
+    await db.insert(runs).values([
+      { businessId, createdAt: en(-3 * 24 * HOUR) },
+      { businessId, createdAt: en(-1 * 24 * HOUR) },
+    ]);
+    await purgeOldRuns(en(0));
+    expect((await db.select().from(runs)).map((r) => r.createdAt.getTime())).toEqual([T0 - 24 * HOUR]);
   });
 
   it("several at once do not pass together into the last spot", async () => {
