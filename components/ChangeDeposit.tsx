@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useRefresh } from "@/lib/client/refresh";
 import { depositFromCost, contradictsDeposit } from "@/lib/deposit";
 import { parseAmount } from "@/lib/catalog-input";
-import { apiError } from "@/lib/client/api-error";
+import { patchQuote } from "@/lib/client/api";
 import { money2 } from "@/lib/format";
 import { depositBodySchema, firstIssue } from "@/lib/schemas";
 import type { DepositRule, Quote } from "@/lib/types";
@@ -65,13 +65,10 @@ export default function ChangeDeposit({
 
     setBusy(true);
     try {
-      const res = await fetch(`/api/quotes/${quote.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body.data),
-      });
-      if (res.ok) {
-        const { quote: newQuote } = (await res.json()) as { quote: Quote };
+      const r = await patchQuote(quote.id, body.data, "No se pudo guardar. Inténtalo otra vez.");
+      if (r.ok) {
+        const newQuote = r.data?.quote;
+        if (!newQuote) throw new Error("empty response");
         toast.success(`Anticipo de ${money2(newQuote.deposit)}`, {
           description:
             quote.status === "sent" ? "El cliente tiene el anticipo anterior: reenvíasela por WhatsApp." : undefined,
@@ -79,7 +76,7 @@ export default function ChangeDeposit({
         setOpen(false);
         refresh();
       } else {
-        setError(await apiError(res, "No se pudo guardar. Inténtalo otra vez."));
+        setError(r.offline ? "Sin conexión. Revisa tu internet e inténtalo otra vez." : r.error);
       }
     } catch {
       setError("Sin conexión. Revisa tu internet e inténtalo otra vez.");

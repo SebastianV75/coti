@@ -323,6 +323,16 @@ describe("PATCH /api/quotes/[id] · renew expired", () => {
   });
 });
 
+describe("PATCH /api/quotes/[id] · key precedence", () => {
+  it("the first action key wins: postponeDays before status, and its schema decides", async () => {
+    await save(makeQuote({ id: "prec1", status: "sent" }));
+    const res = await patch("prec1", { postponeDays: 2, status: "lost" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).quote.status).toBe("sent");
+    expect((await patch("prec1", { postponeDays: 99, renew: true })).status).toBe(400);
+  });
+});
+
 describe("PATCH /api/quotes/[id] · postpone follow-up", () => {
   it("moves the date without changing the status", async () => {
     await save(makeQuote({ id: "pos1", status: "sent", followUpAt: "2020-01-01T00:00:00Z" }));

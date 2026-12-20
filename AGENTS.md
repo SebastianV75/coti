@@ -1,0 +1,29 @@
+# AGENTS.md
+
+Guide for coding agents working on Coti (Next.js 15, Drizzle, Postgres). For what the product does and how to run it, see [README.md](README.md); for deployment, [docs/deploy.md](docs/deploy.md); for design rules, [DESIGN.md](DESIGN.md); for plans, [docs/roadmap.md](docs/roadmap.md). Do not duplicate them here.
+
+## Map of `lib/`
+
+- **Pure domain** (no DB, no `next/*`, no stores; enforced by `no-restricted-imports` in `eslint.config.mjs`): `pricing`, `follow-up`, `deposit`, `edit-line-items`, `edit-details`, `client-details`, `pdf`, `agent`, `format`, `profit`, `folio`, `catalog`, `types`. Add new business rules here, as functions that take data and return data.
+- **Persistence**: `*-store.ts` (`quote-store`, `business-store`, `catalog-store`, `notifications-store`). Every function takes a `businessId` and a quote of another business behaves as if it did not exist. The only exception is `getPublicQuote` (the client link).
+- **Boundaries**: `schemas.ts` and `*-input.ts` validate what comes from the browser (zod, messages in Spanish). Routes in `app/api/**` parse, call a store or domain function and map the result to HTTP; they hold no business rules.
+- **Infra**: `db/` (client and schema), `ai.ts`, `whisper.ts`, `stt/`, `transcribe.ts`, `email.ts`, `notifications.ts`, `security/` (rate limits, agent guard, body limits, sanitizing).
+
+## Commands
+
+- `pnpm typecheck` (about 7 s) and `pnpm lint`.
+- `pnpm test:unit` (about 16 s): Vitest with PGlite and the real route handlers. No Postgres needed.
+- E2E needs Postgres from `docker compose up -d`. Run one spec on its own port: `E2E_PORT=<port> pnpm exec playwright test e2e/quote.spec.ts`.
+- `pnpm build` before pushing anything that touches routes or config.
+
+## Tests
+
+A new business rule is tested in `tests/unit`. E2E is only for a UI flow the user can see; do not add E2E for logic.
+
+## Database
+
+Edit `lib/db/schema.ts`, run `pnpm db:generate` and commit the migration in `drizzle/`. Migrations are applied on startup. Never edit an existing migration.
+
+## Git and PRs
+
+Branch from `dev` and open PRs to `dev`. Commits are conventional (`feat:`, `fix:`, `refactor:`, `chore:`, `test:`, `docs:`), in English, one per logical change. PR titles and descriptions are in English: what changes, why, how it was tested, what is missing. User-facing text in the app stays in Spanish.

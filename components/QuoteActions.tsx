@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   BanknoteIcon,
@@ -14,15 +13,12 @@ import {
   RotateCcwIcon,
   ShareIcon,
 } from "lucide-react";
-import { buzz, DIALOG_CLOSE_MS } from "@/lib/client/motion";
-import { useRefresh } from "@/lib/client/refresh";
 import { statusOnReopen, type Quote, type QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
-import { apiError } from "@/lib/client/api-error";
 import { track } from "@/lib/client/analytics";
 import ChangedValue from "@/components/ChangedValue";
 import ChangeDeposit from "@/components/ChangeDeposit";
-import { changeStatus, paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
+import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { reminderMessage } from "@/lib/follow-up";
 import { cn } from "@/lib/utils";
 import { waLink } from "@/lib/whatsapp";
@@ -32,17 +28,9 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { ButtonFaces } from "@/components/ui/button-faces";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import Confirm from "@/components/quote-actions/Confirm";
+import Shortcut from "@/components/quote-actions/Shortcut";
+import { useQuoteMutations } from "@/components/quote-actions/useQuoteMutations";
 import {
   Collapsible,
   CollapsibleContent,
@@ -66,35 +54,13 @@ export default function QuoteActions({
   /** What the deposit is edited with; null when the amount is already agreed or there is no total. */
   deposit?: { cost: number | null; paymentTerms: string } | null;
 }) {
-  const router = useRouter();
-  const refresh = useRefresh();
-  const [status, setStatus] = useState<QuoteStatus>(quote.status);
-  // What changes on the server (the client accepts from their link) arrives here on refresh;
-  // Navigation refreshes on returning to the app.
-  const [serverStatus, setServerStatus] = useState(quote.status);
-  if (quote.status !== serverStatus) {
-    setServerStatus(quote.status);
-    setStatus(quote.status);
-  }
-
-  const [busy, setBusy] = useState(false);
-  // The highlighter is only drawn when the status changes here, not on page open.
-  const initialStatus = useRef(quote.status);
+  const { status, busy, initialStatus, actionsRef, change, renew, erase } = useQuoteMutations(quote);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
     const t = setTimeout(() => setCopied(false), 1800);
     return () => clearTimeout(t);
   }, [copied]);
-
-  // On a status change, the tapped button disappears: focus moves to the next action.
-  const actionsRef = useRef<HTMLDivElement>(null);
-  const focusNext = useRef(false);
-  useEffect(() => {
-    if (!focusNext.current) return;
-    focusNext.current = false;
-    actionsRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
-  }, [status]);
 
   const payUrl = paymentLink(useOrigin(), quote.id);
   const message = quoteMessage(quote, payUrl);
@@ -103,31 +69,6 @@ export default function QuoteActions({
   const followUp = reminderMessage({ ...quote, status }, payUrl);
   const waFollowUp = waLink(quote.client.phone, followUp);
   const canShare = useCanShare();
-
-  async function change(next: QuoteStatus) {
-    // It is checked before disabling the button, which releases focus when disabled.
-    // Only if focus was on these actions (sending by WhatsApp opens another tab).
-    // The ones confirmed in a dialog stay out of this block and also disappear.
-    const hadFocus =
-      next === "lost" ||
-      next === "deposit_paid" || (actionsRef.current?.contains(document.activeElement) ?? false);
-    // The next step shows up immediately; if the server does not save it, it is reverted and a notice is shown.
-    const before = status;
-    setBusy(true);
-    focusNext.current = hadFocus;
-    setStatus(next);
-    const r = await changeStatus(quote.id, next);
-    if (r.ok) {
-      // The two changes that move money: a buzz on top of "Qué sigue", which already says it.
-      if (next === "accepted" || next === "deposit_paid") buzz();
-      refresh();
-    } else {
-      focusNext.current = hadFocus;
-      setStatus(before);
-      toast.error(r.title, { description: r.detail });
-    }
-    setBusy(false);
-  }
 
   async function copyLink() {
     try {
@@ -154,43 +95,6 @@ export default function QuoteActions({
     track("quote_shared");
     // Like copying the link: once it reached another app, it counts as sent.
     if (draft) void change("sent");
-  }
-
-  async function renew() {
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/quotes/${quote.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ renew: true }),
-      });
-      if (res.ok) {
-        toast.success("Renovaste la cotización", { description: "Ya puedes mandarle el seguimiento." });
-        refresh();
-      } else {
-        toast.error("No se pudo renovar", { description: await apiError(res, "Inténtalo otra vez.") });
-      }
-    } catch {
-      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
-    }
-    setBusy(false);
-  }
-
-  async function erase() {
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/quotes/${quote.id}`, { method: "DELETE" });
-      if (res.ok) {
-        toast.success(`Borraste la cotización ${quote.folio}.`);
-        router.replace("/");
-        refresh();
-        return;
-      }
-      toast.error("No se pudo borrar", { description: await apiError(res, "Inténtalo otra vez.") });
-    } catch {
-      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
-    }
-    setBusy(false);
   }
 
   // At $0.00 there is nothing to send: concepts are added first.
@@ -480,80 +384,5 @@ export default function QuoteActions({
         </>
       )}
     </Card>
-  );
-}
-
-/**
- * Reference action: icon on top and short text below, so three fit in one phone row.
- * Without `href` it is disabled (WhatsApp without a phone). `name` lengthens the text for the screen reader.
- */
-function Shortcut({
-  href,
-  label,
-  name,
-  icon,
-}: {
-  href?: string;
-  label: string;
-  name?: string;
-  icon: React.ReactNode;
-}) {
-  const className = "h-auto min-h-16 w-full min-w-0 flex-col gap-1 px-2 py-2.5 whitespace-normal text-center leading-tight";
-  if (!href) {
-    return (
-      <Button variant="outline" size="sm" className={className} disabled aria-label={name} aria-describedby="wa-no-phone">
-        {icon}
-        {label}
-      </Button>
-    );
-  }
-  return (
-    <Button asChild variant="outline" size="sm" className={className}>
-      <a href={href} target="_blank" rel="noreferrer" aria-label={name}>
-        {icon}
-        {label}
-      </a>
-    </Button>
-  );
-}
-
-/** Asks before anything that cannot be undone. `children` is the button that opens it. */
-function Confirm({
-  title,
-  text,
-  cancel,
-  action,
-  destructive = false,
-  onConfirm,
-  children,
-}: {
-  title: string;
-  text: string;
-  cancel: string;
-  action: string;
-  destructive?: boolean;
-  onConfirm: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{text}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{cancel}</AlertDialogCancel>
-          {/* The change shows immediately and removes this button from the screen: it waits for the dialog to close. */}
-          <AlertDialogAction
-            variant={destructive ? "destructive" : "default"}
-            onClick={() => setTimeout(onConfirm, DIALOG_CLOSE_MS)}
-          >
-            {action}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }

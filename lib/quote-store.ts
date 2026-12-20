@@ -9,12 +9,13 @@ import { quotes, businesses } from "./db/schema";
 import { applyDetails } from "./edit-details";
 import { applyLineItems, editableLineItems } from "./edit-line-items";
 import { AppError } from "./errors";
+import { folioOf } from "./folio";
 import { forClient } from "./profit";
 import { money2 } from "./format";
 import type { QuoteSummary } from "./quote-summary";
 import type { EditQuoteBody } from "./schemas";
 import { FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_STATUSES, isOverdue, addDays, alreadyExpired } from "./follow-up";
-import { statusOnReopen, type DepositRule, type Terms, type PriceEntry, type Quote } from "./types";
+import { statusOnReopen, type DepositRule, type Terms, type PriceEntry, type Quote, type NewQuoteInput } from "./types";
 
 /**
  * Quotes in Postgres. All functions require the business: another business's quote
@@ -24,8 +25,7 @@ import { statusOnReopen, type DepositRule, type Terms, type PriceEntry, type Quo
 
 type Row = typeof quotes.$inferSelect;
 
-/** Freshly built quote: the folio is assigned by the database when saving it. */
-export type NewQuoteInput = Omit<Quote, "folio">;
+export type { NewQuoteInput };
 
 export type ChangedValue =
   | { ok: true; quote: Quote }
@@ -107,10 +107,6 @@ function toRow(q: Quote, businessId: string): typeof quotes.$inferInsert {
 }
 
 const belongsTo = (businessId: string, id: string) => and(eq(quotes.businessId, businessId), eq(quotes.id, id));
-
-export function folioOf(number: number, date = new Date()): string {
-  return `COT-${date.getFullYear()}-${String(number).padStart(4, "0")}`;
-}
 
 /** Text of a key of a jsonb; empty if missing. */
 const textOf = (column: AnyPgColumn, key: string) => sql<string>`coalesce(${column}->>${key}, '')`;
@@ -382,3 +378,6 @@ export async function changeDeposit(businessId: string, id: string, rule: Deposi
     return { depositRule: rule, deposit: calculateDeposit(q.total, rule) };
   });
 }
+
+// Re-exported so the callers of the folio keep importing it from here.
+export { folioOf };

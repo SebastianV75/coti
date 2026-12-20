@@ -27,6 +27,36 @@ const config = [
     },
   },
   {
+    // Pure domain modules: no database, no Next.js, no stores. Persistence lives in the *-store.ts files.
+    files: [
+      "lib/pricing.ts",
+      "lib/follow-up.ts",
+      "lib/deposit.ts",
+      "lib/edit-line-items.ts",
+      "lib/edit-details.ts",
+      "lib/client-details.ts",
+      "lib/pdf.ts",
+      "lib/agent.ts",
+      "lib/format.ts",
+      "lib/profit.ts",
+      "lib/folio.ts",
+      "lib/catalog.ts",
+      "lib/types.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: ["@/lib/db/*", "./db/*", "drizzle-orm", "drizzle-orm/*"], message: "Domain modules do not touch the database." },
+            { group: ["next/*", "next"], message: "Domain modules do not depend on Next.js." },
+            { group: ["*-store", "./*-store", "@/lib/*-store"], message: "Domain modules do not import stores; the store imports the domain." },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // The Playwright fixtures use a parameter called `use` that is not a React hook.
     files: ["e2e/**"],
     rules: { "react-hooks/rules-of-hooks": "off" },
