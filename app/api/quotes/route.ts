@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   try {
     const business = await businessFromApi(req.headers);
     // Only the summary; the detail is in /api/quotes/[id].
-    return NextResponse.json({ quotes: await listSummaries(business.id) });
+    return NextResponse.json({ quotes: await listSummaries(business.id, business.validityDays) });
   } catch (err) {
     return toErrorResponse(err, "GET /api/quotes");
   }

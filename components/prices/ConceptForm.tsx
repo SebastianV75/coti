@@ -7,14 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  CATALOG_LIMITS,
-  conceptInputSchema,
-  increaseOf,
-  parseAmount,
-  priceWithIncrease,
-  type ConceptInput,
-} from "@/lib/catalog-input";
+import type { ConceptInput } from "@/lib/catalog-input";
+import { CATALOG_LIMITS, increaseOf, parseAmount, priceWithIncrease } from "@/lib/catalog-limits";
 import { profitText } from "@/lib/profit";
 import { CATALOG_UNITS } from "@/lib/pricing";
 import type { PriceEntry } from "@/lib/types";
@@ -86,6 +80,13 @@ export default function ConceptForm({
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    let conceptInputSchema: (typeof import("@/lib/catalog-input"))["conceptInputSchema"];
+    try {
+      ({ conceptInputSchema } = await import("@/lib/catalog-input"));
+    } catch {
+      setErrors({ form: "Revisa tu internet e inténtalo otra vez." });
+      return;
+    }
     const r = conceptInputSchema.safeParse({
       concept: v.concept,
       category: v.category,

@@ -6,7 +6,7 @@ import AnimatedList from "@/components/AnimatedList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { CATALOG_LIMITS } from "@/lib/catalog-input";
+import { CATALOG_LIMITS } from "@/lib/catalog-limits";
 import type { DraftRow } from "@/lib/price-rows";
 import { CATALOG_UNITS } from "@/lib/pricing";
 import { cn } from "@/lib/utils";

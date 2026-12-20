@@ -6,9 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { contradictsDeposit } from "@/lib/deposit";
-import type { BusinessProfile } from "@/lib/business";
+import { BUSINESS_LIMITS, type BusinessProfile } from "@/lib/business";
 import { apiError } from "@/lib/client/api-error";
-import { BUSINESS_LIMITS, businessInputSchema, type BusinessInput } from "@/lib/business-input";
+import type { BusinessInput } from "@/lib/business-input";
 
 /** Business fields shared by /bienvenida and /negocio: label, help, validation and saving. */
 
@@ -53,7 +53,17 @@ export function valuesOf(b: BusinessProfile): Values {
 export const fieldId = (uid: string, field: FieldKey) => `${uid}-${field}`;
 
 /** Checks with the same rules as the server. On error, focuses the first of `position`. */
-export function validate(values: Values, position: FieldKey[], uid: string): { data: BusinessInput } | { errors: Errors } {
+export async function validate(
+  values: Values,
+  position: FieldKey[],
+  uid: string
+): Promise<{ data: BusinessInput } | { errors: Errors }> {
+  let businessInputSchema: (typeof import("@/lib/business-input"))["businessInputSchema"];
+  try {
+    ({ businessInputSchema } = await import("@/lib/business-input"));
+  } catch {
+    return { errors: { form: "Revisa tu internet e inténtalo otra vez. Lo que escribiste sigue aquí." } };
+  }
   const r = businessInputSchema.safeParse(values);
   if (r.success) return { data: r.data };
   const errors: Errors = {};

@@ -7,8 +7,10 @@ import PriceReader, { type ReadList } from "@/components/prices/PriceReader";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { importPrices, importedText } from "@/lib/client/import-prices";
-import { rowProblems, rowsAsList } from "@/lib/price-rows";
+import type { rowProblems as RowProblems } from "@/lib/price-rows";
 import type { PriceEntry } from "@/lib/types";
+
+const NO_PROBLEMS = new Map<string, string>();
 
 /**
  * Photo or dictation → rows to review → save. Only the rows that are complete are saved; the ones missing
@@ -30,9 +32,26 @@ export default function ReadPrices({
   onImported: (newItems: PriceEntry[]) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [checkRows, setCheckRows] = useState<typeof RowProblems | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const rows = useMemo(() => read?.rows ?? [], [read]);
-  const problems = useMemo(() => rowProblems(rows, existing), [rows, existing]);
+  useEffect(() => {
+    if (!rows.length || checkRows) return;
+    let active = true;
+    import("@/lib/price-rows").then(
+      (m) => {
+        if (active) setCheckRows(() => m.rowProblems);
+      },
+      () => {}
+    );
+    return () => {
+      active = false;
+    };
+  }, [rows.length, checkRows]);
+  const problems = useMemo(
+    () => (rows.length && checkRows ? checkRows(rows, existing) : NO_PROBLEMS),
+    [rows, existing, checkRows]
+  );
   const ready = rows.filter((r) => !problems.has(r.key));
   const toSave = ready.slice(0, available);
 
@@ -49,6 +68,7 @@ export default function ReadPrices({
   async function save() {
     setBusy(true);
     try {
+      const { rowProblems, rowsAsList } = await import("@/lib/price-rows");
       const result = await importPrices(rowsAsList(toSave));
       if ("error" in result) {
         toast.error(result.error);

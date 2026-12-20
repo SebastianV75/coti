@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { getPublicQuote } from "@/lib/quote-store";
+import { getPublicQuoteOg } from "@/lib/quote-store";
 import { money2 } from "@/lib/format";
 import { OG_SIZE, OG_TONES, OgFrame, OgFolio, OgLabel, ogFonts, ogMontoSize } from "@/lib/og";
 
@@ -9,7 +9,7 @@ export const contentType = "image/png";
 
 export default async function PayOg({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const q = (await getPublicQuote(id))?.quote;
+  const q = await getPublicQuoteOg(id);
   const t = OG_TONES.dark;
 
   return new ImageResponse(

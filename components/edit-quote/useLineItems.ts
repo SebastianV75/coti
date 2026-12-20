@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { parseAmount } from "@/lib/catalog-input";
+import { parseAmount } from "@/lib/catalog-limits";
 import type { LineItem, PriceEntry } from "@/lib/types";
 
 /** What the editor needs from "Mis precios": without costs, which do not leave the server. */

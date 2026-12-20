@@ -36,6 +36,12 @@ export async function listCatalog(businessId: string, db: Executor = getDb()): P
   return rows.map(toInput);
 }
 
+/** Whether the business has at least one concept saved, without fetching the whole list. */
+export async function hasCatalogConcepts(businessId: string, db: Executor = getDb()): Promise<boolean> {
+  const [row] = await db.select({ id: concepts.id }).from(concepts).where(eq(concepts.businessId, businessId)).limit(1);
+  return row !== undefined;
+}
+
 /**
  * Changes to a business's catalog, one at a time: the business row is locked so that
  * two simultaneous additions do not pass the duplicate check or the maximum check together.
