@@ -15,7 +15,8 @@ PR that introduced this layout is attached to that PR (#60).
 The jobs that install, build or test run on [Instabox](https://instabox.sh/docs/ci.md) (`runs-on: instabox-medium`: a fresh
 Ubuntu 24.04 box per job, deleted when it ends). The two gate jobs (`checks`, `e2e`), `image.yml`'s own jobs and `monitor.yml` stay on `ubuntu-latest`.
 
-- The Free plan runs one box at a time: jobs written to run in parallel wait for each other.
+- The Free plan allows one box in the whole workspace, and a CI box counts toward it. Any other box there, even paused, gets the
+  jobs refused (`sandbox limit reached`): they stay queued on GitHub until the box is deleted and the job is re-run.
 - Each job is one box start, and Free allows 100 a day. A job over the daily limit stays queued on GitHub and never starts:
   re-run it the next day, or set that job back to `ubuntu-latest`. `image.yml` calls `ci.yml`, so this also holds back a deploy.
 - `instabox ci` says why a job waits or was refused.
