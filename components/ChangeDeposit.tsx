@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRefresh } from "@/lib/client/refresh";
 import { depositFromCost, contradictsDeposit } from "@/lib/deposit";
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 /** Changes a quote's deposit: a percentage of the total or a fixed amount. The server calculates the amount. */
 export default function ChangeDeposit({
@@ -34,25 +35,19 @@ export default function ChangeDeposit({
   const [value, setValue] = useState(String(quote.depositRule.value));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const openRef = useRef<HTMLButtonElement>(null);
   const valueRef = useRef<HTMLInputElement>(null);
-
-  // On open or close, the tapped button disappears: focus moves to the field or back to the button, once they are drawn.
-  const openBefore = useRef(false);
-  useEffect(() => {
-    if (openBefore.current === open) return;
-    openBefore.current = open;
-    (open ? valueRef : openRef).current?.focus();
-  }, [open]);
 
   const suggested = cost ? depositFromCost(cost, quote.total) : null;
   const contradicts = contradictsDeposit(paymentTerms, type === "percent" ? parseAmount(value) : null);
 
-  function openEditor() {
-    setType(quote.depositRule.type);
-    setValue(String(quote.depositRule.value));
-    setError(null);
-    setOpen(true);
+  function toggle(next: boolean) {
+    if (busy) return;
+    if (next) {
+      setType(quote.depositRule.type);
+      setValue(String(quote.depositRule.value));
+      setError(null);
+    }
+    setOpen(next);
   }
 
   function fail(message: string) {
@@ -93,81 +88,92 @@ export default function ChangeDeposit({
     }
   }
 
-  if (!open) {
-    return (
-      <Button ref={openRef} type="button" variant="ghost-muted" className="h-11 self-start" onClick={openEditor}>
-        Cambiar anticipo
-      </Button>
-    );
-  }
-
   const describe = [contradicts && `${uid}-notice`, error && `${uid}-error`].filter(Boolean).join(" ") || undefined;
   return (
-    <form onSubmit={save} noValidate aria-label="Cambiar anticipo" className="animate-rise flex flex-col gap-3 rounded-xl border p-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor={`${uid}-type`}>Anticipo</Label>
-          <NativeSelect
-            id={`${uid}-type`}
-            value={type}
-            onChange={(e) => {
-              setType(e.target.value as DepositRule["type"]);
-              setValue("");
-              setError(null);
-            }}
-          >
-            <option value="percent">Porcentaje</option>
-            <option value="amount">Monto fijo</option>
-          </NativeSelect>
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor={`${uid}-value`}>{type === "percent" ? "% del total" : "Pesos"}</Label>
-          <Input
-            id={`${uid}-value`}
-            ref={valueRef}
-            inputMode={type === "percent" ? "numeric" : "decimal"}
-            autoComplete="off"
-            maxLength={14}
-            className="tnum"
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-              setError(null);
-            }}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={describe}
-          />
-        </div>
-      </div>
-      {suggested !== null && (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto min-h-11 whitespace-normal py-2"
-          onClick={() => {
-            setType("amount");
-            setValue(String(suggested));
-            setError(null);
-          }}
-        >
-          Cubrir mi costo: {money2(suggested)}
+    <Sheet open={open} onOpenChange={toggle}>
+      <SheetTrigger asChild>
+        <Button type="button" variant="ghost-muted" className="h-11 self-start">
+          Cambiar anticipo
         </Button>
-      )}
-      {contradicts && (
-        <p id={`${uid}-notice`} className="type-caption text-warning">
-          Las condiciones de pago de esta cotización mencionan otro porcentaje. Tu cliente leerá los dos.
-        </p>
-      )}
-      {error && <FieldError id={`${uid}-error`}>{error}</FieldError>}
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => setOpen(false)}>
-          Cancelar
-        </Button>
-        <Button type="submit" className="flex-1" disabled={busy} aria-busy={busy}>
-          {busy && <Spinner data-icon="inline-start" />}
-          {busy ? "Guardando…" : "Guardar"}
-        </Button>
-      </div>
-    </form>
+      </SheetTrigger>
+      <SheetContent
+        // The amount is what gets changed: the keyboard opens on it, not on the type select.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          valueRef.current?.focus();
+        }}
+      >
+        <SheetHeader>
+          <SheetTitle>Cambiar anticipo</SheetTitle>
+          <SheetDescription className="tnum">Total con IVA: {money2(quote.total)}.</SheetDescription>
+        </SheetHeader>
+        <form onSubmit={save} noValidate aria-label="Cambiar anticipo" className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex min-w-0 flex-col gap-2">
+              <Label htmlFor={`${uid}-type`}>Anticipo</Label>
+              <NativeSelect
+                id={`${uid}-type`}
+                value={type}
+                onChange={(e) => {
+                  setType(e.target.value as DepositRule["type"]);
+                  setValue("");
+                  setError(null);
+                }}
+              >
+                <option value="percent">Porcentaje</option>
+                <option value="amount">Monto fijo</option>
+              </NativeSelect>
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <Label htmlFor={`${uid}-value`}>{type === "percent" ? "% del total" : "Pesos"}</Label>
+              <Input
+                id={`${uid}-value`}
+                ref={valueRef}
+                inputMode={type === "percent" ? "numeric" : "decimal"}
+                autoComplete="off"
+                maxLength={14}
+                className="tnum"
+                value={value}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  setError(null);
+                }}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={describe}
+              />
+            </div>
+          </div>
+          {suggested !== null && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 whitespace-normal py-2"
+              onClick={() => {
+                setType("amount");
+                setValue(String(suggested));
+                setError(null);
+              }}
+            >
+              Cubrir mi costo: {money2(suggested)}
+            </Button>
+          )}
+          {contradicts && (
+            <p id={`${uid}-notice`} className="type-caption text-warning">
+              Las condiciones de pago de esta cotización mencionan otro porcentaje. Tu cliente leerá los dos.
+            </p>
+          )}
+          {error && <FieldError id={`${uid}-error`}>{error}</FieldError>}
+          <div className="flex gap-2 border-t-[1.5px] border-dashed border-cut pt-5">
+            <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => toggle(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" className="flex-1" disabled={busy} aria-busy={busy}>
+              {busy && <Spinner data-icon="inline-start" />}
+              {busy ? "Guardando…" : "Guardar"}
+            </Button>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
   );
 }
