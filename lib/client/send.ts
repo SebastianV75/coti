@@ -21,6 +21,29 @@ export function useOrigin(): string {
   return origin;
 }
 
+/**
+ * Whether to offer the system share sheet: only on touch screens that have it. On a computer,
+ * copying the link is what people expect. Read after mounting, like `useOrigin`.
+ */
+export function useCanShare(): boolean {
+  const [can, setCan] = useState(false);
+  useEffect(() => setCan(typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches), []);
+  return can;
+}
+
+/**
+ * Opens the system share sheet. "cancelled" when the person closes it (not an error: nothing is
+ * announced); "failed" when the browser refused, so the caller falls back to copying.
+ */
+export async function share(data: ShareData): Promise<"shared" | "cancelled" | "failed"> {
+  try {
+    await navigator.share(data);
+    return "shared";
+  } catch (e) {
+    return (e as { name?: string } | null)?.name === "AbortError" ? "cancelled" : "failed";
+  }
+}
+
 export const paymentLink = (origin: string, id: Quote["id"]) => `${origin}/pagar/${id}`;
 
 /** The message the quote is sent with the first time. */

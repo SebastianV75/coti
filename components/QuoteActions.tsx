@@ -12,8 +12,9 @@ import {
   LinkIcon,
   RefreshCwIcon,
   RotateCcwIcon,
+  ShareIcon,
 } from "lucide-react";
-import { DIALOG_CLOSE_MS } from "@/lib/client/motion";
+import { buzz, DIALOG_CLOSE_MS } from "@/lib/client/motion";
 import { useRefresh } from "@/lib/client/refresh";
 import { statusOnReopen, type Quote, type QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
@@ -21,7 +22,7 @@ import { apiError } from "@/lib/client/api-error";
 import { track } from "@/lib/client/analytics";
 import ChangedValue from "@/components/ChangedValue";
 import ChangeDeposit from "@/components/ChangeDeposit";
-import { changeStatus, paymentLink, quoteMessage, useOrigin } from "@/lib/client/send";
+import { changeStatus, paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { reminderMessage } from "@/lib/follow-up";
 import { cn } from "@/lib/utils";
 import { waLink } from "@/lib/whatsapp";
@@ -101,6 +102,7 @@ export default function QuoteActions({
   // Sent: the follow-up; accepted: the deposit link. The same text the dashboard uses.
   const followUp = reminderMessage({ ...quote, status }, payUrl);
   const waFollowUp = waLink(quote.client.phone, followUp);
+  const canShare = useCanShare();
 
   async function change(next: QuoteStatus) {
     // It is checked before disabling the button, which releases focus when disabled.
@@ -116,6 +118,8 @@ export default function QuoteActions({
     setStatus(next);
     const r = await changeStatus(quote.id, next);
     if (r.ok) {
+      // The two changes that move money: a buzz on top of "Qué sigue", which already says it.
+      if (next === "accepted" || next === "deposit_paid") buzz();
       refresh();
     } else {
       focusNext.current = hadFocus;
@@ -123,6 +127,33 @@ export default function QuoteActions({
       toast.error(r.title, { description: r.detail });
     }
     setBusy(false);
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(payUrl);
+      track("quote_link_copied");
+      // Copying the link is sending it: the client can only accept a sent quote.
+      if (draft) void change("sent");
+      setCopied(true);
+      toast.success("Link copiado", {
+        description: "Pégalo en el chat del cliente.",
+      });
+    } catch {
+      toast.error("No se pudo copiar el link", {
+        description: "Abre el mensaje de WhatsApp y cópialo desde ahí.",
+      });
+    }
+  }
+
+  /** The system share sheet, with the same message as WhatsApp. Closing it changes nothing. */
+  async function shareQuote() {
+    const r = await share({ title: `Cotización ${quote.folio}`, text: sent || accepted ? followUp : message });
+    if (r === "cancelled") return;
+    if (r === "failed") return copyLink();
+    track("quote_shared");
+    // Like copying the link: once it reached another app, it counts as sent.
+    if (draft) void change("sent");
   }
 
   async function renew() {
@@ -392,27 +423,19 @@ export default function QuoteActions({
         <>
           <Separator />
           <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-            {!noConcepts && (
+            {/* On the phone, the system sheet (other apps, and copying is inside); on a computer, copying the link. */}
+            {!noConcepts && canShare && (
+              <Button variant="ghost" size="sm" className="h-11" onClick={() => void shareQuote()}>
+                <ShareIcon data-icon="inline-start" />
+                Mandar por otra app
+              </Button>
+            )}
+            {!noConcepts && !canShare && (
             <Button
               variant="ghost"
               size="sm"
               className="h-11"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(payUrl);
-                  track("quote_link_copied");
-                  // Copying the link is sending it: the client can only accept a sent quote.
-                  if (draft) void change("sent");
-                  setCopied(true);
-                  toast.success("Link copiado", {
-                    description: "Pégalo en el chat del cliente.",
-                  });
-                } catch {
-                  toast.error("No se pudo copiar el link", {
-                    description: "Abre el mensaje de WhatsApp y cópialo desde ahí.",
-                  });
-                }
-              }}
+              onClick={() => void copyLink()}
             >
               {/* The icon changes to a check mark for a moment: it confirms without waiting for the notice. */}
               <span
