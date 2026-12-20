@@ -114,6 +114,22 @@ describe("outbox", () => {
     expect(disk.has("outbox/b1/k1")).toBe(true);
   });
 
+  it("if the account changes while it is being sent, the new one is not told and the old one keeps it", async () => {
+    const outbox = await load();
+    const announced = vi.fn();
+    await outbox.openOutbox("b1", announced);
+    let respond: (res: Response) => void = () => {};
+    server.mockReturnValueOnce(new Promise((r) => (respond = r)));
+    const sent = outbox.send("b1", shipment("k1"));
+    outbox.release();
+    await outbox.openOutbox("b2", announced);
+    respond(ready("k1"));
+    await sent;
+    expect(announced).not.toHaveBeenCalled();
+    expect(outbox.getPending()).toEqual([]);
+    expect(disk.has("outbox/b1/k1")).toBe(true);
+  });
+
   it("the one on screen is told by the screen, unless the person leaves before it finishes", async () => {
     const outbox = await load();
     const announced = vi.fn();

@@ -120,9 +120,12 @@ export function deliver(key: string): Promise<Outcome> {
 
 async function attemptOf(key: string): Promise<Outcome> {
   const item = items.find((i) => i.key === key);
-  if (!item || !owner) return { type: "offline" };
+  const business = owner;
+  if (!item || !business) return { type: "offline" };
   change(key, { sending: true, failure: undefined });
-  const outcome = await post(owner, item);
+  const outcome = await post(business, item);
+  // Another account came in meanwhile: it is not told about this client. Its owner gets the same quote on coming back.
+  if (owner !== business) return { type: "offline" };
   if (outcome.type === "ready") {
     discard(key);
     if (key !== foreground) onReady?.(outcome.quote);
