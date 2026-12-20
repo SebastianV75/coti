@@ -1,4 +1,5 @@
 import { expect, expectNoHorizontalOverflow, getQuote, test } from "./base";
+import { ID } from "./seed";
 import { codeFor } from "./code";
 import { mockReading } from "./reading";
 import type { Page } from "@playwright/test";
@@ -175,7 +176,7 @@ test.describe("New account", () => {
 });
 
 test.describe("Each business sees only its own", () => {
-  test("another account cannot open or change someone else's quote", async ({ client: page, request, allowConsole }, info) => {
+  test("another account cannot open or change someone else's quote", async ({ client: page, allowConsole }, info) => {
     allowConsole.push(/status of 404/);
     await page.goto("/entrar");
     await signIn(page, newEmail(info.project.name));
@@ -184,19 +185,16 @@ test.describe("Each business sees only its own", () => {
     expect((await page.request.put("/api/negocio", { data: business })).ok()).toBe(true);
     expect((await page.request.post("/api/bienvenida", { data: { concepts: [] } })).ok()).toBe(true);
 
-    expect((await page.goto("/cotizacion/e2e-enviada"))?.status()).toBe(404);
-    expect((await page.request.get("/api/quotes/e2e-enviada")).status()).toBe(404);
-    expect((await page.request.patch("/api/quotes/e2e-enviada", { data: { status: "lost" } })).status()).toBe(404);
-    expect(((await (await page.request.get("/api/quotes")).json()) as { quotes: unknown[] }).quotes).toEqual([]);
-    expect((await getQuote(request, "e2e-enviada")).status).toBe("sent");
+    // The API rules (404 on read, change and delete; empty list) are in tests/unit/api.test.ts.
+    expect((await page.goto(`/cotizacion/${ID.enviada}`))?.status()).toBe(404);
   });
 
   test("signed out, pages redirect to sign in and the API responds 401", { tag: "@smoke" }, async ({ client: page }) => {
-    for (const route of ["/nueva", "/precios", "/negocio", "/cotizacion/e2e-enviada"]) {
+    for (const route of ["/nueva", "/precios", "/negocio", `/cotizacion/${ID.enviada}`]) {
       await page.goto(route);
       await expect(page, route).toHaveURL(/\/entrar/);
     }
-    for (const route of ["/api/quotes", "/api/quotes/e2e-enviada", "/api/catalogo"]) {
+    for (const route of ["/api/quotes", `/api/quotes/${ID.enviada}`, "/api/catalogo"]) {
       const res = await page.request.get(route);
       expect(res.status(), route).toBe(401);
       expect(res.headers()["access-control-allow-origin"], route).toBeUndefined();

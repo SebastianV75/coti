@@ -1,9 +1,15 @@
 import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { createWorkerAccount } from "./worker-account";
 import type { Quote } from "../lib/types";
 import type { QuoteSummary } from "../lib/quote-summary";
 
 export { PORT } from "./env";
 export { expireFollowUp } from "./data";
+
+type WorkerFixtures = {
+  /** The worker's own account and business with the seed data; its session is what `page` and `request` use. */
+  account: Awaited<ReturnType<typeof createWorkerAccount>>;
+};
 
 type Fixtures = {
   /** Patterns of console messages that this test explicitly allows. */
@@ -16,7 +22,18 @@ type Fixtures = {
   client: Page;
 };
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Fixtures, WorkerFixtures>({
+  // Each worker has its own account, so tests in different workers never share quotes or state.
+  // `auto`: tests that only use the data helpers (e2e/data.ts) also need the business to exist.
+  account: [
+    async ({}, use) => {
+      await use(await createWorkerAccount());
+    },
+    { scope: "worker", auto: true },
+  ],
+  storageState: async ({ account }, use) => {
+    await use(account);
+  },
   allowConsole: async ({}, use) => {
     await use([]);
   },

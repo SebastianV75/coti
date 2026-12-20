@@ -105,7 +105,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
-  test("Usar el ejemplo: loads photo, voice note and note, runs the agent and reaches the quote", async ({ page }, info) => {
+  test("Usar el ejemplo: loads photo, voice note and note, runs the agent and reaches the quote", { tag: "@mobile" }, async ({ page }, info) => {
     await page.goto("/nueva");
     await expect(page.getByRole("heading", { name: /¿Primera vez\?/ })).toBeVisible();
     const generate = page.getByRole("button", { name: "Generar cotización" });
@@ -223,7 +223,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await waitForQuote(page);
   });
 
-  test("on a phone there is no horizontal overflow before or after generating", async ({ page }) => {
+  test("on a phone there is no horizontal overflow before or after generating", { tag: "@mobile" }, async ({ page }) => {
     await page.goto("/nueva");
     await expectNoHorizontalOverflow(page);
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
@@ -288,7 +288,7 @@ test.describe("Nueva cotización: send it from the ticket", () => {
 });
 
 test.describe("Nueva cotización: notices and limits", () => {
-  test("before generating, the steps are in the infinitive", async ({ page }, info) => {
+  test("before generating, the steps are in the infinitive", { tag: "@mobile" }, async ({ page }, info) => {
     await page.goto("/nueva");
     const console = page.getByRole("complementary");
     // On a phone the console appears only on generating: it does not push the button down.

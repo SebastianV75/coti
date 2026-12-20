@@ -1,11 +1,11 @@
 import { STATUS_LABEL } from "../lib/types";
 import { waPhone } from "../lib/whatsapp";
-import { SEED } from "./seed";
+import { ID, SEED } from "./seed";
 import { PORT, createQuote, expect, expectNoHorizontalOverflow, getQuote, together, listQuotes, mx2, test, expireFollowUp } from "./base";
 import { resetData } from "./data";
 
-const sent = SEED.find((q) => q.id === "e2e-enviada")!;
-const accepted = SEED.find((q) => q.id === "e2e-aceptada")!;
+const sent = SEED.find((q) => q.id === ID.enviada)!;
+const accepted = SEED.find((q) => q.id === ID.aceptada)!;
 
 test.describe("Dashboard (/)", () => {
   // The dashboard lists the 50 most recent: with everything the previous tests created
@@ -56,7 +56,7 @@ test.describe("Dashboard (/)", () => {
   test("open a quote from the dashboard", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("quotes").getByRole("link", { name: /Roberto Salas/ }).click();
-    await expect(page).toHaveURL(/\/cotizacion\/e2e-enviada$/);
+    await expect(page).toHaveURL(new RegExp(`/cotizacion/${ID.enviada}$`));
     await expect(page.getByRole("heading", { level: 1, name: /Roberto Salas/ })).toBeVisible();
   });
 
@@ -127,7 +127,7 @@ test.describe("Dashboard (/)", () => {
       await expect(acceptedRow).toContainText("Aceptada, falta el anticipo");
 
       // Paid and lost ones wait for nothing from the client.
-      for (const id of ["e2e-pagada", "e2e-perdida"]) {
+      for (const id of [ID.pagada, ID.perdida]) {
         const q = SEED.find((x) => x.id === id)!;
         await expect(section.getByText(q.folio)).toHaveCount(0);
       }
@@ -135,7 +135,7 @@ test.describe("Dashboard (/)", () => {
     });
 
     test("a forgotten draft shows up to finish and send it; a just-made one does not", async ({ page, request }) => {
-      const draft = SEED.find((x) => x.id === "e2e-borrador")!;
+      const draft = SEED.find((x) => x.id === ID.borrador)!;
       const recent = await createQuote(request);
       await page.goto("/");
       const section = page.getByTestId("follow-up-today");

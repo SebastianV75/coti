@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./base";
+import { ID } from "./seed";
 import { changeFromElsewhere, resetData } from "./data";
 
 test.describe("Immediate response", () => {
@@ -28,10 +29,10 @@ test.describe("Immediate response", () => {
     });
 
     test("marking accepted: the next step shows up without waiting and is rolled back", async ({ page }) => {
-      await page.goto("/cotizacion/e2e-enviada");
+      await page.goto(`/cotizacion/${ID.enviada}`);
       let respond = () => {};
       const wait = new Promise<void>((r) => (respond = r));
-      await page.route("**/api/quotes/e2e-enviada", async (route) => {
+      await page.route(`**/api/quotes/${ID.enviada}`, async (route) => {
         await wait;
         await route.fulfill({ status: 500, json: { error: "Falla de prueba" } });
       });
@@ -43,7 +44,7 @@ test.describe("Immediate response", () => {
     });
   });
 
-  test("on a slow network, tapping a section marks it and shows the loading line and the shape of the page", async ({ page }) => {
+  test("on a slow network, tapping a section marks it and shows the loading line and the shape of the page", { tag: "@mobile" }, async ({ page }) => {
     let dropFiles = () => {};
     const wait = new Promise<void>((r) => (dropFiles = r));
     await page.route(
@@ -119,12 +120,16 @@ test.describe("Immediate response", () => {
 
   test("the client accepts while the app is in the background: the dashboard already knows", async ({ page }) => {
     await page.goto("/");
-    const row = page.locator("li[data-status]").filter({ has: page.locator('a[href="/cotizacion/e2e-enviada"]') });
+    const row = page.locator("li[data-status]").filter({ has: page.locator(`a[href="/cotizacion/${ID.enviada}"]`) });
     await expect(row).toHaveAttribute("data-status", "sent");
     await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Ayuda" }).click();
     await expect(page).toHaveURL(/\/ayuda$/);
-    await changeFromElsewhere("e2e-enviada", "accepted");
+    await changeFromElsewhere(ID.enviada, "accepted");
+    // Returning checks the server first and then re-reads the page: tapping before that finishes would use the stale preloaded one.
+    const health = page.waitForResponse("**/api/health");
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await health;
+    await page.waitForLoadState("networkidle");
     await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Cotizaciones" }).click();
     await expect(row).toHaveAttribute("data-status", "accepted");
   });

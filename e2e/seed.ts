@@ -45,12 +45,23 @@ function quote(
   };
 }
 
+// Quote ids are the table's global primary key, so each worker (its own business) gets its own ids.
+// The suffix comes from the worker process; the process that only lists the tests uses 0.
+const W = process.env.TEST_WORKER_INDEX ?? "0";
+export const ID = {
+  pagada: `e2e${W}-pagada`,
+  enviada: `e2e${W}-enviada`,
+  aceptada: `e2e${W}-aceptada`,
+  perdida: `e2e${W}-perdida`,
+  borrador: `e2e${W}-borrador`,
+};
+
 const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
 
 /** Known data: one record per status, with phones of 10 and 13 digits. */
 export const SEED: Quote[] = [
   quote(
-    "e2e-pagada",
+    ID.pagada,
     "COT-2026-0101",
     "deposit_paid",
     { name: "Laura Mendoza", phone: "5213318425590", address: "Av. Guadalupe 1420, Chapalita" },
@@ -60,7 +71,7 @@ export const SEED: Quote[] = [
     20
   ),
   quote(
-    "e2e-enviada",
+    ID.enviada,
     "COT-2026-0102",
     "sent",
     { name: "Roberto Salas", phone: "5213316772210", address: "Calle Volcán Vesubio 88" },
@@ -75,7 +86,7 @@ export const SEED: Quote[] = [
     { sentAt: days(-4), followUpAt: days(-1) }
   ),
   quote(
-    "e2e-aceptada",
+    ID.aceptada,
     "COT-2026-0103",
     "accepted",
     { name: "Casa Ferretera del Sur", phone: "5213330109988", address: "Av. Colón 640, Centro" },
@@ -87,7 +98,7 @@ export const SEED: Quote[] = [
     { sentAt: days(-7), followUpAt: days(0) }
   ),
   quote(
-    "e2e-perdida",
+    ID.perdida,
     "COT-2026-0104",
     "lost",
     { name: "Ana Karen Ríos", phone: "5213315550012", address: "Paseo de los Virreyes 231" },
@@ -97,7 +108,7 @@ export const SEED: Quote[] = [
     3
   ),
   quote(
-    "e2e-borrador",
+    ID.borrador,
     "COT-2026-0105",
     "draft",
     // 10-digit phone: the WhatsApp link must prepend 52.
@@ -108,3 +119,6 @@ export const SEED: Quote[] = [
     1
   ),
 ];
+
+/** A route as a test title: titles must be the same in every process, so the worker number is left out. */
+export const label = (route: string) => route.replace(/e2e\d+-/, "");

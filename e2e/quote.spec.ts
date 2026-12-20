@@ -1,9 +1,9 @@
 import { waPhone } from "../lib/whatsapp";
-import { SEED } from "./seed";
+import { ID, SEED } from "./seed";
 import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
 
-const sent = SEED.find((q) => q.id === "e2e-enviada")!;
-const draft = SEED.find((q) => q.id === "e2e-borrador")!;
+const sent = SEED.find((q) => q.id === ID.enviada)!;
+const draft = SEED.find((q) => q.id === ID.borrador)!;
 
 test.describe("Quote (/cotizacion/[id])", () => {
   test("shows folio, line items, subtotal, IVA, total and deposit", { tag: "@smoke" }, async ({ page }) => {
@@ -82,15 +82,12 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expect(wa).toHaveAttribute("target", "_blank");
   });
 
-  test("WhatsApp link: a 10-digit phone with spaces is sent with country code 52", async ({ page }) => {
+  test("the WhatsApp message can be reviewed before sending", async ({ page }) => {
     await page.goto(`/cotizacion/${draft.id}`);
     const wa = page.getByRole("link", { name: "Enviar por WhatsApp" });
     await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
-    const url = new URL((await wa.getAttribute("href"))!);
-    expect(url.pathname).toBe("/523312345678");
-    expect(url.searchParams.get("text")).toContain(draft.folio);
+    expect(new URL((await wa.getAttribute("href"))!).searchParams.get("text")).toContain(draft.folio);
 
-    // The same message can be reviewed before sending.
     await page.getByText("Ver el mensaje de WhatsApp").click();
     await expect(page.getByText(`Total ${mx2(draft.total)} · Anticipo ${mx2(draft.deposit)}`)).toBeVisible();
   });
@@ -224,7 +221,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
   });
 
   test("the paid quote offers neither sending nor collecting", async ({ page }) => {
-    await page.goto("/cotizacion/e2e-pagada");
+    await page.goto(`/cotizacion/${ID.pagada}`);
     await expect(page.getByRole("main").getByText("Anticipo pagado", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Anticipo cobrado")).toBeVisible();
     await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
@@ -235,7 +232,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
   });
 
   test("the lost quote does not offer copying the client link either", async ({ page }) => {
-    await page.goto("/cotizacion/e2e-perdida");
+    await page.goto(`/cotizacion/${ID.perdida}`);
     await expect(page.getByText("Esta cotización no siguió adelante.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Copiar link del cliente" })).toHaveCount(0);
   });
@@ -257,7 +254,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:${PORT}/pagar/${draft.id}`);
   });
 
-  test("on the phone, the system sheet shares the message; closing it changes nothing", async ({ page, request }, info) => {
+  test("on the phone, the system sheet shares the message; closing it changes nothing", { tag: "@mobile" }, async ({ page, request }, info) => {
     test.skip(info.project.name !== "mobile", "the system sheet is only offered on touch screens");
     // Chromium on Linux has no navigator.share: a stand-in that the person first closes and then uses.
     await page.addInitScript(() => {
@@ -363,7 +360,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toHaveAttribute("href", /wa\.me\/523399887766/);
   });
 
-  test("Coti asks for the missing quantity and the line item enters the quote", async ({ page, request }, info) => {
+  test("Coti asks for the missing quantity and the line item enters the quote", { tag: "@mobile" }, async ({ page, request }, info) => {
     // The note says "contactos" without how many: the agent leaves the quantity as missing and no line items.
     const q = await createQuote(request, "Cambiar contactos en la cocina para Mario Pérez, su cel 33 1234 5678");
     expect(q.items).toHaveLength(0);
@@ -434,7 +431,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
   });
 
   test("accepted: the main button asks for the deposit with the client link", async ({ page }) => {
-    const accepted = SEED.find((q) => q.id === "e2e-aceptada")!;
+    const accepted = SEED.find((q) => q.id === ID.aceptada)!;
     await page.goto(`/cotizacion/${accepted.id}`);
     const link = page.getByRole("link", { name: "Pedir el anticipo por WhatsApp" });
     await expect(link).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));

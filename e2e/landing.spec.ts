@@ -18,7 +18,7 @@ async function reviewFooter(page: Page) {
   return hrefs;
 }
 
-test.describe("Landing page (/ signed out)", () => {
+test.describe("Landing page (/ signed out)", { tag: "@mobile" }, () => {
   test("says what it is, who it is for, and leads to creating the account", async ({ client: page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cotizaciones en un dos por tres.");

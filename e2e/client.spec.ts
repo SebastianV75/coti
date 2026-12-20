@@ -1,4 +1,5 @@
 import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, together, listQuotes, mx2, test } from "./base";
+import { ID } from "./seed";
 import { age, renameBusiness } from "./data";
 import type { APIRequestContext } from "@playwright/test";
 
@@ -12,7 +13,7 @@ async function sent(request: APIRequestContext) {
 }
 
 test.describe("Client link (/pagar/[id])", () => {
-  test("on the phone, the client passes the link on with the system sheet", async ({ page, request }, info) => {
+  test("on the phone, the client passes the link on with the system sheet", { tag: "@mobile" }, async ({ page, request }, info) => {
     test.skip(info.project.name !== "mobile", "the system sheet is only offered on touch screens");
     await page.addInitScript(() => {
       navigator.share = async (data) => {
@@ -169,7 +170,7 @@ test.describe("Client link (/pagar/[id])", () => {
     allowConsole.push(/status of 400/);
     const overdue = await sent(request);
     await age(overdue.id, 40);
-    for (const id of ["e2e-perdida", overdue.id]) {
+    for (const id of [ID.perdida, overdue.id]) {
       await client.goto(`/pagar/${id}`);
       await expect(client.getByRole("status").filter({ hasText: "Esta cotización ya no está vigente" })).toBeVisible();
       await expect(client.getByRole("button", { name: "Acepto la cotización" })).toHaveCount(0);
@@ -200,7 +201,7 @@ test.describe("Client link (/pagar/[id])", () => {
   });
 
   test("already paid, it says it was received and asks for nothing", async ({ client }) => {
-    await client.goto("/pagar/e2e-pagada");
+    await client.goto(`/pagar/${ID.pagada}`);
     await expect(client.getByRole("heading", { level: 1, name: /^Su cotización de impermeabilización/ })).toBeVisible();
     await expect(client.getByRole("status").filter({ hasText: "Anticipo recibido" })).toBeVisible();
     await expect(client.getByText("Saldo al terminar el trabajo").first()).toBeVisible();
@@ -208,7 +209,7 @@ test.describe("Client link (/pagar/[id])", () => {
   });
 
   test("downloads the PDF without an account and the link preview talks about its quote", async ({ client, request }) => {
-    const q = await getQuote(request, "e2e-aceptada");
+    const q = await getQuote(request, ID.aceptada);
     await client.goto(`/pagar/${q.id}`);
     await expect(client.getByRole("link", { name: "Descargar PDF" })).toHaveAttribute("href", `/api/quotes/${q.id}/pdf`);
     const pdf = await client.request.get(`/api/quotes/${q.id}/pdf`);
