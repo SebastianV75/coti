@@ -1,0 +1,288 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { HistoryIcon, TriangleAlertIcon } from "lucide-react";
+import { EXAMPLE_MEDIA } from "@/components/new-quote/example";
+import AgentConsole from "@/components/new-quote/AgentConsole";
+import ConfirmDiscard from "@/components/new-quote/ConfirmDiscard";
+import ExampleCoupon from "@/components/new-quote/ExampleCoupon";
+import PendingQuotes from "@/components/new-quote/PendingQuotes";
+import PhotosStep from "@/components/new-quote/PhotosStep";
+import NoteStep from "@/components/new-quote/NoteStep";
+import VoiceStep from "@/components/new-quote/VoiceStep";
+import { draftRestored, EMPTY, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import { usePhotos } from "@/components/new-quote/usePhotos";
+import { useGenerate } from "@/components/new-quote/useGenerate";
+import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
+import type { NewQuoteExample } from "@/lib/templates";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ButtonFaces } from "@/components/ui/button-faces";
+import { Spinner } from "@/components/ui/spinner";
+
+// On phones the console sits below the form: we bring it into view
+// so the progress and, at the end, the total with the send button are visible.
+const stacked = () => window.matchMedia("(max-width: 1023px)").matches;
+const scroll = (): ScrollBehavior =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+/** `initialExample`: a job of the business's trade, so the test comes out with its prices. */
+export default function NewQuote({ business, initialExample }: { business: string; initialExample: NewQuoteExample | null }) {
+  const [note, setNote] = useState(() => readCapture(business).note);
+  const [example, setExample] = useState(() => readCapture(business).example);
+  const [recovered, setRecovered] = useState(false);
+  // This phone does not let the draft be saved (private mode, no space left).
+  const [unsaved, setUnsaved] = useState(false);
+  const [loadingExample, setLoadingExample] = useState(false);
+
+  const consoleRef = useRef<HTMLElement | null>(null);
+  const generateRef = useRef<HTMLButtonElement | null>(null);
+  const resultRef = useRef<HTMLDivElement | null>(null);
+  const pendingRef = useRef<HTMLDivElement | null>(null);
+  const recoveredRef = useRef<HTMLDivElement | null>(null);
+
+  /** Keeps the generate button at hand: it focuses it and, on phones, brings it into view if it is not visible. */
+  const focusGenerate = () =>
+    requestAnimationFrame(() => {
+      generateRef.current?.focus({ preventScroll: true });
+      if (stacked()) generateRef.current?.scrollIntoView({ behavior: scroll(), block: "nearest" });
+    });
+
+  const photoState = usePhotos(business);
+  const voiceNote = useVoiceNote({
+    business,
+    onStart: () => setExample(false),
+    onRecorded: focusGenerate,
+    onError: (message) => setError(message),
+  });
+  const { photos } = photoState;
+  const { audio, audioUrl, seconds, recording } = voiceNote;
+
+  const reset = () => {
+    photoState.clear();
+    voiceNote.erase();
+    setNote("");
+    setExample(false);
+    photoState.removeNotice();
+    setRecovered(false);
+    setUnsaved(false);
+  };
+
+  const generation = useGenerate({
+    business,
+    draft: { photos: photos.map((p) => p.file), audio, seconds, note, example },
+    signature: [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#"),
+    onStart() {
+      // The console is shown on phones only once it starts: we scroll down to it already painted.
+      if (stacked())
+        requestAnimationFrame(() => consoleRef.current?.scrollIntoView({ behavior: scroll(), block: "start" }));
+    },
+    onQueued(untouched) {
+      // It is already safe in the outbox: the form is left free for the next job.
+      if (untouched) reset();
+      requestAnimationFrame(() => {
+        pendingRef.current?.focus({ preventScroll: true });
+        pendingRef.current?.scrollIntoView({ behavior: scroll(), block: "center" });
+      });
+    },
+  });
+  const { phase, error, handedOff, generate, setError, clearError } = generation;
+
+  const applyDraft = (draft: Draft) => {
+    photoState.restore(draft.photos);
+    if (draft.audio) voiceNote.load(draft.audio, draft.seconds);
+    setNote((written) => written || draft.note);
+    setExample(draft.example);
+  };
+
+  // What was left half-done when the page was closed or reloaded.
+  useEffect(() => {
+    let current = true;
+    void readDraft().then((draft) => {
+      if (!current) return;
+      draftRestored();
+      if (!draft) return;
+      applyDraft(draft);
+      setRecovered(true);
+    });
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "done") return;
+    // The ticket has to be seen coming out. On phones we scroll up to the slot; on
+    // desktop we go back to the top, because the fixed console is taller than the
+    // screen and from the generate button the ticket is out of view.
+    if (stacked()) resultRef.current?.scrollIntoView({ behavior: scroll(), block: "start" });
+    else window.scrollTo({ top: 0, behavior: scroll() });
+  }, [phase]);
+
+  // The example uses the same route as the user's photos and note (compressImages,
+  // the same audio, the same POST): only where the files come from changes.
+  const loadExample = async () => {
+    if (!initialExample) return;
+    clearError();
+    setLoadingExample(true);
+    try {
+      photoState.clear();
+      if (initialExample.withMedia) {
+        const { photo, audio: voiceSample } = EXAMPLE_MEDIA;
+        const [imageRes, audioRes] = await Promise.all([fetch(photo.url), fetch(voiceSample.url)]);
+        if (!imageRes.ok || !audioRes.ok) throw new Error("example not available");
+        const file = new File([await imageRes.blob()], photo.name, { type: photo.type });
+        const voice = new Blob([await audioRes.blob()], { type: "audio/webm" });
+        await photoState.add([file]);
+        voiceNote.load(voice, voiceSample.durationSeconds);
+      } else {
+        voiceNote.erase();
+      }
+      photoState.removeNotice();
+      setNote(initialExample.note);
+      setExample(true);
+      // Show what was loaded and keep the generate button at hand (especially on phones).
+      focusGenerate();
+    } catch {
+      setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Usar el ejemplo”.");
+    } finally {
+      setLoadingExample(false);
+    }
+  };
+
+  const startOver = () => {
+    reset();
+    clearError();
+  };
+
+  // On reload the browser goes back to where the page was scrolled, with the notice out of view.
+  useEffect(() => {
+    if (recovered) recoveredRef.current?.scrollIntoView({ block: "center" });
+  }, [recovered]);
+
+  const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
+  const busy = phase === "working";
+  const alreadyGenerated = phase === "done" && handedOff;
+
+  // What was already handed over is kept by the outbox until it is a quote: the next one starts blank.
+  // While recording, useVoiceNote saves the audio so far.
+  useEffect(() => {
+    void saveCapture(
+      handedOff ? EMPTY : { photos, seconds, note, example, ...(recording ? {} : { audio, audioUrl }) }
+    ).then((ok) => {
+      if (!ok) setUnsaved(true);
+    });
+  }, [handedOff, photos, audio, audioUrl, seconds, note, example, recording]);
+
+  // On phones, with something loaded, "Generar" stays stuck to the bottom while the form is filled in.
+  const fixedBar = ready && !alreadyGenerated;
+
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
+      <div className="flex flex-col gap-4">
+        <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy} onEdit={applyDraft} />
+        {recovered && !handedOff && (
+          <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
+            <HistoryIcon className="shrink-0" />
+            <AlertDescription className="min-w-0 flex-1 text-foreground">
+              <b className="font-semibold">Borrador recuperado.</b> Sigue donde te quedaste.
+            </AlertDescription>
+            <ConfirmDiscard
+              title="¿Empezar de cero?"
+              text="Se borran las fotos, la nota de voz y lo que escribiste."
+              action="Empezar de cero"
+              onConfirm={startOver}
+            >
+              <Button type="button" variant="ghost" size="sm" className="h-11 shrink-0">
+                Empezar de cero
+              </Button>
+            </ConfirmDiscard>
+          </Alert>
+        )}
+        {unsaved && ready && !handedOff && (
+          <Alert variant="warning" className="animate-rise">
+            <TriangleAlertIcon />
+            <AlertDescription>Este teléfono no dejó guardar el borrador. No cierres Coti hasta generar la cotización.</AlertDescription>
+          </Alert>
+        )}
+        {initialExample && (
+          <ExampleCoupon
+            example={example}
+            // Loading the example replaces what is there: with a job of one's own, it would be lost.
+            own={ready && !example}
+            loading={loadingExample}
+            busy={busy}
+            recording={recording}
+            onUse={() => void loadExample()}
+            onRemove={startOver}
+          />
+        )}
+        <PhotosStep
+          photos={photos}
+          notice={photoState.notice}
+          onAdd={(files) => void photoState.add(files)}
+          onRemove={photoState.remove}
+        />
+        <VoiceStep voice={voiceNote} example={example} ready={ready} />
+        <NoteStep note={note} onNote={setNote} />
+
+        {error && (
+          <Alert variant="destructive" className="animate-rise">
+            <TriangleAlertIcon />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div
+          className={cn(
+            "flex flex-col gap-3 sm:flex-row sm:items-center",
+            // Bar stuck to the bottom on phones; it respects the iPhone's home gesture area.
+            fixedBar &&
+              "max-sm:animate-rise max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
+          )}
+        >
+          <Button
+            ref={generateRef}
+            type="button"
+            size="lg"
+            // With the quote ready, the next step is the ticket: this one drops to secondary.
+            variant={phase === "done" ? "outline" : "default"}
+            onClick={generate}
+            disabled={!ready || busy || alreadyGenerated || recording}
+            aria-busy={busy}
+            aria-describedby="generate-help"
+            className="w-full px-7 sm:w-auto"
+          >
+            <ButtonFaces
+              active={busy ? "busy" : "idle"}
+              faces={{
+                idle: "Generar cotización",
+                busy: (
+                  <>
+                    <Spinner />
+                    Armando tu cotización…
+                  </>
+                ),
+              }}
+            />
+          </Button>
+          <p id="generate-help" className={cn("type-body-sm text-muted-foreground", fixedBar && "max-sm:type-caption max-sm:text-center")}>
+            {busy
+              ? "Tarda unos segundos. Si sales de aquí, se sigue armando."
+              : recording
+                ? "Termina la grabación para generarla."
+              : alreadyGenerated
+                ? "Ya está lista. Cambia las fotos o las notas para armar otra."
+                : ready
+                ? "Tarda unos segundos."
+                : "Agrega una foto, una nota de voz o una nota escrita."}
+          </p>
+        </div>
+      </div>
+
+      <AgentConsole generation={generation} ref={consoleRef} ticketRef={resultRef} />
+    </div>
+  );
+}

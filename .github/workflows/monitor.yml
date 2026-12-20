@@ -1,5 +1,5 @@
-# Revisa producción desde fuera de la casa: si se va la luz o el internet del servidor,
-# un monitor dentro de Coolify caería con él. Si falla, GitHub manda un correo por la corrida fallida.
+# Checks production from outside the house: if the server loses power or internet,
+# a monitor inside Coolify would go down with it. When it fails, GitHub emails about the failed run.
 name: Monitor
 
 on:
@@ -14,29 +14,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  salud:
+  health:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Revisar coti.sebasval.dev
+      - name: Check coti.sebasval.dev
         env:
           URL: https://coti.sebasval.dev/api/health
         run: |
-          # Tres intentos separados por 30 s para no avisar por un corte de segundos.
-          for intento in 1 2 3; do
-            codigo=$(curl -sS -m 20 -o salud.json -w '%{http_code}' "$URL" || true)
-            if [ "$codigo" = 200 ] && jq -e '.ok == true and .aiEstado == "ok" and .correo == true' salud.json >/dev/null 2>&1; then
-              echo "Producción sana: $(cat salud.json)"
+          # Three attempts 30 s apart, so an outage of a few seconds does not raise an alert.
+          # .aiEstado and .correo are the keys of versions before the rename to English.
+          for attempt in 1 2 3; do
+            code=$(curl -sS -m 20 -o health.json -w '%{http_code}' "$URL" || true)
+            if [ "$code" = 200 ] && jq -e '.ok == true and (.aiStatus // .aiEstado) == "ok" and (.email // .correo) == true' health.json >/dev/null 2>&1; then
+              echo "Production is healthy: $(cat health.json)"
               exit 0
             fi
-            echo "Intento $intento: HTTP $codigo $(head -c 300 salud.json 2>/dev/null)"
-            [ "$intento" = 3 ] || sleep 30
+            echo "Attempt $attempt: HTTP $code $(head -c 300 health.json 2>/dev/null)"
+            [ "$attempt" = 3 ] || sleep 30
           done
           {
-            echo "### Coti no responde bien"
-            echo "HTTP $codigo"
+            echo "### Coti is not responding correctly"
+            echo "HTTP $code"
             echo '```json'
-            head -c 1000 salud.json 2>/dev/null || echo "sin respuesta"
+            head -c 1000 health.json 2>/dev/null || echo "no response"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1

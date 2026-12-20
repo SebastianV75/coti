@@ -13,13 +13,13 @@ import {
 } from "@/lib/security/request-policy";
 
 /**
- * Primera barrera: bloquea escrituras desde otros sitios (CSRF)
- * y limita la tasa por IP. Más estricto para crear cotizaciones (gasta IA), más
- * suelto para lecturas. El tope global de gasto y la concurrencia del agente viven
- * en la ruta (lib/security/agent-guard.ts), porque necesitan saber cuándo termina la corrida.
+ * First barrier: blocks writes from other sites (CSRF)
+ * and limits the rate per IP. Stricter for creating quotes (spends AI), looser
+ * for reads. The global spending cap and the agent's concurrency live
+ * in the route (lib/security/agent-guard.ts), because they need to know when the run ends.
  */
 
-// Una instancia por proceso. Para varias instancias, cambiar por un RateStore con Redis.
+// One instance per process. For several instances, replace it with a RateStore backed by Redis.
 const store: RateStore = new MemoryRateStore();
 
 function reject(req: NextRequest, status: number, message: string, headers: Record<string, string> = {}) {
@@ -34,7 +34,7 @@ function reject(req: NextRequest, status: number, message: string, headers: Reco
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  // El proxy de PostHog (next.config.ts) no lleva la sesión ni gasta los límites de la app.
+  // The PostHog proxy (next.config.ts) does not carry the session or spend the app's limits.
   if (pathname.startsWith("/ingest/")) {
     const headers = new Headers(req.headers);
     headers.delete("cookie");
@@ -62,8 +62,8 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Todo menos archivos estáticos (los sirve Next sin costo). /ingest va completo, también
-  // lo que parezca archivo, para que ninguna petición a PostHog salga con la cookie.
+  // Everything but static files (Next serves them at no cost). /ingest goes in full, also
+  // what looks like a file, so that no request to PostHog goes out with the cookie.
   matcher: [
     "/ingest/:path*",
     "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|webmanifest|woff2?)$).*)",

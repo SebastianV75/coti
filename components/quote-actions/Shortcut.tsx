@@ -1,0 +1,35 @@
+import { Button } from "@/components/ui/button";
+
+/**
+ * Reference action: icon on top and short text below, so three fit in one phone row.
+ * Without `href` it is disabled (WhatsApp without a phone). `name` lengthens the text for the screen reader.
+ */
+export default function Shortcut({
+  href,
+  label,
+  name,
+  icon,
+}: {
+  href?: string;
+  label: string;
+  name?: string;
+  icon: React.ReactNode;
+}) {
+  const className = "h-auto min-h-16 w-full min-w-0 flex-col gap-1 px-2 py-2.5 whitespace-normal text-center leading-tight";
+  if (!href) {
+    return (
+      <Button variant="outline" size="sm" className={className} disabled aria-label={name} aria-describedby="wa-no-phone">
+        {icon}
+        {label}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="outline" size="sm" className={className}>
+      <a href={href} target="_blank" rel="noreferrer" aria-label={name}>
+        {icon}
+        {label}
+      </a>
+    </Button>
+  );
+}

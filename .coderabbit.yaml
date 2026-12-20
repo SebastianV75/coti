@@ -51,12 +51,13 @@ reviews:
   path_instructions:
     - path: "**/*.{ts,tsx}"
       instructions: |
-        Identifiers, comments and UI copy are in Spanish on purpose: do not suggest translating them.
+        Code (identifiers, comments, logs, tests) is in English. Text the user sees is in Spanish on purpose,
+        and so are the public URLs: do not suggest translating them, and flag new Spanish identifiers or comments.
         Report only real problems of logic, security, data loss or maintainability; skip style the linter covers.
     - path: "app/api/**"
       instructions: |
         Each business only sees its own data. Every read and write must be scoped to the business
-        from the session (lib/sesion.ts, lib/auth.ts), never to an id that comes from the request body or URL alone.
+        from the session (lib/session.ts, lib/auth.ts), never to an id that comes from the request body or URL alone.
         Validate input with the zod schemas in lib/schemas.ts or the *-input.ts modules before using it.
         Totals and prices are always recalculated on the server (lib/pricing.ts): flag any route that
         trusts a price, total or advance amount sent by the browser.
@@ -86,7 +87,7 @@ reviews:
     - path: "{tests,e2e}/**"
       instructions: |
         Look for flaky patterns: fixed timeouts, reading the API once instead of waiting for the state
-        (e2e uses expectEstado), shared data between tests. Do not ask for more tests on trivial code.
+        (e2e uses expectStatus), shared data between tests. Do not ask for more tests on trivial code.
     - path: ".github/workflows/**"
       instructions: |
         Check pinned action versions, least-privilege permissions, and that secrets are never printed or passed to untrusted code.

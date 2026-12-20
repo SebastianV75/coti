@@ -1,9 +1,9 @@
 import { AppError } from "../errors";
 
 /**
- * Lee el formData sin pasar de `maxBytes`, aunque el cliente no mande Content-Length
- * (cuerpo por partes) o mienta en él: se cuentan los bytes mientras llegan y se corta
- * en cuanto se pasa, en vez de cargar todo en memoria.
+ * Reads the formData without exceeding `maxBytes`, even if the client does not send Content-Length
+ * (chunked body) or lies about it: bytes are counted as they arrive and it is cut off
+ * as soon as the limit is exceeded, instead of loading everything into memory.
  */
 export async function readFormDataLimited(req: Request, maxBytes: number): Promise<FormData> {
   if (!req.body) return req.formData();
@@ -37,7 +37,7 @@ export async function readFormDataLimited(req: Request, maxBytes: number): Promi
   }
 }
 
-/** Lee un cuerpo JSON sin pasar de `maxBytes`, contando los bytes mientras llegan. */
+/** Reads a JSON body without exceeding `maxBytes`, counting the bytes as they arrive. */
 export async function readJsonLimited(req: Request, maxBytes: number): Promise<unknown> {
   const declared = Number(req.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) {

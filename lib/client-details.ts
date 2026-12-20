@@ -1,0 +1,91 @@
+import type { Quote } from "./types";
+
+/**
+ * Client data that Coti can ask for when the note does not include it.
+ * No server dependencies: used by the page, the component and the database.
+ */
+
+/** Statuses in which it no longer makes sense to ask the contractor for data. */
+export const INCOMPLETE_STATUSES: readonly Quote["status"][] = ["deposit_paid", "lost"];
+
+/** Longest name that is saved when completing or correcting it. */
+export const MAX_NAME_CHARS = 80;
+/** The shortest that says what job it is. */
+export const MIN_DESCRIPTION_CHARS = 3;
+
+/** Mexican 10-digit phone, or with a country code: 52 + 10, or 521 + 10 (old WhatsApp format). */
+export function normalizePhone(raw: string): string | null {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  if (digits.length === 10) return `52${digits}`;
+  if (digits.length === 12 && digits.startsWith("52")) return digits;
+  if (digits.length === 13 && digits.startsWith("521")) return `52${digits.slice(3)}`;
+  return null;
+}
+
+/** Name without extra spaces (internal ones too). */
+export function normalizeName(raw: string): string {
+  return (raw ?? "").replace(/\s+/g, " ").trim();
+}
+
+export function missingName(client: Quote["client"]): boolean {
+  return normalizeName(client.name) === "";
+}
+
+/** Missing if there is no usable phone for wa.me (10 digits or more). */
+export function missingPhone(client: Quote["client"]): boolean {
+  return (client.phone ?? "").replace(/\D/g, "").length < 10;
+}
+
+/** Data that can be asked for now: none if the quote is already closed or nothing is missing. */
+export function detailsToComplete(quote: Pick<Quote, "status" | "client">): { name: boolean; phone: boolean } {
+  if (INCOMPLETE_STATUSES.includes(quote.status)) return { name: false, phone: false };
+  return { name: missingName(quote.client), phone: missingPhone(quote.client) };
+}
+
+const plan = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+
+const IS_MISSING_NAME = (f: string) => {
+  const t = plan(f);
+  return t.includes("cliente") && t.includes("nombre");
+};
+
+const IS_MISSING_PHONE = (f: string) => {
+  const t = plan(f);
+  return t.includes("cliente") && /telefono|celular|whatsapp|numero/.test(t);
+};
+
+/**
+ * Closing of the notices written by demo mode (lib/demo.ts), for example the example area
+ * it used: they are for the owner, not for their client. Saved quotes carry this text.
+ */
+export const DEMO_MARK = "de ejemplo del demo";
+
+/** Removes from `missing` the phrases that talked about the data that was already completed. */
+export function removeMissing(
+  missing: string[] | undefined,
+  resolved: { name?: boolean; phone?: boolean }
+): string[] {
+  return (missing ?? []).filter((f) => {
+    if (resolved.name && IS_MISSING_NAME(f)) return false;
+    if (resolved.phone && IS_MISSING_PHONE(f)) return false;
+    return true;
+  });
+}
+
+/** What the client sees in place of the demo notice: the example area does go into the price. */
+export const MEASUREMENTS_NOTICE = "Las medidas se confirman en la visita.";
+
+/**
+ * What the client sees in "Por confirmar en la visita" (their page and the PDF): without name or
+ * phone, which the owner completes in the app. The demo-mode notice stays for the owner; the
+ * client sees that the measurements are confirmed at the visit.
+ */
+export function clientMissing(missing: string[] | undefined): string[] {
+  return removeMissing(missing, { name: true, phone: true }).map((f) =>
+    f.includes(DEMO_MARK) ? MEASUREMENTS_NOTICE : f
+  );
+}

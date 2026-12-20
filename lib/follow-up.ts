@@ -1,0 +1,263 @@
+import { money2 } from "./format";
+import type { Quote, QuoteStatus } from "./types";
+
+/**
+ * Quote follow-up: which quotes are waiting for a reply or deposit, when
+ * they are due for follow-up and the reminder message. Everything is pure and takes the time
+ * as an argument so it can be tested; days are counted in Mexico time.
+ */
+
+const TZ = "America/Mexico_City";
+
+/** Days after a quote is sent when it is due for follow-up. */
+export const FOLLOW_UP_DAYS = 3;
+/** Days after acceptance when the deposit should be reminded. */
+export const FOLLOW_UP_DAYS_ACCEPTED = 2;
+/** How many days a reminder is postponed. */
+export const POSTPONE_DAYS = 2;
+/** Cap on days the API accepts when postponing. */
+export const MAX_POSTPONE_DAYS = 14;
+
+/** States that wait for something from the client: a reply (sent) or a deposit (accepted). */
+export const FOLLOW_UP_STATUSES: readonly QuoteStatus[] = ["sent", "accepted"];
+
+const dayFmt = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TZ,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** Calendar day in Mexico as "AAAA-MM-DD", or null if the date is not valid. */
+export function mxDay(value: string | number | Date): string | null {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return dayFmt.format(d);
+}
+
+/** Calendar days between two "AAAA-MM-DD" (b - a). */
+function diffDays(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+export function addDays(base: Date, days: number): Date {
+  return new Date(base.getTime() + days * 86_400_000);
+}
+
+/** Last day a quote is valid. */
+export function expiresAt(createdAt: string, validityDays: number): Date {
+  return addDays(new Date(createdAt), validityDays);
+}
+
+/** It is valid for the whole day of its expiry, in Mexico time. An unreadable date does not expire. */
+export function alreadyExpired(createdAt: string, validityDays: number, now: Date = new Date()): boolean {
+  const last = mxDay(expiresAt(createdAt, validityDays));
+  const today = mxDay(now);
+  return last !== null && today !== null && last < today;
+}
+
+/** Sent and unanswered after its validity: the client can no longer accept it (see acceptByClient). */
+export function isOverdue(status: QuoteStatus, createdAt: string, validityDays: number, now: Date = new Date()): boolean {
+  return status === "sent" && alreadyExpired(createdAt, validityDays, now);
+}
+
+/** When it was sent: `sentAt`, or the creation date for quotes from before that field. */
+export function sentDate(q: Pick<Quote, "createdAt"> & { sentAt?: string }): string {
+  return q.sentAt && mxDay(q.sentAt) ? q.sentAt : q.createdAt;
+}
+
+/**
+ * Effective follow-up date. Uses `followUpAt`; if it is missing or not valid, it computes
+ * `FOLLOW_UP_DAYS` days after sending.
+ */
+export function followUpDate(
+  q: Pick<Quote, "createdAt" | "followUpAt"> & { sentAt?: string }
+): Date | null {
+  if (q.followUpAt && mxDay(q.followUpAt)) return new Date(q.followUpAt);
+  const sending = new Date(sentDate(q));
+  return Number.isNaN(sending.getTime()) ? null : addDays(sending, FOLLOW_UP_DAYS);
+}
+
+/** What is needed from a quote for follow-up: the dashboard summary is enough. */
+type ForFollowUp = Pick<Quote, "status" | "createdAt" | "followUpAt"> & { sentAt?: string; overdue?: boolean };
+
+export type Pending<Q extends ForFollowUp = Quote> = {
+  quote: Q;
+  /** Calendar days since it was sent (0 = today). */
+  daysSinceSent: number;
+  /** Calendar days the follow-up is overdue (0 = due today). */
+  daysOverdue: number;
+};
+
+/**
+ * Quotes due for follow-up today: sent, or accepted without a deposit,
+ * whose follow-up date has arrived (the Mexico day of the date is today or earlier).
+ * The most overdue go first.
+ */
+export function pendingFollowUps<Q extends ForFollowUp>(quotes: readonly Q[], now: Date = new Date()): Pending<Q>[] {
+  const today = mxDay(now);
+  if (!today) return [];
+  const out: { pending: Pending<Q>; timing: number }[] = [];
+  for (const quote of quotes) {
+    // Expired: a reminder would lead to a link that no longer allows accepting; it is renewed first.
+    if (!FOLLOW_UP_STATUSES.includes(quote.status) || quote.overdue) continue;
+    const timing = followUpDate(quote);
+    const day = timing && mxDay(timing);
+    if (!timing || !day || day > today) continue;
+    const sending = mxDay(sentDate(quote)) ?? day;
+    out.push({
+      pending: {
+        quote,
+        daysSinceSent: Math.max(0, diffDays(sending, today)),
+        daysOverdue: Math.max(0, diffDays(day, today)),
+      },
+      timing: timing.getTime(),
+    });
+  }
+  out.sort((a, b) => a.timing - b.timing);
+  return out.map((o) => o.pending);
+}
+
+/** Hours a draft waits before Coti reminds about it. */
+export const FORGOTTEN_DRAFT_HOURS = 3;
+
+export type ForgottenDraft<Q extends ForFollowUp = Quote> = {
+  quote: Q;
+  /** Calendar days since it was made (0 = today). */
+  days: number;
+  /** Full hours since it was made. */
+  hours: number;
+};
+
+/**
+ * Drafts nobody sent: made more than `FORGOTTEN_DRAFT_HOURS` hours ago.
+ * Oldest first.
+ */
+export function forgottenDrafts<Q extends ForFollowUp>(quotes: readonly Q[], now: Date = new Date()): ForgottenDraft<Q>[] {
+  const today = mxDay(now);
+  if (!today) return [];
+  const out: ForgottenDraft<Q>[] = [];
+  for (const quote of quotes) {
+    if (quote.status !== "draft") continue;
+    const done = new Date(quote.createdAt);
+    const day = mxDay(done);
+    if (!day) continue;
+    const ms = now.getTime() - done.getTime();
+    if (ms < FORGOTTEN_DRAFT_HOURS * 3_600_000) continue;
+    out.push({ quote, days: Math.max(0, diffDays(day, today)), hours: Math.floor(ms / 3_600_000) });
+  }
+  return out.sort((a, b) => Date.parse(a.quote.createdAt) - Date.parse(b.quote.createdAt));
+}
+
+/** "La hiciste hace 5 horas y no la mandaste", "La hiciste ayer y no la mandaste". */
+export function draftDetail(days: number, hours: number): string {
+  const timing = days <= 0 ? `hace ${hours} ${hours === 1 ? "hora" : "horas"}` : howLongAgo(days);
+  return `La hiciste ${timing} y no la mandaste`;
+}
+
+/** "hoy", "ayer", "hace 4 días", "hace 2 semanas"; in calendar days. */
+export function howLongAgo(days: number): string {
+  if (days <= 0) return "hoy";
+  if (days === 1) return "ayer";
+  if (days < 14) return `hace ${days} días`;
+  if (days < 60) return `hace ${Math.floor(days / 7)} semanas`;
+  return `hace ${Math.floor(days / 30)} meses`;
+}
+
+/** Short row text: "Enviada hace 4 días" or "Aceptada hace 3 días · falta el anticipo". */
+export function followUpStatus(status: QuoteStatus, daysSinceSent: number): string {
+  const timing = howLongAgo(daysSinceSent);
+  return status === "accepted"
+    ? `Aceptada, falta el anticipo · enviada ${timing}`
+    : `Enviada ${timing}`;
+}
+
+/* ---------- reminder message ---------- */
+
+const BUSINESS = /^(casa|ferreter|grupo|constructora|despacho|taller|tienda|hotel|restaurante|cl[ií]nica|escuela|inmobiliaria|comercial|materiales|servicios)\b|\bs\.?a\.?\b|\bde c\.?v\.?\b/i;
+
+/** "Roberto Salas" → "Roberto"; a business ("Casa Ferretera del Sur") is left whole. */
+export function greetingName(name: string): string {
+  const n = (name ?? "").trim().replace(/\s+/g, " ");
+  if (!n) return "";
+  return BUSINESS.test(n) ? n : n.split(" ")[0];
+}
+
+function shortJob(description: string): string {
+  const d = (description ?? "").trim().replace(/\s+/g, " ");
+  if (!d) return "";
+  const minus = `${d.charAt(0).toLowerCase()}${d.slice(1)}`;
+  if (minus.length <= 80) return minus;
+  const cut = minus.slice(0, 80);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 40))}…`;
+}
+
+export type ReminderQuote = Pick<Quote, "folio" | "status" | "total" | "deposit"> & {
+  client: Pick<Quote["client"], "name">;
+  job: Pick<Quote["job"], "description">;
+};
+
+/**
+ * WhatsApp message for follow-up. Friendly and short; the figures are those of the
+ * quote and it carries the client's link, where they accept and see how to pay the deposit.
+ */
+export function reminderMessage(q: ReminderQuote, payUrl: string): string {
+  const name = greetingName(q.client.name);
+  const greeting = name ? `Hola ${name}, ¿cómo está?` : "Hola, ¿cómo está?";
+  const job = shortJob(q.job.description);
+  const cot = job ? `la cotización ${q.folio} de ${job}` : `la cotización ${q.folio}`;
+
+  if (q.status === "accepted") {
+    return [
+      `${greeting} Gracias por aceptar ${cot}.`,
+      `Para apartar la fecha del trabajo solo falta el anticipo de ${money2(q.deposit)} (el total es ${money2(q.total)}). Aquí puede ver la cotización y cómo darlo: ${payUrl}`,
+      "Cualquier duda, con gusto le ayudo.",
+    ].join("\n\n");
+  }
+  return [
+    `${greeting} Le escribo para saber si pudo revisar ${cot}. El total es ${money2(q.total)}.`,
+    `Si tiene alguna duda o quiere ajustar algo, con gusto lo vemos. Y si ya está de acuerdo, la puede aceptar aquí: ${payUrl}\n\nPara apartar la fecha se da un anticipo de ${money2(q.deposit)}.`,
+    "Quedo pendiente. Gracias.",
+  ].join("\n\n");
+}
+
+/* ---------- next step on the dashboard ---------- */
+
+/**
+ * The one thing the dashboard asks for first, from the quotes' real statuses. In order:
+ * collect money (accepted, deposit pending), a client waiting for a reminder, an unsent
+ * draft, an expired quote to renew, a client who still has time to answer, the last confirmed
+ * deposit, and with nothing pending, a new quote.
+ */
+export type NextStep<Q extends ForFollowUp = Quote> =
+  | { kind: "deposit"; quote: Q }
+  | { kind: "follow-up"; quote: Q; daysSinceSent: number }
+  | { kind: "draft"; quote: Q; detail: string }
+  | { kind: "expired"; quote: Q }
+  | { kind: "waiting"; quote: Q; daysSinceSent: number }
+  | { kind: "paid"; quote: Q }
+  | { kind: "new" };
+
+export function nextStep<Q extends ForFollowUp>(quotes: readonly Q[], now: Date = new Date()): NextStep<Q> {
+  const today = mxDay(now) ?? "";
+  const pending = pendingFollowUps(quotes, now);
+  // Accepted: the one whose reminder is most overdue, otherwise the most recent (the list comes newest first).
+  const accepted = pending.find((p) => p.quote.status === "accepted")?.quote ?? quotes.find((q) => q.status === "accepted");
+  if (accepted) return { kind: "deposit", quote: accepted };
+  const due = pending.find((p) => p.quote.status === "sent");
+  if (due) return { kind: "follow-up", quote: due.quote, daysSinceSent: due.daysSinceSent };
+  const forgotten = forgottenDrafts(quotes, now)[0];
+  if (forgotten) return { kind: "draft", quote: forgotten.quote, detail: draftDetail(forgotten.days, forgotten.hours) };
+  const draft = quotes.find((q) => q.status === "draft");
+  if (draft) return { kind: "draft", quote: draft, detail: "Está en borrador: tu cliente todavía no la ve" };
+  const expired = quotes.find((q) => q.status === "sent" && q.overdue);
+  if (expired) return { kind: "expired", quote: expired };
+  const waiting = quotes.find((q) => q.status === "sent");
+  if (waiting) {
+    const sent = mxDay(sentDate(waiting)) ?? today;
+    return { kind: "waiting", quote: waiting, daysSinceSent: Math.max(0, diffDays(sent, today)) };
+  }
+  const paid = quotes.find((q) => q.status === "deposit_paid");
+  if (paid) return { kind: "paid", quote: paid };
+  return { kind: "new" };
+}

@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/* Folio impreso: mono en tinta azul. El marco queda solo para los sellos de estado. */
+/* Printed folio: mono in blue ink. The frame is kept only for status stamps. */
 export default function Folio({
   children,
   className,

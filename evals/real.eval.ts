@@ -1,14 +1,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CONTEXTO } from "@/tests/unit/helpers";
+import { CONTEXT } from "@/tests/unit/helpers";
 import { CASES } from "./cases";
 import { checkCase, failures, table, type CaseResult } from "./check";
 
 /**
- * Evals contra Claude real. Cada caso pasa por runAgent completo (prompt, tool use,
- * precios, PDF) con la nota como transcripción. Al final imprime la tabla de aciertos,
- * el consumo de tokens y guarda el detalle en evals/resultados/ (ignorado por git).
+ * Evals against the real Claude. Each case goes through the full runAgent (prompt, tool use,
+ * prices, PDF) with the note as the transcript. At the end it prints the table of results,
+ * the token usage and saves the detail in evals/results/ (ignored by git).
  */
 
 const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
@@ -18,7 +18,7 @@ const usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, calls: 0 };
 const realFetch = globalThis.fetch;
 
 beforeAll(() => {
-  // Cuenta tokens de cada llamada a Anthropic sin tocar el código del agente.
+  // Counts tokens of each Anthropic call without touching the agent code.
   globalThis.fetch = async (...args: Parameters<typeof fetch>) => {
     const res = await realFetch(...args);
     if (String(args[0]).includes("api.anthropic.com")) {
@@ -30,7 +30,7 @@ beforeAll(() => {
         usage.cacheWrite += body.usage?.cache_creation_input_tokens ?? 0;
         usage.cacheRead += body.usage?.cache_read_input_tokens ?? 0;
       } catch {
-        /* respuesta sin JSON */
+        /* response without JSON */
       }
     }
     return res;
@@ -42,23 +42,23 @@ afterAll(() => {
   if (!results.length) return;
   const order = new Map(CASES.map((c, i) => [c.id, i]));
   results.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-  const tokens = `Tokens: ${usage.calls} llamadas · entrada ${usage.input} · salida ${usage.output} · cache escrito ${usage.cacheWrite} · cache leído ${usage.cacheRead}`;
-  const report = `${table(results)}\n\n${tokens}\n\n${failures(results) || "Sin fallas."}\n`;
+  const tokens = `Tokens: ${usage.calls} calls · input ${usage.input} · output ${usage.output} · cache written ${usage.cacheWrite} · cache read ${usage.cacheRead}`;
+  const report = `${table(results)}\n\n${tokens}\n\n${failures(results) || "No failures."}\n`;
   console.log(`\n${report}`);
-  const dir = path.join(process.cwd(), "evals", "resultados");
+  const dir = path.join(process.cwd(), "evals", "results");
   mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   writeFileSync(path.join(dir, `${stamp}.md`), report);
   writeFileSync(path.join(dir, `${stamp}.json`), JSON.stringify({ usage, results, quotes: raw }, null, 2));
 });
 
-describe.skipIf(!hasKey).concurrent("evals del agente contra Claude real", () => {
+describe.skipIf(!hasKey).concurrent("agent evals against the real Claude", () => {
   for (const c of CASES) {
-    it(`${c.id}: ${c.titulo}`, async () => {
+    it(`${c.id}: ${c.title}`, async () => {
       const { runAgent } = await import("@/lib/agent");
-      const images = c.foto ? [{ buffer: readFileSync(path.join(process.cwd(), c.foto)), mimeType: "image/jpeg" }] : [];
-      const q = await runAgent({ images, note: c.nota }, CONTEXTO);
-      raw[c.id] = { items: q.items, faltantes: q.faltantes, trabajo: q.trabajo, mensaje: q.mensaje, steps: q.steps };
+      const images = c.photo ? [{ buffer: readFileSync(path.join(process.cwd(), c.photo)), mimeType: "image/jpeg" }] : [];
+      const q = await runAgent({ images, note: c.note }, CONTEXT);
+      raw[c.id] = { items: q.items, missing: q.missing, job: q.job, message: q.message, steps: q.steps };
       const r = checkCase(c, q);
       results.push(r);
       expect(r.checks.filter((x) => !x.ok)).toEqual([]);
@@ -66,8 +66,8 @@ describe.skipIf(!hasKey).concurrent("evals del agente contra Claude real", () =>
   }
 });
 
-describe.skipIf(hasKey)("evals sin llave", () => {
-  it("necesitan ANTHROPIC_API_KEY", () => {
-    console.log("Define ANTHROPIC_API_KEY para correr los evals contra Claude real.");
+describe.skipIf(hasKey)("evals without a key", () => {
+  it("need ANTHROPIC_API_KEY", () => {
+    console.log("Set ANTHROPIC_API_KEY to run the evals against the real Claude.");
   });
 });

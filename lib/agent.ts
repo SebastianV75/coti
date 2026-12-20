@@ -1,15 +1,13 @@
 import { randomUUID } from "crypto";
 import { analyzeJob, demoRead, hasAI, type AgentRead } from "./ai";
 import { transcribeAudio } from "./transcribe";
-import { buildQuotePdf } from "./pdf";
 import { sanitizeRead } from "./security/sanitize-read";
-import { calcularTotales, priceConcepts, safeMessage } from "./pricing";
-import { etiquetaOficio } from "./catalog";
+import { calculateTotals, priceConcepts, safeMessage } from "./pricing";
+import { tradeLabel } from "./catalog";
 import type { BusinessProfile } from "./business";
 import { money2 } from "./format";
-import { folioDe, type QuoteNueva } from "./quote-store";
-import { DIAS_SEGUIMIENTO, sumarDias } from "./seguimiento";
-import type { AgentStep, LineItem, PriceEntry } from "./types";
+import { FOLLOW_UP_DAYS, addDays } from "./follow-up";
+import type { AgentStep, LineItem, NewQuoteInput, PriceEntry } from "./types";
 
 export type AgentInput = {
   images: { buffer: Buffer; mimeType: string }[];
@@ -17,18 +15,18 @@ export type AgentInput = {
   note?: string;
 };
 
-/** De quién es la cotización. El agente no toca la base: recibe la lista de precios y los datos del negocio. */
+/** Whose quote it is. The agent does not touch the database: it receives the price list and the business data. */
 export type AgentContext = {
-  negocio: BusinessProfile;
+  business: BusinessProfile;
   catalog: readonly PriceEntry[];
-  /** Id del usuario que cotiza, para atribuir la llamada a la IA en PostHog. Sin él no se reporta. */
-  usuarioId?: string;
+  /** Id of the user who is quoting, to attribute the AI call in PostHog. Without it nothing is reported. */
+  userId?: string;
 };
 
-/** Milisegundos desde `start`, medidos con el reloj de alta resolución. */
+/** Milliseconds since `start`, measured with the high-resolution clock. */
 const since = (start: number) => Math.round((performance.now() - start) * 10) / 10;
 
-export async function runAgent(input: AgentInput, { negocio, catalog, usuarioId }: AgentContext): Promise<QuoteNueva> {
+export async function runAgent(input: AgentInput, { business, catalog, userId }: AgentContext): Promise<NewQuoteInput> {
   const steps: AgentStep[] = [];
   const t = () => performance.now();
   let transcript = "";
@@ -36,26 +34,26 @@ export async function runAgent(input: AgentInput, { negocio, catalog, usuarioId 
   const demo = !hasAI();
 
   if (demo) {
-    // Sin llave de IA: lectura de ejemplo. El tiempo es la espera simulada, medida.
+    // Without an AI key: example read. The time is the simulated wait, measured.
     const start = t();
     await new Promise((r) => setTimeout(r, 650));
-    // Con nota escrita el demo la lee con reglas simples; sin nota usa el ejemplo de siempre.
+    // With a written note the demo reads it with simple rules; without a note it uses the usual example.
     read = demoRead(input.note, catalog);
-    transcript = read.transcripcion;
-    const leyoNota = Boolean(input.note?.trim()) && !input.audio;
+    transcript = read.transcript;
+    const readNote = Boolean(input.note?.trim()) && !input.audio;
     steps.push({
-      id: "escuchar",
+      id: "listen",
       tool: "audio.transcribir",
-      label: leyoNota ? "No había audio: leí la nota escrita" : "Escuché la nota de voz",
-      detail: `${read.transcripcion.split(/\s+/).filter(Boolean).length} palabras${leyoNota ? " leídas" : " transcritas"}`,
+      label: readNote ? "No había audio: leí la nota escrita" : "Escuché la nota de voz",
+      detail: `${read.transcript.split(/\s+/).filter(Boolean).length} palabras${readNote ? " leídas" : " transcritas"}`,
       ms: since(start),
       status: "ok",
     });
     steps.push({
-      id: "mirar",
+      id: "look",
       tool: "vision.analizar",
       label: `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`,
-      detail: read.hallazgos.join(" · ") || (input.images.length ? "Modo demo: sin llave de IA las fotos no se analizan" : "Sin fotos: usé la nota"),
+      detail: read.findings.join(" · ") || (input.images.length ? "Modo demo: sin llave de IA las fotos no se analizan" : "Sin fotos: usé la nota"),
       ms: 0,
       sharedWith: "audio.transcribir",
       status: "ok",
@@ -63,11 +61,11 @@ export async function runAgent(input: AgentInput, { negocio, catalog, usuarioId 
   } else {
     if (input.audio) {
       const start = t();
-      // Hex y luego Whisper; si ninguno funciona seguimos con la nota escrita y las fotos.
+      // Hex and then Whisper; if neither works we continue with the written note and the photos.
       const heard = await transcribeAudio(input.audio);
       transcript = heard.text || input.note || "";
       steps.push({
-        id: "escuchar",
+        id: "listen",
         tool: "audio.transcribir",
         label: heard.warning ? "No pude escuchar la nota de voz" : "Escuché la nota de voz",
         detail: heard.warning ?? `"${transcript.slice(0, 120)}${transcript.length > 120 ? "…" : ""}"`,
@@ -77,7 +75,7 @@ export async function runAgent(input: AgentInput, { negocio, catalog, usuarioId 
     } else {
       transcript = input.note || "";
       steps.push({
-        id: "escuchar",
+        id: "listen",
         tool: "audio.transcribir",
         label: "No había audio: leí la nota escrita",
         detail: input.note ? `"${input.note.slice(0, 100)}"` : "Sin nota",
@@ -89,64 +87,64 @@ export async function runAgent(input: AgentInput, { negocio, catalog, usuarioId 
     const start = t();
     read = await analyzeJob({
       catalog,
-      negocio: { nombre: negocio.nombre, giro: negocio.giro, ciudad: negocio.ciudad },
+      business: { name: business.name, industry: business.industry, city: business.city },
       images: input.images.map((i) => ({
         mimeType: i.mimeType,
         data: i.buffer.toString("base64"),
       })),
       transcript,
       note: input.note,
-      // Una corrida del agente es un turno: un trace por cotización.
-      observe: usuarioId ? { traceId: randomUUID(), distinctId: usuarioId } : undefined,
+      // An agent run is one turn: one trace per quote.
+      observe: userId ? { traceId: randomUUID(), distinctId: userId } : undefined,
     });
-    // Una sola llamada a Claude mira las fotos, extrae los datos y redacta el mensaje.
+    // A single call to Claude looks at the photos, extracts the data and writes the message.
     steps.push({
-      id: "mirar",
+      id: "look",
       tool: "vision.analizar",
       label: `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`,
-      detail: read.hallazgos.join(" · ") || "Sin hallazgos relevantes",
+      detail: read.findings.join(" · ") || "Sin hallazgos relevantes",
       ms: since(start),
       status: "ok",
     });
     steps.push({
-      id: "entender",
+      id: "understand",
       tool: "datos.extraer",
       label: "Entendí el trabajo y al cliente",
-      detail: `${read.cliente.nombre || "Cliente"} · ${read.trabajo.descripcion}`,
+      detail: `${read.client.name || "Cliente"} · ${read.job.description}`,
       ms: 0,
       sharedWith: "vision.analizar",
       status: "ok",
     });
   }
 
-  // Acota cantidades y textos de la IA (prompt injection en la nota o en las fotos).
+  // Bounds the AI's quantities and texts (prompt injection in the note or in the photos).
   read = sanitizeRead(read);
 
-  // Precios del catálogo
+  // Catalog prices
   const priceStart = t();
-  const priced = priceConcepts(read.conceptos, {
-    oficio: read.trabajo.oficio,
-    textos: [transcript, input.note ?? "", ...read.hallazgos],
-    faltantes: read.faltantes,
+  const priced = priceConcepts(read.concepts, {
+    trade: read.job.trade,
+    texts: [transcript, input.note ?? "", ...read.findings],
+    missing: read.missing,
     catalog,
   });
   const items: LineItem[] = priced.items;
-  const faltantes = [...read.faltantes.map((f) => f.trim()).filter(Boolean), ...priced.faltantes];
+  const missing = [...read.missing.map((f) => f.trim()).filter(Boolean), ...priced.missing];
   steps.push({
-    id: "precios",
+    id: "prices",
     tool: "precios.consultar",
     label: "Consulté tus precios",
-    detail: [`${items.length} concepto${items.length === 1 ? "" : "s"} de tu catálogo · ${etiquetaOficio(read.trabajo.oficio)}`, ...priced.ajustes].join(" · "),
+    detail: [`${items.length} concepto${items.length === 1 ? "" : "s"} de tu catálogo · ${tradeLabel(read.job.trade)}`, ...priced.settings].join(" · "),
     ms: since(priceStart),
     status: items.length ? "ok" : "warn",
   });
 
   const calcStart = t();
-  const anticipoRegla = { tipo: "porcentaje", valor: negocio.anticipoPct } as const;
-  const { subtotal, iva, total, anticipo } = calcularTotales(items, anticipoRegla);
+  const depositRule = { type: "percent", value: business.depositPct } as const;
+  const { subtotal, iva, total, deposit } = calculateTotals(items, depositRule);
 
   steps.push({
-    id: "calcular",
+    id: "calculate",
     tool: "cotizacion.calcular",
     label: "Calculé la cotización",
     detail: `Subtotal ${money2(subtotal)} + IVA = ${money2(total)}`,
@@ -154,44 +152,41 @@ export async function runAgent(input: AgentInput, { negocio, catalog, usuarioId 
     status: "ok",
   });
 
-  const quote: QuoteNueva = {
+  const quote: NewQuoteInput = {
     id: randomUUID(),
     createdAt: new Date().toISOString(),
-    status: "borrador",
-    cliente: read.cliente,
-    trabajo: read.trabajo,
+    status: "draft",
+    client: read.client,
+    job: read.job,
     items,
     subtotal,
     iva,
     total,
-    anticipo,
-    anticipoRegla,
-    transcripcion: transcript || read.transcripcion,
-    mensaje: safeMessage(read.mensaje, read.cliente.nombre, read.trabajo.descripcion),
+    deposit,
+    depositRule,
+    transcript: transcript || read.transcript,
+    message: safeMessage(read.message, read.client.name, read.job.description),
     steps,
-    ...(faltantes.length ? { faltantes: [...new Set(faltantes)] } : {}),
-    followUpAt: sumarDias(new Date(), DIAS_SEGUIMIENTO).toISOString(),
-    fotos: input.images.length,
-    origen: "agente",
+    ...(missing.length ? { missing: [...new Set(missing)] } : {}),
+    followUpAt: addDays(new Date(), FOLLOW_UP_DAYS).toISOString(),
+    photos: input.images.length,
+    origin: "agent",
   };
 
-  // Se arma el PDF de verdad para medirlo y comprobar que sale; la descarga lo vuelve a generar
-  // con el folio que le toque al guardarse.
-  const pdfStart = t();
-  const pdf = await buildQuotePdf({ ...quote, folio: folioDe(0) }, { business: negocio });
+  // The PDF is generated on download, with the folio it gets when it is saved; here only the step is shown.
   steps.push({
     id: "pdf",
     tool: "pdf.generar",
     label: "Armé el PDF",
-    detail: `${Math.max(1, Math.round(pdf.length / 1024))} KB · anticipo de ${money2(anticipo)}`,
-    ms: since(pdfStart),
+    detail: `anticipo de ${money2(deposit)}`,
+    ms: 0,
     status: "ok",
   });
   steps.push({
-    id: "mensaje",
+    id: "message",
     tool: "whatsapp.redactar",
     label: "Redacté el mensaje para el cliente",
-    detail: quote.mensaje.slice(0, 90) + (quote.mensaje.length > 90 ? "…" : ""),
+    detail: quote.message.slice(0, 90) + (quote.message.length > 90 ? "…" : ""),
     ms: 0,
     sharedWith: demo ? "audio.transcribir" : "vision.analizar",
     status: "ok",

@@ -20,7 +20,7 @@ function CollapsibleTrigger({
   )
 }
 
-/* Abre en 200 ms y cierra en 150 ms: el sistema responde rápido al cerrar. */
+/* `clip` and not `hidden`: a save bar stuck to the bottom keeps working inside. Opens in 200 ms and closes in 150 ms: the system responds quickly on close. */
 function CollapsibleContent({
   className,
   ...props
@@ -29,7 +29,7 @@ function CollapsibleContent({
     <CollapsiblePrimitive.CollapsibleContent
       data-slot="collapsible-content"
       className={cn(
-        "overflow-hidden ease-out data-[state=open]:animate-collapsible-down data-[state=open]:duration-200 data-[state=closed]:animate-collapsible-up data-[state=closed]:duration-150",
+        "overflow-clip ease-out data-[state=open]:animate-collapsible-down data-[state=open]:duration-200 data-[state=closed]:animate-collapsible-up data-[state=closed]:duration-150",
         className
       )}
       {...props}

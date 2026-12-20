@@ -1,0 +1,72 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { photoNotice } from "@/components/new-quote/photo-notice";
+import { readCapture, type Photo } from "@/components/new-quote/capture";
+import { compressImages } from "@/lib/client/compress-image";
+
+const MAX_PHOTOS = 6;
+const withUrl = (file: File): Photo => ({ file, url: URL.createObjectURL(file) });
+const revoke = (photos: Photo[]) => photos.forEach((p) => URL.revokeObjectURL(p.url));
+
+/** The job's photos: they are filtered, reduced and saved up to 6. */
+export function usePhotos(business: string) {
+  const [{ photos, notice }, setStatus] = useState<{ photos: Photo[]; notice: string | null }>(() => ({
+    photos: readCapture(business).photos,
+    notice: null,
+  }));
+
+  // On leaving, the previews of what is not kept (it already became a quote) are released.
+  const shown = useRef(photos);
+  useEffect(() => {
+    shown.current = photos;
+  }, [photos]);
+  useEffect(
+    () => () => {
+      const kept = readCapture(business).photos;
+      revoke(shown.current.filter((p) => !kept.includes(p)));
+    },
+    [business]
+  );
+
+  const add = useCallback(async (files: FileList | File[]) => {
+    const everything = Array.from(files);
+    setStatus((prev) => ({ ...prev, notice: null }));
+    // All are processed: one that does not open must not take the place of a good one.
+    const images = everything.filter((f) => f.type.startsWith("image/"));
+    const compressed = await compressImages(images);
+    const good = compressed.filter((f) => f !== null);
+    const rejected = [
+      ...everything.filter((f) => !f.type.startsWith("image/")),
+      ...images.filter((_, i) => !compressed[i]),
+    ].map((f) => f.name);
+
+    setStatus((prev) => {
+      const free = Math.max(0, MAX_PHOTOS - prev.photos.length);
+      return {
+        photos: [...prev.photos, ...good.slice(0, free).map(withUrl)],
+        notice: photoNotice(rejected, Math.max(0, good.length - free)),
+      };
+    });
+  }, []);
+
+  return {
+    photos,
+    notice,
+    add,
+    /** Photos already reduced, from a saved draft: they go before whatever was added meanwhile. */
+    restore: (files: File[]) => {
+      const saved = files.map(withUrl);
+      setStatus((prev) => ({ ...prev, photos: [...saved, ...prev.photos].slice(0, MAX_PHOTOS) }));
+    },
+    remove: (url: string) => {
+      URL.revokeObjectURL(url);
+      setStatus((prev) => ({ photos: prev.photos.filter((x) => x.url !== url), notice: null }));
+    },
+    clear: () => {
+      revoke(photos);
+      setStatus((prev) => ({ ...prev, photos: [] }));
+    },
+    removeNotice: () => setStatus((prev) => ({ ...prev, notice: null })),
+  };
+}

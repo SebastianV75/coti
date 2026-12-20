@@ -1,10 +1,10 @@
 /**
- * Error con código HTTP y mensaje seguro para mostrar al usuario.
- * Todo lo que no sea un AppError se trata como falla interna y no se filtra.
+ * Error with an HTTP code and a message that is safe to show to the user.
+ * Anything that is not an AppError is treated as an internal failure and is not leaked.
  */
 export class AppError extends Error {
   readonly status: number;
-  /** Cabeceras extra de la respuesta (p. ej. Retry-After en un 429). */
+  /** Extra response headers (e.g. Retry-After on a 429). */
   readonly headers?: Record<string, string>;
   constructor(message: string, status = 500, headers?: Record<string, string>) {
     super(message);
@@ -14,9 +14,9 @@ export class AppError extends Error {
   }
 }
 
-/** Falla de la IA o de un servicio externo (502 si respondió mal, 503 si no está disponible, 504 si tardó demasiado). */
+/** Failure of the AI or an external service (502 if it answered badly, 503 if unavailable, 504 if it took too long). */
 export class AiError extends AppError {
-  /** true si repetir la llamada una vez tiene sentido (saturación, 5xx, red). */
+  /** true if repeating the call once makes sense (overload, 5xx, network). */
   readonly retryable: boolean;
   constructor(message: string, status: 502 | 503 | 504 = 502, retryable = false) {
     super(message, status);
@@ -28,11 +28,11 @@ export class AiError extends AppError {
 export const INTERNAL_MESSAGE = "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento.";
 
 /**
- * Respuesta de error uniforme: `{ error: string }`. Con `Response` y no `NextResponse`: lib/schemas.ts
- * llega al navegador, y `next/server` sumaba 26 kB a la pantalla de cotización.
+ * Uniform error response: `{ error: string }`. With `Response` and not `NextResponse`: lib/schemas.ts
+ * reaches the browser, and `next/server` added 26 kB to the quote screen.
  *
- * 502 y 504 salen como 500: Cloudflare cambia el cuerpo de esos dos por su propia página y la
- * persona no vería el mensaje.
+ * 502 and 504 go out as 500: Cloudflare replaces the body of those two with its own page and the
+ * person would not see the message.
  */
 export function errorResponse(message: string, status: number, headers?: Record<string, string>) {
   const visible = status === 502 || status === 504 ? 500 : status;
@@ -40,14 +40,14 @@ export function errorResponse(message: string, status: number, headers?: Record<
 }
 
 declare global {
-  /** Lo pone instrumentation.ts en el servidor para mandar las fallas internas a PostHog. */
-  var cotiReportarError: ((err: unknown) => void) | undefined;
+  /** instrumentation.ts sets it on the server to send internal failures to PostHog. */
+  var cotiReportError: ((err: unknown) => void) | undefined;
 }
 
-/** Convierte cualquier excepción en una respuesta segura (sin stack ni rutas internas). */
+/** Converts any exception into a safe response (no stack or internal paths). */
 export function toErrorResponse(err: unknown, context = "api") {
   if (err instanceof AppError) return errorResponse(err.message, err.status, err.headers);
-  console.error(`[coti] error en ${context}:`, err);
-  globalThis.cotiReportarError?.(err);
+  console.error(`[coti] error in ${context}:`, err);
+  globalThis.cotiReportError?.(err);
   return errorResponse(INTERNAL_MESSAGE, 500);
 }

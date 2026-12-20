@@ -1,0 +1,560 @@
+import path from "node:path";
+import type { Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
+
+const PHOTO = path.join(__dirname, "fixtures", "rooftop.jpg");
+
+// Fixed result of demo mode (lib/ai.ts demoRead): 4 concepts from the catalog.
+const DEMO = { subtotal: 22720, iva: 3635.2, total: 26355.2, deposit: 13177.6 };
+
+const STEPS = [
+  // With a written note and no audio, the agent says it read the note.
+  /Escuché la nota de voz|No había audio: leí la nota escrita/,
+  /Leí \d+ fotos? del trabajo/,
+  "Consulté tus precios",
+  "Calculé la cotización",
+  "Armé el PDF",
+  "Redacté el mensaje para el cliente",
+];
+
+async function waitForQuote(page: Page) {
+  const console = page.getByRole("complementary");
+  for (const step of STEPS) {
+    await expect(console.getByText(step)).toBeVisible();
+  }
+  await expect(console.getByText("Listo", { exact: true })).toBeVisible();
+  await expect(console.getByText("Demo", { exact: true })).toBeVisible();
+  return console;
+}
+
+test.describe("Nueva cotización (/nueva)", () => {
+  test("with a photo: the agent shows its steps and reaches the quote", { tag: "@smoke" }, async ({ page }) => {
+    await page.goto("/nueva");
+    const generate = page.getByRole("button", { name: "Generar cotización" });
+    await expect(generate).toBeDisabled();
+    await expect(page.getByText("Agrega una foto, una nota de voz o una nota escrita.")).toBeVisible();
+
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+    await expect(generate).toBeEnabled();
+
+    await generate.click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeDisabled();
+
+    const console = await waitForQuote(page);
+    await expect(console.getByText("Total con IVA")).toBeVisible();
+    // With cents, same as in the quote and the PDF: $13,177.60, not $13,178.
+    await expect(console.getByText(mx2(DEMO.total), { exact: true })).toBeVisible();
+    await expect(console).toContainText(`Anticipo para arrancar: ${mx2(DEMO.deposit)}`);
+    await expect(console).toContainText(`Subtotal ${mx2(DEMO.subtotal)} + IVA = ${mx2(DEMO.total)}`);
+
+    await expect(console.getByText("Cotización lista")).toBeVisible();
+    const folio = ((await console.getByText(/^COT-\d{4}-\d{4}$/).textContent()) ?? "").trim();
+
+    await console.getByRole("link", { name: /Ver la cotización completa/ }).click();
+    await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { level: 1, name: /Laura Mendoza/ })).toBeVisible();
+    await expect(page.getByText(folio).first()).toBeVisible();
+    await expect(page.getByRole("main").getByText("Borrador", { exact: true })).toBeVisible();
+
+    // The quote was saved with a photo and the demo amounts.
+    const id = page.url().split("/").pop()!;
+    const q = await getQuote(page.request, id);
+    expect(q.photos).toBe(1);
+    expect(q.folio).toBe(folio);
+    expect(q.total).toBe(DEMO.total);
+    expect(q.steps).toHaveLength(STEPS.length);
+  });
+
+  test("with a recorded voice note (simulated microphone) and photo", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Borrar y grabar otra vez" })).toBeVisible();
+
+    const httpRequest = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/quotes");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    const body = (await httpRequest).postDataBuffer()!.toString("latin1");
+    expect(body).toContain('name="audio"');
+    expect(body).toContain('name="photos"');
+
+    await waitForQuote(page);
+    await page.getByRole("link", { name: /Ver la cotización completa/ }).click();
+    await expect(page).toHaveURL(/\/cotizacion\//);
+  });
+
+  test("with only a written note (no photo or audio)", { tag: "@smoke" }, async ({ page }) => {
+    await page.goto("/nueva");
+    const generate = page.getByRole("button", { name: "Generar cotización" });
+    const note = page.getByLabel(/Nota escrita/);
+
+    await note.fill("ok");
+    await expect(generate).toBeDisabled();
+
+    await note.fill("Pintar la sala de Roberto, 40 metros");
+    await expect(generate).toBeEnabled();
+    await generate.click();
+    await waitForQuote(page);
+    await page.getByRole("link", { name: /Ver la cotización completa/ }).click();
+    await expect(page).toHaveURL(/\/cotizacion\//);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+
+  test("Usar el ejemplo: loads photo, voice note and note, runs the agent and reaches the quote", { tag: "@mobile" }, async ({ page }, info) => {
+    await page.goto("/nueva");
+    await expect(page.getByRole("heading", { name: /¿Primera vez\?/ })).toBeVisible();
+    const generate = page.getByRole("button", { name: "Generar cotización" });
+    await expect(generate).toBeDisabled();
+
+    await page.getByRole("button", { name: "Usar el ejemplo" }).click();
+    // What was loaded is seen before anything runs.
+    await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Nota de ejemplo/)).toBeVisible();
+    await expect(page.locator("audio")).toHaveCount(1);
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue(/Ricardo Ortega.*8 por 12/);
+    await expect(generate).toBeEnabled();
+    // The console explains what it is going to do on desktop; on a phone it appears only on generating.
+    const plan = page.getByText("Cuando le des generar", { exact: false });
+    if (info.project.name === "mobile") await expect(plan).toBeHidden();
+    else await expect(plan).toBeVisible();
+
+    // It is the usual flow: the same POST with photo, audio and note.
+    const httpRequest = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/quotes");
+    await generate.click();
+    const body = (await httpRequest).postDataBuffer()!.toString("latin1");
+    expect(body).toContain('name="photos"');
+    expect(body).toContain('name="audio"');
+    expect(body).toContain('name="note"');
+
+    const console = await waitForQuote(page);
+    await expect(console.getByText("Cotización lista")).toBeVisible();
+    await console.getByRole("link", { name: /Ver la cotización completa/ }).click();
+    await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { level: 1, name: /Ricardo Ortega/ })).toBeVisible();
+
+    const q = await getQuote(page.request, page.url().split("/").pop()!);
+    expect(q.photos).toBe(1);
+    expect(q.client.name).toBe("Ricardo Ortega");
+    expect(q.job.trade).toBe("impermeabilizacion");
+    expect(q.items.find((i) => i.description === "Limpieza y preparación de superficie")?.quantity).toBe(96);
+    expect(q.steps).toHaveLength(STEPS.length);
+  });
+
+  test("removing the example leaves the form empty", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Usar el ejemplo" }).click();
+    await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Quitar ejemplo" }).click();
+    await expect(page.getByRole("heading", { name: /¿Primera vez\?/ })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await expect(page.locator("audio")).toHaveCount(0);
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
+  });
+
+  test("with the example, if the usage limit responds 429 the API message is shown", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 429/);
+    const message = "Vas muy rápido: ya armaste varias cotizaciones seguidas. Espera unos minutos y vuelve a intentarlo.";
+    await page.route("**/api/quotes", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 429, contentType: "application/json", headers: { "Retry-After": "300" }, body: JSON.stringify({ error: message }) })
+        : route.continue()
+    );
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Usar el ejemplo" }).click();
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+
+    const alert = page.getByRole("alert").filter({ hasText: message });
+    await expect(alert).toBeVisible();
+    // Without "revisa tu conexión": the notice already says what to do.
+    await expect(alert).not.toContainText("conexión");
+    await expect(page.getByText("Se detuvo")).toBeVisible();
+    await expect(page.getByText(/Espera unos minutos y toca/)).toBeVisible();
+    // What was loaded is still there and can be retried.
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test("remove a photo before generating", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles([PHOTO, PHOTO]);
+    await expect(page.getByText("2/6", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Quitar foto 1" }).click();
+    await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Quitar foto 1" }).click();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
+  });
+
+  test("if the server fails it shows the error and allows retrying", async ({ page, allowConsole }) => {
+    // The browser logs the simulated 500 response as a resource error: it is expected here.
+    allowConsole.push(/status of 500/);
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+
+    let fail = true;
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() === "POST" && fail) {
+        fail = false;
+        await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Error inesperado" }) });
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeVisible();
+    await expect(page.getByText("Se detuvo")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+    // What was entered is still there.
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
+
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await waitForQuote(page);
+  });
+
+  test("on a phone there is no horizontal overflow before or after generating", { tag: "@mobile" }, async ({ page }) => {
+    await page.goto("/nueva");
+    await expectNoHorizontalOverflow(page);
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await waitForQuote(page);
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
+test.describe("Nueva cotización: send it from the ticket", () => {
+  async function ticketId(page: Page) {
+    const href = await page.getByRole("link", { name: /Ver la cotización completa/ }).getAttribute("href");
+    return href!.split("/").pop()!;
+  }
+
+  test("with a phone: Enviar por WhatsApp opens wa.me and marks it as sent", { tag: "@smoke" }, async ({ page, externalHits }) => {
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Pintar la sala para Mario Pérez, su cel 33 1234 5678, 40 metros");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await waitForQuote(page);
+    const id = await ticketId(page);
+
+    const send = page.getByRole("link", { name: "Enviar por WhatsApp" });
+    await expect(send).toHaveAttribute("href", /localhost%3A\d+%2Fpagar%2F/);
+    const popup = page.waitForEvent("popup");
+    await send.click();
+    await popup;
+    expect(externalHits.some((u) => u.startsWith("https://wa.me/523312345678?text="))).toBe(true);
+
+    await expect(page.getByRole("status").filter({ hasText: "Quedó como enviada" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
+    await expect.poll(async () => (await getQuote(page.request, id)).status).toBe("sent");
+  });
+
+  test("without a phone: it asks for it right there, saves it and lets it be sent", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Pintar la sala de la casa, unos 30 metros");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await waitForQuote(page);
+    const id = await ticketId(page);
+
+    const form = page.getByRole("form", { name: "Teléfono para mandarla" });
+    const sendWithoutPhone = form.getByRole("button", { name: "Enviar por WhatsApp" });
+    await expect(sendWithoutPhone).toBeDisabled();
+    await expect(sendWithoutPhone).toHaveAccessibleDescription("La nota no traía el teléfono del cliente.");
+
+    const field = form.getByLabel("¿A qué número se la mando?");
+    await field.fill("33 12");
+    await form.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(form).toContainText("10 dígitos");
+
+    await field.fill("33 4455 6677");
+    await form.getByRole("button", { name: "Guardar", exact: true }).click();
+    const send = page.getByRole("link", { name: "Enviar por WhatsApp" });
+    await expect(send).toBeFocused();
+    await expect(send).toHaveAttribute("href", /^https:\/\/wa\.me\/523344556677\?text=/);
+    expect((await getQuote(page.request, id)).client.phone).toBe("523344556677");
+    // Saving the phone does not send it: it stays a draft until Enviar is tapped.
+    expect((await getQuote(page.request, id)).status).toBe("draft");
+  });
+});
+
+test.describe("Nueva cotización: notices and limits", () => {
+  test("before generating, the steps are in the infinitive", { tag: "@mobile" }, async ({ page }, info) => {
+    await page.goto("/nueva");
+    const console = page.getByRole("complementary");
+    // On a phone the console appears only on generating: it does not push the button down.
+    if (info.project.name === "mobile") {
+      await expect(console).toBeHidden();
+      return;
+    }
+    await expect(console.getByText("Escuchar la nota de voz")).toBeVisible();
+    await expect(console.getByText("Armar el PDF")).toBeVisible();
+    await expect(console.getByText("Escuchando la nota de voz")).toHaveCount(0);
+  });
+
+  test("with the quote ready, generating again waits for something to change", async ({ page }) => {
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await note.fill("Pintar la sala de Roberto, 40 metros");
+    const generate = page.getByRole("button", { name: "Generar cotización" });
+    await generate.click();
+    await waitForQuote(page);
+    // Another tap would create a duplicate.
+    await expect(generate).toBeDisabled();
+    await expect(page.getByText("Ya está lista. Cambia las fotos o las notas para armar otra.")).toBeVisible();
+
+    await note.fill("Pintar la sala de Roberto, 45 metros");
+    await expect(generate).toBeEnabled();
+  });
+
+  test("a fake image is discarded and the extra photos are counted", async ({ page }) => {
+    await page.goto("/nueva");
+    const zone = page.getByLabel("Tomar o subir foto");
+    const notifications = page.getByRole("status");
+
+    await zone.setInputFiles({ name: "falso.png", mimeType: "image/png", buffer: Buffer.from("no soy una foto") });
+    await expect(notifications.filter({ hasText: "“falso.png” no es una foto" })).toBeVisible();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
+
+    await zone.setInputFiles(Array<string>(8).fill(PHOTO));
+    await expect(page.getByText("6/6", { exact: true })).toBeVisible();
+    await expect(notifications.filter({ hasText: "Solo caben 6 fotos; 2 no se añadieron." })).toBeVisible();
+  });
+
+  test("a file that is not a photo is flagged instead of ignored", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles({ name: "presupuesto.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+    await expect(page.getByRole("status").filter({ hasText: "“presupuesto.pdf” no es una foto" })).toBeVisible();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+
+    // When a valid photo is added, the notice goes away.
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByText(/no es una foto/)).toHaveCount(0);
+  });
+
+  test("the written note has the same limit as the server and warns near the cap", async ({ page }) => {
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await expect(note).toHaveAttribute("maxlength", "2000");
+    await note.fill("a".repeat(1700));
+    await expect(page.getByText("1,700 de 2,000 caracteres")).toBeVisible();
+  });
+
+  test("if the server responds with something that is not from Coti (502 with HTML), it does not blame the internet", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 502/);
+    await page.route("**/api/quotes", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 502, contentType: "text/html", body: "<html><body>Bad Gateway</body></html>" })
+        : route.continue()
+    );
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    const alert = page.getByRole("alert").filter({ hasText: "Coti no respondió bien" });
+    await expect(alert).toBeVisible();
+    await expect(alert).not.toContainText("internet");
+    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+  });
+
+  test("without a connection it does say so", async ({ page, allowConsole }) => {
+    allowConsole.push(/Failed to fetch|ERR_FAILED|net::/);
+    await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "No hubo conexión con Coti" })).toBeVisible();
+  });
+
+  test("the photo can be chosen from the gallery: the field does not force the camera", async ({ page }) => {
+    await page.goto("/nueva");
+    const field = page.getByLabel("Tomar o subir foto");
+    await expect(field).toHaveAttribute("accept", "image/*");
+    await expect(field).not.toHaveAttribute("capture", /.*/);
+  });
+});
+
+test.describe("Nueva cotización: nothing is lost", () => {
+  const generate = (page: Page) => page.getByRole("button", { name: "Generar cotización" });
+  const pending = (page: Page) => page.getByRole("region", { name: "Cotizaciones por mandar" });
+  /** Each test uses its own note: the demo copies it to the transcript and that is how its quotes are counted. */
+  const countWith = async (page: Page, note: string) => {
+    const quotes = await listQuotes(page.request);
+    const details = await Promise.all(quotes.slice(0, 5).map((q) => getQuote(page.request, q.id)));
+    return details.filter((q) => q.transcript.includes(note)).length;
+  };
+
+  test("reloading keeps the photo, the voice note and the written note; starting over deletes them", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeInViewport();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    // The photo is really painted: its preview URL is new.
+    await expect.poll(() => page.getByRole("img", { name: "Foto 1" }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.getByText(/Nota grabada · [1-9]\d* s/)).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
+    await expect(generate(page)).toBeEnabled();
+    await expectNoHorizontalOverflow(page);
+
+    await page.getByRole("button", { name: "Empezar de cero" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Empezar de cero" }).click();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await page.reload();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+  });
+
+  test("the recovered draft is sent whole, and once generated it does not come back", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await generate(page).click();
+    await waitForQuote(page);
+    const id = (await page.getByRole("link", { name: /Ver la cotización completa/ }).getAttribute("href"))!.split("/").pop()!;
+    expect((await getQuote(page.request, id)).photos).toBe(1);
+    await page.reload();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+    await expect(pending(page)).toHaveCount(0);
+  });
+
+  test("what is being recorded when the phone is pocketed is not lost either", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[2-9]/)).toBeVisible();
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(500);
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+  });
+
+  test("without signal it stays waiting, frees the form and goes out on its own when it returns", async ({ page, context, allowConsole }) => {
+    allowConsole.push(/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/);
+    const note = "Pintar la barda de Lucía, 31 metros";
+    await page.goto("/nueva");
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await expect(page.getByRole("status").filter({ hasText: "Sin señal." })).toContainText("se manda sola");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill(note);
+    await generate(page).click();
+
+    await expect(pending(page)).toContainText("Pendiente de mandar");
+    await expect(pending(page)).toContainText(`1 foto · “${note}”`);
+    await expect(pending(page)).toBeFocused();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    // Retrying without signal changes nothing.
+    await page.getByRole("button", { name: "Reintentar ahora" }).click();
+    await expect(pending(page)).toContainText("Pendiente de mandar");
+
+    await context.setOffline(false);
+    await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    await expect(pending(page)).toHaveCount(0);
+    expect(await countWith(page, note)).toBe(1);
+    await page.getByRole("button", { name: "Ver", exact: true }).click();
+    await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
+  });
+
+  test("if the server received it but the response was lost, the resend does not duplicate it", async ({ page, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    const note = "Cambiar el tinaco de Ernesto, 2 piezas";
+    let lost = 0;
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST" || lost > 0) return route.continue();
+      lost++;
+      await route.fetch();
+      await route.abort("failed");
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill(note);
+    await generate(page).click();
+    await expect(pending(page)).toContainText("Pendiente de mandar");
+    expect(await countWith(page, note)).toBe(1);
+
+    // It survives closing the page, and from any screen it goes out on its own.
+    await page.goto("/");
+    await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    expect(lost).toBe(1);
+    expect(await countWith(page, note)).toBe(1);
+  });
+
+  test("on the other screens it says that there are quotes left to send", async ({ page, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Poner el piso de la cocina, 14 metros");
+    await generate(page).click();
+    await expect(pending(page)).toBeVisible();
+
+    await page.goto("/precios");
+    const strip = page.getByRole("status").filter({ hasText: "Tienes 1 cotización por mandar." });
+    await expect(strip).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await strip.getByRole("link", { name: "Revisar" }).click();
+    await expect(page).toHaveURL(/\/nueva$/);
+    await pending(page).getByRole("button", { name: "Descartar" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
+    await expect(pending(page)).toHaveCount(0);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(pending(page)).toHaveCount(0);
+  });
+
+  test("if the phone does not let anything be saved, it says so and still generates", async ({ page }) => {
+    await page.addInitScript(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("No space", "QuotaExceededError");
+      };
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await expect(page.getByText(/no dejó guardar el borrador/)).toBeVisible();
+    await generate(page).click();
+    await waitForQuote(page);
+  });
+
+  test("on a phone, the camera opens with a single tap and the example does not replace a job of one's own", async ({ page }, info) => {
+    await page.goto("/nueva");
+    const camera = page.getByLabel("Tomar foto");
+    if (info.project.name === "mobile") {
+      await expect(page.getByText("Tomar foto")).toBeInViewport();
+      await expect(page.getByRole("button", { name: "Grabar nota de voz" })).toBeInViewport();
+      await expect(page.getByLabel(/Nota escrita/)).toBeInViewport();
+      await expect(camera).toHaveAttribute("capture", "environment");
+      await camera.setInputFiles(PHOTO);
+    } else {
+      await expect(page.getByText("Tomar foto")).toBeHidden();
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    }
+    await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Usar el ejemplo" })).toBeDisabled();
+  });
+});

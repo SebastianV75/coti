@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronDownIcon, LinkIcon, XCircleIcon } from "lucide-react";
+import { ChevronDownIcon, LinkIcon, TagsIcon, XCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ButtonFaces } from "@/components/ui/button-faces";
 import {
@@ -21,6 +21,16 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function ToastDemo() {
   return (
@@ -44,12 +54,12 @@ export function ToastDemo() {
   );
 }
 
-/* El ancho no cambia entre caras: el botón no brinca al guardar. */
+/* The width does not change between faces: the button does not jump on save. */
 export function ButtonFacesDemo() {
-  const [guardado, setGuardado] = useState(false);
+  const [saved, setSaved] = useState(false);
   return (
-    <Button variant="outline" onClick={() => setGuardado((v) => !v)}>
-      <ButtonFaces active={guardado ? "listo" : "guardar"} faces={{ guardar: "Guardar cambios", listo: "Guardado" }} />
+    <Button variant="outline" onClick={() => setSaved((v) => !v)}>
+      <ButtonFaces active={saved ? "ready" : "save"} faces={{ save: "Guardar cambios", ready: "Guardado" }} />
     </Button>
   );
 }
@@ -77,6 +87,32 @@ export function ConfirmDemo() {
   );
 }
 
+export function SheetDemo() {
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="ghost-muted">Cambiar anticipo</Button>
+      </SheetTrigger>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>Cambiar anticipo</SheetTitle>
+          <SheetDescription className="tnum">Total con IVA: $12,180.00.</SheetDescription>
+        </SheetHeader>
+        <div className="flex gap-2 border-t-[1.5px] border-dashed border-cut pt-5">
+          <SheetClose asChild>
+            <Button variant="outline" className="flex-1">
+              Cancelar
+            </Button>
+          </SheetClose>
+          <SheetClose asChild>
+            <Button className="flex-1">Guardar</Button>
+          </SheetClose>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 export function CollapsibleDemo() {
   const [open, setOpen] = useState(false);
   return (
@@ -101,5 +137,20 @@ export function CollapsibleDemo() {
         </p>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+export function TooltipDemo() {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="outline" size="icon" aria-label="Mis precios">
+            <TagsIcon />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="right">Mis precios</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

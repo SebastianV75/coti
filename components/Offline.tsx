@@ -1,0 +1,90 @@
+"use client";
+
+import { useEffect, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { CloudUploadIcon, WifiOffIcon } from "lucide-react";
+import { toast } from "sonner";
+import AppLink from "@/components/AppLink";
+import Container from "@/components/Container";
+import { getNonePending, getPending, openOutbox, subscribePending } from "@/lib/client/outbox";
+import { useRefresh } from "@/lib/client/refresh";
+import { money2 } from "@/lib/format";
+
+function subscribe(notify: () => void) {
+  window.addEventListener("online", notify);
+  window.addEventListener("offline", notify);
+  return () => {
+    window.removeEventListener("online", notify);
+    window.removeEventListener("offline", notify);
+  };
+}
+
+/**
+ * Strip under the bar when the phone loses signal (rooftops, basements, bare job sites) or there are quotes left to
+ * send. It says what happens to what is being filled in, so nobody closes the screen and loses it.
+ * Being on every screen, it also starts the outbox of the business and announces the quotes that finish on their own.
+ * On the server a connection is assumed: that way nothing changes on hydration.
+ */
+export default function Offline({ business }: { business?: string }) {
+  const online = useSyncExternalStore(
+    subscribe,
+    () => navigator.onLine,
+    () => true
+  );
+  const pending = useSyncExternalStore(subscribePending, getPending, getNonePending);
+  const capturing = usePathname() === "/nueva";
+  const router = useRouter();
+  const refresh = useRefresh();
+
+  useEffect(() => {
+    if (!business) return;
+    void openOutbox(business, (quote) => {
+      refresh();
+      toast.success("Tu cotización está lista", {
+        description: `${quote.client.name || "Cliente sin nombre"} · ${money2(quote.total)}`,
+        action: { label: "Ver", onClick: () => router.push(`/cotizacion/${quote.id}`) },
+        // Sonner stops the clock while the app is in the background.
+        duration: 15_000,
+        classNames: { description: "!text-inverse-foreground/80", actionButton: "!h-11 !px-4 !text-sm" },
+      });
+    });
+  }, [business, refresh, router]);
+
+  const count = business ? pending.length : 0;
+  const quotes = count === 1 ? "1 cotización" : `${count} cotizaciones`;
+  // On /nueva each one already has its notice, with what can be done.
+  const showPending = count > 0 && !capturing;
+  const sending = pending.some((p) => p.sending);
+  return (
+    <div role="status" aria-live="polite">
+      {(!online || showPending) && (
+        <div className="animate-fade-in border-t-[1.5px] border-dashed border-cut bg-warning-soft text-warning">
+          <Container className="type-body-sm flex items-center gap-2 py-2">
+            {online ? (
+              <CloudUploadIcon aria-hidden className="size-4 shrink-0" />
+            ) : (
+              <WifiOffIcon aria-hidden className="size-4 shrink-0" />
+            )}
+            <span className="min-w-0 flex-1">
+              {!online && <b className="font-semibold">Sin señal. </b>}
+              {showPending
+                ? online
+                  ? sending
+                    ? `Armando ${quotes}…`
+                    : `Tienes ${quotes} por mandar.`
+                  : `Tienes ${quotes} por mandar: ${count === 1 ? "sale sola" : "salen solas"} cuando vuelva.`
+                : capturing
+                  ? "Captura y genera: se manda sola cuando vuelva."
+                  : "Lo que llenes sigue aquí; guárdalo cuando vuelva."}
+            </span>
+            {showPending && (
+              <AppLink href="/nueva" className="hit-44 shrink-0 font-semibold underline underline-offset-3">
+                Revisar
+              </AppLink>
+            )}
+          </Container>
+        </div>
+      )}
+    </div>
+  );
+}

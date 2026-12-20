@@ -20,14 +20,44 @@ const config = [
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
-    // Un solo camino para `cn`. `shadcn add` lo importa de "cn": hay que cambiarlo al agregar un componente.
+    // A single path for `cn`. `shadcn add` imports it from "cn": it has to be changed when adding a component.
     files: ["app/**", "components/**"],
     rules: {
       "no-restricted-imports": ["error", { paths: [{ name: "cn", message: "Importa cn de @/lib/utils." }] }],
     },
   },
   {
-    // Los fixtures de Playwright usan un parámetro llamado `use` que no es un hook de React.
+    // Pure domain modules: no database, no Next.js, no stores. Persistence lives in the *-store.ts files.
+    files: [
+      "lib/pricing.ts",
+      "lib/follow-up.ts",
+      "lib/deposit.ts",
+      "lib/edit-line-items.ts",
+      "lib/edit-details.ts",
+      "lib/client-details.ts",
+      "lib/pdf.ts",
+      "lib/agent.ts",
+      "lib/format.ts",
+      "lib/profit.ts",
+      "lib/folio.ts",
+      "lib/catalog.ts",
+      "lib/types.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: ["@/lib/db/*", "./db/*", "drizzle-orm", "drizzle-orm/*"], message: "Domain modules do not touch the database." },
+            { group: ["next/*", "next"], message: "Domain modules do not depend on Next.js." },
+            { group: ["*-store", "./*-store", "@/lib/*-store"], message: "Domain modules do not import stores; the store imports the domain." },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The Playwright fixtures use a parameter called `use` that is not a React hook.
     files: ["e2e/**"],
     rules: { "react-hooks/rules-of-hooks": "off" },
   },

@@ -1,0 +1,206 @@
+import { expect, expectNoHorizontalOverflow, getQuote, test } from "./base";
+import { ID } from "./seed";
+import { codeFor } from "./code";
+import { mockReading } from "./reading";
+import type { Page } from "@playwright/test";
+
+// Walkthrough of someone who does not know Coti: signed out and with an email nobody has used.
+
+let n = 0;
+const newEmail = (project: string) => `nuevo-${project}-${Date.now()}-${++n}@ejemplo.mx`;
+
+async function signIn(page: Page, email: string) {
+  await page.getByLabel("Correo").fill(email);
+  await page.getByRole("button", { name: "Mandarme el código" }).click();
+  await expect(page.getByRole("heading", { name: "Revisa tu correo" })).toBeVisible();
+  // With the 6 digits it signs in on its own, without touching the button.
+  await page.getByLabel("Código").pressSequentially(await codeFor(email));
+}
+
+test.describe("New account", () => {
+  test("from the landing page to the first sent quote, and signing back in", { tag: "@smoke" }, async ({ client: page, externalHits }, info) => {
+    test.setTimeout(90_000);
+    const email = newEmail(info.project.name);
+
+    await page.goto("/");
+    await page.getByRole("link", { name: "Crear mi cuenta" }).first().click();
+    await expect(page).toHaveURL(/\/entrar$/);
+    await signIn(page, email);
+
+    // Step 1: the business details. It does not advance without the required ones.
+    await expect(page).toHaveURL(/\/bienvenida$/);
+    await expect(page.getByRole("heading", { name: "¿Quién cotiza?" })).toBeVisible();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByLabel("Nombre del negocio")).toHaveAttribute("aria-invalid", "true");
+    await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
+    await page.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
+    await page.getByLabel("Ciudad").fill("Guadalajara");
+    // The conditions come filled in and folded: they say what is being promised.
+    await expect(page.getByText(/Anticipo del 50 %/)).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole("button", { name: "Continuar" }).click();
+
+    // Step 2: if they close and come back, it continues where they left off.
+    await expect(page.getByRole("heading", { name: "¿Qué trabajos haces?" })).toBeVisible();
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/bienvenida$/);
+    await expect(page.getByRole("heading", { name: "¿Qué trabajos haces?" })).toBeVisible();
+
+    // A starter price list, which can be corrected right there.
+    await page.getByRole("button", { name: "Impermeabilización", exact: true }).click();
+    await page.getByRole("textbox", { name: /Limpieza y preparación de superficie/ }).fill("48");
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+
+    // It goes straight to the first quote. If they leave, the empty dashboard guides them back.
+    await expect(page).toHaveURL(/\/nueva$/);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Manda tu primera cotización" })).toBeVisible();
+    await expect(page.getByText("1 de 3 pasos listos")).toBeVisible();
+    await page.getByRole("link", { name: "Hacer una cotización" }).click();
+
+    await page.getByRole("button", { name: "Usar el ejemplo" }).click();
+    await expect(page.getByRole("heading", { name: "Ejemplo cargado" })).toBeVisible();
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await page.getByRole("link", { name: /Ver la cotización completa/ }).click();
+    await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
+
+    // It comes out with the price just typed and the business's first folio.
+    const id = page.url().split("/").pop()!;
+    const q = await getQuote(page.request, id);
+    expect(q.folio).toMatch(/^COT-\d{4}-0001$/);
+    expect(q.items.find((i) => i.description === "Limpieza y preparación de superficie")?.unitPrice).toBe(48);
+    expect(q.total).toBeGreaterThan(0);
+
+    const popup = page.waitForEvent("popup");
+    await page.getByRole("link", { name: "Enviar por WhatsApp" }).click();
+    await popup;
+    await expect.poll(() => externalHits.some((u) => u.startsWith("https://wa.me/523312345678?text="))).toBe(true);
+    await expect(page.getByRole("link", { name: "Mandar seguimiento" })).toBeVisible();
+
+    // With the three steps done, the guide goes away.
+    await page.goto("/");
+    await expect(page.getByTestId("quotes")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Manda tu primera cotización" })).toHaveCount(0);
+
+    // Signing out ends the session; on signing back in, everything is still there.
+    await page.goto("/negocio");
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page.getByRole("link", { name: "Crear mi cuenta" }).first()).toBeVisible();
+    await page.goto("/precios");
+    await expect(page).toHaveURL(/\/entrar/);
+    await signIn(page, email);
+    // By its destination: the row also carries the WhatsApp shortcut, whose name includes the client.
+    await expect(page.getByTestId("quotes").locator(`a[href="/cotizacion/${q.id}"]`)).toContainText(q.client.name);
+  });
+
+  test("what is typed before the page finishes loading is not erased", async ({ client: page }, info) => {
+    await page.goto("/entrar");
+    await signIn(page, newEmail(info.project.name));
+    await expect(page).toHaveURL(/\/bienvenida$/);
+
+    // Bad signal: the page is visible but its scripts have not arrived.
+    let arrive = () => {};
+    const signal = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await page.reload({ waitUntil: "commit" });
+    await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
+    arrive();
+
+    await page.getByRole("button", { name: /Cambiar las condiciones/ }).click();
+    await expect(page.getByRole("button", { name: /Cerrar las condiciones/ })).toBeVisible();
+    await page.getByLabel("Ciudad").fill("Guadalajara");
+    await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Azoteas del Valle");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByLabel("WhatsApp del negocio")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Nombre del negocio")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("in the onboarding, the prices read from a photo are saved with the sample ones", async ({ client: page }, info) => {
+    await page.goto("/entrar");
+    await signIn(page, newEmail(info.project.name));
+    await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
+    await page.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
+    await page.getByLabel("Ciudad").fill("Guadalajara");
+    // An error inside the folded conditions opens them.
+    await page.getByRole("button", { name: /Cambiar las condiciones/ }).click();
+    await page.getByLabel(/Anticipo/).fill("500");
+    await page.getByRole("button", { name: /Cerrar las condiciones/ }).click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByLabel(/Anticipo/)).toHaveAttribute("aria-invalid", "true");
+    await page.getByLabel(/Anticipo/).fill("40");
+    await page.getByRole("button", { name: "Continuar" }).click();
+
+    await mockReading(page);
+    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await expect(page.getByTestId("read-row")).toHaveCount(2);
+    await page.getByRole("button", { name: "Pintura", exact: true }).click();
+
+    // A row without a price stops the save and takes the person to it.
+    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Completa o quita la fila marcada." })).toBeVisible();
+    const price = page.getByLabel("Precio de Sellado de domo");
+    await expect(price).toBeFocused();
+    await price.fill("850");
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+    await expect(page).toHaveURL(/\/nueva$/);
+
+    const { concepts } = (await (await page.request.get("/api/catalogo")).json()) as { concepts: { concept: string; price: number }[] };
+    expect(concepts.find((p) => p.concept === "Impermeabilizante acrílico")?.price).toBe(185);
+    expect(concepts.find((p) => p.concept === "Sellado de domo")?.price).toBe(850);
+    expect(concepts.length).toBeGreaterThan(2);
+  });
+
+  test("a wrong code is flagged and the field is ready for another attempt", async ({ client: page, allowConsole }, info) => {
+    allowConsole.push(/status of 400/);
+    const email = newEmail(info.project.name);
+    await page.goto("/entrar");
+    await page.getByLabel("Correo").fill("no-es-un-correo");
+    await page.getByRole("button", { name: "Mandarme el código" }).click();
+    await expect(page.getByLabel("Correo")).toHaveAttribute("aria-invalid", "true");
+
+    await page.getByLabel("Correo").fill(email);
+    await page.getByRole("button", { name: "Mandarme el código" }).click();
+    const code = await codeFor(email);
+    const field = page.getByLabel("Código");
+    await field.pressSequentially(code === "111111" ? "222222" : "111111");
+    await expect(page.getByRole("alert").filter({ hasText: "no es correcto" })).toBeVisible();
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+    await field.pressSequentially(code);
+    await expect(page).toHaveURL(/\/bienvenida$/);
+  });
+});
+
+test.describe("Each business sees only its own", () => {
+  test("another account cannot open or change someone else's quote", async ({ client: page, allowConsole }, info) => {
+    allowConsole.push(/status of 404/);
+    await page.goto("/entrar");
+    await signIn(page, newEmail(info.project.name));
+    await expect(page).toHaveURL(/\/bienvenida$/);
+    const business = { name: "Otro negocio", phone: "33 1111 2222", city: "Tepic", validityDays: 15, depositPct: 50, paymentTerms: "50%", warranty: "Sin garantía", contactName: "", industry: "", rfc: "", email: "", bank: "", clabe: "", accountHolder: "" };
+    expect((await page.request.put("/api/negocio", { data: business })).ok()).toBe(true);
+    expect((await page.request.post("/api/bienvenida", { data: { concepts: [] } })).ok()).toBe(true);
+
+    // The API rules (404 on read, change and delete; empty list) are in tests/unit/api.test.ts.
+    expect((await page.goto(`/cotizacion/${ID.enviada}`))?.status()).toBe(404);
+  });
+
+  test("signed out, pages redirect to sign in and the API responds 401", { tag: "@smoke" }, async ({ client: page }) => {
+    for (const route of ["/nueva", "/precios", "/negocio", `/cotizacion/${ID.enviada}`]) {
+      await page.goto(route);
+      await expect(page, route).toHaveURL(/\/entrar/);
+    }
+    for (const route of ["/api/quotes", `/api/quotes/${ID.enviada}`, "/api/catalogo"]) {
+      const res = await page.request.get(route);
+      expect(res.status(), route).toBe(401);
+      expect(res.headers()["access-control-allow-origin"], route).toBeUndefined();
+    }
+    expect((await page.request.put("/api/negocio", { data: {} })).status()).toBe(401);
+    expect((await page.request.post("/api/quotes", { multipart: { note: "Pintar una sala" } })).status()).toBe(401);
+  });
+});

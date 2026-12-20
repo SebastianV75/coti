@@ -1,35 +1,36 @@
 import type { Metadata } from "next";
 import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
-import BotonSalir from "@/components/BotonSalir";
-import Avisos from "@/components/negocio/Avisos";
-import NegocioForm from "@/components/negocio/NegocioForm";
+import SignOutButton from "@/components/SignOutButton";
+import PushNotifications from "@/components/business/PushNotifications";
+import BusinessForm from "@/components/business/BusinessForm";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { configAvisos } from "@/lib/avisos-config";
-import { requireNegocio, sesionActual } from "@/lib/sesion";
+import { notificationsConfig } from "@/lib/notifications-config";
+import { requireBusiness, currentSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Mi negocio" };
 export const dynamic = "force-dynamic";
 
-export default async function NegocioPage() {
-  const negocio = await requireNegocio();
-  const correo = (await sesionActual())?.usuario.correo;
-  const avisos = configAvisos();
+export default async function BusinessPage() {
+  const business = await requireBusiness();
+  const email = (await currentSession())?.user.email;
+  const notifications = notificationsConfig();
 
   return (
     <>
-      <TopBar active="negocio" />
-      <main id="contenido" className="ph-mask mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
-        <PageHeader eyebrow="Mi negocio" title="Lo que ve tu cliente de ti." />
-        <NegocioForm inicial={negocio} />
-        {avisos && <Avisos clavePublica={avisos.publicKey} />}
+      {/* The blue button is "Guardar datos". */}
+      <TopBar active="business" cta="quiet" />
+      <main id="contenido" className="ph-mask mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10 xl:px-8 xl:pt-8">
+        <PageHeader title="Mi negocio" description="Lo que ve tu cliente de ti." />
+        <BusinessForm initial={business} />
+        {notifications && <PushNotifications publicKey={notifications.publicKey} />}
         <Card>
           <CardHeader>
             <CardTitle as="h2">Tu cuenta</CardTitle>
-            <CardDescription className="break-words">Entraste con {correo}, sin contraseña.</CardDescription>
+            <CardDescription className="break-words">Entraste con {email}, sin contraseña.</CardDescription>
           </CardHeader>
           <CardContent>
-            <BotonSalir />
+            <SignOutButton />
           </CardContent>
         </Card>
       </main>

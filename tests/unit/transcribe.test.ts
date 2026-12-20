@@ -18,7 +18,7 @@ async function load(
   hex: () => Promise<string | null>,
   whisper: () => Promise<string>,
   groq: () => Promise<string> = async () => {
-    throw new Error("no debe usarse");
+    throw new Error("must not be used");
   }
 ) {
   vi.resetModules();
@@ -38,56 +38,56 @@ async function load(
 const audio = { buffer: Buffer.from("a"), mimeType: "audio/webm" };
 
 describe("transcribeAudio", () => {
-  it("usa Hex cuando responde", async () => {
+  it("uses Hex when it answers", async () => {
     const t = await load(async () => "hola", async () => "no debe usarse");
     expect(await t(audio)).toEqual({ text: "hola", engine: "hex" });
   });
 
-  it("cae a Whisper si Hex no está instalado", async () => {
+  it("falls back to Whisper if Hex is not installed", async () => {
     const t = await load(async () => null, async () => "desde whisper");
     expect(await t(audio)).toEqual({ text: "desde whisper", engine: "whisper" });
   });
 
-  it("cae a Whisper si Hex falla", async () => {
+  it("falls back to Whisper if Hex fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const t = await load(async () => { throw new Error("hex roto"); }, async () => "ok whisper");
+    const t = await load(async () => { throw new Error("broken hex"); }, async () => "ok whisper");
     expect((await t(audio)).engine).toBe("whisper");
   });
 
-  it("si ambos fallan no lanza: devuelve vacío con aviso", async () => {
+  it("if both fail it does not throw: it returns empty with a notice", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const t = await load(async () => { throw new Error("hex roto"); }, async () => { throw new Error("sin ffmpeg"); });
+    const t = await load(async () => { throw new Error("broken hex"); }, async () => { throw new Error("no ffmpeg"); });
     const r = await t(audio);
     expect(r.text).toBe("");
-    expect(r.engine).toBe("ninguno");
+    expect(r.engine).toBe("none");
     expect(r.warning).toMatch(/No pude transcribir/);
   });
 
-  it("avisa cuando no se escuchó voz", async () => {
+  it("warns when no voice was heard", async () => {
     const t = await load(async () => "", async () => "");
     const r = await t(audio);
     expect(r.text).toBe("");
     expect(r.warning).toMatch(/No se escuchó voz/);
   });
 
-  it("usa Groq primero si hay GROQ_API_KEY", async () => {
+  it("uses Groq first if there is GROQ_API_KEY", async () => {
     vi.stubEnv("GROQ_API_KEY", "gsk_prueba");
     const t = await load(async () => "hex", async () => "whisper", async () => "desde groq");
     expect(await t(audio)).toEqual({ text: "desde groq", engine: "groq" });
     expect(t.hexMock).not.toHaveBeenCalled();
   });
 
-  it("sin GROQ_API_KEY ni siquiera intenta Groq", async () => {
+  it("without GROQ_API_KEY it does not even try Groq", async () => {
     const t = await load(async () => "hex", async () => "whisper");
     expect((await t(audio)).engine).toBe("hex");
     expect(t.groqMock).not.toHaveBeenCalled();
   });
 
-  it("si Groq falla en modo auto cae a Hex y luego a Whisper", async () => {
+  it("if Groq fails in auto mode it falls back to Hex and then Whisper", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubEnv("GROQ_API_KEY", "gsk_prueba");
     const fail = async () => {
-      throw new Error("groq caído");
+      throw new Error("groq down");
     };
     const viaHex = await load(async () => "hex", async () => "whisper", fail);
     expect((await viaHex(audio)).engine).toBe("hex");
@@ -95,20 +95,20 @@ describe("transcribeAudio", () => {
     expect((await viaWhisper(audio)).engine).toBe("whisper");
   });
 
-  it("COTI_STT=groq no cae a otros motores", async () => {
+  it("COTI_STT=groq does not fall back to other engines", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubEnv("GROQ_API_KEY", "gsk_prueba");
     vi.stubEnv("COTI_STT", "groq");
     const t = await load(async () => "hex", async () => "whisper", async () => {
-      throw new Error("groq caído");
+      throw new Error("groq down");
     });
     const r = await t(audio);
-    expect(r.engine).toBe("ninguno");
+    expect(r.engine).toBe("none");
     expect(t.hexMock).not.toHaveBeenCalled();
     expect(t.whisperMock).not.toHaveBeenCalled();
   });
 
-  it("COTI_STT=whisper salta Groq y Hex", async () => {
+  it("COTI_STT=whisper skips Groq and Hex", async () => {
     vi.stubEnv("GROQ_API_KEY", "gsk_prueba");
     vi.stubEnv("COTI_STT", "whisper");
     const t = await load(async () => "hex", async () => "whisper");
@@ -116,11 +116,11 @@ describe("transcribeAudio", () => {
     expect(t.hexMock).not.toHaveBeenCalled();
   });
 
-  it("COTI_STT=none no transcribe y avisa", async () => {
+  it("COTI_STT=none does not transcribe and warns", async () => {
     vi.stubEnv("COTI_STT", "none");
     const t = await load(async () => "hex", async () => "whisper");
     const r = await t(audio);
-    expect(r).toMatchObject({ text: "", engine: "ninguno" });
+    expect(r).toMatchObject({ text: "", engine: "none" });
     expect(r.warning).toMatch(/No pude transcribir/);
     expect(t.hexMock).not.toHaveBeenCalled();
   });
@@ -135,38 +135,38 @@ describe("warmUpTranscription", () => {
     return { warm: (await import("@/lib/transcribe")).warmUpTranscription, preloadMock };
   }
 
-  it("con Hex instalado no carga Whisper", async () => {
+  it("with Hex installed it does not load Whisper", async () => {
     const { warm, preloadMock } = await loadWarm(async () => true, async () => undefined);
     expect(await warm()).toBe("hex");
     expect(preloadMock).not.toHaveBeenCalled();
   });
 
-  it("sin Hex precarga Whisper", async () => {
+  it("without Hex it preloads Whisper", async () => {
     const { warm, preloadMock } = await loadWarm(async () => false, async () => undefined);
     expect(await warm()).toBe("whisper");
     expect(preloadMock).toHaveBeenCalledOnce();
   });
 
-  it("si la precarga falla no lanza", async () => {
+  it("if the preload fails it does not throw", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { warm } = await loadWarm(async () => false, async () => { throw new Error("sin red"); });
+    const { warm } = await loadWarm(async () => false, async () => { throw new Error("no network"); });
     expect(await warm()).toBe("error");
   });
 });
 
 describe("juntarTelefonos", () => {
-  it("quita las comas que Whisper pone entre los grupos de un teléfono", async () => {
-    const { juntarTelefonos } = await import("@/lib/transcribe");
-    expect(juntarTelefonos("Su celular es 33, 12, 34, 56, 78.")).toBe("Su celular es 33 12 34 56 78.");
-    expect(juntarTelefonos("Su cel es 33. 1677. 2210 y quiere")).toBe("Su cel es 33 1677 2210 y quiere");
-    expect(juntarTelefonos("Avenida Patria 1200, 33, 12, 34, 56, 78")).toBe("Avenida Patria 1200, 33 12 34 56 78");
-    expect(juntarTelefonos("52, 33, 12, 34, 56, 78")).toBe("52 33 12 34 56 78");
+  it("removes the commas Whisper puts between the groups of a phone number", async () => {
+    const { mergePhones } = await import("@/lib/transcribe");
+    expect(mergePhones("Su celular es 33, 12, 34, 56, 78.")).toBe("Su celular es 33 12 34 56 78.");
+    expect(mergePhones("Su cel es 33. 1677. 2210 y quiere")).toBe("Su cel es 33 1677 2210 y quiere");
+    expect(mergePhones("Avenida Patria 1200, 33, 12, 34, 56, 78")).toBe("Avenida Patria 1200, 33 12 34 56 78");
+    expect(mergePhones("52, 33, 12, 34, 56, 78")).toBe("52 33 12 34 56 78");
   });
 
-  it("no toca medidas, montos ni listas cortas", async () => {
-    const { juntarTelefonos } = await import("@/lib/transcribe");
+  it("does not touch measurements, amounts or short lists", async () => {
+    const { mergePhones } = await import("@/lib/transcribe");
     for (const t of ["Mide 8 por 12, son 96 metros.", "Cuesta 1,200 pesos.", "Son 10, 20 y 30 metros.", "Tiene 3, 4, 5 grietas."]) {
-      expect(juntarTelefonos(t)).toBe(t);
+      expect(mergePhones(t)).toBe(t);
     }
   });
 });

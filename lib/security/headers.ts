@@ -1,22 +1,22 @@
 /**
- * Cabeceras de seguridad para `next.config.ts` → `headers()`.
- * Se evalúan al construir (`next build`): cambiar una variable de aquí pide reconstruir.
+ * Security headers for `next.config.ts` → `headers()`.
+ * They are evaluated at build time (`next build`): changing a variable here requires a rebuild.
  */
 
 type Header = { key: string; value: string };
 type HeaderRule = { source: string; headers: Header[] };
 
-/** Otros sitios que pueden mostrar Coti en un iframe, separados por espacio o coma. Por defecto, ninguno. */
+/** Other sites that can show Coti in an iframe, separated by space or comma. By default, none. */
 export function frameAncestors(env: Record<string, string | undefined> = process.env): string[] {
   return env.COTI_FRAME_ANCESTORS?.split(/[\s,]+/).filter(Boolean) ?? [];
 }
 
 /**
- * CSP compatible con Next App Router sin nonces: Next mete scripts en línea para
- * hidratar, por eso script-src lleva 'unsafe-inline'. React escapa todo el texto
- * que viene del usuario o de la IA, y no hay dangerouslySetInnerHTML, así que el
- * riesgo de XSS queda en lo que la CSP sí cierra: scripts y conexiones a otros dominios,
- * plugins, <base> y envío de formularios afuera.
+ * CSP compatible with the Next App Router without nonces: Next injects inline scripts to
+ * hydrate, which is why script-src has 'unsafe-inline'. React escapes all the text
+ * that comes from the user or the AI, and there is no dangerouslySetInnerHTML, so the
+ * XSS risk is left in what the CSP does close: scripts and connections to other domains,
+ * plugins, <base> and form submission to other sites.
  */
 export function contentSecurityPolicy(opts: { dev?: boolean; frameAncestors?: string[] } = {}): string {
   const ancestors = ["'self'", ...(opts.frameAncestors ?? [])];
@@ -24,9 +24,9 @@ export function contentSecurityPolicy(opts: { dev?: boolean; frameAncestors?: st
     "default-src": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", ...(opts.dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
-    // Vista previa de las fotos (blob:) e imágenes en línea (data:).
+    // Photo preview (blob:) and inline images (data:).
     "img-src": ["'self'", "data:", "blob:"],
-    // Reproducir la nota de voz recién grabada.
+    // Play the voice note just recorded.
     "media-src": ["'self'", "blob:"],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", ...(opts.dev ? ["ws:", "wss:"] : [])],
@@ -41,7 +41,7 @@ export function contentSecurityPolicy(opts: { dev?: boolean; frameAncestors?: st
     .join("; ");
 }
 
-/** Micrófono y cámara solo para el propio sitio (/nueva graba la nota de voz). */
+/** Microphone and camera only for the site itself (/nueva records the voice note). */
 export const PERMISSIONS_POLICY = [
   "microphone=(self)",
   "camera=(self)",
@@ -69,22 +69,22 @@ export function headerRules(env: Record<string, string | undefined> = process.en
   const csp = contentSecurityPolicy({ dev, frameAncestors: frameAncestors(env) });
   return [
     {
-      // Foto y nota de ejemplo de la portada: casi nunca cambian, y Next las manda sin caché.
+      // Sample photo and note on the landing page: they almost never change, and Next sends them without cache.
       source: "/ejemplo/:path*",
       headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
     },
     {
-      // Todo menos la API lleva CSP (un PDF o JSON no la necesita y algunos visores de PDF fallan con ella).
+      // Everything but the API carries CSP (a PDF or JSON does not need it and some PDF viewers fail with it).
       source: "/((?!api/).*)",
       headers: [...baseSecurityHeaders(), { key: "Content-Security-Policy", value: csp }],
     },
     {
-      // El service worker de los avisos: el navegador revisa en cada visita si cambió.
+      // The notifications service worker: the browser checks on every visit whether it changed.
       source: "/sw.js",
       headers: [{ key: "Cache-Control", value: "no-cache" }],
     },
     {
-      // Sin CORS: toda la API pide la sesión, que no viaja desde otro sitio.
+      // No CORS: the whole API requires the session, which does not travel from another site.
       source: "/api/:path*",
       headers: baseSecurityHeaders(),
     },

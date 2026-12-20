@@ -11,7 +11,7 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import Contenedor from "@/components/Contenedor";
+import Container from "@/components/Container";
 import Logo from "@/components/Logo";
 import StatusBadge from "@/components/StatusBadge";
 import PageHeader from "@/components/PageHeader";
@@ -55,7 +55,7 @@ import type { QuoteStatus } from "@/lib/types";
 import { money2 } from "@/lib/format";
 import { ColorPair } from "./_components/color-pair";
 import { StateMatrix, previewState } from "./_components/state-matrix";
-import { ButtonFacesDemo, CollapsibleDemo, ConfirmDemo, ToastDemo } from "./_components/demos";
+import { ButtonFacesDemo, CollapsibleDemo, ConfirmDemo, SheetDemo, ToastDemo, TooltipDemo } from "./_components/demos";
 
 export const metadata: Metadata = {
   title: "Sistema de diseño",
@@ -123,7 +123,7 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
       ["stone-600", "Texto secundario"],
       ["ink-900", "Tinta"],
       ["ink-950", "Consola"],
-      ["obra-300", "Amarillo de obra"],
+      ["site-300", "Amarillo de obra"],
     ],
   },
   {
@@ -155,16 +155,16 @@ const PALETTE: { group: string; items: [string, string][] }[] = [
 const TYPE: [string, string, string, string][] = [
   ["type-hero", "40–96 / 0.92 / 800", "Solo el hero de la portada", "Foto + nota de voz"],
   ["type-display", "34–52 / 0.98 / 800", "Título de portada", "Cotiza antes de salir de la obra."],
-  ["type-title-lg", "28–38 / 1.02 / 800", "Título de pantalla", "Cuéntale el trabajo a Coti."],
-  ["type-title", "20 / 1.25 / 700", "Título de diálogo", "¿Marcar como perdida?"],
-  ["type-heading", "17 / 1.35 / 650", "Título de tarjeta", "Fotos del trabajo"],
+  ["type-title-lg", "28–38 / 1.02 / 700", "Título de pantalla", "Cuéntale el trabajo a Coti."],
+  ["type-title", "20 / 1.25 / 650", "Título de diálogo", "¿Marcar como perdida?"],
+  ["type-heading", "17 / 1.35 / 600", "Título de tarjeta", "Fotos del trabajo"],
   ["type-body-lg", "17 / 1.55 / 400", "Introducción", "Coti toma estos números y no inventa otros."],
   ["type-body", "16 / 1.55 / 400", "Texto corrido", "Espera la respuesta del cliente."],
   ["type-body-sm", "15 / 1.5 / 400", "Texto de apoyo", "La azotea, el muro, la fuga."],
   ["type-caption", "14 / 1.45 / 400", "Notas y ayudas", "Tarda unos segundos."],
   ["type-micro", "13 / 1.4 / 400", "Lo más chico permitido", "El trato y el pago son directamente con el negocio"],
   ["type-label", "14 / 1.4 / 600", "Etiqueta de campo", "Número de tarjeta"],
-  ["type-eyebrow", "13 / 1.3 / 500 · Geist Mono", "Sección", "Tu negocio, en orden"],
+  ["type-eyebrow", "13 / 1.3 / 500 · Geist Mono", "Rótulo del ticket", "Concepto · Importe"],
   ["type-code", "13 / 1.4 / 500 · Geist Mono", "Folios, medidas, herramientas", "COT-2026-0118 · 80 m² · leer_fotos 1.2s"],
   ["type-amount-xl", "36–48 / 1 / 800 · tabular", "Total de la cotización", "$1,234,567.89"],
   ["type-amount", "28 / 1.05 / 750 · tabular", "Cifras del tablero", "$48,720"],
@@ -173,18 +173,18 @@ const TYPE: [string, string, string, string][] = [
 const RADII: [string, string, string][] = [
   ["rounded-sm", "4 px", "Sellos de estado"],
   ["rounded-md", "6 px", "Tickets, miniaturas"],
-  ["rounded-lg", "6 px", "Botones chicos"],
-  ["rounded-xl", "8 px", "Botones, campos, avisos"],
-  ["rounded-2xl", "10 px", "Tarjetas, diálogos"],
-  ["rounded-3xl", "12 px", "Consola"],
+  ["rounded-lg", "8 px", "Botones chicos"],
+  ["rounded-xl", "10 px", "Botones, campos, avisos"],
+  ["rounded-2xl", "14 px", "Tarjetas, diálogos"],
+  ["rounded-3xl", "16 px", "Consola"],
   ["rounded-4xl", "Círculo", "Botón de grabar"],
 ];
 
 const SHADOWS: [string, string][] = [
   ["shadow-xs", "Filo mínimo"],
   ["shadow-sm", "Pestaña activa, globo de mensaje"],
-  ["shadow-md", "Tarjetas"],
-  ["shadow-lg", "Tarjeta destacada"],
+  ["shadow-md", "Tarjetas: filo de 1 px, casi sin sombra"],
+  ["shadow-lg", "Tarjeta destacada, consola"],
   ["shadow-xl", "Diálogos y avisos"],
 ];
 
@@ -200,18 +200,18 @@ const BUTTON_VARIANTS = [
 ] as const;
 
 const STATUSES: [QuoteStatus, string][] = [
-  ["borrador", "Coti la armó, falta mandarla."],
-  ["enviada", "Ya la tiene el cliente. Hay que dar seguimiento."],
-  ["aceptada", "El cliente dijo que sí. Falta cobrar el anticipo."],
-  ["anticipo_pagado", "Anticipo en la cuenta. Fecha apartada."],
-  ["perdida", "El cliente no siguió adelante."],
+  ["draft", "Coti la armó, falta mandarla."],
+  ["sent", "Ya la tiene el cliente. Hay que dar seguimiento."],
+  ["accepted", "El cliente dijo que sí. Falta cobrar el anticipo."],
+  ["deposit_paid", "Anticipo en la cuenta. Fecha apartada."],
+  ["lost", "El cliente no siguió adelante."],
 ];
 
-export default function SistemaPage() {
+export default function SystemPage() {
   return (
     <div className="min-h-screen">
       <header className="border-b bg-card">
-        <Contenedor className="flex flex-col gap-6 py-8 sm:py-12">
+        <Container className="flex flex-col gap-6 py-8 sm:py-12">
           <Logo />
           <PageHeader
             eyebrow="Sistema de diseño · v1"
@@ -226,10 +226,10 @@ export default function SistemaPage() {
               </Button>
             ))}
           </nav>
-        </Contenedor>
+        </Container>
       </header>
 
-      <Contenedor as="main" className="flex flex-col gap-16 py-12">
+      <Container as="main" className="flex flex-col gap-16 py-12">
         <Section id="personalidad" title="Personalidad" lead="Para quien cotiza con el celular en la mano, a pleno sol y a veces con guantes.">
           <div className="grid gap-4 md:grid-cols-3">
             {[
@@ -283,7 +283,7 @@ export default function SistemaPage() {
           <ul className="type-body-sm grid gap-2 text-muted-foreground md:grid-cols-3">
             <li>El punto siempre es el acento que más contrasta con el fondo: azul sobre papel y azul claro sobre oscuro.</li>
             <li>El punto es cuadrado con esquinas suaves, como los sellos y las muestras de color. Nunca redondo.</li>
-            <li>Los trazos viven en lib/brand.ts y se regeneran con scripts/marca.py. Las imágenes para compartir usan los mismos.</li>
+            <li>Los trazos viven en lib/brand.ts y se regeneran con scripts/brand.py. Las imágenes para compartir usan los mismos.</li>
           </ul>
         </Section>
 
@@ -320,7 +320,7 @@ export default function SistemaPage() {
           </div>
         </Section>
 
-        <Section id="tipografia" title="Tipografía" lead="Geist gruesa y apretada para títulos y montos, normal para leer. Geist Mono para folios, medidas y etiquetas. Nada por debajo de 13 px.">
+        <Section id="tipografia" title="Tipografía" lead="Geist gruesa y apretada para títulos y montos, normal para leer. Geist Mono para folios, medidas y el rótulo del ticket. Nada por debajo de 13 px.">
           <Card className="py-0">
             <div className="flex flex-col divide-y">
               {TYPE.map(([token, spec, use, sample]) => (
@@ -337,7 +337,7 @@ export default function SistemaPage() {
           </Card>
           <Card>
             <CardContent className="flex max-w-[68ch] flex-col gap-3">
-              <p className="type-eyebrow text-primary-text">Texto corrido</p>
+              <p className="type-label text-muted-foreground">Texto corrido</p>
               <p className="type-body">
                 Coti escucha la nota de voz, lee las fotos y busca en <strong>tus precios</strong>.
                 Arma la cotización con IVA y el anticipo que tú pides, y te la deja lista para mandar por
@@ -386,7 +386,7 @@ export default function SistemaPage() {
 
         <Section id="motivos" title="Motivos del oficio" lead="Tres detalles que hacen que Coti se vea de la obra y no de una app genérica. Se usan poco y siempre en el mismo lugar.">
           <div className="grid gap-4 md:grid-cols-3">
-            <Demo title="Línea de corte" note="Guiones como los de la impresión térmica. Separa partes del ticket.">
+            <Demo title="Línea de corte" note="Guiones como los de la impresión térmica. Solo dentro del ticket: fuera, la línea es continua.">
               <Ruler />
               <Ruler className="text-foreground" />
             </Demo>
@@ -490,17 +490,17 @@ export default function SistemaPage() {
               <CardContent>
                 <FieldGroup>
                   <Field>
-                    <FieldLabel htmlFor="s-nombre">Nombre en la tarjeta</FieldLabel>
-                    <Input id="s-nombre" placeholder="Como aparece en la tarjeta" autoComplete="off" />
+                    <FieldLabel htmlFor="s-name">Nombre en la tarjeta</FieldLabel>
+                    <Input id="s-name" placeholder="Como aparece en la tarjeta" autoComplete="off" />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="s-tarjeta">Número de tarjeta</FieldLabel>
-                    <Input id="s-tarjeta" className="tnum" defaultValue="4242 4242 4242 4242" inputMode="numeric" />
+                    <FieldLabel htmlFor="s-card">Número de tarjeta</FieldLabel>
+                    <Input id="s-card" className="tnum" defaultValue="4242 4242 4242 4242" inputMode="numeric" />
                     <FieldDescription>Son los 16 números del frente.</FieldDescription>
                   </Field>
                   <Field data-invalid>
-                    <FieldLabel htmlFor="s-vence">Vence (mes/año)</FieldLabel>
-                    <Input id="s-vence" aria-invalid defaultValue="13/2" />
+                    <FieldLabel htmlFor="s-expiry">Vence (mes/año)</FieldLabel>
+                    <Input id="s-expiry" aria-invalid defaultValue="13/2" />
                     <FieldError>Revisa la fecha: el mes va del 01 al 12.</FieldError>
                   </Field>
                   <Field data-disabled>
@@ -525,15 +525,15 @@ export default function SistemaPage() {
                   )}
                 />
                 <Field>
-                  <FieldLabel htmlFor="s-nota">Nota escrita (opcional)</FieldLabel>
+                  <FieldLabel htmlFor="s-note">Nota escrita (opcional)</FieldLabel>
                   <Textarea
-                    id="s-nota"
+                    id="s-note"
                     placeholder="Ej. El cliente es Roberto, su cel es 33 1677 2210 y quiere que sea para el viernes."
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="s-unidad">Unidad (NativeSelect)</FieldLabel>
-                  <NativeSelect id="s-unidad" defaultValue="m2">
+                  <FieldLabel htmlFor="s-unit">Unidad (NativeSelect)</FieldLabel>
+                  <NativeSelect id="s-unit" defaultValue="m2">
                     <option value="m2">m²</option>
                     <option value="ml">metro lineal</option>
                     <option value="pieza">pieza</option>
@@ -568,12 +568,15 @@ export default function SistemaPage() {
               </Alert>
               <Alert variant="muted" role="note">
                 <InfoIcon />
-                <AlertDescription>El costo y el margen solo los ves tú.</AlertDescription>
+                <AlertDescription>El costo y la ganancia solo los ves tú.</AlertDescription>
               </Alert>
             </div>
             <div className="flex flex-col gap-4">
               <Demo title="Avisos flotantes (sonner)" note="Abajo al centro, donde está el pulgar.">
                 <ToastDemo />
+              </Demo>
+              <Demo title="Nombre de un ícono (Tooltip)" note="Solo donde un ícono va sin texto, como la barra lateral angosta. Nunca con algo que no esté en otro lado.">
+                <TooltipDemo />
               </Demo>
               <Demo title="Cargando" note="Skeleton con la forma real del contenido; Spinner dentro del botón.">
                 <div className="flex w-full flex-col gap-3">
@@ -628,6 +631,9 @@ export default function SistemaPage() {
             <Demo title="Confirmación (AlertDialog)" note="Para lo que no se deshace solo. Reemplaza a window.confirm.">
               <ConfirmDemo />
             </Demo>
+            <Demo title="Hoja (Sheet)" note="Una tarea corta sobre la pantalla: abajo en el celular, al centro en computadora.">
+              <SheetDemo />
+            </Demo>
             <Demo title="Desplegable (Collapsible) y avatar" note="El detalle va escondido; lo importante, afuera.">
               <div className="flex w-full flex-col gap-4">
                 <CollapsibleDemo />
@@ -657,7 +663,7 @@ export default function SistemaPage() {
               </div>
             </DoDont>
             <DoDont kind="do" rule="El estado siempre con su nombre.">
-              <StatusBadge status="aceptada" />
+              <StatusBadge status="accepted" />
             </DoDont>
             <DoDont kind="dont" rule="Un punto de color solo no dice nada a quien no distingue colores.">
               <span aria-hidden className="size-3 rounded-full bg-info" />
@@ -676,8 +682,8 @@ export default function SistemaPage() {
             <Card className="py-0">
               <div className="flex flex-col divide-y">
                 {[
-                  { n: "Constructora y Desarrolladora Inmobiliaria de Occidente del Valle de Atemajac S.A. de C.V.", d: "Impermeabilización · Azotea de 1,200 m² con sistema prefabricado", t: 1234567.89, s: "enviada" as const },
-                  { n: "Roberto Salas", d: "Impermeabilización · Azotea de 80 m²", t: 18420, s: "aceptada" as const },
+                  { n: "Constructora y Desarrolladora Inmobiliaria de Occidente del Valle de Atemajac S.A. de C.V.", d: "Impermeabilización · Azotea de 1,200 m² con sistema prefabricado", t: 1234567.89, s: "sent" as const },
+                  { n: "Roberto Salas", d: "Impermeabilización · Azotea de 80 m²", t: 18420, s: "accepted" as const },
                 ].map((q) => (
                   <div key={q.n} className="flex flex-col gap-2 px-5 py-4">
                     <div className="flex items-start justify-between gap-3">
@@ -708,7 +714,7 @@ export default function SistemaPage() {
             </Card>
           </div>
         </Section>
-      </Contenedor>
+      </Container>
     </div>
   );
 }

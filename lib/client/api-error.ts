@@ -1,7 +1,7 @@
 /**
- * Lee el mensaje de error que devuelve la API (`{ "error": "..." }`) para mostrárselo
- * a la persona en vez de un aviso genérico. Nunca lanza: si el cuerpo no es JSON,
- * viene vacío o no trae `error`, devuelve `fallback`.
+ * Reads the error message the API returns (`{ "error": "..." }`) to show it
+ * to the person instead of a generic notice. Never throws: if the body is not JSON,
+ * is empty or has no `error`, it returns `fallback`.
  */
 export async function apiError(res: Response, fallback: string): Promise<string> {
   try {
@@ -11,7 +11,7 @@ export async function apiError(res: Response, fallback: string): Promise<string>
       if (typeof msg === "string" && msg.trim()) return msg.trim();
     }
   } catch {
-    // Cuerpo vacío o no JSON: se usa el aviso genérico.
+    // Empty or non-JSON body: the generic notice is used.
   }
   return fallback;
 }

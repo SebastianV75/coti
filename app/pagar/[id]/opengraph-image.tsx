@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { getQuotePublica } from "@/lib/quote-store";
+import { getPublicQuote } from "@/lib/quote-store";
 import { money2 } from "@/lib/format";
 import { OG_SIZE, OG_TONES, OgFrame, OgFolio, OgLabel, ogFonts, ogMontoSize } from "@/lib/og";
 
@@ -9,7 +9,7 @@ export const contentType = "image/png";
 
 export default async function PayOg({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const q = (await getQuotePublica(id))?.quote;
+  const q = (await getPublicQuote(id))?.quote;
   const t = OG_TONES.dark;
 
   return new ImageResponse(
@@ -22,7 +22,7 @@ export default async function PayOg({ params }: { params: Promise<{ id: string }
               {money2(q.total)}
             </div>
             <div style={{ display: "flex", marginTop: 18, fontSize: 36, color: t.muted }}>
-              {`Anticipo para apartar la fecha: ${money2(q.anticipo)}`}
+              {`Anticipo para apartar la fecha: ${money2(q.deposit)}`}
             </div>
           </div>
         ) : (
