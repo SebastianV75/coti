@@ -74,7 +74,7 @@ While it works, Coti shows you what it is doing at each moment: listening to the
 
 Any business that quotes per job. When you create your account you choose your trades and Coti loads a starter list for you, with sample prices that you replace with your own.
 
-In **Mis precios** you add, edit and delete your concepts (with their unit, price and category), create new categories just by typing them, or paste your list from Excel or Google Sheets. Coti quotes only with those numbers: anything not on your list is left pending for the visit.
+In **Mis precios** you add, edit and delete your concepts (with their unit, price and category), create new categories just by typing them, or load your whole list at once: with a photo of it, by dictating it, or by pasting it from Excel or Google Sheets. With a photo or a dictation Coti shows what it read for you to review before saving, and a price it could not read stays empty. Coti quotes only with those numbers: anything not on your list is left pending for the visit.
 
 If you enter your cost, Coti suggests the price with the markup over cost that you choose and shows the profit in money and as a percentage of the price, in Mis precios and in the quote. The cost and the profit are not included in the PDF, the WhatsApp message or the client link. In **Mi negocio** you enter the name, phone number, payment terms, warranty and the account for the deposit.
 

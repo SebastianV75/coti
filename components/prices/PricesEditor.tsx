@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDownIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { CameraIcon, PencilIcon, PlusIcon, SearchIcon, TagsIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import AnimatedList from "@/components/AnimatedList";
+import AddOption from "@/components/prices/AddOption";
 import ConceptForm from "@/components/prices/ConceptForm";
 import ImportList from "@/components/prices/ImportList";
+import type { ReadList } from "@/components/prices/PriceReader";
+import ReadPrices from "@/components/prices/ReadPrices";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,8 +21,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { categoryKey, categoriesOf } from "@/lib/catalog";
 import { isMatch } from "@/lib/search";
@@ -49,9 +52,11 @@ export default function PricesEditor({
 }) {
   const [concepts, setConcepts] = useState(initial);
   const [editing, setEditing] = useState<string | null>(null);
-  // With the list empty, adding is the only thing to do: open. With a list, what is done most
-  // is reviewing or correcting a price: the form stays closed so the list is visible.
-  const [adding, setAdding] = useState(initial.length === 0);
+  // With the list empty, the fastest way to fill it is open. With a list, what is done most
+  // is reviewing or correcting a price: everything stays closed so the list is visible.
+  const [reading, setReading] = useState(initial.length === 0);
+  const [adding, setAdding] = useState(false);
+  const [read, setRead] = useState<ReadList | null>(null);
   const [query, setQuery] = useState("");
   const refresh = useRefresh();
 
@@ -124,67 +129,66 @@ export default function PricesEditor({
     }
   }
 
-  return (
-    <div className="flex flex-col gap-7">
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Collapsible asChild open={adding} onOpenChange={setAdding}>
-          <Card className="gap-0 py-2.5 sm:py-3">
-            <CollapsibleTrigger asChild>
-              <Button
-                variant="ghost"
-                className="mx-2 h-auto justify-between rounded-xl px-3 py-2.5 text-left whitespace-normal sm:mx-4"
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="type-heading flex items-center gap-2 text-foreground">
-                    <PlusIcon aria-hidden className="size-4 text-muted-foreground" />
-                    Agregar un concepto
-                  </span>
-                  <span className="type-caption font-normal text-muted-foreground">Uno por uno, con su precio</span>
-                </span>
-                <ChevronDownIcon
-                  data-icon="inline-end"
-                  className="text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/button:rotate-180"
-                />
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <CardContent className="pt-4 pb-3">
-                {filledIn ? (
-                  <p className="type-body-sm text-muted-foreground">
-                    Llegaste al máximo de {maximum} conceptos. Borra alguno para agregar otro.
-                  </p>
-                ) : (
-                  <ConceptForm
-                    name="Agregar concepto"
-                    categories={categories}
-                    buttonText="Agregar a mi lista"
-                    send={add}
-                  />
-                )}
-              </CardContent>
-            </CollapsibleContent>
-          </Card>
-        </Collapsible>
+  function imported(newItems: PriceEntry[]) {
+    setConcepts((prev) => [...prev, ...newItems]);
+    refresh();
+  }
 
-        <ImportList
-          existing={concepts}
-          available={Math.max(0, maximum - concepts.length)}
-          onImported={(newItems) => {
-            setConcepts((prev) => [...prev, ...newItems]);
-            refresh();
-          }}
-        />
-      </div>
+  const full = (
+    <p className="type-body-sm text-muted-foreground">
+      Llegaste al máximo de {maximum} conceptos. Borra alguno para agregar otro.
+    </p>
+  );
+
+  return (
+    <div className="flex flex-col gap-8">
+      <Card className="gap-0 divide-y overflow-clip py-0">
+        <AddOption
+          icon={CameraIcon}
+          title="Foto o voz"
+          text="De una lista, un recibo o una cotización vieja"
+          open={reading}
+          onOpenChange={setReading}
+        >
+          {filledIn ? (
+            full
+          ) : (
+            <ReadPrices
+              read={read}
+              onChange={setRead}
+              existing={concepts}
+              available={maximum - concepts.length}
+              onImported={imported}
+            />
+          )}
+        </AddOption>
+        <AddOption
+          icon={PlusIcon}
+          title="Agregar un concepto"
+          text="Uno por uno, con su precio"
+          open={adding}
+          onOpenChange={setAdding}
+        >
+          {filledIn ? (
+            full
+          ) : (
+            <ConceptForm name="Agregar concepto" categories={categories} buttonText="Agregar a mi lista" send={add} />
+          )}
+        </AddOption>
+        <ImportList existing={concepts} available={Math.max(0, maximum - concepts.length)} onImported={imported} />
+      </Card>
 
       <section aria-labelledby="my-list" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="my-list" className="type-title text-foreground">
             Tu lista
           </h2>
-          <p className="type-code text-muted-foreground">
-            {conceptsText(concepts.length)} de {maximum} · {categories.length}{" "}
-            {categories.length === 1 ? "categoría" : "categorías"}
-          </p>
+          {concepts.length > 0 && (
+            <p className="type-code text-muted-foreground">
+              {conceptsText(concepts.length)} de {maximum} · {categories.length}{" "}
+              {categories.length === 1 ? "categoría" : "categorías"}
+            </p>
+          )}
         </div>
 
         {searchBox && (
@@ -207,9 +211,17 @@ export default function PricesEditor({
         </p>
 
         {concepts.length === 0 ? (
-          <p className="type-body-sm text-muted-foreground">
-            Todavía no hay conceptos. Agrega el primero o pega tu lista.
-          </p>
+          <Card>
+            <Empty className="py-4">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <TagsIcon />
+                </EmptyMedia>
+                <EmptyTitle as="h3">Todavía no hay conceptos</EmptyTitle>
+                <EmptyDescription>Empieza arriba: una foto de tu lista, tu voz, uno por uno o desde Excel.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </Card>
         ) : groups.length === 0 ? (
           <div className="flex flex-col items-start gap-2 rounded-2xl bg-muted px-4 py-4 inset-shadow-well">
             <p className="type-body-sm text-foreground">Nada en tu lista se llama «{query.trim()}».</p>

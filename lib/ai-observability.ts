@@ -14,6 +14,8 @@ export type AiObservation = {
   traceId: string;
   /** Id of the app user (never the email). */
   distinctId: string;
+  /** What the call was for; without it, reading a job. */
+  spanName?: string;
   /** Messages sent to the model, without the images. */
   input: unknown;
 };
@@ -66,7 +68,7 @@ export function captureGeneration(obs: AiObservation | undefined, r: GenerationR
         $ai_trace_id: obs.traceId,
         // Quoting is a single turn, without a conversation: there is no session.
         $ai_session_id: null,
-        $ai_span_name: "analizar_trabajo",
+        $ai_span_name: obs.spanName ?? "analizar_trabajo",
         $ai_model: r.model,
         $ai_provider: r.provider ?? "anthropic",
         ...(process.env.POSTHOG_IA_CONTENIDO === "1" ? contentOf(obs, r) : {}),
