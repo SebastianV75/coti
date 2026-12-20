@@ -35,5 +35,5 @@ and the no-console-errors walk. The whole smoke run must stay under ~4 minutes i
 
 When all shards pass, `e2e.yml` uploads an `e2e-passed-<git tree>` artifact. On a push to `main`, `image.yml` (`check-e2e`) looks for
 that artifact for the pushed commit's tree. The tree is the content of the files, so it only matches when what reaches `main` is
-exactly what the PR tested (a merge or squash of `dev` when `main` had nothing else). If `main` moved in between, the tree is
+exactly what the PR tested. Only markers made by runs on `dev` (the PR from `dev` to `main`) or on `main` are accepted, so a manual run on a feature branch never skips the suite (a merge or squash of `dev` when `main` had nothing else). If `main` moved in between, the tree is
 different and the whole suite runs. If the lookup fails, the suite also runs. CI is not skipped this way: it always runs.

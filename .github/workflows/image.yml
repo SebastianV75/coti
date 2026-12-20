@@ -39,10 +39,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
-          # Only artifacts made by a run of this repository (not a fork's) and not expired count.
+          # Only markers from the trusted path count: a run of this repository (not a fork's) on `dev`
+          # (the PR from dev to main) or on `main`, not expired. A marker from a feature branch's manual
+          # run does not: whoever edits e2e.yml there could forge it.
           # If the lookup fails, nothing is reused and the suite runs.
           found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=e2e-passed-$tree&per_page=100" \
-            --jq '[.artifacts[] | select(.expired == false and .workflow_run.repository_id == .workflow_run.head_repository_id)] | length') || found=0
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.repository_id == .workflow_run.head_repository_id and (.workflow_run.head_branch == "dev" or .workflow_run.head_branch == "main"))] | length') || found=0
           echo "tree $tree: $found marker(s)"
           echo "reuse=$([ "${found:-0}" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
   ci:
