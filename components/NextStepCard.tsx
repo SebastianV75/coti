@@ -20,7 +20,8 @@ export default function NextStepCard({ step }: { step: NextStep<QuoteSummary> })
       aria-labelledby="next-step"
       data-testid="next-step"
       data-kind={step.kind}
-      className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-lg sm:p-6"
+      // wrap-anywhere is inherited: a long client name without spaces breaks instead of widening the page.
+      className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-lg wrap-anywhere sm:p-6"
     >
       <div className="flex flex-col gap-1.5">
         <p className="type-label text-muted-foreground">Qué sigue</p>
