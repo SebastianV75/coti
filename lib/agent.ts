@@ -1,15 +1,13 @@
 import { randomUUID } from "crypto";
 import { analyzeJob, demoRead, hasAI, type AgentRead } from "./ai";
 import { transcribeAudio } from "./transcribe";
-import { buildQuotePdf } from "./pdf";
 import { sanitizeRead } from "./security/sanitize-read";
 import { calculateTotals, priceConcepts, safeMessage } from "./pricing";
 import { tradeLabel } from "./catalog";
 import type { BusinessProfile } from "./business";
 import { money2 } from "./format";
-import { folioOf, type NewQuoteInput } from "./quote-store";
 import { FOLLOW_UP_DAYS, addDays } from "./follow-up";
-import type { AgentStep, LineItem, PriceEntry } from "./types";
+import type { AgentStep, LineItem, NewQuoteInput, PriceEntry } from "./types";
 
 export type AgentInput = {
   images: { buffer: Buffer; mimeType: string }[];
@@ -175,16 +173,13 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
     origin: "agent",
   };
 
-  // The PDF is really built to measure it and check that it comes out; the download generates it again
-  // with the folio it gets when it is saved.
-  const pdfStart = t();
-  const pdf = await buildQuotePdf({ ...quote, folio: folioOf(0) }, { business: business });
+  // The PDF is generated on download, with the folio it gets when it is saved; here only the step is shown.
   steps.push({
     id: "pdf",
     tool: "pdf.generar",
     label: "Armé el PDF",
-    detail: `${Math.max(1, Math.round(pdf.length / 1024))} KB · anticipo de ${money2(deposit)}`,
-    ms: since(pdfStart),
+    detail: `anticipo de ${money2(deposit)}`,
+    ms: 0,
     status: "ok",
   });
   steps.push({

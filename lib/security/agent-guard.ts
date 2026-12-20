@@ -1,4 +1,4 @@
-import { asc, eq, gt, sql } from "drizzle-orm";
+import { eq, lt, sql, type SQL } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { runs, businesses } from "../db/schema";
 import { AppError } from "../errors";
@@ -34,54 +34,68 @@ export type RunLimits = {
   newBusinessShare?: number;
 };
 
+/** Runs older than this are useless for the caps (the longest window is a day) and are deleted. */
+const KEEP_RUNS_MS = 2 * DAY;
+/** Share of reservations that also clean up old runs: no cron, the table stays bounded. */
+const PURGE_PROBABILITY = 0.02;
+
+type Window = { n: number; oldest: number | null };
+
+/** Deletes the runs the caps no longer read. */
+export async function purgeOldRuns(now = new Date()): Promise<void> {
+  await getDb().delete(runs).where(lt(runs.createdAt, new Date(now.getTime() - KEEP_RUNS_MS)));
+}
+
 /** Checks the caps and, if they fit, records a run in the same transaction. */
 export async function reserveRun(businessId: string, limits: RunLimits, now = new Date()): Promise<Reservation> {
-  return getDb().transaction(async (tx) => {
+  const result = await getDb().transaction(async (tx) => {
     // Lock until the end of the transaction: two runs at once do not both get the last slot.
     await tx.execute(sql`select pg_advisory_xact_lock(7264842)`);
-    const rows = await tx
-      .select({ businessId: runs.businessId, t: runs.createdAt, created: businesses.createdAt })
-      .from(runs)
-      .innerJoin(businesses, eq(businesses.id, runs.businessId))
-      .where(gt(runs.createdAt, new Date(now.getTime() - DAY)))
-      .orderBy(asc(runs.createdAt));
+    const nowMs = now.getTime();
+    const iso = (ms: number) => sql`${new Date(ms).toISOString()}::timestamptz`;
+    const hourAgo = iso(nowMs - HOUR);
+    const newSince = iso(nowMs - NEW_BUSINESS_MS);
+    const mine = sql`r.business_id = ${businessId}`;
+    const lastHour = sql`r.created_at > ${hourAgo}`;
+    const isNew = sql`b.created_at > ${newSince}`;
+    // Count and oldest run of each window; the oldest one says when the window frees up.
+    const win = (name: string, cond: SQL) => sql`
+      count(*) filter (where ${cond})::int as ${sql.raw(name + "_n")},
+      extract(epoch from min(r.created_at) filter (where ${cond})) * 1000 as ${sql.raw(name + "_min")}`;
+    const q = await tx.execute(sql`
+      select ${win("day", sql`true`)}, ${win("hour", lastHour)},
+        ${win("own", mine)}, ${win("own_hour", sql`${mine} and ${lastHour}`)},
+        ${win("new_day", isNew)}, ${win("new_hour", sql`${isNew} and ${lastHour}`)}
+      from runs r join businesses b on b.id = r.business_id
+      where r.created_at > ${iso(nowMs - DAY)}`);
+    const row = q.rows[0] as Record<string, number | string | null>;
+    const w = (name: string): Window => ({ n: Number(row[name + "_n"]), oldest: row[name + "_min"] == null ? null : Number(row[name + "_min"]) });
+
     const [own] = await tx.select({ created: businesses.createdAt }).from(businesses).where(eq(businesses.id, businessId));
-    const isNew = (created: Date) => now.getTime() - created.getTime() < NEW_BUSINESS_MS;
-    const isNewBusiness = !own || isNew(own.created);
+    const isNewBusiness = !own || nowMs - own.created.getTime() < NEW_BUSINESS_MS;
 
-    const onTime = (t: number) => t > now.getTime() - HOUR;
-    const day = rows.map((f) => f.t.getTime());
-    const hour = day.filter(onTime);
-    const ownStarts = rows.filter((f) => f.businessId === businessId).map((f) => f.t.getTime());
-    const newBusinessStarts = rows.filter((f) => isNew(f.created)).map((f) => f.t.getTime());
-
-    const caps: [Scope, number[], number, number][] = [
-      ["business", ownStarts, isNewBusiness ? Math.min(limits.perBusinessDay, limits.perNewBusinessDay ?? Infinity) : limits.perBusinessDay, DAY],
-      ["businessHour", ownStarts.filter(onTime), limits.perBusinessHour ?? Infinity, HOUR],
-      ["day", day, limits.perDay, DAY],
-      ["hour", hour, limits.perHour, HOUR],
+    const caps: [Scope, Window, number, number][] = [
+      ["business", w("own"), isNewBusiness ? Math.min(limits.perBusinessDay, limits.perNewBusinessDay ?? Infinity) : limits.perBusinessDay, DAY],
+      ["businessHour", w("own_hour"), limits.perBusinessHour ?? Infinity, HOUR],
+      ["day", w("day"), limits.perDay, DAY],
+      ["hour", w("hour"), limits.perHour, HOUR],
     ];
     // What is left outside the new businesses' share is for businesses with history.
     if (isNewBusiness && limits.newBusinessShare !== undefined) {
       caps.push(
-        ["day", newBusinessStarts, Math.floor(limits.perDay * limits.newBusinessShare), DAY],
-        ["hour", newBusinessStarts.filter(onTime), Math.floor(limits.perHour * limits.newBusinessShare), HOUR]
+        ["day", w("new_day"), Math.floor(limits.perDay * limits.newBusinessShare), DAY],
+        ["hour", w("new_hour"), Math.floor(limits.perHour * limits.newBusinessShare), HOUR]
       );
     }
-    for (const [scope, starts, max, window] of caps) {
-      if (starts.length >= max) {
-        return { ok: false, scope, retryAfter: secondsUntil(starts, starts.length - max, window, now.getTime()) };
-      }
+    for (const [scope, { n, oldest }, max, window] of caps) {
+      // shortcut: retryAfter uses the oldest run; if the cap was lowered below the current count it may be early.
+      if (n >= max) return { ok: false as const, scope, retryAfter: Math.max(1, Math.ceil(((oldest ?? nowMs) + window - nowMs) / 1000)) };
     }
     await tx.insert(runs).values({ businessId, createdAt: now });
-    return { ok: true };
+    return { ok: true as const };
   });
-}
-
-/** Seconds until run `index` (in chronological order) leaves the window. */
-function secondsUntil(starts: number[], index: number, windowMs: number, now: number): number {
-  const t = starts[Math.max(0, index)] ?? now;
-  return Math.max(1, Math.ceil((t + windowMs - now) / 1000));
+  if (Math.random() < PURGE_PROBABILITY) await purgeOldRuns(now).catch((e) => console.error("[coti] could not clean up runs:", e));
+  return result;
 }
 
 /** Semaphore with a limited queue, maximum wait time and cap of slots (active + queued) per owner. */

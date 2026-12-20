@@ -87,6 +87,9 @@ export type Quote = {
   origin: "agent" | "manual";
 };
 
+/** Freshly built quote: the folio is assigned by the database when saving it. */
+export type NewQuoteInput = Omit<Quote, "folio">;
+
 export type PriceEntry = {
   /** Stable key of the concept; the AI chooses concepts by this key, never by free text. */
   id: string;
