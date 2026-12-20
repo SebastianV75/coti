@@ -46,7 +46,7 @@ export default async function NewQuotePage() {
             </EmptyContent>
           </Empty>
         ) : (
-          <NewQuote initialExample={exampleFor(catalog)} />
+          <NewQuote business={business.id} initialExample={exampleFor(catalog)} />
         )}
       </Container>
     </>

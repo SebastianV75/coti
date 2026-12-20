@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { track, errorType } from "@/lib/client/analytics";
+import { discard, getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
 import type { AgentStep, Quote } from "@/lib/types";
-import { EMPTY, saveCapture, type Photo } from "@/components/new-quote/capture";
+import type { Draft } from "@/components/new-quote/capture";
 
 export type Phase = "idle" | "working" | "done" | "error";
 
@@ -16,33 +17,21 @@ export const STEPS_IN_PROGRESS = [
   "Armando el PDF",
 ];
 
-/** Error response from the API (it reached the server): carries its message and the code. */
-class ApiFailure extends Error {
-  constructor(
-    message: string,
-    readonly status: number
-  ) {
-    super(message);
-  }
-}
-
-/** There was a response, but it could not be read (a 502 from the proxy, an HTML page...). */
-const UNREADABLE_RESPONSE = "Coti no respondió bien. Inténtalo en un momento y toca “Generar cotización” otra vez.";
-
 /** Sends what was captured to the agent and tracks the progress, the result and the error. */
 export function useGenerate({
-  photos,
-  audio,
-  note,
+  business,
+  draft,
   signature,
   onStart,
+  onQueued,
 }: {
-  photos: Photo[];
-  audio: Blob | null;
-  note: string;
+  business: string;
+  draft: Draft;
   /** Identifies the current photos, audio and note. */
   signature: string;
   onStart: () => void;
+  /** There was no signal: it stays waiting in the outbox. `untouched`: the form still has that same input. */
+  onQueued: (untouched: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [waitIndex, setWaitIndex] = useState(0);
@@ -52,23 +41,38 @@ export function useGenerate({
   const [error, setError] = useState<string | null>(null);
   // If the API stopped the request because of a usage limit (429/503): wait instead of retrying right away.
   const [limited, setLimited] = useState(false);
-  // With which photos, audio and note the last quote was built: without changes it is not generated again.
-  const [generatedSignature, setGeneratedSignature] = useState<string | null>(null);
+  // Which photos, audio and note were handed to the outbox: without changes they are not a draft nor are they sent again.
+  const [sentSignature, setSentSignature] = useState<string | null>(null);
 
   const refresh = useRefresh();
-  const reveal = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   // Avoids two submissions if the button is tapped twice before it is disabled.
   const submitting = useRef(false);
+  // After an error, the same input goes with the same key: if the server did finish, it is not built twice.
+  const failed = useRef<{ signature: string; key: string } | null>(null);
 
-  useEffect(
-    () => () => {
-      if (reveal.current) clearInterval(reveal.current);
-    },
-    []
-  );
+  const latest = useRef(signature);
+  useEffect(() => {
+    latest.current = signature;
+  }, [signature]);
+
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearInterval(timer.current);
+      // Leaving mid-way does not stop it: the outbox finishes and announces it.
+      release();
+    };
+  }, []);
 
   const generate = async () => {
     if (submitting.current) return;
+    if (getPending().length >= MAX_PENDING) {
+      setError(`Ya tienes ${MAX_PENDING} cotizaciones por mandar. Espera a que salgan o descarta una.`);
+      return;
+    }
     submitting.current = true;
     setPhase("working");
     setError(null);
@@ -76,78 +80,59 @@ export function useGenerate({
     setSteps([]);
     setQuote(null);
     setWaitIndex(0);
+    setSentSignature(signature);
     onStart();
 
     // Advances to the last step and stays there: going back to the first looks like it started over.
-    const wait = setInterval(
-      () => setWaitIndex((i) => Math.min(i + 1, STEPS_IN_PROGRESS.length - 1)),
-      1400
-    );
+    timer.current = setInterval(() => setWaitIndex((i) => Math.min(i + 1, STEPS_IN_PROGRESS.length - 1)), 1400);
 
-    try {
-      const form = new FormData();
-      photos.forEach((p) => form.append("photos", p.file));
-      if (audio) form.append("audio", audio, audio.type.includes("mp4") ? "nota.m4a" : "nota.webm");
-      if (note.trim()) form.append("note", note.trim());
+    const key = failed.current?.signature === signature ? failed.current.key : crypto.randomUUID();
+    failed.current = null;
+    const outcome = await send(business, { ...draft, key, createdAt: Date.now(), note: draft.note.trim() });
+    if (outcome.type !== "ready") {
+      const status = outcome.type === "rejected" ? outcome.status : undefined;
+      track("quote_generation_failed", { error_type: errorType(status), status });
+    }
+    if (!mounted.current) return;
+    clearInterval(timer.current);
 
-      const res = await fetch("/api/quotes", { method: "POST", body: form });
-      let data: { quote?: Quote; demo?: boolean; error?: string };
-      try {
-        data = (await res.json()) as typeof data;
-      } catch {
-        // Something arrived that is not Coti's response: it is not the fault of the person's internet.
-        throw new ApiFailure(UNREADABLE_RESPONSE, res.status);
-      }
-      clearInterval(wait);
-
-      if (!res.ok || !data.quote) {
-        throw new ApiFailure(
-          typeof data.error === "string" && data.error.trim()
-            ? `${data.error} Toca “Generar cotización” otra vez.`
-            : UNREADABLE_RESPONSE,
-          res.status
-        );
-      }
-
-      track("quote_generated", {
-        photos_count: photos.length,
-        has_audio: Boolean(audio),
-        has_text: Boolean(note.trim()),
-        items_count: data.quote.items.length,
-        demo: Boolean(data.demo),
-      });
-      saveCapture(EMPTY);
-      setQuote(data.quote);
+    if (outcome.type === "ready") {
+      release();
+      setQuote(outcome.quote);
       refresh();
-      setDemo(Boolean(data.demo));
-      setGeneratedSignature(signature);
+      setDemo(outcome.demo);
 
       // We reveal the agent's steps one by one so the work can be seen.
       let i = 0;
-      reveal.current = setInterval(() => {
+      timer.current = setInterval(() => {
         i += 1;
-        setSteps(data.quote!.steps.slice(0, i));
-        if (i >= data.quote!.steps.length) {
-          if (reveal.current) clearInterval(reveal.current);
+        setSteps(outcome.quote.steps.slice(0, i));
+        if (i >= outcome.quote.steps.length) {
+          clearInterval(timer.current);
           setPhase("done");
           submitting.current = false;
         }
       }, 250);
-    } catch (e) {
-      clearInterval(wait);
-      const status = e instanceof ApiFailure ? e.status : undefined;
-      track("quote_generation_failed", { error_type: errorType(status), status });
-      if (e instanceof ApiFailure) {
-        // The API already says what happened and, if there is a wait, how long: it is shown as is.
-        const mustWait = e.status === 429 || e.status === 503;
-        setLimited(mustWait);
-        setError(mustWait ? e.message.replace(/ Toca “Generar cotización” otra vez\.$/, "") : e.message);
-      } else {
-        setError("No hubo conexión con Coti. Revisa tu internet y toca “Generar cotización” otra vez.");
-      }
-      setPhase("error");
-      submitting.current = false;
+      return;
     }
+
+    submitting.current = false;
+    setSentSignature(null);
+    if (outcome.type === "offline") {
+      setPhase("idle");
+      release();
+      onQueued(latest.current === signature);
+      return;
+    }
+    // The server answered that it cannot: it goes back to being the draft on screen.
+    failed.current = { signature, key };
+    discard(key);
+    release();
+    // The API already says what happened and, if there is a wait, how long: it is shown as is.
+    const mustWait = outcome.status === 429 || outcome.status === 503;
+    setLimited(mustWait);
+    setError(mustWait ? outcome.message : `${outcome.message} Toca “Generar cotización” otra vez.`);
+    setPhase("error");
   };
 
   return {
@@ -158,8 +143,8 @@ export function useGenerate({
     demo,
     error,
     limited,
-    // It was already built with this same input: another tap would only create a duplicate.
-    generated: generatedSignature === signature,
+    /** What is on screen was already handed over: another tap would only create a duplicate. */
+    handedOff: sentSignature === signature,
     generate,
     setError,
     clearError() {

@@ -1,10 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { CameraIcon } from "lucide-react";
+import { CameraIcon, ImagesIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Area to take, choose or drop photos. Whoever uses it validates and saves the files. */
+const key =
+  "key flex size-11 items-center justify-center rounded-xl bg-card text-primary-text transition-[scale,translate,box-shadow] duration-150 ease-out group-active/drop:key-down";
+const area =
+  "group/drop flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-input bg-muted text-center inset-shadow-well transition-[border-color,background-color,scale] duration-200 ease-out active:scale-[0.99] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring";
+
+/**
+ * Area to take, choose or drop photos. Whoever uses it validates and saves the files. With a finger it is two buttons:
+ * one opens the camera directly and the other the gallery, because the phone's own chooser adds a step (and on some
+ * Androids it does not even offer the camera).
+ */
 export default function PhotoDropzone({
   title,
   note,
@@ -15,47 +24,45 @@ export default function PhotoDropzone({
   onFiles: (files: FileList) => void;
 }) {
   const [dragging, setDragging] = useState(false);
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) onFiles(e.target.files);
+    e.target.value = "";
+  };
   return (
-    <label
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDragging(false);
-        onFiles(e.dataTransfer.files);
-      }}
-      className={cn(
-        "group/drop flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed px-4 py-4 text-center sm:py-7 inset-shadow-well transition-[border-color,background-color,scale] duration-200 ease-out active:scale-[0.99] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring",
-        dragging
-          ? "border-primary bg-primary-soft"
-          : "border-input bg-muted hover:border-foreground/60"
-      )}
-    >
-      <input
-        type="file"
-        accept="image/*"
-        multiple
-        className="sr-only"
-        onChange={(e) => {
-          if (e.target.files) onFiles(e.target.files);
-          e.target.value = "";
+    <div className="grid gap-3 pointer-coarse:grid-cols-2">
+      <label className={cn(area, "hidden px-2 py-3 pointer-coarse:flex")}>
+        <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} />
+        <span className={cn(key, "mb-1")}>
+          <CameraIcon aria-hidden className="size-5" />
+        </span>
+        <span className="type-body font-semibold text-foreground">Tomar foto</span>
+      </label>
+      <label
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
         }}
-      />
-      <span
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          onFiles(e.dataTransfer.files);
+        }}
         className={cn(
-          "key mb-2 flex size-12 items-center justify-center rounded-xl bg-card text-primary-text transition-[scale,translate,box-shadow] duration-150 ease-out group-active/drop:key-down",
-          dragging ? "scale-110" : "group-hover/drop:scale-105"
+          area,
+          "px-4 py-4 sm:py-7 pointer-coarse:px-2 pointer-coarse:py-3",
+          dragging ? "border-primary bg-primary-soft" : "hover:border-foreground/60"
         )}
       >
-        <CameraIcon aria-hidden className="size-5" />
-      </span>
-      <span className="type-body font-semibold text-foreground">
-        {title}
-      </span>
-      <span className="type-caption text-muted-foreground">{note}</span>
-    </label>
+        <input type="file" accept="image/*" multiple className="sr-only" onChange={pick} />
+        <span className={cn(key, "mb-1", dragging ? "scale-110" : "group-hover/drop:scale-105")}>
+          <CameraIcon aria-hidden className="size-5 pointer-coarse:hidden" />
+          <ImagesIcon aria-hidden className="hidden size-5 pointer-coarse:block" />
+        </span>
+        <span className="type-body font-semibold text-foreground pointer-coarse:hidden">{title}</span>
+        <span className="type-caption text-muted-foreground pointer-coarse:hidden">{note}</span>
+        <span className="type-body hidden font-semibold text-foreground pointer-coarse:inline">Subir foto</span>
+      </label>
+    </div>
   );
 }

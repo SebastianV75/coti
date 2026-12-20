@@ -2,7 +2,7 @@ import { MicIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
 import { StepTitle } from "@/components/new-quote/StepNumber";
 import type { useVoiceNote } from "@/components/new-quote/useVoiceNote";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 export default function VoiceStep({
   voice,
@@ -21,7 +21,6 @@ export default function VoiceStep({
         <StepTitle n={2} done={audio !== null}>
           Nota de voz
         </StepTitle>
-        <CardDescription>Qué es, cuánto mide y para cuándo.</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex items-center gap-4 rounded-xl bg-muted px-4 py-4 inset-shadow-well">
@@ -91,7 +90,10 @@ export default function VoiceStep({
                 </p>
               </div>
             ) : (
-              <p className="type-body font-semibold text-foreground">Toca el micrófono y habla</p>
+              <div className="flex flex-col gap-0.5">
+                <p className="type-body font-semibold text-foreground">Toca el micrófono y habla</p>
+                <p className="type-caption text-muted-foreground">Qué es, cuánto mide y para cuándo.</p>
+              </div>
             )}
           </div>
         </div>
