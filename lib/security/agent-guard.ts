@@ -159,7 +159,7 @@ export const BUSY_MESSAGE =
   "Coti está armando otras cotizaciones en este momento. Espera un minuto y vuelve a intentarlo.";
 
 // On globalThis so that all copies of the module (and the reload in development) share the semaphore.
-const KEY = Symbol.for("coti.security.semaforo");
+const KEY = Symbol.for("coti.security.semaphore");
 type GlobalWithSemaphore = typeof globalThis & { [KEY]?: Semaphore };
 
 export function semaphore(): Semaphore {

@@ -2,7 +2,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
 
-const PHOTO = path.join(__dirname, "fixtures", "azotea.jpg");
+const PHOTO = path.join(__dirname, "fixtures", "rooftop.jpg");
 
 // Fixed result of demo mode (lib/ai.ts demoRead): 4 concepts from the catalog.
 const DEMO = { subtotal: 22720, iva: 3635.2, total: 26355.2, deposit: 13177.6 };

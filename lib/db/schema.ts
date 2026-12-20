@@ -15,7 +15,7 @@ import {
 import type { AgentStep, DepositRule, Terms, LineItem, Quote } from "../types";
 
 /**
- * Coti tables in Postgres. Changes are made here and then `pnpm db:generar`
+ * Coti tables in Postgres. Changes are made here and then `pnpm db:generate`
  * writes the migration in `drizzle/`; they are applied automatically on startup (lib/db/migrate.ts).
  *
  * Everything belonging to a business carries `business_id`: no query from the stores
