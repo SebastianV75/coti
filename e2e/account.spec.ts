@@ -17,7 +17,7 @@ async function signIn(page: Page, email: string) {
 }
 
 test.describe("New account", () => {
-  test("from the landing page to the first sent quote, and signing back in", async ({ client: page, externalHits }, info) => {
+  test("from the landing page to the first sent quote, and signing back in", { tag: "@smoke" }, async ({ client: page, externalHits }, info) => {
     test.setTimeout(90_000);
     const email = newEmail(info.project.name);
 
@@ -192,7 +192,7 @@ test.describe("Each business sees only its own", () => {
     expect((await getQuote(request, "e2e-enviada")).status).toBe("sent");
   });
 
-  test("signed out, pages redirect to sign in and the API responds 401", async ({ client: page }) => {
+  test("signed out, pages redirect to sign in and the API responds 401", { tag: "@smoke" }, async ({ client: page }) => {
     for (const route of ["/nueva", "/precios", "/negocio", "/cotizacion/e2e-enviada"]) {
       await page.goto(route);
       await expect(page, route).toHaveURL(/\/entrar/);

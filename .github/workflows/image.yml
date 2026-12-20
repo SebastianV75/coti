@@ -19,6 +19,34 @@ permissions:
 jobs:
   # Nothing is published or deployed unless these pass on this same commit: CI always, E2E only on main.
   # Keep these job names different from the required checks of main: a skipped job counts as passed.
+  # On main, E2E does not run again if the PR from dev already ran the whole suite on these exact files:
+  # e2e.yml leaves an `e2e-passed-<git tree>` artifact when every shard passes. The tree is the content of
+  # the commit, so a different merge result (main moved since the PR) has another tree and runs the suite.
+  check-e2e:
+    name: Was E2E already run on this tree
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reuse: ${{ steps.find.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          # Only markers from the trusted path count: a run of this repository (not a fork's) on `dev`
+          # (the PR from dev to main) or on `main`, not expired. A marker from a feature branch's manual
+          # run does not: whoever edits e2e.yml there could forge it.
+          # If the lookup fails, nothing is reused and the suite runs.
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=e2e-passed-$tree&per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.repository_id == .workflow_run.head_repository_id and (.workflow_run.head_branch == "dev" or .workflow_run.head_branch == "main"))] | length') || found=0
+          echo "tree $tree: $found marker(s)"
+          echo "reuse=$([ "${found:-0}" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
   ci:
     name: CI
     uses: ./.github/workflows/ci.yml
@@ -27,17 +55,20 @@ jobs:
 
   e2e:
     name: E2E
-    if: github.ref_name == 'main'
+    needs: check-e2e
+    if: github.ref_name == 'main' && needs.check-e2e.outputs.reuse != 'true'
     uses: ./.github/workflows/e2e.yml
     permissions:
       contents: read
 
   image:
     name: Build and publish
-    needs: [ci, e2e]
+    needs: [ci, check-e2e, e2e]
     if: >-
       !cancelled() && needs.ci.result == 'success' &&
-      (needs.e2e.result == 'success' || (github.ref_name != 'main' && needs.e2e.result == 'skipped'))
+      (needs.e2e.result == 'success' ||
+        (needs.e2e.result == 'skipped' &&
+          (github.ref_name != 'main' || needs.check-e2e.outputs.reuse == 'true')))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
