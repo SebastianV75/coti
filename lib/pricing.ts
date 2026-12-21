@@ -1,5 +1,6 @@
 import { calculateDeposit } from "./deposit";
 import { CATALOG, categoryKey } from "./catalog";
+import { greetingName } from "./follow-up";
 import { number, round2 } from "./format";
 import type { DepositRule, LineItem, PriceEntry } from "./types";
 
@@ -289,7 +290,8 @@ export function safeMessage(message: string, name: string, description: string):
 
 /** The usual message, with the name and the job: for when the one the AI wrote is not usable. */
 export function standardMessage(name: string, description: string): string {
-  const greeting = name.trim() ? `Hola ${name.trim().split(" ")[0]}` : "Hola";
+  const to = greetingName(name);
+  const greeting = to ? `Hola ${to}` : "Hola";
   const job = description.trim() ? ` de ${description.trim().charAt(0).toLowerCase()}${description.trim().slice(1)}` : "";
   return `${greeting}, gracias por la confianza. Le comparto la cotización${job}. Quedo pendiente de cualquier duda.`;
 }

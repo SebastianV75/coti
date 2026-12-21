@@ -154,6 +154,8 @@ describe("recordatorioMensaje", () => {
   it("greeting: a business is left complete and an empty name leaves no gaps", () => {
     expect(greetingName("Casa Ferretera del Sur")).toBe("Casa Ferretera del Sur");
     expect(greetingName("Ana Karen Ríos")).toBe("Ana");
+    expect(greetingName("Sr. Roberto Salas")).toBe("Sr. Roberto");
+    expect(greetingName("Doña Lupe")).toBe("Doña Lupe");
     expect(greetingName("  ")).toBe("");
     const m = reminderMessage({ ...base, status: "sent", client: { name: "" } }, url);
     expect(m.startsWith("Hola, ¿cómo está?")).toBe(true);

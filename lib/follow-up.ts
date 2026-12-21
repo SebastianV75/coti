@@ -1,3 +1,4 @@
+import { startsWithTitle } from "./client-details";
 import { money2 } from "./format";
 import type { Quote, QuoteStatus } from "./types";
 
@@ -176,11 +177,11 @@ export function followUpStatus(status: QuoteStatus, daysSinceSent: number): stri
 
 const BUSINESS = /^(casa|ferreter|grupo|constructora|despacho|taller|tienda|hotel|restaurante|cl[ií]nica|escuela|inmobiliaria|comercial|materiales|servicios)\b|\bs\.?a\.?\b|\bde c\.?v\.?\b/i;
 
-/** "Roberto Salas" → "Roberto"; a business ("Casa Ferretera del Sur") is left whole. */
+/** "Roberto Salas" → "Roberto"; "Sr. Roberto Salas" → "Sr. Roberto"; a business ("Casa Ferretera del Sur") is left whole. */
 export function greetingName(name: string): string {
   const n = (name ?? "").trim().replace(/\s+/g, " ");
   if (!n) return "";
-  return BUSINESS.test(n) ? n : n.split(" ")[0];
+  return BUSINESS.test(n) ? n : n.split(" ").slice(0, startsWithTitle(n) ? 2 : 1).join(" ");
 }
 
 function shortJob(description: string): string {
