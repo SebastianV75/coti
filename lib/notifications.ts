@@ -1,6 +1,7 @@
 import webpush from "web-push";
 import { notificationsConfig } from "./notifications-config";
 import { deleteDeadSubscription, subscriptionsOf } from "./notifications-store";
+import { loggable } from "./errors";
 import { money2 } from "./format";
 import type { Quote } from "./types";
 
@@ -51,6 +52,6 @@ export async function notifyBusiness(businessId: string, notice: Notice): Promis
       })
     );
   } catch (err) {
-    console.error("[coti] error sending push notifications:", err);
+    console.error("[coti] error sending push notifications:", loggable(err));
   }
 }

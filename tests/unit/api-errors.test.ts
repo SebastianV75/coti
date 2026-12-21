@@ -1,3 +1,5 @@
+import { inspect } from "node:util";
+import { DrizzleQueryError } from "drizzle-orm/errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiError } from "@/lib/errors";
 import { request, setupDb } from "./helpers";
@@ -42,6 +44,16 @@ describe("agent errors in POST /api/quotes", () => {
     const body = await res.json();
     expect(Object.keys(body)).toEqual(["error"]);
     expect(body.error).not.toMatch(/sebas|ENOENT|at foo/);
+  });
+
+  it("a database error is logged without the query parameters", async () => {
+    const cause = Object.assign(new Error("duplicate key value"), { code: "23505", detail: "Key (phone)=(3312345678) exists" });
+    runAgent.mockRejectedValue(new DrizzleQueryError("insert into quotes", ["Laura", "3312345678"], cause));
+    expect((await postNote()).status).toBe(500);
+    const logged = inspect(vi.mocked(console.error).mock.calls);
+    expect(logged).toContain("insert into quotes (23505 duplicate key value)");
+    expect(logged).toContain("api-errors.test.ts");
+    expect(logged).not.toMatch(/Laura|3312345678/);
   });
 
   it("nothing is saved if the agent fails", async () => {

@@ -193,6 +193,16 @@ describe("middleware", () => {
     expect((await middleware(req("POST", "/api/acceso/codigo", ip))).status).toBe(429);
   });
 
+  it("the PostHog proxy gets neither the session nor the quote link", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const res = await middleware(
+      req("POST", "/ingest/e/", { cookie: "coti.session_token=x", referer: `https://coti.example/pagar/${id}` })
+    );
+    // Next forwards only the headers listed here.
+    expect(res.headers.get("x-middleware-override-headers")?.split(",")).not.toContain("cookie");
+    expect(res.headers.get("x-middleware-request-referer")).toBe("https://coti.example/");
+  });
+
   it("/api/health is never limited", async () => {
     vi.stubEnv("COTI_RATE_READ", "0/60");
     for (let i = 0; i < 5; i++) expect((await middleware(req("GET", "/api/health"))).status).toBe(200);

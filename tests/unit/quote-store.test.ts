@@ -13,7 +13,7 @@ import {
   savableText,
   transitionQuote,
 } from "@/lib/quote-store";
-import { createAccount, account, save, readStored, makeQuote, setupDb } from "./helpers";
+import { acceptAsClient, createAccount, account, save, readStored, makeQuote, setupDb } from "./helpers";
 
 setupDb();
 
@@ -73,6 +73,11 @@ describe("save and read", () => {
 });
 
 describe("folios", () => {
+  it("the year is Mexico's, not the server's", () => {
+    expect(folioOf(7, new Date("2027-01-01T04:00:00Z"))).toBe("COT-2026-0007");
+    expect(folioOf(8, new Date("2027-01-01T06:00:00Z"))).toBe("COT-2027-0008");
+  });
+
   it("they are consecutive per business", async () => {
     const { businessId: other } = await createAccount("vecino@ejemplo.mx", { prices: false });
     const folios = [
@@ -190,6 +195,22 @@ describe("follow-up in the database", () => {
 });
 
 describe("vencidas", () => {
+  it("a draft older than its validity is dated today when sent, so the client can accept it", async () => {
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    await save(makeQuote({ id: "borrador-viejo", createdAt: old }));
+    const r = await transitionQuote(me(), "borrador-viejo", "sent", canTransition);
+    expect(r).toMatchObject({ ok: true, quote: { status: "sent" } });
+    if (r.ok) expect(r.quote.createdAt).toBe(r.quote.sentAt);
+    expect((await acceptAsClient("borrador-viejo")).status).toBe(200);
+  });
+
+  it("a draft still within its validity keeps its date when sent", async () => {
+    const recent = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    await save(makeQuote({ id: "borrador-reciente", createdAt: recent }));
+    const r = await transitionQuote(me(), "borrador-reciente", "sent", canTransition);
+    expect(r).toMatchObject({ ok: true, quote: { createdAt: recent } });
+  });
+
   const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
   const terms = { validityDays: 15, paymentTerms: "50% al iniciar", warranty: "12 meses" };
 

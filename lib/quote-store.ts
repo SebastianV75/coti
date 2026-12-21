@@ -276,7 +276,7 @@ export async function transitionQuote(
   next: Quote["status"],
   allow: (from: Quote["status"], to: Quote["status"]) => boolean
 ): Promise<ChangedValue> {
-  return withLock(belongsTo(businessId, id), (q) => {
+  return withLock(belongsTo(businessId, id), (q, { validityDays }) => {
     if (!allow(q.status, next)) return null;
     if (q.status === next) return {};
     const reopens = q.status === "lost";
@@ -291,6 +291,8 @@ export async function transitionQuote(
       ...(next === "sent" && !reopens
         ? { sentAt: now.toISOString(), followUpAt: addDays(now, FOLLOW_UP_DAYS).toISOString() }
         : {}),
+      // A draft older than its validity would reach the client already expired: it is dated today, like a renewal.
+      ...(next === "sent" && !reopens && alreadyExpired(q.createdAt, validityDays, now) ? { createdAt: now.toISOString() } : {}),
       ...(next === "accepted"
         ? { acceptedAt: now.toISOString(), followUpAt: addDays(now, FOLLOW_UP_DAYS_ACCEPTED).toISOString() }
         : {}),

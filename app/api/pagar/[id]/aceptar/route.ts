@@ -1,7 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { notifyBusiness, acceptedNotice } from "@/lib/notifications";
 import { ownerOf, businessOfUser } from "@/lib/business-store";
-import { errorResponse, toErrorResponse } from "@/lib/errors";
+import { errorResponse, loggable, toErrorResponse } from "@/lib/errors";
 import { getPostHogServer } from "@/lib/posthog-server";
 import { acceptByClient } from "@/lib/quote-store";
 import { parseId } from "@/lib/schemas";
@@ -25,8 +25,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         return errorResponse("El negocio actualizó esta cotización. Recargue la página para ver la versión nueva antes de aceptarla.", 409);
       }
       return r.reason === "no_concepts"
-        ? errorResponse("El negocio todavía está preparando esta cotización. Ábrela otra vez cuando te avise.", 400)
-        : errorResponse("Esta cotización ya no está vigente. Pídele al negocio una nueva.", 400);
+        ? errorResponse("El negocio todavía está preparando esta cotización. Ábrala otra vez cuando le avise.", 400)
+        : errorResponse("Esta cotización ya no está vigente. Pídale al negocio una nueva.", 400);
     }
     const { notifyTo, quote } = r;
     // After responding: the client does not wait for the push service nor see its failures.
@@ -54,7 +54,7 @@ async function notifyOwner(headers: Headers, businessId: string, quote: Quote) {
     await notifyBusiness(businessId, acceptedNotice(quote));
     await measureAccepted(businessId);
   } catch (err) {
-    console.error("[coti] could not prepare the quote accepted notification:", err);
+    console.error("[coti] could not prepare the quote accepted notification:", loggable(err));
   }
 }
 

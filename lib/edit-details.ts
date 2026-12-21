@@ -1,4 +1,4 @@
-import { removeMissing } from "./client-details";
+import { removeMissing, startsWithTitle } from "./client-details";
 import { standardMessage } from "./pricing";
 import type { EditedDetails } from "./schemas";
 import type { Quote } from "./types";
@@ -11,9 +11,6 @@ import type { Quote } from "./types";
 
 const words = (s: string) => s.match(/[\p{L}\p{N}]+/gu) ?? [];
 const plan = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-/** Without accents: they are compared with `plan`. */
-const TITLES = new Set(["sr", "sra", "srta", "senor", "senora", "senorita", "don", "dona", "ing", "lic", "arq", "dr", "dra", "mtro", "mtra"]);
-const startsWithTitle = (name: string) => TITLES.has(plan(words(name)[0] ?? ""));
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Replaces `before` with `after` only where it appears as a whole word. */
