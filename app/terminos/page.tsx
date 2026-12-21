@@ -3,15 +3,17 @@ import AppLink from "@/components/AppLink";
 import LegalPage, { legalLink } from "@/components/LegalPage";
 import type { Topic } from "@/components/Topics";
 import { contactName } from "@/lib/legal";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export function generateMetadata(): Metadata {
-  return {
+  return pageMetadata({
+    path: "/terminos",
     title: "Términos de uso",
     description: "Las reglas para usar Coti: qué hace, qué te toca revisar a ti y cómo cerrar tu cuenta.",
-    ...(contactName() ? {} : { robots: { index: false } }),
-  };
+    index: contactName() !== null,
+  });
 }
 
 export default function TermsPage() {

@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/sonner";
+import { publicUrl } from "@/lib/business";
+import { OG_BASE } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -26,21 +28,23 @@ const mono = localFont({
 });
 
 /*
- * The base URL comes from the request so the OG images point to the real
- * domain (Vercel, tunnel or local) and not to localhost when sharing on WhatsApp.
+ * The base URL of canonicals and OG images is COTI_URL_PUBLICA. Without it, it comes from the
+ * request, so on a tunnel or locally the images shared on WhatsApp still work.
+ * No canonical here: every page would inherit it (lib/seo.ts gives each public page its own).
  */
 export async function generateMetadata(): Promise<Metadata> {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   return {
-    metadataBase: new URL(`${proto}://${host}`),
+    metadataBase: new URL(publicUrl() || `${proto}://${host}`),
     title: {
       default: "Coti — cotizaciones en un dos por tres",
       template: "%s · Coti",
     },
     description:
       "Cotizaciones en un dos por tres: manda una foto y una nota de voz, Coti la arma con tus precios y tú la mandas por WhatsApp.",
+    openGraph: OG_BASE,
   };
 }
 

@@ -1,8 +1,9 @@
 import { ImageResponse } from "next/og";
 import { BRAND_COLORS } from "@/lib/brand";
+import { OG_ALT } from "@/lib/seo";
 import { OG_SIZE, OgFrame, OgLabel, ogFonts } from "@/lib/og";
 
-export const alt = "Coti — cotizaciones en un dos por tres";
+export const alt = OG_ALT;
 export const size = OG_SIZE;
 export const contentType = "image/png";
 

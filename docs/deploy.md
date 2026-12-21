@@ -40,7 +40,7 @@ Required:
 |---|---|
 | `DATABASE_URL` | `postgres://user:password@server:5432/database` |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32`. Signs the sessions: changing it signs everyone out. Different in each environment. |
-| `COTI_URL_PUBLICA` | The address used to reach the app, with `https://`. Session cookies and the PDF link use it. |
+| `COTI_URL_PUBLICA` | The address used to reach the app, with `https://`. Session cookies, the PDF link, canonicals, `robots.txt` and `sitemap.xml` use it. |
 | `RESEND_API_KEY` or `SMTP_URL` | Email for the access codes. Without one of the two nobody can sign in. See [Email](#email). |
 | `ANTHROPIC_API_KEY` | `sk-ant-…`. Without it quoting is not possible. |
 
