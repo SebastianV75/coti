@@ -116,8 +116,8 @@ const QUESTIONS: Topic[] = [
     title: "¿Funciona sin señal?",
     content: (
       <p>
-        A medias. Si se va la señal mientras capturas, tus fotos y tu nota se quedan en el celular y se mandan solas cuando
-        vuelva. Para abrir Coti y para armar la cotización sí hace falta internet.
+        A medias. Si se va la señal mientras capturas, tus fotos y tu nota se quedan en el celular. Toca{" "}
+        <b>Generar cotización</b> y se manda sola cuando vuelva. Para abrir Coti y para armar la cotización sí hace falta internet.
       </p>
     ),
   },
@@ -126,7 +126,8 @@ const QUESTIONS: Topic[] = [
     title: "¿Qué pasa con mis fotos y mis audios?",
     content: (
       <p>
-        Coti lee las fotos, pasa el audio a texto y se queda solo con la cotización.{" "}
+        Coti lee las fotos y pasa el audio a texto. Después solo guarda la cotización, el texto de tu nota y cuántas fotos
+        mandaste. Mientras la armas, las fotos y el audio se quedan en tu celular para que no los pierdas.{" "}
         <AppLink href="/privacidad" className={link}>
           Lee el aviso de privacidad
         </AppLink>

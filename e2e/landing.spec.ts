@@ -54,6 +54,15 @@ test.describe("Landing page (/ signed out)", { tag: "@mobile" }, () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test("a malformed anchor does not break the page", async ({ client: page }) => {
+    await page.goto("/#%");
+    // The first question answers to a tap: the page hydrated and did not fall to the error screen.
+    const cost = page.getByRole("button", { name: "¿Cuánto cuesta?" });
+    await cost.click();
+    await expect(cost).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cotizaciones en un dos por tres.");
+  });
+
   test("the footer has no broken links and credits the photo", async ({ client: page }) => {
     await page.goto("/");
     const hrefs = await reviewFooter(page);

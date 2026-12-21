@@ -14,7 +14,7 @@ const ROWS = [
   {
     task: "Trabajar sin señal",
     before: "Apuntas y luego buscas dónde quedó el papel.",
-    coti: "Las fotos y la nota se quedan en tu celular. Coti arma la cotización cuando vuelve la señal.",
+    coti: "Capturas y tocas Generar cotización. Se queda en tu celular y se manda sola cuando vuelve la señal.",
   },
   {
     task: "Acordarte de cobrar",

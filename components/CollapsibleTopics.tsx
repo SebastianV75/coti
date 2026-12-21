@@ -26,7 +26,12 @@ export default function CollapsibleTopics({
   // A link to /ayuda#cobrar opens that topic (on arrival or when tapping another link on the same page).
   useEffect(() => {
     const openFromAnchor = () => {
-      const id = decodeURIComponent(window.location.hash.slice(1));
+      let id = "";
+      try {
+        id = decodeURIComponent(window.location.hash.slice(1));
+      } catch {
+        return; // Malformed fragment (/#%): there is no topic to open.
+      }
       if (id && topics.some((t) => t.id === id)) setOpenItems((prev) => new Set(prev).add(id));
     };
     openFromAnchor();
