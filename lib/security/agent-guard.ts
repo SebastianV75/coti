@@ -1,7 +1,7 @@
 import { eq, lt, sql, type SQL } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { runs, businesses } from "../db/schema";
-import { AppError } from "../errors";
+import { AppError, loggable } from "../errors";
 import { securityConfig } from "./config";
 
 /**
@@ -94,7 +94,7 @@ export async function reserveRun(businessId: string, limits: RunLimits, now = ne
     await tx.insert(runs).values({ businessId, createdAt: now });
     return { ok: true as const };
   });
-  if (Math.random() < PURGE_PROBABILITY) await purgeOldRuns(now).catch((e) => console.error("[coti] could not clean up runs:", e));
+  if (Math.random() < PURGE_PROBABILITY) await purgeOldRuns(now).catch((e) => console.error("[coti] could not clean up runs:", loggable(e)));
   return result;
 }
 

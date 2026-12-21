@@ -44,10 +44,22 @@ declare global {
   var cotiReportError: ((err: unknown) => void) | undefined;
 }
 
+/**
+ * What goes to the server log. Drizzle errors carry the query parameters (client names, phones, notes) in the
+ * message, the stack and `params`, and the Postgres cause repeats values in `detail`: only the query and the reason stay.
+ */
+export function loggable(err: unknown): unknown {
+  if (!(err instanceof Error) || !("query" in err && "params" in err)) return err;
+  const cause = err.cause as { code?: string; message?: string } | undefined;
+  const at = err.stack?.indexOf(err.message) ?? -1;
+  const frames = at < 0 ? "" : err.stack!.slice(at + err.message.length);
+  return `Failed query: ${err.query} (${[cause?.code, cause?.message].filter(Boolean).join(" ")})${frames}`;
+}
+
 /** Converts any exception into a safe response (no stack or internal paths). */
 export function toErrorResponse(err: unknown, context = "api") {
   if (err instanceof AppError) return errorResponse(err.message, err.status, err.headers);
-  console.error(`[coti] error in ${context}:`, err);
+  console.error(`[coti] error in ${context}:`, loggable(err));
   globalThis.cotiReportError?.(err);
   return errorResponse(INTERNAL_MESSAGE, 500);
 }
