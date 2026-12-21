@@ -885,10 +885,6 @@ html:has([data-pending]) [data-slot="topbar"]::after {
 @keyframes scroll-drift {
   to { translate: 0 -10%; }
 }
-@keyframes scroll-ticker {
-  from { translate: 4% 0; }
-  to { translate: -38% 0; }
-}
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .scroll-rise {
@@ -905,11 +901,6 @@ html:has([data-pending]) [data-slot="topbar"]::after {
       animation: scroll-drift linear both;
       animation-timeline: view();
       animation-range: exit 0% exit 100%;
-    }
-    .scroll-ticker {
-      animation: scroll-ticker linear both;
-      animation-timeline: view();
-      animation-range: cover 0% cover 100%;
     }
     /* The stamp falls when the paper reaches the middle of the screen. */
     .scroll-stamp {

@@ -5,16 +5,29 @@ import PublicHeader from "@/components/PublicHeader";
 import Folio from "@/components/Folio";
 import Footer from "@/components/Footer";
 import Ruler from "@/components/Ruler";
+import CollapsibleTopics from "@/components/CollapsibleTopics";
+import type { Topic } from "@/components/Topics";
 import GuideList from "@/components/guides/GuideList";
 import ClientLink from "@/components/landing/ClientLink";
+import Comparison from "@/components/landing/Comparison";
 import Steps from "@/components/landing/Steps";
 import SampleTicket from "@/components/landing/SampleTicket";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { landingJsonLd } from "@/lib/seo";
+import { TEMPLATES } from "@/lib/templates";
 
-const TRADES = ["Impermeabilización", "Pintura", "Plomería", "Electricidad", "Albañilería"];
+/** The trades with a starter price list. */
+const TRADES = TEMPLATES.map((t) => t.trade);
 
-const HERO_DETAILS = ["Hoy es gratis", "Sin contraseña", "Sin instalar nada"];
+const NAV = [
+  ["#como-funciona", "Cómo funciona"],
+  ["#incluye", "Precio"],
+  ["#preguntas", "Preguntas"],
+  ["#guias", "Guías"],
+] as const;
+
+const HERO_DETAILS = ["Hoy es gratis", "Sin tarjeta", "Sin instalar nada"];
 
 const TO_CLIENT = [
   "No ve tus costos ni tu ganancia.",
@@ -24,41 +37,102 @@ const TO_CLIENT = [
 
 /** What the account brings, as lines of a delivery note. */
 const INCLUDES = [
-  ["Fotos y nota de voz", "Hasta 6 fotos. El audio se pasa a texto y no se guarda."],
-  ["Tu lista de precios", "Una para empezar por oficio, o pegas la tuya desde Excel o Google Sheets."],
-  ["PDF con folio", "Datos del cliente, conceptos con su cálculo, IVA y anticipo."],
-  ["Mensaje de WhatsApp", "Ya escrito y con el link. Tú lo revisas y lo mandas."],
-  ["Link para tu cliente", "La acepta sin crear cuenta y ve a dónde depositar el anticipo."],
-  ["Seguimiento de hoy", "Quién lleva 3 días sin contestar y quién aceptó pero lleva 2 sin dar anticipo."],
-  ["Ganancia estimada", "Si anotas tu costo. Solo la ves tú."],
-  ["Tablero", "Lo cotizado, lo cobrado, lo que falta y cuántos trabajos cierras."],
+  ["Fotos y nota de voz", "Hasta 6 fotos por trabajo. Si prefieres, lo escribes."],
+  ["Tu lista de precios", "Una para empezar según tu oficio, o traes la tuya."],
+  ["PDF con folio", "Conceptos con su cuenta, IVA, anticipo y vigencia."],
+  ["Mensaje y link", "Tu cliente la acepta sin crear cuenta y ve a dónde depositar."],
+  ["Seguimiento de hoy", "A quién le toca un recordatorio, ya escrito."],
+  ["Tu ganancia estimada", "Si anotas tus costos. Solo la ves tú."],
 ] as const;
 
-const QUESTIONS = [
+const START = [
+  "Escribe tu correo y el código que te llega. No hay contraseña.",
+  "Pon los datos de tu negocio y elige tus oficios: Coti te carga precios de muestra, que cambias por los tuyos.",
+  "Haz tu primera cotización. Hay un ejemplo listo si solo quieres probar.",
+];
+
+const link = "font-semibold text-foreground underline underline-offset-2";
+
+const QUESTIONS: Topic[] = [
   {
-    p: "¿Cuánto cuesta?",
-    r: "Hoy es gratis, con un límite de cotizaciones por día. Si algún día cuesta, te avisamos antes y tú decides si sigues.",
+    id: "pregunta-costo",
+    title: "¿Cuánto cuesta?",
+    content: (
+      <p>
+        Hoy es gratis y no pedimos tarjeta. Hay un límite de cotizaciones por día. Si algún día cuesta, te avisamos antes y
+        tú decides si sigues.
+      </p>
+    ),
   },
   {
-    p: "¿Tengo que instalar algo?",
-    r: "No. Abre en el navegador del celular o la computadora. Entras con tu correo y un código que te llega ahí.",
+    id: "pregunta-excel",
+    title: "Ya tengo mis precios en Excel. ¿Los tengo que escribir otra vez?",
+    content: (
+      <p>
+        No. Los copias y los pegas desde Excel o Google Sheets. También puedes tomarle foto a tu lista o dictarla: Coti la
+        lee y tú revisas cada precio antes de guardarlo.
+      </p>
+    ),
   },
   {
-    p: "¿Coti inventa precios?",
-    r: "No. Solo usa los conceptos de tu lista. Lo que no esté queda en “Por confirmar en la visita”.",
+    id: "pregunta-cliente",
+    title: "¿Mi cliente tiene que bajar una app?",
+    content: (
+      <p>
+        No. Le llega un link por WhatsApp y lo abre como cualquier página. Ahí ve la cotización, baja el PDF y la acepta, sin
+        crear cuenta.
+      </p>
+    ),
   },
   {
-    p: "¿Y si entiende mal una medida?",
-    r: "La revisas antes de mandarla y la corriges con Editar cotización. Cada cantidad dice de dónde salió.",
+    id: "pregunta-whatsapp",
+    title: "¿Coti le escribe a mis clientes por su cuenta?",
+    content: (
+      <p>No. Coti abre tu WhatsApp con el mensaje escrito. Tú lo revisas y lo mandas, desde tu número de siempre.</p>
+    ),
   },
   {
-    p: "¿Qué pasa con mis fotos y mis audios?",
-    r: "No se guardan: Coti lee las fotos, pasa el audio a texto y se queda solo con la cotización.",
-    linkUrl: { href: "/privacidad", text: "Lee el aviso de privacidad" },
+    id: "pregunta-anticipo",
+    title: "¿Coti cobra el anticipo por mí?",
+    content: (
+      <p>
+        No. Tu cliente te deposita directo a tu cuenta y te manda su comprobante por WhatsApp. Coti no toca ese dinero: tú
+        marcas cuando llegó.
+      </p>
+    ),
   },
   {
-    p: "¿Coti cobra el anticipo por mí?",
-    r: "No. Tu cliente te deposita directo y te manda su comprobante por WhatsApp. Tú marcas cuando llegó.",
+    id: "pregunta-precios",
+    title: "¿Y si inventa un precio o entiende mal una medida?",
+    content: (
+      <p>
+        Los precios salen solo de tu lista: lo que no esté queda en “Por confirmar en la visita”. Una medida sí la puede
+        entender mal, por eso la revisas y la corriges antes de mandarla.
+      </p>
+    ),
+  },
+  {
+    id: "pregunta-senal",
+    title: "¿Funciona sin señal?",
+    content: (
+      <p>
+        A medias. Si se va la señal mientras capturas, tus fotos y tu nota se quedan en el celular y se mandan solas cuando
+        vuelva. Para abrir Coti y para armar la cotización sí hace falta internet.
+      </p>
+    ),
+  },
+  {
+    id: "pregunta-datos",
+    title: "¿Qué pasa con mis fotos y mis audios?",
+    content: (
+      <p>
+        Coti lee las fotos, pasa el audio a texto y se queda solo con la cotización.{" "}
+        <AppLink href="/privacidad" className={link}>
+          Lee el aviso de privacidad
+        </AppLink>
+        .
+      </p>
+    ),
   },
 ];
 
@@ -71,6 +145,20 @@ export default function Landing() {
     <div className="flex min-h-svh flex-col">
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       <PublicHeader>
+        <nav aria-label="En esta página" className="mr-2 hidden md:block">
+          <ul className="type-body-sm flex gap-1">
+            {NAV.map(([href, text]) => (
+              <li key={href}>
+                <a
+                  href={href}
+                  className="flex h-11 items-center rounded-lg px-3 font-medium text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
+                >
+                  {text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <Button asChild variant="outline">
           <AppLink href="/entrar" soon>
             Entrar
@@ -79,39 +167,28 @@ export default function Landing() {
       </PublicHeader>
 
       <main id="contenido" className="flex flex-col">
-        {/* Hero: the math Coti does, who it is for and what comes out. Notebook background: the quote comes from there. */}
+        {/* Hero: what it is, how, who it is for and what comes out. Notebook background: the quote comes from there. */}
         <section aria-labelledby="hero-title" className="bg-notebook border-b">
-          <Container className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-14 pb-16 pt-9 sm:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-16">
-            {/* Three blocks: what it is (label, title and sum), what it gives you and what you do. Inside each one, less air. */}
+          <Container className="grid w-full grid-cols-[minmax(0,1fr)] items-center gap-14 pb-16 pt-9 sm:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-8">
+            {/* Two blocks: what it is and what it gives you; then what you do. */}
             <div className="@container flex min-w-0 flex-col items-start gap-7 sm:gap-9">
               <div className="flex max-w-full flex-col items-start gap-4 sm:gap-5">
-                <p className="type-label flex items-center gap-2 text-muted-foreground">
-                  <span aria-hidden className="size-2 rounded-[2px] bg-primary" />
-                  App de cotizaciones para oficios en México
-                </p>
+                <p className="type-label text-muted-foreground">App de cotizaciones para oficios en México</p>
                 {/* First what it is about. "dos por tres." is not split: on very narrow screens it drops down whole. */}
-                <h1 id="hero-title" className="type-hero animate-rise max-w-full text-foreground">
+                <h1 id="hero-title" className="type-hero max-w-full text-foreground">
                   <span className="block">Cotizaciones</span>{" "}
                   <span className="block">
                     en un <span className="whitespace-nowrap">dos por tres.</span>
                   </span>
                 </h1>
-                {/* Then how: a ticket sum. The signs hang into the margin on wide screens. */}
-                <p className="type-title-lg sm:type-display mt-1 w-fit max-w-full text-foreground sm:mt-2">
-                  <span className="animate-rise block [animation-delay:90ms]">Foto</span>{" "}
-                  <span className="animate-rise block [animation-delay:150ms]">
-                    <Sign>+</Sign>nota de voz
-                  </span>{" "}
-                  <span className="animate-rise mt-[0.12em] block border-t-[0.06em] border-double border-foreground pt-[0.1em] text-primary-text [animation-delay:210ms]">
-                    <Sign>=</Sign>cotización.
-                  </span>
+                {/* Then how, as a sum on a single line. */}
+                <p className="type-title sm:type-title-lg text-balance text-foreground">
+                  Foto <Sign>+</Sign> <span className="whitespace-nowrap">nota de voz</span> <Sign>=</Sign>{" "}
+                  <span className="whitespace-nowrap text-primary-text">cotización.</span>
                 </p>
-              </div>
-              <div className="flex flex-col gap-2">
-                <p className="type-title text-balance text-foreground">Mándala antes de salir de la obra.</p>
-                <p className="type-body-lg max-w-[48ch] text-muted-foreground">
-                  Para impermeabilizadores, pintores, plomeros, electricistas y albañiles. Coti usa tus precios y te da el
-                  PDF, el mensaje de WhatsApp y un link para que tu cliente la acepte.
+                <p className="type-body-lg max-w-[50ch] text-muted-foreground">
+                  Deja la libreta y el Excel. Cuentas el trabajo, Coti saca la cuenta con tus precios y la mandas por
+                  WhatsApp antes de salir de la obra. Para plomeros, electricistas, pintores, albañiles y más oficios.
                 </p>
               </div>
               <div className="flex w-full flex-col gap-4 sm:w-auto">
@@ -126,9 +203,9 @@ export default function Landing() {
                     <a href="#como-funciona">Ver cómo funciona</a>
                   </Button>
                 </div>
-                <ul className="type-caption flex flex-row flex-wrap justify-center gap-x-4 gap-y-1.5 text-muted-foreground sm:justify-start sm:gap-x-5">
+                <ul className="type-caption flex flex-row flex-wrap justify-center gap-x-3 gap-y-1.5 text-muted-foreground sm:justify-start sm:gap-x-5">
                   {HERO_DETAILS.map((d) => (
-                    <li key={d} className="flex items-center gap-1.5">
+                    <li key={d} className="flex items-center gap-1">
                       <CheckIcon aria-hidden className="size-4 text-success" strokeWidth={2.5} />
                       {d}
                     </li>
@@ -144,42 +221,41 @@ export default function Landing() {
           </Container>
         </section>
 
-        {/* The trades that already come with a price list. The ribbon runs sideways with the scroll. */}
-        <section aria-labelledby="oficios" className="overflow-hidden bg-inverse py-10 text-inverse-foreground sm:py-14">
-          <Container>
+        {/* The trades that already come with a price list, all in sight: each one looks for theirs. */}
+        <section aria-labelledby="oficios" className="bg-inverse text-inverse-foreground">
+          <Container className="flex flex-col gap-5 py-12 sm:py-16">
             <h2 id="oficios" className="type-label text-console-muted">
               Ya trae listas de precios para
             </h2>
-          </Container>
-          <ul className="sr-only">
-            {TRADES.map((o) => (
-              <li key={o}>{o}</li>
-            ))}
-          </ul>
-          <div aria-hidden className="scroll-ticker type-display mt-5 flex w-max items-center gap-[0.45em] whitespace-nowrap pl-4 sm:pl-6">
-            {[...TRADES, ...TRADES].map((o, i) => (
-              <span key={i} className="flex items-center gap-[0.45em]">
-                <span className={i % 2 ? "text-console-muted" : "text-console-foreground"}>{o}</span>
-                <span className="size-[0.22em] rounded-[0.04em] bg-console-active" />
-              </span>
-            ))}
-          </div>
-          <Container>
-            <p className="type-body mt-6 max-w-[52ch] text-console-muted">
-              Y las categorías que tú agregues. Los precios de muestra los cambias por los tuyos, o pegas tu lista desde
-              Excel o Google Sheets.
+            <ul className="type-title sm:type-title-lg flex flex-wrap gap-x-[0.7em] gap-y-[0.35em]">
+              {TRADES.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            <p className="type-body max-w-[56ch] text-console-muted">
+              Son precios de muestra para que no empieces de cero: los cambias por los tuyos. Si ya tienes tu lista en
+              Excel, la pegas.
             </p>
           </Container>
         </section>
 
         <Section id="como-funciona" title="Cómo funciona" drop="Tú pones el trabajo y tus precios. Coti hace el papeleo.">
           <Steps />
+          <p className="type-caption -mt-4 text-muted-foreground">Las pantallas llevan datos de ejemplo.</p>
+        </Section>
+
+        <Section
+          id="por-que"
+          title="Lo que te quitas de encima"
+          drop="El mismo trabajo, como lo haces hoy y como queda con Coti."
+          className="pt-0 sm:pt-0"
+        >
+          <Comparison />
         </Section>
 
         <section aria-labelledby="cliente" className="overflow-hidden bg-muted inset-shadow-well">
           <Container className="grid grid-cols-[minmax(0,1fr)] items-center gap-12 py-16 sm:py-24 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-20">
             <div className="flex flex-col items-start gap-5">
-              <p className="type-label text-muted-foreground">El link de tu cliente</p>
               <h2 id="cliente" className="type-title-lg max-w-[18ch] text-foreground">
                 Tu cliente la acepta desde su celular.
               </h2>
@@ -205,8 +281,8 @@ export default function Landing() {
 
         <Section
           id="incluye"
-          title="Qué incluye tu cuenta"
-          drop="Todo para cotizar, mandar y dar seguimiento desde el primer día."
+          title="Cuánto cuesta y qué incluye"
+          drop="Hoy es gratis, sin tarjeta y con todo esto. Si algún día cuesta, te avisamos antes y tú decides si sigues."
         >
           <div className="ticket-shadow mx-auto w-full max-w-[760px]">
             <div className="edge-perforated rounded-md bg-card px-5 pb-9 pt-10 sm:px-10">
@@ -245,49 +321,64 @@ export default function Landing() {
                   Con un límite de cotizaciones por día.
                 </p>
               </div>
+              <Button asChild size="lg" className="mt-6 w-full">
+                <AppLink href="/entrar">
+                  {CREATE}
+                  <ArrowRightIcon data-icon="inline-end" />
+                </AppLink>
+              </Button>
             </div>
           </div>
         </Section>
 
-        <Section id="preguntas" title="Preguntas antes de empezar">
-          <dl className="grid border-t md:grid-cols-2 md:gap-x-10">
-            {QUESTIONS.map(({ p, r, linkUrl }) => (
-              <div key={p} className="flex flex-col gap-2 border-b py-6">
-                <dt className="type-heading text-foreground">{p}</dt>
-                <dd className="type-body-sm text-muted-foreground">
-                  {r}
-                  {linkUrl && (
-                    <>
-                      {" "}
-                      <AppLink href={linkUrl.href} className="font-semibold text-foreground underline underline-offset-2">
-                        {linkUrl.text}
-                      </AppLink>
-                      .
-                    </>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <Section id="preguntas" title="Preguntas antes de empezar" drop={
+            <>
+              Si te queda otra duda, la{" "}
+              <AppLink href="/ayuda" className={link}>
+                Ayuda
+              </AppLink>{" "}
+              lo explica paso a paso.
+            </>
+          }
+          split>
+          <CollapsibleTopics topics={QUESTIONS} as="h3" />
         </Section>
 
-        <Section id="guias" title="Guías para cotizar tu trabajo" drop="Con ejemplos y textos para copiar. No necesitas cuenta.">
+        <Section
+          id="guias"
+          title="Guías para cotizar tu trabajo"
+          drop="Con ejemplos y textos para copiar. No necesitas cuenta."
+          split
+          className="pt-0 sm:pt-0"
+        >
           <GuideList />
         </Section>
 
         {/* Closing: the same action as the hero, at the end of the read. */}
         <section aria-labelledby="empezar" className="bg-inverse text-inverse-foreground">
-          <Container className="flex flex-col items-start gap-6 py-16 sm:py-20 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
-            <div className="flex flex-col gap-4">
+          <Container className="grid grid-cols-[minmax(0,1fr)] gap-10 py-16 sm:py-24 lg:grid-cols-2 lg:gap-16">
+            <div className="flex flex-col items-start gap-6">
               <h2 id="empezar" className="type-title-lg max-w-[20ch]">
                 Tu próxima cotización, lista antes de subirte a la camioneta.
               </h2>
-              <p className="type-body-lg max-w-[50ch] text-console-muted">
-                Crea tu cuenta con tu correo y elige tus oficios: Coti te carga una lista de precios para empezar, que
-                cambias por los tuyos.
-              </p>
+              <Button asChild size="lg" className="max-lg:hidden">
+                <AppLink href="/entrar">
+                  {CREATE}
+                  <ArrowRightIcon data-icon="inline-end" />
+                </AppLink>
+              </Button>
             </div>
-            <Button asChild size="lg" className="shrink-0 max-sm:w-full">
+            <ol className="flex flex-col">
+              {START.map((text, i) => (
+                <li key={text} className="flex gap-4 border-console-line py-4 first:pt-0 not-first:border-t">
+                  <span aria-hidden className="type-title tnum text-console-active">
+                    {i + 1}.
+                  </span>
+                  <p className="type-body-lg text-console-foreground">{text}</p>
+                </li>
+              ))}
+            </ol>
+            <Button asChild size="lg" className="w-full lg:hidden">
               <AppLink href="/entrar">
                 {CREATE}
                 <ArrowRightIcon data-icon="inline-end" />
@@ -302,30 +393,36 @@ export default function Landing() {
   );
 }
 
-/** Hero sum sign: in mono, hanging into the margin from xl so the words stay aligned. */
+/** Sign of the hero sum: in mono and muted, so the words read first. */
 function Sign({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="font-mono font-normal text-muted-foreground xl:-ml-[0.8em] xl:inline-block xl:w-[0.8em]">
-      {children}
-      <span className="font-sans"> </span>
-    </span>
-  );
+  return <span className="font-mono font-normal text-muted-foreground">{children}</span>;
 }
 
+/** `split`: from `lg` the heading goes on the left and the content, narrower, on the right. */
 function Section({
   id,
   title,
   drop,
+  split = false,
+  className,
   children,
 }: {
   id: string;
   title: string;
-  drop?: string;
+  drop?: React.ReactNode;
+  split?: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className="scroll-mt-4">
-      <Container className="flex flex-col gap-10 py-16 sm:py-24">
+      <Container
+        className={cn(
+          "flex flex-col gap-10 py-16 sm:py-24",
+          split && "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start lg:gap-16",
+          className
+        )}
+      >
         <div className="flex flex-col gap-3">
           <h2 id={id} className="type-title-lg max-w-[22ch] text-foreground">
             {title}

@@ -24,9 +24,9 @@ test.describe("Landing page (/ signed out)", { tag: "@mobile" }, () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cotizaciones en un dos por tres.");
     await expect(page.getByText("Foto + nota de voz = cotización.")).toBeVisible();
-    await expect(page.getByText("Mándala antes de salir de la obra.")).toBeVisible();
-    await expect(page.getByText(/impermeabilizadores, pintores, plomeros, electricistas y albañiles/)).toBeVisible();
-    for (const id of ["como-funciona", "cliente", "incluye", "preguntas", "guias", "empezar", "oficios"]) {
+    await expect(page.getByText(/la mandas por WhatsApp antes de salir de la obra/)).toBeVisible();
+    await expect(page.getByText(/Para plomeros, electricistas, pintores, albañiles y más oficios/)).toBeVisible();
+    for (const id of ["como-funciona", "por-que", "cliente", "incluye", "preguntas", "guias", "empezar", "oficios"]) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
     }
     for (const g of Object.values(GUIDES)) await expect(page.locator(`#contenido a[href="${g.path}"]`)).toHaveCount(1);
@@ -39,6 +39,19 @@ test.describe("Landing page (/ signed out)", { tag: "@mobile" }, () => {
 
     await page.getByRole("link", { name: "Crear mi cuenta gratis" }).first().click();
     await expect(page).toHaveURL(/\/entrar$/);
+  });
+
+  test("the questions open one by one, without overflowing at 320 px", async ({ client: page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "¿Cuánto cuesta?" })).toHaveAttribute("aria-expanded", "true");
+    const answer = page.getByText(/Los copias y los pegas desde Excel/);
+    // Closed, but in the HTML for search engines.
+    await expect(answer).toHaveCount(1);
+    await expect(answer).toBeHidden();
+    await page.getByRole("button", { name: /Ya tengo mis precios en Excel/ }).click();
+    await expect(answer).toBeVisible();
+    await expectNoHorizontalOverflow(page);
   });
 
   test("the footer has no broken links and credits the photo", async ({ client: page }) => {
