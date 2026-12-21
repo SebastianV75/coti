@@ -4,7 +4,7 @@ import Ruler from "@/components/Ruler";
 import Stamp from "@/components/Stamp";
 import { Separator } from "@/components/ui/separator";
 import { depositLabel } from "@/lib/deposit";
-import { calculationText, money2, longDate, mxPhone, TEXT } from "@/lib/format";
+import { calculationText, money2, number, longDate, mxPhone, TEXT, unitPlural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Business } from "@/lib/business-store";
 import type { Quote } from "@/lib/types";
@@ -101,10 +101,10 @@ export default function QuoteTicket({
                   </span>
                 </div>
                 <p className="type-code mt-1 text-muted-foreground sm:hidden">
-                  {it.quantity} {it.unit} × {money2(it.unitPrice)}
+                  {number(it.quantity)} {unitPlural(it.quantity, it.unit)} × {money2(it.unitPrice)}
                 </p>
                 <span className="type-code hidden text-right text-muted-foreground sm:block">
-                  {it.quantity} {it.unit}
+                  {number(it.quantity)} {unitPlural(it.quantity, it.unit)}
                 </span>
                 <span className="type-caption tnum hidden text-right text-muted-foreground sm:block">
                   {money2(it.unitPrice)}
