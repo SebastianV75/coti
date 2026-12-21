@@ -177,8 +177,8 @@ export default function ImportList({
           </p>
         )}
 
-        <div>
-          <Button type="button" onClick={load} disabled={busy || toLoad === 0 || length} aria-busy={busy}>
+        <div data-own-cta="">
+          <Button type="button" className="max-sm:w-full" onClick={load} disabled={busy || toLoad === 0 || length} aria-busy={busy}>
             <BusyLabel busy={busy} busyText="Cargando…">
               {toLoad > 0 ? `Cargar ${toLoad} ${toLoad === 1 ? "concepto" : "conceptos"}` : "Cargar lista"}
             </BusyLabel>

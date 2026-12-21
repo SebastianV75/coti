@@ -180,7 +180,7 @@ export default function ChangeDepositSheet({
           )}
           {error && <FieldError id={`${uid}-error`}>{error}</FieldError>}
           <div className="flex gap-2 border-t-[1.5px] border-dashed border-cut pt-5">
-            <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {busy ? "Cerrar" : "Cancelar"}
             </Button>
             <Button type="submit" className="flex-1" disabled={busy} aria-busy={busy}>
