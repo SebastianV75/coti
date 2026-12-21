@@ -54,7 +54,8 @@ export default function AnimatedList<T>({
             v.isNew && "starting:grid-rows-[0fr] starting:opacity-0"
           )}
         >
-          <div className="min-h-0 min-w-0 overflow-hidden">{row(v.item)}</div>
+          {/* clip and not hidden: focusing a field while the row opens would scroll it out of its own box. */}
+          <div className="min-h-0 min-w-0 overflow-clip">{row(v.item)}</div>
         </li>
       ))}
     </ul>

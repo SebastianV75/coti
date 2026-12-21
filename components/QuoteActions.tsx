@@ -16,7 +16,7 @@ import {
 import { statusOnReopen, type Quote, type QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
 import { track } from "@/lib/client/analytics";
-import ChangedValue from "@/components/ChangedValue";
+import RollingAmount from "@/components/RollingAmount";
 import ChangeDeposit from "@/components/ChangeDeposit";
 import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { reminderMessage } from "@/lib/follow-up";
@@ -145,7 +145,7 @@ export default function QuoteActions({
       <div className="flex flex-col gap-3 p-5">
         <p className="type-label text-muted-foreground">Total con IVA</p>
         <p className="type-amount-xl break-words text-foreground">
-          <ChangedValue value={quote.total}>{money2(quote.total)}</ChangedValue>
+          <RollingAmount value={quote.total} />
         </p>
 
         <div
@@ -161,7 +161,7 @@ export default function QuoteActions({
                 : "Anticipo para arrancar"}
           </p>
           <p className="type-amount break-words">
-            <ChangedValue value={quote.deposit}>{money2(quote.deposit)}</ChangedValue>
+            <RollingAmount value={quote.deposit} />
           </p>
         </div>
         {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} />}

@@ -52,7 +52,7 @@ export default function AddConcepts({ quoteId, catalog }: { quoteId: Quote["id"]
             Agrega los conceptos
           </h2>
           <p className="type-body-sm text-muted-foreground">
-            Los precios salen de Mis precios; Coti recalcula el total al guardar.
+            Los precios salen de Mis precios.
           </p>
         </div>
         <LineItemFields p={p} empty={NO_CONCEPTS} />
