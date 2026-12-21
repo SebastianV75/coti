@@ -39,6 +39,10 @@ export async function middleware(req: NextRequest) {
     const headers = new Headers(req.headers);
     headers.delete("cookie");
     headers.delete("authorization");
+    // The page URL carries the quote id, which opens the client's link: only the origin goes out.
+    const site = headers.get("referer")?.match(/^https?:\/\/[^/?#]+/)?.[0];
+    if (site) headers.set("referer", `${site}/`);
+    else headers.delete("referer");
     return NextResponse.next({ request: { headers } });
   }
   if (isExempt(pathname)) return NextResponse.next();
