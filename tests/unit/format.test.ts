@@ -65,7 +65,15 @@ describe("relative", () => {
     expect(relative(ago(1))).toBe("ayer");
     expect(relative(ago(3))).toBe("hace 3 días");
     expect(relative(ago(14))).toBe("hace 2 sem");
+    expect(relative(ago(35))).toBe("hace 1 mes");
     expect(relative(ago(65))).toBe("hace 2 meses");
+  });
+
+  it("counts calendar days in Mexico, not 24-hour periods", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-12T14:00:00Z")); // 8:00
+    expect(relative("2026-12-12T05:00:00Z")).toBe("ayer"); // 23:00 of the 11th
+    expect(relative("2026-12-12T06:30:00Z")).toBe("hoy");
   });
 
 });
@@ -125,5 +133,26 @@ describe("number / round2", () => {
   it("rounds to cents", () => {
     expect(round2(0.1 + 0.2)).toBe(0.3);
     expect(round2(2204.4449)).toBe(2204.44);
+  });
+});
+
+describe("round2", () => {
+  it.each([
+    [0.03 * 9.5, 0.29],
+    [0.01 * 401.5, 4.02],
+    [1.005, 1.01],
+    [2.5, 2.5],
+    [123456789.125, 123456789.13],
+  ])("half a cent goes up in spite of binary noise: %d", (n, expected) => {
+    expect(round2(n)).toBe(expected);
+  });
+
+  it("matches exact integer arithmetic for quantities and prices with cents", () => {
+    for (let q = 1; q <= 400; q += 3) {
+      for (let p = 5; p <= 60_000; p += 335) {
+        const exact = Number((BigInt(q) * BigInt(p) * 2n + 100n) / 200n) / 100;
+        expect(round2((q / 100) * (p / 100))).toBe(exact);
+      }
+    }
   });
 });
