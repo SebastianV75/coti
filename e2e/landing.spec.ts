@@ -26,9 +26,10 @@ test.describe("Landing page (/ signed out)", { tag: "@mobile" }, () => {
     await expect(page.getByText("Foto + nota de voz = cotización.")).toBeVisible();
     await expect(page.getByText("Mándala antes de salir de la obra.")).toBeVisible();
     await expect(page.getByText(/impermeabilizadores, pintores, plomeros, electricistas y albañiles/)).toBeVisible();
-    for (const id of ["como-funciona", "cliente", "incluye", "preguntas", "empezar", "oficios"]) {
+    for (const id of ["como-funciona", "cliente", "incluye", "preguntas", "guias", "empezar", "oficios"]) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
     }
+    for (const g of Object.values(GUIDES)) await expect(page.locator(`#contenido a[href="${g.path}"]`)).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
 
     // The hero anchor scrolls down to the steps without leaving the page.
@@ -74,6 +75,8 @@ test.describe("Guías", { tag: "@mobile" }, () => {
       await expectNoHorizontalOverflow(page);
       const main = page.getByRole("main");
       await expect(main.locator('a[href="/entrar"]')).toHaveCount(1);
+      const others = guides.filter((o) => o !== g);
+      for (const o of others) await expect(page.getByRole("region", { name: "Más guías" }).getByRole("link", { name: o.heading })).toBeVisible();
       const hrefs = await main.locator("a[href^='/'], a[href^='#']").evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
       for (const href of hrefs) {
         const [route, anchor] = href.split("#");

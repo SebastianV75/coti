@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import PublicHeader from "@/components/PublicHeader";
 import Topics, { type Topic } from "@/components/Topics";
+import GuideList from "@/components/guides/GuideList";
 import { Button } from "@/components/ui/button";
 import type { Guide } from "@/lib/guides";
 import { guideJsonLd } from "@/lib/seo";
@@ -24,7 +25,7 @@ export function GuideLink({ href, children }: { href: string; children: React.Re
   );
 }
 
-/** A public guide: the answer first, the topics and, at the end, its only invitation to create an account. */
+/** A public guide: the answer first, the topics, its only invitation to create an account and the other guides. */
 export default function GuidePage({
   guide,
   answer,
@@ -70,6 +71,12 @@ export default function GuidePage({
             <p className="type-caption text-muted-foreground">
               Hoy es gratis, con un límite de cotizaciones por día. Entras con tu correo.
             </p>
+          </section>
+          <section aria-labelledby="mas-guias" className="flex flex-col gap-4 pt-8">
+            <h2 id="mas-guias" className="type-title text-foreground">
+              Más guías
+            </h2>
+            <GuideList except={guide} />
           </section>
         </Topics>
       </Container>

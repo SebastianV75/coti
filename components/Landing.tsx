@@ -5,6 +5,7 @@ import PublicHeader from "@/components/PublicHeader";
 import Folio from "@/components/Folio";
 import Footer from "@/components/Footer";
 import Ruler from "@/components/Ruler";
+import GuideList from "@/components/guides/GuideList";
 import ClientLink from "@/components/landing/ClientLink";
 import Steps from "@/components/landing/Steps";
 import SampleTicket from "@/components/landing/SampleTicket";
@@ -86,7 +87,7 @@ export default function Landing() {
               <div className="flex max-w-full flex-col items-start gap-4 sm:gap-5">
                 <p className="type-label flex items-center gap-2 text-muted-foreground">
                   <span aria-hidden className="size-2 rounded-[2px] bg-primary" />
-                  Para oficios en México
+                  App de cotizaciones para oficios en México
                 </p>
                 {/* First what it is about. "dos por tres." is not split: on very narrow screens it drops down whole. */}
                 <h1 id="hero-title" className="type-hero animate-rise max-w-full text-foreground">
@@ -268,6 +269,10 @@ export default function Landing() {
               </div>
             ))}
           </dl>
+        </Section>
+
+        <Section id="guias" title="Guías para cotizar tu trabajo" drop="Con ejemplos y textos para copiar. No necesitas cuenta.">
+          <GuideList />
         </Section>
 
         {/* Closing: the same action as the hero, at the end of the read. */}
