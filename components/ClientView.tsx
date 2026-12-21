@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, FileTextIcon, MessageCircleQuestionMarkIcon, ShareIcon, TriangleAlertIcon } from "lucide-react";
+import { CheckIcon, FileTextIcon, MessageCircleQuestionMarkIcon, RefreshCwIcon, ShareIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { QuoteStatus } from "@/lib/types";
 import type { QuoteClient } from "@/lib/profit";
 import { depositLabel } from "@/lib/deposit";
-import { money2, TEXT, unitPlural } from "@/lib/format";
+import { money2, number, TEXT, unitPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import { paymentLink, share, useCanShare } from "@/lib/client/send";
 import CopyButton from "@/components/CopyButton";
@@ -57,6 +57,8 @@ export default function ClientView({
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The business changed the quote after this page was opened: only the new version can be accepted.
+  const [outdated, setOutdated] = useState(false);
 
   // On accept, the button disappears: focus moves to the notice so it is not lost.
   const readyRef = useRef<HTMLParagraphElement>(null);
@@ -94,7 +96,10 @@ export default function ClientView({
         body: JSON.stringify({ version }),
       });
       if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
-      else setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
+      else {
+        setOutdated(res.status === 409);
+        setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
+      }
     } catch {
       setError("Revise su conexión e inténtelo otra vez.");
     } finally {
@@ -132,7 +137,7 @@ export default function ClientView({
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="type-body-sm text-foreground">{it.description}</span>
                     <span className="type-code tnum text-muted-foreground">
-                      {it.quantity} {unitPlural(it.quantity, it.unit)}
+                      {number(it.quantity)} {unitPlural(it.quantity, it.unit)}
                     </span>
                   </div>
                   <span className="type-body-sm tnum shrink-0 text-right font-semibold text-foreground">
@@ -279,10 +284,17 @@ export default function ClientView({
                     <AlertDescription>{error}</AlertDescription>
                   </Alert>
                 )}
-                <Button type="button" size="lg" className="w-full" disabled={busy || quote.items.length === 0} aria-busy={busy} onClick={accept}>
-                  {busy ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
-                  Acepto la cotización
-                </Button>
+                {outdated ? (
+                  <Button type="button" size="lg" className="w-full" onClick={() => window.location.reload()}>
+                    <RefreshCwIcon data-icon="inline-start" />
+                    Ver la versión nueva
+                  </Button>
+                ) : (
+                  <Button type="button" size="lg" className="w-full" disabled={busy || quote.items.length === 0} aria-busy={busy} onClick={accept}>
+                    {busy ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
+                    Acepto la cotización
+                  </Button>
+                )}
                 <p className="type-caption text-center text-muted-foreground">
                   {quote.items.length === 0
                     ? `${businessName} todavía está preparando esta cotización.`

@@ -166,6 +166,18 @@ test.describe("Client link (/pagar/[id])", () => {
     expect((await getQuote(request, q.id)).status).toBe("sent");
   });
 
+  test("if the business changed it meanwhile, the client is taken to the new version", async ({ client, request, allowConsole }) => {
+    allowConsole.push(/status of 409/);
+    const q = await sent(request);
+    await client.goto(`/pagar/${q.id}`);
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { deposit: { type: "percent", value: 30 } } })).ok()).toBe(true);
+    await client.getByRole("button", { name: "Acepto la cotización" }).click();
+    await client.getByRole("button", { name: "Ver la versión nueva" }).click();
+    await expect(client.getByRole("heading", { name: "Anticipo del 30% para apartar la fecha" })).toBeVisible();
+    await client.getByRole("button", { name: "Acepto la cotización" }).click();
+    await expect(client.getByRole("status").filter({ hasText: "Usted aceptó la cotización" })).toBeVisible();
+  });
+
   test("a lost or expired quote can no longer be accepted", async ({ client, request, allowConsole }) => {
     allowConsole.push(/status of 400/);
     const overdue = await sent(request);
