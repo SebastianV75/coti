@@ -14,7 +14,7 @@ export default function Topics({ topics, children }: { topics: Topic[]; children
             <li key={t.id}>
               <a
                 href={`#${t.id}`}
-                className="type-body-sm flex min-h-11 items-center text-muted-foreground hover:text-foreground lg:min-h-9"
+                className="type-body-sm flex min-h-11 items-center text-muted-foreground hover:text-foreground lg:min-h-9 lg:py-1.5"
               >
                 {t.title}
               </a>
