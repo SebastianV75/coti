@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { toast } from "sonner";
 import { ArrowRightIcon, PencilIcon } from "lucide-react";
 import AppLink from "@/components/AppLink";
 import ExternalLink from "@/components/ExternalLink";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { missingPhone, normalizePhone } from "@/lib/client-details";
 import { apiError } from "@/lib/client/api-error";
-import { changeStatus, paymentLink, quoteMessage, useOrigin } from "@/lib/client/send";
+import { changeStatus, notMarkedAsSent, paymentLink, quoteMessage, useOrigin } from "@/lib/client/send";
 import { useRefresh } from "@/lib/client/refresh";
 import type { Quote } from "@/lib/types";
 import { waLink } from "@/lib/whatsapp";
@@ -76,6 +75,14 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
     }
   }
 
+  async function markAsSent() {
+    setSent(true);
+    const r = await changeStatus(quote.id, "sent");
+    if (r.ok) return refresh();
+    setSent(false);
+    notMarkedAsSent(r, () => void markAsSent());
+  }
+
   return (
     <div className="mt-4 flex flex-col gap-2">
       {withPhone ? (
@@ -84,13 +91,8 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
             ref={sendRef}
             href={href}
             icon={<WhatsAppIcon data-icon="inline-start" />}
-            onClick={async () => {
-              if (sent) return;
-              setSent(true);
-              const r = await changeStatus(quote.id, "sent");
-              if (r.ok) return refresh();
-              setSent(false);
-              toast.error(r.title, { description: r.detail });
+            onClick={() => {
+              if (!sent) void markAsSent();
             }}
           >
             {sent ? "Reenviar por WhatsApp" : "Enviar por WhatsApp"}

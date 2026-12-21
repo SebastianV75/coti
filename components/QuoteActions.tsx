@@ -64,12 +64,13 @@ export default function QuoteActions({
     return () => clearTimeout(t);
   }, [copied]);
 
-  const payUrl = paymentLink(useOrigin(), quote.id);
+  const origin = useOrigin();
+  const payUrl = paymentLink(origin, quote.id);
   const message = quoteMessage(quote, payUrl);
-  const waUrl = waLink(quote.client.phone, message);
+  const waUrl = origin ? waLink(quote.client.phone, message) : undefined;
   // Sent: the follow-up; accepted: the deposit link. The same text the dashboard uses.
   const followUp = reminderMessage({ ...quote, status }, payUrl);
-  const waFollowUp = waLink(quote.client.phone, followUp);
+  const waFollowUp = origin ? waLink(quote.client.phone, followUp) : undefined;
   const canShare = useCanShare();
 
   async function copyLink() {
@@ -122,7 +123,7 @@ export default function QuoteActions({
    * WhatsApp button. Without a phone, wa.me would open a chat with no recipient: it is left
    * disabled and says why (the notice goes only once, below the main button).
    */
-  const waButton = (label: string, href: string, primary: boolean, onClick?: () => void) =>
+  const waButton = (label: string, href: string | undefined, primary: boolean, onClick?: () => void) =>
     noPhone ? (
       <Button key={label} variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-no-phone">
         <WhatsAppIcon data-icon="inline-start" />
@@ -262,7 +263,8 @@ export default function QuoteActions({
           <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
             {sent && (
               <Shortcut
-                href={noPhone ? undefined : waUrl}
+                href={waUrl}
+                disabled={noPhone}
                 label="Reenviar"
                 name="Reenviar por WhatsApp"
                 icon={<WhatsAppIcon />}

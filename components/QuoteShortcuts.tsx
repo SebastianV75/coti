@@ -44,7 +44,8 @@ export function ReminderButton({
   icon: React.ReactNode;
   label?: string;
 }) {
-  const href = waLink(quote.client.phone, reminderMessage(quote, paymentLink(useOrigin(), quote.id)));
+  const origin = useOrigin();
+  const href = origin ? waLink(quote.client.phone, reminderMessage(quote, paymentLink(origin, quote.id))) : undefined;
   return (
     <Button asChild {...button}>
       <ExternalLink href={href} icon={icon} aria-label={label} title={label}>
@@ -93,7 +94,7 @@ export function MarkDepositButton({
     const r = await changeStatus(quote.id, "deposit_paid");
     setSaving(false);
     if (r.ok) {
-      toast.success("Anticipo confirmado", { description: `${quote.client.name}: el trabajo quedó apartado.` });
+      toast.success("Anticipo confirmado", { description: `${quote.client.name || quote.folio}: el trabajo quedó apartado.` });
       startRefresh(refresh);
     } else {
       toast.error(r.title, { description: r.detail });
@@ -123,7 +124,7 @@ export function MarkDepositButton({
           open={open}
           onOpenChange={setOpen}
           title={`¿Ya recibiste ${money2(quote.deposit)}?`}
-          text={`Revisa el depósito de ${quote.client.name} (${quote.folio}) en tu banco antes de marcarlo. Después ya no se puede cambiar.`}
+          text={`Revisa el depósito de ${quote.client.name || "tu cliente"} (${quote.folio}) en tu banco antes de marcarlo. Después ya no se puede cambiar.`}
           cancel="Todavía no"
           action="Sí, ya lo recibí"
           onConfirm={() => void confirm()}
