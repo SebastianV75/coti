@@ -1,7 +1,9 @@
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import AnimatedList from "@/components/AnimatedList";
+import RollingAmount from "@/components/RollingAmount";
 import type { useLineItems } from "@/components/edit-quote/useLineItems";
 import { money2 } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -27,7 +29,7 @@ export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useL
             const id = p.inputId(f);
             const isInvalid = p.invalid.has(f.key);
             return (
-              <div className="flex flex-col gap-2 px-3 py-3">
+              <div className={cn("flex flex-col gap-2 px-3 py-3", f.lineItem === undefined && "animate-flash")}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <Label htmlFor={id} className="type-body-sm break-words text-foreground">
@@ -63,12 +65,30 @@ export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useL
                     aria-describedby={isInvalid ? `${id}-error` : undefined}
                   />
                   <span className="type-caption text-muted-foreground">{f.unit}</span>
+                  <RollingAmount value={p.amountOf(f)} className="type-body-sm ml-auto whitespace-nowrap text-foreground" />
                 </div>
                 {isInvalid && <FieldError id={`${id}-error`}>Escribe una cantidad mayor que cero.</FieldError>}
               </div>
             );
           }}
         />
+      )}
+
+      {p.rows.length > 0 && (
+        <dl className="flex flex-col gap-1 px-3">
+          <div className="type-body-sm flex items-baseline justify-between gap-3 text-muted-foreground">
+            <dt>Subtotal</dt>
+            <dd>
+              <RollingAmount value={p.totals.subtotal} className="whitespace-nowrap" />
+            </dd>
+          </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-foreground">
+            <dt className="type-label">Total con IVA</dt>
+            <dd className="type-amount" aria-live="polite" aria-atomic="true">
+              <RollingAmount value={p.totals.total} />
+            </dd>
+          </div>
+        </dl>
       )}
 
       {p.available.length > 0 && (

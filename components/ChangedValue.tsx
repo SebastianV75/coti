@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * A value that changes while the screen is open (the total when editing, the status when accepting): the
+ * A value that changes while the screen is open (the status when accepting; amounts use RollingAmount): the
  * new value rises into place, so it is noticeable what changed. On page open it is not animated.
  */
 export default function ChangedValue({

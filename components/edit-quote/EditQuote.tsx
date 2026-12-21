@@ -176,7 +176,7 @@ export default function EditQuote({
                     Partidas
                   </h3>
                   <p className="type-body-sm text-muted-foreground">
-                    Los precios salen de Mis precios; Coti recalcula el total al guardar.
+                    Los precios salen de Mis precios.
                   </p>
                 </div>
                 <LineItemFields

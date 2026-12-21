@@ -790,6 +790,38 @@ html:has([data-pending]) [data-slot="topbar"]::after {
   animation: change 0.28s var(--ease-out) both;
 }
 
+/* What was just added or changed is tinted for a moment (components/RollingAmount.tsx, line items). */
+@keyframes flash {
+  from, 25% { background-color: color-mix(in oklab, var(--primary) 18%, transparent); }
+}
+@utility animate-flash {
+  animation: flash 1s var(--ease-out);
+}
+
+/* A digit of an amount: a 0-9 column behind a one-digit window that rolls to `--digit`. */
+@utility roll-digit {
+  position: relative;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  clip-path: inset(0 -0.1em);
+  /* Whole pixels: with a fractional line, each digit of the column would land at a different height. */
+  line-height: round(1lh, 1px);
+  &::before {
+    content: "0";
+    visibility: hidden;
+  }
+  &::after {
+    content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+    position: absolute;
+    inset: 0 auto auto 0;
+    white-space: pre;
+    translate: 0 calc(var(--digit) * -10%);
+    @media (prefers-reduced-motion: no-preference) {
+      transition: translate 300ms var(--ease-out);
+    }
+  }
+}
+
 /* Wrong code: the field refuses with two short sways. */
 @keyframes no {
   20% { transform: translateX(-5px); }
@@ -822,6 +854,10 @@ html:has([data-pending]) [data-slot="topbar"]::after {
   .animate-print > *,
   .animate-stamp {
     animation: fade-in 0.2s var(--ease-out) both !important;
+  }
+  /* Only color: it stays, or the change would go unnoticed. */
+  .animate-flash {
+    animation-duration: 1s !important;
   }
 }
 
