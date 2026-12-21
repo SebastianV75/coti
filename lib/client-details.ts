@@ -31,6 +31,13 @@ export function missingName(client: Quote["client"]): boolean {
   return normalizeName(client.name) === "";
 }
 
+const TITLES = new Set(["sr", "sra", "srta", "senor", "senora", "senorita", "don", "dona", "ing", "lic", "arq", "dr", "dra", "mtro", "mtra"]);
+
+/** "Sr. Pérez", "Doña Lupe": the first word is not the name. */
+export function startsWithTitle(name: string): boolean {
+  return TITLES.has(plan(name.match(/[\p{L}\p{N}]+/u)?.[0] ?? ""));
+}
+
 /** Missing if there is no usable phone for wa.me (10 digits or more). */
 export function missingPhone(client: Quote["client"]): boolean {
   return (client.phone ?? "").replace(/\D/g, "").length < 10;

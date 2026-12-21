@@ -25,7 +25,9 @@ async function request<T>(url: string, init: RequestInit, fallback: string): Pro
 export function patchQuote(id: Quote["id"], body: unknown, fallback = "Inténtalo otra vez."): Promise<ApiResult<{ quote: Quote } | null>> {
   return request(
     `/api/quotes/${id}`,
-    { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+    // keepalive: "Enviar por WhatsApp" saves while the phone switches apps, and without it the browser may drop the
+    // request. The client would then hold a link to a draft they cannot accept.
+    { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true },
     fallback
   );
 }

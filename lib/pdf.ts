@@ -376,8 +376,9 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     // Already paid: the link would only confuse whoever opens it again.
     put(bold, "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
   } else if (payUrl) {
-    put(regular, "Acepte la cotización aquí:", M + 18, y - 60, 8.5, MUTED);
-    link(payUrl, payUrl, M + 18 + width(regular, 8.5, "Acepte la cotización aquí:") + 5, y - 60, 8.5);
+    const lead = quote.status === "accepted" ? "Aceptada. Cómo dar el anticipo:" : "Acepte la cotización aquí:";
+    put(regular, lead, M + 18, y - 60, 8.5, MUTED);
+    link(payUrl, payUrl, M + 18 + width(regular, 8.5, lead) + 5, y - 60, 8.5);
   } else {
     put(regular, "Le enviamos el link para aceptarla por WhatsApp junto con esta cotización.", M + 18, y - 60, 8.5, MUTED);
   }

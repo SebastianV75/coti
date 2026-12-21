@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CATALOG } from "@/lib/catalog";
 import {
   OUTSIDE_CATALOG,
+  standardMessage,
   calculateTotals,
   canonUnit,
   quantityLimit,
@@ -300,5 +301,14 @@ describe("catalog units", () => {
     expect(quantityLimit("m2")).toBe(5000);
     expect(quantityLimit("servicio")).toBe(20);
     expect(quantityLimit("costal")).toBe(Infinity);
+  });
+});
+
+describe("standardMessage", () => {
+  it("greets by name, by title and name, or by the whole business name", () => {
+    expect(standardMessage("Laura Mendoza", "Pintura")).toMatch(/^Hola Laura, /);
+    expect(standardMessage("Sr. Pérez", "Pintura")).toMatch(/^Hola Sr\. Pérez, /);
+    expect(standardMessage("Casa Ferretera del Sur", "Pintura")).toMatch(/^Hola Casa Ferretera del Sur, /);
+    expect(standardMessage("", "Pintura")).toMatch(/^Hola, /);
   });
 });

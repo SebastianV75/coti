@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { buzz } from "@/lib/client/motion";
 import { useRefresh } from "@/lib/client/refresh";
 import { deleteQuote, OFFLINE_ERROR, patchQuote } from "@/lib/client/api";
-import { changeStatus } from "@/lib/client/send";
+import { changeStatus, notMarkedAsSent } from "@/lib/client/send";
 import type { Quote, QuoteStatus } from "@/lib/types";
 
 /**
@@ -60,7 +60,8 @@ export function useQuoteMutations(quote: Pick<Quote, "id" | "folio" | "status">)
     } else {
       focusNext.current = hadFocus;
       setStatus(before);
-      toast.error(r.title, { description: r.detail });
+      if (before === "draft" && next === "sent") notMarkedAsSent(r, () => void change("sent"));
+      else toast.error(r.title, { description: r.detail });
     }
     setPending(null);
   }

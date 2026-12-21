@@ -134,6 +134,29 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expectStatus(request, q.id, "deposit_paid");
   });
 
+  test("sent by WhatsApp but not saved: it says so and is marked without opening WhatsApp again", async ({ page, request, allowConsole }) => {
+    allowConsole.push(/Failed to load resource/);
+    const q = await createQuote(request);
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.route(`**/api/quotes/${q.id}`, (route) => route.abort());
+    const popup = page.waitForEvent("popup");
+    await page.getByRole("link", { name: "Enviar por WhatsApp" }).click();
+    await popup;
+    await expect(page.getByText(/tu cliente no la puede aceptar/)).toBeVisible();
+    await expect(page.getByRole("main").getByText("Borrador", { exact: true })).toBeVisible();
+
+    await page.unroute(`**/api/quotes/${q.id}`);
+    await page.getByRole("button", { name: "Marcar como enviada" }).click();
+    await expectStatus(request, q.id, "sent");
+    await expect(page.getByRole("main").getByText("Enviada", { exact: true })).toBeVisible();
+  });
+
+  test("before hydration there is no WhatsApp link to tap: it would carry the wrong address", async ({ request }) => {
+    const html = await (await request.get(`/cotizacion/${draft.id}`)).text();
+    expect(html).toContain("Enviar por WhatsApp");
+    expect(html).not.toContain("https://wa.me/");
+  });
+
   test("a draft can be deleted, with confirmation", async ({ page, request, allowConsole }) => {
     allowConsole.push(/status of 404/);
     const q = await createQuote(request);

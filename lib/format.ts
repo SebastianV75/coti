@@ -36,9 +36,12 @@ export function number(n: number): string {
   return QUANTITY.format(n);
 }
 
-/** Rounding to cents: the only way the app rounds amounts and quantities. */
+/**
+ * Rounding to cents: the only way the app rounds amounts and quantities. `toPrecision` drops the binary noise
+ * first: 0.03 × 9.5 is stored as 0.28499999… and half a cent was rounded down.
+ */
 export function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+  return Math.round(Number((n * 100).toPrecision(15))) / 100;
 }
 
 /**
@@ -76,6 +79,7 @@ export const TEXT = {
 /** Dates are shown in Mexico time, even if the server runs in UTC. */
 const TZ = "America/Mexico_City";
 const SHORT_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: TZ });
+const CALENDAR_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: TZ });
 const LONG_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: TZ });
 
 export function shortDate(iso: string): string {
@@ -91,13 +95,15 @@ export function longDate(iso: string): string {
 export function relative(iso: string): string {
   const d = toDate(iso);
   if (!d) return DASH;
-  const diff = Date.now() - d.getTime();
-  const days = Math.floor(diff / 86400000);
+  // Calendar days in Mexico: what was made last night is "ayer" this morning.
+  const day = (x: Date) => Date.parse(CALENDAR_DAY.format(x));
+  const days = Math.round((day(new Date()) - day(d)) / 86400000);
   if (days <= 0) return "hoy";
   if (days === 1) return "ayer";
   if (days < 7) return `hace ${days} días`;
   if (days < 30) return `hace ${Math.floor(days / 7)} sem`;
-  return `hace ${Math.floor(days / 30)} meses`;
+  const months = Math.floor(days / 30);
+  return `hace ${months} ${months === 1 ? "mes" : "meses"}`;
 }
 
 const SOURCE_TEXT = {

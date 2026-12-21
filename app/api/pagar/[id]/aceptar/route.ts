@@ -25,8 +25,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         return errorResponse("El negocio actualizó esta cotización. Recargue la página para ver la versión nueva antes de aceptarla.", 409);
       }
       return r.reason === "no_concepts"
-        ? errorResponse("El negocio todavía está preparando esta cotización. Ábrela otra vez cuando te avise.", 400)
-        : errorResponse("Esta cotización ya no está vigente. Pídele al negocio una nueva.", 400);
+        ? errorResponse("El negocio todavía está preparando esta cotización. Ábrala otra vez cuando le avise.", 400)
+        : errorResponse("Esta cotización ya no está vigente. Pídale al negocio una nueva.", 400);
     }
     const { notifyTo, quote } = r;
     // After responding: the client does not wait for the push service nor see its failures.

@@ -16,6 +16,8 @@ describe("quote api client", () => {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: "sent" }),
+      // It must survive the jump to WhatsApp.
+      keepalive: true,
     });
   });
 
