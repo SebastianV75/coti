@@ -11,7 +11,16 @@ import { PROSE, type Topic } from "@/components/Topics";
  * The closed ones stay in the HTML (`forceMount`), so search engines read them; that is why the
  * height is animated here with a grid and not with CollapsibleContent's animation, which unmounts.
  */
-export default function CollapsibleTopics({ topics, children }: { topics: Topic[]; children?: React.ReactNode }) {
+export default function CollapsibleTopics({
+  topics,
+  as: Heading = "h2",
+  children,
+}: {
+  topics: Topic[];
+  /** Heading level of each topic: `h3` when the list hangs from a section with its own `h2`. */
+  as?: "h2" | "h3";
+  children?: React.ReactNode;
+}) {
   const [openItems, setOpenItems] = useState<ReadonlySet<string>>(() => new Set(topics.slice(0, 1).map((t) => t.id)));
 
   // A link to /ayuda#cobrar opens that topic (on arrival or when tapping another link on the same page).
@@ -39,15 +48,15 @@ export default function CollapsibleTopics({ topics, children }: { topics: Topic[
         {topics.map((t) => (
           <li key={t.id} id={t.id} className="scroll-mt-32 not-first:border-t">
             <Collapsible open={openItems.has(t.id)} onOpenChange={(v) => applyChange(t.id, v)} className="group/topic">
-              <h2 className="type-heading text-foreground">
+              <Heading className="type-heading text-foreground">
                 <CollapsibleTrigger className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 ease-out hover:bg-muted/60 focus-visible:-outline-offset-3! sm:px-6">
                   {t.title}
                   <ChevronDownIcon
                     aria-hidden
-                    className="size-5 shrink-0 text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/tema:rotate-180"
+                    className="size-5 shrink-0 text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/topic:rotate-180"
                   />
                 </CollapsibleTrigger>
-              </h2>
+              </Heading>
               <CollapsibleContent forceMount className="data-[state=closed]:animate-none data-[state=open]:animate-none">
                 {/* Radix cancels transitions on its own element to measure it: this one animates. */}
                 <div className="grid grid-rows-[1fr] transition-[grid-template-rows,visibility] duration-200 ease-out group-data-[state=closed]/topic:invisible group-data-[state=closed]/topic:grid-rows-[0fr] group-data-[state=closed]/topic:duration-150">
