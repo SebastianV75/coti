@@ -177,8 +177,8 @@ export default function ImportList({
           </p>
         )}
 
-        <div>
-          <Button type="button" onClick={load} disabled={busy || toLoad === 0 || length}>
+        <div data-own-cta="">
+          <Button type="button" className="max-sm:w-full" onClick={load} disabled={busy || toLoad === 0 || length}>
             {busy ? (
               <>
                 <Spinner data-icon="inline-start" />

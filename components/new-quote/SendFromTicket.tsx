@@ -113,7 +113,8 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${inputId}-error` : undefined}
             />
-            <Button type="submit" variant="outline" className="h-10 shrink-0" disabled={saving} aria-busy={saving}>
+            {/* Blue: without a phone, saving it is the next step and Enviar waits disabled. */}
+            <Button type="submit" disabled={saving} aria-busy={saving}>
               {saving ? <Spinner /> : "Guardar"}
             </Button>
           </div>
