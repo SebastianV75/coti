@@ -30,7 +30,7 @@ Once signed in, Coti is used like an app, not like a web page. Each screen is of
 - Between `sm` and `xl` (tablets, medium windows) the sections are tabs in the top bar, with "Nueva cotización" and the account.
 - `TopBar` builds all the bars: `active` marks the section, `back` turns the screen into a detail screen and `title` puts the name next to the logo when the screen does not show it large (the dashboard).
 - **Title = section name.** A section's `h1` says where you are ("Mis precios") and the line below says what it is for. Task screens may name the task ("Cuéntale el trabajo a Coti.").
-- **Floating button.** "Nueva" sits at the bottom right, above the bar. It is blue when it is what comes next and ink (`inverse`) with `cta="quiet"`, so there are never two blues. It hides itself if the screen has a save bar.
+- **Floating button.** "Nueva" sits at the bottom right, above the bar. It is blue when it is what comes next and ink (`inverse`) with `cta="quiet"`, so there are never two blues. It hides itself if the screen has a save bar or an open form with its own blue button (`data-own-cta`).
 - **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On screens without a section bar it is 0.
 - **Safe areas.** The top bar adds `env(safe-area-inset-top)` and the bottom one `env(safe-area-inset-bottom)`.
 
@@ -99,6 +99,7 @@ Before creating something, check whether it already exists:
 | Name of an icon without text, on desktop | `Tooltip`, in addition to its accessible name |
 | Internal link | `AppLink`, which shows the wait |
 | Action | `Button`; if it changes text on save, `ButtonFaces`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
+| Saving next to Cancelar on a phone | The blue button takes the wide part (`flex-1`) and Cancelar only what it needs |
 | Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick |
 | Field | `Field` + `FieldLabel` + `Input`, `Textarea` or `NativeSelect` |
 | Field error | `FieldError`, with `aria-invalid` on the field |

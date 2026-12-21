@@ -430,9 +430,10 @@
   }
 }
 
-/* Without a layer so it beats the button utilities: the floating "Nueva cotización" would cover the save bar. */
+/* Without a layer so it beats the button utilities: the floating "Nueva cotización" would cover the save bar,
+   and next to an open form with its own blue button (`data-own-cta`) there would be two. */
 @media (width < 40rem) {
-  html:has([data-slot="sticky-bar"]) [data-floating] {
+  html:has([data-slot="sticky-bar"], [data-own-cta]) [data-floating] {
     display: none;
   }
 }
