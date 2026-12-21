@@ -4,6 +4,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./base";
 import { ID, label } from "./seed";
 import { A11Y_BASELINE } from "./a11y-baseline";
+import { GUIDES } from "../lib/guides";
 import { codeFor } from "./code";
 import { mockReading } from "./reading";
 
@@ -23,6 +24,8 @@ const PUBLIC_PAGES = [
   { name: "sign-in", route: "/entrar" },
   { name: "privacy", route: "/privacidad" },
   { name: "terms", route: "/terminos" },
+  { name: "guides", route: "/guias" },
+  ...Object.values(GUIDES).map(({ path }) => ({ name: path.slice(1), route: path })),
   { name: "client-sent", route: `/pagar/${ID.enviada}` },
   { name: "client-accepted", route: `/pagar/${ID.aceptada}` },
 ];

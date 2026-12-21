@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { publicUrl } from "./business";
+import { GUIDES, type Guide } from "./guides";
 import { contactName } from "./legal";
 
 type Env = Record<string, string | undefined>;
@@ -16,7 +17,7 @@ export const OG_ALT = "Coti — cotizaciones en un dos por tres";
 export const OG_BASE = { siteName: "Coti", locale: "es_MX", type: "website" } as const;
 
 /** Pages for search engines. Add a new public page here and give it `pageMetadata`. */
-const PUBLIC_PATHS = ["/", "/ayuda", "/entrar"];
+const PUBLIC_PATHS = ["/", "/ayuda", "/entrar", "/guias", ...Object.values(GUIDES).map((g) => g.path)];
 /** noindex while the responsible party's details are missing (lib/legal.ts). */
 const LEGAL_PATHS = ["/privacidad", "/terminos"];
 
@@ -80,6 +81,20 @@ export function landingJsonLd(env: Env = process.env): string | null {
         operatingSystem: "Web",
         offers: { "@type": "Offer", price: 0, priceCurrency: "MXN" },
       },
+    ],
+  });
+}
+
+/** JSON-LD of a guide's place in the site (Guías > guide), ready for a <script>. Null without a public URL. */
+export function guideJsonLd(guide: Guide, env: Env = process.env): string | null {
+  const url = publicUrl(env);
+  if (!url) return null;
+  return safeJson({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Guías", item: `${url}/guias` },
+      { "@type": "ListItem", position: 2, name: guide.title, item: url + guide.path },
     ],
   });
 }
