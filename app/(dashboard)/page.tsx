@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { BanknoteIcon, ChevronRightIcon } from "lucide-react";
 import Container from "@/components/Container";
 import AppLink from "@/components/AppLink";
@@ -21,8 +22,14 @@ import { TRADE_LABEL } from "@/lib/catalog";
 import { forgottenDrafts, draftDetail, followUpStatus, nextStep, pendingFollowUps } from "@/lib/follow-up";
 import { normalizePhone } from "@/lib/client-details";
 import { requireBusiness, currentSession } from "@/lib/session";
+import { LANDING, pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+/** The dashboard keeps the layout's title; the landing page has its own for search engines. */
+export async function generateMetadata(): Promise<Metadata> {
+  return (await currentSession()) ? {} : pageMetadata({ path: "/", ...LANDING, absoluteTitle: true });
+}
 
 /** Rows the dashboard lists; the metrics always count all quotes. */
 const MAX_ROWS = 50;

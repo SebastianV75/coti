@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   // and never enter the route bundles or the browser bundle.
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "onnxruntime-web", "sharp"],
   poweredByHeader: false,
+  // Metadata always in <head>, the only place where a canonical counts. By default Next streams it into
+  // <body> except for a list of bots, which does not include Googlebot.
+  htmlLimitedBots: /.*/,
   // The share images read the fonts in assets/fonts with fs.
   outputFileTracingIncludes: { "/**": ["./assets/fonts/*.ttf"] },
   experimental: {
