@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { BellRingIcon, CircleCheckBigIcon, ClockIcon, FilePenLineIcon, SendIcon } from "lucide-react";
+import { BellRingIcon, CircleCheckBigIcon, ClockIcon, FilePenLineIcon, PhoneIcon, SendIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
 import AppLink from "@/components/AppLink";
 import ExternalLink from "@/components/ExternalLink";
@@ -10,8 +10,9 @@ import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
+import { missingPhone } from "@/lib/client-details";
 import { apiError } from "@/lib/client/api-error";
-import { useOrigin } from "@/lib/client/send";
+import { paymentLink, useOrigin } from "@/lib/client/send";
 import { longDate, money2 } from "@/lib/format";
 import { POSTPONE_DAYS, reminderMessage } from "@/lib/follow-up";
 import type { QuoteStatus } from "@/lib/types";
@@ -27,6 +28,7 @@ export type FollowUpItem = {
   folio: string;
   /** Draft: made hours ago and not sent; the action is to finish it, not to remind. */
   status: Extract<QuoteStatus, "sent" | "accepted" | "draft">;
+  /** Empty if the note did not include it. */
   client: string;
   phone: string;
   job: string;
@@ -65,7 +67,7 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
       });
       if (res.ok) {
         const data = (await res.json()) as { quote?: { followUpAt?: string } };
-        toast.success(`Seguimiento de ${item.client} pospuesto`, {
+        toast.success(`Seguimiento de ${clientLabel(item)} pospuesto`, {
           description: data.quote?.followUpAt
             ? `Te lo recordamos el ${longDate(data.quote.followUpAt)}.`
             : `Te lo recordamos en ${POSTPONE_DAYS} días.`,
@@ -115,8 +117,9 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
         <ul className="divide-y-[1.5px] divide-dashed divide-cut">
           {visible.map((item) => {
             const draft = item.status === "draft";
-            const payUrl = `${origin}/pagar/${item.id}`;
-            const href = draft ? "" : waLink(item.phone, reminderMessage(toQuote(item), payUrl));
+            const name = clientLabel(item);
+            const href = origin ? waLink(item.phone, reminderMessage(toQuote(item), paymentLink(origin, item.id))) : undefined;
+            const noPhone = !draft && missingPhone({ name: item.client, phone: item.phone, address: "" });
             return (
               <li
                 key={item.id}
@@ -135,7 +138,7 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
                           href={`/cotizacion/${item.id}`}
                           className="type-heading -my-3 min-w-0 truncate py-3 text-foreground hover:underline"
                         >
-                          {item.client}
+                          {name}
                         </AppLink>
                         <span className="type-heading tnum shrink-0 text-foreground sm:hidden">
                           {money2(item.total)}
@@ -161,9 +164,17 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
                     <div className="flex shrink-0 items-center gap-2">
                       {draft ? (
                         <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
-                          <AppLink href={`/cotizacion/${item.id}`} aria-label={`Terminar y mandar la cotización de ${item.client}`}>
+                          <AppLink href={`/cotizacion/${item.id}`} aria-label={`Terminar y mandar la cotización de ${name}`}>
                             <SendIcon data-icon="inline-start" />
                             Terminar y mandar
+                          </AppLink>
+                        </Button>
+                      ) : noPhone ? (
+                        /* Without a phone, WhatsApp would open a chat with no one: the quote is where it is added. */
+                        <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
+                          <AppLink href={`/cotizacion/${item.id}`} aria-label={`Agregar el teléfono de ${name}`}>
+                            <PhoneIcon data-icon="inline-start" />
+                            Agregar su teléfono
                           </AppLink>
                         </Button>
                       ) : (
@@ -171,7 +182,7 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
                           <ExternalLink
                             href={href}
                             icon={<WhatsAppIcon data-icon="inline-start" />}
-                            aria-label={`Mandar recordatorio a ${item.client}`}
+                            aria-label={`Mandar recordatorio a ${name}`}
                           >
                             Mandar recordatorio
                           </ExternalLink>
@@ -181,7 +192,7 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
                         <Button
                           variant="ghost-muted"
                           className="px-3 sm:px-5"
-                          aria-label={`Posponer ${POSTPONE_DAYS} días el seguimiento de ${item.client}`}
+                          aria-label={`Posponer ${POSTPONE_DAYS} días el seguimiento de ${name}`}
                           onClick={() => void postpone(item)}
                         >
                           <span>
@@ -200,6 +211,8 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
     </Card>
   );
 }
+
+const clientLabel = (i: FollowUpItem) => i.client || "Cliente sin nombre";
 
 function toQuote(i: FollowUpItem) {
   return {

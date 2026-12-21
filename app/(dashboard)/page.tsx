@@ -13,6 +13,7 @@ import InstallInvite from "@/components/pwa/InstallInvite";
 import NextStepCard from "@/components/NextStepCard";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { MarkDepositButton, ReminderButton } from "@/components/QuoteShortcuts";
+import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { hasCatalogConcepts } from "@/lib/catalog-store";
@@ -31,13 +32,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return (await currentSession()) ? {} : pageMetadata({ path: "/", ...LANDING, absoluteTitle: true });
 }
 
-/** Rows the dashboard lists; the metrics always count all quotes. */
+/** Rows the dashboard lists until "Ver todas" is tapped; the metrics always count all quotes. */
 const MAX_ROWS = 50;
 
 /** Desktop columns of the list: client, total, status, date, shortcuts and the arrow. */
 const COLUMNS = "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_200px_80px_96px_20px]";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ todas?: string }> }) {
   // The root is the landing page for visitors who have not signed in and the dashboard for those who have.
   if (!(await currentSession())) return <Landing />;
   const business = await requireBusiness();
@@ -79,7 +80,7 @@ export default async function Home() {
   }
   const closing = decidedCount ? Math.round((wonCount / decidedCount) * 100) : 0;
 
-  const recentQuotes = quotes.slice(0, MAX_ROWS);
+  const recentQuotes = (await searchParams).todas ? quotes : quotes.slice(0, MAX_ROWS);
   const rows: SearchableRow[] = recentQuotes.map((q) => ({
     id: q.id,
     status: q.status,
@@ -90,7 +91,7 @@ export default async function Home() {
     id: q.id,
     folio: q.folio,
     status: q.status as FollowUpItem["status"],
-    client: q.client.name || "Cliente sin nombre",
+    client: q.client.name,
     phone: q.client.phone,
     job: q.job.description,
     total: q.total,
@@ -103,7 +104,7 @@ export default async function Home() {
       id: q.id,
       folio: q.folio,
       status: "draft",
-      client: q.client.name || "Cliente sin nombre",
+      client: q.client.name,
       phone: q.client.phone,
       job: q.job.description,
       total: q.total,
@@ -266,9 +267,17 @@ export default async function Home() {
                   })}
                 </ul>
                 {quotes.length > recentQuotes.length && (
-                  <p className="type-caption border-t-[1.5px] border-dashed border-cut px-4 py-3 text-center text-muted-foreground sm:px-6">
-                    Se muestran las {recentQuotes.length} cotizaciones más recientes de {quotes.length}.
-                  </p>
+                  <div className="flex flex-col items-center gap-1 border-t-[1.5px] border-dashed border-cut px-4 py-3 sm:px-6">
+                    <p className="type-caption text-center text-muted-foreground">
+                      Se muestran las {recentQuotes.length} cotizaciones más recientes de {quotes.length}.
+                    </p>
+                    {/* The search box only looks in the listed rows: without this, an older quote could not be reached. */}
+                    <Button asChild variant="ghost" size="sm" className="h-11">
+                      <AppLink href="/?todas=1" scroll={false}>
+                        Ver todas
+                      </AppLink>
+                    </Button>
+                  </div>
                 )}
               </QuoteFilter>
             </Card>
