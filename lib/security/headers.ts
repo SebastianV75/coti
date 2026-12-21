@@ -14,7 +14,8 @@ export function frameAncestors(env: Record<string, string | undefined> = process
 /**
  * CSP compatible with the Next App Router without nonces: Next injects inline scripts to
  * hydrate, which is why script-src has 'unsafe-inline'. React escapes all the text
- * that comes from the user or the AI, and there is no dangerouslySetInnerHTML, so the
+ * that comes from the user or the AI, and dangerouslySetInnerHTML only carries our own constants
+ * (the sidebar script in app/layout.tsx and the JSON-LD of lib/seo.ts), so the
  * XSS risk is left in what the CSP does close: scripts and connections to other domains,
  * plugins, <base> and form submission to other sites.
  */
@@ -64,6 +65,13 @@ export function baseSecurityHeaders(): Header[] {
   ];
 }
 
+/**
+ * What must not reach search engines, whatever its type: the API (with the quote PDF), the client and
+ * owner links with their images, and the design system. Do not block them in robots.txt: the crawler
+ * could not read this header, nor WhatsApp the preview.
+ */
+const NOINDEX_SOURCES = ["/api/:path*", "/pagar/:path*", "/cotizacion/:path*", "/sistema"];
+
 export function headerRules(env: Record<string, string | undefined> = process.env): HeaderRule[] {
   const dev = env.NODE_ENV !== "production";
   const csp = contentSecurityPolicy({ dev, frameAncestors: frameAncestors(env) });
@@ -88,5 +96,6 @@ export function headerRules(env: Record<string, string | undefined> = process.en
       source: "/api/:path*",
       headers: baseSecurityHeaders(),
     },
+    ...NOINDEX_SOURCES.map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] })),
   ];
 }

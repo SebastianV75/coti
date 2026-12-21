@@ -35,6 +35,8 @@ export default function PriceReader({ onRead }: { onRead: (read: ReadList) => vo
   async function read(form: FormData) {
     const controller = new AbortController();
     request.current = controller;
+    // Warm up the row validator (uses zod) while the server reads the photo or audio.
+    void import("@/lib/price-rows").catch(() => {});
     setStatus({ is: "reading", what: form.has("audio") ? "voice" : "photo" });
     try {
       const res = await fetch("/api/catalogo/leer", { method: "POST", body: form, signal: controller.signal });

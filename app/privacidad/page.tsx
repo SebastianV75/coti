@@ -3,15 +3,17 @@ import AppLink from "@/components/AppLink";
 import LegalPage, { legalLink } from "@/components/LegalPage";
 import type { Topic } from "@/components/Topics";
 import { contactName } from "@/lib/legal";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export function generateMetadata(): Metadata {
-  return {
+  return pageMetadata({
+    path: "/privacidad",
     title: "Aviso de privacidad",
     description: "Qué datos guarda Coti, para qué los usa, con quién los comparte y cómo pedir que los borre.",
-    ...(contactName() ? {} : { robots: { index: false } }),
-  };
+    index: contactName() !== null,
+  });
 }
 
 export default function PrivacyPage() {

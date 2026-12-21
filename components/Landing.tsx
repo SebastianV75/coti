@@ -9,6 +9,7 @@ import ClientLink from "@/components/landing/ClientLink";
 import Steps from "@/components/landing/Steps";
 import SampleTicket from "@/components/landing/SampleTicket";
 import { Button } from "@/components/ui/button";
+import { landingJsonLd } from "@/lib/seo";
 
 const TRADES = ["Impermeabilización", "Pintura", "Plomería", "Electricidad", "Albañilería"];
 
@@ -64,8 +65,10 @@ const CREATE = "Crear mi cuenta gratis";
 
 /** Landing page for those who have not signed in yet. */
 export default function Landing() {
+  const jsonLd = landingJsonLd();
   return (
     <div className="flex min-h-svh flex-col">
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       <PublicHeader>
         <Button asChild variant="outline">
           <AppLink href="/entrar" soon>

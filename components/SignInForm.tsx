@@ -7,7 +7,6 @@ import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { emailSchema } from "@/lib/access-input";
 import { apiError } from "@/lib/client/api-error";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +49,12 @@ export default function SignInForm({ minutes }: { minutes: number }) {
   useEffect(() => field.current?.focus(), [sentItem]);
 
   async function request() {
+    let emailSchema: (typeof import("@/lib/access-input"))["emailSchema"];
+    try {
+      ({ emailSchema } = await import("@/lib/access-input"));
+    } catch {
+      return setError(NO_NETWORK);
+    }
     const readItem = emailSchema.safeParse(email);
     if (!readItem.success) {
       setError(readItem.error.issues[0].message);

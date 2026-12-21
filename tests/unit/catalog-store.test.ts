@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CATALOG } from "@/lib/catalog";
 import { CATALOG_LIMITS, conceptInputSchema, type ConceptInput } from "@/lib/catalog-input";
-import { addConcept as add, deleteConcept, importConcepts, listCatalog, updateConcept } from "@/lib/catalog-store";
+import { addConcept as add, deleteConcept, hasCatalogConcepts, importConcepts, listCatalog, updateConcept } from "@/lib/catalog-store";
 import { AppError } from "@/lib/errors";
 import { createAccount, account, setupDb } from "./helpers";
 
@@ -106,6 +106,8 @@ describe("a business's saved prices", () => {
 describe("each business has its own list", () => {
   it("a new account starts empty and neither sees nor touches another's", async () => {
     const { businessId: other } = await createAccount("vecino@ejemplo.mx", { prices: false });
+    expect(await hasCatalogConcepts(other)).toBe(false);
+    expect(await hasCatalogConcepts(me())).toBe(true);
     expect(await listCatalog(other)).toEqual([]);
     expect(await updateConcept(other, CATALOG[0].id, input())).toBeUndefined();
     expect(await deleteConcept(other, CATALOG[0].id)).toBe(false);

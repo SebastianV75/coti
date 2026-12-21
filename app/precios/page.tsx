@@ -5,7 +5,7 @@ import TopBar from "@/components/TopBar";
 import PageHeader from "@/components/PageHeader";
 import PricesEditor from "@/components/prices/PricesEditor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { CATALOG_LIMITS } from "@/lib/catalog-input";
+import { CATALOG_LIMITS } from "@/lib/catalog-limits";
 import { listCatalog } from "@/lib/catalog-store";
 import { requireBusiness } from "@/lib/session";
 

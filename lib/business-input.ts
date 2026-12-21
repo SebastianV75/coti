@@ -1,26 +1,13 @@
 import { z } from "zod";
 import { messages } from "./zod-messages";
+import { BUSINESS_LIMITS, validClabe } from "./business";
 import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "./deposit";
 import { normalizePhone } from "./client-details";
 import { cleanPhone, cleanText } from "./security/sanitize-read";
 
-/** Business data edited from the app. Shared by the form and the API (no Node). */
+export { BUSINESS_LIMITS, validClabe };
 
-export const BUSINESS_LIMITS = {
-  name: 80,
-  contactName: 80,
-  phone: 20,
-  city: 80,
-  industry: 120,
-  paymentTerms: 600,
-  warranty: 600,
-  rfc: 13,
-  email: 120,
-  bank: 40,
-  accountHolder: 80,
-  validityMin: 1,
-  validityMax: 365,
-} as const;
+/** Business data edited from the app. Shared by the form and the API (no Node). */
 
 const text = (field: string, max: number, { required = true, multiline = false } = {}) =>
   z
@@ -33,17 +20,6 @@ const text = (field: string, max: number, { required = true, multiline = false }
         .min(required ? 2 : 0, `Escribe ${field}.`)
         .max(max, `No puede pasar de ${max} caracteres.`)
     );
-
-/**
- * Checks an 18-digit CLABE with its check digit: the weights 3, 7, 1 repeat and
- * the last digit of each product is summed. It catches the typing mistake before the
- * client tries to deposit into an account that does not exist.
- */
-export function validClabe(clabe: string): boolean {
-  if (!/^\d{18}$/.test(clabe)) return false;
-  const sum = [...clabe.slice(0, 17)].reduce((s, d, i) => s + ((Number(d) * [3, 7, 1][i % 3]) % 10), 0);
-  return (10 - (sum % 10)) % 10 === Number(clabe[17]);
-}
 
 const optional = (max: number) =>
   z

@@ -8,6 +8,8 @@ import { PROSE, type Topic } from "@/components/Topics";
 /**
  * Help topics as questions that open: on the phone the full list is seen on one
  * screen and only what is needed is read. The first one arrives open. `#id` opens its topic.
+ * The closed ones stay in the HTML (`forceMount`), so search engines read them; that is why the
+ * height is animated here with a grid and not with CollapsibleContent's animation, which unmounts.
  */
 export default function CollapsibleTopics({ topics, children }: { topics: Topic[]; children?: React.ReactNode }) {
   const [openItems, setOpenItems] = useState<ReadonlySet<string>>(() => new Set(topics.slice(0, 1).map((t) => t.id)));
@@ -46,8 +48,13 @@ export default function CollapsibleTopics({ topics, children }: { topics: Topic[
                   />
                 </CollapsibleTrigger>
               </h2>
-              <CollapsibleContent>
-                <div className={`${PROSE} px-4 pb-5 sm:px-6`}>{t.content}</div>
+              <CollapsibleContent forceMount className="data-[state=closed]:animate-none data-[state=open]:animate-none">
+                {/* Radix cancels transitions on its own element to measure it: this one animates. */}
+                <div className="grid grid-rows-[1fr] transition-[grid-template-rows,visibility] duration-200 ease-out group-data-[state=closed]/topic:invisible group-data-[state=closed]/topic:grid-rows-[0fr] group-data-[state=closed]/topic:duration-150">
+                  <div className="min-h-0 overflow-hidden">
+                    <div className={`${PROSE} px-4 pb-5 sm:px-6`}>{t.content}</div>
+                  </div>
+                </div>
               </CollapsibleContent>
             </Collapsible>
           </li>

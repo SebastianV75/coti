@@ -4,7 +4,7 @@ import * as React from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { isMatch } from "@/lib/search";
+import { normalizeSearch } from "@/lib/search";
 import type { QuoteStatus } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -41,8 +41,24 @@ export default function QuoteFilter({
   const [query, setQuery] = React.useState("");
   const searchBox = rows.length > SEARCH_FROM;
   const term = searchBox ? query.trim() : "";
-  const matches = term ? rows.filter((f) => isMatch(f.text, term)) : rows;
-  const hidden = term ? rows.filter((f) => !matches.includes(f)) : [];
+
+  // Pre-normalize row text once so typing does not re-run NFD normalization for every row on every keystroke.
+  const indexed = React.useMemo(
+    () => rows.map((r) => ({ ...r, norm: normalizeSearch(r.text) })),
+    [rows]
+  );
+
+  const { matches, hidden } = React.useMemo(() => {
+    const words = term ? normalizeSearch(term).split(" ").filter(Boolean) : [];
+    if (!words.length) return { matches: indexed, hidden: [] as typeof indexed };
+    const matched: typeof indexed = [];
+    const notMatched: typeof indexed = [];
+    for (const r of indexed) {
+      if (words.every((w) => r.norm.includes(w))) matched.push(r);
+      else notMatched.push(r);
+    }
+    return { matches: matched, hidden: notMatched };
+  }, [indexed, term]);
 
   const counts: Partial<Record<QuoteStatus, number>> = {};
   const has: Partial<Record<QuoteStatus, boolean>> = {};

@@ -9,7 +9,7 @@ export type Business = BusinessProfile & { id: string; onboarding: boolean };
 
 type Row = typeof businesses.$inferSelect;
 
-function toBusiness(f: Row): Business {
+export function toBusiness(f: Row): Business {
   return {
     id: f.id,
     onboarding: f.onboardedAt !== null,

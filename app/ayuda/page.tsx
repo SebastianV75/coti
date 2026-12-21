@@ -8,11 +8,14 @@ import type { Topic } from "@/components/Topics";
 import CollapsibleTopics from "@/components/CollapsibleTopics";
 import { Button } from "@/components/ui/button";
 import { notificationsConfig } from "@/lib/notifications-config";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Ayuda",
-  description: "Cómo hacer, mandar y dar seguimiento a una cotización con Coti.",
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/ayuda",
+  title: "Ayuda: cómo hacer y mandar una cotización",
+  description:
+    "Cómo hacer una cotización con fotos y nota de voz, corregirla, mandarla por WhatsApp, cobrar el anticipo y darle seguimiento con Coti.",
+});
 export const dynamic = "force-dynamic";
 
 const link = "font-semibold text-foreground underline underline-offset-2";

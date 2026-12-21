@@ -108,6 +108,8 @@ Before creating something, check whether it already exists:
 | Empty list | `Empty` |
 | Searching a long list | `Input type="search"` with `SearchIcon`, accent- and case-insensitive (`lib/search.ts`), and a "Borrar la búsqueda" when there are no results |
 | Text by topic that is consulted now and then | `CollapsibleTopics` (Ayuda); `Topics` with an index for legal text |
+| Public guide (`/guias/*`) | `GuidePage`, with its text in `lib/guides.ts`; `SampleQuote` for a filled-in quote and `CopyText` for a text to copy |
+| Copying a value | `CopyButton`; the value stays readable and selectable next to it |
 | Waiting | `Skeleton` with the shape of the content; `Spinner` inside the button |
 | State, folio number | `StatusBadge`, `Folio` |
 | List that adds or removes rows | `AnimatedList` |

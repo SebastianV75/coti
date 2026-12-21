@@ -135,7 +135,10 @@ export const concepts = pgTable(
     price: money("price").notNull(),
     cost: money("cost"),
   },
-  (t) => [primaryKey({ columns: [t.businessId, t.id] })]
+  (t) => [
+    primaryKey({ columns: [t.businessId, t.id] }),
+    index("concepts_business_position_idx").on(t.businessId, t.position),
+  ]
 );
 
 export const quotes = pgTable(

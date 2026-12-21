@@ -1,6 +1,6 @@
 import Folio from "@/components/Folio";
 import type { Values } from "@/components/business/fields";
-import { parseAmount } from "@/lib/catalog-input";
+import { parseAmount } from "@/lib/catalog-limits";
 import { money } from "@/lib/format";
 import type { DraftRow } from "@/lib/price-rows";
 import { cn } from "@/lib/utils";

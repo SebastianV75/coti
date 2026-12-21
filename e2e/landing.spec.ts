@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { GUIDES } from "../lib/guides";
 import { expect, expectNoHorizontalOverflow, test } from "./base";
 
 /** Internal footer links: each one opens a page that exists and, if it has an anchor, the section exists. */
@@ -42,7 +43,7 @@ test.describe("Landing page (/ signed out)", { tag: "@mobile" }, () => {
   test("the footer has no broken links and credits the photo", async ({ client: page }) => {
     await page.goto("/");
     const hrefs = await reviewFooter(page);
-    expect(hrefs).toEqual(expect.arrayContaining(["/ayuda", "/entrar", "/privacidad", "/terminos"]));
+    expect(hrefs).toEqual(expect.arrayContaining(["/guias", "/ayuda", "/entrar", "/privacidad", "/terminos"]));
     await expect(page.getByRole("contentinfo").getByRole("link", { name: "Adriano Agulló" })).toBeVisible();
   });
 
@@ -52,6 +53,43 @@ test.describe("Landing page (/ signed out)", { tag: "@mobile" }, () => {
       await expect(page.getByRole("contentinfo").getByRole("link", { name: "Aviso de privacidad" })).toBeVisible();
       await expectNoHorizontalOverflow(page);
     }
+  });
+});
+
+test.describe("Guías", { tag: "@mobile" }, () => {
+  const guides = Object.values(GUIDES);
+
+  test("the index leads to each guide", async ({ client: page }) => {
+    await page.goto("/guias");
+    for (const g of guides) await expect(page.getByRole("main").locator(`a[href="${g.path}"]`)).toHaveCount(1);
+    await page.getByRole("link", { name: GUIDES.format.heading }).click();
+    await expect(page.getByRole("heading", { level: 1, name: GUIDES.format.heading })).toBeVisible();
+  });
+
+  for (const g of guides) {
+    test(`${g.path}: links work, one invitation, no overflow at 320 px`, async ({ client: page }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.goto(g.path);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(g.heading);
+      await expectNoHorizontalOverflow(page);
+      const main = page.getByRole("main");
+      await expect(main.locator('a[href="/entrar"]')).toHaveCount(1);
+      const hrefs = await main.locator("a[href^='/'], a[href^='#']").evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+      for (const href of hrefs) {
+        const [route, anchor] = href.split("#");
+        const r = await page.request.get(route || g.path);
+        expect(r.status(), `${href} must open`).toBe(200);
+        if (anchor) expect(await r.text(), `${href} must exist`).toContain(`id="${anchor}"`);
+      }
+    });
+  }
+
+  test("a message is copied as it reads", async ({ client: page }) => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(GUIDES.whatsapp.path);
+    await page.getByRole("button", { name: "Copiar: Seguimiento a los 3 días" }).click();
+    await expect(page.getByText("Texto copiado")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("¿Pudo revisar la cotización de [trabajo]");
   });
 });
 
@@ -74,7 +112,9 @@ test.describe("Ayuda", () => {
     // The first one arrives open; the others closed so the complete list is visible.
     await expect(topic("Hacer una cotización")).toHaveAttribute("aria-expanded", "true");
     await expect(topic("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByText(/Coti no lo cobra ni sabe si llegó/)).toHaveCount(0);
+    // Closed, but in the HTML for search engines.
+    await expect(page.getByText(/Coti no lo cobra ni sabe si llegó/)).toHaveCount(1);
+    await expect(page.getByText(/Coti no lo cobra ni sabe si llegó/)).toBeHidden();
 
     await topic("Si algo no funciona").click();
     await expect(page.getByText("No me llega el código para entrar")).toBeVisible();

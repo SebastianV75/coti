@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { money2 } from "@/lib/format";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { track } from "./analytics";
@@ -11,24 +11,26 @@ import { OFFLINE_ERROR, patchQuote } from "./api";
  * ticket of /nueva): the payment link, the message and the status change on sending it.
  */
 
+const noopSubscribe = () => () => {};
+const getOrigin = () => window.location.origin;
+const getServerOrigin = () => "https://coti.mx";
+const getCanShare = () => typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches;
+const getServerCanShare = () => false;
+
 /**
- * Origin of the app to build absolute links. It is read after mounting: reading it during
- * render makes the server HTML and the browser HTML mismatch (hydration error).
+ * Origin of the app to build absolute links. Uses `useSyncExternalStore` so SSR and hydration
+ * match while avoiding an extra `useEffect` + re-render per mounted shortcut button.
  */
 export function useOrigin(): string {
-  const [origin, setOrigin] = useState("https://coti.mx");
-  useEffect(() => setOrigin(window.location.origin), []);
-  return origin;
+  return useSyncExternalStore(noopSubscribe, getOrigin, getServerOrigin);
 }
 
 /**
  * Whether to offer the system share sheet: only on touch screens that have it. On a computer,
- * copying the link is what people expect. Read after mounting, like `useOrigin`.
+ * copying the link is what people expect.
  */
 export function useCanShare(): boolean {
-  const [can, setCan] = useState(false);
-  useEffect(() => setCan(typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches), []);
-  return can;
+  return useSyncExternalStore(noopSubscribe, getCanShare, getServerCanShare);
 }
 
 /**
