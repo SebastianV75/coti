@@ -27,7 +27,12 @@ export default function ScreenSkeleton() {
       <span role="status" className="sr-only">
         Cargando…
       </span>
-      <Container aria-hidden className={cn("flex flex-col gap-6 pt-6 sm:pt-10 xl:pt-8", path === "/negocio" && "max-w-[760px]")}>
+      <Container aria-hidden className={cn(
+          "flex flex-col gap-6",
+          // The same top space as the page that arrives, so nothing moves when it replaces this.
+          path === "/" ? "pt-5 sm:gap-8 sm:pt-8" : path.startsWith("/cotizacion/") ? "pt-5 sm:pt-8 xl:pt-6" : "pt-6 sm:pt-10 xl:pt-8",
+          path === "/negocio" && "max-w-[760px]"
+        )}>
         <Shape path={path} />
       </Container>
     </div>
@@ -38,14 +43,35 @@ function Shape({ path }: { path: string }) {
   if (path === "/")
     return (
       <>
+        <Skeleton className="-mb-2 hidden h-10 w-56 xl:block" />
         {/* "Qué sigue" first, as the dashboard: label, title, one line and its button. */}
-        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-lg sm:p-6">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-7 w-3/4 max-w-md" />
-          <Skeleton className="h-4 w-full max-w-lg" />
-          <Skeleton className="mt-1 h-14 w-full rounded-xl sm:w-60" />
+        <div className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-lg sm:p-6">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-7 w-3/4 max-w-md" />
+            <Skeleton className="h-4 w-full max-w-lg" />
+          </div>
+          <Skeleton className="h-14 w-full rounded-xl sm:w-60" />
         </div>
-        <Rows />
+        {/* What comes below is a list: its title, how many and the rows. */}
+        <div className="rounded-2xl bg-card shadow-md">
+          <div className="flex items-center justify-between gap-4 border-b px-4 py-4 sm:px-6 sm:py-5">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+          <ul className="divide-y-[1.5px] divide-dashed divide-cut">
+            {times(6).map((i) => (
+              <li key={i} className="flex items-start justify-between gap-4 px-4 py-4 sm:px-6">
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <Skeleton className="h-5 w-1/2 max-w-56" />
+                  <Skeleton className="h-4 w-4/5 max-w-80" />
+                  <Skeleton className="h-6 w-24 rounded-4xl" />
+                </div>
+                <Skeleton className="h-5 w-20" />
+              </li>
+            ))}
+          </ul>
+        </div>
       </>
     );
   if (path === "/precios")
@@ -55,20 +81,7 @@ function Shape({ path }: { path: string }) {
         <Rows />
       </>
     );
-  if (path.startsWith("/cotizacion/"))
-    return (
-      <>
-        <Title />
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-md lg:order-last lg:self-start">
-            <Skeleton className="h-9 w-1/2" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-          <Rows />
-        </div>
-      </>
-    );
+  if (path.startsWith("/cotizacion/")) return <QuoteShape />;
   if (path === "/nueva" || path === "/negocio")
     return (
       <>
@@ -90,6 +103,51 @@ function Shape({ path }: { path: string }) {
         <Skeleton key={i} className="h-5 w-full max-w-prose" />
       ))}
     </>
+  );
+}
+
+/** A quote: header, the total with its actions (on top on phones, on the right on desktop) and the ticket. */
+function QuoteShape() {
+  return (
+    <div>
+      <Skeleton className="h-11 w-48 max-sm:hidden" />
+      <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-8 w-56 max-w-full sm:h-10" />
+          <Skeleton className="h-5 w-64 max-w-full" />
+        </div>
+        <Skeleton className="h-11 w-full rounded-xl sm:w-44" />
+      </div>
+      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-lg lg:order-last lg:self-start">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-10 w-3/5" />
+          <Skeleton className="h-19 w-full" />
+          <Skeleton className="mt-5 h-18 w-full rounded-xl" />
+          <Skeleton className="mt-5 h-14 w-full rounded-xl" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+        </div>
+        <div className="flex flex-col gap-6 rounded-md bg-card px-5 py-8 shadow-md sm:px-8">
+          <div className="flex items-start justify-between gap-4">
+            <Skeleton className="h-8 w-24" />
+            <Skeleton className="h-8 w-28" />
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+          <div className="divide-y-[1.5px] divide-dashed divide-cut border-y-[1.5px] border-dashed border-cut">
+            {times(4).map((i) => (
+              <div key={i} className="flex items-start justify-between gap-4 py-3">
+                <Skeleton className="h-5 w-1/2" />
+                <Skeleton className="h-5 w-20" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-20 w-full max-w-[320px] self-end" />
+        </div>
+      </div>
+    </div>
   );
 }
 

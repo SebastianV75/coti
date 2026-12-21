@@ -44,6 +44,11 @@ test.describe("Edit quote (/cotizacion/[id])", () => {
     const cracks = editor.getByLabel("Sellado de grietas y fisuras", { exact: true });
     await expect(cracks).toBeFocused();
     await cracks.fill("12");
+    // The new row is whole in view: focusing it while it opens does not scroll it out of its box.
+    await expect(editor.getByRole("button", { name: "Quitar Sellado de grietas y fisuras" })).toBeInViewport();
+    // The amounts follow what is typed, before saving.
+    await expect(editor.getByRole("listitem").filter({ hasText: "Sellado de grietas y fisuras" })).toContainText(mx2(2160));
+    await expect(editor.getByText("Total con IVA").locator("..")).toContainText(mx2(21993.6));
     await expectNoHorizontalOverflow(page);
     await editor.getByRole("button", { name: "Guardar" }).click();
 

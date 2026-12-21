@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { BellRingIcon, CircleCheckBigIcon, ClockIcon, FilePenLineIcon, SendIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
 import AppLink from "@/components/AppLink";
+import ExternalLink from "@/components/ExternalLink";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -167,15 +168,13 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
                         </Button>
                       ) : (
                         <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
-                          <a
+                          <ExternalLink
                             href={href}
-                            target="_blank"
-                            rel="noreferrer"
+                            icon={<WhatsAppIcon data-icon="inline-start" />}
                             aria-label={`Mandar recordatorio a ${item.client}`}
                           >
-                            <WhatsAppIcon data-icon="inline-start" />
                             Mandar recordatorio
-                          </a>
+                          </ExternalLink>
                         </Button>
                       )}
                       {!draft && (

@@ -356,7 +356,8 @@ function ConceptRow({
           <span className="type-code text-muted-foreground">por {p.unit}</span>
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-1">
+      {/* Apart: Borrar is not hit when reaching for Editar. */}
+      <div className="flex flex-wrap items-center gap-4">
         <Button type="button" variant="ghost-muted" size="xs" className="hit-44" onClick={onEdit} aria-label={`Editar ${p.concept}`}>
           <PencilIcon data-icon="inline-start" aria-hidden />
           Editar

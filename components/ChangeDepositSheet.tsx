@@ -8,12 +8,12 @@ import { parseAmount } from "@/lib/catalog-limits";
 import { patchQuote } from "@/lib/client/api";
 import { money2 } from "@/lib/format";
 import type { DepositRule, Quote } from "@/lib/types";
+import BusyLabel from "@/components/BusyLabel";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/spinner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 export type ChangeDepositSheetProps = {
@@ -52,9 +52,15 @@ export default function ChangeDepositSheet({
   const suggested = cost ? depositFromCost(cost, quote.total) : null;
   const contradicts = contradictsDeposit(paymentTerms, type === "percent" ? parseAmount(value) : null);
 
-  function toggle(next: boolean) {
-    if (busy) return;
-    onOpenChange(next);
+  // With bad signal the sheet can be closed while it saves: the result is then told in a notice.
+  const isOpen = useRef(open);
+  useEffect(() => {
+    isOpen.current = open;
+  }, [open]);
+
+  function saveFailed(message: string) {
+    if (isOpen.current) setError(message);
+    else toast.error("No se pudo guardar el anticipo", { description: message });
   }
 
   function fail(message: string) {
@@ -90,10 +96,10 @@ export default function ChangeDepositSheet({
         onOpenChange(false);
         refresh();
       } else {
-        setError(r.offline ? "Sin conexión. Revisa tu internet e inténtalo otra vez." : r.error);
+        saveFailed(r.offline ? "Sin conexión. Revisa tu internet e inténtalo otra vez." : r.error);
       }
     } catch {
-      setError("Sin conexión. Revisa tu internet e inténtalo otra vez.");
+      saveFailed("Sin conexión. Revisa tu internet e inténtalo otra vez.");
     } finally {
       setBusy(false);
     }
@@ -101,7 +107,7 @@ export default function ChangeDepositSheet({
 
   const describe = [contradicts && `${uid}-notice`, error && `${uid}-error`].filter(Boolean).join(" ") || undefined;
   return (
-    <Sheet open={open} onOpenChange={toggle}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         // The amount is what gets changed: the keyboard opens on it, not on the type select.
         onOpenAutoFocus={(e) => {
@@ -174,12 +180,11 @@ export default function ChangeDepositSheet({
           )}
           {error && <FieldError id={`${uid}-error`}>{error}</FieldError>}
           <div className="flex gap-2 border-t-[1.5px] border-dashed border-cut pt-5">
-            <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => toggle(false)}>
-              Cancelar
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {busy ? "Cerrar" : "Cancelar"}
             </Button>
             <Button type="submit" className="flex-1" disabled={busy} aria-busy={busy}>
-              {busy && <Spinner data-icon="inline-start" />}
-              {busy ? "Guardando…" : "Guardar"}
+              <BusyLabel busy={busy}>Guardar</BusyLabel>
             </Button>
           </div>
         </form>

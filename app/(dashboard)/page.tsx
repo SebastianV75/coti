@@ -251,9 +251,8 @@ export default async function Home() {
                                 size="icon-sm"
                                 className="hit-44"
                                 label={q.status === "accepted" ? `Pedir el anticipo a ${name} por WhatsApp` : `Mandar recordatorio a ${name} por WhatsApp`}
-                              >
-                                <WhatsAppIcon />
-                              </ReminderButton>
+                                icon={<WhatsAppIcon />}
+                              />
                             )}
                             {markDeposit && (
                               <MarkDepositButton quote={q} variant="outline" size="icon-sm" className="hit-44" label={`Ya recibí el anticipo de ${name}`}>

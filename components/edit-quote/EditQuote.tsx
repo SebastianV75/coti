@@ -3,9 +3,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChevronDownIcon, MessageSquareQuoteIcon, PencilIcon } from "lucide-react";
+import BusyLabel from "@/components/BusyLabel";
 import DetailsFields from "@/components/edit-quote/DetailsFields";
 import LineItemFields, { NO_CONCEPTS } from "@/components/edit-quote/LineItemFields";
-import SaveLabel from "@/components/edit-quote/SaveLabel";
 import { FIELDS, FROM_CLIENT, detailsOf, errorOf, type FieldKey } from "@/components/edit-quote/details";
 import { saveChanges } from "@/components/edit-quote/save";
 import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/edit-quote/useLineItems";
@@ -176,7 +176,7 @@ export default function EditQuote({
                     Partidas
                   </h3>
                   <p className="type-body-sm text-muted-foreground">
-                    Los precios salen de Mis precios; Coti recalcula el total al guardar.
+                    Los precios salen de Mis precios.
                   </p>
                 </div>
                 <LineItemFields
@@ -188,19 +188,19 @@ export default function EditQuote({
               <DetailsFields uid={uid} fieldId={fieldId} details={details} errors={errors} write={write} />
             </div>
 
-            {/* On phones the form is long: Guardar stays stuck to the bottom, as in /negocio. */}
-            <div className="flex gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-(--card-spacing) max-sm:border-t max-sm:bg-card/95 max-sm:px-(--card-spacing) max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm sm:justify-end">
+            {/* On phones the form is long: Guardar stays stuck to the bottom, as in /negocio, and takes the wide part. */}
+            <div data-slot="sticky-bar" className="flex gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-(--card-spacing) max-sm:border-t max-sm:bg-card/95 max-sm:px-(--card-spacing) max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm sm:justify-end">
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 flex-1 sm:min-w-36 sm:flex-none"
+                className="sm:min-w-36"
                 disabled={busy}
                 onClick={close}
               >
                 Cancelar
               </Button>
-              <Button type="submit" className="h-11 flex-1 sm:min-w-36 sm:flex-none" disabled={busy || noLineItems}>
-                <SaveLabel busy={busy} />
+              <Button type="submit" className="flex-1 sm:min-w-36 sm:flex-none" disabled={busy || noLineItems} aria-busy={busy}>
+                <BusyLabel busy={busy}>Guardar</BusyLabel>
               </Button>
             </div>
           </form>

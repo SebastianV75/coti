@@ -4,10 +4,10 @@ import { useDeferredValue, useEffect, useId, useMemo, useState } from "react";
 import { CircleAlertIcon, CircleCheckIcon, ClipboardPasteIcon } from "lucide-react";
 import { toast } from "sonner";
 import AddOption from "@/components/prices/AddOption";
+import BusyLabel from "@/components/BusyLabel";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { CATALOG_LIMITS } from "@/lib/catalog-limits";
 import { importPrices, importedText } from "@/lib/client/import-prices";
@@ -177,18 +177,11 @@ export default function ImportList({
           </p>
         )}
 
-        <div>
-          <Button type="button" onClick={load} disabled={busy || toLoad === 0 || length}>
-            {busy ? (
-              <>
-                <Spinner data-icon="inline-start" />
-                Cargando…
-              </>
-            ) : toLoad > 0 ? (
-              `Cargar ${toLoad} ${toLoad === 1 ? "concepto" : "conceptos"}`
-            ) : (
-              "Cargar lista"
-            )}
+        <div data-own-cta="">
+          <Button type="button" className="max-sm:w-full" onClick={load} disabled={busy || toLoad === 0 || length} aria-busy={busy}>
+            <BusyLabel busy={busy} busyText="Cargando…">
+              {toLoad > 0 ? `Cargar ${toLoad} ${toLoad === 1 ? "concepto" : "conceptos"}` : "Cargar lista"}
+            </BusyLabel>
           </Button>
         </div>
       </div>

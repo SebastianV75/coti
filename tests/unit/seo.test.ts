@@ -16,7 +16,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("sitemap and robots", () => {
   it("lists public pages with absolute URLs, and the legal ones only when they are indexable", () => {
-    const base = ["https://coti.ejemplo.mx", "https://coti.ejemplo.mx/ayuda", "https://coti.ejemplo.mx/entrar", "https://coti.ejemplo.mx/guias", ...Object.values(GUIDES).map((g) => `https://coti.ejemplo.mx${g.path}`)];
+    const base = ["https://coti.ejemplo.mx", "https://coti.ejemplo.mx/ayuda", "https://coti.ejemplo.mx/guias", ...Object.values(GUIDES).map((g) => `https://coti.ejemplo.mx${g.path}`)];
     expect(sitemapUrls(URL_ONLY)).toEqual(base);
     expect(sitemapUrls({ ...URL_ONLY, ...LEGAL })).toEqual([
       ...base,

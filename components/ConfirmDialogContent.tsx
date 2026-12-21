@@ -60,7 +60,8 @@ export default function ConfirmDialogContent({
           {/* Waits for the dialog to close so the removed trigger or row does not jump behind it. */}
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
-            onClick={() => setTimeout(onConfirm, DIALOG_CLOSE_MS)}
+            // While it closes it can still be tapped: a second tap must not confirm twice.
+            onClick={() => open && setTimeout(onConfirm, DIALOG_CLOSE_MS)}
           >
             {action}
           </AlertDialogAction>

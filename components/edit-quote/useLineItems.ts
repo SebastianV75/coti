@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { parseAmount } from "@/lib/catalog-limits";
+import { calculateTotals, lineTotal } from "@/lib/pricing";
 import type { LineItem, PriceEntry } from "@/lib/types";
 
 /** What the editor needs from "Mis precios": without costs, which do not leave the server. */
@@ -35,12 +36,15 @@ const validQuantity = (s: string) => {
   return n !== null && Math.round(n * 100) > 0 ? Math.round(n * 100) / 100 : null;
 };
 
+/** What the row adds to the quote: 0 while its quantity is not valid. */
+const amountOf = (f: Row) => lineTotal(validQuantity(f.quantity) ?? 0, f.price);
+
 type LineItemBody = { lineItem: number; quantity: number | null } | { conceptId?: string; quantity: number | null };
 
 /**
  * The line items while they are corrected: change quantities, remove or add concepts from "Mis
  * precios". Only positions, ids and quantities are sent: the prices and totals are set by the
- * server.
+ * server. The amounts shown meanwhile come from the same functions the server uses.
  */
 export function useLineItems(items: EditableLineItem[], catalog: SelectableConcept[], noRows: React.RefObject<HTMLElement | null>) {
   const uid = useId();
@@ -65,6 +69,9 @@ export function useLineItems(items: EditableLineItem[], catalog: SelectableConce
     available,
     categories: [...new Set(available.map((c) => c.category))],
     inputId,
+    amountOf,
+    // The deposit is not shown while editing, so its rule does not matter here.
+    totals: calculateTotals(rows.map((f) => ({ total: amountOf(f) })), { type: "percent", value: 0 }),
     hasChanges:
       rows.length !== base.length || rows.some((f, i) => f.lineItem !== i || f.quantity !== String(base[i].quantity)),
 

@@ -30,7 +30,7 @@ Once signed in, Coti is used like an app, not like a web page. Each screen is of
 - Between `sm` and `xl` (tablets, medium windows) the sections are tabs in the top bar, with "Nueva cotización" and the account.
 - `TopBar` builds all the bars: `active` marks the section, `back` turns the screen into a detail screen and `title` puts the name next to the logo when the screen does not show it large (the dashboard).
 - **Title = section name.** A section's `h1` says where you are ("Mis precios") and the line below says what it is for. Task screens may name the task ("Cuéntale el trabajo a Coti.").
-- **Floating button.** "Nueva" sits at the bottom right, above the bar. It is blue when it is what comes next and ink (`inverse`) with `cta="quiet"`, so there are never two blues. It hides itself if the screen has a save bar.
+- **Floating button.** "Nueva" sits at the bottom right, above the bar. It is blue when it is what comes next and ink (`inverse`) with `cta="quiet"`, so there are never two blues. It hides itself if the screen has a save bar or an open form with its own blue button (`data-own-cta`).
 - **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On screens without a section bar it is 0.
 - **Safe areas.** The top bar adds `env(safe-area-inset-top)` and the bottom one `env(safe-area-inset-bottom)`.
 
@@ -74,7 +74,7 @@ Quote states take their tone from `STATUS_TONE` in [`StatusBadge`](components/St
 
 **Elevation.** Surfaces are flat. `shadow-md` is a card: a 1 px warm edge and almost no shadow. `shadow-lg` is for the featured card and the console, `shadow-xl` for what floats (dialogs and notices). `key` gives buttons a 1 px edge that sinks on press and `inset-shadow-well` outlines fields and filters.
 
-**Motion.** `ease-out` to enter and respond, `ease-in-out` to move on screen, never `ease-in`. Press 150–160 ms, menus and notices 200 ms. Everything respects `prefers-reduced-motion`. On the landing page, scroll-driven motion uses `scroll-rise`, `scroll-tilt`, `scroll-drift`, `scroll-ticker` and `scroll-stamp` (stagger with `--delay`): it only moves, rotates or scales, never changes opacity, and stays still without `animation-timeline` or with reduced motion. It is not used outside the landing page.
+**Motion.** `ease-out` to enter and respond, `ease-in-out` to move on screen, never `ease-in`. Press 150–160 ms, menus and notices 200 ms. Amounts that change on screen use `RollingAmount`: the digits roll in 300 ms and the amount is tinted for 1 s (`animate-flash`, also on a line item just added); with reduced motion only the tint stays. Everything respects `prefers-reduced-motion`. On the landing page, scroll-driven motion uses `scroll-rise`, `scroll-tilt`, `scroll-drift`, `scroll-ticker` and `scroll-stamp` (stagger with `--delay`): it only moves, rotates or scales, never changes opacity, and stays still without `animation-timeline` or with reduced motion. It is not used outside the landing page.
 
 **Ticket motifs.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` and `stamp` are for the quote and its receipts, not for decorating any card. So are the dashes (`border-cut`): rows, bars, cards and empty lists are separated with a solid `border`. The only dashes outside the ticket are the photo tile, because that is how a drop area is recognized, and the draft stamp. The same goes for `type-eyebrow` (uppercase mono): it labels the ticket; outside it, in screen headings, panels and the console, the label is `type-label` in lowercase. `type-hero` (sized by its `@container`) and the `bg-notebook` grid belong only to the landing page hero.
 
@@ -98,7 +98,8 @@ Before creating something, check whether it already exists:
 | Page footer | `Footer`: when signed in it is a strip with help and legal links (the screens are already in the navigation); `landing` makes it ink-colored with the large brand and the credit for the example photo |
 | Name of an icon without text, on desktop | `Tooltip`, in addition to its accessible name |
 | Internal link | `AppLink`, which shows the wait |
-| Action | `Button`; if it changes text on save, `ButtonFaces`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
+| Action | `Button`; if it changes text on save, `BusyLabel` (or `ButtonFaces` for other faces), always with `aria-busy`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
+| Saving next to Cancelar on a phone | The blue button takes the wide part (`flex-1`) and Cancelar only what it needs |
 | Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick |
 | Field | `Field` + `FieldLabel` + `Input`, `Textarea` or `NativeSelect` |
 | Field error | `FieldError`, with `aria-invalid` on the field |
@@ -108,9 +109,10 @@ Before creating something, check whether it already exists:
 | Empty list | `Empty` |
 | Searching a long list | `Input type="search"` with `SearchIcon`, accent- and case-insensitive (`lib/search.ts`), and a "Borrar la búsqueda" when there are no results |
 | Text by topic that is consulted now and then | `CollapsibleTopics` (Ayuda); `Topics` with an index for legal text |
-| Public guide (`/guias/*`) | `GuidePage`, with its text in `lib/guides.ts`; `SampleQuote` for a filled-in quote and `CopyText` for a text to copy |
+| Public guide (`/guias/*`) | `GuidePage`, with its text in `lib/guides.ts`; `SampleQuote` for a filled-in quote and `CopyText` for a text to copy; `GuideList` to link the guides |
 | Copying a value | `CopyButton`; the value stays readable and selectable next to it |
 | Waiting | `Skeleton` with the shape of the content; `Spinner` inside the button |
+| Link to WhatsApp, the PDF or another tab | `ExternalLink`: its icon turns into a spinner and ignores a second tap |
 | State, folio number | `StatusBadge`, `Folio` |
 | List that adds or removes rows | `AnimatedList` |
 | Taking or uploading photos | `PhotoDropzone`. Another tile next to it uses its `dropTile` and `dropTileIcon` |
