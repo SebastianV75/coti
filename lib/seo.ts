@@ -17,7 +17,7 @@ export const OG_ALT = "Coti — cotizaciones en un dos por tres";
 export const OG_BASE = { siteName: "Coti", locale: "es_MX", type: "website" } as const;
 
 /** Pages for search engines. Add a new public page here and give it `pageMetadata`. */
-const PUBLIC_PATHS = ["/", "/ayuda", "/entrar", "/guias", ...Object.values(GUIDES).map((g) => g.path)];
+const PUBLIC_PATHS = ["/", "/ayuda", "/guias", ...Object.values(GUIDES).map((g) => g.path)];
 /** noindex while the responsible party's details are missing (lib/legal.ts). */
 const LEGAL_PATHS = ["/privacidad", "/terminos"];
 
