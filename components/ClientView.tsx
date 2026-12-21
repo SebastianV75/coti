@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, CopyIcon, FileTextIcon, MessageCircleQuestionMarkIcon, ShareIcon, TriangleAlertIcon } from "lucide-react";
+import { CheckIcon, FileTextIcon, MessageCircleQuestionMarkIcon, ShareIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { QuoteStatus } from "@/lib/types";
 import type { QuoteClient } from "@/lib/profit";
@@ -9,6 +9,7 @@ import { depositLabel } from "@/lib/deposit";
 import { money2, TEXT, unitPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import { paymentLink, share, useCanShare } from "@/lib/client/send";
+import CopyButton from "@/components/CopyButton";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
@@ -317,13 +318,6 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 }
 
 function AccountDetails({ account, business, folio }: { account: Account; business: string; folio: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1800);
-    return () => clearTimeout(t);
-  }, [copied]);
-
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
       <div className="flex items-center justify-between gap-2">
@@ -334,30 +328,12 @@ function AccountDetails({ account, business, folio }: { account: Account; busine
             {account.clabe.replace(/^(\d{3})(\d{3})(\d{11})(\d)$/, "$1 $2 $3 $4")}
           </dd>
         </dl>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label={copied ? "CLABE copiada" : "Copiar CLABE"}
-          className="size-11 shrink-0"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(account.clabe);
-              setCopied(true);
-              toast.success("CLABE copiada");
-            } catch {
-              toast.error("No se pudo copiar", { description: "Mantenga presionada la CLABE para copiarla." });
-            }
-          }}
-        >
-          <span
-            key={copied ? "ok" : "copiar"}
-            aria-hidden
-            className="flex transition-[opacity,scale,filter] duration-200 ease-out starting:scale-50 starting:opacity-0 starting:blur-[2px]"
-          >
-            {copied ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <CopyIcon />}
-          </span>
-        </Button>
+        <CopyButton
+          text={account.clabe}
+          label="Copiar CLABE"
+          done="CLABE copiada"
+          hint="Mantenga presionada la CLABE para copiarla."
+        />
       </div>
       <dl className="flex flex-col gap-3">
         {account.bank && <Detail label="Banco" value={account.bank} />}

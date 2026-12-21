@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { headerRules } from "@/lib/security/headers";
-import { landingJsonLd, pageMetadata, safeJson, sitemapUrls } from "@/lib/seo";
+import { GUIDES } from "@/lib/guides";
+import { guideJsonLd, landingJsonLd, pageMetadata, safeJson, sitemapUrls } from "@/lib/seo";
 
 const URL_ONLY = { COTI_URL_PUBLICA: "https://coti.ejemplo.mx/" };
 const LEGAL = {
@@ -15,7 +16,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("sitemap and robots", () => {
   it("lists public pages with absolute URLs, and the legal ones only when they are indexable", () => {
-    const base = ["https://coti.ejemplo.mx", "https://coti.ejemplo.mx/ayuda", "https://coti.ejemplo.mx/entrar"];
+    const base = ["https://coti.ejemplo.mx", "https://coti.ejemplo.mx/ayuda", "https://coti.ejemplo.mx/entrar", "https://coti.ejemplo.mx/guias", ...Object.values(GUIDES).map((g) => `https://coti.ejemplo.mx${g.path}`)];
     expect(sitemapUrls(URL_ONLY)).toEqual(base);
     expect(sitemapUrls({ ...URL_ONLY, ...LEGAL })).toEqual([
       ...base,
@@ -74,5 +75,16 @@ describe("X-Robots-Tag", () => {
       .filter((r) => r.headers.some((h) => h.key === "X-Robots-Tag" && h.value.includes("noindex")))
       .map((r) => r.source);
     expect(sources).toEqual(["/api/:path*", "/pagar/:path*", "/cotizacion/:path*", "/sistema"]);
+  });
+});
+
+describe("guideJsonLd", () => {
+  it("places the guide under /guias with absolute URLs, and is left out without a public URL", () => {
+    const items = JSON.parse(guideJsonLd(GUIDES.format, URL_ONLY)!).itemListElement;
+    expect(items.map((i: { position: number; item: string }) => [i.position, i.item])).toEqual([
+      [1, "https://coti.ejemplo.mx/guias"],
+      [2, "https://coti.ejemplo.mx/guias/formato-de-cotizacion"],
+    ]);
+    expect(guideJsonLd(GUIDES.format, {})).toBeNull();
   });
 });

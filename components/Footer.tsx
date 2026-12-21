@@ -22,6 +22,7 @@ const NO_SESSION: Link[] = [
   { href: "/#como-funciona", text: "Cómo funciona" },
   { href: "/#incluye", text: "Qué incluye" },
   { href: "/#preguntas", text: "Preguntas" },
+  { href: "/guias", text: "Guías para cotizar" },
   { href: "/ayuda", text: "Ayuda" },
   { href: "/entrar", text: "Entrar o crear cuenta" },
 ];
