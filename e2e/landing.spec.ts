@@ -74,7 +74,9 @@ test.describe("Ayuda", () => {
     // The first one arrives open; the others closed so the complete list is visible.
     await expect(topic("Hacer una cotización")).toHaveAttribute("aria-expanded", "true");
     await expect(topic("Cobrar el anticipo")).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByText(/Coti no lo cobra ni sabe si llegó/)).toHaveCount(0);
+    // Closed, but in the HTML for search engines.
+    await expect(page.getByText(/Coti no lo cobra ni sabe si llegó/)).toHaveCount(1);
+    await expect(page.getByText(/Coti no lo cobra ni sabe si llegó/)).toBeHidden();
 
     await topic("Si algo no funciona").click();
     await expect(page.getByText("No me llega el código para entrar")).toBeVisible();
