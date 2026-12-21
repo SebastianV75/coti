@@ -1,3 +1,4 @@
+import ExternalLink from "@/components/ExternalLink";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -26,10 +27,9 @@ export default function Shortcut({
   }
   return (
     <Button asChild variant="outline" size="sm" className={className}>
-      <a href={href} target="_blank" rel="noreferrer" aria-label={name}>
-        {icon}
+      <ExternalLink href={href} icon={icon} aria-label={name}>
         {label}
-      </a>
+      </ExternalLink>
     </Button>
   );
 }

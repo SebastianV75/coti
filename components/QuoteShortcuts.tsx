@@ -1,9 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import type ConfirmDialogContent from "@/components/ConfirmDialogContent";
+import BusyLabel from "@/components/BusyLabel";
+import ExternalLink from "@/components/ExternalLink";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { money2 } from "@/lib/format";
 import { reminderMessage, type ReminderQuote } from "@/lib/follow-up";
 import { useRefresh } from "@/lib/client/refresh";
@@ -33,14 +36,20 @@ function loadDialog() {
 export function ReminderButton({
   quote,
   label,
+  icon,
+  children,
   ...button
-}: ButtonProps & { quote: ReminderQuote & { id: string; client: { phone: string } }; label?: string }) {
+}: ButtonProps & {
+  quote: ReminderQuote & { id: string; client: { phone: string } };
+  icon: React.ReactNode;
+  label?: string;
+}) {
   const href = waLink(quote.client.phone, reminderMessage(quote, paymentLink(useOrigin(), quote.id)));
   return (
     <Button asChild {...button}>
-      <a href={href} target="_blank" rel="noreferrer" aria-label={label} title={label}>
-        {button.children}
-      </a>
+      <ExternalLink href={href} icon={icon} aria-label={label} title={label}>
+        {children}
+      </ExternalLink>
     </Button>
   );
 }
@@ -49,10 +58,15 @@ export function ReminderButton({
 export function MarkDepositButton({
   quote,
   label,
+  children,
   ...button
 }: ButtonProps & { quote: { id: string; folio: string; deposit: number; client: { name: string } }; label?: string }) {
   const refresh = useRefresh();
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Busy until the page is read again: before that the button would offer the same deposit twice.
+  const [refreshing, startRefresh] = useTransition();
+  const busy = saving || refreshing;
   const [Dialog, setDialog] = useState<typeof ConfirmDialogContent | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -75,10 +89,12 @@ export function MarkDepositButton({
   }
 
   async function confirm() {
+    setSaving(true);
     const r = await changeStatus(quote.id, "deposit_paid");
+    setSaving(false);
     if (r.ok) {
       toast.success("Anticipo confirmado", { description: `${quote.client.name}: el trabajo quedó apartado.` });
-      refresh();
+      startRefresh(refresh);
     } else {
       toast.error(r.title, { description: r.detail });
     }
@@ -95,8 +111,13 @@ export function MarkDepositButton({
         onPointerEnter={preload}
         onFocus={preload}
         onClick={() => void openDialog()}
+        disabled={busy}
+        aria-busy={busy}
         {...button}
-      />
+      >
+        {/* With `label` it is an icon-only button: there is no room for the text. */}
+        {label ? busy ? <Spinner /> : children : <BusyLabel busy={busy}>{children}</BusyLabel>}
+      </Button>
       {Dialog && (
         <Dialog
           open={open}

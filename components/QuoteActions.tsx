@@ -17,6 +17,8 @@ import { statusOnReopen, type Quote, type QuoteStatus } from "@/lib/types";
 import { longDate, money2 } from "@/lib/format";
 import { track } from "@/lib/client/analytics";
 import ChangedValue from "@/components/ChangedValue";
+import BusyLabel from "@/components/BusyLabel";
+import ExternalLink, { useOpening } from "@/components/ExternalLink";
 import ChangeDeposit from "@/components/ChangeDeposit";
 import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { reminderMessage } from "@/lib/follow-up";
@@ -26,8 +28,6 @@ import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Spinner } from "@/components/ui/spinner";
-import { ButtonFaces } from "@/components/ui/button-faces";
 import Confirm from "@/components/quote-actions/Confirm";
 import Shortcut from "@/components/quote-actions/Shortcut";
 import { useQuoteMutations } from "@/components/quote-actions/useQuoteMutations";
@@ -54,7 +54,9 @@ export default function QuoteActions({
   /** What the deposit is edited with; null when the amount is already agreed or there is no total. */
   deposit?: { cost: number | null; paymentTerms: string } | null;
 }) {
-  const { status, busy, initialStatus, actionsRef, change, renew, erase } = useQuoteMutations(quote);
+  const { status, busy, renewing, erasing, initialStatus, actionsRef, change, renew, erase } = useQuoteMutations(quote);
+  // Sending changes the button for the follow-up one, in the same place: a double tap must not open both.
+  const waState = useOpening();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -128,10 +130,9 @@ export default function QuoteActions({
       </Button>
     ) : (
       <Button key={label} asChild variant={primary && !asking ? "default" : "outline"} size="lg" className="w-full">
-        <a href={href} target="_blank" rel="noreferrer" onClick={onClick}>
-          <WhatsAppIcon data-icon="inline-start" />
+        <ExternalLink href={href} state={waState} icon={<WhatsAppIcon data-icon="inline-start" />} onClick={onClick}>
           <span className="truncate">{label}</span>
-        </a>
+        </ExternalLink>
       </Button>
     );
   const noPhoneNotice = noPhone && (
@@ -212,23 +213,10 @@ export default function QuoteActions({
           <>
             {expired ? (
               <Button size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => void renew()}>
-                <ButtonFaces
-                  active={busy ? "busy" : "idle"}
-                  faces={{
-                    idle: (
-                      <>
-                        <RefreshCwIcon />
-                        Renovar vigencia
-                      </>
-                    ),
-                    busy: (
-                      <>
-                        <Spinner />
-                        Renovando…
-                      </>
-                    ),
-                  }}
-                />
+                <BusyLabel busy={renewing} busyText="Renovando…">
+                  <RefreshCwIcon />
+                  Renovar vigencia
+                </BusyLabel>
               </Button>
             ) : (
               <>
@@ -237,23 +225,8 @@ export default function QuoteActions({
               </>
             )}
             <Button variant="outline" size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => change("accepted")}>
-              <ButtonFaces
-                active={busy ? "busy" : "idle"}
-                faces={{
-                  idle: (
-                    <>
-                      <CheckIcon strokeWidth={2.5} />
-                      Me dijo que sí
-                    </>
-                  ),
-                  busy: (
-                    <>
-                      <Spinner />
-                      Guardando…
-                    </>
-                  ),
-                }}
-              />
+              <CheckIcon data-icon="inline-start" strokeWidth={2.5} />
+              Me dijo que sí
             </Button>
           </>
         )}
@@ -362,8 +335,10 @@ export default function QuoteActions({
                 destructive
                 onConfirm={() => void erase()}
               >
-                <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy}>
-                  Borrar
+                <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy} aria-busy={erasing}>
+                  <BusyLabel busy={erasing} busyText="Borrando…">
+                    Borrar
+                  </BusyLabel>
                 </Button>
               </Confirm>
             ) : (

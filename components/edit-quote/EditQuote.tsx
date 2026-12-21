@@ -3,9 +3,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChevronDownIcon, MessageSquareQuoteIcon, PencilIcon } from "lucide-react";
+import BusyLabel from "@/components/BusyLabel";
 import DetailsFields from "@/components/edit-quote/DetailsFields";
 import LineItemFields, { NO_CONCEPTS } from "@/components/edit-quote/LineItemFields";
-import SaveLabel from "@/components/edit-quote/SaveLabel";
 import { FIELDS, FROM_CLIENT, detailsOf, errorOf, type FieldKey } from "@/components/edit-quote/details";
 import { saveChanges } from "@/components/edit-quote/save";
 import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/edit-quote/useLineItems";
@@ -199,8 +199,8 @@ export default function EditQuote({
               >
                 Cancelar
               </Button>
-              <Button type="submit" className="h-11 flex-1 sm:min-w-36 sm:flex-none" disabled={busy || noLineItems}>
-                <SaveLabel busy={busy} />
+              <Button type="submit" className="h-11 flex-1 sm:min-w-36 sm:flex-none" disabled={busy || noLineItems} aria-busy={busy}>
+                <BusyLabel busy={busy}>Guardar</BusyLabel>
               </Button>
             </div>
           </form>

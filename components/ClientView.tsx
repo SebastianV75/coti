@@ -16,6 +16,7 @@ import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import ExternalLink from "@/components/ExternalLink";
 import { Spinner } from "@/components/ui/spinner";
 import { receiptLink, questionLink } from "@/lib/whatsapp";
 
@@ -167,10 +168,9 @@ export default function ClientView({
 
             <div className="flex flex-col gap-2">
               <Button asChild variant="outline" className="w-full">
-                <a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">
-                  <FileTextIcon data-icon="inline-start" />
+                <ExternalLink href={`/api/quotes/${quote.id}/pdf`} icon={<FileTextIcon data-icon="inline-start" />}>
                   Descargar PDF
-                </a>
+                </ExternalLink>
               </Button>
               {question && (
                 <Button asChild variant="ghost-muted" className="h-11 w-full">
