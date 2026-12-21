@@ -1,12 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
+import BusyLabel from "@/components/BusyLabel";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/spinner";
 import type { ConceptInput } from "@/lib/catalog-input";
 import { CATALOG_LIMITS, increaseOf, parseAmount, priceWithIncrease } from "@/lib/catalog-limits";
 import { profitText } from "@/lib/profit";
@@ -233,15 +233,8 @@ export default function ConceptForm({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="max-sm:flex-1" disabled={busy}>
-          {busy ? (
-            <>
-              <Spinner data-icon="inline-start" />
-              Guardando…
-            </>
-          ) : (
-            buttonText
-          )}
+        <Button type="submit" className="max-sm:flex-1" disabled={busy} aria-busy={busy}>
+          <BusyLabel busy={busy}>{buttonText}</BusyLabel>
         </Button>
         {onCancel && (
           <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>

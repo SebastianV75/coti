@@ -15,10 +15,10 @@ import {
 } from "@/components/business/fields";
 import { useRefresh } from "@/lib/client/refresh";
 import { ChevronDownIcon } from "lucide-react";
+import BusyLabel from "@/components/BusyLabel";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
 import type { BusinessProfile } from "@/lib/business";
 
 const SECTIONS: { id: string; title: string; description: string; fields: FieldKey[]; extra?: FieldKey[] }[] = [
@@ -129,8 +129,7 @@ export default function BusinessForm({ initial }: { initial: BusinessProfile }) 
         className="max-sm:sticky max-sm:bottom-(--app-bar) max-sm:z-20 max-sm:-mx-4 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:py-3 max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
       >
         <Button type="submit" disabled={busy} aria-busy={busy} className="max-sm:w-full">
-          {busy && <Spinner data-icon="inline-start" />}
-          {busy ? "Guardando…" : "Guardar datos"}
+          <BusyLabel busy={busy}>Guardar datos</BusyLabel>
         </Button>
       </div>
     </form>

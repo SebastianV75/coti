@@ -2,8 +2,8 @@
 
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import BusyLabel from "@/components/BusyLabel";
 import LineItemFields, { NO_CONCEPTS } from "@/components/edit-quote/LineItemFields";
-import SaveLabel from "@/components/edit-quote/SaveLabel";
 import { saveChanges } from "@/components/edit-quote/save";
 import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/edit-quote/useLineItems";
 import { useRefresh } from "@/lib/client/refresh";
@@ -56,8 +56,8 @@ export default function AddConcepts({ quoteId, catalog }: { quoteId: Quote["id"]
           </p>
         </div>
         <LineItemFields p={p} empty={NO_CONCEPTS} />
-        <Button type="submit" className="w-full" disabled={busy || p.rows.length === 0}>
-          <SaveLabel busy={busy} />
+        <Button type="submit" className="w-full" disabled={busy || p.rows.length === 0} aria-busy={busy}>
+          <BusyLabel busy={busy}>Guardar</BusyLabel>
         </Button>
       </form>
     </Card>

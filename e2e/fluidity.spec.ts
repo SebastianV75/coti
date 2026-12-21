@@ -76,6 +76,49 @@ test.describe("Immediate response", () => {
     expect(await line()).toBe("0");
   });
 
+  test("a double tap on WhatsApp opens a single chat and sends the quote once", { tag: "@mobile" }, async ({ page, context }) => {
+    await page.goto(`/cotizacion/${ID.borrador}`);
+    const popups: Page[] = [];
+    context.on("page", (p) => popups.push(p));
+    let patches = 0;
+    page.on("request", (r) => (patches += r.method() === "PATCH" ? 1 : 0));
+    // Same place, not the same link: after the first tap it is already the follow-up one.
+    await page.getByRole("link", { name: "Enviar por WhatsApp" }).dblclick();
+    await expect(page.getByRole("link", { name: "Mandar seguimiento" })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(popups).toHaveLength(1);
+    expect(patches).toBe(1);
+  });
+
+  test("the PDF link shows that it is opening and a second tap does not open it again", async ({ page, context }) => {
+    await page.goto(`/cotizacion/${ID.enviada}`);
+    const popups: Page[] = [];
+    context.on("page", (p) => popups.push(p));
+    const pdf = page.getByRole("link", { name: "Ver PDF" });
+    await pdf.dblclick();
+    await expect(pdf).toHaveAttribute("aria-busy", "true");
+    await expect(pdf).not.toHaveAttribute("aria-busy", "true");
+    expect(popups).toHaveLength(1);
+  });
+
+  test("the deposit sheet can be closed while it saves, and the result is still told", async ({ page }) => {
+    await page.goto(`/cotizacion/${ID.enviada}`);
+    let respond = () => {};
+    const wait = new Promise<void>((r) => (respond = r));
+    await page.route(`**/api/quotes/${ID.enviada}`, async (route) => {
+      await wait;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Cambiar anticipo" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: "Guardar" }).click();
+    await expect(sheet.getByRole("button", { name: "Guardando…" })).toBeDisabled();
+    await sheet.getByRole("button", { name: "Cerrar", exact: true }).first().click();
+    await expect(sheet).toHaveCount(0);
+    respond();
+    await expect(page.getByText(/^Anticipo de \$/)).toBeVisible();
+  });
+
   test.describe("prefetching", () => {
     const pagesOf = (page: Page) => {
       const pages: string[] = [];

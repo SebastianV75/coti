@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { buzz } from "@/lib/client/motion";
 import { useRefresh } from "@/lib/client/refresh";
@@ -10,7 +10,7 @@ import { changeStatus } from "@/lib/client/send";
 import type { Quote, QuoteStatus } from "@/lib/types";
 
 /**
- * Status, busy flag and the mutations of the quote actions card: change status (optimistic, with
+ * Status, what is being saved and the mutations of the quote actions card: change status (optimistic, with
  * rollback), renew and erase. `actionsRef` goes on the container whose focus moves on to the next action.
  */
 export function useQuoteMutations(quote: Pick<Quote, "id" | "folio" | "status">) {
@@ -25,7 +25,9 @@ export function useQuoteMutations(quote: Pick<Quote, "id" | "folio" | "status">)
     setStatus(quote.status);
   }
 
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"change" | "renew" | "erase" | null>(null);
+  // Renewing stays busy until the page is read again: before that the button would offer it twice.
+  const [refreshing, startRefresh] = useTransition();
   // The highlighter is only drawn when the status changes here, not on page open.
   const initialStatus = useRef(quote.status);
 
@@ -47,7 +49,7 @@ export function useQuoteMutations(quote: Pick<Quote, "id" | "folio" | "status">)
       next === "deposit_paid" || (actionsRef.current?.contains(document.activeElement) ?? false);
     // The next step shows up immediately; if the server does not save it, it is reverted and a notice is shown.
     const before = status;
-    setBusy(true);
+    setPending("change");
     focusNext.current = hadFocus;
     setStatus(next);
     const r = await changeStatus(quote.id, next);
@@ -60,25 +62,25 @@ export function useQuoteMutations(quote: Pick<Quote, "id" | "folio" | "status">)
       setStatus(before);
       toast.error(r.title, { description: r.detail });
     }
-    setBusy(false);
+    setPending(null);
   }
 
   async function renew() {
-    setBusy(true);
+    setPending("renew");
     const r = await patchQuote(quote.id, { renew: true });
     if (r.ok) {
       toast.success("Renovaste la cotización", { description: "Ya puedes mandarle el seguimiento." });
-      refresh();
+      startRefresh(refresh);
     } else if (r.offline) {
       toast.error(OFFLINE_ERROR.title, { description: OFFLINE_ERROR.detail });
     } else {
       toast.error("No se pudo renovar", { description: r.error });
     }
-    setBusy(false);
+    setPending(null);
   }
 
   async function erase() {
-    setBusy(true);
+    setPending("erase");
     const r = await deleteQuote(quote.id);
     if (r.ok) {
       toast.success(`Borraste la cotización ${quote.folio}.`);
@@ -88,8 +90,18 @@ export function useQuoteMutations(quote: Pick<Quote, "id" | "folio" | "status">)
     }
     if (r.offline) toast.error(OFFLINE_ERROR.title, { description: OFFLINE_ERROR.detail });
     else toast.error("No se pudo borrar", { description: r.error });
-    setBusy(false);
+    setPending(null);
   }
 
-  return { status, busy, initialStatus, actionsRef, change, renew, erase };
+  return {
+    status,
+    busy: pending !== null || refreshing,
+    renewing: pending === "renew" || refreshing,
+    erasing: pending === "erase",
+    initialStatus,
+    actionsRef,
+    change,
+    renew,
+    erase,
+  };
 }

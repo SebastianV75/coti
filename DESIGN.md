@@ -98,7 +98,7 @@ Before creating something, check whether it already exists:
 | Page footer | `Footer`: when signed in it is a strip with help and legal links (the screens are already in the navigation); `landing` makes it ink-colored with the large brand and the credit for the example photo |
 | Name of an icon without text, on desktop | `Tooltip`, in addition to its accessible name |
 | Internal link | `AppLink`, which shows the wait |
-| Action | `Button`; if it changes text on save, `ButtonFaces`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
+| Action | `Button`; if it changes text on save, `BusyLabel` (or `ButtonFaces` for other faces), always with `aria-busy`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
 | Saving next to Cancelar on a phone | The blue button takes the wide part (`flex-1`) and Cancelar only what it needs |
 | Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick |
 | Field | `Field` + `FieldLabel` + `Input`, `Textarea` or `NativeSelect` |
@@ -112,6 +112,7 @@ Before creating something, check whether it already exists:
 | Public guide (`/guias/*`) | `GuidePage`, with its text in `lib/guides.ts`; `SampleQuote` for a filled-in quote and `CopyText` for a text to copy; `GuideList` to link the guides |
 | Copying a value | `CopyButton`; the value stays readable and selectable next to it |
 | Waiting | `Skeleton` with the shape of the content; `Spinner` inside the button |
+| Link to WhatsApp, the PDF or another tab | `ExternalLink`: its icon turns into a spinner and ignores a second tap |
 | State, folio number | `StatusBadge`, `Folio` |
 | List that adds or removes rows | `AnimatedList` |
 | Taking or uploading photos | `PhotoDropzone`. Another tile next to it uses its `dropTile` and `dropTileIcon` |
