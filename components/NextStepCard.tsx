@@ -75,8 +75,8 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
       size={primary ? "lg" : "default"}
       variant={primary ? "default" : "outline"}
       className={PRIMARY}
+      icon={<WhatsAppIcon data-icon="inline-start" />}
     >
-      <WhatsAppIcon data-icon="inline-start" />
       {text}
     </ReminderButton>
   );

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowRightIcon, PencilIcon } from "lucide-react";
 import AppLink from "@/components/AppLink";
+import ExternalLink from "@/components/ExternalLink";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { missingPhone, normalizePhone } from "@/lib/client-details";
 import { apiError } from "@/lib/client/api-error";
@@ -12,6 +13,7 @@ import { useRefresh } from "@/lib/client/refresh";
 import type { Quote } from "@/lib/types";
 import { waLink } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
+import { ButtonFaces } from "@/components/ui/button-faces";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -78,11 +80,10 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
     <div className="mt-4 flex flex-col gap-2">
       {withPhone ? (
         <Button asChild size="lg" variant={sent ? "outline" : "default"} className="w-full">
-          <a
+          <ExternalLink
             ref={sendRef}
             href={href}
-            target="_blank"
-            rel="noreferrer"
+            icon={<WhatsAppIcon data-icon="inline-start" />}
             onClick={async () => {
               if (sent) return;
               setSent(true);
@@ -92,9 +93,8 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
               toast.error(r.title, { description: r.detail });
             }}
           >
-            <WhatsAppIcon data-icon="inline-start" />
             {sent ? "Reenviar por WhatsApp" : "Enviar por WhatsApp"}
-          </a>
+          </ExternalLink>
         </Button>
       ) : (
         <form onSubmit={savePhone} noValidate aria-label="Teléfono para mandarla" className="flex flex-col gap-2">
@@ -115,7 +115,7 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
             />
             {/* Blue: without a phone, saving it is the next step and Enviar waits disabled. */}
             <Button type="submit" disabled={saving} aria-busy={saving}>
-              {saving ? <Spinner /> : "Guardar"}
+              <ButtonFaces active={saving ? "busy" : "idle"} faces={{ idle: "Guardar", busy: <Spinner /> }} />
             </Button>
           </div>
           {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
