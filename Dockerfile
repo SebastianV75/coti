@@ -13,6 +13,8 @@ RUN npm install -g --no-fund --no-audit "$(node -p 'require("./package.json").pa
 
 FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+# The patch pnpm applies to Next (see pnpm-workspace.yaml).
+COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 
 FROM base AS build
