@@ -8,7 +8,7 @@ import type { Quote } from "@/lib/types";
 export default function QuoteReference({ quote }: { quote: Quote }) {
   return (
     <>
-      <EstimatedProfit items={quote.items} />
+      <EstimatedProfit items={quote.items} discount={quote.discount} />
 
       {quote.transcript && (
         /* Reference item: closed and sunken, so it does not compete with the actions. */

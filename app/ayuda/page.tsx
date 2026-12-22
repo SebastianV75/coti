@@ -70,20 +70,38 @@ const topics = (notifications: boolean): Topic[] => [
     content: (
       <>
         <p>
-          Toca <b>Editar cotización</b>, en el ticket recién hecho o al abrirla. Puedes cambiar cantidades, quitar o
-          agregar conceptos de tu lista y corregir los datos del cliente y del trabajo. Se puede mientras sea borrador o
+          Toca <b>Editar cotización</b>, en el ticket recién hecho o al abrirla. Puedes cambiar cantidades y precios,
+          quitar o agregar conceptos y corregir los datos del cliente y del trabajo. Se puede mientras sea borrador o
           ya la hayas mandado; cuando el cliente la acepta, ya no cambia.
         </p>
         <p>
-          Los precios se cambian en{" "}
-          <AppLink href="/precios" className={link}>
-            Mis precios
-          </AppLink>{" "}
-          y aplican a las cotizaciones nuevas.
+          Para repetir un trabajo parecido, abre la cotización y toca <b>Duplicar</b>: sale un borrador con los mismos
+          conceptos y tus precios de hoy, sin el descuento que hayas dado. Al escribir el nombre, Coti te ofrece los clientes que ya cotizaste.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "negociar",
+    title: "Negociar el precio en la obra",
+    content: (
+      <>
+        <p>
+          Abre la cotización y toca <b>Ajustar total</b>. Puedes dejarla en una cifra, como $15,000, o quitarle pesos o un
+          porcentaje. La cifra que escribes es la que paga tu cliente, con IVA; Coti saca el descuento, el IVA y el anticipo.
         </p>
         <p>
-          Para repetir un trabajo parecido, abre la cotización y toca <b>Duplicar</b>: sale un borrador con los mismos
-          conceptos y tus precios de hoy. Al escribir el nombre, Coti te ofrece los clientes que ya cotizaste.
+          Para bajar el precio de una sola partida, toca <b>Editar cotización</b> y escríbelo. Ahí mismo,{" "}
+          <b>Agregar concepto libre</b> suma algo que no está en tu lista; márcalo si también lo quieres en Mis precios.
+          Lo que cambias en una cotización no cambia{" "}
+          <AppLink href="/precios" className={link}>
+            Mis precios
+          </AppLink>
+          .
+        </p>
+        <p>
+          Si quedas por debajo de tu costo, Coti te avisa solo a ti. Tu cliente ve el descuento y el total. Si ya se la habías
+          mandado, reenvíasela: no puede aceptar la versión anterior.
         </p>
       </>
     ),

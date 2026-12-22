@@ -62,7 +62,7 @@ While it works, Coti shows you what it is doing at each moment: listening to the
 - **💰 It quotes with your prices.** It never makes up figures. It uses your price list, and if a piece of data is missing it marks it “por confirmar en la visita”.
 - **❓ It asks for what is missing.** If the name or phone number is not there, it asks you for it. If a concept from your list has no quantity, you can answer right there or leave it for the site visit.
 - **📄 It delivers a professional document.** A PDF with folio number, client details, line items with their calculation, VAT and deposit.
-- **✏️ It lets you correct it.** With **Editar cotización** you change quantities, remove or add concepts from Mis precios and fix the client and job details; the server recalculates the totals.
+- **✏️ It lets you correct it.** With **Editar cotización** you change quantities and unit prices, remove or add concepts (from Mis precios or free-form) and fix the client and job details. With **Ajustar total** you leave it at an agreed figure, IVA included, or give a discount. The server recalculates the totals.
 - **💬 It helps you send it by WhatsApp.** You can send it from the ticket or from the quote. Coti opens WhatsApp with the message and the link; you confirm the send.
 - **🧾 The client accepts from their link, without creating an account.** They see concepts, amounts and what is still to be confirmed; they can download the PDF or write you a question.
 - **💳 The deposit goes straight to your bank.** On accepting, the client sees your CLABE and sends you their payment receipt. Coti never touches that money: you confirm when it arrived.
@@ -74,7 +74,7 @@ While it works, Coti shows you what it is doing at each moment: listening to the
 
 Any business that quotes per job. When you create your account you choose your trades and Coti loads a starter list for you, with sample prices that you replace with your own.
 
-In **Mis precios** you add, edit and delete your concepts (with their unit, price and category), create new categories just by typing them, or load your whole list at once: with a photo of it, by dictating it, or by pasting it from Excel or Google Sheets. With a photo or a dictation Coti shows what it read for you to review before saving, and a price it could not read stays empty. Coti quotes only with those numbers: anything not on your list is left pending for the visit.
+In **Mis precios** you add, edit and delete your concepts (with their unit, price and category), create new categories just by typing them, or load your whole list at once: with a photo of it, by dictating it, or by pasting it from Excel or Google Sheets. With a photo or a dictation Coti shows what it read for you to review before saving, and a price it could not read stays empty. Coti quotes only with those numbers: anything not on your list is left pending for the visit, and only you can set another price by hand.
 
 If you enter your cost, Coti suggests the price with the markup over cost that you choose and shows the profit in money and as a percentage of the price, in Mis precios and in the quote. The cost and the profit are not included in the PDF, the WhatsApp message or the client link. In **Mi negocio** you enter the name, phone number, payment terms, warranty and the account for the deposit.
 
