@@ -115,7 +115,8 @@ it to about 500 emails per day):
 **What it sends.** The access codes and, to the owner's account email, a notice when a client accepts from their link
 or taps "Mandar mi comprobante". The owner turns the notices off in **Mi negocio**. The button in them uses
 `COTI_URL_PUBLICA`. If one does not go out, the client is not affected and the reason is left in the logs as
-`[coti] could not send the email: …`; it is not retried.
+`[coti] could not send the email: …`; it is not retried. At most 300 notices go out per day (40 per
+business), so that they do not use up the quota of the access codes.
 
 ## Push notifications
 

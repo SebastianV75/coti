@@ -13,11 +13,11 @@ import { userOf } from "./session";
  */
 
 /**
- * Cap on top of "once per event": an account that accepts and reopens its own quotes in a loop does not spend, on its
- * own, the sending quota that the access codes also need. Per business and day; for the whole app, per hour.
+ * Cap per day on top of "once per event": the access codes go out through the same provider. `global` stays below the
+ * roughly 500 per day of Gmail (docs/deploy.md), so the notices do not leave anyone without their code.
  */
-export const NOTICE_EMAIL_QUOTAS = { byBusinessDay: 40, globalHour: 500 } as const;
-const HOUR = 3_600_000;
+export const NOTICE_EMAIL_QUOTAS = { byBusiness: 40, global: 300 } as const;
+const DAY = 24 * 3_600_000;
 const byBusiness = new MemoryRateStore(5_000);
 const global = new MemoryRateStore(1);
 
@@ -36,8 +36,8 @@ async function emailOwner(businessId: string, email: (origin: string) => OwnerEm
     const to = await noticeEmailOf(businessId);
     if (!to) return;
     if (
-      !byBusiness.hitSync(businessId, NOTICE_EMAIL_QUOTAS.byBusinessDay, 24 * HOUR).ok ||
-      !global.hitSync("global", NOTICE_EMAIL_QUOTAS.globalHour, HOUR).ok
+      !byBusiness.hitSync(businessId, NOTICE_EMAIL_QUOTAS.byBusiness, DAY).ok ||
+      !global.hitSync("global", NOTICE_EMAIL_QUOTAS.global, DAY).ok
     ) {
       console.error("[coti] email notice skipped: cap reached");
       return;
