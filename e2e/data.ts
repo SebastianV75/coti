@@ -68,6 +68,11 @@ export async function changeFromElsewhere(id: string, status: Quote["status"]): 
   await applyChange(id, { status });
 }
 
+/** The client's details as an old note may have left them, for example without a phone: the API asks for one. */
+export async function setClient(id: string, client: Quote["client"]): Promise<void> {
+  await applyChange(id, { client });
+}
+
 /** Makes a quote's follow-up overdue: the API does not allow past dates. */
 export async function expireFollowUp(id: string, status: Quote["status"] = "sent", daysAgo = 1): Promise<void> {
   await applyChange(id, { status, sentAt: daysAgoText(daysAgo + 3), followUpAt: daysAgoText(daysAgo) });

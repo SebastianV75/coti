@@ -1,15 +1,18 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PencilLineIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
 import type { Quote } from "@/lib/types";
 import type { QuantityQuestion } from "@/lib/edit-line-items";
 import { normalizeName, normalizePhone } from "@/lib/client-details";
+import ClientCombobox from "@/components/ClientCombobox";
+import { suggestClients, type PreviousClient } from "@/lib/previous-clients";
+import { TEXT_LIMITS } from "@/lib/security/sanitize-read";
 import { parseAmount } from "@/lib/catalog-limits";
 import { patchQuote } from "@/lib/client/api";
-import { unitPlural } from "@/lib/format";
+import { mxPhone, unitPlural } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup } from "@/components/ui/field";
@@ -40,6 +43,9 @@ export default function CompleteDetails({
   absent,
   quantities = [],
   lineItems = [],
+  clients = [],
+  saved,
+  copy = false,
 }: {
   quoteId: Quote["id"];
   absent: { name: boolean; phone: boolean };
@@ -47,11 +53,19 @@ export default function CompleteDetails({
   quantities?: QuantityQuestion[];
   /** Quantity of each current line item: they are sent as they are to keep them when adding the new ones. */
   lineItems?: number[];
+  /** Previous clients of the business, to fill in name, phone and address at once. */
+  clients?: PreviousClient[];
+  /** What the quote already has: it says whose missing detail it is, and an address is never replaced. */
+  saved: Quote["client"];
+  /** The quote is a copy: nothing was missing from a note, it just has no client yet. */
+  copy?: boolean;
 }) {
   const refresh = useRefresh();
   const uid = useId();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  // Only once a previous client brings it: it is not asked for, but it has to be seen before saving it.
+  const [address, setAddress] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -59,6 +73,28 @@ export default function CompleteDetails({
   const total = Number(absent.name) + Number(absent.phone) + quantities.length;
   const nameId = `${uid}-name`;
   const phoneId = `${uid}-phone`;
+  const addressId = `${uid}-address`;
+  // With the name known ("la señora Laura"), the phone field offers the clients with that name.
+  const withPhone = clients.filter((c) => c.phone);
+  const byName = absent.name || !saved.name.trim() ? [] : suggestClients(withPhone, saved.name);
+  // With the phone known, only its owner: another name would be sent to this phone.
+  const named = absent.phone ? clients : clients.filter((c) => c.phone === normalizePhone(saved.phone));
+  // The phone a previous client brought: choosing another one replaces it, or WhatsApp would open the wrong chat.
+  const brought = useRef("");
+  // The same for the address, unless it was corrected.
+  const broughtAddress = useRef("");
+  function pick(c: PreviousClient) {
+    if (absent.name) setName(c.name);
+    if (absent.phone && (c.phone || phone === brought.current)) {
+      brought.current = c.phone ? mxPhone(c.phone) : "";
+      setPhone(brought.current);
+    }
+    if (!saved.address.trim() && (!address?.trim() || address === broughtAddress.current)) {
+      broughtAddress.current = c.address;
+      setAddress(c.address || null);
+    }
+    setErrors({});
+  }
   const quantityId = (c: QuantityQuestion) => `${uid}-c-${c.conceptId}`;
   const value = (c: QuantityQuestion) => values[c.conceptId] ?? "";
   const question = (c: QuantityQuestion) => {
@@ -111,10 +147,12 @@ export default function CompleteDetails({
       return;
     }
 
-    const client = {
+    const contact = {
       ...(absent.name && name.trim() ? { name } : {}),
       ...(absent.phone && phone.trim() ? { phone } : {}),
     };
+    // The address comes with the person: without a name or a phone there is nobody it belongs to.
+    const client = { ...contact, ...(Object.keys(contact).length && address?.trim() && !saved.address.trim() ? { address } : {}) };
     const newLineItems = quantities
       .map((c) => ({ conceptId: c.conceptId, quantity: quantityOf(value(c)) }))
       .filter((p): p is { conceptId: string; quantity: number } => p.quantity !== null);
@@ -132,9 +170,10 @@ export default function CompleteDetails({
         toast.error("No se pudieron guardar los datos", { description: error });
       } else {
         toast.success("Datos guardados", {
-          description: client.phone ? "Ya puedes mandarla por WhatsApp." : "Coti actualizó la cotización.",
+          description: contact.phone ? "Ya puedes mandarla por WhatsApp." : "Coti actualizó la cotización.",
         });
         setValues({});
+        setAddress(null);
       }
       refresh();
     } catch {
@@ -148,7 +187,7 @@ export default function CompleteDetails({
     [help, errors[id] ? `${id}-error` : undefined].filter(Boolean).join(" ") || undefined;
 
   return (
-    <Card size="sm" className="border-primary/35 bg-primary-soft/40">
+    <Card size="sm" className="overflow-visible border-primary/35 bg-primary-soft/40">
       <form onSubmit={save} noValidate aria-labelledby={`${uid}-title`} className="flex flex-col gap-4 px-(--card-spacing)">
         <div className="flex flex-col gap-1">
           <p className="type-eyebrow flex items-center gap-1.5 text-primary-text">
@@ -159,7 +198,9 @@ export default function CompleteDetails({
             Coti necesita {total === 1 ? "1 dato" : `${total} datos`} para mandarla
           </h2>
           <p className="type-body-sm text-muted-foreground">
-            {quantities.length > 0
+            {copy
+              ? "Escribe para quién es o elige un cliente anterior."
+              : quantities.length > 0
               ? "No venían en tu nota. Lo que no sepas, déjalo vacío para la visita."
               : "No venían en tu nota."}
           </p>
@@ -169,11 +210,13 @@ export default function CompleteDetails({
           {absent.name && (
             <Field data-invalid={errors[nameId] ? true : undefined}>
               <Label htmlFor={nameId}>Nombre del cliente</Label>
-              <Input
+              <ClientCombobox
                 id={nameId}
                 name="name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onValueChange={setName}
+                options={suggestClients(named, name)}
+                onPick={pick}
                 autoComplete="off"
                 placeholder="Ej. Laura Mendoza"
                 maxLength={80}
@@ -187,14 +230,16 @@ export default function CompleteDetails({
           {absent.phone && (
             <Field data-invalid={errors[phoneId] ? true : undefined}>
               <Label htmlFor={phoneId}>Teléfono del cliente</Label>
-              <Input
+              <ClientCombobox
                 id={phoneId}
                 name="phone"
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onValueChange={setPhone}
+                options={phone.trim() ? suggestClients(withPhone, phone) : byName}
+                onPick={pick}
                 placeholder="33 1234 5678"
                 maxLength={60}
                 aria-invalid={errors[phoneId] ? true : undefined}
@@ -202,6 +247,24 @@ export default function CompleteDetails({
               />
               <FieldDescription id={`${phoneId}-help`}>10 dígitos, sin la lada de país.</FieldDescription>
               {errors[phoneId] && <FieldError id={`${phoneId}-error`}>{errors[phoneId]}</FieldError>}
+            </Field>
+          )}
+
+          {address !== null && !saved.address.trim() && (
+            <Field>
+              <Label htmlFor={addressId}>Dirección</Label>
+              <Input
+                id={addressId}
+                name="address"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                autoComplete="off"
+                maxLength={TEXT_LIMITS.address}
+                aria-describedby={`${addressId}-help`}
+              />
+              <FieldDescription id={`${addressId}-help`}>
+                La de su cotización anterior. Cámbiala si este trabajo es en otro lugar.
+              </FieldDescription>
             </Field>
           )}
 

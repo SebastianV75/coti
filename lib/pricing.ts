@@ -296,6 +296,13 @@ export function standardMessage(name: string, description: string): string {
   return `${greeting}, gracias por la confianza. Le comparto la cotización${job}. Quedo pendiente de cualquier duda.`;
 }
 
+/**
+ * Whether an entry of `missing` is one that `priceConcepts` writes about a concept or its quantity. The others
+ * are free text from the AI or about the note, and only make sense for the client they were written for.
+ */
+export const isAboutConcept = (missing: string) =>
+  /^(?:No está en tu catálogo: |Falta la cantidad de "|Revisar "|Cantidad fuera de lo normal en "|Confirmar en la visita: .+ \(estimado\)\.$)/.test(missing);
+
 /* ---------- matching ---------- */
 
 function label(c: ParsedConcept): string {

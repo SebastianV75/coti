@@ -12,6 +12,7 @@ export type Event =
   | "quote_generation_failed"
   | "quote_link_copied"
   | "quote_shared"
+  | "quote_duplicated"
   | "quote_status_changed"
   | "onboarding_completed";
 

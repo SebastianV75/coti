@@ -36,6 +36,8 @@ const config = [
       "lib/deposit.ts",
       "lib/edit-line-items.ts",
       "lib/edit-details.ts",
+      "lib/duplicate-quote.ts",
+      "lib/previous-clients.ts",
       "lib/client-details.ts",
       "lib/pdf.ts",
       "lib/agent.ts",

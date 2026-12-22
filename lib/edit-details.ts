@@ -46,7 +46,8 @@ export function applyDetails(
   const standard = () => standardMessage(client.name, job.description);
 
   let message = quote.message;
-  if (job.description !== quote.job.description) message = standard();
+  // The usual message follows the details; one written by the AI is only corrected.
+  if (job.description !== quote.job.description || message === standardMessage(quote.client.name, quote.job.description)) message = standard();
   else if (client.name !== quote.client.name) {
     message = renameInMessage(message, quote.client.name, client.name) ?? standard();
   }

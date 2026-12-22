@@ -11,7 +11,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       position="bottom-center"
       // Above the phone's sections bar (--app-bar) or the screen edge.
       mobileOffset={{ bottom: "calc(16px + max(var(--app-bar, 0px), env(safe-area-inset-bottom, 0px)))" }}
-      className="ph-mask toaster group"
+      className="ph-mask toaster group !font-sans"
       icons={{
         success: <CircleCheckIcon className="size-5 text-success" />,
         info: <InfoIcon className="size-5 text-info" />,
@@ -30,6 +30,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast !text-[0.9375rem] !font-semibold !shadow-xl",
+          // Sonner paints it dark gray for its white notice; ours is black.
+          description: "!text-inverse-foreground/80",
         },
       }}
       {...props}

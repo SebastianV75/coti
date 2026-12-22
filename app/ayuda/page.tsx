@@ -81,6 +81,10 @@ const topics = (notifications: boolean): Topic[] => [
           </AppLink>{" "}
           y aplican a las cotizaciones nuevas.
         </p>
+        <p>
+          Para repetir un trabajo parecido, abre la cotización y toca <b>Duplicar</b>: sale un borrador con los mismos
+          conceptos y tus precios de hoy. Al escribir el nombre, Coti te ofrece los clientes que ya cotizaste.
+        </p>
       </>
     ),
   },
