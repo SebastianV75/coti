@@ -24,8 +24,8 @@ export default function ClientTerms({ warranty, paymentTerms }: { warranty: stri
         <dl className="flex flex-col gap-3 px-4 pb-4">
           {terms.map((t) => (
             <div key={t.name}>
-              {terms.length === 2 && <dt className="type-eyebrow text-muted-foreground">{t.name}</dt>}
-              <dd className="type-body-sm text-foreground">{t.text}</dd>
+              <dt className={terms.length === 2 ? "type-eyebrow text-muted-foreground" : "sr-only"}>{t.name}</dt>
+              <dd className="type-body-sm whitespace-pre-line text-foreground">{t.text}</dd>
             </div>
           ))}
         </dl>

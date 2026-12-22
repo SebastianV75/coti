@@ -5,7 +5,7 @@ import { money2 } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
 /**
- * The total and the way to the accept button while that button is off screen: with several concepts it is two
+ * The total and the way to the accept button while that button is further down: with several concepts it is two
  * screens down. It does not accept by itself, so the client goes past the deposit and what is left to confirm.
  */
 export default function AcceptBar({ total, target }: { total: number; target: React.RefObject<HTMLButtonElement | null> }) {
@@ -14,7 +14,7 @@ export default function AcceptBar({ total, target }: { total: number; target: Re
   useEffect(() => {
     const button = target.current;
     if (!button) return;
-    const observer = new IntersectionObserver(([entry]) => setAway(!entry.isIntersecting));
+    const observer = new IntersectionObserver(([entry]) => setAway(!entry.isIntersecting && entry.boundingClientRect.top > 0));
     observer.observe(button);
     return () => observer.disconnect();
   }, [target]);
@@ -31,6 +31,7 @@ export default function AcceptBar({ total, target }: { total: number; target: Re
   return (
     <div
       data-slot="sticky-bar"
+      data-any-width
       className="fixed inset-x-0 bottom-0 z-20 animate-rise border-t bg-card/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] backdrop-blur-sm"
     >
       <div className="mx-auto flex w-full max-w-[420px] flex-wrap items-center justify-between gap-x-4 gap-y-2">

@@ -75,8 +75,10 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(client.getByText("Las medidas se confirman en la visita.")).toBeVisible();
   });
 
-  test("the paper is the contractor's, and on a phone the way to accept is always at hand", { tag: "@mobile" }, async ({ client, request, isMobile }) => {
+  test("the paper is the contractor's, and the way to accept is always at hand", { tag: "@mobile" }, async ({ client, request, isMobile }) => {
     const q = await sent(request);
+    // Low enough for the button to start off screen on desktop too.
+    if (!isMobile) await client.setViewportSize({ width: 1280, height: 600 });
     await client.goto(`/pagar/${q.id}`);
     const paper = client.getByRole("region", { name: /^Su cotización de / });
     await expect(paper.getByText("Impermeabilizaciones Valenzuela", { exact: true })).toBeInViewport();
@@ -87,15 +89,14 @@ test.describe("Client link (/pagar/[id])", () => {
 
     const accept = client.getByRole("button", { name: "Acepto la cotización" });
     const shortcut = client.getByRole("button", { name: "Revisar y aceptar" });
-    if (isMobile) await expect(shortcut).toBeVisible();
-    if (await shortcut.isVisible()) {
-      await shortcut.click();
-      await expect(accept).toBeInViewport();
-      await expect(accept).toBeFocused();
-      await expect(shortcut).toBeHidden();
-    }
+    await expect(shortcut).toBeVisible();
+    await shortcut.click();
+    await expect(accept).toBeInViewport();
+    await expect(accept).toBeFocused();
+    await expect(shortcut).toBeHidden();
     // It leads to the button; it does not accept on its own.
     await expect(accept).toBeEnabled();
+    expect((await getQuote(request, q.id)).status).toBe("sent");
   });
 
   test("the client accepts, sees where to deposit and the owner marks the deposit", { tag: "@smoke" }, async ({ page, client, request }) => {

@@ -211,7 +211,8 @@ export default function ClientView({
             {closed ? (
               <>
                 <p className="type-caption text-console-muted">Cotización de</p>
-                <h1 className="type-heading">{businessName}</h1>
+                <h1 className="type-title text-balance">{businessName}</h1>
+                {contact && <p className="type-caption tnum text-console-muted">{contact}</p>}
                 <Folio className="mt-2 self-start text-console-active">{quote.folio}</Folio>
               </>
             ) : (
@@ -314,7 +315,7 @@ export default function ClientView({
         </div>
       </div>
 
-      {!closed && !accepted && !paid && !outdated && quote.items.length > 0 && (
+      {!closed && !accepted && !paid && !outdated && !busy && quote.items.length > 0 && (
         <AcceptBar total={quote.total} target={acceptRef} />
       )}
 

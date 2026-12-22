@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { getPublicQuoteOg } from "@/lib/quote-store";
 import { money2 } from "@/lib/format";
 import { OG_SIZE, OG_TONES, OgFrame, OgFolio, OgLabel, ogFonts, ogMontoSize } from "@/lib/og";
+import { ogName } from "@/lib/og-name";
 
 export const alt = "Su cotización";
 export const size = OG_SIZE;
@@ -14,7 +15,7 @@ export default async function PayOg({ params }: { params: Promise<{ id: string }
 
   return new ImageResponse(
     (
-      <OgFrame tone="dark" owner={q?.businessName} corner={q ? <OgFolio tone="dark">{q.folio}</OgFolio> : undefined}>
+      <OgFrame tone="dark" owner={q ? ogName(q.businessName) : undefined} corner={q ? <OgFolio tone="dark">{q.folio}</OgFolio> : undefined}>
         {q ? (
           <div style={{ display: "flex", flexDirection: "column" }}>
             <OgLabel tone="dark">Su cotización con IVA</OgLabel>

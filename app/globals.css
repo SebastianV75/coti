@@ -404,6 +404,12 @@
       scroll-padding-bottom: calc(var(--app-bar) + 10rem);
     }
   }
+  /* The one on the client's page also shows on wide screens. */
+  html:has([data-slot="sticky-bar"][data-any-width]) {
+    @media (width >= 40rem) {
+      scroll-padding-bottom: 7rem;
+    }
+  }
   body {
     @apply bg-background text-foreground;
     /* With the phone on its side, the notch does not cover the content. Upright it is 0. */
