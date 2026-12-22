@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { calculateDeposit } from "./deposit";
 import { termsOf } from "./business";
@@ -13,6 +13,7 @@ import { AppError } from "./errors";
 import { folioOf } from "./folio";
 import { forClient } from "./profit";
 import { money2 } from "./format";
+import { VISIT_WINDOW_MS } from "./quote-views";
 import type { QuoteSummary } from "./quote-summary";
 import type { EditQuoteBody } from "./schemas";
 import { FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_STATUSES, isOverdue, addDays, alreadyExpired } from "./follow-up";
@@ -31,6 +32,18 @@ export type { NewQuoteInput };
 export type ChangedValue =
   | { ok: true; quote: Quote }
   | { ok: false; reason: "not_found" | "invalid" | "no_concepts" | "change"; from?: Quote["status"] };
+
+/** A draft has no visits to show, and a null count means nobody was counting when it was sent. */
+function viewsOf(f: Pick<Row, "status" | "viewCount" | "firstViewedAt" | "lastViewedAt">): Pick<Quote, "views"> {
+  if (f.status === "draft" || f.viewCount === null) return {};
+  return {
+    views: {
+      count: f.viewCount,
+      ...(f.firstViewedAt ? { firstAt: f.firstViewedAt.toISOString() } : {}),
+      ...(f.lastViewedAt ? { lastAt: f.lastViewedAt.toISOString() } : {}),
+    },
+  };
+}
 
 function aQuote(f: Row): Quote {
   return {
@@ -56,6 +69,7 @@ function aQuote(f: Row): Quote {
     ...(f.acceptedAt ? { acceptedAt: f.acceptedAt.toISOString() } : {}),
     ...(f.acceptedByClient ? { acceptedByClient: true } : {}),
     ...(f.paidAt ? { paidAt: f.paidAt.toISOString() } : {}),
+    ...viewsOf(f),
     photos: f.photos,
     origin: f.origin,
   };
@@ -76,6 +90,7 @@ export function savableText<T>(v: T): T {
 
 const toDate = (iso: string | undefined) => (iso ? new Date(iso) : null);
 
+/** Without the visits: only `recordVisit` writes them, so saving a change never puts back an old count. */
 function toRow(q: Quote, businessId: string): typeof quotes.$inferInsert {
   const clean = savableText(q);
   return {
@@ -139,6 +154,9 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       followUpAt: quotes.followUpAt,
       sentAt: quotes.sentAt,
       paidAt: quotes.paidAt,
+      viewCount: quotes.viewCount,
+      firstViewedAt: quotes.firstViewedAt,
+      lastViewedAt: quotes.lastViewedAt,
       // The validity frozen when it was sent or, if there is no copy, the business's (as termsOf).
       validityDays: validityExpr,
     })
@@ -163,6 +181,7 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       followUpAt: f.followUpAt.toISOString(),
       ...(f.sentAt ? { sentAt: f.sentAt.toISOString() } : {}),
       ...(f.paidAt ? { paidAt: f.paidAt.toISOString() } : {}),
+      ...viewsOf(f),
       ...(isOverdue(f.status, createdAt, validity, now) ? { overdue: true as const } : {}),
     };
   });
@@ -336,6 +355,31 @@ export async function acceptByClient(id: string, version: string): Promise<Chang
     };
   });
   return { ...change, notifyTo };
+}
+
+/**
+ * Counts a visit to the client's link. Within `VISIT_WINDOW_MS` of the last one it is the same visit: only its
+ * time moves. A single statement, so two tabs at once do not count twice. `viewer` is the business of whoever is
+ * signed in: its own quotes do not count. Drafts do not either: the client does not have them yet.
+ * undefined if nothing was recorded; `first` if nobody had opened it.
+ */
+export async function recordVisit(
+  id: string,
+  viewer?: string,
+  now: Date = new Date()
+): Promise<{ first: boolean; businessId: string; quote: Quote } | undefined> {
+  const at = now.toISOString();
+  const sameVisitFrom = new Date(now.getTime() - VISIT_WINDOW_MS).toISOString();
+  const [f] = await getDb()
+    .update(quotes)
+    .set({
+      viewCount: sql`coalesce(${quotes.viewCount}, 0) + case when ${quotes.lastViewedAt} > ${sameVisitFrom}::timestamptz then 0 else 1 end`,
+      firstViewedAt: sql`coalesce(${quotes.firstViewedAt}, ${at}::timestamptz)`,
+      lastViewedAt: sql`greatest(${quotes.lastViewedAt}, ${at}::timestamptz)`,
+    })
+    .where(and(eq(quotes.id, id), ne(quotes.status, "draft"), viewer ? ne(quotes.businessId, viewer) : undefined))
+    .returning();
+  return f && { first: f.viewCount === 1 && f.firstViewedAt?.getTime() === now.getTime(), businessId: f.businessId, quote: aQuote(f) };
 }
 
 /** Deletes a quote that has not been sent. The others were already seen by the client and are kept. */

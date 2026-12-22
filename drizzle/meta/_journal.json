@@ -43,6 +43,13 @@
       "when": 1797803313330,
       "tag": "0005_concepts_position",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797937733065,
+      "tag": "0006_quote_views",
+      "breakpoints": true
     }
   ]
 }

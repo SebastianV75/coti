@@ -1,6 +1,7 @@
 import { startsWithTitle } from "./client-details";
 import { money2 } from "./format";
-import type { Quote, QuoteStatus } from "./types";
+import { adviceFor } from "./quote-views";
+import type { Quote, QuoteStatus, QuoteViews } from "./types";
 
 /**
  * Quote follow-up: which quotes are waiting for a reply or deposit, when
@@ -80,7 +81,7 @@ export function followUpDate(
 }
 
 /** What is needed from a quote for follow-up: the dashboard summary is enough. */
-type ForFollowUp = Pick<Quote, "status" | "createdAt" | "followUpAt"> & { sentAt?: string; overdue?: boolean };
+type ForFollowUp = Pick<Quote, "status" | "createdAt" | "followUpAt"> & { sentAt?: string; overdue?: boolean; views?: QuoteViews };
 
 export type Pending<Q extends ForFollowUp = Quote> = {
   quote: Q;
@@ -91,20 +92,32 @@ export type Pending<Q extends ForFollowUp = Quote> = {
 };
 
 /**
+ * A client who keeps coming back to the quote is deciding now: they are followed up without waiting for the date.
+ * Not if the owner postponed it, which moves `followUpAt` away from where sending left it.
+ */
+function decidingNow(q: ForFollowUp, today: string, now: Date): boolean {
+  if (!q.sentAt || !q.views?.lastAt || adviceFor(q, now) !== "call") return false;
+  if (Date.parse(q.followUpAt) !== addDays(new Date(q.sentAt), FOLLOW_UP_DAYS).getTime()) return false;
+  const last = mxDay(q.views.lastAt);
+  return last !== null && diffDays(last, today) <= 1;
+}
+
+/**
  * Quotes due for follow-up today: sent, or accepted without a deposit,
- * whose follow-up date has arrived (the Mexico day of the date is today or earlier).
- * The most overdue go first.
+ * whose follow-up date has arrived (the Mexico day of the date is today or earlier), and those
+ * the client is deciding on right now (see decidingNow).
+ * The ones to call go first, because they are the closest to a yes; then the most overdue.
  */
 export function pendingFollowUps<Q extends ForFollowUp>(quotes: readonly Q[], now: Date = new Date()): Pending<Q>[] {
   const today = mxDay(now);
   if (!today) return [];
-  const out: { pending: Pending<Q>; timing: number }[] = [];
+  const out: { pending: Pending<Q>; timing: number; call: boolean }[] = [];
   for (const quote of quotes) {
     // Expired: a reminder would lead to a link that no longer allows accepting; it is renewed first.
     if (!FOLLOW_UP_STATUSES.includes(quote.status) || quote.overdue) continue;
     const timing = followUpDate(quote);
     const day = timing && mxDay(timing);
-    if (!timing || !day || day > today) continue;
+    if (!timing || !day || (day > today && !decidingNow(quote, today, now))) continue;
     const sending = mxDay(sentDate(quote)) ?? day;
     out.push({
       pending: {
@@ -113,9 +126,10 @@ export function pendingFollowUps<Q extends ForFollowUp>(quotes: readonly Q[], no
         daysOverdue: Math.max(0, diffDays(day, today)),
       },
       timing: timing.getTime(),
+      call: adviceFor(quote, now) === "call",
     });
   }
-  out.sort((a, b) => a.timing - b.timing);
+  out.sort((a, b) => Number(b.call) - Number(a.call) || a.timing - b.timing);
   return out.map((o) => o.pending);
 }
 
@@ -196,13 +210,14 @@ function shortJob(description: string): string {
 export type ReminderQuote = Pick<Quote, "folio" | "status" | "total" | "deposit"> & {
   client: Pick<Quote["client"], "name">;
   job: Pick<Quote["job"], "description">;
-};
+} & Pick<Quote, "sentAt" | "views">;
 
 /**
  * WhatsApp message for follow-up. Friendly and short; the figures are those of the
  * quote and it carries the client's link, where they accept and see how to pay the deposit.
+ * To whoever has not opened it, it sends the link again; it never says that Coti knows whether they did.
  */
-export function reminderMessage(q: ReminderQuote, payUrl: string): string {
+export function reminderMessage(q: ReminderQuote, payUrl: string, now: Date = new Date()): string {
   const name = greetingName(q.client.name);
   const greeting = name ? `Hola ${name}, ¿cómo está?` : "Hola, ¿cómo está?";
   const job = shortJob(q.job.description);
@@ -213,6 +228,13 @@ export function reminderMessage(q: ReminderQuote, payUrl: string): string {
       `${greeting} Gracias por aceptar ${cot}.`,
       `Para apartar la fecha del trabajo solo falta el anticipo de ${money2(q.deposit)} (el total es ${money2(q.total)}). Aquí puede ver la cotización y cómo darlo: ${payUrl}`,
       "Cualquier duda, con gusto le ayudo.",
+    ].join("\n\n");
+  }
+  if (adviceFor(q, now) === "resend") {
+    return [
+      `${greeting} Le mando otra vez ${cot}, por si no le llegó. El total es ${money2(q.total)}.`,
+      `Aquí la puede ver y aceptar: ${payUrl}`,
+      "Si tiene alguna duda, con gusto le ayudo.",
     ].join("\n\n");
   }
   return [

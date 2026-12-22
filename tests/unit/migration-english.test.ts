@@ -79,6 +79,8 @@ describe("migration 0004: English names", () => {
     const before = [await dump(pg, oldTables), await catalog(pg)];
 
     await pg.exec(read("drizzle/0004_english_names.sql"));
+    // The app of today also reads the columns added later; they are not part of what the script reverts.
+    await pg.exec(read("drizzle/0006_quote_views.sql"));
     const db = drizzle(pg, { schema });
     setDb(db as unknown as Db);
 
@@ -113,6 +115,7 @@ describe("migration 0004: English names", () => {
     expect((await db.select().from(schema.concepts))[0]).toMatchObject({ concept: "Vinílica", price: 95, cost: 58, position: 1 });
     expect([await db.$count(schema.runs), await db.$count(schema.pushSubscriptions)]).toEqual([1, 1]);
 
+    await pg.exec("alter table quotes drop column first_viewed_at, drop column last_viewed_at, drop column view_count");
     await pg.exec(read("scripts/db/revert-0004.sql"));
     expect([await dump(pg, oldTables), await catalog(pg)]).toEqual(before);
     await pg.close();

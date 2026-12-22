@@ -10,6 +10,12 @@ export function waLink(phone: string, message: string): string {
   return `https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(message)}`;
 }
 
+/** Link to call: with the country code, so it also works from a phone abroad. */
+export function telLink(phone: string): string {
+  const mx = normalizePhone(phone);
+  return `tel:${mx ? `+${mx}` : waPhone(phone)}`;
+}
+
 /** Link for the client to send their deposit receipt; null if the business has no phone. */
 export function receiptLink(businessPhone: string, folio: string, deposit: string): string | null {
   // Better no link than one to another number (for example, with an extension stuck on).

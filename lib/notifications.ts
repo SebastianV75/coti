@@ -25,6 +25,16 @@ export function acceptedNotice(q: Pick<Quote, "id" | "folio" | "total" | "deposi
   };
 }
 
+/** The first time the client opens their link: the moment to be ready for their questions. */
+export function openedNotice(q: Pick<Quote, "id" | "folio" | "total" | "client">): Notice {
+  return {
+    title: `${q.client.name.trim() || "Tu cliente"} abrió tu cotización`,
+    body: `${q.folio} · Total ${money2(q.total)}`,
+    url: `/cotizacion/${q.id}`,
+    tag: `abierta-${q.id}`,
+  };
+}
+
 /** Sends the notification to all the business's devices and deletes those that no longer exist (404 or 410). */
 export async function notifyBusiness(businessId: string, notice: Notice): Promise<void> {
   const vapidDetails = notificationsConfig();
