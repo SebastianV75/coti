@@ -31,7 +31,7 @@ export default function ExampleCoupon({
       <div className="flex min-w-0 items-center gap-2.5 sm:items-start sm:gap-3">
         <TicketIcon aria-hidden className="size-5 shrink-0 -rotate-12 text-primary-text sm:mt-0.5 sm:size-6" />
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 id="example-title" className="type-body-sm font-semibold text-foreground sm:type-heading">
+          <h2 id="example-title" className="type-body-sm font-semibold whitespace-nowrap text-foreground sm:type-heading sm:whitespace-normal">
             {example ? (
               "Ejemplo cargado"
             ) : (
@@ -55,7 +55,7 @@ export default function ExampleCoupon({
           size="sm"
           onClick={onRemove}
           disabled={busy}
-          className="h-11 shrink-0 sm:h-10 sm:px-4"
+          className="h-11 shrink-0 px-3 sm:px-4"
         >
           <XIcon data-icon="inline-start" />
           Quitar ejemplo
@@ -68,7 +68,7 @@ export default function ExampleCoupon({
           onClick={onUse}
           disabled={busy || recording || loading || own}
           aria-busy={loading}
-          className="h-11 shrink-0 sm:h-10 sm:px-4"
+          className="h-11 shrink-0 px-3 sm:px-4"
         >
           <ButtonFaces
             active={loading ? "busy" : "idle"}

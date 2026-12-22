@@ -50,7 +50,7 @@ test.describe("New account", () => {
     await page.getByRole("button", { name: "Impermeabilización", exact: true }).click();
     await page.getByRole("textbox", { name: /Limpieza y preparación de superficie/ }).fill("48");
     await expectNoHorizontalOverflow(page);
-    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+    await page.getByRole("button", { name: "Guardar y cotizar" }).click();
 
     // It goes straight to the first quote. If they leave, the empty dashboard guides them back.
     await expect(page).toHaveURL(/\/nueva$/);
@@ -148,7 +148,7 @@ test.describe("New account", () => {
     await page.getByRole("button", { name: "Pintura", exact: true }).click();
 
     // A row without a price stops the save and takes the person to it.
-    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+    await page.getByRole("button", { name: "Guardar y cotizar" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Completa o quita la fila marcada." })).toBeVisible();
     // A missing price is never shown as $0 in the client's preview.
     await expect(page.locator("figure")).not.toContainText("$0");
@@ -160,12 +160,12 @@ test.describe("New account", () => {
     const sample = page.getByRole("list", { name: "Conceptos y precios" }).getByRole("textbox").first();
     const before = await sample.inputValue();
     await sample.fill("99999999");
-    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+    await page.getByRole("button", { name: "Guardar y cotizar" }).click();
     await expect(page.getByText("Revisa el precio marcado. El precio no puede pasar de $1,000,000.")).toBeVisible();
     await expect(sample).toBeFocused();
     await sample.fill(before);
     await expectNoHorizontalOverflow(page);
-    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+    await page.getByRole("button", { name: "Guardar y cotizar" }).click();
     await expect(page).toHaveURL(/\/nueva$/);
 
     const { concepts } = (await (await page.request.get("/api/catalogo")).json()) as { concepts: { concept: string; price: number }[] };

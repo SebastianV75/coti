@@ -33,7 +33,7 @@ export default function AgentConsole({
     <aside
       ref={ref}
       // On phones, before generating, the console would only push the button down: it appears on start.
-      className={cn("flex scroll-mt-32 flex-col gap-3 lg:sticky lg:top-24 xl:top-8", phase === "idle" && "max-lg:hidden")}
+      className={cn("flex min-w-0 scroll-mt-32 flex-col gap-3 lg:sticky lg:top-24 xl:top-8", phase === "idle" && "max-lg:hidden")}
       aria-live="polite"
     >
       <div className="overflow-hidden rounded-2xl bg-console text-console-foreground shadow-lg">
