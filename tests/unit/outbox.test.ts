@@ -6,7 +6,7 @@ const disk = new Map<string, unknown>();
 /** What the phone refuses to save, as when there is no space left. */
 let refuses: (key: string) => boolean = () => false;
 vi.mock("@/lib/client/local-db", () => ({
-  blockWrites: vi.fn(),
+  whenErased: vi.fn(),
   erase: async (prefixes: string[]) => {
     for (const k of [...disk.keys()]) if (prefixes.some((p) => k.startsWith(p))) disk.delete(k);
   },

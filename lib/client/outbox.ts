@@ -1,5 +1,5 @@
 import { track } from "@/lib/client/analytics";
-import { blockWrites, erase, readAll, write } from "@/lib/client/local-db";
+import { erase, readAll, whenErased, write } from "@/lib/client/local-db";
 import type { Quote } from "@/lib/types";
 
 /**
@@ -57,11 +57,8 @@ const inFlight = new Map<string, Promise<Outcome>>();
 const backups = new Map<string, string[]>();
 const listeners = new Set<() => void>();
 
-/** Tells the other tabs of this browser that the work of a business is being deleted. */
-type Notice = { business: string; step: "erasing" | "erased" | "kept" };
+/** Tells the other tabs of this browser which business deleted its work. Without it they find out when they save. */
 let tabs: BroadcastChannel | null = null;
-/** What the other tabs take, at most, to hear it and stop saving. */
-const TABS_MS = 100;
 
 const isFixable = (status: number) => [400, 413, 422].includes(status);
 
@@ -95,13 +92,12 @@ export async function openOutbox(business: string, ready: (quote: Quote) => void
   update(NONE);
   window.addEventListener("online", onReturn);
   document.addEventListener("visibilitychange", onReturn);
+  // What was deleted is still on this page: it starts over.
+  whenErased(() => window.location.reload());
   if (typeof BroadcastChannel !== "undefined") {
     tabs ??= new BroadcastChannel("coti-local-work");
-    tabs.onmessage = ({ data }: MessageEvent<Notice>) => {
-      if (data.business !== owner) return;
-      // A tab that is recording or writing would save again what is being deleted.
-      blockWrites(data.step === "kept" ? null : data.business);
-      if (data.step === "erased") window.location.reload();
+    tabs.onmessage = ({ data }: MessageEvent<string>) => {
+      if (data === owner) window.location.reload();
     };
   }
   const saved = await readAll(recordKey(business, "")).catch(() => []);
@@ -272,15 +268,7 @@ export async function localWork(): Promise<{ pending: number; unsaved: number; d
 export async function eraseLocalWork(): Promise<void> {
   const business = owner;
   if (!business) return;
-  const tell = (step: Notice["step"]) => tabs?.postMessage({ business, step } satisfies Notice);
-  tell("erasing");
-  if (tabs) await new Promise((resolve) => setTimeout(resolve, TABS_MS));
-  try {
-    await erase([`draft/${business}/`, recordKey(business, "")]);
-  } catch (err) {
-    tell("kept");
-    throw err;
-  }
-  tell("erased");
+  await erase([`draft/${business}/`, recordKey(business, "")]);
+  tabs?.postMessage(business);
   update(NONE);
 }
