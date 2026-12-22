@@ -183,12 +183,15 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
   const busy = phase === "working";
+  // What is sent is always complete: neither a photo half-way nor a recording about to start.
+  const settling = voiceNote.asking || photoState.adding > 0;
   const alreadyGenerated = phase === "done" && handedOff;
   const focused = busy || phase === "done";
 
   const another = () => {
-    if (generation.captured) clearHandedOver(generation.captured);
-    photoState.removeNotice();
+    const before = generation.captured;
+    if (before) clearHandedOver(before);
+    if (photos.every((p) => before?.photos.includes(p.file))) photoState.removeNotice();
     generation.reset();
     // The button that was tapped leaves with the ticket: focus goes to the start of the form.
     requestAnimationFrame(() => {
@@ -298,7 +301,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             // With the quote ready, the next step is the ticket: this one drops to secondary.
             variant={phase === "done" ? "outline" : "default"}
             onClick={generate}
-            disabled={!ready || busy || alreadyGenerated || recording}
+            disabled={!ready || busy || alreadyGenerated || recording || settling}
             aria-busy={busy}
             aria-describedby="generate-help"
             className="w-full px-7 sm:w-auto"
@@ -321,6 +324,10 @@ export default function NewQuote({ business, initialExample }: { business: strin
               ? "Tarda unos segundos. Si sales de aquí, se sigue armando."
               : recording
                 ? "Termina la grabación para generarla."
+                : voiceNote.asking
+                  ? "Dale permiso al micrófono para grabar."
+                  : photoState.adding > 0
+                    ? "Preparando las fotos…"
               : alreadyGenerated
                 ? "Ya está lista. Cambia las fotos o las notas para armar otra."
                 : ready

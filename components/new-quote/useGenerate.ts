@@ -125,6 +125,7 @@ export function useGenerate({
     // The server answered that it cannot: it goes back to being the draft on screen, and the phone's copy is that draft.
     forgetBackup(key);
     await discard(key);
+    if (!mounted.current) return;
     release();
     setError(`${outcome.message} Toca “Generar cotización” otra vez.`);
     setPhase("error");

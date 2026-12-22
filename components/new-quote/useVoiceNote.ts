@@ -76,6 +76,8 @@ export function useVoiceNote({
   };
 
   const record = async () => {
+    // A second tap while the permission is on screen would open another recorder.
+    if (asking) return;
     try {
       setAsking(true);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });

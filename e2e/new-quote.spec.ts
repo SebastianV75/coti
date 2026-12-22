@@ -622,6 +622,25 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
   });
 
+  test("it cannot be sent while the phone asks for the microphone", async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async (wanted) => {
+        await new Promise<void>((allow) => Object.assign(window, { allow }));
+        return real(wanted);
+      };
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await expect(generate(page)).toBeEnabled();
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(generate(page)).toBeDisabled();
+    await page.evaluate(() => (window as unknown as { allow: () => void }).allow());
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(generate(page)).toBeEnabled();
+  });
+
   test("leaving right when the server rejects it does not lose what was captured", async ({ page, allowConsole }) => {
     allowConsole.push(/status of 422/);
     let answer: () => void = () => {};
