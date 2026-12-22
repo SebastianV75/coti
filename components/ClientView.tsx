@@ -8,6 +8,7 @@ import type { QuoteClient } from "@/lib/profit";
 import { depositLabel } from "@/lib/deposit";
 import { money2, number, TEXT, unitPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
+import { isOwnerPreview } from "@/lib/client/owner-preview";
 import { paymentLink, share, useCanShare } from "@/lib/client/send";
 import CopyButton from "@/components/CopyButton";
 import Logo from "@/components/Logo";
@@ -93,7 +94,7 @@ export default function ClientView({
       const res = await fetch(`/api/pagar/${quote.id}/aceptar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version }),
+        body: JSON.stringify({ version, ...(isOwnerPreview(quote.id) ? { ownerPreview: true } : {}) }),
       });
       if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
       else {
@@ -105,6 +106,15 @@ export default function ClientView({
     } finally {
       setBusy(false);
     }
+  }
+
+  /**
+   * Tells the owner, without delaying WhatsApp: the link opens on its own and `keepalive` lets the request finish
+   * when the phone switches apps. If it fails nothing is shown: the receipt itself goes through WhatsApp.
+   */
+  function reportDeposit() {
+    if (isOwnerPreview(quote.id)) return;
+    void fetch(`/api/pagar/${quote.id}/comprobante`, { method: "POST", keepalive: true }).catch(() => undefined);
   }
 
   // wrap-anywhere is inherited: a very long name without spaces is broken instead of widening the page.
@@ -268,7 +278,12 @@ export default function ClientView({
                 {account && <AccountDetails account={account} business={businessName} folio={quote.folio} />}
                 {receipt && (
                   <Button asChild size="lg" variant={account ? "default" : "outline"} className="w-full">
-                    <a href={account ? receipt : (question ?? receipt)} target="_blank" rel="noreferrer">
+                    <a
+                      href={account ? receipt : (question ?? receipt)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={account ? reportDeposit : undefined}
+                    >
                       <WhatsAppIcon data-icon="inline-start" />
                       {account ? "Mandar mi comprobante" : "Escribirle por WhatsApp"}
                     </a>

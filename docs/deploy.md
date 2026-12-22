@@ -112,6 +112,12 @@ it to about 500 emails per day):
 2. Create an app password at <https://myaccount.google.com/apppasswords>.
 3. `SMTP_URL=smtps://account%40gmail.com:apppassword@smtp.gmail.com:465` (the at sign goes as `%40` and the password without spaces).
 
+**What it sends.** The access codes and, to the owner's account email, a notice when a client accepts from their link
+or taps "Mandar mi comprobante". The owner turns the notices off in **Mi negocio**. The button in them uses
+`COTI_URL_PUBLICA`. If one does not go out, the client is not affected and the reason is left in the logs as
+`[coti] could not send the email: …`; it is not retried. At most 300 notices go out per day (40 per
+business), so that they do not use up the quota of the access codes.
+
 ## Push notifications
 
 When a client accepts from their link, Coti sends the owner a push notification. The owner turns it on on each device,

@@ -53,7 +53,7 @@ export default function PushNotifications({ publicKey }: { publicKey: string }) 
     <Card id="avisos" className="scroll-mt-32">
       <CardHeader>
         <CardTitle as="h2">Avisos al celular</CardTitle>
-        <CardDescription>Te avisamos cuando un cliente abre o acepta tu cotización, aunque Coti esté cerrada.</CardDescription>
+        <CardDescription>Te avisamos cuando un cliente abre tu cotización, la acepta o dice que ya depositó, aunque Coti esté cerrada.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-3">
         {status === null && <Skeleton className="h-12 w-full sm:w-48" />}
