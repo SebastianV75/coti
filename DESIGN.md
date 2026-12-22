@@ -22,7 +22,7 @@ There is only light mode.
 
 What the client receives (`/pagar/[id]` and the preview image of the link) belongs to the contractor, not to Coti.
 
-- **Their name is the largest at the top**, with their city and phone. Coti signs at the foot of the page, small: "Hecha con Coti". The preview image only carries the business.
+- **Their name is the largest at the top**, with their city and phone. Coti signs at the foot of the page, small: "Hecha con Coti". The preview image only carries the business. The copies the contractor sees (`QuoteTicket`, `QuoteInProgress`) start the same way.
 - **The way to accept is always in sight.** While the accept button is further down, `AcceptBar` shows the total and takes the client to it. It never accepts by itself: the deposit and the conditions are read first.
 - **Warranty and payment terms** are on the paper, closed in a `Collapsible` before the accept button.
 

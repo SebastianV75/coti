@@ -69,6 +69,15 @@ export function mxPhone(raw: string): string {
   return /^(33|55|81)/.test(d) ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}` : `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
 }
 
+/**
+ * City and phone under the business's name on its paper. The number is held together so it never ends up split
+ * between two lines.
+ */
+export function businessContact({ city, phone }: { city: string; phone: string }): string {
+  const tel = phone.trim() && `Tel. ${mxPhone(phone.trim())}`.replaceAll(" ", "\u00a0");
+  return [city.trim(), tel].filter(Boolean).join(" · ");
+}
+
 /** The same texts on the page, the PDF and the payment. */
 export const TEXT = {
   balance: "Saldo al terminar el trabajo",

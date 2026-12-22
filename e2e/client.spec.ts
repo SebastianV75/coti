@@ -81,7 +81,16 @@ test.describe("Client link (/pagar/[id])", () => {
     if (!isMobile) await client.setViewportSize({ width: 1280, height: 600 });
     await client.goto(`/pagar/${q.id}`);
     const paper = client.getByRole("region", { name: /^Su cotización de / });
-    await expect(paper.getByText("Impermeabilizaciones Valenzuela", { exact: true })).toBeInViewport();
+    const name = paper.getByText("Impermeabilizaciones Valenzuela", { exact: true });
+    await expect(name).toBeInViewport();
+    // A long word of the name fits on one line instead of being cut in two.
+    const linesOfFirstWord = await name.evaluate((e) => {
+      const word = document.createRange();
+      word.setStart(e.firstChild!, 0);
+      word.setEnd(e.firstChild!, e.textContent!.indexOf(" "));
+      return word.getClientRects().length;
+    });
+    expect(linesOfFirstWord).toBe(1);
     // The number is held together with no-break spaces, which a regular expression does not match with a plain one.
     await expect(paper.getByText(/Tel\.\s\d/)).toBeVisible();
     // What the business commits to is read before accepting.

@@ -13,6 +13,9 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expect(page.getByRole("main").getByText("Enviada", { exact: true }).first()).toBeVisible();
 
     const doc = page.getByRole("region", { name: "Documento de la cotización" });
+    // The paper starts with the contractor's name, like the one the client receives, and not with Coti's logo.
+    await expect(doc.getByText("Impermeabilizaciones Valenzuela", { exact: true })).toBeVisible();
+    await expect(doc.getByRole("img", { name: "Coti" })).toHaveCount(0);
     await expect(doc).toContainText(sent.folio);
     await expect(doc).toContainText(sent.client.address);
     for (const it of sent.items) {
