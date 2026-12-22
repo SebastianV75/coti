@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { calculateDeposit } from "./deposit";
 import { termsOf } from "./business";
@@ -386,16 +386,19 @@ export async function acceptByClient(id: string, version: string): Promise<Chang
  * The client says from their link that they made the deposit. Only the first time per acceptance returns the
  * quote: a double tap, a retry or another tab find it already written. `viewer` is the business of whoever is
  * signed in: the owner testing their own link does not use up the notice. It does not touch the status.
+ *
+ * A mark older than the acceptance belongs to a previous one: a version of the app that does not know the column
+ * may have reopened the quote without clearing it. Hence the new mark is never older than the acceptance.
  */
 export async function reportDeposit(id: string, viewer?: string): Promise<{ businessId: string; quote: Quote } | undefined> {
   const [f] = await getDb()
     .update(quotes)
-    .set({ depositReportedAt: new Date() })
+    .set({ depositReportedAt: sql`greatest(${new Date().toISOString()}::timestamptz, ${quotes.acceptedAt})` })
     .where(
       and(
         eq(quotes.id, id),
         eq(quotes.status, "accepted"),
-        isNull(quotes.depositReportedAt),
+        or(isNull(quotes.depositReportedAt), lt(quotes.depositReportedAt, quotes.acceptedAt)),
         viewer ? ne(quotes.businessId, viewer) : undefined
       )
     )

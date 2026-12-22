@@ -192,6 +192,14 @@ describe("when the client says they made the deposit", () => {
     expect(emails()).toHaveLength(2);
   });
 
+  it("a mark left from before the acceptance does not silence it, and it is still reported once", async () => {
+    await getDb().update(quotes).set({ acceptedAt: new Date(), depositReportedAt: new Date(Date.now() - 60_000) });
+    await Promise.all([report(), report()]);
+    await report();
+    await finishPending();
+    expect(emails()).toHaveLength(1);
+  });
+
   it("the owner testing their link does not use up the client's notice", async () => {
     await report("sent", account().cookie);
     await finishPending();
@@ -210,14 +218,14 @@ describe("when the client says they made the deposit", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it(`a business receives at most ${NOTICE_EMAIL_QUOTAS.byBusinessDay} per day`, async () => {
+  it(`a business receives at most ${NOTICE_EMAIL_QUOTAS.byBusiness} per day`, async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    for (let i = 0; i < NOTICE_EMAIL_QUOTAS.byBusinessDay + 3; i++) {
+    for (let i = 0; i < NOTICE_EMAIL_QUOTAS.byBusiness + 3; i++) {
       await getDb().update(quotes).set({ depositReportedAt: null });
       await report();
       await finishPending();
     }
-    expect(emails()).toHaveLength(NOTICE_EMAIL_QUOTAS.byBusinessDay);
+    expect(emails()).toHaveLength(NOTICE_EMAIL_QUOTAS.byBusiness);
     expect(log.mock.calls.join(" ")).toContain("cap reached");
   });
 });

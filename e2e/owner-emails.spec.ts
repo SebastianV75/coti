@@ -76,7 +76,9 @@ test("what the owner taps in Vista del cliente is not told as the client's, also
   await client.getByRole("button", { name: "Acepto la cotización" }).click();
   await expect(client.getByText("Usted aceptó la cotización")).toBeVisible();
   await client.reload();
+  let reported = 0;
+  client.on("request", (r) => void (r.url().endsWith("/comprobante") && reported++));
   await Promise.all([client.waitForEvent("popup"), client.getByRole("link", { name: "Mandar mi comprobante" }).click()]);
-  await client.waitForTimeout(1_500);
+  expect(reported).toBe(0);
   expect(await noticesOf(q.id)).toHaveLength(0);
 });
