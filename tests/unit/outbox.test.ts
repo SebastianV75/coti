@@ -6,6 +6,10 @@ const disk = new Map<string, unknown>();
 /** What the phone refuses to save, as when there is no space left. */
 let refuses: (key: string) => boolean = () => false;
 vi.mock("@/lib/client/local-db", () => ({
+  blockWrites: vi.fn(),
+  erase: async (prefixes: string[]) => {
+    for (const k of [...disk.keys()]) if (prefixes.some((p) => k.startsWith(p))) disk.delete(k);
+  },
   write: async (entries: [string, unknown][]) => {
     // Everything or nothing, like an IndexedDB transaction.
     if (entries.some(([k, v]) => v !== undefined && refuses(k))) throw new DOMException("No space", "QuotaExceededError");
@@ -39,6 +43,7 @@ beforeEach(() => {
   vi.stubGlobal("window", new EventTarget());
   vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
   vi.stubGlobal("fetch", server);
+  vi.stubGlobal("BroadcastChannel", undefined);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -245,7 +250,7 @@ describe("from the draft to the outbox", () => {
     const sent = outbox.send("b1", { ...shipment(key), ...draft }, capture.handOff(key));
     await capture.saveCapture(capture.EMPTY);
     const outcome = await sent;
-    if (outcome.type !== "rejected") capture.retireKey(key);
+    if (outcome.type !== "rejected" || outcome.passing) capture.retireKey(key);
     outbox.release();
     return { key, outcome };
   }
@@ -316,5 +321,47 @@ describe("from the draft to the outbox", () => {
     refuses = () => false;
     expect(await capture.saveCapture({ note: "Impermeabilizar azotea y bajada" })).toBe(true);
     expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
+  });
+
+  it("a save that goes well does not hide that an earlier one failed", async () => {
+    const { capture } = await loadBoth();
+    refuses = (k) => k === "draft/b1/photos";
+    const photos = capture.saveCapture({ photos: captured.photos });
+    const note = capture.saveCapture({ note: "Pintar" });
+    expect(await Promise.all([photos, note])).toEqual([false, false]);
+    expect(capture.liveDraft()).toEqual({ draft: true, unsaved: true });
+  });
+
+  it("a key is not reused if another tab changed the draft it was saved with", async () => {
+    const one = await loadBoth();
+    await one.capture.saveCapture(captured);
+    const key = one.capture.keyOf(draft);
+    const reloaded = await loadBoth();
+    expect(reloaded.capture.keyOf((await reloaded.capture.readDraft())!)).toBe(key);
+
+    // Two tabs with the same draft: each writes only what it changes, and the phone ends up with a mix of both.
+    const two = await loadBoth();
+    const back = (await two.capture.readDraft())!;
+    await two.capture.saveCapture({ photos: [{ file: back.photos[0], url: "blob:2" }], note: back.note });
+    await two.capture.saveCapture({ note: "Pintar la barda" });
+    const other = new File(["otra"], "barda.jpg", { type: "image/jpeg" });
+    await one.capture.saveCapture({ photos: [{ file: other, url: "blob:3" }] });
+    const keys = [one.capture.keyOf({ ...draft, photos: [other] }), two.capture.keyOf({ ...back, note: "Pintar la barda" })];
+
+    const after = await loadBoth();
+    const mixed = (await after.capture.readDraft())!;
+    expect(mixed).toMatchObject({ photos: [other], note: "Pintar la barda" });
+    expect(keys).not.toContain(after.capture.keyOf(mixed));
+  });
+
+  it("what was deleted from the phone does not come back from memory", async () => {
+    const { capture, outbox } = await loadBoth();
+    await capture.saveCapture(captured);
+    expect(capture.liveDraft()).toEqual({ draft: true, unsaved: false });
+    await outbox.eraseLocalWork();
+    capture.forgetCapture();
+    expect(capture.liveDraft()).toEqual({ draft: false, unsaved: false });
+    expect(capture.readCapture("b1")).toEqual(capture.EMPTY);
+    expect(await capture.readDraft()).toBeNull();
   });
 });

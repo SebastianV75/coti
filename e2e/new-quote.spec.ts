@@ -161,7 +161,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
   });
 
-  test("with the example, if the usage limit responds 429 the API message is shown", async ({ page, allowConsole }) => {
+  test("with the example, if the usage limit responds 429 the API message is shown and it stays to be sent", async ({ page, allowConsole }) => {
     allowConsole.push(/status of 429/);
     const message = "Vas muy rápido: ya armaste varias cotizaciones seguidas. Espera unos minutos y vuelve a intentarlo.";
     await page.route("**/api/quotes", (route) =>
@@ -177,12 +177,15 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(alert).toBeVisible();
     // Without "revisa tu conexión": the notice already says what to do.
     await expect(alert).not.toContainText("conexión");
-    await expect(page.getByText("Se detuvo")).toBeVisible();
-    await expect(page.getByText(/Espera unos minutos y toca/)).toBeVisible();
-    // What was loaded is still there and can be retried.
-    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+    // It passes on its own: the photos and the note wait there and the form is free for another job.
+    await expect(alert).toContainText("Pendiente de mandar");
+    await expect(alert).toContainText("Se vuelve a mandar sola");
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
     await expectNoHorizontalOverflow(page);
+    await page.unroute("**/api/quotes");
+    await alert.getByRole("button", { name: "Reintentar ahora" }).click();
+    await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    await expect(alert).toHaveCount(0);
   });
 
   test("remove a photo before generating", async ({ page }) => {
@@ -363,7 +366,11 @@ test.describe("Nueva cotización: notices and limits", () => {
     const alert = page.getByRole("alert").filter({ hasText: "Coti no respondió bien" });
     await expect(alert).toBeVisible();
     await expect(alert).not.toContainText("internet");
-    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+    // A Wi-Fi sign-in page answers the same way: it waits and is sent again, also after closing Coti.
+    await expect(alert).toContainText("Reparar fuga en el baño principal");
+    await page.unroute("**/api/quotes");
+    await page.reload();
+    await expect(page.getByText("Tu cotización está lista")).toBeVisible();
   });
 
   test("without a connection it does say so", async ({ page, allowConsole }) => {
@@ -640,6 +647,55 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText(/no dejó guardar el borrador/)).toBeVisible();
     await generate(page).click();
     await waitForQuote(page);
+  });
+
+  test("signing out warns about a draft that the phone did not let be saved", async ({ page }) => {
+    await page.addInitScript(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("No space", "QuotaExceededError");
+      };
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await expect(page.getByText(/no dejó guardar el borrador/)).toBeVisible();
+    // Without reloading: it is only in memory.
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
+    await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("hay un borrador sin generar");
+    await expect(dialog).toContainText("se pierde al cerrar sesión");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+  });
+
+  test("what is deleted when signing out does not come back, even with another tab recording", async ({ page, context, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    const other = await context.newPage();
+    await other.goto("/nueva");
+    await other.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(other.getByText(/Grabando 0:0[4-9]/)).toBeVisible();
+
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Borrador en un teléfono prestado");
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
+    // The session cannot be closed: the account stays open, but what was deleted is gone.
+    await page.route("**/api/acceso/salir", (route) => route.abort("failed"));
+    await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+    const reloaded = other.waitForEvent("load");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Borrar y cerrar sesión" }).click();
+    await expect(page.getByText("No se pudo cerrar la sesión")).toBeVisible();
+    await reloaded;
+
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    // Longer than what a recording takes to be saved again.
+    await page.waitForTimeout(3500);
+    for (const tab of [page, other]) {
+      await tab.goto("/nueva");
+      await tab.waitForLoadState("networkidle");
+      await expect(tab.getByLabel(/Nota escrita/)).toHaveValue("");
+      await expect(tab.getByText("Borrador recuperado.")).toHaveCount(0);
+      await expect(tab.getByText(/Nota grabada/)).toHaveCount(0);
+    }
   });
 
   test("on a phone, the camera opens with a single tap and the example does not replace a job of one's own", async ({ page }, info) => {
