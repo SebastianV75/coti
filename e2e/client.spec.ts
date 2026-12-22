@@ -82,7 +82,8 @@ test.describe("Client link (/pagar/[id])", () => {
     await client.goto(`/pagar/${q.id}`);
     const paper = client.getByRole("region", { name: /^Su cotización de / });
     await expect(paper.getByText("Impermeabilizaciones Valenzuela", { exact: true })).toBeInViewport();
-    await expect(paper.getByText(/Tel\. \d/)).toBeVisible();
+    // The number is held together with no-break spaces, which a regular expression does not match with a plain one.
+    await expect(paper.getByText(/Tel\.\s\d/)).toBeVisible();
     // What the business commits to is read before accepting.
     await paper.getByRole("button", { name: "Garantía y forma de pago" }).click();
     await expect(paper.getByText(/meses en mano de obra/)).toBeVisible();
