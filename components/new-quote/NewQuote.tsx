@@ -72,7 +72,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const generation = useGenerate({
     business,
     draft: { photos: photos.map((p) => p.file), audio, seconds, note, example },
-    signature: [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#"),
+    // A recording under way is already another job, even if the rest has not changed.
+    signature: [photos.map((p) => p.url).join("|"), recording ? "recording" : (audioUrl ?? ""), note.trim()].join("#"),
     onStart() {
       // On phones the form and the button that was tapped give way to the console: focus goes with it.
       if (stacked())
@@ -122,9 +123,11 @@ export default function NewQuote({ business, initialExample }: { business: strin
     window.scrollTo({ top: 0, behavior: scroll() });
   }, [phase]);
 
-  // On phones the form comes back with the reason: it is brought into view, next to the button to try again.
+  // On phones the form comes back with the reason: focus, which was on the console, goes to the button to try again.
   useEffect(() => {
-    if (phase === "error" && stacked()) generateRef.current?.scrollIntoView({ block: "center" });
+    if (phase !== "error" || !stacked()) return;
+    generateRef.current?.focus({ preventScroll: true });
+    generateRef.current?.scrollIntoView({ block: "center" });
   }, [phase]);
 
   // The example uses the same route as the user's photos and note (compressImages,
@@ -174,7 +177,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const focused = busy || phase === "done";
 
   const another = () => {
-    reset();
+    // On desktop the next job may already be in the form: only what was handed over is cleared.
+    if (handedOff) reset();
     generation.reset();
     // The button that was tapped leaves with the ticket: focus goes to the start of the form.
     requestAnimationFrame(() => {

@@ -56,6 +56,15 @@ describe("POST /api/quotes with Idempotency-Key", () => {
     expect(await countRuns()).toBe(1);
   });
 
+  it("a cap keeps its HTTP status even when the browser asked for progress", async () => {
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_HOUR", "0");
+    const res = await post({ "Idempotency-Key": randomUUID(), Accept: PROGRESS_TYPE });
+    vi.unstubAllEnvs();
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBeTruthy();
+    expect(await res.json()).toEqual({ error: expect.any(String) });
+  });
+
   it("if the browser leaves halfway, the quote is still built", async () => {
     const res = await post({ "Idempotency-Key": randomUUID(), Accept: PROGRESS_TYPE });
     await res.body!.cancel();

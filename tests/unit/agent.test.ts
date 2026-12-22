@@ -50,6 +50,13 @@ describe("agent in demo mode (no key)", () => {
     expect(heard.flatMap((p) => ("done" in p ? [p.done] : []))).toEqual(q.steps);
   });
 
+  it("does not claim to have heard an audio it did not listen to", async () => {
+    const audio = { buffer: Buffer.from("a"), mimeType: "audio/webm" };
+    const listen = async (note: string) => (await runAgent({ images: [], audio, note }, CONTEXT)).steps[0];
+    expect(await listen("")).toMatchObject({ label: "Modo demo: usé una nota de ejemplo", sample: true });
+    expect(await listen("Pintar la sala, 40 metros")).toMatchObject({ label: "Modo demo: leí la nota escrita, no el audio", sample: true });
+  });
+
   it("computes subtotal, 16 % IVA, total and 50 % deposit with catalog prices", async () => {
     const q = await runAgent({ images: [], note: "" }, CONTEXT);
     expect(q.items).toHaveLength(4);
@@ -175,6 +182,28 @@ describe("agent with simulated AI", () => {
     expect(step.detail).toContain("No pude transcribir");
     expect(q.transcript).toBe("pintar la sala");
     expect(q.items.length).toBeGreaterThan(0);
+  });
+
+  it("with only an audio it could not hear, it does not say it used what was told", async () => {
+    const { runAgent } = await loadWith({
+      read: baseRead,
+      transcribe: async () => ({ text: "", engine: "none", warning: "No pude transcribir la nota de voz." }),
+    });
+    const q = await runAgent({ images: [], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" }, CONTEXT);
+    expect(q.steps.find((s) => s.id === "look")).toMatchObject({ label: "Sin fotos ni nota que leer", status: "warn" });
+  });
+
+  it("reports what it heard while the reading is still pending", async () => {
+    let hear!: (value: unknown) => void;
+    const { runAgent } = await loadWith({ read: baseRead, transcribe: () => new Promise((resolve) => (hear = resolve)) });
+    const told: string[] = [];
+    const onProgress = (p: AgentProgress) => void told.push("doing" in p ? `doing ${p.doing}` : `done ${p.done.id}`);
+    const run = runAgent({ images: [IMG], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" }, { ...CONTEXT, onProgress });
+    await vi.waitFor(() => expect(hear).toBeDefined());
+    expect(told).toEqual(["doing listen"]);
+    hear({ text: "azotea de 33 metros", engine: "hex" });
+    await run;
+    expect(told.slice(0, 4)).toEqual(["doing listen", "done listen", "doing look", "done look"]);
   });
 
   it("with transcribed audio it marks the step as ok", async () => {

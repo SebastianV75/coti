@@ -9,7 +9,7 @@ const DEMO = { subtotal: 22720, iva: 3635.2, total: 26355.2, deposit: 13177.6 };
 
 const STEPS = [
   // With a written note and no audio, the agent says it read the note.
-  /Escuché la nota de voz|No había audio: leí la nota escrita/,
+  /Modo demo: (usé una nota de ejemplo|leí la nota escrita, no el audio)|No había audio: leí la nota escrita/,
   /Leí \d+ fotos? del trabajo|Sin fotos: usé lo que me contaste/,
   "Consulté tus precios",
   "Calculé la cotización",
@@ -39,13 +39,21 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByText("1/6", { exact: true })).toBeVisible();
     await expect(generate).toBeEnabled();
 
+    // What the console said along the way: the server's progress may last less than a check.
+    await page.evaluate(() => {
+      const aside = document.querySelector("aside[aria-label='Avance de tu cotización']")!;
+      const said: string[] = ((window as unknown as { said: string[] }).said = []);
+      new MutationObserver(() => said.push(aside.textContent ?? "")).observe(aside, { subtree: true, childList: true, characterData: true });
+    });
     await generate.click();
     // The ticket starts coming out of the printer with what was captured, without an amount yet.
-    const building = page.getByRole("complementary").filter({ hasText: /Mandando lo que capturaste|Armando tu cotización/ });
+    const building = page.getByRole("complementary").filter({ hasText: /Mandando y esperando turno|Armando tu cotización/ });
     await expect(building.getByText("Buscar en tus precios")).toBeVisible();
     await expect(building.getByText("al final", { exact: true })).toBeVisible();
 
     const console = await waitForQuote(page);
+    const said = await page.evaluate(() => (window as unknown as { said: string[] }).said.join("\n"));
+    expect(said, "the server's progress reached the screen").toContain("Armando tu cotización");
     await expect(console.getByText("Total con IVA")).toBeVisible();
     // With cents, same as in the quote and the PDF: $13,177.60, not $13,178.
     await expect(console.getByText(mx2(DEMO.total), { exact: true })).toBeVisible();
@@ -202,7 +210,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
   });
 
-  test("if the server fails it shows the error and allows retrying", async ({ page, allowConsole }) => {
+  test("if the server fails it shows the error and allows retrying", { tag: "@mobile" }, async ({ page, allowConsole, isMobile }) => {
     // The browser logs the simulated 500 response as a resource error: it is expected here.
     allowConsole.push(/status of 500/);
     await page.goto("/nueva");
@@ -223,6 +231,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     // Where the button is: on a phone there is no console to look at.
     await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeInViewport();
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+    if (isMobile) await expect(page.getByRole("button", { name: "Generar cotización" })).toBeFocused();
     // What was entered is still there.
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
 
@@ -560,6 +569,21 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await expect(tab.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
     }
     expect(await countWith(page, note)).toBe(1);
+  });
+
+  test("starting another one keeps the next job if it is already written", async ({ page }) => {
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await note.fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    const another = page.getByRole("button", { name: "Hacer otra cotización" });
+    await expect(another).toBeVisible();
+    await note.fill("Podar el jardín de Óscar");
+    await another.click();
+    await expect(another).toBeHidden();
+    await expect(note).toHaveValue("Podar el jardín de Óscar");
+    await page.reload();
+    await expect(note).toHaveValue("Podar el jardín de Óscar");
   });
 
   test("if it fails when the next job is already being written, neither of the two is lost", async ({ page, allowConsole }) => {

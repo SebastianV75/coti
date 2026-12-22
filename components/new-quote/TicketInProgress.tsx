@@ -24,8 +24,15 @@ export default function TicketInProgress({ captured, doing, steps }: { captured:
 
   const listened = captured.audio ? step("listen") : undefined;
   // If the voice note could not be heard, its row says so and here goes what was written.
-  const heard = listened?.status === "ok" ? listened : undefined;
+  const heard = listened?.status === "ok" && !listened.sample ? listened.detail : undefined;
   const note = captured.note.trim();
+  const said = heard
+    ? { title: "Lo que te oí decir", text: heard }
+    : note
+      ? { title: "Lo que escribiste", text: `"${note}"` }
+      : listened?.sample
+        ? { title: "Nota de ejemplo", text: listened.detail }
+        : undefined;
   const n = captured.photos.length;
   const rows: { id: string; state: State; text: string }[] = [
     ...(captured.audio
@@ -52,10 +59,10 @@ export default function TicketInProgress({ captured, doing, steps }: { captured:
       <PrinterSlot />
       <div className="animate-print -mt-1">
         <div className="edge-torn mx-2.5 bg-card px-4 pt-5 pb-7 text-foreground">
-          {(heard || note) && (
+          {said && (
             <div className="mb-3 border-b-[1.5px] border-dashed border-cut pb-3">
-              <p className="type-eyebrow text-muted-foreground">{heard ? "Lo que te oí decir" : "Lo que escribiste"}</p>
-              <p className="type-body-sm mt-1 line-clamp-4 break-words">{heard?.detail ?? `"${note}"`}</p>
+              <p className="type-eyebrow text-muted-foreground">{said.title}</p>
+              <p className="type-body-sm mt-1 line-clamp-4 break-words">{said.text}</p>
             </div>
           )}
 

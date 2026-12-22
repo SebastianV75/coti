@@ -37,9 +37,12 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
     steps.push(step);
     onProgress?.({ done: step });
   };
-  const looked = input.images.length
-    ? `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`
-    : "Sin fotos: usé lo que me contaste";
+  const looked = (told: boolean) =>
+    input.images.length
+      ? `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`
+      : told
+        ? "Sin fotos: usé lo que me contaste"
+        : "Sin fotos ni nota que leer";
   const t = () => performance.now();
   let transcript = "";
   let read: AgentRead;
@@ -53,19 +56,24 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
     // With a written note the demo reads it with simple rules; without a note it uses the usual example.
     read = demoRead(input.note, catalog);
     transcript = read.transcript;
-    const readNote = Boolean(input.note?.trim()) && !input.audio;
+    const readNote = Boolean(input.note?.trim());
     finish({
       id: "listen",
       tool: "audio.transcribir",
-      label: readNote ? "No había audio: leí la nota escrita" : "Escuché la nota de voz",
+      label: !readNote
+        ? "Modo demo: usé una nota de ejemplo"
+        : input.audio
+          ? "Modo demo: leí la nota escrita, no el audio"
+          : "No había audio: leí la nota escrita",
       detail: excerpt(read.transcript),
       ms: since(start),
+      ...(readNote && !input.audio ? {} : { sample: true as const }),
       status: "ok",
     });
     finish({
       id: "look",
       tool: "vision.analizar",
-      label: looked,
+      label: looked(true),
       detail: read.findings.join(" · ") || (input.images.length ? "Modo demo: sin llave de IA las fotos no se analizan" : "Modo demo: reglas sencillas, sin IA"),
       ms: 0,
       sharedWith: "audio.transcribir",
@@ -116,10 +124,10 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
     finish({
       id: "look",
       tool: "vision.analizar",
-      label: looked,
+      label: looked(Boolean(transcript.trim())),
       detail: read.findings.join(" · ") || "Sin hallazgos relevantes",
       ms: since(start),
-      status: "ok",
+      status: input.images.length || transcript.trim() ? "ok" : "warn",
     });
     finish({
       id: "understand",

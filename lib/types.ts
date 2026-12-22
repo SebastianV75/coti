@@ -14,6 +14,8 @@ export type AgentStep = {
   ms: number;
   /** Tool in whose call this step was already done; its time is included there. */
   sharedWith?: string;
+  /** Demo mode: the audio was not listened to, `detail` is an example. */
+  sample?: true;
   status: StepStatus;
 };
 
