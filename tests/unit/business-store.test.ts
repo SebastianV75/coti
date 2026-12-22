@@ -68,4 +68,22 @@ describe("negocioInputSchema", () => {
     expect(validValue({ email: "no-es-correo" })).toBe(false);
     expect(details({ rfc: "ruma800101ab1" }).rfc).toBe("RUMA800101AB1");
   });
+
+  it("says what is wrong with each field", () => {
+    const msg = (over: Record<string, unknown>) =>
+      businessInputSchema.safeParse({ ...details(), ...over }).error?.issues.map((i) => i.message) ?? [];
+    expect(msg({ clabe: "ABCDEFGHIJKLMNOPQR" })).toEqual(["La CLABE lleva solo números, 18 en total."]);
+    expect(msg({ clabe: "12345" })).toEqual(["La CLABE lleva 18 dígitos."]);
+    expect(msg({ clabe: "032180000118359718" })).toEqual(["Esa CLABE no es válida. Revisa los dígitos."]);
+    // Long enough for the cleaning to cut only the extension.
+    expect(msg({ phone: "+52 (33) 3615-2048 ext. 123" })).toEqual([expect.stringMatching(/sin extensión/)]);
+    expect(msg({ rfc: "XXX" })).toEqual([expect.stringMatching(/^Revisa el RFC/)]);
+  });
+
+  it("accepts the RFC of a person or a company, with or without hyphens", () => {
+    expect(details({ rfc: "ruma-800101-ab1" }).rfc).toBe("RUMA800101AB1");
+    expect(details({ rfc: "Ñ&A 991231 XY9" }).rfc).toBe("Ñ&A991231XY9");
+    expect(details({ rfc: "" }).rfc).toBe("");
+    for (const rfc of ["RUMA801301AB1", "RUMA800132AB1", "RU800101AB1", "RUMA800101AB12"]) expect(validValue({ rfc }), rfc).toBe(false);
+  });
 });
