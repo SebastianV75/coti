@@ -1,7 +1,7 @@
 import { noCosts } from "@/lib/profit";
 import type { ZodType } from "zod";
 import { NextRequest, NextResponse } from "next/server";
-import { type ChangedValue, deleteDraft, changeDeposit, completeClientDetails, editQuote, getQuote, postponeFollowUp, renewValidity, transitionQuote } from "@/lib/quote-store";
+import { type ChangedValue, deleteDraft, changeDeposit, completeClientDetails, editQuote, getQuote, postponeFollowUp, renewValidity, setStart, transitionQuote, undoLastStep } from "@/lib/quote-store";
 import { businessFromApi } from "@/lib/session";
 import { importConcepts, listCatalog } from "@/lib/catalog-store";
 import { CATALOG_LIMITS, DEFAULT_CATEGORY } from "@/lib/catalog-limits";
@@ -18,6 +18,8 @@ import {
   patchBodySchema,
   postponeBodySchema,
   renewBodySchema,
+  startsOnBodySchema,
+  undoBodySchema,
 } from "@/lib/schemas";
 import { STATUS_LABEL } from "@/lib/types";
 import { readJsonLimited } from "@/lib/security/body-limit";
@@ -87,14 +89,14 @@ type Action = {
   invalid: string;
 };
 
-// None of these change the status, except the final `status` fallback in PATCH.
+// Only `undo` changes the status, besides the final `status` fallback in PATCH.
 const ACTIONS: Action[] = [
   {
     // Postpone the follow-up reminder.
     keys: ["postponeDays"],
     schema: postponeBodySchema,
     run: (b, id, body: { postponeDays: number }) => postponeFollowUp(b, id, body.postponeDays),
-    invalid: "Solo se puede posponer el seguimiento de una cotización enviada o aceptada.",
+    invalid: "Solo se puede posponer el seguimiento de una cotización enviada o aceptada, o con saldo pendiente.",
   },
   {
     // Renew an expired quote: it is dated today and the client can accept it again.
@@ -102,6 +104,20 @@ const ACTIONS: Action[] = [
     schema: renewBodySchema,
     run: (b, id) => renewValidity(b, id),
     invalid: "Solo se renueva una cotización enviada que ya venció.",
+  },
+  {
+    // Undo a step marked by mistake: the deposit, the end of the job or the balance.
+    keys: ["undo"],
+    schema: undoBodySchema,
+    run: (b, id, body: { undo: Parameters<typeof undoLastStep>[2] }) => undoLastStep(b, id, body.undo),
+    invalid: "Esta cotización ya cambió. Recarga la página para ver cómo está ahora.",
+  },
+  {
+    // The day the job starts.
+    keys: ["startsOn"],
+    schema: startsOnBodySchema,
+    run: (b, id, body: { startsOn: string | null }) => setStart(b, id, body.startsOn),
+    invalid: "La fecha de inicio se pone cuando ya recibiste el anticipo y el trabajo no está terminado.",
   },
   {
     // Fill in the client's name or phone that the note did not include.

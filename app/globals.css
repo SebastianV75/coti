@@ -884,6 +884,8 @@ html:has([data-pending]) [data-slot="topbar"]::after {
 [data-filter="sent"] [data-status]:not([data-status="sent"]),
 [data-filter="accepted"] [data-status]:not([data-status="accepted"]),
 [data-filter="deposit_paid"] [data-status]:not([data-status="deposit_paid"]),
+[data-filter="finished"] [data-status]:not([data-status="finished"]),
+[data-filter="closed"] [data-status]:not([data-status="closed"]),
 [data-filter="lost"] [data-status]:not([data-status="lost"]) {
   display: none;
 }

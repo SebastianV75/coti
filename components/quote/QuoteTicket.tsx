@@ -4,7 +4,8 @@ import Ruler from "@/components/Ruler";
 import Stamp from "@/components/Stamp";
 import { Separator } from "@/components/ui/separator";
 import { depositLabel } from "@/lib/deposit";
-import { calculationText, money2, number, longDate, mxPhone, TEXT, unitPlural } from "@/lib/format";
+import { calculationText, dayText, money2, number, longDate, mxPhone, TEXT, unitPlural } from "@/lib/format";
+import { depositIn } from "@/lib/job-progress";
 import { cn } from "@/lib/utils";
 import type { Business } from "@/lib/business-store";
 import type { Quote } from "@/lib/types";
@@ -60,7 +61,7 @@ export default function QuoteTicket({
               {quote.job.description}
             </p>
             <p className="type-caption text-muted-foreground">
-              Inicio: {quote.job.timing || TEXT.noDate}
+              Inicio: {quote.startsOn && depositIn(quote.status) ? dayText(quote.startsOn) : quote.job.timing || TEXT.noDate}
             </p>
           </div>
         </div>

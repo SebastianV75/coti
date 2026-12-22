@@ -15,6 +15,7 @@ import { apiError } from "@/lib/client/api-error";
 import { paymentLink, useOrigin } from "@/lib/client/send";
 import { longDate, money2 } from "@/lib/format";
 import { POSTPONE_DAYS, reminderMessage } from "@/lib/follow-up";
+import { balanceOf } from "@/lib/job-progress";
 import type { Advice } from "@/lib/quote-views";
 import type { QuoteStatus, QuoteViews } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,7 @@ export type FollowUpItem = {
   id: string;
   folio: string;
   /** Draft: made hours ago and not sent; the action is to finish it, not to remind. */
-  status: Extract<QuoteStatus, "sent" | "accepted" | "draft">;
+  status: Extract<QuoteStatus, "sent" | "accepted" | "finished" | "draft">;
   /** Empty if the note did not include it. */
   client: string;
   phone: string;
@@ -157,7 +158,7 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
                         <span className="type-code">{item.folio}</span>
                         <span className="hidden sm:inline"> · {money2(item.total)}</span>
                         {" · "}
-                        anticipo {money2(item.deposit)}
+                        {item.status === "finished" ? `saldo ${money2(balanceOf(item))}` : `anticipo ${money2(item.deposit)}`}
                       </p>
                       <p className="type-caption flex items-center gap-1.5 text-foreground">
                         {item.status === "draft" ? (

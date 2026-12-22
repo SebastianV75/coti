@@ -92,6 +92,20 @@ export function longDate(iso: string): string {
   return d ? LONG_DATE.format(d) : DASH;
 }
 
+const DAY_TEXT = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const DAY_TEXT_YEAR = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/**
+ * A day of the calendar ("AAAA-MM-DD") in words: "lunes 4 de enero"; with the year if it is not this one. It has no
+ * time, so it is not moved to any time zone.
+ */
+export function dayText(day: string, now: Date = new Date()): string {
+  const d = toDate(`${day}T00:00:00Z`);
+  if (!d) return DASH;
+  const format = day.slice(0, 4) === CALENDAR_DAY.format(now).slice(0, 4) ? DAY_TEXT : DAY_TEXT_YEAR;
+  return format.format(d).replace(",", "");
+}
+
 export function relative(iso: string): string {
   const d = toDate(iso);
   if (!d) return DASH;

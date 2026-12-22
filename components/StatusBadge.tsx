@@ -1,4 +1,4 @@
-import { BanknoteIcon, CheckIcon, ClockIcon, FilePenLineIcon, SendIcon, XIcon, type LucideIcon } from "lucide-react";
+import { BanknoteIcon, CheckIcon, CircleCheckBigIcon, ClockIcon, FilePenLineIcon, HandCoinsIcon, SendIcon, XIcon, type LucideIcon } from "lucide-react";
 import type { QuoteStatus } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/types";
 import { Badge, type badgeVariants } from "@/components/ui/badge";
@@ -12,6 +12,8 @@ export const STATUS_TONE: Record<QuoteStatus, Tone> = {
   sent: "warning",
   accepted: "info",
   deposit_paid: "success",
+  finished: "warning",
+  closed: "success",
   lost: "destructive",
 };
 
@@ -21,6 +23,8 @@ const STATUS_ICON: Record<QuoteStatus, LucideIcon> = {
   sent: SendIcon,
   accepted: CheckIcon,
   deposit_paid: BanknoteIcon,
+  finished: HandCoinsIcon,
+  closed: CircleCheckBigIcon,
   lost: XIcon,
 };
 

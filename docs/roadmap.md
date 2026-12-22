@@ -13,6 +13,7 @@ The size is approximate: **S** is a small change, **M** touches several screens,
 - **Own domain and email.** Production at <https://coti.sebasval.dev>, with the codes sent from that domain.
 - **The client accepts from their link** and sees where to send the deposit. The owner confirms that it arrived.
 - **Price adjustments on site** (December 2026). The owner changes the unit price of a line item, leaves the total at an agreed figure or gives a discount, and adds free-form concepts, with the option to save them in Mis precios. The agreed figure includes IVA. The AI still cannot set prices.
+- **After the deposit** (December 2026). The owner sets a start date that the client sees in their link, marks the job as finished, asks for the balance by WhatsApp and marks it as received. A pending balance shows up in the follow-up two days after finishing. Each step can be corrected and the quote keeps its history.
 
 ## Priorities
 
@@ -61,13 +62,9 @@ Today, if the tab reloads or the phone closes the browser when opening the camer
 - Save the draft (photos, audio and note) on the phone with IndexedDB.
 - A send queue that sends the quote when the signal returns.
 
-## 7. After the deposit · M–L
+## 7. Photos of the finished job · M
 
-Today the flow ends when the owner marks the deposit.
-
-- Job start date.
-- Balance reminder.
-- Closing with photos of the finished job and collection of the rest.
+The job is closed when the balance arrives, without photos. Coti does not store photos on disk today, so this needs a decision first: where they are stored, for how long and who can see them.
 
 ## 8. Repeat clients and jobs · M
 

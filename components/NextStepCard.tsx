@@ -1,10 +1,11 @@
 import { BanknoteIcon, PhoneIcon, PlusIcon, RotateCcwIcon, SendIcon } from "lucide-react";
 import AppLink from "@/components/AppLink";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
-import { MarkDepositButton, ReminderButton } from "@/components/QuoteShortcuts";
+import { MarkPaidButton, ReminderButton } from "@/components/QuoteShortcuts";
 import { Button } from "@/components/ui/button";
-import { money2 } from "@/lib/format";
-import { followUpStatus, howLongAgo, type NextStep } from "@/lib/follow-up";
+import { dayText, money2 } from "@/lib/format";
+import { balanceOf } from "@/lib/job-progress";
+import { followUpStatus, howLongAgo, mxDay, type NextStep } from "@/lib/follow-up";
 import type { QuoteSummary } from "@/lib/quote-summary";
 import { adviceFor, adviceText, openedSinceSent, whenOpened } from "@/lib/quote-views";
 import { telLink } from "@/lib/whatsapp";
@@ -90,11 +91,24 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
         detail: `Aceptó la cotización ${q.folio}. Cuando veas ${money2(q.deposit)} en tu cuenta, márcalo para apartar la fecha.`,
         actions: [
           // Keyed by quote: if another one takes this place, an open confirmation closes instead of moving to it.
-          <MarkDepositButton key={`deposit-${q.id}`} quote={q} size="lg" className={PRIMARY}>
+          <MarkPaidButton key={`deposit-${q.id}`} quote={q} size="lg" className={PRIMARY}>
             <BanknoteIcon data-icon="inline-start" />
             Ya recibí el anticipo
-          </MarkDepositButton>,
+          </MarkPaidButton>,
           phone ? reminder("Pedir el anticipo", false) : null,
+          viewQuote(q),
+        ],
+      };
+    case "balance":
+      return {
+        title: `Cobra el saldo de ${name}`,
+        detail: `Ya terminaste el trabajo de la ${q.folio}. Faltan ${money2(balanceOf(q))} de un total de ${money2(q.total)}.`,
+        actions: [
+          phone ? reminder("Cobrar el saldo", true) : primaryOpen(q, "Agregar su teléfono"),
+          <MarkPaidButton key={`balance-${q.id}`} quote={q} variant="outline" className={PRIMARY}>
+            <BanknoteIcon data-icon="inline-start" />
+            Ya recibí el saldo
+          </MarkPaidButton>,
           viewQuote(q),
         ],
       };
@@ -152,12 +166,27 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
         actions: [newQuote(true), phone ? reminder("Escribirle por WhatsApp", false) : viewQuote(q)],
       };
     }
-    case "paid":
-      return {
-        title: `Anticipo confirmado de ${name}`,
-        detail: "La fecha del trabajo quedó apartada. ¿Tienes otro trabajo por cotizar?",
-        actions: [newQuote(true), viewQuote(q)],
-      };
+    case "paid": {
+      if (!q.startsOn) {
+        return {
+          title: `Anticipo confirmado de ${name}`,
+          detail: "Ponle fecha de inicio para que tu cliente la vea en su link. ¿Tienes otro trabajo por cotizar?",
+          actions: [newQuote(true), viewQuote(q, "Poner fecha")],
+        };
+      }
+      const day = dayText(q.startsOn);
+      return q.startsOn > (mxDay(new Date()) ?? "")
+        ? {
+            title: `Empiezas con ${name} el ${day}`,
+            detail: "Es tu siguiente trabajo. ¿Tienes otro por cotizar?",
+            actions: [newQuote(true), viewQuote(q)],
+          }
+        : {
+            title: `El trabajo de ${name} está en marcha`,
+            detail: `Empezó el ${day}. Cuando termines, márcalo en la cotización para cobrar el saldo.`,
+            actions: [newQuote(true), viewQuote(q)],
+          };
+    }
   }
 }
 

@@ -164,3 +164,16 @@ export async function expectNoHorizontalOverflow(page: Page) {
 export function together(...parts: string[]): RegExp {
   return new RegExp(parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
 }
+
+/** Mid-animation, the measured contrast is not what is seen at the end. */
+export async function settled(page: Page) {
+  // The ones driven by scroll do not finish on their own (and do not touch opacity): only the timed ones are awaited.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline === document.timeline && a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => {}))
+    )
+  );
+}

@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 const STAMP: Partial<Record<QuoteStatus, { text: string; tone: string }>> = {
   accepted: { text: "Aceptada", tone: "text-info" },
   deposit_paid: { text: "Anticipo confirmado", tone: "text-success" },
+  finished: { text: "Terminado", tone: "text-info" },
+  closed: { text: "Pagada", tone: "text-success" },
   lost: { text: "Perdida", tone: "text-destructive" },
 };
 

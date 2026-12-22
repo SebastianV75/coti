@@ -6,7 +6,7 @@ import { acceptedNotice } from "@/lib/notifications";
 import { acceptedEmail } from "@/lib/owner-email";
 import { notifyOwner, viewerBusiness } from "@/lib/owner-notices";
 import { getPostHogServer } from "@/lib/posthog-server";
-import { acceptByClient } from "@/lib/quote-store";
+import { acceptByClient, clientVersion } from "@/lib/quote-store";
 import { parseId } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
 import type { Quote } from "@/lib/types";
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // After responding: the client does not wait for the push service nor see its failures.
     // `ownerPreview`: the owner opened "Vista del cliente" in a browser without their session.
     if (notifyTo && body?.ownerPreview !== true) inBackground(() => tellOwner(req.headers, notifyTo, quote));
-    return NextResponse.json({ status: quote.status });
+    return NextResponse.json({ status: quote.status, version: clientVersion(quote) });
   } catch (err) {
     return toErrorResponse(err, "POST /api/pagar/[id]/aceptar");
   }
