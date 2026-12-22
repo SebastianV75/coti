@@ -99,6 +99,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         pendingRef.current?.scrollIntoView({ behavior: scroll(), block: "center" });
       });
     },
+    onOvertaken: clearHandedOver,
   });
   const { phase, error, handedOff, generate, setError, clearError } = generation;
 
@@ -196,14 +197,25 @@ export default function NewQuote({ business, initialExample }: { business: strin
   };
 
   // What was already handed over is kept by the outbox until it is a quote: the next one starts blank.
+  // While one is being prepared, only what is new is saved: leaving and coming back must not mix the two jobs.
   // While recording, useVoiceNote saves the audio so far.
+  const given = busy ? generation.captured : null;
   useEffect(() => {
+    const sameVoice = given !== null && audio === given.audio;
     void saveCapture(
-      handedOff ? EMPTY : { photos, seconds, note, example, ...(recording ? {} : { audio, audioUrl }) }
+      handedOff
+        ? EMPTY
+        : {
+            photos: given ? photos.filter((p) => !given.photos.includes(p.file)) : photos,
+            seconds: sameVoice ? 0 : seconds,
+            note: given && note.trim() === given.note.trim() ? "" : note,
+            example: example && !given?.example,
+            ...(recording ? {} : { audio: sameVoice ? null : audio, audioUrl: sameVoice ? null : audioUrl }),
+          }
     ).then((ok) => {
       setUnsaved(!ok);
     });
-  }, [handedOff, photos, audio, audioUrl, seconds, note, example, recording]);
+  }, [handedOff, given, photos, audio, audioUrl, seconds, note, example, recording]);
 
   // On phones, with something loaded, "Generar" stays stuck to the bottom while the form is filled in.
   const fixedBar = ready && !alreadyGenerated;

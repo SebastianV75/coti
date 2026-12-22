@@ -66,7 +66,7 @@ export function usePhotos(business: string) {
     /** Takes out only these: what was added after handing them over stays. */
     removeFiles: (files: File[]) => {
       revoke(shown.current.filter((p) => files.includes(p.file)));
-      setStatus((prev) => ({ photos: prev.photos.filter((p) => !files.includes(p.file)), notice: null }));
+      setStatus((prev) => ({ ...prev, photos: prev.photos.filter((p) => !files.includes(p.file)) }));
     },
     clear: () => {
       revoke(photos);

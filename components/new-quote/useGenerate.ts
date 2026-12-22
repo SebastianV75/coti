@@ -19,6 +19,7 @@ export function useGenerate({
   signature,
   onStart,
   onQueued,
+  onOvertaken,
 }: {
   business: string;
   draft: Draft;
@@ -27,6 +28,8 @@ export function useGenerate({
   onStart: () => void;
   /** It could not be sent yet, or it failed with something else already on screen: `given` stays waiting in the outbox. */
   onQueued: (given: Draft) => void;
+  /** It is a quote, but meanwhile the form changed: what is there is the next job. */
+  onOvertaken: (given: Draft) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [doing, setDoing] = useState<Doing>("send");
@@ -99,6 +102,7 @@ export function useGenerate({
       setDemo(outcome.demo);
       setSteps(outcome.quote.steps);
       setPhase("done");
+      if (latest.current !== signature) onOvertaken(draft);
       submitting.current = false;
       return;
     }

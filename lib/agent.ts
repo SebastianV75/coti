@@ -134,7 +134,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
     finish({
       id: "understand",
       tool: "datos.extraer",
-      label: "Entendí el trabajo y al cliente",
+      label: something ? "Entendí el trabajo y al cliente" : "No alcancé a entender el trabajo",
       detail: `${read.client.name || "Cliente"} · ${read.job.description}`,
       ms: 0,
       sharedWith: "vision.analizar",

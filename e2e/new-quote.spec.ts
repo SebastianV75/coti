@@ -597,6 +597,50 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(generate(page)).toBeEnabled();
   });
 
+  test("leaving while one is prepared and the next is being recorded does not mix the two", async ({ page }) => {
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() === "POST") await wait;
+      await route.continue();
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await page.getByRole("link", { name: "Mis precios" }).first().click();
+    await expect(page).toHaveURL(/precios/);
+    answer();
+    await page.goto("/nueva");
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+  });
+
+  test("when it is ready, the form only keeps what was captured meanwhile", async ({ page }) => {
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() === "POST") await wait;
+      await route.continue();
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Podar el jardín de Óscar");
+    answer();
+    await expect(page.getByRole("button", { name: "Hacer otra cotización" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Podar el jardín de Óscar");
+  });
+
   test("starting another one keeps the next job if it is already written", async ({ page }) => {
     await page.goto("/nueva");
     const note = page.getByLabel(/Nota escrita/);
