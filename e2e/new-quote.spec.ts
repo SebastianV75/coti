@@ -512,6 +512,47 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(generate(again)).toBeEnabled();
   });
 
+  test("without permission for the microphone, the reason shows under it and leaves once it records", { tag: "@mobile" }, async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
+    await page.addInitScript(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      let denied = false;
+      navigator.mediaDevices.getUserMedia = async (wanted) => {
+        if (denied) return real(wanted);
+        denied = true;
+        throw new DOMException("Permission denied", "NotAllowedError");
+      };
+    });
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    const reason = page.getByRole("alert").filter({ hasText: "No se pudo usar el micrófono" });
+    await expect(reason).toBeVisible();
+    await expectInSight(reason);
+    // Later than a double tap by accident.
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await expect(reason).toHaveCount(0);
+  });
+
+  test("leaving while the photos are being reduced does not lose them", async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = window.createImageBitmap.bind(window);
+      window.createImageBitmap = (async (...args: Parameters<typeof real>) => {
+        await new Promise((r) => setTimeout(r, 1000));
+        return real(...args);
+      }) as typeof window.createImageBitmap;
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByText("Preparando las fotos…")).toBeVisible();
+    await page.getByRole("link", { name: "Mis precios" }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Mis precios" })).toBeVisible();
+    await page.waitForTimeout(1500);
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+  });
+
   test("a recording without any sound data is not taken for a voice note", async ({ page }) => {
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;

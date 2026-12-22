@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { photoNotice } from "@/components/new-quote/photo-notice";
-import { readCapture, type Photo } from "@/components/new-quote/capture";
+import { readCapture, saveCapture, type Photo } from "@/components/new-quote/capture";
 import { compressImages } from "@/lib/client/compress-image";
 
 const MAX_PHOTOS = 6;
@@ -24,15 +24,18 @@ export function usePhotos(business: string) {
   useEffect(() => {
     shown.current = photos;
   }, [photos]);
-  useEffect(
-    () => () => {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       const kept = readCapture(business).photos;
       revoke(shown.current.filter((p) => !kept.includes(p)));
-    },
-    [business]
-  );
+    };
+  }, [business]);
 
-  const add = useCallback(async (files: FileList | File[]) => {
+  /** `own`: false for the example's photo, which is not kept if the screen is left while it loads. */
+  const add = useCallback(async (files: FileList | File[], own = true) => {
     const everything = Array.from(files);
     setStatus((prev) => ({ ...prev, notice: null }));
     // All are processed: one that does not open must not take the place of a good one.
@@ -40,6 +43,14 @@ export function usePhotos(business: string) {
     setAdding((n) => n + 1);
     const compressed = await compressImages(images).finally(() => setAdding((n) => n - 1));
     const good = compressed.filter((f) => f !== null);
+    // The screen was left while they were being reduced: they are kept with the rest, like a voice note.
+    if (!mounted.current) {
+      if (!own) return;
+      const saved = readCapture(business).photos;
+      const fit = good.slice(0, Math.max(0, MAX_PHOTOS - saved.length)).map(withUrl);
+      if (fit.length > 0) void saveCapture({ photos: [...saved, ...fit] });
+      return;
+    }
     const rejected = [
       ...everything.filter((f) => !f.type.startsWith("image/")),
       ...images.filter((_, i) => !compressed[i]),
@@ -52,7 +63,7 @@ export function usePhotos(business: string) {
         notice: photoNotice(rejected, Math.max(0, good.length - free)),
       };
     });
-  }, []);
+  }, [business]);
 
   return {
     photos,

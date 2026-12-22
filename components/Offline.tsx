@@ -58,6 +58,8 @@ export default function Offline({ business }: { business?: string }) {
   // On /nueva each one already has its notice, with what can be done.
   const showPending = count > 0 && !capturing;
   const sending = pending.some((p) => p.sending);
+  // The ones the server turned down do not go out on their own.
+  const toReview = pending.some((p) => p.failure && !p.failure.retryAt);
   return (
     <div role="status" aria-live="polite">
       {(!online || showPending) && (
@@ -75,7 +77,9 @@ export default function Offline({ business }: { business?: string }) {
                   ? sending
                     ? `Armando ${quotes}…`
                     : `Tienes ${quotes} por mandar.`
-                  : `Tienes ${quotes} por mandar: ${count === 1 ? "sale sola" : "salen solas"} cuando vuelva.`
+                  : toReview
+                    ? `Tienes ${quotes} por mandar.`
+                    : `Tienes ${quotes} por mandar: ${count === 1 ? "sale sola" : "salen solas"} cuando vuelva.`
                 : capturing
                   ? "Captura y genera: se manda sola cuando vuelva."
                   : "Lo que llenes sigue aquí; guárdalo cuando vuelva."}

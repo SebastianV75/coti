@@ -35,6 +35,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   // This phone does not let the draft be saved (private mode, no space left).
   const [unsaved, setUnsaved] = useState(false);
   const [loadingExample, setLoadingExample] = useState(false);
+  const [exampleError, setExampleError] = useState(false);
 
   const consoleRef = useRef<HTMLElement | null>(null);
   const formRef = useRef<HTMLDivElement | null>(null);
@@ -54,7 +55,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
     business,
     onStart: () => setExample(false),
     onRecorded: focusGenerate,
-    onError: (message) => setError(message),
   });
   const { photos } = photoState;
   const { audio, audioUrl, seconds, recording } = voiceNote;
@@ -101,7 +101,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     },
     onOvertaken: clearHandedOver,
   });
-  const { phase, error, handedOff, generate, setError, clearError } = generation;
+  const { phase, error, handedOff, generate, clearError } = generation;
 
   const applyDraft = (draft: Draft) => {
     photoState.restore(draft.photos);
@@ -145,6 +145,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const loadExample = async () => {
     if (!initialExample) return;
     clearError();
+    setExampleError(false);
     setLoadingExample(true);
     try {
       photoState.clear();
@@ -154,7 +155,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         if (!imageRes.ok || !audioRes.ok) throw new Error("example not available");
         const file = new File([await imageRes.blob()], photo.name, { type: photo.type });
         const voice = new Blob([await audioRes.blob()], { type: "audio/webm" });
-        await photoState.add([file]);
+        await photoState.add([file], false);
         voiceNote.load(voice, voiceSample.durationSeconds);
       } else {
         voiceNote.erase();
@@ -165,7 +166,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
       // Show what was loaded and keep the generate button at hand (especially on phones).
       focusGenerate();
     } catch {
-      setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Usar el ejemplo”.");
+      setExampleError(true);
     } finally {
       setLoadingExample(false);
     }
@@ -174,6 +175,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const startOver = () => {
     reset();
     clearError();
+    setExampleError(false);
   };
 
   // On reload the browser goes back to where the page was scrolled, with the notice out of view.
@@ -269,6 +271,12 @@ export default function NewQuote({ business, initialExample }: { business: strin
             onUse={() => void loadExample()}
             onRemove={startOver}
           />
+        )}
+        {exampleError && !ready && (
+          <Alert variant="destructive" className="animate-rise">
+            <TriangleAlertIcon />
+            <AlertDescription>No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Usar el ejemplo”.</AlertDescription>
+          </Alert>
         )}
         <PhotosStep
           photos={photos}

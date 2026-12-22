@@ -50,6 +50,8 @@ export default function EditQuote({
   const [base, setBase] = useState(() => detailsOf(quote));
   const [details, setDetails] = useState(base);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
+  /** Why it was not saved: it stays next to Guardar until it is tried again. */
+  const [failure, setFailure] = useState<{ error: string; detail?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // The button that opens the editor and the title: focus goes back and forth between them on open and close.
   const openRef = useRef<HTMLButtonElement>(null);
@@ -82,6 +84,7 @@ export default function EditQuote({
     setBase(current);
     setDetails(current);
     setErrors({});
+    setFailure(null);
     p.reset();
     setOpen(true);
   }
@@ -106,6 +109,7 @@ export default function EditQuote({
 
     const pick = (fields: FieldKey[]) => (fields.length ? Object.fromEntries(fields.map((c) => [c, details[c]])) : undefined);
     setBusy(true);
+    setFailure(null);
     const r = await saveChanges(quote.id, {
       lineItems: p.hasChanges ? p.body() : undefined,
       details: changedItems.length
@@ -117,7 +121,7 @@ export default function EditQuote({
     });
     setBusy(false);
     if ("error" in r) {
-      toast.error(r.error, { description: r.detail });
+      setFailure(r);
       return;
     }
     const notifications = [
@@ -199,7 +203,13 @@ export default function EditQuote({
             </div>
 
             {/* On phones the form is long: Guardar stays stuck to the bottom, as in /negocio, and takes the wide part. */}
-            <div data-slot="sticky-bar" className="flex gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-(--card-spacing) max-sm:border-t max-sm:bg-card/95 max-sm:px-(--card-spacing) max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm sm:justify-end">
+            <div data-slot="sticky-bar" className="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-(--card-spacing) max-sm:border-t max-sm:bg-card/95 max-sm:px-(--card-spacing) max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm sm:justify-end">
+              {failure && (
+                <p role="alert" className="animate-fade-in type-body-sm w-full text-destructive">
+                  <b className="font-semibold">{failure.error}</b>
+                  {failure.detail && ` · ${failure.detail}`}
+                </p>
+              )}
               <Button
                 type="button"
                 variant="outline"

@@ -1,6 +1,7 @@
-import { MicIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
+import { MicIcon, RotateCcwIcon, SquareIcon, TriangleAlertIcon } from "lucide-react";
 import { StepTitle } from "@/components/new-quote/StepNumber";
 import type { useVoiceNote } from "@/components/new-quote/useVoiceNote";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
@@ -21,7 +22,7 @@ export default function VoiceStep({
   /** There is already something to quote with: the microphone stops being the main action. */
   ready: boolean;
 }) {
-  const { audio, audioUrl, seconds, recording, asking } = voice;
+  const { audio, audioUrl, seconds, recording, asking, error } = voice;
   return (
     <Card>
       <CardHeader>
@@ -114,6 +115,13 @@ export default function VoiceStep({
             )}
           </div>
         </div>
+        {/* Right under the microphone that was tapped: at the end of the form a short phone did not show it. */}
+        {error && (
+          <Alert variant="destructive" className="mt-3 animate-rise">
+            <TriangleAlertIcon />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
       </CardContent>
     </Card>
   );

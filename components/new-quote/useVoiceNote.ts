@@ -11,13 +11,11 @@ export function useVoiceNote({
   business,
   onStart,
   onRecorded,
-  onError,
 }: {
   business: string;
   onStart: () => void;
   /** The freshly recorded note is already loaded. */
   onRecorded: () => void;
-  onError: (message: string) => void;
 }) {
   const [audio, setAudio] = useState(() => readCapture(business).audio);
   const [audioUrl, setAudioUrl] = useState(() => readCapture(business).audioUrl);
@@ -25,6 +23,8 @@ export function useVoiceNote({
   const [recording, setRecording] = useState(false);
   /** The phone is asking for permission to use the microphone. */
   const [asking, setAsking] = useState(false);
+  /** Why it could not record. It goes away on trying again or as soon as there is a note. */
+  const [error, setError] = useState<string | null>(null);
   /** The permission may be answered late or never: only the latest request, and with the screen open, can record. */
   const request = useRef(0);
   const tappedAt = useRef(0);
@@ -81,6 +81,7 @@ export function useVoiceNote({
 
   const load = (blob: Blob, durationSeconds?: number) => {
     releaseUrl();
+    setError(null);
     setAudio(blob);
     setAudioUrl(URL.createObjectURL(blob));
     if (durationSeconds !== undefined) setSeconds(durationSeconds);
@@ -92,6 +93,7 @@ export function useVoiceNote({
     if (Date.now() - tappedAt.current < DOUBLE_TAP_MS) return;
     tappedAt.current = Date.now();
     if (asking) return cancelRequest();
+    setError(null);
     const mine = ++request.current;
     let stream: MediaStream | null = null;
     const turnOff = () => stream?.getTracks().forEach((t) => t.stop());
@@ -123,7 +125,7 @@ export function useVoiceNote({
         setRecording(false);
         if (voice.size === 0) {
           setSeconds(0);
-          onError("No se grabó ningún sonido. Revisa que otra app no esté usando el micrófono o escribe la nota en el paso 3.");
+          setError("No se grabó ningún sonido. Revisa que otra app no esté usando el micrófono o escribe la nota en el paso 3.");
           return;
         }
         justRecorded.current = true;
@@ -139,7 +141,7 @@ export function useVoiceNote({
     } catch {
       turnOff();
       if (mine !== request.current) return;
-      onError(
+      setError(
         "No se pudo usar el micrófono. Dale permiso al navegador o escribe la nota en el paso 3."
       );
     } finally {
@@ -162,6 +164,7 @@ export function useVoiceNote({
 
   const erase = () => {
     cancelRequest();
+    setError(null);
     releaseUrl();
     setAudio(null);
     setAudioUrl(null);
@@ -170,6 +173,7 @@ export function useVoiceNote({
 
   /** Deletes this audio only if it is still the one loaded: another one, or a recording under way, is not touched. */
   const eraseOnly = (voice: Blob | null) => {
+    setError(null);
     if (!voice || live.current.audio !== voice) return;
     if (live.current.audioUrl) URL.revokeObjectURL(live.current.audioUrl);
     setAudio(null);
@@ -177,5 +181,5 @@ export function useVoiceNote({
     if (!recorder.current) setSeconds(0);
   };
 
-  return { audio, audioUrl, seconds, recording, asking, load: loadSaved, record, finish, erase, eraseOnly };
+  return { audio, audioUrl, seconds, recording, asking, error, load: loadSaved, record, finish, erase, eraseOnly };
 }
