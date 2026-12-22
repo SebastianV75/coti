@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import BusyLabel from "@/components/BusyLabel";
 import LineItemFields, { NO_CONCEPTS } from "@/components/edit-quote/LineItemFields";
-import { saveChanges } from "@/components/edit-quote/save";
+import { conceptsText, saveChanges } from "@/components/edit-quote/save";
 import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/edit-quote/useLineItems";
 import { useRefresh } from "@/lib/client/refresh";
 import { money2 } from "@/lib/format";
@@ -35,7 +35,7 @@ export default function AddConcepts({ quoteId, catalog }: { quoteId: Quote["id"]
       return;
     }
     // Still busy: once the line items are saved, the page is read again and removes this form.
-    toast.success("Conceptos guardados", { description: `Nuevo total: ${money2(r.quote.total)}.` });
+    toast.success("Conceptos guardados", { description: `Nuevo total: ${money2(r.quote.total)}. ${conceptsText(r.concepts)}`.trim() });
     refresh();
   }
 
@@ -52,7 +52,7 @@ export default function AddConcepts({ quoteId, catalog }: { quoteId: Quote["id"]
             Agrega los conceptos
           </h2>
           <p className="type-body-sm text-muted-foreground">
-            Los precios salen de Mis precios.
+            Elige de Mis precios o agrega uno libre.
           </p>
         </div>
         <LineItemFields p={p} empty={NO_CONCEPTS} />

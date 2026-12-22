@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TriangleAlertIcon } from "lucide-react";
-import type { AdjustableQuote, JobCosts } from "@/components/AdjustTotal";
+import type { AdjustableQuote } from "@/components/AdjustTotal";
 import BusyLabel from "@/components/BusyLabel";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { useRefresh } from "@/lib/client/refresh";
 import { calculateDeposit } from "@/lib/deposit";
 import { discounted, discountProblem, fullTotal, roundTotals } from "@/lib/discount";
 import { money, money2, round2 } from "@/lib/format";
-import { lossText } from "@/lib/profit";
+import { lossText, type JobCosts } from "@/lib/profit";
 import type { DiscountRule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -215,7 +215,7 @@ export default function AdjustTotalSheet({
           {loss && (
             <Alert variant="warning" role="status">
               <TriangleAlertIcon aria-hidden />
-              <AlertTitle>{loss}</AlertTitle>
+              <AlertTitle>{loss} Solo tú ves este aviso.</AlertTitle>
             </Alert>
           )}
 

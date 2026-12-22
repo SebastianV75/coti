@@ -34,6 +34,7 @@ const config = [
       "lib/follow-up.ts",
       "lib/quote-views.ts",
       "lib/deposit.ts",
+      "lib/discount.ts",
       "lib/edit-line-items.ts",
       "lib/edit-details.ts",
       "lib/duplicate-quote.ts",

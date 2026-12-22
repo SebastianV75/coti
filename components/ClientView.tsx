@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import type { QuoteStatus } from "@/lib/types";
 import type { QuoteClient } from "@/lib/profit";
 import { depositLabel } from "@/lib/deposit";
+import { savings } from "@/lib/discount";
 import { money2, number, TEXT, unitPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import { paymentLink, share, useCanShare } from "@/lib/client/send";
@@ -149,9 +150,15 @@ export default function ClientView({
 
             <dl className="flex flex-col gap-1.5">
               <Row label="Subtotal" value={money2(quote.subtotal)} />
+              {quote.discount ? <Row label="Descuento" value={`−${money2(quote.discount)}`} /> : null}
               <Row label="IVA 16%" value={money2(quote.iva)} />
               <Row label="Total" value={money2(quote.total)} strong />
             </dl>
+            {quote.discount ? (
+              <p className="type-caption tnum rounded-lg bg-success-soft px-4 py-3 text-success">
+                Con el descuento usted paga {money2(savings(quote))} menos, ya con IVA.
+              </p>
+            ) : null}
 
             {toConfirm.length > 0 && (
               <div className="flex flex-col gap-2 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">

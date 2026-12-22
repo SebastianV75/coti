@@ -51,6 +51,17 @@ export function estimatedProfit(items: readonly Pick<LineItem, "quantity" | "tot
   };
 }
 
+/** Costs of the line items that have one and what they sell for before any discount. Owner only. */
+export type JobCosts = { cost: number; sale: number; noCost: number };
+
+/** Notice for the owner when a price is below cost; null if it is not, or if no line item has a cost. */
+export function lossText({ cost, sale, noCost }: JobCosts, discount: number, subtotal: number): string | null {
+  const profit = round2((subtotal > 0 ? sale - (discount * sale) / subtotal : sale) - cost);
+  if (profit >= 0) return null;
+  const partial = noCost === 0 ? "" : noCost === 1 ? ", sin contar 1 concepto sin costo" : `, sin contar ${noCost} conceptos sin costo`;
+  return `Quedas ${money2(-profit)} por debajo de tu costo${partial}.`;
+}
+
 /** The only thing the client sees in their link: the whole page is serialized to their browser. */
 export type QuoteClient = Pick<Quote, "id" | "folio" | "status" | "subtotal" | "discount" | "iva" | "total" | "deposit" | "depositRule"> & {
   job: Pick<Quote["job"], "description">;

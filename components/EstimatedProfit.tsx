@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
  * Estimated profit of the quote, with the cost each concept had when quoted.
  * Only in the owner's view: the PDF, the WhatsApp message and the payment page carry no costs.
  */
-export default function EstimatedProfit({ items }: { items: LineItem[] }) {
-  const g = estimatedProfit(items);
+export default function EstimatedProfit({ items, discount = 0 }: { items: LineItem[]; discount?: number }) {
+  const g = estimatedProfit(items, discount);
 
   return (
     <Card size="sm">
@@ -37,7 +37,7 @@ export default function EstimatedProfit({ items }: { items: LineItem[] }) {
               {money2(g.profit)}
             </p>
             <p className="type-caption text-muted-foreground">
-              Antes de IVA. Precio {money2(g.sale)} − costo {money2(g.cost)}
+              Antes de IVA{discount > 0 ? " y ya con el descuento" : ""}. Precio {money2(g.sale)} − costo {money2(g.cost)}
               {g.profitPct !== null ? ` · ${g.profitPct}% del precio` : ""}.
             </p>
             {g.noCost > 0 && (

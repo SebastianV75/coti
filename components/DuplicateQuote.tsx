@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { track } from "@/lib/client/analytics";
 import { duplicateQuote, OFFLINE_ERROR } from "@/lib/client/api";
 import { useRefresh } from "@/lib/client/refresh";
+import { leftOutOfCopy } from "@/lib/duplicate-quote";
 import type { Quote } from "@/lib/types";
 
 /** Makes a new draft from this quote and opens it: what is missing there is whose it is. */
@@ -37,11 +38,12 @@ export default function DuplicateQuote({ id }: { id: Quote["id"] }) {
     if (r.ok && r.data) {
       track("quote_duplicated");
       const copy = r.data.quote;
+      const left = leftOutOfCopy(copy);
       const open = () => router.push(`/cotizacion/${copy.id}`);
       // Hidden: the editor is open.
       const writing = wrote || !button.current?.offsetParent;
       toast.success(`Creaste la ${copy.folio}`, {
-        description: "Es un borrador con tus precios de hoy.",
+        description: ["Es un borrador con tus precios de hoy.", left && `${left}.`].filter(Boolean).join(" "),
         ...(writing ? { duration: 15_000, action: { label: "Abrir", onClick: open } } : {}),
       });
       if (writing) {
