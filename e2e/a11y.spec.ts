@@ -170,6 +170,13 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
     await page.goto("/");
     await expect(page.getByText("Tienes 1 cotización por mandar.")).toBeVisible();
     check("dashboard-pending", info.project.name, await review(page), info);
+
+    await page.goto("/negocio");
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("1 cotización por mandar y un borrador sin generar");
+    check("sign-out-pending", info.project.name, await review(page), info);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Cerrar sesión", exact: true })).toBeFocused();
   });
 
   test("cotizacion: WhatsApp message expanded", async ({ page }, info) => {
