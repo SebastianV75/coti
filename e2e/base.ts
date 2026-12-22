@@ -148,8 +148,16 @@ export async function expectStatus(request: APIRequestContext, id: string, statu
 
 /** No horizontal overflow: on a phone it is the most common defect. */
 export async function expectNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow, "The page must not overflow horizontally").toBeLessThanOrEqual(1);
+  const size = page.viewportSize()!;
+  // On a phone the browser widens clientWidth along with the content, so subtracting it hides the overflow:
+  // the reference is the width of the screen. Phones are also checked at 320 px, the narrowest one supported.
+  const widths = size.width < 640 ? [320, size.width] : [size.width];
+  for (const width of widths) {
+    if (page.viewportSize()!.width !== width) await page.setViewportSize({ width, height: size.height });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth), `The page must not overflow horizontally at ${width} px`)
+      .toBeLessThanOrEqual(width + 1);
+  }
 }
 
 /** Contiguous text regardless of the breaks between elements (textContent has no spaces between blocks). */
