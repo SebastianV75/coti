@@ -231,15 +231,17 @@ export async function getPublicQuoteWithBusiness(id: string): Promise<{ quote: Q
 /** Minimal fields needed for Open Graph images, without reading line items, steps or transcript. */
 export async function getPublicQuoteOg(
   id: string
-): Promise<{ folio: string; clientName: string; total: number; deposit: number } | undefined> {
+): Promise<{ folio: string; businessName: string; clientName: string; total: number; deposit: number } | undefined> {
   const [row] = await getDb()
     .select({
       folio: quotes.folio,
+      businessName: businesses.name,
       clientName: textOf(quotes.client, "name"),
       total: quotes.total,
       deposit: quotes.deposit,
     })
     .from(quotes)
+    .innerJoin(businesses, eq(businesses.id, quotes.businessId))
     .where(eq(quotes.id, id))
     .limit(1);
   return row;

@@ -6,10 +6,12 @@ import { toast } from "sonner";
 import type { QuoteStatus } from "@/lib/types";
 import type { QuoteClient } from "@/lib/profit";
 import { depositLabel } from "@/lib/deposit";
-import { money2, number, TEXT, unitPlural } from "@/lib/format";
+import { money2, mxPhone, number, TEXT, unitPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import { isOwnerPreview } from "@/lib/client/owner-preview";
 import { paymentLink, share, useCanShare } from "@/lib/client/send";
+import AcceptBar from "@/components/client-ticket/AcceptBar";
+import ClientTerms from "@/components/client-ticket/ClientTerms";
 import CopyButton from "@/components/CopyButton";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
@@ -36,6 +38,8 @@ export default function ClientView({
   version,
   businessName,
   businessPhone,
+  businessCity,
+  terms,
   account,
   validity,
   overdue,
@@ -47,6 +51,8 @@ export default function ClientView({
   businessName: string;
   /** The business's phone for "Tengo una duda". Empty: it is not offered. */
   businessPhone: string;
+  businessCity: string;
+  terms: { warranty: string; paymentTerms: string };
   account: Account | null;
   /** Date until which the quote is valid, already written out ("26 de diciembre de 2026"). */
   validity: string;
@@ -62,6 +68,7 @@ export default function ClientView({
   const [outdated, setOutdated] = useState(false);
 
   // On accept, the button disappears: focus moves to the notice so it is not lost.
+  const acceptRef = useRef<HTMLButtonElement>(null);
   const readyRef = useRef<HTMLParagraphElement>(null);
   const justAccepted = status === "accepted" && quote.status !== "accepted";
   useEffect(() => {
@@ -75,6 +82,7 @@ export default function ClientView({
   const balance = Math.max(0, quote.total - quote.deposit);
   const question = questionLink(businessPhone, quote.folio);
   const receipt = receiptLink(businessPhone, quote.folio, money2(quote.deposit));
+  const contact = [businessCity.trim(), businessPhone.trim() && `Tel. ${mxPhone(businessPhone)}`.replaceAll(" ", "\u00a0")].filter(Boolean).join(" · ");
   const job = quote.job.description.trim();
   // To pass it to whoever decides with them (partner, building manager). Only where the phone has the sheet.
   const canShare = useCanShare();
@@ -120,20 +128,18 @@ export default function ClientView({
   // wrap-anywhere is inherited: a very long name without spaces is broken instead of widening the page.
   return (
     <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
-      <div className="flex justify-center">
-        <Logo />
-      </div>
-
       {/* First what is accepted: the line items, the totals and what is left to confirm. */}
       {!closed && (
         <section aria-labelledby="quote-title" className="ticket-shadow">
           <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
+            {/* The paper is the contractor's: their name goes first and large, and Coti signs at the foot. */}
             <div className="flex flex-col gap-1">
-              <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-                <span>{businessName}</span>
-                <Folio>{quote.folio}</Folio>
-              </p>
-              <h1 id="quote-title" className="type-title text-foreground">
+              <p className="type-title-lg text-balance text-foreground max-[359px]:text-xl">{businessName}</p>
+              {contact && <p className="type-caption tnum text-muted-foreground">{contact}</p>}
+            </div>
+            <div className="flex flex-col gap-1">
+              <Folio>{quote.folio}</Folio>
+              <h1 id="quote-title" className="type-heading text-foreground">
                 {job ? `Su cotización de ${lowercase(job)}` : "Su cotización"}
               </h1>
             </div>
@@ -176,6 +182,8 @@ export default function ClientView({
               </div>
             )}
 
+            <ClientTerms {...terms} />
+
             <p className="type-micro text-muted-foreground">
               {/* Once accepted, validity does not apply and its date may be expired. */}
               {validity && !accepted && !paid ? `Válida hasta el ${validity}. ` : ""}La emite {businessName}. Precios en pesos mexicanos.
@@ -213,7 +221,8 @@ export default function ClientView({
             {closed ? (
               <>
                 <p className="type-caption text-console-muted">Cotización de</p>
-                <h1 className="type-heading">{businessName}</h1>
+                <h1 className="type-title text-balance">{businessName}</h1>
+                {contact && <p className="type-caption tnum text-console-muted">{contact}</p>}
                 <Folio className="mt-2 self-start text-console-active">{quote.folio}</Folio>
               </>
             ) : (
@@ -305,7 +314,7 @@ export default function ClientView({
                     Ver la versión nueva
                   </Button>
                 ) : (
-                  <Button type="button" size="lg" className="w-full" disabled={busy || quote.items.length === 0} aria-busy={busy} onClick={accept}>
+                  <Button ref={acceptRef} type="button" size="lg" className="w-full" disabled={busy || quote.items.length === 0} aria-busy={busy} onClick={accept}>
                     {busy ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
                     Acepto la cotización
                   </Button>
@@ -321,8 +330,15 @@ export default function ClientView({
         </div>
       </div>
 
+      {!closed && !accepted && !paid && !outdated && !busy && quote.items.length > 0 && (
+        <AcceptBar total={quote.total} target={acceptRef} />
+      )}
+
+      <p className="flex items-center justify-center gap-2 pt-2 type-caption text-muted-foreground">
+        Hecha con <Logo size="sm" />
+      </p>
       <p className="type-micro text-center text-muted-foreground">
-        Hecha con Coti. El trato y el pago son directamente con {businessName}.{" "}
+        El trato y el pago son directamente con {businessName}.{" "}
         <a href="/privacidad#cliente" className="font-semibold text-foreground underline underline-offset-2">
           Cómo se usan sus datos
         </a>
