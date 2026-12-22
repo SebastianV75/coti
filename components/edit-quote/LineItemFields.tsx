@@ -1,4 +1,4 @@
-import { CheckIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, PlusIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import AnimatedList from "@/components/AnimatedList";
 import RollingAmount from "@/components/RollingAmount";
 import { changedPrice, type RowErrors, type useLineItems } from "@/components/edit-quote/useLineItems";
@@ -6,6 +6,7 @@ import { CATALOG_LIMITS } from "@/lib/catalog-limits";
 import { money2 } from "@/lib/format";
 import { CATALOG_UNITS } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -171,6 +172,24 @@ export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useL
       {p.dropsAgreedTotal && (
         <p role="status" className="type-caption px-3 text-warning">
           El total que acordaste era con las partidas de antes. Al guardar se quita; vuelve a ponerlo en Ajustar total.
+        </p>
+      )}
+
+      {p.discountIssue && (
+        <Alert variant="warning" role="status">
+          <TriangleAlertIcon aria-hidden />
+          <AlertTitle>El descuento ya no cabe en este total</AlertTitle>
+          <AlertDescription>
+            {p.discountIssue}
+            <Button id={`${p.uid}-remove-discount`} type="button" variant="outline" className="mt-2 h-11" onClick={p.removeDiscount}>
+              Quitar descuento
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {p.removesDiscount && (
+        <p role="status" className="type-caption px-3 text-muted-foreground">
+          Al guardar se quita el descuento.
         </p>
       )}
 

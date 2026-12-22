@@ -15,7 +15,16 @@ import { Card } from "@/components/ui/card";
 const NO_LINE_ITEMS: EditableLineItem[] = [];
 
 /** The quote was left without concepts: the first thing is to choose them, without opening the full editor. */
-export default function AddConcepts({ quoteId, catalog }: { quoteId: Quote["id"]; catalog: SelectableConcept[] }) {
+export default function AddConcepts({
+  quoteId,
+  version,
+  catalog,
+}: {
+  quoteId: Quote["id"];
+  /** priceVersion of the quote without concepts: if they were added elsewhere meanwhile, they are not replaced. */
+  version: string;
+  catalog: SelectableConcept[];
+}) {
   const refresh = useRefresh();
   const uid = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -28,7 +37,7 @@ export default function AddConcepts({ quoteId, catalog }: { quoteId: Quote["id"]
     if (invalidId) return document.getElementById(invalidId)?.focus();
     if (p.rows.length === 0) return;
     setBusy(true);
-    const r = await saveChanges(quoteId, { lineItems: p.body() });
+    const r = await saveChanges(quoteId, { lineItems: p.body(), version });
     if ("error" in r) {
       setBusy(false);
       toast.error(r.error, { description: r.detail });

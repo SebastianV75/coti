@@ -38,13 +38,15 @@ export function discounted(subtotal: number, rule?: DiscountRule): { discount: n
 /** Why a discount cannot apply to these line items; null if it can. The screen and the server say the same. */
 export function discountProblem(subtotal: number, rule: DiscountRule): string | null {
   const full = fullTotal(subtotal);
+  // A cent off a small total can disappear in the rounding: a discount of $0.00 would not be seen in the quote.
+  const tooSmall = () => (discounted(subtotal, rule).discount > 0 ? null : "Ese descuento es muy chico para este total.");
   if (rule.type === "percent") {
-    return discounted(subtotal, rule).total > 0 ? null : "Con ese descuento el total queda en $0.00.";
+    return discounted(subtotal, rule).total > 0 ? tooSmall() : "Con ese descuento el total queda en $0.00.";
   }
   if (rule.type === "amount") {
-    return rule.value < full ? null : `El descuento tiene que ser menor que el total (${money2(full)}).`;
+    return rule.value < full ? tooSmall() : `El descuento tiene que ser menor que el total (${money2(full)}).`;
   }
-  if (rule.value < full) return null;
+  if (rule.value < full) return tooSmall();
   return rule.value === full
     ? `Ese ya es el total sin descuento (${money2(full)}).`
     : `Sin descuento el total es ${money2(full)}. Para cobrar más, sube el precio de una partida.`;

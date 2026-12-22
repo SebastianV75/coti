@@ -203,8 +203,10 @@ export default function AdjustTotalSheet({
             )}
           </div>
 
+          {/* Always there: a live region that arrives with its text is not announced. */}
+          <div aria-live="polite" className="empty:hidden">
           {result && (
-            <dl aria-live="polite" className="flex flex-col gap-1 rounded-xl bg-muted px-4 py-3 inset-shadow-well">
+            <dl className="flex flex-col gap-1 rounded-xl bg-muted px-4 py-3 inset-shadow-well">
               <Figure label="Descuento, antes de IVA" value={`−${money2(result.discount)}`} />
               <Figure label="IVA 16%" value={money2(result.iva)} />
               <Figure label="Anticipo" value={money2(calculateDeposit(result.total, quote.depositRule))} />
@@ -212,6 +214,7 @@ export default function AdjustTotalSheet({
               <Figure label="Menos que sin descuento" value={money2(round2(full - result.total))} />
             </dl>
           )}
+          </div>
           {loss && (
             <Alert variant="warning" role="status">
               <TriangleAlertIcon aria-hidden />

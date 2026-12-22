@@ -14,7 +14,7 @@ import { applyPrices, editableLineItems } from "./edit-line-items";
 import { AppError } from "./errors";
 import { folioOf } from "./folio";
 import { forClient } from "./profit";
-import { money2 } from "./format";
+import { money2, round2 } from "./format";
 import { VISIT_WINDOW_MS } from "./quote-views";
 import type { QuoteSummary } from "./quote-summary";
 import type { EditQuoteBody } from "./schemas";
@@ -47,6 +47,15 @@ function viewsOf(f: Pick<Row, "status" | "viewCount" | "firstViewedAt" | "lastVi
   };
 }
 
+/**
+ * While a deploy rolls out, the previous version can save new totals and leave the discount it does not know about. Its
+ * totals have no discount, so that is what counts: what the client sees always adds up.
+ */
+function discountOf(f: Pick<Row, "subtotal" | "discount" | "discountRule" | "iva" | "total">): Pick<Quote, "discount" | "discountRule"> {
+  if (!f.discountRule || round2(f.subtotal - f.discount + f.iva) !== f.total) return {};
+  return { discount: f.discount, discountRule: f.discountRule };
+}
+
 function aQuote(f: Row): Quote {
   return {
     id: f.id,
@@ -57,7 +66,7 @@ function aQuote(f: Row): Quote {
     job: f.job,
     items: f.items,
     subtotal: f.subtotal,
-    ...(f.discountRule ? { discount: f.discount, discountRule: f.discountRule } : {}),
+    ...discountOf(f),
     iva: f.iva,
     total: f.total,
     deposit: f.deposit,
@@ -320,7 +329,7 @@ export async function transitionQuote(
     if (q.status === next) return {};
     const reopens = q.status === "lost";
     if (reopens && next !== statusOnReopen(q)) return null;
-    if (ASK_CONCEPTS.includes(next) && !q.items.length) return "no_concepts";
+    if (ASK_CONCEPTS.includes(next) && !(q.total > 0)) return "no_concepts";
     const now = new Date();
     return {
       status: next,

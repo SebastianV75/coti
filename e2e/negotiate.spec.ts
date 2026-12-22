@@ -106,6 +106,24 @@ test.describe("Negotiating on site", () => {
     expect((await getQuote(request, quote.id)).total).toBe(quote.total);
   });
 
+  test("a discount that no longer fits after removing work is taken off in the same save", async ({ page, request }) => {
+    const quote = await createQuote(request);
+    expect((await request.patch(`/api/quotes/${quote.id}`, { data: { discount: { type: "amount", value: 10000 } } })).ok()).toBe(true);
+    await page.goto(`/cotizacion/${quote.id}`);
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await editor.getByRole("button", { name: `Quitar ${WATERPROOFING}` }).click();
+    await expect(editor.getByText("El descuento ya no cabe en este total")).toBeVisible();
+    // Saving takes the owner to what has to be decided.
+    await editor.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(editor.getByRole("button", { name: "Quitar descuento" })).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+    await editor.getByRole("button", { name: "Quitar descuento" }).click();
+    await editor.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    expect((await getQuote(request, quote.id)).discountRule).toBeUndefined();
+  });
+
   test("without signal the figure stays written and it says so", async ({ page, context, request, allowConsole }) => {
     allowConsole.push(/ERR_INTERNET_DISCONNECTED/);
     const quote = await createQuote(request);

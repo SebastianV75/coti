@@ -43,6 +43,8 @@ export default function CompleteDetails({
   absent,
   quantities = [],
   lineItems = [],
+  version,
+  agreedTotal = false,
   clients = [],
   saved,
   copy = false,
@@ -53,6 +55,10 @@ export default function CompleteDetails({
   quantities?: QuantityQuestion[];
   /** Quantity of each current line item: they are sent as they are to keep them when adding the new ones. */
   lineItems?: number[];
+  /** priceVersion of those line items: they are sent by position, so nothing is saved if they changed elsewhere. */
+  version: string;
+  /** There is a total agreed with the client: adding a concept removes it, and that has to be said. */
+  agreedTotal?: boolean;
   /** Previous clients of the business, to fill in name, phone and address at once. */
   clients?: PreviousClient[];
   /** What the quote already has: it says whose missing detail it is, and an address is never replaced. */
@@ -163,14 +169,19 @@ export default function CompleteDetails({
       const clientErr = Object.keys(client).length ? await patch({ client }) : null;
       const lineItemsErr =
         !clientErr && newLineItems.length
-          ? await patch({ lineItems: [...lineItems.map((quantity, lineItem) => ({ lineItem, quantity })), ...newLineItems] })
+          ? await patch({ lineItems: [...lineItems.map((quantity, lineItem) => ({ lineItem, quantity })), ...newLineItems], version })
           : null;
       const error = clientErr ?? lineItemsErr;
       if (error) {
         toast.error("No se pudieron guardar los datos", { description: error });
       } else {
         toast.success("Datos guardados", {
-          description: contact.phone ? "Ya puedes mandarla por WhatsApp." : "Coti actualizó la cotización.",
+          description:
+            agreedTotal && newLineItems.length
+              ? "Se quitó el total acordado, porque era sin estos conceptos. Vuelve a ponerlo en Ajustar total."
+              : contact.phone
+                ? "Ya puedes mandarla por WhatsApp."
+                : "Coti actualizó la cotización.",
         });
         setValues({});
         setAddress(null);
@@ -295,6 +306,12 @@ export default function CompleteDetails({
             );
           })}
         </FieldGroup>
+
+        {agreedTotal && quantities.length > 0 && (
+          <p className="type-caption text-warning">
+            Si agregas una cantidad se quita el total que acordaste. Vuelve a ponerlo en Ajustar total.
+          </p>
+        )}
 
         <Button type="submit" size="lg" className="w-full" disabled={busy} aria-busy={busy}>
           <ButtonFaces

@@ -77,7 +77,7 @@ export default async function QuotePage({
   // At $0.00 and with no quantities to ask for: the first thing is to choose the concepts.
   const noConcepts = editable && quote.items.length === 0;
   const asksConcepts = noConcepts && quantities.length === 0;
-  const concepts = <AddConcepts quoteId={quote.id} catalog={catalog} />;
+  const concepts = <AddConcepts quoteId={quote.id} version={version} catalog={catalog} />;
   // What the "Coti pregunta" card asks is not repeated in the site visit list.
   const asked = new Set(quantities.map((c) => c.missingItem));
   const toConfirm = removeMissing(quote.missing, { name: true, phone: true }).filter((f) => !asked.has(f));
@@ -108,6 +108,8 @@ export default async function QuotePage({
             absent={absent}
             quantities={quantities}
             lineItems={quote.items.map((it) => it.quantity)}
+            version={version}
+            agreedTotal={quote.discountRule?.type === "total"}
             clients={clients}
             saved={quote.client}
             copy={copy && absent.name}

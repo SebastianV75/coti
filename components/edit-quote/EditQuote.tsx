@@ -114,6 +114,7 @@ export default function EditQuote({
     setBusy(true);
     const r = await saveChanges(quote.id, {
       ...(p.hasChanges ? { lineItems: p.body(), version: baseVersion } : {}),
+      ...(p.removesDiscount ? { discount: null } : {}),
       details: changedItems.length
         ? {
             client: pick(changedItems.filter((c) => FROM_CLIENT.includes(c))),

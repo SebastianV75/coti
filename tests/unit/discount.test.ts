@@ -105,4 +105,9 @@ describe("who sees what", () => {
     expect("discount" in forClient(plain)).toBe(false);
     expect("discount" in forClient(makeQuote({ items, discount: 0 }))).toBe(false);
   });
+
+  it("does not take a discount that rounds to $0.00", () => {
+    expect(discountProblem(7.41, { type: "amount", value: 0.01 })).toMatch(/muy chico/);
+    expect(discountProblem(100, { type: "amount", value: 0.01 })).toBeNull();
+  });
 });

@@ -41,6 +41,9 @@ const rowsOf = (items: EditableLineItem[]): Row[] =>
     quantity: String(it.quantity),
   }));
 
+/** "180.00" is still the 180 it came with. A saved figure with more decimals counts as itself. */
+const sameNumber = (text: string, saved: number) => text === String(saved) || positive(text) === saved;
+
 const positive = (s: string) => {
   const n = parseAmount(s);
   return n !== null && round2(n) > 0 ? round2(n) : null;
@@ -50,12 +53,17 @@ const positive = (s: string) => {
 const amountOf = (f: Row) => lineTotal(positive(f.quantity) ?? 0, positive(f.priceText) ?? 0);
 
 /** The owner wrote another price than the one it came with. */
-export const changedPrice = (f: Row) => f.price !== null && positive(f.priceText) !== f.price;
+export const changedPrice = (f: Row) => f.price !== null && !sameNumber(f.priceText, f.price);
 
 function errorsOf(f: Row): RowErrors {
   const price = positive(f.priceText);
+  const name = f.description.trim();
   return {
-    ...(f.custom && !f.description.trim() ? { name: "Escribe el nombre del concepto." } : {}),
+    ...(f.custom && name.length < 2
+      ? { name: "Escribe el nombre del concepto." }
+      : f.custom && /[<>]/.test(name)
+        ? { name: "El nombre no puede llevar < ni >." }
+        : {}),
     ...(positive(f.quantity) === null ? { quantity: "Escribe una cantidad mayor que cero." } : {}),
     ...(price === null
       ? { price: "Escribe un precio mayor que cero." }
@@ -90,6 +98,7 @@ export function useLineItems(
   const [rows, setRows] = useState<Row[]>(() => rowsOf(items));
   const [conceptToAdd, setConceptToAdd] = useState("");
   const [errors, setErrors] = useState<Record<string, RowErrors>>({});
+  const [removesDiscount, setRemovesDiscount] = useState(false);
   const nextKey = useRef(0);
 
   const inList = new Set(rows.map((f) => f.description));
@@ -99,12 +108,15 @@ export function useLineItems(
 
   const hasChanges =
     rows.length !== base.length ||
-    rows.some((f, i) => f.lineItem !== i || f.quantity !== String(base[i].quantity) || f.priceText !== String(base[i].unitPrice));
+    rows.some((f, i) => f.lineItem !== i || !sameNumber(f.quantity, base[i].quantity) || !sameNumber(f.priceText, base[i].unitPrice));
   // As the server does (applyPrices): an agreed total was for these line items and does not survive changing them.
   const dropsAgreedTotal = hasChanges && discountRule?.type === "total";
   const amounts = rows.map((f) => ({ total: amountOf(f) }));
   const subtotal = round2(amounts.reduce((sum, a) => sum + a.total, 0));
-  const keptRule = discountRule && !dropsAgreedTotal && !discountProblem(subtotal, discountRule) ? discountRule : undefined;
+  const discountLeft = hasChanges && !dropsAgreedTotal && !removesDiscount ? discountRule : undefined;
+  // What is left costs less than the discount: the server would not take it, so the owner has to remove it here.
+  const discountIssue = discountLeft && subtotal > 0 ? discountProblem(subtotal, discountLeft) : null;
+  const keptRule = hasChanges ? (discountIssue ? undefined : discountLeft) : discountRule;
 
   function append(row: Omit<Row, "key">, focus: "quantity" | "name") {
     const key = `n${nextKey.current++}`;
@@ -128,8 +140,12 @@ export function useLineItems(
     totals: calculateTotals(amounts, { type: "percent", value: 0 }, keptRule),
     hasChanges,
     dropsAgreedTotal,
+    discountIssue,
+    removesDiscount: hasChanges && removesDiscount,
+    removeDiscount: () => setRemovesDiscount(true),
 
     reset() {
+      setRemovesDiscount(false);
       setBase(items);
       setRows(rowsOf(items));
       setErrors({});
@@ -183,7 +199,7 @@ export function useLineItems(
     review(): string | null {
       const found = rows.map((f) => [f, errorsOf(f)] as const).filter(([, e]) => Object.keys(e).length);
       setErrors(Object.fromEntries(found.map(([f, e]) => [f.key, e])));
-      if (!found.length) return null;
+      if (!found.length) return discountIssue ? `${uid}-remove-discount` : null;
       const [row, rowErrors] = found[0];
       return fieldId(row, (["name", "quantity", "price"] as const).find((c) => rowErrors[c])!);
     },

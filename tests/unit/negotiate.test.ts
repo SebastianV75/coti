@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
+import { eq } from "drizzle-orm";
 import { listCatalog } from "@/lib/catalog-store";
+import { getDb } from "@/lib/db/client";
+import { quotes } from "@/lib/db/schema";
 import { duplicateQuote, leftOutOfCopy } from "@/lib/duplicate-quote";
 import { savings } from "@/lib/discount";
 import { MAX_LINE_ITEMS } from "@/lib/schemas";
@@ -129,6 +132,40 @@ describe("negotiating on site", () => {
     expect(late.status).toBe(409);
     expect(late.body.error).toMatch(/Recarga/);
     expect((await readStored("n-1"))?.items).toEqual([items[1]]);
+  });
+
+  it("keeps the agreed total when the line items arrive as they were, and drops it when one changes", async () => {
+    await save(base());
+    await patch({ discount: { type: "total", value: 15000 } });
+    await patch({ lineItems: [{ lineItem: 0, quantity: 10, unitPrice: 180 }, { lineItem: 1, quantity: 50 }] });
+    expect(await readStored("n-1")).toMatchObject({ total: 15000, discountRule: { type: "total", value: 15000 } });
+    await patch({ lineItems: [{ lineItem: 0, quantity: 11 }, { lineItem: 1, quantity: 50 }] });
+    expect((await readStored("n-1"))?.discountRule).toBeUndefined();
+  });
+
+  it("removes in the same save a discount that no longer fits", async () => {
+    await save(base());
+    await patch({ discount: { type: "amount", value: 5000 } });
+    const lineItems = [{ lineItem: 0, quantity: 10 }];
+    expect((await patch({ lineItems })).status).toBe(400);
+    expect((await patch({ lineItems, discount: null })).status).toBe(200);
+    expect(await readStored("n-1")).toMatchObject({ subtotal: 1800, total: 2088 });
+  });
+
+  it("ignores a discount the previous version of the app left behind", async () => {
+    await save(base());
+    await patch({ discount: { type: "total", value: 15000 } });
+    // During a deploy: new totals, written without knowing about the discount.
+    await getDb().update(quotes).set({ subtotal: 16100, iva: 2576, total: 18676 }).where(eq(quotes.id, "n-1"));
+    const q = (await readStored("n-1"))!;
+    expect(q).toMatchObject({ subtotal: 16100, iva: 2576, total: 18676 });
+    expect(q).not.toHaveProperty("discount");
+  });
+
+  it("does not send a quote whose concepts add up to $0.00", async () => {
+    await save(base());
+    await patch({ lineItems: [{ custom: { concept: "Ajuste", unit: "m²" }, quantity: 0.01, unitPrice: 0.4 }] });
+    expect((await patch({ status: "sent" })).status).toBe(400);
   });
 
   it("another business can neither read nor change it", async () => {

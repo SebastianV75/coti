@@ -1,3 +1,4 @@
+import { PRICE_NOTICE } from "./client-details";
 import { AppError } from "./errors";
 import { checkDiscount } from "./discount";
 import { calculateTotals, quantityLimit, norm, lineTotal } from "./pricing";
@@ -39,8 +40,6 @@ const ASKS_QUANTITY = [
   "Cantidad fuera de lo normal en ",
   "Confirmar en la visita: ",
 ];
-/** Written by lib/pricing.ts when the note asked for other prices: it no longer holds once the owner sets them. */
-const PRICE_NOTICE = "La nota menciona precios o pide cambiarlos";
 const OUTSIDE = "No está en tu catálogo: ";
 const NO_CONCEPTS = "No encontré conceptos de tu catálogo para este trabajo";
 
@@ -136,7 +135,9 @@ export function applyPrices(
 ): Totals & Partial<EditedLineItems> {
   const edited = lineItems && applyLineItems(quote, lineItems, catalog);
   const items = edited?.items ?? quote.items;
-  const kept = edited && quote.discountRule?.type === "total" ? undefined : quote.discountRule;
+  // A line item left as it was is the same object (applyLineItems): saving without changes keeps the agreement.
+  const changed = items.length !== quote.items.length || items.some((it, i) => it !== quote.items[i]);
+  const kept = changed && quote.discountRule?.type === "total" ? undefined : quote.discountRule;
   const rule = discount === undefined ? kept : (discount ?? undefined);
   const totals = calculateTotals(items, quote.depositRule, rule);
   if (rule) checkDiscount(totals.subtotal, rule);
@@ -144,6 +145,7 @@ export function applyPrices(
   return { ...edited, ...totals, discountRule: rule, ...(missing ? { missing } : {}) };
 }
 
+/** It no longer holds once the owner sets the prices. */
 const withoutPriceNotice = (missing: readonly string[] | undefined) => (missing ?? []).filter((f) => !f.startsWith(PRICE_NOTICE));
 
 /**
