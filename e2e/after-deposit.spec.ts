@@ -18,6 +18,12 @@ async function moved(request: APIRequestContext, ...statuses: string[]) {
   return quote;
 }
 
+/** The client opens the link again from WhatsApp. A reload would keep the scroll they had when accepting. */
+async function reopen(client: Page, id: string) {
+  await client.goto("about:blank");
+  await client.goto(`/pagar/${id}`);
+}
+
 const message = async (page: Page, name: string) => new URL((await page.getByRole("link", { name }).getAttribute("href"))!).searchParams.get("text")!;
 
 async function confirm(page: Page, button: string, action: string) {
@@ -65,7 +71,7 @@ test.describe("After the deposit", () => {
     await sheet.getByRole("button", { name: "Guardar" }).click();
     await expect(sheet).toHaveCount(0);
     expect(await message(page, "Avisarle la fecha por WhatsApp")).toContain(`El trabajo empieza el ${dayText(start)}.`);
-    await client.reload();
+    await reopen(client, quote.id);
     // It is what the client comes back for: seen without scrolling.
     await expect(client.getByText("Su trabajo empieza el")).toBeInViewport();
     await expect(client.getByText(dayText(start)).first()).toBeVisible();
@@ -77,7 +83,7 @@ test.describe("After the deposit", () => {
     expect(await message(page, "Cobrar el saldo por WhatsApp")).toContain("Falta el saldo de $7,500.00: el total es $15,000.00 y ya recibí $7,500.00 de anticipo.");
     await noSeriousViolations(page, "main");
     await expectNoHorizontalOverflow(page);
-    await client.reload();
+    await reopen(client, quote.id);
     await expect(client.getByText("Su trabajo quedó terminado")).toBeInViewport();
     await expect(client.getByRole("main")).toContainText(together("Saldo por pagar", mx2(7500)));
     await expect(client.getByText("032 180 00011835971 9")).toBeVisible();

@@ -115,7 +115,11 @@ export default function ClientView({
         const saved = (await res.json()) as { status: QuoteStatus; version: string };
         // Accepted before from another tab or by the business, which could have changed the amounts since: these are not used.
         if (saved.version === version) setStatus(saved.status);
-        else window.location.reload();
+        else {
+          // What changed is at the top, and the reload would keep them at the accept button.
+          window.history.scrollRestoration = "manual";
+          window.location.reload();
+        }
       } else {
         setOutdated(res.status === 409);
         setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
