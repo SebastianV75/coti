@@ -54,8 +54,15 @@
     {
       "idx": 7,
       "version": "7",
-      "when": 1797952314168,
-      "tag": "0007_negotiated_price",
+      "when": 1797952261957,
+      "tag": "0007_owner_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797964830209,
+      "tag": "0008_negotiated_price",
       "breakpoints": true
     }
   ]

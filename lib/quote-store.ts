@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { calculateDeposit } from "./deposit";
 import { termsOf } from "./business";
@@ -102,7 +102,10 @@ export function savableText<T>(v: T): T {
 
 const toDate = (iso: string | undefined) => (iso ? new Date(iso) : null);
 
-/** Without the visits: only `recordVisit` and sending write them, so saving a change never puts back an old count. */
+/**
+ * Without the visits or the reported deposit: only `recordVisit`, `reportDeposit` and `withLock` write them, so
+ * saving a change never puts back an old value.
+ */
 function toRow(q: Quote, businessId: string): typeof quotes.$inferInsert {
   const clean = savableText(q);
   return {
@@ -306,8 +309,13 @@ async function withLock(
     newQuote.terms = newQuote.status === "draft" ? undefined : terms;
     const [g] = await tx
       .update(quotes)
-      // Sending it, or renewing it, starts the count of visits.
-      .set({ ...toRow(newQuote, f.businessId), ...(newQuote.sentAt !== current.sentAt ? { viewCount: 0 } : {}) })
+      .set({
+        ...toRow(newQuote, f.businessId),
+        // Sending it, or renewing it, starts the count of visits.
+        ...(newQuote.sentAt !== current.sentAt ? { viewCount: 0 } : {}),
+        // Another acceptance, or none: the deposit reported for the previous one no longer counts.
+        ...(newQuote.acceptedAt !== current.acceptedAt ? { depositReportedAt: null } : {}),
+      })
       .where(eq(quotes.id, f.id))
       .returning();
     return { ok: true as const, quote: aQuote(g) };
@@ -391,6 +399,30 @@ export async function acceptByClient(id: string, version: string): Promise<Chang
     };
   });
   return { ...change, notifyTo };
+}
+
+/**
+ * The client says from their link that they made the deposit. Only the first time per acceptance returns the
+ * quote: a double tap, a retry or another tab find it already written. `viewer` is the business of whoever is
+ * signed in: the owner testing their own link does not use up the notice. It does not touch the status.
+ *
+ * A mark older than the acceptance belongs to a previous one: a version of the app that does not know the column
+ * may have reopened the quote without clearing it. Hence the new mark is never older than the acceptance.
+ */
+export async function reportDeposit(id: string, viewer?: string): Promise<{ businessId: string; quote: Quote } | undefined> {
+  const [f] = await getDb()
+    .update(quotes)
+    .set({ depositReportedAt: sql`greatest(${new Date().toISOString()}::timestamptz, ${quotes.acceptedAt})` })
+    .where(
+      and(
+        eq(quotes.id, id),
+        eq(quotes.status, "accepted"),
+        or(isNull(quotes.depositReportedAt), lt(quotes.depositReportedAt, quotes.acceptedAt)),
+        viewer ? ne(quotes.businessId, viewer) : undefined
+      )
+    )
+    .returning();
+  return f && { businessId: f.businessId, quote: aQuote(f) };
 }
 
 /**

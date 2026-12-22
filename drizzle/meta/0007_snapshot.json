@@ -1,5 +1,5 @@
 {
-  "id": "2008ea94-ec8b-4e52-b757-6ec04695d397",
+  "id": "4a07a0a5-374c-4c20-a99b-5ea7e2329b08",
   "prevId": "83d385fc-03f0-4124-918e-437a68b7905c",
   "version": "7",
   "dialect": "postgresql",
@@ -248,6 +248,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "email_notices": {
+          "name": "email_notices",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "created_at": {
           "name": "created_at",
@@ -537,6 +544,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "deposit_reported_at": {
+          "name": "deposit_reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "first_viewed_at": {
           "name": "first_viewed_at",
           "type": "timestamp with time zone",
@@ -590,19 +603,6 @@
           "type": "numeric(16, 2)",
           "primaryKey": false,
           "notNull": true
-        },
-        "discount": {
-          "name": "discount",
-          "type": "numeric(16, 2)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "discount_rule": {
-          "name": "discount_rule",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "iva": {
           "name": "iva",

@@ -117,6 +117,8 @@ export const businesses = pgTable("businesses", {
   lastFolio: integer("last_folio").notNull().default(0),
   /** When it finished the first steps. Without a date, the app takes it to /bienvenida. */
   onboardedAt: date("onboarded_at"),
+  /** Emails about what the client does (lib/owner-notices.ts). They go to the account's email, not to `email`. */
+  emailNotices: boolean("email_notices").notNull().default(true),
   createdAt: date("created_at").notNull().defaultNow(),
 });
 
@@ -158,6 +160,8 @@ export const quotes = pgTable(
     /** The client accepted it from their link (and not the owner from the app). */
     acceptedByClient: boolean("accepted_by_client").notNull().default(false),
     paidAt: date("paid_at"),
+    /** The client says they made the deposit. The owner is told once per acceptance; it is never proof of payment. */
+    depositReportedAt: date("deposit_reported_at"),
     /** The client's visits to their link: only when, and how many since it was last sent. A null count is not known: nobody was counting. */
     firstViewedAt: date("first_viewed_at"),
     lastViewedAt: date("last_viewed_at"),

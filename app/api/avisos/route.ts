@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { notificationsConfig } from "@/lib/notifications-config";
-import { unsubscribeSchema, subscriptionSchema } from "@/lib/notifications-input";
+import { emailNoticesSchema, unsubscribeSchema, subscriptionSchema } from "@/lib/notifications-input";
 import { deleteSubscription, saveSubscription } from "@/lib/notifications-store";
+import { setEmailNotices } from "@/lib/business-store";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { firstIssue } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
@@ -22,6 +23,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (err) {
     return toErrorResponse(err, "POST /api/avisos");
+  }
+}
+
+/** Turns the emails to the owner on or off, for the whole account. */
+export async function PATCH(req: NextRequest) {
+  try {
+    const business = await businessFromApi(req.headers);
+    const body = emailNoticesSchema.safeParse(await readJsonLimited(req, MAX_BYTES));
+    if (!body.success) throw new AppError(firstIssue(body.error), 400);
+    await setEmailNotices(business.id, body.data.email);
+    return NextResponse.json({ email: body.data.email });
+  } catch (err) {
+    return toErrorResponse(err, "PATCH /api/avisos");
   }
 }
 
