@@ -1,4 +1,4 @@
-import { BanknoteIcon, PlusIcon, RotateCcwIcon, SendIcon } from "lucide-react";
+import { BanknoteIcon, PhoneIcon, PlusIcon, RotateCcwIcon, SendIcon } from "lucide-react";
 import AppLink from "@/components/AppLink";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { MarkDepositButton, ReminderButton } from "@/components/QuoteShortcuts";
@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { money2 } from "@/lib/format";
 import { followUpStatus, howLongAgo, type NextStep } from "@/lib/follow-up";
 import type { QuoteSummary } from "@/lib/quote-summary";
+import { adviceFor, adviceText, openedSinceSent, whenOpened } from "@/lib/quote-views";
+import { telLink } from "@/lib/whatsapp";
 import { normalizePhone } from "@/lib/client-details";
 
 /**
@@ -96,13 +98,39 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
           viewQuote(q),
         ],
       };
-    case "follow-up":
+    case "follow-up": {
+      const advice = adviceFor(q);
+      // Without a phone there is nowhere to call or send it: it falls to the general case, which asks for it.
+      if (phone && advice === "call") {
+        return {
+          title: `Llámale a ${name}`,
+          detail: `Abrió tu cotización ${q.views!.count} veces, la última ${whenOpened(q.views!.lastAt!)}, y no la ha aceptado. En una llamada le resuelves la duda.`,
+          actions: [
+            <Button key="call" asChild size="lg" className={PRIMARY}>
+              <a href={telLink(q.client.phone)}>
+                <PhoneIcon data-icon="inline-start" />
+                Llamarle
+              </a>
+            </Button>,
+            reminder("Mandar recordatorio", false),
+            viewQuote(q),
+          ],
+        };
+      }
+      if (phone && advice === "resend") {
+        return {
+          title: `Reenvíale el link a ${name}`,
+          detail: `Se la mandaste ${howLongAgo(step.daysSinceSent)} y no la ha abierto. Puede que no le haya llegado.`,
+          actions: [reminder("Reenviar link", true), viewQuote(q)],
+        };
+      }
       return {
         title: `Dale seguimiento a ${name}`,
-        detail: `${followUpStatus("sent", step.daysSinceSent)} y no ha respondido. Un recordatorio ayuda a cerrar el trabajo.`,
+        detail: `${followUpStatus("sent", step.daysSinceSent)}. ${adviceText(q) ?? "No ha respondido."} Un recordatorio ayuda a cerrar el trabajo.`,
         // Without a phone, WhatsApp would open a chat with no one: the quote is where it is added.
         actions: phone ? [reminder("Mandar recordatorio", true), viewQuote(q)] : [primaryOpen(q, "Agregar su teléfono")],
       };
+    }
     case "draft":
       return {
         title: `Termina y manda la cotización de ${name}`,
@@ -115,12 +143,15 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
         detail: "Ya venció y tu cliente no la puede aceptar. Renuévala y mándale el seguimiento.",
         actions: [primaryOpen(q, "Renovar cotización", <RotateCcwIcon data-icon="inline-start" />), newQuote(false)],
       };
-    case "waiting":
+    case "waiting": {
+      const seen = openedSinceSent(q);
+      const opened = seen === null ? "" : seen ? ` y la abrió ${whenOpened(q.views!.lastAt!)}` : " y todavía no la abre";
       return {
         title: `${name} ya tiene tu cotización`,
-        detail: `Se la mandaste ${howLongAgo(step.daysSinceSent)}. Si no responde, aquí te avisamos cuándo darle seguimiento.`,
+        detail: `Se la mandaste ${howLongAgo(step.daysSinceSent)}${opened}. Si no responde, aquí te avisamos cuándo darle seguimiento.`,
         actions: [newQuote(true), phone ? reminder("Escribirle por WhatsApp", false) : viewQuote(q)],
       };
+    }
     case "paid":
       return {
         title: `Anticipo confirmado de ${name}`,

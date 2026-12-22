@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { BellRingIcon, CircleCheckBigIcon, ClockIcon, FilePenLineIcon, PhoneIcon, SendIcon } from "lucide-react";
+import { BellRingIcon, CircleCheckBigIcon, ClockIcon, EyeIcon, EyeOffIcon, FilePenLineIcon, PhoneIcon, SendIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
 import AppLink from "@/components/AppLink";
 import ExternalLink from "@/components/ExternalLink";
@@ -15,9 +15,10 @@ import { apiError } from "@/lib/client/api-error";
 import { paymentLink, useOrigin } from "@/lib/client/send";
 import { longDate, money2 } from "@/lib/format";
 import { POSTPONE_DAYS, reminderMessage } from "@/lib/follow-up";
-import type { QuoteStatus } from "@/lib/types";
+import type { Advice } from "@/lib/quote-views";
+import type { QuoteStatus, QuoteViews } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { waLink } from "@/lib/whatsapp";
+import { telLink, waLink } from "@/lib/whatsapp";
 
 /** How long the postponed row takes to close. */
 const EXIT_MS = 220;
@@ -36,6 +37,12 @@ export type FollowUpItem = {
   deposit: number;
   /** "Enviada hace 4 días" or "La hiciste ayer y no la mandaste", already worded. */
   detail: string;
+  sentAt?: string;
+  views?: QuoteViews;
+  /** Decided by the server from the client's visits: call, send the link again or remind. */
+  advice: Advice;
+  /** "La abrió 3 veces y no acepta: llámale."; null when it is not known whether they opened it. */
+  opened: string | null;
 };
 
 export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
@@ -119,6 +126,8 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
             const draft = item.status === "draft";
             const name = clientLabel(item);
             const href = origin ? waLink(item.phone, reminderMessage(toQuote(item), paymentLink(origin, item.id))) : undefined;
+            const call = item.advice === "call";
+            const resend = item.advice === "resend";
             const noPhone = !draft && missingPhone({ name: item.client, phone: item.phone, address: "" });
             return (
               <li
@@ -158,6 +167,16 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
                         )}
                         {item.detail}
                       </p>
+                      {item.opened && (
+                        <p className={cn("type-caption flex items-center gap-1.5 text-foreground", item.advice !== "remind" && "font-semibold")}>
+                          {resend ? (
+                            <EyeOffIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                          ) : (
+                            <EyeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                          )}
+                          {item.opened}
+                        </p>
+                      )}
                     </div>
 
                     {/* On phones they sit side by side: send takes the wide part, postpone just what it needs. */}
@@ -177,14 +196,31 @@ export default function FollowUpToday({ items }: { items: FollowUpItem[] }) {
                             Agregar su teléfono
                           </AppLink>
                         </Button>
+                      ) : call ? (
+                        <>
+                          <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
+                            <a href={telLink(item.phone)} aria-label={`Llamarle a ${name}`}>
+                              <PhoneIcon data-icon="inline-start" />
+                              Llamarle
+                            </a>
+                          </Button>
+                          <Button asChild variant="outline" size="icon">
+                            <ExternalLink
+                              href={href}
+                              icon={<WhatsAppIcon />}
+                              aria-label={`Mandar recordatorio a ${name}`}
+                              title={`Mandar recordatorio a ${name}`}
+                            />
+                          </Button>
+                        </>
                       ) : (
                         <Button asChild variant="outline" className="min-w-0 flex-1 sm:flex-none">
                           <ExternalLink
                             href={href}
                             icon={<WhatsAppIcon data-icon="inline-start" />}
-                            aria-label={`Mandar recordatorio a ${name}`}
+                            aria-label={resend ? `Reenviar el link a ${name}` : `Mandar recordatorio a ${name}`}
                           >
-                            Mandar recordatorio
+                            {resend ? "Reenviar link" : "Mandar recordatorio"}
                           </ExternalLink>
                         </Button>
                       )}
@@ -222,5 +258,7 @@ function toQuote(i: FollowUpItem) {
     deposit: i.deposit,
     client: { name: i.client },
     job: { description: i.job },
+    sentAt: i.sentAt,
+    views: i.views,
   };
 }

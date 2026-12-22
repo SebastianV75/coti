@@ -7,8 +7,10 @@ import {
   CheckIcon,
   ChevronDownIcon,
   EyeIcon,
+  EyeOffIcon,
   FileTextIcon,
   LinkIcon,
+  PhoneIcon,
   RefreshCwIcon,
   RotateCcwIcon,
   ShareIcon,
@@ -23,7 +25,8 @@ import ChangeDeposit from "@/components/ChangeDeposit";
 import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { reminderMessage } from "@/lib/follow-up";
 import { cn } from "@/lib/utils";
-import { waLink } from "@/lib/whatsapp";
+import { adviceFor, openedSinceSent, viewsText } from "@/lib/quote-views";
+import { telLink, waLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -118,11 +121,20 @@ export default function QuoteActions({
   const paid = status === "deposit_paid";
   const lost = status === "lost";
 
+  // From the client's visits: whether to call, send the link again or just remind.
+  const advice = adviceFor({ ...quote, status });
+  const opened = draft || paid ? null : viewsText({ ...quote, status });
+  const OpenedIcon = openedSinceSent(quote) ? EyeIcon : EyeOffIcon;
+
   const nextStep: Record<QuoteStatus, string> = {
     draft: noConcepts ? "Agrega los conceptos del trabajo para poder mandarla." : "Mándasela al cliente por WhatsApp.",
     sent: expired
       ? "Ya venció y tu cliente no la puede aceptar. Renuévala para mandarle el seguimiento."
-      : "Espera su respuesta o mándale un recordatorio.",
+      : advice === "call"
+        ? "Ya la revisó varias veces y no acepta: llámale."
+        : advice === "resend"
+          ? "No la ha abierto: reenvíale el link."
+          : "Espera su respuesta o mándale un recordatorio.",
     accepted: "Pídele el anticipo y márcalo cuando llegue.",
     deposit_paid: "Anticipo recibido. El trabajo quedó apartado.",
     lost: "Esta cotización no siguió adelante.",
@@ -184,7 +196,7 @@ export default function QuoteActions({
         <p className="type-label text-muted-foreground">Qué sigue</p>
         <p aria-live="polite" className="type-body-lg text-foreground">
           <span
-            key={status}
+            key={`${status}-${advice}`}
             className={cn(
               "mark-highlight font-semibold",
               status !== initialStatus.current && "animate-highlight"
@@ -193,6 +205,13 @@ export default function QuoteActions({
             {nextStep[status]}
           </span>
         </p>
+        {/* Not repeated when "Qué sigue" already says that they have not opened it. */}
+        {opened && (sent ? expired || advice !== "resend" : (quote.views?.count ?? 0) > 0) && (
+          <p className="type-caption tnum flex items-center gap-1.5 text-muted-foreground">
+            <OpenedIcon aria-hidden className="size-3.5 shrink-0" />
+            {opened}
+          </p>
+        )}
         {accepted && quote.acceptedByClient && quote.acceptedAt && (
           <p className="type-caption text-muted-foreground">
             Tu cliente la aceptó desde su link el {longDate(quote.acceptedAt)}.
@@ -230,7 +249,15 @@ export default function QuoteActions({
               </Button>
             ) : (
               <>
-                {waButton("Mandar seguimiento", waFollowUp, true)}
+                {advice === "call" && !noPhone && (
+                  <Button asChild variant={asking ? "outline" : "default"} size="lg" className="w-full">
+                    <a href={telLink(quote.client.phone)}>
+                      <PhoneIcon data-icon="inline-start" />
+                      Llamarle
+                    </a>
+                  </Button>
+                )}
+                {waButton(advice === "resend" ? "Reenviar link por WhatsApp" : "Mandar seguimiento", waFollowUp, advice !== "call")}
                 {noPhoneNotice}
               </>
             )}
@@ -270,7 +297,7 @@ export default function QuoteActions({
         {/* Shortcuts: what is consulted from time to time, in a single row so buttons are not stacked. */}
         {!noConcepts && (
           <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
-            {sent && (
+            {sent && (expired || advice !== "resend") && (
               <Shortcut
                 href={waUrl}
                 disabled={noPhone}
@@ -280,7 +307,7 @@ export default function QuoteActions({
               />
             )}
             <Shortcut href={`/api/quotes/${quote.id}/pdf`} label="Ver PDF" icon={<FileTextIcon />} />
-            {!lost && <Shortcut href={`/pagar/${quote.id}`} label="Vista del cliente" icon={<EyeIcon />} />}
+            {!lost && <Shortcut href={`/pagar/${quote.id}?vista=negocio`} label="Vista del cliente" icon={<EyeIcon />} />}
           </div>
         )}
         {!noConcepts && emojis && (

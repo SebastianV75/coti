@@ -133,10 +133,12 @@ const topics = (notifications: boolean): Topic[] => [
       <p>
         Si un cliente no contesta en 3 días, o aceptó y no ha dado el anticipo en 2, aparece en{" "}
         <b>Seguimiento de hoy</b> con un mensaje listo. Esos recordatorios se ven al abrir Coti.
+        Si no ha abierto el link, Coti te dice que se lo reenvíes; si lo abrió 3 veces o más, que le llames. Las veces que
+        tú lo abres con tu sesión no cuentan.
         {notifications && (
           <>
             {" "}
-            Cuando un cliente acepta desde su link, te puede llegar un aviso al celular: actívalo en{" "}
+            Cuando un cliente abre su link por primera vez o acepta, te puede llegar un aviso al celular: actívalo en{" "}
             <AppLink href="/negocio#avisos" className={link}>
               Mi negocio
             </AppLink>
