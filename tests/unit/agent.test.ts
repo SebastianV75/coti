@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAgent } from "@/lib/agent";
 import { CATALOG } from "@/lib/catalog";
 import { money2 } from "@/lib/format";
+import type { AgentProgress } from "@/lib/types";
 import { FOLLOW_UP_DAYS } from "@/lib/follow-up";
 import { CONTEXT, BUSINESS, noKey } from "./helpers";
 
@@ -39,6 +40,13 @@ describe("agent in demo mode (no key)", () => {
       norm(`Subtotal ${money2(q.subtotal)} + IVA = ${money2(q.total)}`)
     );
     expect(q.steps.find((s) => s.id === "pdf")!.detail).toContain(`anticipo de ${money2(q.deposit)}`);
+  });
+
+  it("tells what it is doing before doing it and each step once it is done", async () => {
+    const heard: AgentProgress[] = [];
+    const q = await runAgent({ images: [IMG], note: "" }, { ...CONTEXT, onProgress: (p) => heard.push(p) });
+    expect(heard[0]).toEqual({ doing: "look" });
+    expect(heard.flatMap((p) => ("done" in p ? [p.done] : []))).toEqual(q.steps);
   });
 
   it("computes subtotal, 16 % IVA, total and 50 % deposit with catalog prices", async () => {

@@ -7,7 +7,7 @@ import { tradeLabel } from "./catalog";
 import type { BusinessProfile } from "./business";
 import { money2 } from "./format";
 import { FOLLOW_UP_DAYS, addDays } from "./follow-up";
-import type { AgentStep, LineItem, NewQuoteInput, PriceEntry } from "./types";
+import type { AgentProgress, AgentStep, LineItem, NewQuoteInput, PriceEntry } from "./types";
 
 export type AgentInput = {
   images: { buffer: Buffer; mimeType: string }[];
@@ -21,13 +21,22 @@ export type AgentContext = {
   catalog: readonly PriceEntry[];
   /** Id of the user who is quoting, to attribute the AI call in PostHog. Without it nothing is reported. */
   userId?: string;
+  /** Hears about each step the moment it happens, not before. */
+  onProgress?: (progress: AgentProgress) => void;
 };
 
 /** Milliseconds since `start`, measured with the high-resolution clock. */
 const since = (start: number) => Math.round((performance.now() - start) * 10) / 10;
 
-export async function runAgent(input: AgentInput, { business, catalog, userId }: AgentContext): Promise<NewQuoteInput> {
+export async function runAgent(input: AgentInput, { business, catalog, userId, onProgress }: AgentContext): Promise<NewQuoteInput> {
   const steps: AgentStep[] = [];
+  const finish = (step: AgentStep) => {
+    steps.push(step);
+    onProgress?.({ done: step });
+  };
+  const looked = input.images.length
+    ? `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`
+    : "Sin fotos: usé lo que me contaste";
   const t = () => performance.now();
   let transcript = "";
   let read: AgentRead;
@@ -36,12 +45,13 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
   if (demo) {
     // Without an AI key: example read. The time is the simulated wait, measured.
     const start = t();
+    onProgress?.({ doing: input.audio ? "listen" : "look" });
     await new Promise((r) => setTimeout(r, 650));
     // With a written note the demo reads it with simple rules; without a note it uses the usual example.
     read = demoRead(input.note, catalog);
     transcript = read.transcript;
     const readNote = Boolean(input.note?.trim()) && !input.audio;
-    steps.push({
+    finish({
       id: "listen",
       tool: "audio.transcribir",
       label: readNote ? "No había audio: leí la nota escrita" : "Escuché la nota de voz",
@@ -49,11 +59,11 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
       ms: since(start),
       status: "ok",
     });
-    steps.push({
+    finish({
       id: "look",
       tool: "vision.analizar",
-      label: `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`,
-      detail: read.findings.join(" · ") || (input.images.length ? "Modo demo: sin llave de IA las fotos no se analizan" : "Sin fotos: usé la nota"),
+      label: looked,
+      detail: read.findings.join(" · ") || (input.images.length ? "Modo demo: sin llave de IA las fotos no se analizan" : "Modo demo: reglas sencillas, sin IA"),
       ms: 0,
       sharedWith: "audio.transcribir",
       status: "ok",
@@ -61,10 +71,11 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
   } else {
     if (input.audio) {
       const start = t();
+      onProgress?.({ doing: "listen" });
       // Hex and then Whisper; if neither works we continue with the written note and the photos.
       const heard = await transcribeAudio(input.audio);
       transcript = heard.text || input.note || "";
-      steps.push({
+      finish({
         id: "listen",
         tool: "audio.transcribir",
         label: heard.warning ? "No pude escuchar la nota de voz" : "Escuché la nota de voz",
@@ -74,7 +85,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
       });
     } else {
       transcript = input.note || "";
-      steps.push({
+      finish({
         id: "listen",
         tool: "audio.transcribir",
         label: "No había audio: leí la nota escrita",
@@ -85,6 +96,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
     }
 
     const start = t();
+    onProgress?.({ doing: "look" });
     read = await analyzeJob({
       catalog,
       business: { name: business.name, industry: business.industry, city: business.city },
@@ -98,15 +110,15 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
       observe: userId ? { traceId: randomUUID(), distinctId: userId } : undefined,
     });
     // A single call to Claude looks at the photos, extracts the data and writes the message.
-    steps.push({
+    finish({
       id: "look",
       tool: "vision.analizar",
-      label: `Leí ${input.images.length} foto${input.images.length === 1 ? "" : "s"} del trabajo`,
+      label: looked,
       detail: read.findings.join(" · ") || "Sin hallazgos relevantes",
       ms: since(start),
       status: "ok",
     });
-    steps.push({
+    finish({
       id: "understand",
       tool: "datos.extraer",
       label: "Entendí el trabajo y al cliente",
@@ -130,7 +142,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
   });
   const items: LineItem[] = priced.items;
   const missing = [...read.missing.map((f) => f.trim()).filter(Boolean), ...priced.missing];
-  steps.push({
+  finish({
     id: "prices",
     tool: "precios.consultar",
     label: "Consulté tus precios",
@@ -143,7 +155,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
   const depositRule = { type: "percent", value: business.depositPct } as const;
   const { subtotal, iva, total, deposit } = calculateTotals(items, depositRule);
 
-  steps.push({
+  finish({
     id: "calculate",
     tool: "cotizacion.calcular",
     label: "Calculé la cotización",
@@ -174,7 +186,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
   };
 
   // The PDF is generated on download, with the folio it gets when it is saved; here only the step is shown.
-  steps.push({
+  finish({
     id: "pdf",
     tool: "pdf.generar",
     label: "Armé el PDF",
@@ -182,7 +194,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId }:
     ms: 0,
     status: "ok",
   });
-  steps.push({
+  finish({
     id: "message",
     tool: "whatsapp.redactar",
     label: "Redacté el mensaje para el cliente",
