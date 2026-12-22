@@ -1,4 +1,4 @@
-import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, together, listQuotes, mx2, test } from "./base";
+import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, together, listQuotes, mx2, test } from "./base";
 import { ID } from "./seed";
 import { age, changeFromElsewhere, expireFollowUp, renameBusiness, setViews } from "./data";
 import type { APIRequestContext } from "@playwright/test";
@@ -87,13 +87,7 @@ test.describe("Client link (/pagar/[id])", () => {
     const { width, height } = client.viewportSize()!;
     for (const w of [320, 360, 390, width]) {
       await client.setViewportSize({ width: w, height });
-      const linesOfFirstWord = await name.evaluate((e) => {
-        const word = document.createRange();
-        word.setStart(e.firstChild!, 0);
-        word.setEnd(e.firstChild!, e.textContent!.indexOf(" "));
-        return word.getClientRects().length;
-      });
-      expect(linesOfFirstWord, `name at ${w}px`).toBe(1);
+      expect(await linesOfFirstWord(name), `name at ${w}px`).toBe(1);
     }
     // The number is held together with no-break spaces, which a regular expression does not match with a plain one.
     await expect(paper.getByText(/Tel\.\s\d/)).toBeVisible();

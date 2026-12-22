@@ -26,13 +26,14 @@ export default function QuoteTicket({
     <section aria-label="Documento de la cotización" className="edge-perforated rounded-md bg-card pt-3 pb-2">
       <Ruler className="px-5 text-primary sm:px-8" />
       <div className="flex flex-col gap-6 px-5 pb-6 pt-6 sm:px-8">
-        <div className="flex items-start justify-between gap-4">
+        {/* On phones the name takes the whole width: next to the folio a long word was cut in two. */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-col gap-1">
             {/* The same paper the client receives: the contractor's, not Coti's. */}
             <p className="type-title text-balance wrap-anywhere text-foreground">{business.name}</p>
             {contact && <p className="type-micro tnum text-muted-foreground">{contact}</p>}
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+          <div className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 sm:flex-col sm:items-end sm:text-right">
             <p className="type-eyebrow text-muted-foreground">Cotización</p>
             <Folio>{quote.folio}</Folio>
             <p className="type-micro text-muted-foreground">{longDate(quote.createdAt)}</p>

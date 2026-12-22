@@ -176,3 +176,12 @@ export async function expectInSight(target: Locator) {
     )
     .toBe(true);
 }
+
+/** Lines taken by the first word of a text: more than one means it was cut in two. */
+export const linesOfFirstWord = (text: Locator) =>
+  text.evaluate((e) => {
+    const word = document.createRange();
+    word.setStart(e.firstChild!, 0);
+    word.setEnd(e.firstChild!, e.textContent!.indexOf(" "));
+    return word.getClientRects().length;
+  });
