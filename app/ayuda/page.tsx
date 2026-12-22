@@ -177,7 +177,7 @@ const topics = (notifications: boolean): Topic[] => [
         Si un cliente no contesta en 3 días, aceptó y no ha dado el anticipo en 2, o terminaste hace 2 y falta el saldo, aparece en{" "}
         <b>Seguimiento de hoy</b> con un mensaje listo. Esos recordatorios se ven al abrir Coti.
         Si no ha abierto el link, Coti te dice que se lo reenvíes; si lo abrió 3 veces o más, que le llames. Las veces que
-        tú lo abres con tu sesión no cuentan. Cuando un cliente acepta o toca <b>Mandar mi comprobante</b>, Coti te escribe
+        tú lo abres con tu sesión no cuentan. Cuando un cliente acepta o te manda el comprobante del anticipo, Coti te escribe
         al correo con el que entras; lo apagas en{" "}
         <AppLink href="/negocio#correos" className={link}>
           Mi negocio

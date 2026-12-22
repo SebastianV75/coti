@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import { dayText } from "@/lib/format";
 import { followUpStatus, nextStep, pendingFollowUps, reminderMessage } from "@/lib/follow-up";
-import { balanceOf, dayFromNow, daysToMonday, eventText, historyOf, receivedOf, startProblem, statusBefore } from "@/lib/job-progress";
+import { balanceOf, canErase, dayFromNow, daysToMonday, eventText, historyOf, receivedOf, startProblem, statusBefore } from "@/lib/job-progress";
 import { forClient } from "@/lib/profit";
-import { clientVersion, getPublicQuote, listSummaries } from "@/lib/quote-store";
+import { clientVersion, getPublicQuote, listSummaries, reportDeposit } from "@/lib/quote-store";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { acceptAsClient, account, createAccount, ctxId, makeQuote, readStored, request, save, setupDb } from "./helpers";
 
@@ -113,6 +113,53 @@ describe("from the deposit to the balance", () => {
     expect((await patch({ startsOn: dayFromNow(3) })).status).toBe(400);
   });
 
+  it("without the deposit the start date is gone, and it does not come back with the next deposit", async () => {
+    await save(paid());
+    const day = dayFromNow(5);
+    await patch({ startsOn: day });
+    await patch({ undo: "deposit_paid" });
+    await patch({ status: "deposit_paid" });
+    const q = (await readStored("t-1"))!;
+    expect(q.startsOn).toBeUndefined();
+    expect(forClient(q)).not.toHaveProperty("startsOn");
+    expect(statuses(q)).toContain(`start ${day}`);
+  });
+
+  it("a deposit reported by the client counts again after correcting one that had not arrived", async () => {
+    await save(paid({ status: "accepted", paidAt: undefined }));
+    expect(await reportDeposit("t-1")).toBeTruthy();
+    expect(await reportDeposit("t-1")).toBeUndefined();
+    await patch({ status: "deposit_paid" });
+    await patch({ undo: "deposit_paid" });
+    expect(await reportDeposit("t-1")).toBeTruthy();
+  });
+
+  it("accepting from a link opened before a change says the page is out of date", async () => {
+    await save(makeQuote({ id: "t-1", status: "sent", sentAt: new Date().toISOString() }));
+    const seen = clientVersion((await readStored("t-1"))!);
+    const first = await acceptAsClient("t-1", { version: seen });
+    expect(await first.json()).toEqual({ status: "accepted", version: seen });
+    await save(makeQuote({ id: "t-2", status: "sent", sentAt: new Date().toISOString() }));
+    const old = clientVersion((await readStored("t-2"))!);
+    expect((await patch({ deposit: { type: "percent", value: 10 } }, { id: "t-2" })).status).toBe(200);
+    await patch({ status: "deposit_paid" }, { id: "t-2" });
+    await patch({ status: "finished" }, { id: "t-2" });
+    const late = await (await acceptAsClient("t-2", { version: old })).json();
+    expect(late.status).toBe("finished");
+    expect(late.version).not.toBe(old);
+  });
+
+  it("a draft where a deposit was marked is not deleted, even once corrected", async () => {
+    await save(makeQuote({ id: "t-1", status: "draft" }));
+    await patch({ status: "deposit_paid" });
+    expect((await patch({ undo: "deposit_paid" })).body.quote.status).toBe("draft");
+    expect(canErase((await readStored("t-1"))!)).toBe(false);
+    const erase = (id: string) => quoteRoute.DELETE(request(`/api/quotes/${id}`, { method: "DELETE" }), ctxId(id));
+    expect((await erase("t-1")).status).toBe(400);
+    await save(makeQuote({ id: "t-2", status: "draft" }));
+    expect((await erase("t-2")).status).toBe(200);
+  });
+
   it("another business can neither move it nor see it", async () => {
     await save(paid());
     const { cookie } = await createAccount("otro@ejemplo.mx");
@@ -178,6 +225,7 @@ describe("balance and follow-up", () => {
     const url = "https://coti.mx/pagar/t-1";
     const text = (q: Quote) => reminderMessage(q, url);
     expect(text(finished)).toContain("Falta el saldo de $7,500.00: el total es $15,000.00 y ya recibí $7,500.00 de anticipo");
+    expect(text(paid({ startsOn: "2026-12-01" }))).toContain("El trabajo empezó el martes 1 de diciembre");
     expect(text(paid({ startsOn: "2050-01-03" }))).toContain("El trabajo empieza el lunes 3 de enero de 2050.");
     expect(text(paid())).toContain("Su trabajo quedó apartado.");
     expect(text(paid({ status: "closed" }))).toContain("Ya quedó pagado el total de $15,000.00");

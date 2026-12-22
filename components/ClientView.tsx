@@ -5,6 +5,7 @@ import { CheckIcon, FileTextIcon, MessageCircleQuestionMarkIcon, RefreshCwIcon, 
 import { toast } from "sonner";
 import type { QuoteStatus } from "@/lib/types";
 import type { QuoteClient } from "@/lib/profit";
+import { mxDay } from "@/lib/follow-up";
 import { balanceOf, depositIn } from "@/lib/job-progress";
 import { depositLabel } from "@/lib/deposit";
 import { savings } from "@/lib/discount";
@@ -110,8 +111,12 @@ export default function ClientView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version, ...(isOwnerPreview(quote.id) ? { ownerPreview: true } : {}) }),
       });
-      if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
-      else {
+      if (res.ok) {
+        const saved = (await res.json()) as { status: QuoteStatus; version: string };
+        // Accepted before from another tab or by the business, which could have changed the amounts since: these are not used.
+        if (saved.version === version) setStatus(saved.status);
+        else window.location.reload();
+      } else {
         setOutdated(res.status === 409);
         setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
       }
@@ -324,7 +329,7 @@ export default function ClientView({
                 </p>
                 {quote.startsOn && (
                   <div className="mt-2 flex w-full flex-col gap-0.5 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
-                    <p className="type-caption text-muted-foreground">Su trabajo empieza el</p>
+                    <p className="type-caption text-muted-foreground">Su trabajo {quote.startsOn < (mxDay(new Date()) ?? "") ? "empezó" : "empieza"} el</p>
                     <p className="type-title text-foreground">{dayText(quote.startsOn)}</p>
                   </div>
                 )}

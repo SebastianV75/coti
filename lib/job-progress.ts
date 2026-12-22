@@ -66,19 +66,26 @@ export function statusBefore(q: WithDates & Pick<Quote, "total" | "deposit">): Q
   }
 }
 
-/** What changes in the quote when the current step is undone; null if there is nothing to undo. */
+/**
+ * What changes in the quote when the current step is undone; null if there is nothing to undo. Without the deposit
+ * there is no date: it would come back to the client's link later without the owner having chosen it again.
+ */
 export function undoStep(q: WithDates & Pick<Quote, "total" | "deposit">, now: Date): Partial<Quote> | null {
   const before = statusBefore(q);
   if (!before) return null;
   return {
     status: before,
-    ...(q.status === "deposit_paid" ? { paidAt: undefined } : {}),
+    ...(q.status === "deposit_paid" ? { paidAt: undefined, startsOn: undefined } : {}),
     ...(q.status === "closed" ? { closedAt: undefined } : {}),
     ...(before === "deposit_paid" ? { finishedAt: undefined } : {}),
     // It waits for the client again: the reminder counts from now.
     followUpAt: addDays(now, before === "finished" ? FOLLOW_UP_DAYS_BALANCE : FOLLOW_UP_DAYS_ACCEPTED).toISOString(),
   };
 }
+
+/** A draft can be deleted, unless a deposit was marked in it: that history is not lost. */
+export const canErase = (q: Pick<Quote, "status" | "history">) =>
+  q.status === "draft" && !q.history?.some((e) => "status" in e && e.status === "deposit_paid");
 
 /* ---------- start date ---------- */
 

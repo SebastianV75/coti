@@ -340,8 +340,8 @@ async function withLock(
         ...toRow(newQuote, f.businessId),
         // Sending it, or renewing it, starts the count of visits.
         ...(newQuote.sentAt !== current.sentAt ? { viewCount: 0 } : {}),
-        // Another acceptance, or none: the deposit reported for the previous one no longer counts.
-        ...(newQuote.acceptedAt !== current.acceptedAt ? { depositReportedAt: null } : {}),
+        // Another acceptance, none, or a deposit that had not arrived: the one reported before no longer counts.
+        ...(newQuote.acceptedAt !== current.acceptedAt || (current.paidAt && !newQuote.paidAt) ? { depositReportedAt: null } : {}),
       })
       .where(eq(quotes.id, f.id))
       .returning();
@@ -516,11 +516,11 @@ export async function recordVisit(
   });
 }
 
-/** Deletes a quote that has not been sent. The others were already seen by the client and are kept. */
+/** Deletes a quote that has not been sent (see canErase). The others were already seen by the client and are kept. */
 export async function deleteDraft(businessId: string, id: string): Promise<{ ok: true } | { ok: false; reason: "not_found" | "invalid" }> {
   const [f] = await getDb()
     .delete(quotes)
-    .where(and(belongsTo(businessId, id), eq(quotes.status, "draft")))
+    .where(and(belongsTo(businessId, id), eq(quotes.status, "draft"), sql`(${quotes.history} is null or not ${quotes.history} @> '[{"status":"deposit_paid"}]'::jsonb)`))
     .returning({ id: quotes.id });
   if (f) return { ok: true };
   const [exists] = await getDb().select({ id: quotes.id }).from(quotes).where(belongsTo(businessId, id)).limit(1);

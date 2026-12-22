@@ -32,14 +32,17 @@ export function useQuoteMutations(quote: Quote) {
   // The highlighter is only drawn when the status changes here, not on page open.
   const initialStatus = useRef(quote.status);
 
-  // On a status change, the tapped button disappears: focus moves to the next action.
+  // On a status change, the tapped button disappears: focus moves to the next action, once it can be tapped.
   const actionsRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
   useEffect(() => {
-    if (!focusNext.current) return;
+    if (!focusNext.current || pending) return;
     focusNext.current = false;
+    // While it saved, focus was moved somewhere else: it stays there.
+    const at = document.activeElement;
+    if (at && at !== document.body && !actionsRef.current?.contains(at) && !at.closest("[role=alertdialog]")) return;
     actionsRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
-  }, [status]);
+  }, [status, pending]);
 
   async function change(next: QuoteStatus) {
     // It is checked before disabling the button, which releases focus when disabled.

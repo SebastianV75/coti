@@ -3,7 +3,8 @@ import Confirm from "@/components/quote-actions/Confirm";
 import StartDate from "@/components/StartDate";
 import { Button } from "@/components/ui/button";
 import { money2 } from "@/lib/format";
-import { balanceOf } from "@/lib/job-progress";
+import { mxDay } from "@/lib/follow-up";
+import { balanceOf, statusBefore } from "@/lib/job-progress";
 import type { Quote, QuoteStatus } from "@/lib/types";
 
 /**
@@ -54,7 +55,7 @@ export default function AfterDeposit({
     return (
       <>
         {started && finish}
-        {quote.startsOn && !noPhone && whatsApp("Avisarle la fecha por WhatsApp", !started)}
+        {quote.startsOn && quote.startsOn >= (mxDay(new Date()) ?? "") && !noPhone && whatsApp("Avisarle la fecha por WhatsApp", !started)}
         <StartDate quote={quote} variant={quote.startsOn ? "outline" : "default"} size="lg" className="w-full" disabled={busy}>
           <CalendarDaysIcon data-icon="inline-start" />
           {quote.startsOn ? "Cambiar fecha de inicio" : "Poner fecha de inicio"}
@@ -105,13 +106,21 @@ const UNDO: Partial<Record<QuoteStatus, { button: string; title: string; text: s
   },
 };
 
+/** The deposit can be marked without the client having accepted: then undoing it goes back further. */
+const BACK_TO: Partial<Record<QuoteStatus, string>> = {
+  sent: "La cotización vuelve a quedar enviada y tu cliente la puede aceptar en su link.",
+  draft: "La cotización vuelve a ser un borrador.",
+};
+
 /** Corrects a step marked by mistake. The history keeps both. */
-export function UndoStep({ status, balance, busy, onUndo }: { status: QuoteStatus; balance: number; busy: boolean; onUndo: () => void }) {
+export function UndoStep({ quote, status, busy, onUndo }: { quote: Quote; status: QuoteStatus; busy: boolean; onUndo: () => void }) {
   // Paid in full with the deposit: closing it was finishing the job.
-  const undo = UNDO[status === "closed" && balance === 0 ? "finished" : status];
+  const undo = UNDO[status === "closed" && balanceOf(quote) === 0 ? "finished" : status];
   if (!undo) return null;
+  const back = status === "deposit_paid" ? BACK_TO[statusBefore({ ...quote, status }) ?? "accepted"] : undefined;
+  const text = `${back ?? undo.text}${status === "deposit_paid" && quote.startsOn ? " Se quita la fecha de inicio." : ""}`;
   return (
-    <Confirm title={undo.title} text={`${undo.text} Queda en el historial.`} cancel="No, dejarlo así" action="Sí, corregir" onConfirm={onUndo}>
+    <Confirm title={undo.title} text={`${text} Queda en el historial.`} cancel="No, dejarlo así" action="Sí, corregir" onConfirm={onUndo}>
       <Button variant="ghost-muted" size="sm" className="h-11" disabled={busy}>
         <Undo2Icon data-icon="inline-start" />
         {undo.button}

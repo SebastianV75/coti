@@ -231,7 +231,7 @@ export function reminderMessage(q: ReminderQuote, payUrl: string, now: Date = ne
   if (q.status === "deposit_paid") {
     return [
       `${hello} Ya recibí su anticipo de ${money2(q.deposit)} para ${cot}. Gracias.`,
-      `${q.startsOn ? `El trabajo empieza el ${dayText(q.startsOn)}.` : "Su trabajo quedó apartado."} Aquí puede verlo: ${payUrl}`,
+      `${q.startsOn ? `El trabajo ${q.startsOn < (mxDay(now) ?? "") ? "empezó" : "empieza"} el ${dayText(q.startsOn)}.` : "Su trabajo quedó apartado."} Aquí puede verlo: ${payUrl}`,
       "Cualquier duda, con gusto le ayudo.",
     ].join("\n\n");
   }
