@@ -31,7 +31,7 @@ export default function ExampleCoupon({
       <div className="flex min-w-0 items-center gap-2.5 sm:items-start sm:gap-3">
         <TicketIcon aria-hidden className="size-5 shrink-0 -rotate-12 text-primary-text sm:mt-0.5 sm:size-6" />
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 id="example-title" className="type-body-sm font-semibold whitespace-nowrap text-foreground sm:type-heading sm:whitespace-normal">
+          <h2 id="example-title" className="type-body-sm font-semibold text-foreground sm:type-heading">
             {example ? (
               "Ejemplo cargado"
             ) : (
@@ -77,7 +77,7 @@ export default function ExampleCoupon({
               busy: (
                 <>
                   <Spinner />
-                  Cargando ejemplo…
+                  Cargando…
                 </>
               ),
             }}
