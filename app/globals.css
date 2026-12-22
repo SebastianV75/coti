@@ -719,7 +719,7 @@ html:has([data-pending]) [data-slot="topbar"]::after {
 @utility animate-print {
   overflow: clip;
   & > * {
-    animation: print-feed 1.1s linear both;
+    animation: print-feed 0.7s linear both;
   }
 }
 
@@ -838,6 +838,18 @@ html:has([data-pending]) [data-slot="topbar"]::after {
 }
 @utility animate-pulse-dot {
   animation: pulse-dot 1.2s ease-in-out infinite;
+}
+
+/* Coti looking at a photo: a line of light goes down it. Only transform, so it holds with the phone busy. */
+@keyframes scan {
+  from { translate: 0 -100%; }
+  to { translate: 0 100%; }
+}
+@utility animate-scan {
+  animation: scan 1.6s var(--ease-in-out) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
 }
 
 @keyframes wave-bar {

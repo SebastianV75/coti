@@ -16,6 +16,9 @@ export function usePhotos(business: string) {
     notice: null,
   }));
 
+  /** How many times photos were added and are still being reduced. */
+  const [adding, setAdding] = useState(0);
+
   // On leaving, the previews of what is not kept (it already became a quote) are released.
   const shown = useRef(photos);
   useEffect(() => {
@@ -34,7 +37,8 @@ export function usePhotos(business: string) {
     setStatus((prev) => ({ ...prev, notice: null }));
     // All are processed: one that does not open must not take the place of a good one.
     const images = everything.filter((f) => f.type.startsWith("image/"));
-    const compressed = await compressImages(images);
+    setAdding((n) => n + 1);
+    const compressed = await compressImages(images).finally(() => setAdding((n) => n - 1));
     const good = compressed.filter((f) => f !== null);
     const rejected = [
       ...everything.filter((f) => !f.type.startsWith("image/")),
@@ -53,6 +57,7 @@ export function usePhotos(business: string) {
   return {
     photos,
     notice,
+    adding,
     add,
     /** Photos already reduced, from a saved draft: they go before whatever was added meanwhile. */
     restore: (files: File[]) => {
@@ -62,6 +67,11 @@ export function usePhotos(business: string) {
     remove: (url: string) => {
       URL.revokeObjectURL(url);
       setStatus((prev) => ({ photos: prev.photos.filter((x) => x.url !== url), notice: null }));
+    },
+    /** Takes out only these: what was added after handing them over stays. */
+    removeFiles: (files: File[]) => {
+      revoke(shown.current.filter((p) => files.includes(p.file)));
+      setStatus((prev) => ({ ...prev, photos: prev.photos.filter((p) => !files.includes(p.file)) }));
     },
     clear: () => {
       revoke(photos);

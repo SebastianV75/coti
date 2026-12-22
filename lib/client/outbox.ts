@@ -1,6 +1,7 @@
 import { track } from "@/lib/client/analytics";
 import { erase, readAll, whenErased, write } from "@/lib/client/local-db";
-import type { Quote } from "@/lib/types";
+import { PROGRESS_TYPE } from "@/lib/progress-stream";
+import type { AgentProgress, Quote } from "@/lib/types";
 
 /**
  * Quotes on their way to the server. Each one is saved on the phone before it is sent and deleted when its quote
@@ -48,6 +49,8 @@ let owner: string | null = null;
 let items: Pending[] = NONE;
 /** The one the new quote screen is showing: that screen tells its result. */
 let foreground: string | null = null;
+/** That screen, while it follows the work. */
+let onProgress: ((progress: AgentProgress) => void) | null = null;
 let visible: Pending[] = NONE;
 let onReady: ((quote: Quote) => void) | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
@@ -114,11 +117,17 @@ export const forgetBackup = (key: string) => void backups.delete(key);
 
 /**
  * Sends what the new quote screen just captured. Without signal it stays waiting. `draftKeys`: the draft it comes from,
- * which leaves the phone only if the shipment gets saved.
+ * which leaves the phone only if the shipment gets saved. `follow` hears what the server is doing until `release`.
  */
-export function send(business: string, shipment: Shipment, draftKeys: string[] = []): Promise<Outcome> {
+export function send(
+  business: string,
+  shipment: Shipment,
+  draftKeys: string[] = [],
+  follow: ((progress: AgentProgress) => void) | null = null
+): Promise<Outcome> {
   owner ??= business;
   foreground = shipment.key;
+  onProgress = follow;
   update([...items.filter((i) => i.key !== shipment.key), { ...shipment, sending: true }]);
   backups.set(shipment.key, draftKeys);
   write([[recordKey(business, shipment.key), shipment], ...draftKeys.map((k): [string, undefined] => [k, undefined])]).then(
@@ -131,6 +140,7 @@ export function send(business: string, shipment: Shipment, draftKeys: string[] =
 /** The new quote screen stopped showing its shipment: from here on it is like the others. */
 export function release() {
   foreground = null;
+  onProgress = null;
   update(items);
 }
 
@@ -206,6 +216,30 @@ export async function flush(): Promise<void> {
   }
 }
 
+type Answer = { quote?: Quote; demo?: boolean; error?: string; status?: number };
+
+/** Reads the answer line by line, telling about the progress, and returns the last line: the result. */
+async function follow(body: ReadableStream<Uint8Array>, tell: (progress: AgentProgress) => void): Promise<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let rest = "";
+  let last = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    rest += decoder.decode(value, { stream: !done });
+    const lines = rest.split("\n");
+    rest = lines.pop()!;
+    for (const line of lines) {
+      const { progress } = JSON.parse(line) as { progress?: AgentProgress };
+      if (progress) tell(progress);
+      else last = line;
+    }
+    if (done) break;
+  }
+  if (!last) throw new Error("The answer was cut before the result");
+  return last;
+}
+
 async function post(business: string, { key, photos, audio, note }: Shipment): Promise<Outcome> {
   if (!navigator.onLine) return { type: "offline" };
   const form = new FormData();
@@ -218,30 +252,33 @@ async function post(business: string, { key, photos, audio, note }: Shipment): P
   try {
     res = await fetch("/api/quotes", {
       method: "POST",
-      headers: { "Idempotency-Key": key, "Coti-Business": business },
+      headers: { Accept: `${PROGRESS_TYPE}, application/json`, "Idempotency-Key": key, "Coti-Business": business },
       body: form,
     });
-    text = await res.text();
+    const streamed = res.body && res.headers.get("content-type")?.startsWith(PROGRESS_TYPE);
+    text = streamed ? await follow(res.body!, (p) => key === foreground && onProgress?.(p)) : await res.text();
   } catch {
     // No response, or it was cut halfway: the quote may exist, and the key keeps the resend from duplicating it.
     return { type: "offline" };
   }
 
   let fromCoti = true;
-  let data: { quote?: Quote; demo?: boolean; error?: string } = {};
+  let data: Answer = {};
   try {
-    data = JSON.parse(text) as typeof data;
+    data = JSON.parse(text) as Answer;
   } catch {
     fromCoti = false;
     // Something arrived that is not Coti's response (a 502 from the proxy, an HTML page): it is not the person's internet.
   }
+  // Once it is telling its progress the answer is already a 200: what fails afterwards comes inside.
+  const status = data.status ?? res.status;
   if (!res.ok || !data.quote) {
     const message = typeof data.error === "string" ? data.error.trim() : "";
     return {
       type: "rejected",
-      status: res.status,
+      status,
       message: message || "Coti no respondió bien. Inténtalo en un momento.",
-      passing: !isFixable(res.status) && (!fromCoti || res.status === 429 || res.status === 503),
+      passing: !isFixable(status) && (!fromCoti || status === 429 || status === 503),
     };
   }
   track("quote_generated", {

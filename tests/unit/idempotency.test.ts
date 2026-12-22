@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as quotesRoute from "@/app/api/quotes/route";
+import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import { getDb } from "@/lib/db/client";
 import { runs } from "@/lib/db/schema";
 import { listSummaries } from "@/lib/quote-store";
@@ -37,6 +38,37 @@ describe("POST /api/quotes with Idempotency-Key", () => {
     expect((await a.json()).quote.folio).toBe((await b.json()).quote.folio);
     expect(await saved()).toHaveLength(1);
     expect(await countRuns()).toBe(1);
+  });
+
+  it("tells the progress line by line and ends with the same quote the plain answer gives", async () => {
+    const headers = { "Idempotency-Key": randomUUID(), Accept: `${PROGRESS_TYPE}, application/json` };
+    const res = await post(headers);
+    expect(res.headers.get("content-type")).toBe(PROGRESS_TYPE);
+    const lines = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
+    const last = lines.pop();
+    expect(lines[0]).toEqual({ progress: { doing: "look" } });
+    expect(lines.slice(1).map((l) => l.progress.done.id)).toEqual(last.quote.steps.map((s: { id: string }) => s.id));
+    expect(last.quote.items.some((i: object) => "unitCost" in i)).toBe(false);
+    // Already built: there is nothing to tell.
+    const again = await post(headers);
+    expect(again.headers.get("content-type")).toContain("application/json");
+    expect((await again.json()).quote.folio).toBe(last.quote.folio);
+    expect(await countRuns()).toBe(1);
+  });
+
+  it("a cap keeps its HTTP status even when the browser asked for progress", async () => {
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_HOUR", "0");
+    const res = await post({ "Idempotency-Key": randomUUID(), Accept: PROGRESS_TYPE });
+    vi.unstubAllEnvs();
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBeTruthy();
+    expect(await res.json()).toEqual({ error: expect.any(String) });
+  });
+
+  it("if the browser leaves halfway, the quote is still built", async () => {
+    const res = await post({ "Idempotency-Key": randomUUID(), Accept: PROGRESS_TYPE });
+    await res.body!.cancel();
+    await vi.waitFor(async () => expect(await saved()).toHaveLength(1), { timeout: 5000 });
   });
 
   it("another key is another quote, and without a key everything stays the same", async () => {
