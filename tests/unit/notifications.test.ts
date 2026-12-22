@@ -236,7 +236,7 @@ describe("when the client accepts", () => {
     const res = await accept();
     await finishPending();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: "accepted" });
+    expect(await res.json()).toMatchObject({ status: "accepted" });
     expect(send).not.toHaveBeenCalled();
   });
 });

@@ -110,8 +110,8 @@ test.describe("Client link (/pagar/[id])", () => {
   test("the client accepts, sees where to deposit and the owner marks the deposit", { tag: "@smoke" }, async ({ page, client, request }) => {
     const q = await sent(request);
     const collectedBefore = (await listQuotes(request))
-      .filter((x) => x.status === "deposit_paid")
-      .reduce((s, x) => s + x.deposit, 0);
+      .filter((x) => ["deposit_paid", "finished", "closed"].includes(x.status))
+      .reduce((s, x) => s + (x.status === "closed" ? x.total : x.deposit), 0);
     await page.goto(`/cotizacion/${q.id}`);
     await expect(page.getByRole("button", { name: "Me dijo que sí" })).toBeVisible();
 
@@ -146,13 +146,13 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(page.getByRole("main").getByText("Aceptada", { exact: true })).toBeVisible();
     await expect(page.getByText(/Tu cliente la aceptó desde su link el \d+ de \w+/)).toBeVisible();
 
-    // Only the owner says whether the deposit arrived, and it is confirmed because it cannot be undone.
+    // Only the owner says whether the deposit arrived, and it is confirmed first because it is money.
     await page.getByRole("button", { name: "Ya recibí el anticipo" }).click();
     const notice = page.getByRole("alertdialog");
     await expect(notice).toContainText(`¿Ya recibiste ${mx2(q.deposit)}?`);
     await notice.getByRole("button", { name: "Sí, ya lo recibí" }).click();
     await expect(page.getByText("Anticipo cobrado")).toBeVisible();
-    await expect(page.getByText("Anticipo recibido. El trabajo quedó apartado.")).toBeVisible();
+    await expect(page.getByText("Anticipo recibido. Ponle fecha al trabajo.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await expectStatus(request, q.id, "deposit_paid");
@@ -166,7 +166,7 @@ test.describe("Client link (/pagar/[id])", () => {
 
     await page.goto("/");
     await expect(page.getByRole("region", { name: "Resumen" })).toContainText(
-      together("Anticipos cobrados", mx2(collectedBefore + q.deposit))
+      together("Cobrado", mx2(collectedBefore + q.deposit))
     );
   });
 

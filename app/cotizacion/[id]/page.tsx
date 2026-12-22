@@ -113,6 +113,7 @@ export default async function QuotePage({
             clients={clients}
             saved={quote.client}
             copy={copy && absent.name}
+            forBalance={quote.status === "finished"}
           />
         )}
         {asksConcepts && concepts}

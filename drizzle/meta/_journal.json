@@ -64,6 +64,13 @@
       "when": 1797964830209,
       "tag": "0008_negotiated_price",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797965001310,
+      "tag": "0009_after_deposit",
+      "breakpoints": true
     }
   ]
 }

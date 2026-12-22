@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Result } from "axe-core";
 import type { Page, TestInfo } from "@playwright/test";
-import { expect, test } from "./base";
+import { expect, test, settled } from "./base";
 import { ID, label } from "./seed";
 import { A11Y_BASELINE } from "./a11y-baseline";
 import { GUIDES } from "../lib/guides";
@@ -31,16 +31,7 @@ const PUBLIC_PAGES = [
 ];
 
 async function review(page: Page): Promise<Result[]> {
-  // Mid-transition, the measured contrast is not what is seen at the end. The ones driven by scroll
-  // do not finish on their own (and do not touch opacity): only the timed ones are awaited.
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.timeline === document.timeline && a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => {}))
-    )
-  );
+  await settled(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
