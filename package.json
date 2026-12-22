@@ -27,6 +27,7 @@
     "next": "15.5.29",
     "nodemailer": "^10.6.7",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.7.284",
     "pg": "^8.23.1",
     "posthog-js": "^1.464.2",
     "posthog-node": "^6.10.1",

@@ -61,9 +61,10 @@ export default function QuoteInProgress({
                       <li key={l.key} className="flex items-baseline gap-2 py-2.5">
                         <span className="type-caption min-w-0 text-foreground">{l.concept}</span>
                         <span className="leader" />
-                        <span className="type-caption tnum shrink-0 font-semibold text-foreground">
-                          {money(parseAmount(l.price) ?? 0)}
-                          <span className="type-code font-normal text-muted-foreground"> /{l.unit}</span>
+                        <span className="type-caption tnum flex shrink-0 items-baseline font-semibold text-foreground">
+                          {/* A price still missing is a blank line, never $0. */}
+                          {parseAmount(l.price) ? money(parseAmount(l.price) ?? 0) : <RowLine className="w-10" />}
+                          <span className="type-code font-normal whitespace-pre text-muted-foreground"> /{l.unit}</span>
                         </span>
                       </li>
                     ))

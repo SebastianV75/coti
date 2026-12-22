@@ -1,6 +1,13 @@
+import { cpSync } from "node:fs";
 import type { NextConfig } from "next";
 import { PREFETCH_TTL_S } from "./lib/client/prefetch";
 import { headerRules } from "./lib/security/headers";
+
+// Decoders for scanned PDFs (lib/client/pdf-pages.ts). pdf.js asks for them by name, so they cannot go through
+// the bundler; copied from the package, they are always of the installed version.
+for (const file of ["openjpeg_nowasm_fallback.js", "jbig2_nowasm_fallback.js"]) {
+  cpSync(`node_modules/pdfjs-dist/wasm/${file}`, `public/pdfjs/${file}`);
+}
 
 const nextConfig: NextConfig = {
   output: "standalone",

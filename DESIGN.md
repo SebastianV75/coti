@@ -119,8 +119,8 @@ Before creating something, check whether it already exists:
 | List that adds or removes rows | `AnimatedList` |
 | Taking or uploading photos | `PhotoDropzone`. Another tile next to it uses its `dropTile` and `dropTileIcon` |
 | Way of adding that stays closed in a list | `AddOption`: icon, name and one line; several go in the same card |
-| Reading prices from a photo or a dictation | `PriceReader`. It only reads; whoever uses it shows the rows |
-| Reviewing rows that the AI read | `EditablePriceRows`. What could not be read stays empty and marked, never with an estimated value, and nothing is saved without the person's button |
+| Reading prices from a photo, a PDF or a dictation | `PriceReader`. It only reads; whoever uses it shows the rows and says, in `alternative`, what can be done on that screen while the AI is not available |
+| Reviewing rows that the AI read | `EditablePriceRows`. What could not be read stays empty and marked, never with an estimated value, and nothing is saved without the person's button. A concept that is already in the list says its current price and only changes if the person presses "Cambiar a…" |
 
 ### Adding one from shadcn
 

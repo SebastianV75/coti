@@ -18,10 +18,16 @@ export const dropTile =
 export default function PhotoDropzone({
   title,
   note,
+  accept = "image/*",
+  uploadText = "Subir foto",
   onFiles,
 }: {
   title: string;
   note: string;
+  /** What can be chosen from the files; the camera only gives photos. */
+  accept?: string;
+  /** Name of the gallery button with a finger. */
+  uploadText?: string;
   onFiles: (files: FileList) => void;
 }) {
   const [dragging, setDragging] = useState(false);
@@ -55,14 +61,14 @@ export default function PhotoDropzone({
           dragging ? "border-primary bg-primary-soft" : "hover:border-foreground/60"
         )}
       >
-        <input type="file" accept="image/*" multiple className="sr-only" onChange={pick} />
+        <input type="file" accept={accept} multiple className="sr-only" onChange={pick} />
         <span className={cn(dropTileIcon, dragging ? "scale-110" : "group-hover/drop:scale-105")}>
           <CameraIcon aria-hidden className="size-5 pointer-coarse:hidden" />
           <ImagesIcon aria-hidden className="hidden size-5 pointer-coarse:block" />
         </span>
         <span className="type-body font-semibold text-foreground pointer-coarse:hidden">{title}</span>
         <span className="type-caption text-muted-foreground pointer-coarse:hidden">{note}</span>
-        <span className="type-body hidden font-semibold text-foreground pointer-coarse:inline">Subir foto</span>
+        <span className="type-body hidden font-semibold text-foreground pointer-coarse:inline">{uploadText}</span>
       </label>
     </div>
   );
