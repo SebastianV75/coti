@@ -24,6 +24,8 @@ export function useVoiceNote({
   const [recording, setRecording] = useState(false);
   /** The phone is asking for permission to use the microphone. */
   const [asking, setAsking] = useState(false);
+  /** The permission may be answered late or never: only the latest request, and with the screen open, can record. */
+  const request = useRef(0);
 
   const live = useRef({ audio, audioUrl });
   useEffect(() => {
@@ -49,6 +51,9 @@ export function useVoiceNote({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      // It is a counter, not an element: its latest value is the one that matters.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      request.current++;
       // Leaving mid-recording ends it: the microphone is turned off and what was recorded is kept.
       recorder.current?.stop();
       if (timer.current) clearInterval(timer.current);
@@ -76,11 +81,13 @@ export function useVoiceNote({
   };
 
   const record = async () => {
-    // A second tap while the permission is on screen would open another recorder.
-    if (asking) return;
+    const mine = ++request.current;
+    // A second tap while the phone asks cancels it: whoever does not want to answer can still send the rest.
+    if (asking) return setAsking(false);
     try {
       setAsking(true);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (mine !== request.current) return stream.getTracks().forEach((t) => t.stop());
       chunks.current = [];
       // Safari on iPhone does not record webm: there we use mp4.
       const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) =>
@@ -119,11 +126,12 @@ export function useVoiceNote({
       setSeconds(0);
       timer.current = setInterval(() => setSeconds((s) => s + 1), 1000);
     } catch {
+      if (mine !== request.current) return;
       onError(
         "No se pudo usar el micrófono. Dale permiso al navegador o escribe la nota en el paso 3."
       );
     } finally {
-      setAsking(false);
+      if (mine === request.current) setAsking(false);
     }
   };
 
