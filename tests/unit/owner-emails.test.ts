@@ -2,13 +2,14 @@ import { eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as avisosRoute from "@/app/api/avisos/route";
+import * as acceptRoute from "@/app/api/pagar/[id]/aceptar/route";
 import * as receiptRoute from "@/app/api/pagar/[id]/comprobante/route";
 import { businessOfUser, saveBusiness } from "@/lib/business-store";
 import { getDb } from "@/lib/db/client";
 import { businesses, quotes, user } from "@/lib/db/schema";
 import { acceptedEmail, depositReportedEmail } from "@/lib/owner-email";
 import { NOTICE_EMAIL_QUOTAS } from "@/lib/owner-notices";
-import { transitionQuote } from "@/lib/quote-store";
+import { clientVersion, transitionQuote } from "@/lib/quote-store";
 import { canTransition } from "@/lib/schemas";
 import { BUSINESS, acceptAsClient, account, createAccount, ctxId, makeQuote, readStored, request, save, setupDb } from "./helpers";
 
@@ -129,6 +130,15 @@ describe("when the client accepts", () => {
     expect(emails().map((m) => m.to)).toEqual([[account().email]]);
   });
 
+  it("the owner in 'Vista del cliente' without their session gets nothing either", async () => {
+    const version = clientVersion((await readStored("sent"))!);
+    const body = JSON.stringify({ version, ownerPreview: true });
+    const res = await acceptRoute.POST(request("/api/pagar/sent/aceptar", { method: "POST", body, cookie: "" }), ctxId("sent"));
+    await finishPending();
+    expect(res.status).toBe(200);
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("a failed email changes nothing for the client and leaves no personal data in the log", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     post.mockImplementation(async () => new Response(`{"message":"invalid <${account().email}>"}`, { status: 422 }));
@@ -200,15 +210,15 @@ describe("when the client says they made the deposit", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it(`a business receives at most ${NOTICE_EMAIL_QUOTAS.byBusiness} per hour`, async () => {
+  it(`a business receives at most ${NOTICE_EMAIL_QUOTAS.byBusinessDay} per day`, async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    for (let i = 0; i < NOTICE_EMAIL_QUOTAS.byBusiness + 3; i++) {
+    for (let i = 0; i < NOTICE_EMAIL_QUOTAS.byBusinessDay + 3; i++) {
       await getDb().update(quotes).set({ depositReportedAt: null });
       await report();
       await finishPending();
     }
-    expect(emails()).toHaveLength(NOTICE_EMAIL_QUOTAS.byBusiness);
-    expect(log.mock.calls.join(" ")).toContain("hourly cap");
+    expect(emails()).toHaveLength(NOTICE_EMAIL_QUOTAS.byBusinessDay);
+    expect(log.mock.calls.join(" ")).toContain("cap reached");
   });
 });
 

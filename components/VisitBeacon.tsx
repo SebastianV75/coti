@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { OWNER_PREVIEW, VISIT_DWELL_MS } from "@/lib/quote-views";
+import { useEffect } from "react";
+import { isOwnerPreview } from "@/lib/client/owner-preview";
+import { VISIT_DWELL_MS } from "@/lib/quote-views";
 
 /**
  * Tells the server that someone is looking at the quote. The browser does it, not the page render, so that
@@ -9,17 +10,8 @@ import { OWNER_PREVIEW, VISIT_DWELL_MS } from "@/lib/quote-views";
  * sent: the server decides whether it is a new visit or the same one.
  */
 export default function VisitBeacon({ id }: { id: string }) {
-  const ownerPreview = useRef(false);
-
   useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.has(OWNER_PREVIEW)) {
-      ownerPreview.current = true;
-      // Copied from the address bar, the link has to work as the client's.
-      url.searchParams.delete(OWNER_PREVIEW);
-      window.history.replaceState(null, "", url);
-    }
-    if (ownerPreview.current) return;
+    if (isOwnerPreview(id)) return;
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     // No signal: it is tried again when it returns or when the person comes back to the page.

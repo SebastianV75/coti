@@ -8,6 +8,7 @@ import type { QuoteClient } from "@/lib/profit";
 import { depositLabel } from "@/lib/deposit";
 import { money2, number, TEXT, unitPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
+import { isOwnerPreview } from "@/lib/client/owner-preview";
 import { paymentLink, share, useCanShare } from "@/lib/client/send";
 import CopyButton from "@/components/CopyButton";
 import Logo from "@/components/Logo";
@@ -39,7 +40,6 @@ export default function ClientView({
   validity,
   overdue,
   toConfirm,
-  ownerPreview = false,
 }: {
   quote: QuoteClient;
   /** Fingerprint of this version (clientVersion): if the business changed it, the server does not accept it. */
@@ -54,8 +54,6 @@ export default function ClientView({
   overdue: boolean;
   /** What is confirmed at the site visit, without the client's details. */
   toConfirm: string[];
-  /** The owner opened it with "Vista del cliente": what they tap is not told to them as if it were the client. */
-  ownerPreview?: boolean;
 }) {
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
   const [busy, setBusy] = useState(false);
@@ -96,7 +94,7 @@ export default function ClientView({
       const res = await fetch(`/api/pagar/${quote.id}/aceptar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version }),
+        body: JSON.stringify({ version, ...(isOwnerPreview(quote.id) ? { ownerPreview: true } : {}) }),
       });
       if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
       else {
@@ -115,7 +113,7 @@ export default function ClientView({
    * when the phone switches apps. If it fails nothing is shown: the receipt itself goes through WhatsApp.
    */
   function reportDeposit() {
-    if (ownerPreview) return;
+    if (isOwnerPreview(quote.id)) return;
     void fetch(`/api/pagar/${quote.id}/comprobante`, { method: "POST", keepalive: true }).catch(() => undefined);
   }
 

@@ -65,3 +65,15 @@ test("the owner turns the emails off and on in Mi negocio", { tag: "@mobile" }, 
   await expect(page.getByText("Avisos por correo activados", { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test("what the owner taps in Vista del cliente is not told as the client's, also after reloading", async ({ client, request }) => {
+  const q = await sent(request);
+  await client.goto(`/pagar/${q.id}?vista=negocio`);
+  await expect(client).toHaveURL(new RegExp(`/pagar/${q.id}$`));
+  await client.getByRole("button", { name: "Acepto la cotización" }).click();
+  await expect(client.getByText("Usted aceptó la cotización")).toBeVisible();
+  await client.reload();
+  await Promise.all([client.waitForEvent("popup"), client.getByRole("link", { name: "Mandar mi comprobante" }).click()]);
+  await client.waitForTimeout(1_500);
+  expect(await noticesOf(q.folio)).toHaveLength(0);
+});

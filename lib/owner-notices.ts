@@ -13,10 +13,10 @@ import { userOf } from "./session";
  */
 
 /**
- * Cap on top of "once per event": someone could accept and reopen their own quotes in a loop and use up the
- * sending quota that the access codes also need.
+ * Cap on top of "once per event": an account that accepts and reopens its own quotes in a loop does not spend, on its
+ * own, the sending quota that the access codes also need. Per business and day; for the whole app, per hour.
  */
-export const NOTICE_EMAIL_QUOTAS = { byBusiness: 30, global: 500 } as const;
+export const NOTICE_EMAIL_QUOTAS = { byBusinessDay: 40, globalHour: 500 } as const;
 const HOUR = 3_600_000;
 const byBusiness = new MemoryRateStore(5_000);
 const global = new MemoryRateStore(1);
@@ -36,10 +36,10 @@ async function emailOwner(businessId: string, email: (origin: string) => OwnerEm
     const to = await noticeEmailOf(businessId);
     if (!to) return;
     if (
-      !byBusiness.hitSync(businessId, NOTICE_EMAIL_QUOTAS.byBusiness, HOUR).ok ||
-      !global.hitSync("global", NOTICE_EMAIL_QUOTAS.global, HOUR).ok
+      !byBusiness.hitSync(businessId, NOTICE_EMAIL_QUOTAS.byBusinessDay, 24 * HOUR).ok ||
+      !global.hitSync("global", NOTICE_EMAIL_QUOTAS.globalHour, HOUR).ok
     ) {
-      console.error("[coti] email notice skipped: hourly cap reached");
+      console.error("[coti] email notice skipped: cap reached");
       return;
     }
     await sendEmail({ to, ...email(publicUrl()) });

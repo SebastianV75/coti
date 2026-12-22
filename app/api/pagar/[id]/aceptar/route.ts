@@ -18,7 +18,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const id = parseId((await params).id);
     // The version the client saw (clientVersion): without it, nothing is accepted blindly.
-    const body = (await readJsonLimited(req, 1024)) as { version?: unknown } | null;
+    const body = (await readJsonLimited(req, 1024)) as { version?: unknown; ownerPreview?: unknown } | null;
     const version = typeof body?.version === "string" ? body.version : "";
     const r = await acceptByClient(id, version);
     if (!r.ok) {
@@ -32,7 +32,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
     const { notifyTo, quote } = r;
     // After responding: the client does not wait for the push service nor see its failures.
-    if (notifyTo) inBackground(() => tellOwner(req.headers, notifyTo, quote));
+    // `ownerPreview`: the owner opened "Vista del cliente" in a browser without their session.
+    if (notifyTo && body?.ownerPreview !== true) inBackground(() => tellOwner(req.headers, notifyTo, quote));
     return NextResponse.json({ status: quote.status });
   } catch (err) {
     return toErrorResponse(err, "POST /api/pagar/[id]/aceptar");

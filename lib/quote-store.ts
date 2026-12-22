@@ -301,8 +301,8 @@ async function withLock(
         ...toRow(newQuote, f.businessId),
         // Sending it, or renewing it, starts the count of visits.
         ...(newQuote.sentAt !== current.sentAt ? { viewCount: 0 } : {}),
-        // Without an acceptance there is no deposit to report: the next acceptance starts clean.
-        ...(newQuote.acceptedAt ? {} : { depositReportedAt: null }),
+        // Another acceptance, or none: the deposit reported for the previous one no longer counts.
+        ...(newQuote.acceptedAt !== current.acceptedAt ? { depositReportedAt: null } : {}),
       })
       .where(eq(quotes.id, f.id))
       .returning();

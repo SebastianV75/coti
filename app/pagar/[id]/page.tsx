@@ -8,7 +8,6 @@ import { termsOf } from "@/lib/business";
 import { forClient } from "@/lib/profit";
 import { longDate, money2 } from "@/lib/format";
 import { clientMissing } from "@/lib/client-details";
-import { OWNER_PREVIEW } from "@/lib/quote-views";
 import { expiresAt, alreadyExpired } from "@/lib/follow-up";
 
 // A single read per request for the metadata and the page.
@@ -37,10 +36,8 @@ export async function generateMetadata({
 
 export default async function PayPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
   const r = await loadQuote(id);
@@ -64,7 +61,6 @@ export default async function PayPage({
         overdue={alreadyExpired(quote.createdAt, validityDays)}
         // Name and phone are not client questions, and the demo notices are only for the owner.
         toConfirm={clientMissing(quote.missing)}
-        ownerPreview={OWNER_PREVIEW in (await searchParams)}
       />
     </main>
   );

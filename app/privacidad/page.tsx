@@ -149,7 +149,7 @@ export default function PrivacyPage() {
           <p>
             El negocio que le cotizó puso en Coti su nombre, su teléfono y los datos del trabajo. Coti guarda también la
             fecha en que acepta, cuándo y cuántas veces abre su link y cuándo toca Mandar mi comprobante, y se lo avisa a ese
-            negocio. No necesita cuenta. Cuando abre su link, usamos PostHog, con servidores en Estados
+            negocio. Ese aviso sale por correo con Resend y lleva su nombre, el folio y los montos. No necesita cuenta. Cuando abre su link, usamos PostHog, con servidores en Estados
             Unidos, para medir el uso, grabar la visita con el contenido de la cotización oculto y registrar errores. No
             usamos sus datos para nada más.
           </p>
