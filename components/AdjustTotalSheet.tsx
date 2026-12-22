@@ -171,7 +171,7 @@ export default function AdjustTotalSheet({
                 enterKeyHint="done"
                 autoComplete="off"
                 maxLength={14}
-                className={cn("type-amount tnum h-16", type === "percent" ? "pr-12" : "pl-10")}
+                className={cn("tnum h-16 text-3xl font-bold", type === "percent" ? "pr-12" : "pl-10")}
                 value={value}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => {

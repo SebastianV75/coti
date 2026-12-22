@@ -30,6 +30,8 @@ export function useLazySheet<P>(load: () => Promise<ComponentType<P>>) {
     try {
       const Comp = SheetView ?? (await load());
       setSheetView(() => Comp);
+      // On phones the notices sit where the sheet has its buttons.
+      toast.dismiss();
       setOpen(true);
     } catch {
       toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
