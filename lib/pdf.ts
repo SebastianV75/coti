@@ -338,7 +338,9 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   // ── Totals ────────────────────────────────────────────────────────────────
   const inWords = totalInWords(quote.total);
   const wordsLines = wrapText(italic, 9, inWords, 270);
-  const totalsH = Math.max(86, 30 + wordsLines.length * 12.5);
+  // The discount has its own row and pushes down the rest.
+  const shift = quote.discount ? 16 : 0;
+  const totalsH = Math.max(86 + shift, 30 + wordsLines.length * 12.5);
   y -= 16;
   ensure(totalsH + 4);
 
@@ -348,10 +350,11 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     putRight(regular, value, R, yy, 9.5, INK);
   };
   trow("Subtotal", money2(quote.subtotal), y - 9);
-  trow("IVA 16%", money2(quote.iva), y - 25);
-  rule(y - 36, 0.8, INK, tLeft, R);
-  put(bold, "Total", tLeft, y - 55, 12, INK);
-  putRight(bold, money2(quote.total), R, y - 55, 15, INK);
+  if (quote.discount) trow("Descuento", `-${money2(quote.discount)}`, y - 25);
+  trow("IVA 16%", money2(quote.iva), y - 25 - shift);
+  rule(y - 36 - shift, 0.8, INK, tLeft, R);
+  put(bold, "Total", tLeft, y - 55 - shift, 12, INK);
+  putRight(bold, money2(quote.total), R, y - 55 - shift, 15, INK);
 
   if (inWords) {
     put(bold, "TOTAL CON LETRA", M, y - 9, 7.5, MUTED);

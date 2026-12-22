@@ -122,6 +122,7 @@ export default function QuoteTicket({
           </div>
           <dl className="flex w-full max-w-[320px] flex-col gap-1.5">
             <Row label="Subtotal" value={money2(quote.subtotal)} />
+            {quote.discount ? <Row label="Descuento" value={`−${money2(quote.discount)}`} /> : null}
             <Row label="IVA 16%" value={money2(quote.iva)} />
             <Row label="Total" value={money2(quote.total)} strong />
           </dl>

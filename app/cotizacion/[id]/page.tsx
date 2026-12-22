@@ -16,7 +16,7 @@ import { cache } from "react";
 import DuplicateQuote from "@/components/DuplicateQuote";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isCopy, withoutCurrentPrice } from "@/lib/duplicate-quote";
-import { getQuote, listPreviousClients } from "@/lib/quote-store";
+import { getQuote, listPreviousClients, priceVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { isOverdue } from "@/lib/follow-up";
 import { requireBusiness } from "@/lib/session";
@@ -55,7 +55,9 @@ export default async function QuotePage({
   const business = await requireBusiness();
   const terms = termsOf(quote, business);
   const overdue = isOverdue(quote.status, quote.createdAt, terms.validityDays);
+  // Without the discount: the notices take it off themselves, with the one being written.
   const costs = estimatedProfit(quote.items);
+  const version = priceVersion(quote);
   const absent = detailsToComplete(quote);
   const editable = editableLineItems(quote.status);
   const [prices, clients] = await Promise.all([
@@ -75,7 +77,7 @@ export default async function QuotePage({
   // At $0.00 and with no quantities to ask for: the first thing is to choose the concepts.
   const noConcepts = editable && quote.items.length === 0;
   const asksConcepts = noConcepts && quantities.length === 0;
-  const concepts = <AddConcepts quoteId={quote.id} catalog={catalog} />;
+  const concepts = <AddConcepts quoteId={quote.id} version={version} catalog={catalog} />;
   // What the "Coti pregunta" card asks is not repeated in the site visit list.
   const asked = new Set(quantities.map((c) => c.missingItem));
   const toConfirm = removeMissing(quote.missing, { name: true, phone: true }).filter((f) => !asked.has(f));
@@ -106,6 +108,8 @@ export default async function QuotePage({
             absent={absent}
             quantities={quantities}
             lineItems={quote.items.map((it) => it.quantity)}
+            version={version}
+            agreedTotal={quote.discountRule?.type === "total"}
             clients={clients}
             saved={quote.client}
             copy={copy && absent.name}
@@ -120,6 +124,11 @@ export default async function QuotePage({
           deposit={
             editable && quote.total > 0
               ? { cost: costs.noCost === 0 ? costs.cost : null, paymentTerms: terms.paymentTerms }
+              : null
+          }
+          prices={
+            editable && quote.total > 0
+              ? { version, costs: costs.withCost ? { cost: costs.cost, sale: costs.sale, noCost: costs.noCost } : null }
               : null
           }
         />
@@ -152,7 +161,7 @@ export default async function QuotePage({
         </Button>
 
         {editable ? (
-          <EditQuote quote={noCosts(quote)} catalog={catalog} header={header} actions={duplicate} clients={clients}>
+          <EditQuote quote={noCosts(quote)} version={version} catalog={catalog} header={header} actions={duplicate} clients={clients}>
             {body}
           </EditQuote>
         ) : (

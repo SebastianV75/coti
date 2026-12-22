@@ -10,11 +10,11 @@ import { standardMessage } from "./pricing";
 import { getDb, type Executor } from "./db/client";
 import { quotes, businesses } from "./db/schema";
 import { applyDetails } from "./edit-details";
-import { applyLineItems, editableLineItems } from "./edit-line-items";
+import { applyPrices, editableLineItems } from "./edit-line-items";
 import { AppError } from "./errors";
 import { folioOf } from "./folio";
 import { forClient } from "./profit";
-import { money2 } from "./format";
+import { money2, round2 } from "./format";
 import { VISIT_WINDOW_MS } from "./quote-views";
 import type { QuoteSummary } from "./quote-summary";
 import type { EditQuoteBody } from "./schemas";
@@ -47,6 +47,15 @@ function viewsOf(f: Pick<Row, "status" | "viewCount" | "firstViewedAt" | "lastVi
   };
 }
 
+/**
+ * While a deploy rolls out, the previous version can save new totals and leave the discount it does not know about. Its
+ * totals have no discount, so that is what counts: what the client sees always adds up.
+ */
+function discountOf(f: Pick<Row, "subtotal" | "discount" | "discountRule" | "iva" | "total">): Pick<Quote, "discount" | "discountRule"> {
+  if (!f.discountRule || round2(f.subtotal - f.discount + f.iva) !== f.total) return {};
+  return { discount: f.discount, discountRule: f.discountRule };
+}
+
 function aQuote(f: Row): Quote {
   return {
     id: f.id,
@@ -57,6 +66,7 @@ function aQuote(f: Row): Quote {
     job: f.job,
     items: f.items,
     subtotal: f.subtotal,
+    ...discountOf(f),
     iva: f.iva,
     total: f.total,
     deposit: f.deposit,
@@ -115,6 +125,8 @@ function toRow(q: Quote, businessId: string): typeof quotes.$inferInsert {
     steps: clean.steps,
     missing: clean.missing?.length ? clean.missing : null,
     subtotal: clean.subtotal,
+    discount: clean.discountRule ? (clean.discount ?? 0) : 0,
+    discountRule: clean.discountRule ?? null,
     iva: clean.iva,
     total: clean.total,
     deposit: clean.deposit,
@@ -327,7 +339,7 @@ export async function transitionQuote(
     if (q.status === next) return {};
     const reopens = q.status === "lost";
     if (reopens && next !== statusOnReopen(q)) return null;
-    if (ASK_CONCEPTS.includes(next) && !q.items.length) return "no_concepts";
+    if (ASK_CONCEPTS.includes(next) && !(q.total > 0)) return "no_concepts";
     const now = new Date();
     return {
       status: next,
@@ -346,6 +358,13 @@ export async function transitionQuote(
       ...(next === "draft" || next === "sent" ? { acceptedAt: undefined, acceptedByClient: undefined } : {}),
     };
   });
+}
+
+/** Fingerprint of the line items and the discount the owner is editing: someone else's change in between is not overwritten. */
+export function priceVersion(q: Pick<Quote, "items" | "discountRule">): string {
+  const items = q.items.map((i) => [i.description, i.quantity, i.unit, i.unitPrice]);
+  const rule = q.discountRule && [q.discountRule.type, q.discountRule.value];
+  return createHash("sha256").update(JSON.stringify([items, rule ?? null])).digest("base64url");
 }
 
 /**
@@ -508,20 +527,23 @@ export async function completeClientDetails(
 }
 
 /**
- * Saves what the owner corrected: the line items, with their totals (lib/edit-line-items.ts), and the
+ * Saves what the owner corrected: the line items and the discount, with their totals (lib/edit-line-items.ts), and the
  * client and job details (lib/edit-details.ts). All or nothing. Only in draft or sent:
  * accepted is already an agreement. Invalid data throws AppError 400.
  */
 export async function editQuote(
   businessId: string,
   id: string,
-  { lineItems, details }: EditQuoteBody,
+  { lineItems, details, discount, version }: EditQuoteBody,
   catalog: readonly PriceEntry[]
 ): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q) => {
     if (!editableLineItems(q.status)) return null;
+    // Line items go by position: with other ones underneath, a price would land on the wrong concept.
+    if (version !== undefined && version !== priceVersion(q)) return "change";
     const withDetails = details ? applyDetails(q, details) : {};
-    return { ...withDetails, ...(lineItems ? applyLineItems({ ...q, ...withDetails }, lineItems, catalog) : {}) };
+    const prices = lineItems || discount !== undefined ? applyPrices({ ...q, ...withDetails }, { lineItems, discount }, catalog) : {};
+    return { ...withDetails, ...prices };
   });
 }
 

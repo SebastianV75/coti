@@ -52,8 +52,8 @@ export async function share(data: ShareData): Promise<"shared" | "cancelled" | "
 export const paymentLink = (origin: string, id: Quote["id"]) => `${origin}/pagar/${id}`;
 
 /** The message the quote is sent with the first time. */
-export function quoteMessage(q: Pick<Quote, "message" | "folio" | "total" | "deposit">, payUrl: string): string {
-  return `${q.message}\n\nAquí está la cotización ${q.folio}: ${payUrl}\n\nTotal ${money2(q.total)} · Anticipo ${money2(
+export function quoteMessage(q: Pick<Quote, "message" | "folio" | "total" | "deposit" | "discount">, payUrl: string): string {
+  return `${q.message}\n\nAquí está la cotización ${q.folio}: ${payUrl}\n\n${q.discount ? "Total con descuento" : "Total"} ${money2(q.total)} · Anticipo ${money2(
     q.deposit
   )}`;
 }

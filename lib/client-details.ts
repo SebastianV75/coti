@@ -86,13 +86,19 @@ export function removeMissing(
 /** What the client sees in place of the demo notice: the example area does go into the price. */
 export const MEASUREMENTS_NOTICE = "Las medidas se confirman en la visita.";
 
+/** Start of the notice lib/pricing.ts writes when the note asked for other prices. It quotes the note. */
+export const PRICE_NOTICE = "La nota menciona precios o pide cambiarlos";
+/** The same notice in the AI's words. */
+const ASKS_OTHER_PRICES = /^la nota (menciona|pide cambiar)\b.*\bprecios?\b/i;
+
 /**
  * What the client sees in "Por confirmar en la visita" (their page and the PDF): without name or
- * phone, which the owner completes in the app. The demo-mode notice stays for the owner; the
+ * phone, which the owner completes in the app, and without what the note said about prices, which
+ * repeats the owner's own words. The demo-mode notice stays for the owner; the
  * client sees that the measurements are confirmed at the visit.
  */
 export function clientMissing(missing: string[] | undefined): string[] {
-  return removeMissing(missing, { name: true, phone: true }).map((f) =>
-    f.includes(DEMO_MARK) ? MEASUREMENTS_NOTICE : f
-  );
+  return removeMissing(missing, { name: true, phone: true })
+    .filter((f) => !ASKS_OTHER_PRICES.test(f.trim()))
+    .map((f) => (f.includes(DEMO_MARK) ? MEASUREMENTS_NOTICE : f));
 }

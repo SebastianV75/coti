@@ -1,14 +1,17 @@
+import { PRICE_NOTICE } from "./client-details";
 import { AppError } from "./errors";
+import { checkDiscount } from "./discount";
 import { calculateTotals, quantityLimit, norm, lineTotal } from "./pricing";
 import { number, round2, unitPlural } from "./format";
 import type { EditedLineItem } from "./schemas";
-import type { LineItem, PriceEntry, Quote } from "./types";
+import type { DiscountRule, LineItem, PriceEntry, Quote } from "./types";
 
 /**
- * The owner corrects the line items Coti built: changes quantities, removes line items or adds
- * concepts from "Mis precios". Prices never come from the browser: what was already there keeps
- * its stored price and cost; what is added takes those of the current catalog. The totals
- * come from `calculateTotals`, the same calculation the agent uses.
+ * The owner corrects the line items Coti built: changes quantities and unit prices, removes line items, adds concepts
+ * from "Mis precios" or free-form ones, and agrees a discount. Only the owner sets a price by hand; without one, what
+ * was already there keeps its stored price and what is added takes the current catalog's. Costs and totals never come
+ * from the browser: the totals come from `calculateTotals`, the same calculation the agent uses. None of this changes
+ * "Mis precios".
  */
 
 /** States in which the line items can still be corrected. */
@@ -37,6 +40,7 @@ const ASKS_QUANTITY = [
   "Cantidad fuera de lo normal en ",
   "Confirmar en la visita: ",
 ];
+const OUTSIDE = "No está en tu catálogo: ";
 const NO_CONCEPTS = "No encontré conceptos de tu catálogo para este trabajo";
 
 /**
@@ -51,6 +55,11 @@ export function removeResolvedMissing(
 ): string[] {
   return (missing ?? []).filter((f) => {
     if (hasLineItems && f.startsWith(NO_CONCEPTS)) return false;
+    // "No está en tu catálogo: Barandal (3 ml)": the owner added it as a free-form concept.
+    if (f.startsWith(OUTSIDE)) {
+      const asked = norm(f.slice(OUTSIDE.length).replace(/ \([^()]*\)$/, ""));
+      return !resolvedConcepts.some((d) => norm(d) === asked);
+    }
     return !resolvedConcepts.some((d) => ASKS_QUANTITY.some((p) => f.startsWith(p)) && f.includes(`"${d}"`));
   });
 }
@@ -111,7 +120,33 @@ export function lineItemFrom(entry: PriceEntry, quantity: number): LineItem {
   };
 }
 
-export type EditedLineItems = Pick<Quote, "items" | "subtotal" | "iva" | "total" | "deposit" | "missing">;
+type Totals = Pick<Quote, "subtotal" | "discount" | "discountRule" | "iva" | "total" | "deposit">;
+export type EditedLineItems = Totals & Pick<Quote, "items" | "missing">;
+
+/**
+ * Line items and discount of one save. `discount`: a new one, null to remove it, undefined to leave the one there is.
+ * An agreed total only survives a change of line items if the owner sends it again: it was agreed for other work, and
+ * keeping it would give away what is added. A discount that no longer fits throws AppError 400.
+ */
+export function applyPrices(
+  quote: Pick<Quote, "items" | "missing" | "depositRule" | "discountRule">,
+  { lineItems, discount }: { lineItems?: readonly EditedLineItem[]; discount?: DiscountRule | null },
+  catalog: readonly PriceEntry[]
+): Totals & Partial<EditedLineItems> {
+  const edited = lineItems && applyLineItems(quote, lineItems, catalog);
+  const items = edited?.items ?? quote.items;
+  // A line item left as it was is the same object (applyLineItems): saving without changes keeps the agreement.
+  const changed = items.length !== quote.items.length || items.some((it, i) => it !== quote.items[i]);
+  const kept = changed && quote.discountRule?.type === "total" ? undefined : quote.discountRule;
+  const rule = discount === undefined ? kept : (discount ?? undefined);
+  const totals = calculateTotals(items, quote.depositRule, rule);
+  if (rule) checkDiscount(totals.subtotal, rule);
+  const missing = rule && discount ? withoutPriceNotice(edited?.missing ?? quote.missing) : edited?.missing;
+  return { ...edited, ...totals, discountRule: rule, ...(missing ? { missing } : {}) };
+}
+
+/** It no longer holds once the owner sets the prices. */
+const withoutPriceNotice = (missing: readonly string[] | undefined) => (missing ?? []).filter((f) => !f.startsWith(PRICE_NOTICE));
 
 /**
  * Applies the edit to a quote and returns what changes. Throws AppError 400 if a line item
@@ -119,31 +154,32 @@ export type EditedLineItems = Pick<Quote, "items" | "subtotal" | "iva" | "total"
  * It does not check the status: that is up to whoever saves (see editQuote in lib/quote-store.ts).
  */
 export function applyLineItems(
-  quote: Pick<Quote, "items" | "missing" | "depositRule">,
+  quote: Pick<Quote, "items" | "missing">,
   lineItems: readonly EditedLineItem[],
   catalog: readonly PriceEntry[]
-): EditedLineItems {
+): Pick<Quote, "items" | "missing"> {
   const items: LineItem[] = [];
   const resolvedConcepts: string[] = [];
   const usedItems = new Set<number>();
   const added = new Set<string>();
+  let pricesSet = false;
 
   for (const p of lineItems) {
     if (p.lineItem !== undefined) {
       const prev = quote.items[p.lineItem];
       if (!prev) throw new AppError("Esa partida ya no está en la cotización. Recarga la página.", 400);
-      if (p.description !== undefined && p.description !== prev.description) {
-        throw new AppError("Esta cotización cambió en otra pantalla. Recarga la página y vuelve a corregirla.", 409);
-      }
       if (usedItems.has(p.lineItem)) throw new AppError(`«${prev.description}» viene dos veces.`, 400);
       usedItems.add(p.lineItem);
       const quantity = reviewQuantity(p.quantity, prev.description, prev.unit);
+      const unitPrice = p.unitPrice ?? prev.unitPrice;
+      if (unitPrice !== prev.unitPrice) pricesSet = true;
       if (quantity === prev.quantity) {
-        items.push(prev);
+        // Same price too: it stays exactly as it was saved.
+        items.push(unitPrice === prev.unitPrice ? prev : { ...prev, unitPrice, total: lineTotal(quantity, unitPrice) });
         continue;
       }
       // The owner set the quantity: Coti's calculation, source and conversion no longer apply.
-      const newQuote: LineItem = { ...prev, quantity, total: lineTotal(quantity, prev.unitPrice) };
+      const newQuote: LineItem = { ...prev, quantity, unitPrice, total: lineTotal(quantity, unitPrice) };
       delete newQuote.calculation;
       delete newQuote.source;
       delete newQuote.conversion;
@@ -152,12 +188,24 @@ export function applyLineItems(
       continue;
     }
 
+    if (p.custom) {
+      const { concept, unit } = p.custom;
+      const quantity = reviewQuantity(p.quantity, concept, unit);
+      // The schema asks for it; a line item without a price is never saved.
+      if (p.unitPrice === undefined) throw new AppError(`Ponle precio a «${concept}».`, 400);
+      items.push({ description: concept, quantity, unit, unitPrice: p.unitPrice, total: lineTotal(quantity, p.unitPrice) });
+      resolvedConcepts.push(concept);
+      pricesSet = true;
+      continue;
+    }
+
     const entry = catalog.find((e) => e.id === p.conceptId);
     if (!entry) throw new AppError("Ese concepto ya no está en Mis precios. Recarga la página.", 400);
     if (added.has(entry.id)) throw new AppError(`«${entry.concept}» viene dos veces.`, 400);
     added.add(entry.id);
     const quantity = reviewQuantity(p.quantity, entry.concept, entry.unit);
-    items.push(lineItemFrom(entry, quantity));
+    if (p.unitPrice !== undefined && p.unitPrice !== entry.price) pricesSet = true;
+    items.push(lineItemFrom({ ...entry, price: p.unitPrice ?? entry.price }, quantity));
     resolvedConcepts.push(entry.concept);
   }
 
@@ -170,5 +218,5 @@ export function applyLineItems(
   }
 
   const missing = removeResolvedMissing(quote.missing, resolvedConcepts, items.length > 0);
-  return { items, ...calculateTotals(items, quote.depositRule), missing };
+  return { items, missing: pricesSet ? withoutPriceNotice(missing) : missing };
 }

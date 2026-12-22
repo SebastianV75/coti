@@ -14,6 +14,7 @@ import {
   RefreshCwIcon,
   RotateCcwIcon,
   ShareIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { statusOnReopen, type Quote, type QuoteStatus } from "@/lib/types";
 import { hasEmoji, longDate, money2 } from "@/lib/format";
@@ -21,13 +22,17 @@ import { track } from "@/lib/client/analytics";
 import RollingAmount from "@/components/RollingAmount";
 import BusyLabel from "@/components/BusyLabel";
 import ExternalLink, { useOpening } from "@/components/ExternalLink";
+import AdjustTotal from "@/components/AdjustTotal";
 import ChangeDeposit from "@/components/ChangeDeposit";
 import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { reminderMessage } from "@/lib/follow-up";
+import { fullTotal } from "@/lib/discount";
+import { lossText, type JobCosts } from "@/lib/profit";
 import { cn } from "@/lib/utils";
 import { adviceFor, openedSinceSent, viewsText } from "@/lib/quote-views";
 import { telLink, waLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -45,6 +50,7 @@ export default function QuoteActions({
   asking = false,
   noPhone = false,
   deposit = null,
+  prices = null,
   overdue = false,
 }: {
   quote: Quote;
@@ -56,6 +62,8 @@ export default function QuoteActions({
   noPhone?: boolean;
   /** What the deposit is edited with; null when the amount is already agreed or there is no total. */
   deposit?: { cost: number | null; paymentTerms: string } | null;
+  /** What the total is adjusted with; null once it is agreed or without line items. `costs`, null if none is known. */
+  prices?: { version: string; costs: JobCosts | null } | null;
 }) {
   const { status, busy, renewing, erasing, initialStatus, actionsRef, change, renew, erase } = useQuoteMutations(quote);
   // Sending changes the button for the follow-up one, in the same place: a double tap must not open both.
@@ -102,6 +110,8 @@ export default function QuoteActions({
     // Like copying the link: once it reached another app, it counts as sent.
     if (draft) void change("sent");
   }
+
+  const loss = prices?.costs ? lossText(prices.costs, quote.discount ?? 0, quote.subtotal) : null;
 
   // At $0.00 there is nothing to send: concepts are added first.
   const noConcepts = quote.items.length === 0;
@@ -170,6 +180,16 @@ export default function QuoteActions({
         <p className="type-amount-xl break-words text-foreground">
           <RollingAmount value={quote.total} />
         </p>
+        {quote.discount ? (
+          <p className="type-caption tnum text-muted-foreground">Con descuento. Sin él son {money2(fullTotal(quote.subtotal))}.</p>
+        ) : null}
+        {loss && (
+          <Alert variant="warning" role="note">
+            <TriangleAlertIcon aria-hidden />
+            <AlertTitle>{loss} Solo tú ves este aviso.</AlertTitle>
+          </Alert>
+        )}
+        {prices && (draft || sent) && <AdjustTotal quote={quote} {...prices} />}
 
         <div
           className={cn(

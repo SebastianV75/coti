@@ -7,7 +7,7 @@ import BusyLabel from "@/components/BusyLabel";
 import DetailsFields from "@/components/edit-quote/DetailsFields";
 import LineItemFields, { NO_CONCEPTS } from "@/components/edit-quote/LineItemFields";
 import { FIELDS, FROM_CLIENT, detailsOf, errorOf, type FieldKey } from "@/components/edit-quote/details";
-import { saveChanges } from "@/components/edit-quote/save";
+import { conceptsText, saveChanges } from "@/components/edit-quote/save";
 import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/edit-quote/useLineItems";
 import { useRefresh } from "@/lib/client/refresh";
 import { money2 } from "@/lib/format";
@@ -20,7 +20,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 
 const EDIT_ANCHOR = "#editar";
 
-type Editable = Pick<Quote, "id" | "status" | "client" | "job" | "transcript"> & { items: EditableLineItem[] };
+type Editable = Pick<Quote, "id" | "status" | "client" | "job" | "transcript" | "discountRule"> & { items: EditableLineItem[] };
 
 /**
  * The owner corrects what Coti understood: line items, client and job details, in a single
@@ -29,6 +29,7 @@ type Editable = Pick<Quote, "id" | "status" | "client" | "job" | "transcript"> &
  */
 export default function EditQuote({
   quote,
+  version,
   catalog,
   header,
   actions,
@@ -36,6 +37,8 @@ export default function EditQuote({
   children,
 }: {
   quote: Editable;
+  /** priceVersion of these line items: if they change elsewhere meanwhile, nothing is saved. */
+  version: string;
   catalog: SelectableConcept[];
   header: React.ReactNode;
   /** What goes next to "Editar cotización". */
@@ -48,6 +51,8 @@ export default function EditQuote({
   const uid = useId();
   const [open, setOpen] = useState(false);
   const [base, setBase] = useState(() => detailsOf(quote));
+  // The one it was opened with, like the line items: the page may be read again while editing.
+  const [baseVersion, setBaseVersion] = useState(version);
   const [details, setDetails] = useState(base);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   /** Why it was not saved: it stays next to Guardar until it is tried again. */
@@ -56,7 +61,7 @@ export default function EditQuote({
   // The button that opens the editor and the title: focus goes back and forth between them on open and close.
   const openRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const p = useLineItems(quote.items, catalog, titleRef);
+  const p = useLineItems(quote.items, catalog, titleRef, quote.discountRule);
 
   // Arrived with "Editar cotización" from the ticket in /nueva. The anchor is removed on open, so
   // that reloading or going back does not open it again; on save it is not, because Next would apply the
@@ -85,6 +90,7 @@ export default function EditQuote({
     setDetails(current);
     setErrors({});
     setFailure(null);
+    setBaseVersion(version);
     p.reset();
     setOpen(true);
   }
@@ -111,7 +117,8 @@ export default function EditQuote({
     setBusy(true);
     setFailure(null);
     const r = await saveChanges(quote.id, {
-      lineItems: p.hasChanges ? p.body() : undefined,
+      ...(p.hasChanges ? { lineItems: p.body(), version: baseVersion } : {}),
+      ...(p.removesDiscount ? { discount: null } : {}),
       details: changedItems.length
         ? {
             client: pick(changedItems.filter((c) => FROM_CLIENT.includes(c))),
@@ -126,6 +133,7 @@ export default function EditQuote({
     }
     const notifications = [
       p.hasChanges && `Nuevo total: ${money2(r.quote.total)}.`,
+      conceptsText(r.concepts),
       quote.status === "sent" && "El cliente tiene la versión anterior: reenvíasela por WhatsApp.",
     ].filter(Boolean);
     toast.success("Cotización guardada", { description: notifications.join(" ") || undefined });
@@ -190,7 +198,7 @@ export default function EditQuote({
                     Partidas
                   </h3>
                   <p className="type-body-sm text-muted-foreground">
-                    Los precios salen de Mis precios.
+                    Un precio que cambies aquí vale solo para esta cotización.
                   </p>
                 </div>
                 <LineItemFields
