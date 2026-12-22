@@ -252,7 +252,12 @@ test.describe("What was entered in Nueva cotización", () => {
   test("leaving mid-recording turns off the microphone and keeps the voice note", async ({ page }) => {
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = async () => {
-        const { stream } = new AudioContext().createMediaStreamDestination();
+        const audio = new AudioContext();
+        const destination = audio.createMediaStreamDestination();
+        const tone = audio.createOscillator();
+        tone.connect(destination);
+        tone.start();
+        const { stream } = destination;
         (window as unknown as { micro: MediaStream }).micro = stream;
         return stream;
       };
