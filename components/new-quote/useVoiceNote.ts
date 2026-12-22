@@ -27,7 +27,7 @@ export function useVoiceNote({
   const [asking, setAsking] = useState(false);
   /** The permission may be answered late or never: only the latest request, and with the screen open, can record. */
   const request = useRef(0);
-  const askedAt = useRef(0);
+  const tappedAt = useRef(0);
   const cancelRequest = () => {
     request.current++;
     setAsking(false);
@@ -88,10 +88,11 @@ export function useVoiceNote({
 
   const record = async () => {
     // A second tap while the phone asks cancels it: whoever does not want to answer can still send the rest.
-    // A double tap is not that.
-    if (asking) return Date.now() - askedAt.current < DOUBLE_TAP_MS ? undefined : cancelRequest();
+    // A double tap counts as one, both to ask and to cancel.
+    if (Date.now() - tappedAt.current < DOUBLE_TAP_MS) return;
+    tappedAt.current = Date.now();
+    if (asking) return cancelRequest();
     const mine = ++request.current;
-    askedAt.current = Date.now();
     let stream: MediaStream | null = null;
     const turnOff = () => stream?.getTracks().forEach((t) => t.stop());
     try {

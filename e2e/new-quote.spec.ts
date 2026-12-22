@@ -654,7 +654,9 @@ test.describe("Nueva cotización: nothing is lost", () => {
 
     test("another tap cancels it and a late permission does not record", async ({ page }) => {
       const cancel = page.getByRole("button", { name: "Cancelar la grabación" });
-      // A double tap by accident does not cancel.
+      // Right after the first tap it is a double tap by accident: it does not cancel.
+      await cancel.click();
+      await expect(page.getByText("Esperando el micrófono…").first()).toBeVisible();
       await page.waitForTimeout(700);
       await cancel.click();
       await expect(generate(page)).toBeEnabled();
@@ -664,7 +666,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     });
 
     test("a voice note that comes back from the outbox is neither erased nor recorded over", async ({ page, allowConsole }) => {
-      allowConsole.push(/status of 500/);
+      allowConsole.push(/status of 422/);
       await allow(page);
       await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
       await page.getByRole("button", { name: "Terminar grabación" }).click();
@@ -673,7 +675,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await page.route("**/api/quotes", async (route) => {
         if (route.request().method() !== "POST") return route.continue();
         await wait;
-        await route.fulfill({ status: 500, json: { error: "Algo salió mal de nuestro lado." } });
+        await route.fulfill({ status: 422, json: { error: "No se pudo leer la foto." } });
       });
       await generate(page).click();
       await page.getByRole("link", { name: "Mis precios" }).first().click();
