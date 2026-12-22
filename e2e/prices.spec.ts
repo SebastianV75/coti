@@ -221,7 +221,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
 
     const review = page.getByTestId("read-review");
     await expect(review).toContainText("1 completa · 2 ya en tu lista");
-    await expect(review).toContainText(`Ya está en tu lista a ${mx2(120)} por m².`);
+    await expect(review).toContainText(`Ya está en tu lista, en Pintura, a ${mx2(120)} por m².`);
     await expect(review).toContainText("El concepto no se leyó bien. Compáralo con tu hoja.");
     const change = review.getByRole("button", { name: `Cambiar a ${mx2(150)} por m² , Resane y plastecido de muros` });
     await expect(change).toHaveAttribute("aria-pressed", "false");
@@ -232,6 +232,12 @@ test.describe("Reading prices from a photo or a dictation", () => {
     await review.getByRole("button", { name: "Guardar 2 precios" }).click();
     await expect(page.getByText("Se cargó 1 concepto. Cambió 1 precio.")).toBeVisible();
     await expect(review).toHaveCount(0);
+    // What was not decided can come back without reading the photo again.
+    await expect(page.getByText("1 concepto se quedó con el precio que ya tenía.")).toBeVisible();
+    await page.getByRole("button", { name: "Revisar", exact: true }).click();
+    await expect(page.getByTestId("read-row")).toHaveCount(1);
+    await expect(review).toContainText("Ya está en tu lista, en Pintura,");
+    await expect(review.getByRole("button", { name: "Elige qué cambiar" })).toBeDisabled();
 
     const row = (concept: string) => page.getByTestId("concept").filter({ has: page.getByText(concept, { exact: true }) });
     await expect(row("Resane y plastecido de muros")).toContainText(mx0(150));
@@ -251,6 +257,9 @@ test.describe("Reading prices from a photo or a dictation", () => {
     await files.setInputFiles({ name: "rota.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 nada") });
     await expect(reader.getByRole("alert")).toContainText("No pude abrir el PDF. Manda una foto de las hojas con precios.");
     await reader.getByRole("button", { name: "Usar otra foto o dictar" }).click();
+    await files.setInputFiles("e2e/fixtures/locked.pdf");
+    await expect(reader.getByRole("alert")).toContainText("El PDF tiene contraseña.");
+    await reader.getByRole("button", { name: "Usar otra foto o dictar" }).click();
 
     const request = page.waitForRequest("**/api/catalogo/leer");
     await files.setInputFiles("e2e/fixtures/old-quote.pdf");
@@ -261,6 +270,24 @@ test.describe("Reading prices from a photo or a dictation", () => {
     // A blank page would weigh much less: the text was drawn.
     expect(body.length).toBeGreaterThan(30_000);
     await expect(page.getByTestId("read-row")).toHaveCount(2);
+  });
+
+  test("a scanned PDF does not come out blank, and canceling the reading leaves no error", async ({ page }) => {
+    await page.route("**/api/catalogo/leer", () => {});
+    await page.goto("/precios");
+    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    const reader = page.getByTestId("price-reader");
+    const request = page.waitForRequest("**/api/catalogo/leer");
+    // One page as a fax (CCITT) and one as JPEG 2000: what scanners save, and what needs its own decoder.
+    await reader.locator('input[type="file"][multiple]').setInputFiles("e2e/fixtures/scanned-list.pdf");
+    const pages = (await request).postDataBuffer()!.toString("latin1").split('filename="hoja-').slice(1);
+    expect(pages).toHaveLength(2);
+    // Without the decoders both pages are blank and weigh about 8 kB.
+    for (const photo of pages) expect(photo.length).toBeGreaterThan(30_000);
+
+    await reader.getByRole("button", { name: "Cancelar" }).click();
+    await expect(reader.getByText("Dictar precios")).toBeVisible();
+    await expect(reader.getByRole("alert")).toHaveCount(0);
   });
 
   test("with the limit reached it offers another way, and a list already loaded says so", async ({ page, allowConsole }) => {

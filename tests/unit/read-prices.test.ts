@@ -62,7 +62,7 @@ describe("reviewRows", () => {
     ];
     const firme = { id: "firme", concept: "firme", category: "albanileria", unit: "m²", price: 540 };
     const { problems, matches } = reviewRows(rows, [firme]);
-    expect(Object.fromEntries(matches)).toEqual({ existing: { entry: firme, changes: true } });
+    expect(Object.fromEntries(matches)).toEqual({ existing: { entries: [firme], changes: [firme] } });
     expect(Object.fromEntries(problems)).toEqual({
       price: "Falta el precio.",
       unit: "Falta la unidad.",

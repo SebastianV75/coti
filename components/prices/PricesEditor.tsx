@@ -188,17 +188,17 @@ export default function PricesEditor({
           open={reading}
           onOpenChange={setReading}
         >
-          {filledIn ? (
-            full
-          ) : (
+          {/* With the list full it can still change prices. */}
+          <div className="flex flex-col gap-3">
+            {filledIn && full}
             <ReadPrices
               read={read}
               onChange={setRead}
               existing={concepts}
-              available={maximum - concepts.length}
+              available={Math.max(0, maximum - concepts.length)}
               onImported={imported}
             />
-          )}
+          </div>
         </AddOption>
         <AddOption
           icon={PlusIcon}

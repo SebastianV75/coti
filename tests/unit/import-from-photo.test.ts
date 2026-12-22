@@ -4,6 +4,7 @@ import * as importRoute from "@/app/api/catalogo/importar/route";
 import * as readRoute from "@/app/api/catalogo/leer/route";
 import { CATALOG } from "@/lib/catalog";
 import { listCatalog } from "@/lib/catalog-store";
+import { parsePastedList } from "@/lib/pasted-list";
 import { reviewRows, rowsAsList, rowsToSave, withoutKnown, type DraftRow, type ReadRow } from "@/lib/price-rows";
 import { account, createAccount, request, setupDb } from "./helpers";
 
@@ -26,13 +27,37 @@ describe("concepts that are already in the list", () => {
 
   it("are recognized even if the AI put them in another category", () => {
     const { problems, matches } = reviewRows([row("other"), row("again", { price: "160" })], CATALOG);
-    expect(matches.get("other")).toEqual({ entry: RESANE, changes: true });
+    expect(matches.get("other")).toEqual({ entries: [RESANE], changes: [RESANE] });
     expect(problems.get("again")).toBe("Está repetido: ya viene más arriba.");
     // The same price, or one that was not read: there is nothing to change.
-    for (const price of ["$120.00", ""]) expect(reviewRows([row("x", { price })], CATALOG).matches.get("x")?.changes).toBe(false);
+    for (const price of ["$120.00", ""]) expect(reviewRows([row("x", { price })], CATALOG).matches.get("x")?.changes).toEqual([]);
     // The same name in two trades of the list: the one of the row's own category.
     const two = [{ ...RESANE, id: "other", category: "Tablaroca" }, RESANE];
-    expect(reviewRows([row("x", { category: "pintura" })], two).matches.get("x")?.entry).toBe(RESANE);
+    expect(reviewRows([row("x", { category: "pintura" })], two).matches.get("x")?.entries).toEqual([RESANE]);
+  });
+
+  it("with the same name in several categories, the person chooses which one changes", () => {
+    const other = { ...RESANE, id: "other", category: "Tablaroca", price: 150 };
+    const list = [RESANE, other];
+    expect(reviewRows([row("x")], list).matches.get("x")).toEqual({ entries: list, changes: [RESANE] });
+    // One of them has another price: it is not «already loaded».
+    expect(withoutKnown([{ ...row("x"), price: 150 }], list).known).toBe(0);
+    const picked = row("x", { price: "170", replace: "other" });
+    expect(rowsToSave([picked], reviewRows([picked], list)).replaced).toEqual([picked]);
+    expect(rowsAsList([picked], list)).toContain("\tTablaroca");
+  });
+
+  it("a change that was chosen does not move to another concept when the name is edited", () => {
+    const edited = row("x", { concept: CATALOG[0].concept, replace: RESANE.id });
+    const review = reviewRows([edited], CATALOG);
+    expect(review.matches.get("x")?.changes).toEqual([CATALOG[0]]);
+    expect(rowsToSave([edited], review)).toEqual({ added: [], replaced: [] });
+  });
+
+  it("the names keep their quotes", () => {
+    for (const concept of ['Tubo de 1/2"', '"Laca"', '"Laca" mate "Osel"']) {
+      expect(parsePastedList(rowsAsList([row("x", { concept })])).valid[0].concept).toBe(concept);
+    }
   });
 
   it("are saved only when the person chooses to change them", () => {
@@ -42,7 +67,7 @@ describe("concepts that are already in the list", () => {
       return [added.map((r) => r.key), replaced.map((r) => r.key)];
     };
     expect(keys(rows)).toEqual([["new"], []]);
-    expect(keys([{ ...rows[0], replace: true }, rows[1], rows[2]])).toEqual([["new"], ["kept"]]);
+    expect(keys([{ ...rows[0], replace: RESANE.id }, rows[1], rows[2]])).toEqual([["new"], ["kept"]]);
   });
 
   it("are left out of the review only if they are exactly the same", () => {
@@ -181,10 +206,12 @@ describe("photo → review → list", () => {
   });
 
   it("another business cannot change my prices with my ids", async () => {
-    const { cookie } = await createAccount("vecino-foto@ejemplo.mx", { prices: false });
+    // Both have the sample list, so the ids are the same.
+    const { cookie, businessId } = await createAccount("vecino-foto@ejemplo.mx");
     const [p] = CATALOG;
     const res = await save({ text: `${p.concept}\t${p.unit}\t1\t${p.category}`, replace: [p.id] }, cookie);
-    expect((await res.json()).updated).toEqual([]);
+    expect((await res.json()).updated).toEqual([{ ...p, price: 1 }]);
+    expect((await listCatalog(businessId)).find((x) => x.id === p.id)?.price).toBe(1);
     expect((await mine()).find((x) => x.id === p.id)?.price).toBe(p.price);
   });
 });

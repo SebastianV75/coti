@@ -106,30 +106,40 @@ export default function EditablePriceRows({
               <div id={noteId} className="flex flex-col gap-1">
                 {problem && <Mark>{problem}</Mark>}
                 {r.unclear && <Mark>El concepto no se leyó bien. Compáralo con tu hoja.</Mark>}
-                {match && (
-                  <p className="type-caption text-muted-foreground">
-                    Ya está en tu lista{" "}
-                    {match.changes || !r.price.trim() ? `a ${money2(match.entry.price)} por ${match.entry.unit}` : "con ese precio"}.
+                {match?.entries.map((p) => (
+                  <p key={p.id} className="type-caption text-muted-foreground">
+                    Ya está en tu lista, en {p.category},{" "}
+                    {match.changes.includes(p) || !r.price.trim() ? `a ${money2(p.price)} por ${p.unit}` : "con ese precio"}.
+                    {r.replace === p.id && p.cost !== undefined && p.unit !== r.unit && (
+                      <> Tu costo de {money2(p.cost)} es por {p.unit}: corrígelo después en tu lista.</>
+                    )}
                   </p>
-                )}
+                ))}
               </div>
             )}
-            {match?.changes && (
-              <Button
-                type="button"
-                variant="outline"
-                aria-pressed={Boolean(r.replace)}
-                onClick={() => edit(r.key, { replace: !r.replace })}
-                className={cn(
-                  "h-11 self-start px-4",
-                  r.replace && "border-primary bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft"
-                )}
-              >
-                {r.replace && <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
-                Cambiar a {money2(parseAmount(r.price) ?? 0)} por {r.unit}
-                <span className="sr-only">, {name}</span>
-              </Button>
-            )}
+            {match?.changes.map((p) => {
+              const active = r.replace === p.id;
+              return (
+                <Button
+                  key={p.id}
+                  type="button"
+                  variant="outline"
+                  aria-pressed={active}
+                  onClick={() => edit(r.key, { replace: active ? undefined : p.id })}
+                  className={cn(
+                    "h-auto min-h-11 max-w-full self-start px-4 py-2 text-left whitespace-normal",
+                    active && "border-primary bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft"
+                  )}
+                >
+                  {active && <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
+                  <span>
+                    Cambiar a {money2(parseAmount(r.price) ?? 0)} por {r.unit}
+                    {match.entries.length > 1 && ` en ${p.category}`}
+                    <span className="sr-only">, {name}</span>
+                  </span>
+                </Button>
+              );
+            })}
           </div>
         );
       }}

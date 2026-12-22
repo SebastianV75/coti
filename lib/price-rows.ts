@@ -29,15 +29,16 @@ export type PriceRead = {
 export type DraftRow = Omit<ReadRow, "price"> & {
   key: string;
   price: string;
-  /** The person chose to change the price of the concept that is already in the list. */
-  replace?: boolean;
+  /** Id of the concept of the list whose price the person chose to change. */
+  replace?: string;
 };
 
-/** The concept of the list that a row repeats. */
+/** The concepts of the list that a row may repeat. */
 export type RowMatch = {
-  entry: PriceEntry;
-  /** The row has the unit and a price different from what is saved, so there is something to change. */
-  changes: boolean;
+  /** More than one only if the name is in several categories and none is the row's: the person chooses. */
+  entries: PriceEntry[];
+  /** The ones whose unit or price is different from the row's, so there is something to change. */
+  changes: PriceEntry[];
 };
 
 export type RowReview = {
@@ -50,21 +51,25 @@ export type RowReview = {
 type Named = { concept: string; category: string };
 
 /**
- * The concept of the list with the same name. The category of a row is the AI's guess, so the same name in
- * another category is the same concept; the one in the row's own category goes first.
+ * The concepts with the same name. The category of a row is the AI's guess, so the same name in another
+ * category counts too; if one is in the row's own category, it is only that one.
  */
-function sameConcept<T extends Named>(row: Named, list: readonly T[]): T | undefined {
+function sameConcept<T extends Named>(row: Named, list: readonly T[]): T[] {
   const name = categoryKey(row.concept);
-  if (!name) return undefined;
+  if (!name) return [];
   const same = list.filter((p) => categoryKey(p.concept) === name);
-  return same.find((p) => categoryKey(p.category) === categoryKey(row.category)) ?? same[0];
+  const own = same.find((p) => categoryKey(p.category) === categoryKey(row.category));
+  return own ? [own] : same;
 }
+
+/** The concept whose price the row changes. If the name was edited after choosing, it is no longer that one. */
+const chosen = (row: DraftRow, entries: readonly PriceEntry[]) => entries.find((p) => p.id === row.replace);
 
 /** Leaves out the rows that are in the list with the same unit and price: there is nothing to decide about them. */
 export function withoutKnown(rows: readonly ReadRow[], existing: readonly PriceEntry[]): { rows: ReadRow[]; known: number } {
   const rest = rows.filter((r) => {
-    const entry = sameConcept(r, existing);
-    return !entry || r.price !== entry.price || (r.unit !== "" && r.unit !== entry.unit);
+    const entries = sameConcept(r, existing);
+    return !entries.length || entries.some((p) => r.price !== p.price || (r.unit !== "" && r.unit !== p.unit));
   });
   return { rows: rest, known: rows.length - rest.length };
 }
@@ -74,10 +79,14 @@ export function withoutKnown(rows: readonly ReadRow[], existing: readonly PriceE
  * validation as a pasted list. Row N of the result is always rows[N - 2] (the first line is the header).
  */
 export function rowsAsList(rows: readonly DraftRow[], existing: readonly PriceEntry[] = []): string {
-  const cell = (s: string) => s.replace(/\s+/g, " ").trim();
+  const cell = (s: string) => {
+    const text = s.replace(/\s+/g, " ").trim();
+    return text.includes('"') ? `"${text.replace(/"/g, '""')}"` : text;
+  };
   const lines = rows.map((r, i) => {
     // A repeated concept takes the category it already has, in the list or further up.
-    const { category } = sameConcept(r, existing) ?? sameConcept(r, rows.slice(0, i)) ?? r;
+    const entries = sameConcept(r, existing);
+    const { category } = chosen(r, entries) ?? entries[0] ?? sameConcept(r, rows.slice(0, i))[0] ?? r;
     return [r.concept, r.unit, r.price, category].map(cell).join("\t");
   });
   return ["concepto\tunidad\tprecio\tcategoría", ...lines].join("\n");
@@ -90,10 +99,11 @@ export function reviewRows(rows: readonly DraftRow[], existing: readonly PriceEn
     const row = rows[r.row - 2];
     if (!row) continue;
     const repeated = !r.ok && r.reason.startsWith("Repetido");
-    const entry = repeated ? undefined : sameConcept(row, existing);
+    const entries = repeated ? [] : sameConcept(row, existing);
     // Without a price there is nothing to change: what matters is that it is already in the list.
-    if (entry && (r.ok || !row.price.trim())) {
-      matches.set(row.key, { entry, changes: r.ok && (parseAmount(row.price) !== entry.price || row.unit !== entry.unit) });
+    if (entries.length && (r.ok || !row.price.trim())) {
+      const changes = r.ok ? entries.filter((p) => parseAmount(row.price) !== p.price || row.unit !== p.unit) : [];
+      matches.set(row.key, { entries, changes });
     } else if (!r.ok) {
       problems.set(row.key, reasonFor(row, r.reason));
     }
@@ -105,7 +115,7 @@ export function reviewRows(rows: readonly DraftRow[], existing: readonly PriceEn
 export function rowsToSave(rows: readonly DraftRow[], { problems, matches }: RowReview) {
   return {
     added: rows.filter((r) => !problems.has(r.key) && !matches.has(r.key)),
-    replaced: rows.filter((r) => r.replace && matches.get(r.key)?.changes),
+    replaced: rows.filter((r) => chosen(r, matches.get(r.key)?.changes ?? [])),
   };
 }
 

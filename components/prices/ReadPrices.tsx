@@ -80,7 +80,7 @@ export default function ReadPrices({
       const { reviewRows, rowsAsList } = tools;
       const result = await importPrices(
         rowsAsList([...added, ...replaced], existing),
-        replaced.flatMap((r) => matches.get(r.key)?.entry.id ?? [])
+        replaced.flatMap((r) => r.replace ?? [])
       );
       if ("error" in result) {
         toast.error(result.error);
@@ -91,7 +91,18 @@ export default function ReadPrices({
       const done = new Set(added.filter((r) => reviewRows([r], inList).matches.size > 0).map((r) => r.key));
       onChange((prev) => prev && { ...prev, rows: prev.rows.filter((r) => !done.has(r.key) && !matches.has(r.key)) });
       onImported(result);
-      toast.success(importedText(result));
+      const kept = rows.filter((r) => matches.get(r.key)?.changes.length && !replaced.includes(r));
+      toast.success(importedText(result), {
+        // Reading them again would spend another use of the AI.
+        ...(kept.length && {
+          description: `${kept.length === 1 ? "1 concepto se quedó" : `${kept.length} conceptos se quedaron`} con el precio que ya tenía${kept.length === 1 ? "" : "n"}.`,
+          duration: 10_000,
+          action: {
+            label: "Revisar",
+            onClick: () => onChange((prev) => ({ ...read, ...prev, rows: [...(prev?.rows ?? []), ...kept] })),
+          },
+        }),
+      });
     } catch {
       toast.error("No se pudo guardar la lista", {
         description: "Revisa tu conexión e inténtalo otra vez. Lo que revisaste sigue aquí.",
