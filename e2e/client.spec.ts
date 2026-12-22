@@ -1,6 +1,6 @@
 import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, together, listQuotes, mx2, test } from "./base";
 import { ID } from "./seed";
-import { age, renameBusiness } from "./data";
+import { age, changeFromElsewhere, expireFollowUp, renameBusiness, setViews } from "./data";
 import type { APIRequestContext } from "@playwright/test";
 
 // `page` is the owner with their session; `client` is whoever opens the link they received through WhatsApp.
@@ -218,6 +218,84 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(client.getByRole("status").filter({ hasText: "Anticipo recibido" })).toBeVisible();
     await expect(client.getByText("Saldo al terminar el trabajo").first()).toBeVisible();
     await expect(client.getByRole("button", { name: "Acepto la cotización" })).toHaveCount(0);
+  });
+
+  test("opening the link changes what the owner sees; the owner's own visits do not", { tag: "@smoke" }, async ({ page, client, request }) => {
+    const q = await sent(request);
+    const row = page.getByTestId("quotes").locator(`[data-id="${q.id}"]`);
+    await page.goto("/");
+    await expect(row).toContainText("No la ha abierto");
+
+    // The owner looks at it: with their session it does not count.
+    const own = page.waitForResponse((r) => r.url().endsWith("/visita"));
+    await page.goto(`/pagar/${q.id}`);
+    expect((await own).status()).toBe(204);
+    expect((await getQuote(request, q.id)).views).toEqual({ count: 0 });
+
+    // "Vista del cliente" is not reported even without a session (the app installed on an iPhone), and leaves a clean link.
+    let reported = 0;
+    client.on("request", (r) => void (r.url().endsWith("/visita") && reported++));
+    await client.goto(`/pagar/${q.id}?vista=negocio`);
+    await expect(client).toHaveURL(`http://localhost:${PORT}/pagar/${q.id}`);
+    await client.waitForTimeout(2500);
+    expect(reported).toBe(0);
+
+    // The client opens it, and reloads.
+    for (const open of [() => client.goto(`/pagar/${q.id}`), () => client.reload()]) {
+      const visit = client.waitForResponse((r) => r.url().endsWith("/visita"));
+      await open();
+      expect((await visit).status()).toBe(204);
+    }
+    expect((await getQuote(request, q.id)).views).toMatchObject({ count: 1 });
+
+    await page.goto("/");
+    await expect(row).toContainText(/La abrió hoy \d{2}:\d{2}/);
+    await page.goto(`/cotizacion/${q.id}`);
+    await expect(page.getByText(/^La abrió hoy \d{2}:\d{2}$/)).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test("without signal the visit waits and is counted when it returns", async ({ client, request, allowConsole }) => {
+    allowConsole.push(/ERR_INTERNET_DISCONNECTED/);
+    const q = await sent(request);
+    await client.goto(`/pagar/${q.id}`);
+    await client.context().setOffline(true);
+    await client.waitForTimeout(2500);
+    expect((await getQuote(request, q.id)).views).toEqual({ count: 0 });
+    await client.context().setOffline(false);
+    await expect.poll(async () => (await getQuote(request, q.id)).views?.count).toBe(1);
+  });
+
+  test("follow-up says to call whoever keeps opening it and to resend it to whoever has not", { tag: "@mobile" }, async ({ page, request }) => {
+    const [hot, cold] = [await sent(request), await sent(request)];
+    // Only what waits for an answer: the seed's accepted quote would take "Qué sigue".
+    await changeFromElsewhere(ID.aceptada, "lost");
+    await expireFollowUp(cold.id);
+    await expireFollowUp(hot.id);
+    await setViews(hot.id, 3, 1);
+    await setViews(cold.id, 0);
+
+    await page.goto("/");
+    const section = page.getByTestId("follow-up-today");
+    const first = section.getByRole("listitem").first();
+    await expect(first).toContainText(hot.folio);
+    await expect(first).toContainText("La abrió 3 veces y no acepta: llámale.");
+    await expect(first.getByRole("link", { name: /^Llamarle a / })).toHaveAttribute("href", /^tel:\+52\d{10}$/);
+    await expect(page.getByTestId("next-step").getByRole("link", { name: "Llamarle" })).toHaveAttribute("href", /^tel:\+52\d{10}$/);
+
+    const second = section.getByRole("listitem").filter({ hasText: cold.folio });
+    await expect(second).toContainText("No la ha abierto: reenvíale el link.");
+    const resend = second.getByRole("link", { name: /^Reenviar el link a / });
+    await expect(resend).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
+    expect(new URL((await resend.getAttribute("href"))!).searchParams.get("text")).toContain("por si no le llegó");
+    await expectNoHorizontalOverflow(page);
+
+    await page.goto(`/cotizacion/${hot.id}`);
+    await expect(page.getByRole("link", { name: "Llamarle" })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await page.goto(`/cotizacion/${cold.id}`);
+    await expect(page.getByRole("link", { name: "Reenviar link por WhatsApp" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toHaveCount(0);
   });
 
   test("downloads the PDF without an account and the link preview talks about its quote", async ({ client, request }) => {

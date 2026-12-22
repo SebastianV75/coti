@@ -78,7 +78,7 @@ export default function Offline({ business }: { business?: string }) {
                   : "Lo que llenes sigue aquí; guárdalo cuando vuelva."}
             </span>
             {showPending && (
-              <AppLink href="/nueva" className="hit-44 shrink-0 font-semibold underline underline-offset-3">
+              <AppLink href="/nueva" className="hit-44 inline-flex min-h-6 shrink-0 items-center font-semibold underline underline-offset-3">
                 Revisar
               </AppLink>
             )}

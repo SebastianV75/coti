@@ -26,7 +26,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // It is always revalidated (the quote may change), but if it did not change, building and sending the PDF is avoided.
     // The PDF's payment link uses the configured public URL or, if there is none, the origin of this request.
     const baseUrl = publicUrl() || req.nextUrl.origin;
-    const etag = contentEtag({ quote, business, baseUrl });
+    // Without the visits: the client opening their link does not change the PDF.
+    const etag = contentEtag({ quote: { ...quote, views: undefined }, business, baseUrl });
     if (etagMatches(req.headers.get("if-none-match"), etag)) {
       return new NextResponse(null, {
         status: 304,

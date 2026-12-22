@@ -158,6 +158,10 @@ export const quotes = pgTable(
     /** The client accepted it from their link (and not the owner from the app). */
     acceptedByClient: boolean("accepted_by_client").notNull().default(false),
     paidAt: date("paid_at"),
+    /** The client's visits to their link: only when, and how many since it was last sent. A null count is not known: nobody was counting. */
+    firstViewedAt: date("first_viewed_at"),
+    lastViewedAt: date("last_viewed_at"),
+    viewCount: integer("view_count"),
     client: jsonb("client").$type<Quote["client"]>().notNull(),
     job: jsonb("job").$type<Quote["job"]>().notNull(),
     items: jsonb("items").$type<LineItem[]>().notNull(),

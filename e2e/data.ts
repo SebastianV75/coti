@@ -39,6 +39,8 @@ export async function resetData(): Promise<void> {
       sentAt: toDate(q.sentAt),
       acceptedAt: toDate(q.acceptedAt),
       paidAt: toDate(q.paidAt),
+      // Like quotes from before visits were recorded: each test that needs visits makes them.
+      viewCount: null,
     }))
   );
   // The folios of the tests continue after those of the seed (0101 to 0105).
@@ -74,4 +76,10 @@ export async function expireFollowUp(id: string, status: Quote["status"] = "sent
 /** The quote as if it had been made `days` ago: its prices have already expired (validity is 15). */
 export async function age(id: string, days: number): Promise<void> {
   await applyChange(id, { createdAt: daysAgoText(days) });
+}
+
+/** The client opened their link `count` times, the last one `hoursAgo`; 0 is "not opened". */
+export async function setViews(id: string, count: number, hoursAgo = 0): Promise<void> {
+  const last = count ? new Date(Date.now() - hoursAgo * 3_600_000) : null;
+  await applyChange(id, { viewCount: count, firstViewedAt: last, lastViewedAt: last });
 }

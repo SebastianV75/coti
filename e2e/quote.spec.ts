@@ -462,7 +462,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
     expect(text).toContain(`Gracias por aceptar la cotización ${accepted.folio}`);
     expect(text).toContain(`anticipo de ${mx2(accepted.deposit)}`);
     expect(text).toContain(`http://localhost:${PORT}/pagar/${accepted.id}`);
-    await expect(page.getByRole("link", { name: "Vista del cliente" })).toHaveAttribute("href", `/pagar/${accepted.id}`);
+    await expect(page.getByRole("link", { name: "Vista del cliente" })).toHaveAttribute("href", `/pagar/${accepted.id}?vista=negocio`);
   });
 
   test("without concepts it cannot be sent: they are added first", async ({ page, request }) => {

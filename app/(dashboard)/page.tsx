@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BanknoteIcon, ChevronRightIcon } from "lucide-react";
+import { BanknoteIcon, ChevronRightIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import Container from "@/components/Container";
 import AppLink from "@/components/AppLink";
 import TopBar from "@/components/TopBar";
@@ -21,6 +21,7 @@ import { listSummaries } from "@/lib/quote-store";
 import { money2, shortDate } from "@/lib/format";
 import { TRADE_LABEL } from "@/lib/catalog";
 import { forgottenDrafts, draftDetail, followUpStatus, nextStep, pendingFollowUps } from "@/lib/follow-up";
+import { adviceFor, adviceText, openedSinceSent, viewsText } from "@/lib/quote-views";
 import { normalizePhone } from "@/lib/client-details";
 import { searchNumbers } from "@/lib/search";
 import { requireBusiness, currentSession } from "@/lib/session";
@@ -99,6 +100,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     total: q.total,
     deposit: q.deposit,
     detail: followUpStatus(q.status, daysSinceSent),
+    sentAt: q.sentAt,
+    views: q.views,
+    advice: adviceFor(q),
+    opened: adviceText(q),
   }));
   // After the clients who are waiting, whatever was left unsent.
   for (const { quote: q, days, hours } of forgottenDrafts(quotes)) {
@@ -112,6 +117,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       total: q.total,
       deposit: q.deposit,
       detail: draftDetail(days, hours),
+      advice: "remind",
+      opened: null,
     });
   }
 
@@ -168,6 +175,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                     const remind = phone && (q.status === "accepted" || (q.status === "sent" && !q.overdue));
                     const markDeposit = q.status === "accepted";
                     const name = q.client.name || "Cliente sin nombre";
+                    // Only while an answer is awaited: once accepted or lost, whether they opened it no longer matters here.
+                    const opened = q.status === "sent" ? viewsText(q) : null;
+                    const OpenedIcon = openedSinceSent(q) ? EyeIcon : EyeOffIcon;
                     return (
                       <li key={q.id} data-status={q.status} data-id={q.id} className="relative border-t-[1.5px] border-dashed border-cut">
                         <AppLink
@@ -231,6 +241,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                             <span className="type-caption tnum text-muted-foreground lg:hidden">
                               anticipo {money2(q.deposit)} · {shortDate(q.createdAt)}
                             </span>
+                            {opened && (
+                              <span className="type-caption tnum flex basis-full items-start gap-1.5 text-muted-foreground">
+                                <OpenedIcon aria-hidden className="mt-0.75 size-3.5 shrink-0" />
+                                {opened}
+                              </span>
+                            )}
                           </div>
 
                           <div className="type-caption hidden text-muted-foreground lg:block">

@@ -56,6 +56,7 @@ describe("save and read", () => {
       followUpAt: q.followUpAt,
       ...(q.sentAt ? { sentAt: q.sentAt } : {}),
       ...(q.paidAt ? { paidAt: q.paidAt } : {}),
+      ...(q.sentAt ? { views: { count: 0 } } : {}),
     });
     const list = await listSummaries(me());
     // toStrictEqual: no extra keys appear either, not even with undefined.

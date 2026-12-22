@@ -4,7 +4,7 @@ Guide for coding agents working on Coti (Next.js 15, Drizzle, Postgres). For wha
 
 ## Map of `lib/`
 
-- **Pure domain** (no DB, no `next/*`, no stores; enforced by `no-restricted-imports` in `eslint.config.mjs`): `pricing`, `follow-up`, `deposit`, `edit-line-items`, `edit-details`, `client-details`, `pdf`, `agent`, `format`, `profit`, `folio`, `catalog`, `types`. Add new business rules here, as functions that take data and return data.
+- **Pure domain** (no DB, no `next/*`, no stores; enforced by `no-restricted-imports` in `eslint.config.mjs`): `pricing`, `follow-up`, `quote-views`, `deposit`, `edit-line-items`, `edit-details`, `client-details`, `pdf`, `agent`, `format`, `profit`, `folio`, `catalog`, `types`. Add new business rules here, as functions that take data and return data.
 - **Persistence**: `*-store.ts` (`quote-store`, `business-store`, `catalog-store`, `notifications-store`). Every function takes a `businessId` and a quote of another business behaves as if it did not exist. The only exception is `getPublicQuote` (the client link).
 - **Boundaries**: `schemas.ts` and `*-input.ts` validate what comes from the browser (zod, messages in Spanish). Routes in `app/api/**` parse, call a store or domain function and map the result to HTTP; they hold no business rules.
 - **Search engines**: `seo.ts`. A new public page needs `pageMetadata` and its path in `PUBLIC_PATHS` (sitemap).

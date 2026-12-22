@@ -142,7 +142,7 @@ export default function PrivacyPage() {
         <>
           <p>
             El negocio que le cotizó puso en Coti su nombre, su teléfono y los datos del trabajo. Coti guarda también la
-            fecha en que acepta. No necesita cuenta. Cuando abre su link, usamos PostHog, con servidores en Estados
+            fecha en que acepta y cuándo y cuántas veces abre su link, para que ese negocio sepa si le llegó. No necesita cuenta. Cuando abre su link, usamos PostHog, con servidores en Estados
             Unidos, para medir el uso, grabar la visita con el contenido de la cotización oculto y registrar errores. No
             usamos sus datos para nada más.
           </p>

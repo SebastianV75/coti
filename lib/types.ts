@@ -42,6 +42,9 @@ export type DepositRule = { type: "percent" | "amount"; value: number };
 /** What the business promises the client in a quote. */
 export type Terms = { validityDays: number; paymentTerms: string; warranty: string };
 
+/** The client's visits to their link. `count` is 0 and there are no dates until they open it. */
+export type QuoteViews = { count: number; firstAt?: string; lastAt?: string };
+
 export type Quote = {
   id: string;
   folio: string;
@@ -83,6 +86,8 @@ export type Quote = {
   acceptedAt?: string;
   acceptedByClient?: boolean;
   paidAt?: string;
+  /** Missing in drafts and in quotes sent before visits were recorded: there it is not known, which is not "not opened". */
+  views?: QuoteViews;
   photos: number;
   origin: "agent" | "manual";
 };
