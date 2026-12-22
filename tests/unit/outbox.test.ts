@@ -148,6 +148,24 @@ describe("outbox", () => {
       expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
     });
 
+    it("a plain answer that downloads slowly but keeps arriving is not given up", async () => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      let connection!: ReadableStreamDefaultController<Uint8Array>;
+      const slow = new ReadableStream<Uint8Array>({ start: (c) => void (connection = c) });
+      const text = await ready("k1").text();
+      server.mockResolvedValueOnce(new Response(slow, { headers: { "content-type": "application/json" } }));
+      const outcome = vi.fn();
+      void outbox.send("b1", shipment("k1")).then(outcome);
+      for (const part of [text.slice(0, 9), text.slice(9, 20), text.slice(20)]) {
+        await vi.advanceTimersByTimeAsync(outbox.SILENCE_MS - 1000);
+        connection.enqueue(new TextEncoder().encode(part));
+      }
+      connection.close();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(outcome).toHaveBeenCalledWith(expect.objectContaining({ type: "ready" }));
+    });
+
     it("a server that never answers does not leave it hanging", async () => {
       const outbox = await load();
       await outbox.openOutbox("b1", vi.fn());
@@ -445,8 +463,11 @@ describe("from the draft to the outbox", () => {
     const { capture, outbox } = await loadBoth();
     await capture.saveCapture(captured);
     expect(capture.liveDraft()).toEqual({ draft: true, unsaved: false });
+    const work = capture.currentWork();
     await outbox.eraseLocalWork();
     capture.forgetCapture();
+    // What was still being prepared, like a photo, sees that its work is gone.
+    expect(capture.currentWork()).not.toBe(work);
     expect(capture.liveDraft()).toEqual({ draft: false, unsaved: false });
     expect(capture.readCapture("b1")).toEqual(capture.EMPTY);
     expect(await capture.readDraft()).toBeNull();
