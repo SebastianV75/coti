@@ -85,7 +85,7 @@ function Cut({ color }: { color: string }) {
 /** Folio in mono and blue, without a frame, as in the app. */
 export function OgFolio({ children, tone }: { children: ReactNode; tone: OgTone }) {
   return (
-    <div style={{ display: "flex", fontFamily: "Mono", fontSize: 30, letterSpacing: 1, color: OG_TONES[tone].accentText }}>
+    <div style={{ display: "flex", flexShrink: 0, whiteSpace: "nowrap", fontFamily: "Mono", fontSize: 30, letterSpacing: 1, color: OG_TONES[tone].accentText }}>
       {children}
     </div>
   );
@@ -132,6 +132,8 @@ export function OgFrame({
                 style={{
                   display: "block",
                   maxWidth: 740,
+                  marginRight: 32,
+                  flexShrink: 1,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",

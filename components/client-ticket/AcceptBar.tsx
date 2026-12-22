@@ -33,12 +33,12 @@ export default function AcceptBar({ total, target }: { total: number; target: Re
       data-slot="sticky-bar"
       className="fixed inset-x-0 bottom-0 z-20 animate-rise border-t bg-card/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] backdrop-blur-sm"
     >
-      <div className="mx-auto flex w-full max-w-[420px] items-center justify-between gap-4">
-        <p className="flex min-w-0 flex-col">
+      <div className="mx-auto flex w-full max-w-[420px] flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="flex flex-col whitespace-nowrap">
           <span className="type-micro text-muted-foreground">Total con IVA</span>
           <span className="type-heading tnum">{money2(total)}</span>
         </p>
-        <Button type="button" className="shrink-0" onClick={goToAccept}>
+        <Button type="button" className="shrink-0 max-[359px]:px-4" onClick={goToAccept}>
           Revisar y aceptar
         </Button>
       </div>
