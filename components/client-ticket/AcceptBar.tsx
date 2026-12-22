@@ -14,7 +14,8 @@ export default function AcceptBar({ total, target }: { total: number; target: Re
   useEffect(() => {
     const button = target.current;
     if (!button) return;
-    const observer = new IntersectionObserver(([entry]) => setAway(!entry.isIntersecting && entry.boundingClientRect.top > 0));
+    // What is above the screen counts as seen: the bar is only for a button that is still further down.
+    const observer = new IntersectionObserver(([entry]) => setAway(!entry.isIntersecting), { rootMargin: "100000px 0px 0px 0px" });
     observer.observe(button);
     return () => observer.disconnect();
   }, [target]);
