@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { VISIT_DWELL_MS } from "@/lib/quote-views";
-
-/** The owner's "Vista del cliente" link carries it: on an iPhone the installed app and Safari do not share the session. */
-const OWNER_PREVIEW = "vista";
+import { OWNER_PREVIEW, VISIT_DWELL_MS } from "@/lib/quote-views";
 
 /**
  * Tells the server that someone is looking at the quote. The browser does it, not the page render, so that

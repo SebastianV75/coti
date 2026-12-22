@@ -39,6 +39,7 @@ export default function ClientView({
   validity,
   overdue,
   toConfirm,
+  ownerPreview = false,
 }: {
   quote: QuoteClient;
   /** Fingerprint of this version (clientVersion): if the business changed it, the server does not accept it. */
@@ -53,6 +54,8 @@ export default function ClientView({
   overdue: boolean;
   /** What is confirmed at the site visit, without the client's details. */
   toConfirm: string[];
+  /** The owner opened it with "Vista del cliente": what they tap is not told to them as if it were the client. */
+  ownerPreview?: boolean;
 }) {
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
   const [busy, setBusy] = useState(false);
@@ -105,6 +108,15 @@ export default function ClientView({
     } finally {
       setBusy(false);
     }
+  }
+
+  /**
+   * Tells the owner, without delaying WhatsApp: the link opens on its own and `keepalive` lets the request finish
+   * when the phone switches apps. If it fails nothing is shown: the receipt itself goes through WhatsApp.
+   */
+  function reportDeposit() {
+    if (ownerPreview) return;
+    void fetch(`/api/pagar/${quote.id}/comprobante`, { method: "POST", keepalive: true }).catch(() => undefined);
   }
 
   // wrap-anywhere is inherited: a very long name without spaces is broken instead of widening the page.
@@ -268,7 +280,12 @@ export default function ClientView({
                 {account && <AccountDetails account={account} business={businessName} folio={quote.folio} />}
                 {receipt && (
                   <Button asChild size="lg" variant={account ? "default" : "outline"} className="w-full">
-                    <a href={account ? receipt : (question ?? receipt)} target="_blank" rel="noreferrer">
+                    <a
+                      href={account ? receipt : (question ?? receipt)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={account ? reportDeposit : undefined}
+                    >
                       <WhatsAppIcon data-icon="inline-start" />
                       {account ? "Mandar mi comprobante" : "Escribirle por WhatsApp"}
                     </a>

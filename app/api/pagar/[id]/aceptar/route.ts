@@ -1,12 +1,14 @@
-import { after, NextRequest, NextResponse } from "next/server";
-import { notifyBusiness, acceptedNotice } from "@/lib/notifications";
-import { ownerOf, businessOfUser } from "@/lib/business-store";
+import { NextRequest, NextResponse } from "next/server";
+import { inBackground } from "@/lib/background";
+import { ownerOf } from "@/lib/business-store";
 import { errorResponse, loggable, toErrorResponse } from "@/lib/errors";
+import { acceptedNotice } from "@/lib/notifications";
+import { acceptedEmail } from "@/lib/owner-email";
+import { notifyOwner, viewerBusiness } from "@/lib/owner-notices";
 import { getPostHogServer } from "@/lib/posthog-server";
 import { acceptByClient } from "@/lib/quote-store";
 import { parseId } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
-import { userOf } from "@/lib/session";
 import type { Quote } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -30,28 +32,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
     const { notifyTo, quote } = r;
     // After responding: the client does not wait for the push service nor see its failures.
-    if (notifyTo) inBackground(() => notifyOwner(req.headers, notifyTo, quote));
+    if (notifyTo) inBackground(() => tellOwner(req.headers, notifyTo, quote));
     return NextResponse.json({ status: quote.status });
   } catch (err) {
     return toErrorResponse(err, "POST /api/pagar/[id]/aceptar");
   }
 }
 
-/** Next's `after`; if there is nowhere to leave the task, it runs detached: the acceptance is already saved. */
-function inBackground(task: () => Promise<void>) {
-  try {
-    after(task);
-  } catch {
-    void task();
-  }
-}
-
 /** If the one who tapped "Acepto" is the owner testing their own link, there is nothing to notify or measure. */
-async function notifyOwner(headers: Headers, businessId: string, quote: Quote) {
+async function tellOwner(headers: Headers, businessId: string, quote: Quote) {
   try {
-    const user = headers.get("cookie") ? await userOf(headers) : null;
-    if (user && (await businessOfUser(user.id))?.id === businessId) return;
-    await notifyBusiness(businessId, acceptedNotice(quote));
+    if ((await viewerBusiness(headers)) === businessId) return;
+    await notifyOwner(businessId, acceptedNotice(quote), (origin) => acceptedEmail(quote, origin));
     await measureAccepted(businessId);
   } catch (err) {
     console.error("[coti] could not prepare the quote accepted notification:", loggable(err));
