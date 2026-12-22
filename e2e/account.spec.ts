@@ -41,10 +41,10 @@ test.describe("New account", () => {
     await page.getByRole("button", { name: "Continuar" }).click();
 
     // Step 2: if they close and come back, it continues where they left off.
-    await expect(page.getByRole("heading", { name: "¿Qué trabajos haces?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pon tus precios" })).toBeVisible();
     await page.goto("/");
     await expect(page).toHaveURL(/\/bienvenida$/);
-    await expect(page.getByRole("heading", { name: "¿Qué trabajos haces?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pon tus precios" })).toBeVisible();
 
     // A starter price list, which can be corrected right there.
     await page.getByRole("button", { name: "Impermeabilización", exact: true }).click();
@@ -122,7 +122,8 @@ test.describe("New account", () => {
     await expect(page.getByLabel("Nombre del negocio")).not.toHaveAttribute("aria-invalid", "true");
   });
 
-  test("in the onboarding, the prices read from a photo are saved with the sample ones", async ({ client: page }, info) => {
+  test("in the onboarding, the prices read from a photo are saved with the sample ones", async ({ client: page, allowConsole }, info) => {
+    allowConsole.push(/status of 503/);
     await page.goto("/entrar");
     await signIn(page, newEmail(info.project.name));
     await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
@@ -137,14 +138,20 @@ test.describe("New account", () => {
     await page.getByLabel(/Anticipo/).fill("40");
     await page.getByRole("button", { name: "Continuar" }).click();
 
+    // Without AI (the E2E server has no key), the notice offers what can be done right here.
+    const reader = page.getByTestId("price-reader");
+    await reader.locator('input[type="file"][multiple]').setInputFiles("e2e/fixtures/price-list.jpg");
+    await expect(reader.getByRole("alert")).toContainText("elige tu oficio aquí abajo");
     await mockReading(page);
-    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await reader.getByRole("button", { name: "Intentar de nuevo" }).click();
     await expect(page.getByTestId("read-row")).toHaveCount(2);
     await page.getByRole("button", { name: "Pintura", exact: true }).click();
 
     // A row without a price stops the save and takes the person to it.
     await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Completa o quita la fila marcada." })).toBeVisible();
+    // A missing price is never shown as $0 in the client's preview.
+    await expect(page.locator("figure")).not.toContainText("$0");
     const price = page.getByLabel("Precio de Sellado de domo");
     await expect(price).toBeFocused();
     await price.fill("850");

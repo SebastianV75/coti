@@ -141,7 +141,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
     const suffix = ` foto ${info.project.name}`;
     await mockReading(page, suffix);
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto o voz/ }).click();
+    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
     const request = page.waitForRequest("**/api/catalogo/leer");
     await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     expect((await request).postData() ?? "").toContain('name="photos"');
@@ -170,7 +170,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
   test("a dictation shows what was heard, and discarding can be undone", async ({ page }) => {
     await mockReading(page, " voz", { heard: "impermeabilizante acrílico, metro, ciento ochenta y cinco" });
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto o voz/ }).click();
+    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
     await page.getByRole("button", { name: /Dictar precios/ }).click();
     await expect(page.getByText(/^Grabando 0:0[1-9]/)).toBeVisible();
     const request = page.waitForRequest("**/api/catalogo/leer");
@@ -188,11 +188,11 @@ test.describe("Reading prices from a photo or a dictation", () => {
   test("without an AI key or without a connection it says what to do, and nothing is lost", async ({ page, allowConsole }) => {
     allowConsole.push(/status of 503/, /ERR_INTERNET_DISCONNECTED|ERR_FAILED/);
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto o voz/ }).click();
+    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
     const reader = page.getByTestId("price-reader");
     // The E2E server has no key: this is the real answer.
     await reader.locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
-    await expect(reader.getByRole("alert")).toContainText("Pega tu lista o agrega los conceptos a mano.");
+    await expect(reader.getByRole("alert")).toContainText("Mientras, pega tu lista o agrega los conceptos uno por uno.");
 
     await page.route("**/api/catalogo/leer", (route) => route.abort());
     await reader.getByRole("button", { name: "Intentar de nuevo" }).click();
@@ -203,6 +203,84 @@ test.describe("Reading prices from a photo or a dictation", () => {
     await mockReading(page, " reintento");
     await reader.getByRole("button", { name: "Intentar de nuevo" }).click();
     await expect(page.getByTestId("read-row")).toHaveCount(2);
+  });
+
+  test("a concept that is already in the list keeps its price unless the person changes it", { tag: "@mobile" }, async ({ page }, info) => {
+    const added = `Puerta de tambor ${info.project.name}`;
+    await mockReading(page, "", {
+      rows: [
+        { concept: added, unit: "pieza", price: 1850.5, category: "Carpintería", unclear: true },
+        // The AI put them in another category; in the list they are in Pintura.
+        { concept: "Resane y plastecido de muros", unit: "m²", price: 150, category: "General" },
+        { concept: "Pintura de esmalte en herrería", unit: "m²", price: 200, category: "Herrería" },
+      ],
+    });
+    await page.goto("/precios");
+    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("e2e/fixtures/price-list.jpg");
+
+    const review = page.getByTestId("read-review");
+    await expect(review).toContainText("1 completa · 2 ya en tu lista");
+    await expect(review).toContainText(`Ya está en tu lista a ${mx2(120)} por m².`);
+    await expect(review).toContainText("El concepto no se leyó bien. Compáralo con tu hoja.");
+    const change = review.getByRole("button", { name: `Cambiar a ${mx2(150)} por m² , Resane y plastecido de muros` });
+    await expect(change).toHaveAttribute("aria-pressed", "false");
+    await change.focus();
+    await page.keyboard.press("Space");
+    await expect(change).toHaveAttribute("aria-pressed", "true");
+    await expectNoHorizontalOverflow(page);
+    await review.getByRole("button", { name: "Guardar 2 precios" }).click();
+    await expect(page.getByText("Se cargó 1 concepto. Cambió 1 precio.")).toBeVisible();
+    await expect(review).toHaveCount(0);
+
+    const row = (concept: string) => page.getByTestId("concept").filter({ has: page.getByText(concept, { exact: true }) });
+    await expect(row("Resane y plastecido de muros")).toContainText(mx0(150));
+    await page.reload();
+    await expect(row("Resane y plastecido de muros")).toContainText(mx0(150));
+    await expect(row("Resane y plastecido de muros")).toContainText(`Costo ${mx2(72)}`);
+    await expect(row("Pintura de esmalte en herrería")).toContainText(mx0(150));
+    await expect(row(added)).toHaveCount(1);
+  });
+
+  test("a PDF is sent as photos of its pages, and one that does not open says what to do", async ({ page }) => {
+    await mockReading(page, " pdf");
+    await page.goto("/precios");
+    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    const reader = page.getByTestId("price-reader");
+    const files = reader.locator('input[type="file"][multiple]');
+    await files.setInputFiles({ name: "rota.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 nada") });
+    await expect(reader.getByRole("alert")).toContainText("No pude abrir el PDF. Manda una foto de las hojas con precios.");
+    await reader.getByRole("button", { name: "Usar otra foto o dictar" }).click();
+
+    const request = page.waitForRequest("**/api/catalogo/leer");
+    await files.setInputFiles("e2e/fixtures/old-quote.pdf");
+    const body = (await request).postDataBuffer()!;
+    expect(body.includes('filename="hoja-1.jpg"')).toBe(true);
+    expect(body.includes("image/jpeg")).toBe(true);
+    expect(body.includes("%PDF")).toBe(false);
+    // A blank page would weigh much less: the text was drawn.
+    expect(body.length).toBeGreaterThan(30_000);
+    await expect(page.getByTestId("read-row")).toHaveCount(2);
+  });
+
+  test("with the limit reached it offers another way, and a list already loaded says so", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 429/);
+    await page.route("**/api/catalogo/leer", (route) =>
+      route.fulfill({ status: 429, json: { error: "Llegaste al máximo de usos de la IA por día." } })
+    );
+    await page.goto("/precios");
+    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    const reader = page.getByTestId("price-reader");
+    await reader.locator('input[type="file"][multiple]').setInputFiles("e2e/fixtures/price-list.jpg");
+    await expect(reader.getByRole("alert")).toContainText(
+      "Llegaste al máximo de usos de la IA por día. Mientras, pega tu lista o agrega los conceptos uno por uno."
+    );
+
+    await page.unroute("**/api/catalogo/leer");
+    await mockReading(page, "", { rows: [], warning: "Todo lo que leí ya está en tu lista con el mismo precio." });
+    await reader.getByRole("button", { name: "Intentar de nuevo" }).click();
+    await expect(reader.getByRole("status")).toContainText("Todo lo que leí ya está en tu lista");
+    await expect(page.getByTestId("read-review")).toHaveCount(0);
   });
 });
 

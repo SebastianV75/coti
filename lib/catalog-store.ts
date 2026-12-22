@@ -119,14 +119,24 @@ export async function deleteConcept(businessId: string, id: string): Promise<boo
 
 export type ImportResult = {
   added: PriceEntry[];
+  /** Concepts that were already there and whose price the person chose to change. */
+  updated: PriceEntry[];
   skipped: { concept: string; reason: string }[];
 };
 
+/** New price of a concept that is already in the list. Its name, category and cost do not change. */
+export type PriceChange = Pick<PriceEntry, "id" | "unit" | "price">;
+
 /**
  * Adds several already-validated concepts. Those that already exist are skipped (prices are not
- * overwritten) and on reaching the maximum no more are added; both cases are reported.
+ * overwritten) and on reaching the maximum no more are added; both cases are reported. The only prices
+ * that change are the ones in `changes`, which the person chose one by one.
  */
-export async function importConcepts(businessId: string, rows: readonly ConceptInput[]): Promise<ImportResult> {
+export async function importConcepts(
+  businessId: string,
+  rows: readonly ConceptInput[],
+  changes: readonly PriceChange[] = []
+): Promise<ImportResult> {
   return withCatalog(businessId, async (savedItems, tx) => {
     const all = [...savedItems];
     const added: PriceEntry[] = [];
@@ -146,6 +156,13 @@ export async function importConcepts(businessId: string, rows: readonly ConceptI
       added.push(entry);
     }
     if (added.length) await tx.insert(concepts).values(added.map((e) => ({ ...e, businessId })));
-    return { added, skipped };
+    const updated: PriceEntry[] = [];
+    for (const { id, unit, price } of changes) {
+      const current = savedItems.find((p) => p.id === id);
+      if (!current) continue;
+      await tx.update(concepts).set({ unit, price }).where(belongsTo(businessId, id));
+      updated.push({ ...current, unit, price });
+    }
+    return { added, updated, skipped };
   });
 }

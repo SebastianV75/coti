@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as leerRoute from "@/app/api/catalogo/leer/route";
 import { listCatalog } from "@/lib/catalog-store";
-import { rowProblems, rowsAsList, type DraftRow } from "@/lib/price-rows";
+import { reviewRows, rowsAsList, type DraftRow } from "@/lib/price-rows";
 import { parsePastedList } from "@/lib/pasted-list";
 import { readPrice, spokenAmounts } from "@/lib/read-prices";
 import { transcribeAudio } from "@/lib/transcribe";
@@ -47,7 +47,7 @@ describe("readPrice", () => {
   });
 });
 
-describe("rowProblems", () => {
+describe("reviewRows", () => {
   const row = (key: string, r: Partial<DraftRow>): DraftRow => ({ key, concept: "Pintura", unit: "m²", price: "95", category: "Pintura", ...r });
 
   it("says what each row is missing, and the ready ones import as they are", () => {
@@ -60,12 +60,14 @@ describe("rowProblems", () => {
       row("existing", { concept: "Firme", category: "Albañilería" }),
       row("name", { concept: " " }),
     ];
-    expect(Object.fromEntries(rowProblems(rows, [{ concept: "firme", category: "albanileria" }]))).toEqual({
+    const firme = { id: "firme", concept: "firme", category: "albanileria", unit: "m²", price: 540 };
+    const { problems, matches } = reviewRows(rows, [firme]);
+    expect(Object.fromEntries(matches)).toEqual({ existing: { entry: firme, changes: true } });
+    expect(Object.fromEntries(problems)).toEqual({
       price: "Falta el precio.",
       unit: "Falta la unidad.",
       both: "Faltan la unidad y el precio.",
       repeated: "Está repetido: ya viene más arriba.",
-      existing: "Ya está en tu lista: «Firme» en Albañilería.",
       name: "Escribe el concepto.",
     });
     expect(parsePastedList(rowsAsList([rows[0]])).valid).toEqual([{ concept: "Pintura", unit: "m²", price: 95, category: "Pintura", cost: undefined }]);
@@ -143,7 +145,7 @@ describe("POST /api/catalogo/leer", () => {
     vi.mocked(transcribeAudio).mockResolvedValueOnce({ text: "", engine: "groq" });
     await status(await send({ audio: audio() }), 422, /No se escuchó voz/);
     vi.mocked(transcribeAudio).mockResolvedValueOnce({ text: "", engine: "none" });
-    await status(await send({ audio: audio() }), 503, /pega tu lista/);
+    await status(await send({ audio: audio() }), 503, /Intenta con una foto/);
 
     vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_HOUR", "0");
     await status(await send({ photos: photo() }), 429, /pausó la IA/);

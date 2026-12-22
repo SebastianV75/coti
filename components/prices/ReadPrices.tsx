@@ -6,15 +6,17 @@ import EditablePriceRows from "@/components/prices/EditablePriceRows";
 import PriceReader, { type ReadList } from "@/components/prices/PriceReader";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { importPrices, importedText } from "@/lib/client/import-prices";
-import type { rowProblems as RowProblems } from "@/lib/price-rows";
+import { importPrices, importedText, type Imported } from "@/lib/client/import-prices";
 import type { PriceEntry } from "@/lib/types";
 
-const NO_PROBLEMS = new Map<string, string>();
+type RowTools = typeof import("@/lib/price-rows");
+
+const NOTHING: ReturnType<RowTools["reviewRows"]> = { problems: new Map(), matches: new Map() };
 
 /**
  * Photo or dictation → rows to review → save. Only the rows that are complete are saved; the ones missing
- * something stay here until the person fills them in or removes them.
+ * something stay here until the person fills them in or removes them. A concept that is already in the list keeps
+ * its price unless the person chooses to change it.
  */
 export default function ReadPrices({
   read,
@@ -29,31 +31,30 @@ export default function ReadPrices({
   existing: readonly PriceEntry[];
   /** How many concepts fit before reaching the maximum. */
   available: number;
-  onImported: (newItems: PriceEntry[]) => void;
+  onImported: (saved: Imported) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [checkRows, setCheckRows] = useState<typeof RowProblems | null>(null);
+  const [tools, setTools] = useState<RowTools | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const rows = useMemo(() => read?.rows ?? [], [read]);
   useEffect(() => {
-    if (!rows.length || checkRows) return;
+    if (!rows.length || tools) return;
     let active = true;
     import("@/lib/price-rows").then(
       (m) => {
-        if (active) setCheckRows(() => m.rowProblems);
+        if (active) setTools(m);
       },
       () => {}
     );
     return () => {
       active = false;
     };
-  }, [rows.length, checkRows]);
-  const problems = useMemo(
-    () => (rows.length && checkRows ? checkRows(rows, existing) : NO_PROBLEMS),
-    [rows, existing, checkRows]
-  );
-  const ready = rows.filter((r) => !problems.has(r.key));
-  const toSave = ready.slice(0, available);
+  }, [rows.length, tools]);
+  const review = useMemo(() => tools?.reviewRows(rows, existing) ?? NOTHING, [rows, existing, tools]);
+  const { problems, matches } = review;
+  const { added: ready, replaced } = tools?.rowsToSave(rows, review) ?? { added: [], replaced: [] };
+  const added = ready.slice(0, available);
+  const toSave = added.length + replaced.length;
 
   // What was tapped disappears when the list arrives: focus goes to its title.
   const reviewing = rows.length > 0;
@@ -63,21 +64,33 @@ export default function ReadPrices({
     before.current = reviewing;
   }, [reviewing]);
 
-  if (!read || !reviewing) return <PriceReader onRead={(r) => onChange(() => r)} />;
+  if (!read || !reviewing) {
+    return (
+      <PriceReader
+        onRead={(r) => onChange(() => r)}
+        alternative="Mientras, pega tu lista o agrega los conceptos uno por uno."
+      />
+    );
+  }
 
   async function save() {
+    if (!tools) return;
     setBusy(true);
     try {
-      const { rowProblems, rowsAsList } = await import("@/lib/price-rows");
-      const result = await importPrices(rowsAsList(toSave));
+      const { reviewRows, rowsAsList } = tools;
+      const result = await importPrices(
+        rowsAsList([...added, ...replaced], existing),
+        replaced.flatMap((r) => matches.get(r.key)?.entry.id ?? [])
+      );
       if ("error" in result) {
         toast.error(result.error);
         return;
       }
-      // Against only what was just saved, a row that has a problem is one that is already in the list.
-      const saved = new Set(toSave.filter((r) => rowProblems([r], result.added).size > 0).map((r) => r.key));
-      onChange((prev) => prev && { ...prev, rows: prev.rows.filter((r) => !saved.has(r.key)) });
-      onImported(result.added);
+      // What is in the list now leaves the review: what was just saved and what the person chose not to change.
+      const inList = [...result.added, ...result.updated];
+      const done = new Set(added.filter((r) => reviewRows([r], inList).matches.size > 0).map((r) => r.key));
+      onChange((prev) => prev && { ...prev, rows: prev.rows.filter((r) => !done.has(r.key) && !matches.has(r.key)) });
+      onImported(result);
       toast.success(importedText(result));
     } catch {
       toast.error("No se pudo guardar la lista", {
@@ -102,6 +115,7 @@ export default function ReadPrices({
         </h3>
         <p role="status" className="type-body-sm text-muted-foreground">
           {ready.length} {ready.length === 1 ? "completa" : "completas"}
+          {matches.size > 0 && ` · ${matches.size} ya en tu lista`}
           {problems.size > 0 && (
             <span className="font-semibold text-warning">
               {" "}
@@ -120,6 +134,7 @@ export default function ReadPrices({
         <EditablePriceRows
           rows={rows}
           problems={problems}
+          matches={matches}
           onChange={(change) => onChange((prev) => prev && { ...prev, rows: change(prev.rows) })}
           className="border-y"
         />
@@ -131,9 +146,13 @@ export default function ReadPrices({
         data-slot="sticky-bar"
         className="flex items-center gap-2 bg-card pt-4 max-sm:sticky max-sm:bottom-(--app-bar) max-sm:z-20 max-sm:pb-4"
       >
-        <Button type="button" onClick={save} disabled={busy || toSave.length === 0} aria-busy={busy} className="max-sm:flex-1">
+        <Button type="button" onClick={save} disabled={busy || toSave === 0} aria-busy={busy} className="max-sm:flex-1">
           {busy && <Spinner data-icon="inline-start" />}
-          {toSave.length === 0 ? "Completa una fila" : `Guardar ${toSave.length} ${toSave.length === 1 ? "precio" : "precios"}`}
+          {toSave > 0
+            ? `Guardar ${toSave} ${toSave === 1 ? "precio" : "precios"}`
+            : problems.size > 0
+              ? "Completa una fila"
+              : "Elige qué cambiar"}
         </Button>
         <Button type="button" variant="ghost-muted" disabled={busy} onClick={discard}>
           Descartar

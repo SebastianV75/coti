@@ -18,7 +18,8 @@ export type Separator = "tab" | "coma" | "punto y coma";
 
 export type ListRow =
   | { row: number; ok: true; details: ConceptInput }
-  | { row: number; ok: false; reason: string; text: string };
+  /** `duplicate`: the row is valid, but that concept is already in the list. */
+  | { row: number; ok: false; reason: string; text: string; duplicate?: ConceptInput };
 
 export type PastedList = {
   rows: ListRow[];
@@ -162,7 +163,7 @@ export function parsePastedList(
     }
     const key = `${categoryKey(r.data.category)}|${plan(r.data.concept)}`;
     if (existing.has(key)) {
-      rows.push({ row: n, ok: false, reason: `Ya está en tu lista: «${r.data.concept}» en ${r.data.category}.`, text });
+      rows.push({ row: n, ok: false, reason: `Ya está en tu lista: «${r.data.concept}» en ${r.data.category}.`, text, duplicate: r.data });
       continue;
     }
     if (seenItems.has(key)) {
