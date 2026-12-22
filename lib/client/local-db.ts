@@ -41,30 +41,79 @@ async function transaction<T>(mode: IDBTransactionMode, work: (store: IDBObjectS
     tx = (await open()).transaction(STORE, mode);
   }
   return new Promise<T>((resolve, reject) => {
-    tx.onabort = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("Not saved"));
     tx.onerror = () => reject(tx.error);
     const result = work(tx.objectStore(STORE));
     tx.oncomplete = () => resolve(result());
   });
 }
 
-/** Saves everything or nothing. `undefined` deletes the key. */
+/** Changes every time someone deletes their work. A page that started before that has the deleted work in memory. */
+const ERASED = "erased";
+/** The mark this page started with. Undefined until something is read or saved. */
+let started: { mark: unknown } | undefined;
+let onErased = () => {};
+/** What to do when another tab deleted the work and this page tried to save it again. */
+export const whenErased = (react: () => void) => void (onErased = react);
+
+/**
+ * Saves everything or nothing. `undefined` deletes the key. The mark is read in the same transaction: whatever a page
+ * from before the deletion tries to save is refused, no matter when it learns about it.
+ */
 export function write(entries: [key: string, value: unknown][]): Promise<void> {
   return transaction("readwrite", (store) => {
-    for (const [key, value] of entries) {
-      if (value === undefined) store.delete(key);
-      else store.put(value, key);
-    }
+    const current = store.get(ERASED);
+    current.onsuccess = () => {
+      started ??= { mark: current.result };
+      if (started.mark !== current.result && entries.some(([, value]) => value !== undefined)) {
+        store.transaction.abort();
+        onErased();
+        return;
+      }
+      try {
+        for (const [key, value] of entries) {
+          if (value === undefined) store.delete(key);
+          else store.put(value, key);
+        }
+      } catch {
+        store.transaction.abort();
+      }
+    };
     return () => undefined;
+  });
+}
+
+const startingWith = (prefix: string) => IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+
+/** Deletes at once everything under those prefixes, and keeps the other tabs from saving it again. */
+export async function erase(prefixes: string[]): Promise<void> {
+  const mark = crypto.randomUUID();
+  const remove = (marked: boolean) =>
+    transaction("readwrite", (store) => {
+      for (const prefix of prefixes) store.delete(startingWith(prefix));
+      if (marked) store.put(mark, ERASED);
+      return () => {
+        if (marked) started = { mark };
+      };
+    });
+  await remove(true).catch(async () => {
+    // On a full phone the mark may not fit until the rest is gone. The second pass also deletes what another tab saved
+    // in between. If not even the mark fits then, neither does a capture.
+    await remove(false);
+    await remove(true).catch(() => {});
   });
 }
 
 /** What is saved under the keys that start with `prefix`, without the prefix. */
 export function readAll(prefix: string): Promise<[key: string, value: unknown][]> {
   return transaction("readonly", (store) => {
-    const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+    const range = startingWith(prefix);
     const keys = store.getAllKeys(range);
     const values = store.getAll(range);
-    return () => keys.result.map((key, i) => [String(key).slice(prefix.length), values.result[i]]);
+    const current = store.get(ERASED);
+    return () => {
+      started ??= { mark: current.result };
+      return keys.result.map((key, i) => [String(key).slice(prefix.length), values.result[i]]);
+    };
   });
 }

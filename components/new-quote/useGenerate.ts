@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { track, errorType } from "@/lib/client/analytics";
-import { discard, getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
+import { discard, forgetBackup, getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
 import type { AgentStep, Quote } from "@/lib/types";
-import type { Draft } from "@/components/new-quote/capture";
+import { handOff, keyOf, retireKey, type Draft } from "@/components/new-quote/capture";
 
 export type Phase = "idle" | "working" | "done" | "error";
 
@@ -30,7 +30,7 @@ export function useGenerate({
   /** Identifies the current photos, audio and note. */
   signature: string;
   onStart: () => void;
-  /** There was no signal: it stays waiting in the outbox. `untouched`: the form still has that same input. */
+  /** It could not be sent yet, or it failed with something else already on screen: it stays waiting in the outbox. `untouched`: the form still has that same input. */
   onQueued: (untouched: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -39,8 +39,6 @@ export function useGenerate({
   const [quote, setQuote] = useState<Quote | null>(null);
   const [demo, setDemo] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // If the API stopped the request because of a usage limit (429/503): wait instead of retrying right away.
-  const [limited, setLimited] = useState(false);
   // Which photos, audio and note were handed to the outbox: without changes they are not a draft nor are they sent again.
   const [sentSignature, setSentSignature] = useState<string | null>(null);
 
@@ -48,8 +46,6 @@ export function useGenerate({
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   // Avoids two submissions if the button is tapped twice before it is disabled.
   const submitting = useRef(false);
-  // After an error, the same input goes with the same key: if the server did finish, it is not built twice.
-  const failed = useRef<{ signature: string; key: string } | null>(null);
 
   const latest = useRef(signature);
   useEffect(() => {
@@ -76,7 +72,6 @@ export function useGenerate({
     submitting.current = true;
     setPhase("working");
     setError(null);
-    setLimited(false);
     setSteps([]);
     setQuote(null);
     setWaitIndex(0);
@@ -86,9 +81,12 @@ export function useGenerate({
     // Advances to the last step and stays there: going back to the first looks like it started over.
     timer.current = setInterval(() => setWaitIndex((i) => Math.min(i + 1, STEPS_IN_PROGRESS.length - 1)), 1400);
 
-    const key = failed.current?.signature === signature ? failed.current.key : crypto.randomUUID();
-    failed.current = null;
-    const outcome = await send(business, { ...draft, key, createdAt: Date.now(), note: draft.note.trim() });
+    // The same input always goes with the same key: if the server did finish, it is not built twice.
+    const key = keyOf(draft);
+    const outcome = await send(business, { ...draft, key, createdAt: Date.now(), note: draft.note.trim() }, handOff(key));
+    // No signal, or an answer that passes on its own (Coti is full, a Wi-Fi sign-in page): it stays in the outbox.
+    const waits = outcome.type === "offline" || (outcome.type === "rejected" && outcome.passing);
+    if (waits || outcome.type === "ready") retireKey(key);
     if (outcome.type !== "ready") {
       const status = outcome.type === "rejected" ? outcome.status : undefined;
       track("quote_generation_failed", { error_type: errorType(status), status });
@@ -118,20 +116,24 @@ export function useGenerate({
 
     submitting.current = false;
     setSentSignature(null);
-    if (outcome.type === "offline") {
+    if (waits) {
       setPhase("idle");
       release();
       onQueued(latest.current === signature);
       return;
     }
-    // The server answered that it cannot: it goes back to being the draft on screen.
-    failed.current = { signature, key };
+    if (latest.current !== signature) {
+      // The form already has something else: the one that failed stays in its notice, with its photos and its voice note.
+      setPhase("idle");
+      release();
+      onQueued(false);
+      return;
+    }
+    // The server answered that it cannot: it goes back to being the draft on screen, and the phone's copy is that draft.
+    forgetBackup(key);
     await discard(key);
     release();
-    // The API already says what happened and, if there is a wait, how long: it is shown as is.
-    const mustWait = outcome.status === 429 || outcome.status === 503;
-    setLimited(mustWait);
-    setError(mustWait ? outcome.message : `${outcome.message} Toca “Generar cotización” otra vez.`);
+    setError(`${outcome.message} Toca “Generar cotización” otra vez.`);
     setPhase("error");
   };
 
@@ -142,14 +144,10 @@ export function useGenerate({
     quote,
     demo,
     error,
-    limited,
     /** What is on screen was already handed over: another tap would only create a duplicate. */
     handedOff: sentSignature === signature,
     generate,
     setError,
-    clearError() {
-      setError(null);
-      setLimited(false);
-    },
+    clearError: () => setError(null),
   };
 }

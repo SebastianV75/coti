@@ -24,7 +24,7 @@ export default function AgentConsole({
   ref: React.Ref<HTMLElement>;
   ticketRef: React.Ref<HTMLDivElement>;
 }) {
-  const { phase, waitIndex, steps, quote, demo, limited } = generation;
+  const { phase, waitIndex, steps, quote, demo } = generation;
   const busy = phase === "working";
   const statusLabel =
     phase === "done" ? "Listo" : busy ? "Trabajando" : phase === "error" ? "Se detuvo" : "Agente Coti";
@@ -121,9 +121,7 @@ export default function AgentConsole({
             <div className="animate-fade-in flex flex-col gap-2">
               <p className="type-body font-medium text-console-foreground">No se pudo armar esta vez.</p>
               <p className="type-body-sm text-console-muted">
-                {limited
-                  ? "Tus fotos y tu nota siguen aquí. Espera unos minutos y toca “Generar cotización”."
-                  : "Tus fotos y tu nota siguen aquí. Toca “Generar cotización” para intentarlo otra vez."}
+                Tus fotos y tu nota siguen aquí. Toca “Generar cotización” para intentarlo otra vez.
               </p>
             </div>
           )}

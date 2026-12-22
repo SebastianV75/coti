@@ -4,6 +4,13 @@ import type { useVoiceNote } from "@/components/new-quote/useVoiceNote";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
+/** A note recorded in pieces does not say how long it is until its end is read: without this the player shows no length. */
+function findDuration(player: HTMLAudioElement) {
+  if (player.duration !== Infinity) return;
+  player.addEventListener("durationchange", () => (player.currentTime = 0), { once: true });
+  player.currentTime = Number.MAX_SAFE_INTEGER;
+}
+
 export default function VoiceStep({
   voice,
   example,
@@ -82,7 +89,12 @@ export default function VoiceStep({
                 <p className="type-body font-semibold text-foreground">
                   {example ? "Nota de ejemplo" : "Nota grabada"} · <span className="tnum">{Math.max(seconds, 1)} s</span>
                 </p>
-                <audio src={audioUrl || undefined} controls className="h-10 w-full max-w-[300px]" />
+                <audio
+                  src={audioUrl || undefined}
+                  controls
+                  onLoadedMetadata={(e) => findDuration(e.currentTarget)}
+                  className="h-10 w-full max-w-[300px]"
+                />
                 <p className="type-caption text-muted-foreground">
                   {example
                     ? "Voz de muestra. Toca el botón de la izquierda para grabar la tuya."

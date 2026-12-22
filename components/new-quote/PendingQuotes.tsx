@@ -37,7 +37,10 @@ export default function PendingQuotes({
   return (
     <section ref={ref} tabIndex={-1} aria-label="Cotizaciones por mandar" className="flex flex-col gap-3 outline-none">
       {pending.map((item) => {
-        const { key, sending, failure, unsaved } = item;
+        const { key, sending, unsaved } = item;
+        // What passes on its own is still waiting, not failed.
+        const passing = item.failure?.retryAt !== undefined;
+        const failure = passing ? undefined : item.failure;
         return (
           <Alert key={key} variant={failure ? "destructive" : "warning"} className="animate-rise">
             {failure ? <TriangleAlertIcon /> : <CloudUploadIcon />}
@@ -49,7 +52,9 @@ export default function PendingQuotes({
               ) : (
                 !sending && (
                   <span>
-                    No hubo conexión con Coti. Se manda sola cuando vuelva la señal; ya puedes capturar otra.
+                    {passing
+                      ? `${item.failure?.message} Se vuelve a mandar sola; ya puedes capturar otra.`
+                      : "No hubo conexión con Coti. Se manda sola cuando vuelva la señal; ya puedes capturar otra."}
                     {unsaved && " Este teléfono no dejó guardarla: no cierres Coti."}
                   </span>
                 )

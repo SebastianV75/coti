@@ -172,7 +172,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     void saveCapture(
       handedOff ? EMPTY : { photos, seconds, note, example, ...(recording ? {} : { audio, audioUrl }) }
     ).then((ok) => {
-      if (!ok) setUnsaved(true);
+      setUnsaved(!ok);
     });
   }, [handedOff, photos, audio, audioUrl, seconds, note, example, recording]);
 

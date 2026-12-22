@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { saveCapture, readCapture } from "@/components/new-quote/capture";
 
+const SAVE_EVERY_MS = 3000;
+
 /** The voice note: record it with the microphone, delete it or load the example's. */
 export function useVoiceNote({
   business,
@@ -78,7 +80,7 @@ export function useVoiceNote({
       const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
       mr.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.current.push(e.data);
-        if (mr.state === "recording") void saveCapture({ audio: new Blob(chunks.current, { type }) });
+        if (mr.state === "recording" && chunks.current.length > 0) void saveCapture({ audio: new Blob(chunks.current, { type }) });
       };
       // Also when the phone stops it on its own (a call, the screen locking on iPhone).
       mr.onstop = () => {
@@ -86,15 +88,21 @@ export function useVoiceNote({
         stream.getTracks().forEach((t) => t.stop());
         if (timer.current) clearInterval(timer.current);
         if (!mounted.current) {
-          void saveCapture({ audio: voice, audioUrl: URL.createObjectURL(voice) });
+          if (voice.size > 0) void saveCapture({ audio: voice, audioUrl: URL.createObjectURL(voice) });
           return;
         }
         recorder.current = null;
         setRecording(false);
+        if (voice.size === 0) {
+          setSeconds(0);
+          onError("No se grabó ningún sonido. Revisa que otra app no esté usando el micrófono o escribe la nota en el paso 3.");
+          return;
+        }
         justRecorded.current = true;
         load(voice);
       };
-      mr.start();
+      // In pieces: if the phone dies or the browser closes the page, only the last seconds are missing.
+      mr.start(SAVE_EVERY_MS);
       onStart();
       recorder.current = mr;
       setRecording(true);
