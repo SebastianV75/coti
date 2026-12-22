@@ -25,8 +25,8 @@ export function useGenerate({
   /** Identifies the current photos, audio and note. */
   signature: string;
   onStart: () => void;
-  /** It could not be sent yet, or it failed with something else already on screen: it stays waiting in the outbox. `untouched`: the form still has that same input. */
-  onQueued: (untouched: boolean) => void;
+  /** It could not be sent yet, or it failed with something else already on screen: `given` stays waiting in the outbox. */
+  onQueued: (given: Draft) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [doing, setDoing] = useState<Doing>("send");
@@ -108,14 +108,14 @@ export function useGenerate({
     if (waits) {
       setPhase("idle");
       release();
-      onQueued(latest.current === signature);
+      onQueued(draft);
       return;
     }
     if (latest.current !== signature) {
       // The form already has something else: the one that failed stays in its notice, with its photos and its voice note.
       setPhase("idle");
       release();
-      onQueued(false);
+      onQueued(draft);
       return;
     }
     // The server answered that it cannot: it goes back to being the draft on screen, and the phone's copy is that draft.

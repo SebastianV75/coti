@@ -63,6 +63,11 @@ export function usePhotos(business: string) {
       URL.revokeObjectURL(url);
       setStatus((prev) => ({ photos: prev.photos.filter((x) => x.url !== url), notice: null }));
     },
+    /** Takes out only these: what was added after handing them over stays. */
+    removeFiles: (files: File[]) => {
+      revoke(shown.current.filter((p) => files.includes(p.file)));
+      setStatus((prev) => ({ photos: prev.photos.filter((p) => !files.includes(p.file)), notice: null }));
+    },
     clear: () => {
       revoke(photos);
       setStatus((prev) => ({ ...prev, photos: [] }));

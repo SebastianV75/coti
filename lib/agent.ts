@@ -73,8 +73,8 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
     finish({
       id: "look",
       tool: "vision.analizar",
-      label: looked(true),
-      detail: read.findings.join(" · ") || (input.images.length ? "Modo demo: sin llave de IA las fotos no se analizan" : "Modo demo: reglas sencillas, sin IA"),
+      label: looked(readNote),
+      detail: input.images.length ? "Modo demo: sin llave de IA las fotos no se analizan" : "Modo demo: reglas sencillas, sin IA",
       ms: 0,
       sharedWith: "audio.transcribir",
       status: "ok",
@@ -99,14 +99,16 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
       finish({
         id: "listen",
         tool: "audio.transcribir",
-        label: "No había audio: leí la nota escrita",
-        detail: input.note ? excerpt(input.note) : "Sin nota",
+        label: input.note ? "No había audio: leí la nota escrita" : "Sin nota de voz ni escrita",
+        detail: input.note ? excerpt(input.note) : "Usé solo las fotos",
         ms: 0,
-        status: input.note ? "ok" : "warn",
+        status: "ok",
       });
     }
 
     const start = t();
+    /** The route asks for a photo, an audio or a note, but the audio may be the only one and not be heard. */
+    const something = input.images.length > 0 || transcript.trim() !== "";
     onProgress?.({ doing: "look" });
     read = await analyzeJob({
       catalog,
@@ -124,10 +126,10 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
     finish({
       id: "look",
       tool: "vision.analizar",
-      label: looked(Boolean(transcript.trim())),
+      label: looked(something),
       detail: read.findings.join(" · ") || "Sin hallazgos relevantes",
       ms: since(start),
-      status: input.images.length || transcript.trim() ? "ok" : "warn",
+      status: something ? "ok" : "warn",
     });
     finish({
       id: "understand",
@@ -136,7 +138,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
       detail: `${read.client.name || "Cliente"} · ${read.job.description}`,
       ms: 0,
       sharedWith: "vision.analizar",
-      status: "ok",
+      status: something ? "ok" : "warn",
     });
   }
 

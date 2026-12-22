@@ -23,6 +23,11 @@ export function useVoiceNote({
   const [seconds, setSeconds] = useState(() => readCapture(business).seconds);
   const [recording, setRecording] = useState(false);
 
+  const live = useRef({ audio, audioUrl });
+  useEffect(() => {
+    live.current = { audio, audioUrl };
+  }, [audio, audioUrl]);
+
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -129,5 +134,14 @@ export function useVoiceNote({
     setSeconds(0);
   };
 
-  return { audio, audioUrl, seconds, recording, load, record, finish, erase };
+  /** Deletes this audio only if it is still the one loaded: another one, or a recording under way, is not touched. */
+  const eraseOnly = (voice: Blob | null) => {
+    if (!voice || live.current.audio !== voice) return;
+    if (live.current.audioUrl) URL.revokeObjectURL(live.current.audioUrl);
+    setAudio(null);
+    setAudioUrl(null);
+    if (!recorder.current) setSeconds(0);
+  };
+
+  return { audio, audioUrl, seconds, recording, load, record, finish, erase, eraseOnly };
 }

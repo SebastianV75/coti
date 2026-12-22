@@ -69,6 +69,15 @@ export default function NewQuote({ business, initialExample }: { business: strin
     setUnsaved(false);
   };
 
+  /** Empties what was handed over and keeps the rest: on desktop the next job may already be in the form. */
+  const clearHandedOver = (given: Draft) => {
+    photoState.removeFiles(given.photos);
+    voiceNote.eraseOnly(given.audio);
+    setNote((written) => (written.trim() === given.note.trim() ? "" : written));
+    if (given.example) setExample(false);
+    setRecovered(false);
+  };
+
   const generation = useGenerate({
     business,
     draft: { photos: photos.map((p) => p.file), audio, seconds, note, example },
@@ -82,9 +91,9 @@ export default function NewQuote({ business, initialExample }: { business: strin
           consoleRef.current?.focus({ preventScroll: true });
         });
     },
-    onQueued(untouched) {
+    onQueued(given) {
       // It is already safe in the outbox: the form is left free for the next job.
-      if (untouched) reset();
+      clearHandedOver(given);
       requestAnimationFrame(() => {
         pendingRef.current?.focus({ preventScroll: true });
         pendingRef.current?.scrollIntoView({ behavior: scroll(), block: "center" });
@@ -177,8 +186,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const focused = busy || phase === "done";
 
   const another = () => {
-    // On desktop the next job may already be in the form: only what was handed over is cleared.
-    if (handedOff) reset();
+    if (generation.captured) clearHandedOver(generation.captured);
     generation.reset();
     // The button that was tapped leaves with the ticket: focus goes to the start of the form.
     requestAnimationFrame(() => {
