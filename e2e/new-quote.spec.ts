@@ -536,21 +536,61 @@ test.describe("Nueva cotización: nothing is lost", () => {
   });
 
   test("leaving while the photos are being reduced does not lose them", async ({ page }) => {
+    // Each photo waits, before it is opened, until the test lets it through.
     await page.addInitScript(() => {
       const real = window.createImageBitmap.bind(window);
+      const wait = new Promise<void>((resolve) => Object.assign(window, { letPhotosThrough: resolve }));
       window.createImageBitmap = (async (...args: Parameters<typeof real>) => {
-        await new Promise((r) => setTimeout(r, 1000));
+        await wait;
         return real(...args);
       }) as typeof window.createImageBitmap;
     });
-    await page.goto("/nueva");
-    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
-    await expect(page.getByText("Preparando las fotos…")).toBeVisible();
-    await page.getByRole("link", { name: "Mis precios" }).first().click();
-    await expect(page.getByRole("heading", { level: 1, name: "Mis precios" })).toBeVisible();
-    await page.waitForTimeout(1500);
+    const letThrough = () => page.evaluate(() => (window as unknown as { letPhotosThrough: () => void }).letPhotosThrough());
+    const savedPhotos = () =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const request = indexedDB.open("coti", 1);
+            request.onsuccess = () => {
+              const all = request.result.transaction("captures").objectStore("captures").getAllKeys();
+              all.onsuccess = () => {
+                request.result.close();
+                resolve(all.result.filter((k) => String(k).endsWith("/photos")).length);
+              };
+            };
+          })
+      );
+    const go = async (link: string, title: string) => {
+      await page.getByRole("link", { name: link }).first().click();
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    };
+    const photo = page.getByRole("img", { name: "Foto 1" });
+    const addAndLeave = async () => {
+      await page.goto("/nueva");
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await expect(page.getByText("Preparando las fotos…")).toBeVisible();
+      await go("Mis precios", "Mis precios");
+    };
+
+    // They finish with another screen open.
+    await addAndLeave();
+    expect(await savedPhotos()).toBe(0);
+    await letThrough();
+    await expect.poll(savedPhotos).toBe(1);
     await page.getByRole("link", { name: "Nueva cotización" }).first().click();
-    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(photo).toBeVisible();
+    await page.getByRole("button", { name: /^Quitar/ }).first().click();
+    await expect(photo).toHaveCount(0);
+    await expect.poll(savedPhotos).toBe(0);
+
+    // Or when the person is already back: they show up, and what is written afterwards does not lose them.
+    await addAndLeave();
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(page.getByLabel(/Nota escrita/)).toBeVisible();
+    await letThrough();
+    await expect(photo).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Rosa");
+    await expect.poll(savedPhotos).toBe(1);
   });
 
   test("a recording without any sound data is not taken for a voice note", async ({ page }) => {

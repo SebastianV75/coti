@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { photoNotice } from "@/components/new-quote/photo-notice";
-import { readCapture, saveCapture, type Photo } from "@/components/new-quote/capture";
+import { currentWork, readCapture, saveCapture, type Photo } from "@/components/new-quote/capture";
 import { compressImages } from "@/lib/client/compress-image";
 
 const MAX_PHOTOS = 6;
 const withUrl = (file: File): Photo => ({ file, url: URL.createObjectURL(file) });
 const revoke = (photos: Photo[]) => photos.forEach((p) => URL.revokeObjectURL(p.url));
+
+type Reduced = { good: File[]; rejected: string[] };
+/** Where the photos go when the screen they were added on is gone but the person already came back to it. */
+let openForm: ((reduced: Reduced) => void) | null = null;
 
 /** The job's photos: they are filtered, reduced and saved up to 6. */
 export function usePhotos(business: string) {
@@ -24,15 +28,25 @@ export function usePhotos(business: string) {
   useEffect(() => {
     shown.current = photos;
   }, [photos]);
-  const mounted = useRef(false);
+
+  const put = useCallback(({ good, rejected }: Reduced) => {
+    setStatus((prev) => {
+      const free = Math.max(0, MAX_PHOTOS - prev.photos.length);
+      return {
+        photos: [...prev.photos, ...good.slice(0, free).map(withUrl)],
+        notice: photoNotice(rejected, Math.max(0, good.length - free)),
+      };
+    });
+  }, []);
+
   useEffect(() => {
-    mounted.current = true;
+    openForm = put;
     return () => {
-      mounted.current = false;
+      if (openForm === put) openForm = null;
       const kept = readCapture(business).photos;
       revoke(shown.current.filter((p) => !kept.includes(p)));
     };
-  }, [business]);
+  }, [business, put]);
 
   /** `own`: false for the example's photo, which is not kept if the screen is left while it loads. */
   const add = useCallback(async (files: FileList | File[], own = true) => {
@@ -41,29 +55,25 @@ export function usePhotos(business: string) {
     // All are processed: one that does not open must not take the place of a good one.
     const images = everything.filter((f) => f.type.startsWith("image/"));
     setAdding((n) => n + 1);
+    const work = currentWork();
     const compressed = await compressImages(images).finally(() => setAdding((n) => n - 1));
     const good = compressed.filter((f) => f !== null);
+    const rejected = [
+      ...everything.filter((f) => !f.type.startsWith("image/")),
+      ...images.filter((_, i) => !compressed[i]),
+    ].map((f) => f.name);
+    // The person signed out deleting their work, or another account came in.
+    if (work !== currentWork()) return;
+    if (openForm !== put && !own) return;
     // The screen was left while they were being reduced: they are kept with the rest, like a voice note.
-    if (!mounted.current) {
-      if (!own) return;
+    if (!openForm) {
       const saved = readCapture(business).photos;
       const fit = good.slice(0, Math.max(0, MAX_PHOTOS - saved.length)).map(withUrl);
       if (fit.length > 0) void saveCapture({ photos: [...saved, ...fit] });
       return;
     }
-    const rejected = [
-      ...everything.filter((f) => !f.type.startsWith("image/")),
-      ...images.filter((_, i) => !compressed[i]),
-    ].map((f) => f.name);
-
-    setStatus((prev) => {
-      const free = Math.max(0, MAX_PHOTOS - prev.photos.length);
-      return {
-        photos: [...prev.photos, ...good.slice(0, free).map(withUrl)],
-        notice: photoNotice(rejected, Math.max(0, good.length - free)),
-      };
-    });
-  }, [business]);
+    openForm({ good, rejected });
+  }, [business, put]);
 
   return {
     photos,

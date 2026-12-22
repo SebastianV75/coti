@@ -12,6 +12,9 @@ function findDuration(player: HTMLAudioElement) {
   player.currentTime = Number.MAX_SAFE_INTEGER;
 }
 
+/** The microphone may be at the very bottom of the screen, or right over the pinned bar: its notice would be out of sight. */
+const showWhole = (notice: HTMLElement | null) => notice?.scrollIntoView({ block: "nearest" });
+
 export default function VoiceStep({
   voice,
   example,
@@ -117,7 +120,7 @@ export default function VoiceStep({
         </div>
         {/* Right under the microphone that was tapped: at the end of the form a short phone did not show it. */}
         {error && (
-          <Alert variant="destructive" className="mt-3 animate-rise">
+          <Alert ref={showWhole} variant="destructive" className="mt-3 scroll-mb-6 animate-rise max-sm:scroll-mb-36">
             <TriangleAlertIcon />
             <AlertDescription>{error}</AlertDescription>
           </Alert>

@@ -173,8 +173,8 @@ export function useVoiceNote({
 
   /** Deletes this audio only if it is still the one loaded: another one, or a recording under way, is not touched. */
   const eraseOnly = (voice: Blob | null) => {
-    setError(null);
     if (!voice || live.current.audio !== voice) return;
+    setError(null);
     if (live.current.audioUrl) URL.revokeObjectURL(live.current.audioUrl);
     setAudio(null);
     setAudioUrl(null);
