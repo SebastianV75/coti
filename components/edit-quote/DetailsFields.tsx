@@ -1,3 +1,6 @@
+import ClientCombobox from "@/components/ClientCombobox";
+import { mxPhone } from "@/lib/format";
+import { suggestClients, type PreviousClient } from "@/lib/previous-clients";
 import { MAX_NAME_CHARS } from "@/lib/client-details";
 import type { FieldKey } from "@/components/edit-quote/details";
 import { TEXT_LIMITS } from "@/lib/security/sanitize-read";
@@ -13,12 +16,14 @@ export default function DetailsFields({
   details,
   errors,
   write,
+  clients,
 }: {
   uid: string;
   fieldId: (field: FieldKey) => string;
   details: Record<FieldKey, string>;
   errors: Partial<Record<FieldKey, string>>;
   write: (field: FieldKey, value: string) => void;
+  clients: PreviousClient[];
 }) {
   /** Attributes that all the data fields share. */
   const field = (c: FieldKey, help = false) => ({
@@ -31,6 +36,12 @@ export default function DetailsFields({
     "aria-describedby":
       [help && `${fieldId(c)}-help`, errors[c] && `${fieldId(c)}-error`].filter(Boolean).join(" ") || undefined,
   });
+  /** The address that is already there stays: it is where this job is, which may not be the previous one. */
+  function pick(c: PreviousClient) {
+    write("name", c.name);
+    write("phone", c.phone ? mxPhone(c.phone) : "");
+    if (c.address && !details.address.trim()) write("address", c.address);
+  }
   const error = (c: FieldKey) => errors[c] && <FieldError id={`${fieldId(c)}-error`}>{errors[c]}</FieldError>;
 
   return (
@@ -41,7 +52,14 @@ export default function DetailsFields({
         </h3>
         <Field data-invalid={errors.name ? true : undefined}>
           <Label htmlFor={fieldId("name")}>Nombre del cliente</Label>
-          <Input {...field("name")} placeholder="Ej. Laura Mendoza" maxLength={MAX_NAME_CHARS} />
+          <ClientCombobox
+            {...field("name")}
+            onValueChange={(v) => write("name", v)}
+            options={suggestClients(clients, details.name)}
+            onPick={pick}
+            placeholder="Ej. Laura Mendoza"
+            maxLength={MAX_NAME_CHARS}
+          />
           {error("name")}
         </Field>
         <Field data-invalid={errors.phone ? true : undefined}>

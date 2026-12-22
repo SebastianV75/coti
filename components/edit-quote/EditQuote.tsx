@@ -11,6 +11,7 @@ import { saveChanges } from "@/components/edit-quote/save";
 import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/edit-quote/useLineItems";
 import { useRefresh } from "@/lib/client/refresh";
 import { money2 } from "@/lib/format";
+import type { PreviousClient } from "@/lib/previous-clients";
 import type { Quote } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -29,11 +30,17 @@ export default function EditQuote({
   quote,
   catalog,
   header,
+  actions,
+  clients,
   children,
 }: {
   quote: Editable;
   catalog: SelectableConcept[];
   header: React.ReactNode;
+  /** What goes next to "Editar cotización". */
+  actions: React.ReactNode;
+  /** To fill in the client from a previous quote. */
+  clients: PreviousClient[];
   children: React.ReactNode;
 }) {
   const refresh = useRefresh();
@@ -126,10 +133,13 @@ export default function EditQuote({
       <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
         {header}
         {!open && (
-          <Button ref={openRef} variant="outline" className="h-11 w-full sm:w-auto" onClick={openEditor}>
-            <PencilIcon data-icon="inline-start" />
-            Editar cotización
-          </Button>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button ref={openRef} variant="outline" className="h-11 grow sm:grow-0" onClick={openEditor}>
+              <PencilIcon data-icon="inline-start" />
+              Editar cotización
+            </Button>
+            {actions}
+          </div>
         )}
       </div>
 
@@ -185,7 +195,7 @@ export default function EditQuote({
                 />
               </section>
 
-              <DetailsFields uid={uid} fieldId={fieldId} details={details} errors={errors} write={write} />
+              <DetailsFields uid={uid} fieldId={fieldId} details={details} errors={errors} write={write} clients={clients} />
             </div>
 
             {/* On phones the form is long: Guardar stays stuck to the bottom, as in /negocio, and takes the wide part. */}

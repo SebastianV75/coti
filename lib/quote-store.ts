@@ -5,6 +5,8 @@ import { calculateDeposit } from "./deposit";
 import { termsOf } from "./business";
 import { toBusiness, type Business } from "./business-store";
 import { INCOMPLETE_STATUSES, removeMissing } from "./client-details";
+import { MAX_PREVIOUS_QUOTES, previousClients, type PreviousClient } from "./previous-clients";
+import { standardMessage } from "./pricing";
 import { getDb, type Executor } from "./db/client";
 import { quotes, businesses } from "./db/schema";
 import { applyDetails } from "./edit-details";
@@ -185,6 +187,20 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       ...(isOverdue(f.status, createdAt, validity, now) ? { overdue: true as const } : {}),
     };
   });
+}
+
+/**
+ * Who this business has quoted before, to fill in the next quote. Only its own: the filter by
+ * business is here and there is no other way to ask for them.
+ */
+export async function listPreviousClients(businessId: string): Promise<PreviousClient[]> {
+  const rows = await getDb()
+    .select({ client: quotes.client })
+    .from(quotes)
+    .where(eq(quotes.businessId, businessId))
+    .orderBy(desc(quotes.createdAt))
+    .limit(MAX_PREVIOUS_QUOTES);
+  return previousClients(rows.map((r) => r.client));
 }
 
 export async function getQuote(businessId: string, id: string): Promise<Quote | undefined> {
@@ -424,7 +440,7 @@ export async function renewValidity(businessId: string, id: string): Promise<Cha
 export async function completeClientDetails(
   businessId: string,
   id: string,
-  details: { name?: string; phone?: string }
+  details: { name?: string; phone?: string; address?: string }
 ): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q) => {
     if (INCOMPLETE_STATUSES.includes(q.status)) return null;
@@ -433,7 +449,12 @@ export async function completeClientDetails(
         ...q.client,
         ...(details.name !== undefined ? { name: details.name } : {}),
         ...(details.phone !== undefined ? { phone: details.phone } : {}),
+        ...(details.address !== undefined ? { address: details.address } : {}),
       },
+      // The usual message greets by name as soon as there is one. The one the AI wrote stays as it is.
+      ...(details.name !== undefined && q.message === standardMessage(q.client.name, q.job.description)
+        ? { message: standardMessage(details.name, q.job.description) }
+        : {}),
       missing: removeMissing(q.missing, {
         name: details.name !== undefined,
         phone: details.phone !== undefined,

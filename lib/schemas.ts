@@ -75,6 +75,13 @@ const phoneSchema = z.string(messages("El teléfono debe ser texto.")).transform
   return tel;
 });
 
+/** Text the owner writes: no control characters or extra spaces. */
+const editedText = (field: string, max: number, { multiline = false } = {}) =>
+  z
+    .string(messages(`${field}: escribe texto.`))
+    .max(max, `${field}: máximo ${max} caracteres.`)
+    .transform((s) => cleanText(s, max, { multiline }));
+
 /** Complete the client details that the note did not include. At least one of the two. */
 export const completeDetailsBodySchema = z.object(
   {
@@ -83,6 +90,8 @@ export const completeDetailsBodySchema = z.object(
         {
           name: nameSchema.optional(),
           phone: phoneSchema.optional(),
+          // Comes along when one of the previous clients is picked.
+          address: editedText("Dirección", TEXT_LIMITS.address).optional(),
         },
         messages("Los datos del cliente deben ser un objeto.", "Faltan los datos del cliente.")
       )
@@ -134,13 +143,6 @@ const editedLineItemSchema = z
   .refine((p) => (p.lineItem === undefined) !== (p.conceptId === undefined), {
     message: "Cada partida lleva la partida que ya estaba o el concepto que se agrega, no las dos.",
   });
-
-/** Text the owner writes: no control characters or extra spaces. */
-const editedText = (field: string, max: number, { multiline = false } = {}) =>
-  z
-    .string(messages(`${field}: escribe texto.`))
-    .max(max, `${field}: máximo ${max} caracteres.`)
-    .transform((s) => cleanText(s, max, { multiline }));
 
 /** Correct what Coti understood about the client and the job. Only the fields that change are sent. */
 const editedDetailsSchema = z.strictObject(

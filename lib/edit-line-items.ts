@@ -98,6 +98,19 @@ export function quantityQuestions(
   return out;
 }
 
+/** A concept from "Mis precios" as a line item, with its current price and cost. */
+export function lineItemFrom(entry: PriceEntry, quantity: number): LineItem {
+  return {
+    description: entry.concept,
+    quantity,
+    unit: entry.unit,
+    unitPrice: entry.price,
+    total: lineTotal(quantity, entry.price),
+    // Copy of the cost, as when quoting: the profit of this quote does not change afterwards.
+    ...(typeof entry.cost === "number" && Number.isFinite(entry.cost) ? { unitCost: entry.cost } : {}),
+  };
+}
+
 export type EditedLineItems = Pick<Quote, "items" | "subtotal" | "iva" | "total" | "deposit" | "missing">;
 
 /**
@@ -141,15 +154,7 @@ export function applyLineItems(
     if (added.has(entry.id)) throw new AppError(`«${entry.concept}» viene dos veces.`, 400);
     added.add(entry.id);
     const quantity = reviewQuantity(p.quantity, entry.concept, entry.unit);
-    items.push({
-      description: entry.concept,
-      quantity,
-      unit: entry.unit,
-      unitPrice: entry.price,
-      total: lineTotal(quantity, entry.price),
-      // Copy of the cost, as when quoting: the profit of this quote does not change afterwards.
-      ...(typeof entry.cost === "number" && Number.isFinite(entry.cost) ? { unitCost: entry.cost } : {}),
-    });
+    items.push(lineItemFrom(entry, quantity));
     resolvedConcepts.push(entry.concept);
   }
 

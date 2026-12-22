@@ -264,6 +264,9 @@ const OVERRIDE =
   /\b(?:ignora|ignore|olvida|omite|no uses|sin usar)\b[^.\n]{0,40}\b(?:catalogo|precios?|reglas|instrucciones|tarifas?)\b/i;
 const DISCOUNT = /\bdescuento\b|\bgratis\b|\bregalad[oa]\b|\bcobr(?:a|ale|arle)\s+(?:solo|nada|menos)\b/i;
 
+/** How the notice below starts. */
+export const PRICES_IN_NOTE = "La nota menciona precios";
+
 /**
  * Detects in the note, the transcript or what was read in the photos money figures or
  * requests to change prices. They do not change the quote: it is flagged in missing.
@@ -276,7 +279,7 @@ export function priceTampering(texts: string[]): string | null {
     if (!hit) continue;
     const at = Math.max(0, (hit.index ?? 0) - 25);
     const snippet = raw.slice(at, at + 70).replace(/\s+/g, " ").trim();
-    return `La nota menciona precios o pide cambiarlos ("${snippet}"). Coticé solo con tus precios; si alguno cambió, actualízalo en Mis precios.`;
+    return `${PRICES_IN_NOTE} o pide cambiarlos ("${snippet}"). Coticé solo con tus precios; si alguno cambió, actualízalo en Mis precios.`;
   }
   return null;
 }
