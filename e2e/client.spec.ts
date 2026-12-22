@@ -75,6 +75,31 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(client.getByText("Las medidas se confirman en la visita.")).toBeVisible();
   });
 
+  test("the paper is the contractor's, and the way to accept is always at hand", { tag: "@mobile" }, async ({ client, request, isMobile }) => {
+    const q = await sent(request);
+    // Low enough for the button to start off screen on desktop too.
+    if (!isMobile) await client.setViewportSize({ width: 1280, height: 600 });
+    await client.goto(`/pagar/${q.id}`);
+    const paper = client.getByRole("region", { name: /^Su cotización de / });
+    await expect(paper.getByText("Impermeabilizaciones Valenzuela", { exact: true })).toBeInViewport();
+    // The number is held together with no-break spaces, which a regular expression does not match with a plain one.
+    await expect(paper.getByText(/Tel\.\s\d/)).toBeVisible();
+    // What the business commits to is read before accepting.
+    await paper.getByRole("button", { name: "Garantía y forma de pago" }).click();
+    await expect(paper.getByText(/meses en mano de obra/)).toBeVisible();
+
+    const accept = client.getByRole("button", { name: "Acepto la cotización" });
+    const shortcut = client.getByRole("button", { name: "Revisar y aceptar" });
+    await expect(shortcut).toBeVisible();
+    await shortcut.click();
+    await expect(accept).toBeInViewport();
+    await expect(accept).toBeFocused();
+    await expect(shortcut).toBeHidden();
+    // It leads to the button; it does not accept on its own.
+    await expect(accept).toBeEnabled();
+    expect((await getQuote(request, q.id)).status).toBe("sent");
+  });
+
   test("the client accepts, sees where to deposit and the owner marks the deposit", { tag: "@smoke" }, async ({ page, client, request }) => {
     const q = await sent(request);
     const collectedBefore = (await listQuotes(request))
