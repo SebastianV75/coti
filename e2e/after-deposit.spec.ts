@@ -1,13 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, test, together } from "./base";
+import { createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, settled, test, together } from "./base";
 import { dayText } from "../lib/format";
 import { dayFromNow } from "../lib/job-progress";
 import { pdfText } from "./pdf-text";
 
 async function noSeriousViolations(page: Page, scope: string) {
+  await settled(page);
   const { violations } = await new AxeBuilder({ page }).include(scope).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+  expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
 }
 
 /** A quote moved through the API up to `statuses`, one step at a time. */
