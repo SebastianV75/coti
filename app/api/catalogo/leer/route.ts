@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     // Before reading the body: without a session or without AI, 25 MB are not uploaded.
     const { user, business } = await userAndBusinessFromApi(req.headers);
     if (!hasAI()) {
-      throw new AppError("Coti no puede leer fotos ni audios en este momento. Pega tu lista o agrega los conceptos a mano.", 503);
+      throw new AppError("Coti no puede leer fotos ni audios en este momento.", 503);
     }
     const { images, audio } = await readMediaForm(req);
     if (Boolean(images.length) === Boolean(audio)) {

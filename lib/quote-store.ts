@@ -92,7 +92,7 @@ export function savableText<T>(v: T): T {
 
 const toDate = (iso: string | undefined) => (iso ? new Date(iso) : null);
 
-/** Without the visits: only `recordVisit` writes them, so saving a change never puts back an old count. */
+/** Without the visits: only `recordVisit` and sending write them, so saving a change never puts back an old count. */
 function toRow(q: Quote, businessId: string): typeof quotes.$inferInsert {
   const clean = savableText(q);
   return {
@@ -253,7 +253,7 @@ export async function insertQuote(businessId: string, newQuote: NewQuoteInput): 
     if (!n) throw new Error(`Business ${businessId} does not exist`);
     const [f] = await tx
       .insert(quotes)
-      .values(toRow({ ...newQuote, folio: folioOf(n.folio) }, businessId))
+      .values({ ...toRow({ ...newQuote, folio: folioOf(n.folio) }, businessId), viewCount: newQuote.sentAt ? 0 : null })
       .returning();
     return aQuote(f);
   });
@@ -294,7 +294,8 @@ async function withLock(
     newQuote.terms = newQuote.status === "draft" ? undefined : terms;
     const [g] = await tx
       .update(quotes)
-      .set(toRow(newQuote, f.businessId))
+      // Sending it, or renewing it, starts the count of visits.
+      .set({ ...toRow(newQuote, f.businessId), ...(newQuote.sentAt !== current.sentAt ? { viewCount: 0 } : {}) })
       .where(eq(quotes.id, f.id))
       .returning();
     return { ok: true as const, quote: aQuote(g) };
@@ -375,8 +376,8 @@ export async function acceptByClient(id: string, version: string): Promise<Chang
 
 /**
  * Counts a visit to the client's link. Within `VISIT_WINDOW_MS` of the last one it is the same visit: only its
- * time moves. A single statement, so two tabs at once do not count twice. `viewer` is the business of whoever is
- * signed in: its own quotes do not count. Drafts do not either: the client does not have them yet.
+ * time moves. The row is locked, so two tabs at once count once and only one is `first`. `viewer` is the business
+ * of whoever is signed in: its own quotes do not count. Drafts do not either: the client does not have them yet.
  * undefined if nothing was recorded; `first` if nobody had opened it.
  */
 export async function recordVisit(
@@ -384,18 +385,26 @@ export async function recordVisit(
   viewer?: string,
   now: Date = new Date()
 ): Promise<{ first: boolean; businessId: string; quote: Quote } | undefined> {
-  const at = now.toISOString();
-  const sameVisitFrom = new Date(now.getTime() - VISIT_WINDOW_MS).toISOString();
-  const [f] = await getDb()
-    .update(quotes)
-    .set({
-      viewCount: sql`coalesce(${quotes.viewCount}, 0) + case when ${quotes.lastViewedAt} > ${sameVisitFrom}::timestamptz then 0 else 1 end`,
-      firstViewedAt: sql`coalesce(${quotes.firstViewedAt}, ${at}::timestamptz)`,
-      lastViewedAt: sql`greatest(${quotes.lastViewedAt}, ${at}::timestamptz)`,
-    })
-    .where(and(eq(quotes.id, id), ne(quotes.status, "draft"), viewer ? ne(quotes.businessId, viewer) : undefined))
-    .returning();
-  return f && { first: f.viewCount === 1 && f.firstViewedAt?.getTime() === now.getTime(), businessId: f.businessId, quote: aQuote(f) };
+  return getDb().transaction(async (tx) => {
+    const [f] = await tx
+      .select()
+      .from(quotes)
+      .where(and(eq(quotes.id, id), ne(quotes.status, "draft"), viewer ? ne(quotes.businessId, viewer) : undefined))
+      .limit(1)
+      .for("update");
+    if (!f) return undefined;
+    const count = f.viewCount ?? 0;
+    const last = f.lastViewedAt?.getTime() ?? -Infinity;
+    // With the count at zero it was just sent or renewed: a visit from before does not absorb this one.
+    const same = count > 0 && now.getTime() - last < VISIT_WINDOW_MS;
+    const views = {
+      viewCount: same ? count : count + 1,
+      firstViewedAt: f.firstViewedAt ?? now,
+      lastViewedAt: now.getTime() > last ? now : f.lastViewedAt,
+    };
+    await tx.update(quotes).set(views).where(eq(quotes.id, id));
+    return { first: !f.firstViewedAt, businessId: f.businessId, quote: aQuote({ ...f, ...views }) };
+  });
 }
 
 /** Deletes a quote that has not been sent. The others were already seen by the client and are kept. */

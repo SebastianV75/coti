@@ -2,6 +2,8 @@ node_modules/
 .next/
 out/
 .cache/
+# Copied from pdfjs-dist by next.config.ts
+public/pdfjs/
 data/
 *.log
 .env

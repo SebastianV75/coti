@@ -11,6 +11,7 @@ const config = [
       "node_modules/**",
       ".cache/**",
       "data/**",
+      "public/pdfjs/**",
       "out/**",
       "coverage/**",
       "playwright-report/**",

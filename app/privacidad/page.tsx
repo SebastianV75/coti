@@ -106,7 +106,7 @@ export default function PrivacyPage() {
             <dd>
               La inteligencia artificial que arma la cotización. Recibe las fotos, el texto de la nota, los nombres de tus
               conceptos y el nombre, giro y ciudad de tu negocio. Al cotizar no recibe tus precios ni tus costos. Si cargas tu
-              lista con una foto o con tu voz, recibe esa foto o ese texto para leerla, con los precios que traiga.
+              lista con una foto, un PDF o tu voz, recibe esas imágenes o ese texto para leerla, con los precios que traiga.
             </dd>
             <dt>Groq</dt>
             <dd>Convierte en texto la nota de voz y los precios que dictas. Recibe el audio.</dd>

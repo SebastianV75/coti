@@ -6,9 +6,10 @@ import { quotes } from "@/lib/db/schema";
 import { pendingFollowUps, reminderMessage } from "@/lib/follow-up";
 import { forClient } from "@/lib/profit";
 import { adviceFor, adviceText, viewsText, VISIT_WINDOW_MS } from "@/lib/quote-views";
-import { clientVersion, getPublicQuote, listSummaries, postponeFollowUp, recordVisit, transitionQuote } from "@/lib/quote-store";
+import { clientVersion, getPublicQuote, listSummaries, postponeFollowUp, recordVisit, renewValidity, transitionQuote } from "@/lib/quote-store";
 import { canTransition } from "@/lib/schemas";
 import { isBot } from "@/lib/security/bots";
+import { telLink } from "@/lib/whatsapp";
 import { acceptAsClient, account, createAccount, ctxId, makeQuote, readStored, request, save, setupDb } from "./helpers";
 
 setupDb();
@@ -36,7 +37,9 @@ describe("the visit counter", () => {
 
   it("reloading or coming back within the window is the same visit, also with several requests at once", async () => {
     await sent();
-    await Promise.all(Array.from({ length: 5 }, (_, i) => recordVisit("sent", undefined, after(i))));
+    // Also in the same millisecond: only one is the first, so the owner gets one notice.
+    const all = await Promise.all([0, 0, 0, 1, 2].map((ms) => recordVisit("sent", undefined, after(ms))));
+    expect(all.filter((v) => v?.first)).toHaveLength(1);
     expect(await recordVisit("sent", undefined, after(VISIT_WINDOW_MS - 1000))).toMatchObject({ first: false });
     expect(await count()).toBe(1);
     // The window counts from the last time it was seen, not from the first.
@@ -103,6 +106,18 @@ describe("the visit counter", () => {
     await transitionQuote(account().businessId, "draft", "sent", canTransition);
     expect((await readStored("draft"))?.views).toEqual({ count: 0 });
   });
+
+  it("renewing starts the count again, without a second first-visit notice", async () => {
+    const opened = new Date();
+    await sent({ createdAt: "2026-01-01T16:00:00.000Z", sentAt: "2026-01-01T16:00:00.000Z" });
+    await getDb().update(quotes).set({ viewCount: 4, firstViewedAt: T0, lastViewedAt: opened }).where(eq(quotes.id, "sent"));
+    expect((await renewValidity(account().businessId, "sent")).ok).toBe(true);
+    expect(await count()).toBe(0);
+    // A minute later: the visit from before the renewal does not absorb it.
+    expect(await recordVisit("sent", undefined, new Date(opened.getTime() + 60_000))).toMatchObject({ first: false });
+    const renewed = (await readStored("sent"))!;
+    expect([renewed.views?.count, adviceFor(renewed)]).toEqual([1, "remind"]);
+  });
 });
 
 describe("what to do next", () => {
@@ -116,6 +131,15 @@ describe("what to do next", () => {
     expect([adviceFor(q(seen(3)), NOW), adviceText(q(seen(3)), NOW)]).toEqual(["call", "La abrió 3 veces y no acepta: llámale."]);
     expect([adviceFor(q({ count: 0 }), NOW), adviceText(q({ count: 0 }), NOW)]).toEqual(["resend", "No la ha abierto: reenvíale el link."]);
     expect([adviceFor(q(seen(1)), NOW), adviceText(q(seen(1)), NOW)]).toEqual(["remind", "La abrió ayer 19:40 y no ha respondido."]);
+  });
+
+  it("the call link keeps the country code, also of a foreign number", () => {
+    expect(["311 123 4567", "+52 1 311 123 4567", "+44 20 7946 0958", "123 45"].map(telLink)).toEqual([
+      "tel:+523111234567",
+      "tel:+523111234567",
+      "tel:+442079460958",
+      "tel:12345",
+    ]);
   });
 
   it("sent today: too early to say it did not arrive", () => {

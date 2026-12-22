@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 const dir = path.join(process.cwd(), "drizzle");
 const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
 
-it("0006: what was already sent stays as not known, drafts start at zero and the previous version can still insert", async () => {
+it("0006: what was sent before, or by the previous version, stays as not known", async () => {
   const pg = new PGlite();
   const run = (f: string) => pg.exec(readFileSync(path.join(dir, f), "utf8"));
   for (const f of files.filter((f) => f < "0006")) await run(f);
@@ -23,11 +23,11 @@ it("0006: what was already sent stays as not known, drafts start at zero and the
   await insert("sent", "sent");
   await insert("draft", "draft");
   await run(files.find((f) => f.startsWith("0006"))!);
-  await insert("new", "draft");
+  await insert("by-previous-version", "sent");
   const { rows } = await pg.query("select id, view_count from quotes order by id");
   expect(rows).toEqual([
-    { id: "draft", view_count: 0 },
-    { id: "new", view_count: 0 },
+    { id: "by-previous-version", view_count: null },
+    { id: "draft", view_count: null },
     { id: "sent", view_count: null },
   ]);
   await pg.close();

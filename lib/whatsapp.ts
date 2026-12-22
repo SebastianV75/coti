@@ -10,10 +10,10 @@ export function waLink(phone: string, message: string): string {
   return `https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(message)}`;
 }
 
-/** Link to call: with the country code, so it also works from a phone abroad. */
+/** Link to call: with the country code, so it also works from a phone abroad. A foreign number keeps its `+`. */
 export function telLink(phone: string): string {
-  const mx = normalizePhone(phone);
-  return `tel:${mx ? `+${mx}` : waPhone(phone)}`;
+  const international = normalizePhone(phone) || phone.trim().startsWith("+");
+  return `tel:${international ? "+" : ""}${waPhone(phone)}`;
 }
 
 /** Link for the client to send their deposit receipt; null if the business has no phone. */

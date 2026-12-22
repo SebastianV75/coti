@@ -1,13 +1,14 @@
 "use client";
 
 import { useId } from "react";
-import { CircleAlertIcon, XIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, XIcon } from "lucide-react";
 import AnimatedList from "@/components/AnimatedList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { CATALOG_LIMITS } from "@/lib/catalog-limits";
-import type { DraftRow } from "@/lib/price-rows";
+import { CATALOG_LIMITS, parseAmount } from "@/lib/catalog-limits";
+import { money2 } from "@/lib/format";
+import type { DraftRow, RowMatch } from "@/lib/price-rows";
 import { CATALOG_UNITS } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
@@ -15,12 +16,15 @@ import { cn } from "@/lib/utils";
 export default function EditablePriceRows({
   rows,
   problems,
+  matches,
   onChange,
   className,
 }: {
   rows: DraftRow[];
   /** What each row is missing, by its key. */
   problems: ReadonlyMap<string, string>;
+  /** The rows that are already in the list, by their key. */
+  matches?: ReadonlyMap<string, RowMatch>;
   onChange: (change: (rows: DraftRow[]) => DraftRow[]) => void;
   className?: string;
 }) {
@@ -38,7 +42,9 @@ export default function EditablePriceRows({
       row={(r) => {
         const problem = problems.get(r.key);
         const name = r.concept.trim() || "la fila";
-        const describedBy = problem ? `${uid}-${r.key}` : undefined;
+        const match = matches?.get(r.key);
+        const noteId = `${uid}-${r.key}`;
+        const describedBy = problem || match || r.unclear ? noteId : undefined;
         return (
           <div className="flex flex-col gap-2 py-4">
             <div className="flex items-center gap-1">
@@ -48,7 +54,7 @@ export default function EditablePriceRows({
                 aria-describedby={describedBy}
                 maxLength={CATALOG_LIMITS.concept}
                 autoComplete="off"
-                onChange={(e) => edit(r.key, { concept: e.target.value })}
+                onChange={(e) => edit(r.key, { concept: e.target.value, unclear: false })}
               />
               <Button
                 type="button"
@@ -96,15 +102,56 @@ export default function EditablePriceRows({
                 ))}
               </NativeSelect>
             </div>
-            {problem && (
-              <p id={describedBy} className="type-caption flex items-center gap-1.5 font-semibold text-warning">
-                <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
-                {problem}
-              </p>
+            {describedBy && (
+              <div id={noteId} className="flex flex-col gap-1">
+                {problem && <Mark>{problem}</Mark>}
+                {r.unclear && <Mark>El concepto no se leyó bien. Compáralo con tu hoja.</Mark>}
+                {match?.entries.map((p) => (
+                  <p key={p.id} className="type-caption text-muted-foreground">
+                    Ya está en tu lista, en {p.category},{" "}
+                    {match.changes.includes(p) || !r.price.trim() ? `a ${money2(p.price)} por ${p.unit}` : "con ese precio"}.
+                    {r.replace === p.id && p.cost !== undefined && p.unit !== r.unit && (
+                      <> Tu costo de {money2(p.cost)} es por {p.unit}: corrígelo después en tu lista.</>
+                    )}
+                  </p>
+                ))}
+              </div>
             )}
+            {match?.changes.map((p) => {
+              const active = r.replace === p.id;
+              return (
+                <Button
+                  key={p.id}
+                  type="button"
+                  variant="outline"
+                  aria-pressed={active}
+                  onClick={() => edit(r.key, { replace: active ? undefined : p.id })}
+                  className={cn(
+                    "h-auto min-h-11 max-w-full self-start px-4 py-2 text-left whitespace-normal",
+                    active && "border-primary bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft"
+                  )}
+                >
+                  {active && <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
+                  <span>
+                    Cambiar a {money2(parseAmount(r.price) ?? 0)} por {r.unit}
+                    {match.entries.length > 1 && ` en ${p.category}`}
+                    <span className="sr-only">, {name}</span>
+                  </span>
+                </Button>
+              );
+            })}
           </div>
         );
       }}
     />
+  );
+}
+
+function Mark({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="type-caption flex items-center gap-1.5 font-semibold text-warning">
+      <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
+      {children}
+    </p>
   );
 }

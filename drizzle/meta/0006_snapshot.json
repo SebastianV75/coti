@@ -553,8 +553,7 @@
           "name": "view_count",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
-          "default": 0
+          "notNull": false
         },
         "client": {
           "name": "client",

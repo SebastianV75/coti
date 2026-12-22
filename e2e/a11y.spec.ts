@@ -118,7 +118,7 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
     await client.getByRole("button", { name: /Cambiar las condiciones/ }).click();
     check("onboarding-conditions", info.project.name, await review(client), info);
     await client.getByRole("button", { name: "Continuar" }).click();
-    await expect(client.getByRole("heading", { level: 1, name: "¿Qué trabajos haces?" })).toBeFocused();
+    await expect(client.getByRole("heading", { level: 1, name: "Pon tus precios" })).toBeFocused();
     await mockReading(client);
     await client.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(client.getByTestId("read-row")).toHaveCount(2);
@@ -129,7 +129,7 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
   test("precios: reading and reviewing a photo", async ({ page }, info) => {
     await mockReading(page);
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto o voz/ }).click();
+    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
     check("prices-reader", info.project.name, await review(page), info);
     await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(page.getByTestId("read-review")).toBeVisible();

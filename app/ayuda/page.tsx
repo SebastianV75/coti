@@ -162,8 +162,8 @@ const topics = (notifications: boolean): Topic[] => [
           en <b>Por confirmar en la visita</b>.
         </p>
         <p>
-          Puedes cargar tu lista con una foto, dictándola o pegándola de Excel. Coti la lee y tú revisas cada precio antes de
-          guardarlo: si un precio no se lee, lo deja vacío para que lo pongas tú.
+          Puedes cargar tu lista con una foto o un PDF, dictándola o pegándola de Excel. Coti la lee y tú revisas cada precio antes de
+          guardarlo: si un precio no se lee, lo deja vacío para que lo pongas tú. Si un concepto ya está en tu lista, tú decides si cambia de precio.
         </p>
         <p>
           El costo de cada concepto es opcional. Si lo pones, cada cotización te muestra la ganancia estimada. Solo la ves
