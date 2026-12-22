@@ -1,4 +1,4 @@
-import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, together, listQuotes, mx2, test } from "./base";
+import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, together, listQuotes, mx2, test } from "./base";
 import { ID } from "./seed";
 import { age, changeFromElsewhere, expireFollowUp, renameBusiness, setViews } from "./data";
 import type { APIRequestContext } from "@playwright/test";
@@ -81,7 +81,14 @@ test.describe("Client link (/pagar/[id])", () => {
     if (!isMobile) await client.setViewportSize({ width: 1280, height: 600 });
     await client.goto(`/pagar/${q.id}`);
     const paper = client.getByRole("region", { name: /^Su cotización de / });
-    await expect(paper.getByText("Impermeabilizaciones Valenzuela", { exact: true })).toBeInViewport();
+    const name = paper.getByText("Impermeabilizaciones Valenzuela", { exact: true });
+    await expect(name).toBeInViewport();
+    // A long word of the name fits on one line at any width instead of being cut in two.
+    const { width, height } = client.viewportSize()!;
+    for (const w of [320, 360, 390, width]) {
+      await client.setViewportSize({ width: w, height });
+      expect(await linesOfFirstWord(name), `name at ${w}px`).toBe(1);
+    }
     // The number is held together with no-break spaces, which a regular expression does not match with a plain one.
     await expect(paper.getByText(/Tel\.\s\d/)).toBeVisible();
     // What the business commits to is read before accepting.

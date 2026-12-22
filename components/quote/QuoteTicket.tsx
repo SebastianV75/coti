@@ -1,10 +1,9 @@
 import Folio from "@/components/Folio";
-import Logo from "@/components/Logo";
 import Ruler from "@/components/Ruler";
 import Stamp from "@/components/Stamp";
 import { Separator } from "@/components/ui/separator";
 import { depositLabel } from "@/lib/deposit";
-import { calculationText, dayText, money2, number, longDate, mxPhone, TEXT, unitPlural } from "@/lib/format";
+import { businessContact, calculationText, dayText, money2, number, longDate, mxPhone, TEXT, unitPlural } from "@/lib/format";
 import { depositIn } from "@/lib/job-progress";
 import { cn } from "@/lib/utils";
 import type { Business } from "@/lib/business-store";
@@ -18,22 +17,24 @@ export default function QuoteTicket({
   toConfirm,
 }: {
   quote: Quote;
-  business: Pick<Business, "name" | "industry">;
+  business: Pick<Business, "name" | "city" | "phone">;
   validityDays: number;
   /** Details to confirm on the site visit that "Coti pregunta" does not already ask. */
   toConfirm: string[];
 }) {
+  const contact = businessContact(business);
   return (
     <section aria-label="Documento de la cotización" className="edge-perforated rounded-md bg-card pt-3 pb-2">
       <Ruler className="px-5 text-primary sm:px-8" />
       <div className="flex flex-col gap-6 px-5 pb-6 pt-6 sm:px-8">
-        <div className="flex items-start justify-between gap-4">
+        {/* On phones the name takes the whole width: next to the folio a long word was cut in two. */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-col gap-1">
-            <Logo size="sm" />
-            <p className="type-micro text-muted-foreground">{business.name}</p>
-            {business.industry && <p className="type-micro text-muted-foreground">{business.industry}</p>}
+            {/* The same paper the client receives: the contractor's, not Coti's. */}
+            <p className="type-title text-balance wrap-anywhere text-foreground">{business.name}</p>
+            {contact && <p className="type-micro tnum text-muted-foreground">{contact}</p>}
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+          <div className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 sm:flex-col sm:items-end sm:text-right">
             <p className="type-eyebrow text-muted-foreground">Cotización</p>
             <Folio>{quote.folio}</Folio>
             <p className="type-micro text-muted-foreground">{longDate(quote.createdAt)}</p>

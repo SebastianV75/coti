@@ -1,5 +1,5 @@
 import { CATALOG, categoriesOf } from "../lib/catalog";
-import { expect, expectNoHorizontalOverflow, mx0, mx2, test } from "./base";
+import { expect, expectInSight, expectNoHorizontalOverflow, mx0, mx2, test } from "./base";
 import { mockReading } from "./reading";
 import { ID } from "./seed";
 
@@ -336,5 +336,18 @@ test.describe("Mi negocio (/negocio)", () => {
     await saved;
     await page.reload();
     await expect(form.getByLabel("Banco (opcional)")).toHaveValue("BBVA");
+  });
+
+  test("if saving fails, the reason is in sight and nothing that was written is lost", { tag: "@mobile" }, async ({ page, allowConsole, isMobile }) => {
+    allowConsole.push(/ERR_FAILED/);
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/negocio");
+    const form = page.getByRole("form", { name: "Datos del negocio" });
+    await form.getByLabel("Ciudad").fill("Tonalá, Jalisco");
+    await page.route("**/api/negocio", (route) => (route.request().method() === "GET" ? route.continue() : route.abort("failed")));
+    await form.getByRole("button", { name: "Guardar datos" }).click();
+    await expect(form.getByRole("alert")).toBeVisible();
+    await expectInSight(form.getByRole("alert"));
+    await expect(form.getByLabel("Ciudad")).toHaveValue("Tonalá, Jalisco");
   });
 });

@@ -1,6 +1,6 @@
 import { waPhone } from "../lib/whatsapp";
 import { ID, SEED } from "./seed";
-import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
+import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, mx2, test } from "./base";
 
 const sent = SEED.find((q) => q.id === ID.enviada)!;
 const draft = SEED.find((q) => q.id === ID.borrador)!;
@@ -13,6 +13,15 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expect(page.getByRole("main").getByText("Enviada", { exact: true }).first()).toBeVisible();
 
     const doc = page.getByRole("region", { name: "Documento de la cotización" });
+    // The paper starts with the contractor's name, like the one the client receives, and not with Coti's logo.
+    const name = doc.getByText("Impermeabilizaciones Valenzuela", { exact: true });
+    await expect(name).toBeVisible();
+    const size = page.viewportSize()!;
+    for (const width of [320, 360, 390, 640, size.width]) {
+      await page.setViewportSize({ ...size, width });
+      expect(await linesOfFirstWord(name), `name at ${width}px`).toBe(1);
+    }
+    await expect(doc.getByRole("img", { name: "Coti" })).toHaveCount(0);
     await expect(doc).toContainText(sent.folio);
     await expect(doc).toContainText(sent.client.address);
     for (const it of sent.items) {

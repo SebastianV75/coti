@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
+import { expect, expectInSight, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
 
 const PHOTO = path.join(__dirname, "fixtures", "rooftop.jpg");
 
@@ -213,6 +213,8 @@ test.describe("Nueva cotización (/nueva)", () => {
   test("if the server fails it shows the error and allows retrying", { tag: "@mobile" }, async ({ page, allowConsole, isMobile }) => {
     // The browser logs the simulated 500 response as a resource error: it is expected here.
     allowConsole.push(/status of 500/);
+    // A short phone: it is where the notice ended up below the button.
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
 
@@ -229,7 +231,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeVisible();
     // Where the button is: on a phone there is no console to look at.
-    await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeInViewport();
+    await expectInSight(page.getByRole("alert").filter({ hasText: "Error inesperado" }));
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
     if (isMobile) await expect(page.getByRole("button", { name: "Generar cotización" })).toBeFocused();
     // What was entered is still there.
@@ -508,6 +510,101 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeLessThan(12);
     await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.currentTime)).toBe(0);
     await expect(generate(again)).toBeEnabled();
+  });
+
+  test("without permission for the microphone, the reason shows under it and leaves once it records", { tag: "@mobile" }, async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
+    await page.addInitScript(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      let denied = false;
+      navigator.mediaDevices.getUserMedia = async (wanted) => {
+        if (denied) return real(wanted);
+        denied = true;
+        throw new DOMException("Permission denied", "NotAllowedError");
+      };
+    });
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    const reason = page.getByRole("alert").filter({ hasText: "No se pudo usar el micrófono" });
+    await expect(reason).toBeVisible();
+    await expectInSight(reason);
+    // Later than a double tap by accident.
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await expect(reason).toHaveCount(0);
+  });
+
+  test("leaving while the photos are being reduced does not lose them", async ({ page }) => {
+    // Each photo waits, before it is opened, until the test lets it through.
+    await page.addInitScript(() => {
+      const real = window.createImageBitmap.bind(window);
+      const wait = new Promise<void>((resolve) => Object.assign(window, { letPhotosThrough: resolve }));
+      window.createImageBitmap = (async (...args: Parameters<typeof real>) => {
+        await wait;
+        return real(...args);
+      }) as typeof window.createImageBitmap;
+    });
+    const letThrough = () => page.evaluate(() => (window as unknown as { letPhotosThrough: () => void }).letPhotosThrough());
+    const savedPhotos = () =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const request = indexedDB.open("coti", 1);
+            request.onsuccess = () => {
+              const all = request.result.transaction("captures").objectStore("captures").getAllKeys();
+              all.onsuccess = () => {
+                request.result.close();
+                resolve(all.result.filter((k) => String(k).endsWith("/photos")).length);
+              };
+            };
+          })
+      );
+    const go = async (link: string, title: string) => {
+      await page.getByRole("link", { name: link }).first().click();
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    };
+    const photo = page.getByRole("img", { name: "Foto 1" });
+    const addAndLeave = async () => {
+      await page.goto("/nueva");
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await expect(page.getByText("Preparando las fotos…")).toBeVisible();
+      await go("Mis precios", "Mis precios");
+    };
+
+    // They finish with another screen open.
+    await addAndLeave();
+    expect(await savedPhotos()).toBe(0);
+    await letThrough();
+    await expect.poll(savedPhotos).toBe(1);
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(photo).toBeVisible();
+    await page.getByRole("button", { name: /^Quitar/ }).first().click();
+    await expect(photo).toHaveCount(0);
+    await expect.poll(savedPhotos).toBe(0);
+
+    // Or when the person is already back: they show up, and what is written afterwards does not lose them.
+    await addAndLeave();
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea");
+    // The quote waits for them: without this it would go out without its photo.
+    await expect(generate(page)).toBeDisabled();
+    await letThrough();
+    await expect(photo).toBeVisible();
+    await expect(generate(page)).toBeEnabled();
+    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Rosa");
+    await expect.poll(savedPhotos).toBe(1);
+
+    // Whoever starts over does not find it later in the next job.
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await page.getByLabel("Agregar otra foto").setInputFiles(PHOTO);
+    await expect(page.getByText("Preparando las fotos…")).toBeVisible();
+    await page.getByRole("button", { name: "Empezar de cero" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Empezar de cero" }).click();
+    await letThrough();
+    await expect(page.getByText("Preparando las fotos…")).toHaveCount(0);
+    await expect(photo).toHaveCount(0);
   });
 
   test("a recording without any sound data is not taken for a voice note", async ({ page }) => {

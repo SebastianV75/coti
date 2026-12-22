@@ -42,6 +42,11 @@ const INPUT = ["photos", "audio", "note"] as const;
 /** The shipment that took the draft. Until something else is captured, what the phone has under `draft/` is its backup. */
 let handedTo: string | null = null;
 
+/** Changes when the captured work is let go: whatever was still being prepared for it must not be saved afterwards. */
+let work = {};
+export const currentWork = () => work;
+export const dropUnfinished = () => void (work = {});
+
 export function readCapture(business: string): Capture {
   if (owner !== business) {
     forgetCapture();
@@ -52,6 +57,7 @@ export function readCapture(business: string): Capture {
 
 /** It was deleted from the phone: it must not come back from memory either. */
 export function forgetCapture() {
+  dropUnfinished();
   owner = null;
   capture = EMPTY;
   restored = false;

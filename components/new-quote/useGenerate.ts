@@ -151,7 +151,6 @@ export function useGenerate({
       setSteps([]);
       setSentSignature(null);
     },
-    setError,
     clearError: () => setError(null),
   };
 }

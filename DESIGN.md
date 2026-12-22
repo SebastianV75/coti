@@ -22,7 +22,7 @@ There is only light mode.
 
 What the client receives (`/pagar/[id]` and the preview image of the link) belongs to the contractor, not to Coti.
 
-- **Their name is the largest at the top**, with their city and phone. Coti signs at the foot of the page, small: "Hecha con Coti". The preview image only carries the business.
+- **Their name is the largest at the top**, with their city and phone. Coti signs at the foot of the page, small: "Hecha con Coti". The preview image only carries the business. The copies the contractor sees (`QuoteTicket`, `QuoteInProgress`) start the same way.
 - **The way to accept is always in sight.** While the accept button is further down, `AcceptBar` shows the total and takes the client to it. It never accepts by itself: the deposit and the conditions are read first.
 - **Warranty and payment terms** are on the paper, closed in a `Collapsible` before the accept button.
 
@@ -112,7 +112,7 @@ Before creating something, check whether it already exists:
 | Internal link | `AppLink`, which shows the wait |
 | Action | `Button`; if it changes text on save, `BusyLabel` (or `ButtonFaces` for other faces), always with `aria-busy`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
 | Saving next to Cancelar on a phone | The blue button takes the wide part (`flex-1`) and Cancelar only what it needs |
-| Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick |
+| Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick. If the action fails, the reason goes inside the bar, next to the button: outside it, a short phone does not show it |
 | Field | `Field` + `FieldLabel` + `Input`, `Textarea` or `NativeSelect` |
 | Field error | `FieldError`, with `aria-invalid` on the field |
 | Hidden detail | `Collapsible`, not `<details>` |

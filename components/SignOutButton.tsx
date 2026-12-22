@@ -13,7 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { forgetCapture, liveDraft } from "@/components/new-quote/capture";
+import { dropUnfinished, forgetCapture, liveDraft } from "@/components/new-quote/capture";
 import { Button } from "@/components/ui/button";
 import { forgetUser } from "@/lib/client/analytics";
 import { OFFLINE_ERROR } from "@/lib/client/api";
@@ -54,6 +54,8 @@ export default function SignOutButton({
     setBusy(true);
     if (erase) {
       try {
+        // A photo still being reduced must not be saved again after the deletion.
+        dropUnfinished();
         await eraseLocalWork();
         forgetCapture();
       } catch {

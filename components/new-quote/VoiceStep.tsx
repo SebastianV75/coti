@@ -1,6 +1,7 @@
-import { MicIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
+import { MicIcon, RotateCcwIcon, SquareIcon, TriangleAlertIcon } from "lucide-react";
 import { StepTitle } from "@/components/new-quote/StepNumber";
 import type { useVoiceNote } from "@/components/new-quote/useVoiceNote";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
@@ -10,6 +11,9 @@ function findDuration(player: HTMLAudioElement) {
   player.addEventListener("durationchange", () => (player.currentTime = 0), { once: true });
   player.currentTime = Number.MAX_SAFE_INTEGER;
 }
+
+/** The microphone may be at the very bottom of the screen, or right over the pinned bar: its notice would be out of sight. */
+const showWhole = (notice: HTMLElement | null) => notice?.scrollIntoView({ block: "nearest" });
 
 export default function VoiceStep({
   voice,
@@ -21,7 +25,7 @@ export default function VoiceStep({
   /** There is already something to quote with: the microphone stops being the main action. */
   ready: boolean;
 }) {
-  const { audio, audioUrl, seconds, recording, asking } = voice;
+  const { audio, audioUrl, seconds, recording, asking, error } = voice;
   return (
     <Card>
       <CardHeader>
@@ -114,6 +118,13 @@ export default function VoiceStep({
             )}
           </div>
         </div>
+        {/* Right under the microphone that was tapped: at the end of the form a short phone did not show it. */}
+        {error && (
+          <Alert ref={showWhole} variant="destructive" className="mt-3 scroll-mb-6 animate-rise max-sm:scroll-mb-36">
+            <TriangleAlertIcon />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
       </CardContent>
     </Card>
   );

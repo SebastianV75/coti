@@ -10,7 +10,7 @@ import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { draftRestored, EMPTY, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import { draftRestored, dropUnfinished, EMPTY, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
@@ -35,6 +35,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   // This phone does not let the draft be saved (private mode, no space left).
   const [unsaved, setUnsaved] = useState(false);
   const [loadingExample, setLoadingExample] = useState(false);
+  const [exampleError, setExampleError] = useState(false);
 
   const consoleRef = useRef<HTMLElement | null>(null);
   const formRef = useRef<HTMLDivElement | null>(null);
@@ -54,7 +55,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
     business,
     onStart: () => setExample(false),
     onRecorded: focusGenerate,
-    onError: (message) => setError(message),
   });
   const { photos } = photoState;
   const { audio, audioUrl, seconds, recording } = voiceNote;
@@ -101,7 +101,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     },
     onOvertaken: clearHandedOver,
   });
-  const { phase, error, handedOff, generate, setError, clearError } = generation;
+  const { phase, error, handedOff, generate, clearError } = generation;
 
   const applyDraft = (draft: Draft) => {
     photoState.restore(draft.photos);
@@ -145,6 +145,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const loadExample = async () => {
     if (!initialExample) return;
     clearError();
+    setExampleError(false);
     setLoadingExample(true);
     try {
       photoState.clear();
@@ -154,7 +155,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         if (!imageRes.ok || !audioRes.ok) throw new Error("example not available");
         const file = new File([await imageRes.blob()], photo.name, { type: photo.type });
         const voice = new Blob([await audioRes.blob()], { type: "audio/webm" });
-        await photoState.add([file]);
+        await photoState.add([file], false);
         voiceNote.load(voice, voiceSample.durationSeconds);
       } else {
         voiceNote.erase();
@@ -165,15 +166,18 @@ export default function NewQuote({ business, initialExample }: { business: strin
       // Show what was loaded and keep the generate button at hand (especially on phones).
       focusGenerate();
     } catch {
-      setError("No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Usar el ejemplo”.");
+      setExampleError(true);
     } finally {
       setLoadingExample(false);
     }
   };
 
+  // A photo still being reduced belongs to what is being emptied or replaced.
   const startOver = () => {
+    dropUnfinished();
     reset();
     clearError();
+    setExampleError(false);
   };
 
   // On reload the browser goes back to where the page was scrolled, with the notice out of view.
@@ -183,8 +187,9 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
   const busy = phase === "working";
+  const preparing = photoState.adding > 0;
   // What is sent is always complete: neither a photo half-way nor a recording about to start.
-  const settling = voiceNote.asking || photoState.adding > 0;
+  const settling = voiceNote.asking || preparing;
   const alreadyGenerated = phase === "done" && handedOff;
   const focused = busy || phase === "done";
 
@@ -233,7 +238,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         aria-label="Datos del trabajo"
         className={cn("flex min-w-0 flex-col gap-4 outline-none", focused && "max-lg:hidden")}
       >
-        <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy} onEdit={applyDraft} />
+        <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy && !preparing} onEdit={applyDraft} />
         {recovered && !handedOff && (
           <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
             <HistoryIcon className="shrink-0" />
@@ -262,13 +267,19 @@ export default function NewQuote({ business, initialExample }: { business: strin
           <ExampleCoupon
             example={example}
             // Loading the example replaces what is there: with a job of one's own, it would be lost.
-            own={ready && !example}
+            own={(ready || (preparing && !loadingExample)) && !example}
             loading={loadingExample}
             busy={busy}
             recording={recording}
             onUse={() => void loadExample()}
             onRemove={startOver}
           />
+        )}
+        {exampleError && !ready && (
+          <Alert variant="destructive" className="animate-rise">
+            <TriangleAlertIcon />
+            <AlertDescription>No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Usar el ejemplo”.</AlertDescription>
+          </Alert>
         )}
         <PhotosStep
           photos={photos}
@@ -279,61 +290,63 @@ export default function NewQuote({ business, initialExample }: { business: strin
         <VoiceStep voice={voiceNote} example={example} ready={ready} />
         <NoteStep note={note} onNote={setNote} />
 
-        {error && (
-          <Alert variant="destructive" className="animate-rise">
-            <TriangleAlertIcon />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
         <div
           className={cn(
-            "flex flex-col gap-3 sm:flex-row sm:items-center",
+            "flex flex-col gap-3",
             // Bar stuck to the bottom on phones; it respects the iPhone's home gesture area.
             fixedBar &&
-              "max-sm:animate-rise max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
+              "max-sm:animate-rise max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
           )}
         >
-          <Button
-            ref={generateRef}
-            type="button"
-            size="lg"
-            // With the quote ready, the next step is the ticket: this one drops to secondary.
-            variant={phase === "done" ? "outline" : "default"}
-            onClick={generate}
-            disabled={!ready || busy || alreadyGenerated || recording || settling}
-            aria-busy={busy}
-            aria-describedby="generate-help"
-            className="w-full px-7 sm:w-auto"
-          >
-            <ButtonFaces
-              active={busy ? "busy" : "idle"}
-              faces={{
-                idle: "Generar cotización",
-                busy: (
-                  <>
-                    <Spinner />
-                    Armando tu cotización…
-                  </>
-                ),
-              }}
-            />
-          </Button>
-          <p id="generate-help" className={cn("type-body-sm text-muted-foreground", fixedBar && "max-sm:type-caption max-sm:text-center")}>
-            {busy
-              ? "Tarda unos segundos. Si sales de aquí, se sigue armando."
-              : recording
-                ? "Termina la grabación para generarla."
-                : voiceNote.asking
-                  ? "Primero dale permiso al micrófono o cancela la grabación."
-                  : photoState.adding > 0
-                    ? "Preparando las fotos…"
-              : alreadyGenerated
-                ? "Ya está lista. Cambia las fotos o las notas para armar otra."
-                : ready
-                ? "Tarda unos segundos."
-                : "Agrega una foto, una nota de voz o una nota escrita."}
-          </p>
+          {/* Next to the button that caused it: above the bar, on a short phone it stayed off screen. */}
+          {error && (
+            <Alert variant="destructive" className="animate-rise">
+              <TriangleAlertIcon />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center", fixedBar && "max-sm:gap-1.5")}>
+            <Button
+              ref={generateRef}
+              type="button"
+              size="lg"
+              // With the quote ready, the next step is the ticket: this one drops to secondary.
+              variant={phase === "done" ? "outline" : "default"}
+              onClick={generate}
+              disabled={!ready || busy || alreadyGenerated || recording || settling}
+              aria-busy={busy}
+              aria-describedby="generate-help"
+              className="w-full px-7 sm:w-auto"
+            >
+              <ButtonFaces
+                active={busy ? "busy" : "idle"}
+                faces={{
+                  idle: "Generar cotización",
+                  busy: (
+                    <>
+                      <Spinner />
+                      Armando tu cotización…
+                    </>
+                  ),
+                }}
+              />
+            </Button>
+            <p id="generate-help" className={cn("type-body-sm text-muted-foreground", fixedBar && "max-sm:type-caption max-sm:text-center")}>
+              {busy
+                ? "Tarda unos segundos. Si sales de aquí, se sigue armando."
+                : recording
+                  ? "Termina la grabación para generarla."
+                  : voiceNote.asking
+                    ? "Primero dale permiso al micrófono o cancela la grabación."
+                    : preparing
+                      ? "Preparando las fotos…"
+                : alreadyGenerated
+                  ? "Ya está lista. Cambia las fotos o las notas para armar otra."
+                  : ready
+                  ? "Tarda unos segundos."
+                  : "Agrega una foto, una nota de voz o una nota escrita."}
+            </p>
+          </div>
         </div>
       </div>
 

@@ -212,7 +212,7 @@ test.describe("Each business sees only its own", () => {
   test("signing out with a quote waiting: it is kept for its account, out of sight of another, or deleted", async ({ client: page, allowConsole }, info) => {
     test.setTimeout(90_000);
     allowConsole.push(/ERR_FAILED/);
-    const note = "Pintar el portón de Beatriz, 9 metros";
+    const note = "Pintura de portón para Beatriz, 9 metros";
     const [mine, theirs] = [newEmail(info.project.name), newEmail(info.project.name)];
     const business = { name: "Pinturas Bravo", phone: "33 1111 2222", city: "Tepic", validityDays: 15, depositPct: 50, paymentTerms: "50%", warranty: "Sin garantía", contactName: "", industry: "", rfc: "", email: "", bank: "", clabe: "", accountHolder: "" };
     const concepts = [{ concept: "Pintura de portón", category: "Pintura", unit: "m²", price: 120 }];

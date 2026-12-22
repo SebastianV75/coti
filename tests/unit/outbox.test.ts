@@ -121,6 +121,65 @@ describe("outbox", () => {
       expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
     });
 
+    it("a connection that goes silent is given up, and the ones behind go out", async () => {
+      const outbox = await load();
+      const announced = vi.fn();
+      await outbox.openOutbox("b1", announced);
+      let connection!: ReadableStreamDefaultController<Uint8Array>;
+      const say = (text: string) => connection.enqueue(new TextEncoder().encode(text));
+      const hung = new ReadableStream<Uint8Array>({ start: (c) => void (connection = c) });
+      server.mockResolvedValueOnce(new Response(hung, { headers: { "content-type": "application/x-ndjson" } }));
+      server.mockImplementation(async (_, init) => ready(new Headers(init.headers).get("idempotency-key")!));
+      const outcome = vi.fn();
+      void outbox.send("b1", shipment("k1")).then(outcome);
+      outbox.release();
+      await vi.advanceTimersByTimeAsync(0);
+      say('{"progress":{"doing":"look"}}\n');
+      // The server's sign of life, while the AI takes its time, keeps it waiting.
+      for (let i = 0; i < 6; i++) {
+        await vi.advanceTimersByTimeAsync(outbox.SILENCE_MS - 1000);
+        say(" ");
+      }
+      expect(outcome).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(outbox.SILENCE_MS + 1000);
+      expect(outcome).toHaveBeenCalledWith({ type: "offline" });
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_MS);
+      expect(announced).toHaveBeenCalledOnce();
+      expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
+    });
+
+    it("a plain answer that downloads slowly but keeps arriving is not given up", async () => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      let connection!: ReadableStreamDefaultController<Uint8Array>;
+      const slow = new ReadableStream<Uint8Array>({ start: (c) => void (connection = c) });
+      const text = await ready("k1").text();
+      server.mockResolvedValueOnce(new Response(slow, { headers: { "content-type": "application/json" } }));
+      const outcome = vi.fn();
+      void outbox.send("b1", shipment("k1")).then(outcome);
+      for (const part of [text.slice(0, 9), text.slice(9, 20), text.slice(20)]) {
+        await vi.advanceTimersByTimeAsync(outbox.SILENCE_MS - 1000);
+        connection.enqueue(new TextEncoder().encode(part));
+      }
+      connection.close();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(outcome).toHaveBeenCalledWith(expect.objectContaining({ type: "ready" }));
+    });
+
+    it("a server that never answers does not leave it hanging", async () => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      server.mockImplementationOnce(
+        (_, init) => new Promise((_, fail) => init.signal!.addEventListener("abort", () => fail(init.signal!.reason)))
+      );
+      const outcome = vi.fn();
+      void outbox.send("b1", shipment("k1")).then(outcome);
+      await vi.advanceTimersByTimeAsync(outbox.ANSWER_MS - 1000);
+      expect(outcome).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(outcome).toHaveBeenCalledWith({ type: "offline" });
+    });
+
     it.each([
       [500, false],
       [503, true],
@@ -404,8 +463,11 @@ describe("from the draft to the outbox", () => {
     const { capture, outbox } = await loadBoth();
     await capture.saveCapture(captured);
     expect(capture.liveDraft()).toEqual({ draft: true, unsaved: false });
+    const work = capture.currentWork();
     await outbox.eraseLocalWork();
     capture.forgetCapture();
+    // What was still being prepared, like a photo, sees that its work is gone.
+    expect(capture.currentWork()).not.toBe(work);
     expect(capture.liveDraft()).toEqual({ draft: false, unsaved: false });
     expect(capture.readCapture("b1")).toEqual(capture.EMPTY);
     expect(await capture.readDraft()).toBeNull();

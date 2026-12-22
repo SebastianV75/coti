@@ -44,7 +44,9 @@ export default function AgentConsole({
   // One short line per change: read whole, the console would be the ticket, its buttons and every step at once.
   const announcement =
     phase === "done" && quote
-      ? `Tu cotización ya salió. Total con IVA: ${money2(quote.total)}.`
+      ? quote.items.length > 0
+        ? `Tu cotización ya salió. Total con IVA: ${money2(quote.total)}.`
+        : "Tu cotización necesita conceptos."
       : busy
         ? { send: "Coti recibe tu trabajo.", listen: "Coti escucha tu nota de voz.", look: "Coti revisa lo que mandaste." }[doing]
         : "";

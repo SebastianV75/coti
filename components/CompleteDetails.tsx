@@ -80,6 +80,7 @@ export default function CompleteDetails({
   const [busy, setBusy] = useState(false);
 
   const total = Number(absent.name) + Number(absent.phone) + quantities.length;
+  const notInNote = total === 1 ? "No venía en tu nota." : "No venían en tu nota.";
   const nameId = `${uid}-name`;
   const phoneId = `${uid}-phone`;
   const addressId = `${uid}-address`;
@@ -217,8 +218,8 @@ export default function CompleteDetails({
             {copy
               ? "Escribe para quién es o elige un cliente anterior."
               : quantities.length > 0
-              ? "No venían en tu nota. Lo que no sepas, déjalo vacío para la visita."
-              : "No venían en tu nota."}
+              ? `${notInNote} Lo que no sepas, déjalo vacío para la visita.`
+              : notInNote}
           </p>
         </div>
 

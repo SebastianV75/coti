@@ -1,4 +1,4 @@
-import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { resetData } from "./data";
 import { createWorkerAccount } from "./worker-account";
 import type { Quote } from "../lib/types";
@@ -164,6 +164,27 @@ export async function expectNoHorizontalOverflow(page: Page) {
 export function together(...parts: string[]): RegExp {
   return new RegExp(parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
 }
+
+/** In sight for real: `toBeInViewport` also passes for something left behind a bar pinned to the bottom. */
+export async function expectInSight(target: Locator) {
+  await expect
+    .poll(() =>
+      target.evaluate((e) => {
+        const { left, top, width, height } = e.getBoundingClientRect();
+        return [top + 2, top + height - 2].every((y) => e.contains(document.elementFromPoint(left + width / 2, y)));
+      })
+    )
+    .toBe(true);
+}
+
+/** Lines taken by the first word of a text: more than one means it was cut in two. */
+export const linesOfFirstWord = (text: Locator) =>
+  text.evaluate((e) => {
+    const word = document.createRange();
+    word.setStart(e.firstChild!, 0);
+    word.setEnd(e.firstChild!, e.textContent!.indexOf(" "));
+    return word.getClientRects().length;
+  });
 
 /** Mid-animation, the measured contrast is not what is seen at the end. */
 export async function settled(page: Page) {
