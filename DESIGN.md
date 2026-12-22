@@ -112,7 +112,7 @@ Before creating something, check whether it already exists:
 | Internal link | `AppLink`, which shows the wait |
 | Action | `Button`; if it changes text on save, `BusyLabel` (or `ButtonFaces` for other faces), always with `aria-busy`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
 | Saving next to Cancelar on a phone | The blue button takes the wide part (`flex-1`) and Cancelar only what it needs |
-| Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick |
+| Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick. If the action fails, the reason goes inside the bar, next to the button: outside it, a short phone does not show it |
 | Field | `Field` + `FieldLabel` + `Input`, `Textarea` or `NativeSelect` |
 | Field error | `FieldError`, with `aria-invalid` on the field |
 | Hidden detail | `Collapsible`, not `<details>` |

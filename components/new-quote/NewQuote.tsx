@@ -279,61 +279,63 @@ export default function NewQuote({ business, initialExample }: { business: strin
         <VoiceStep voice={voiceNote} example={example} ready={ready} />
         <NoteStep note={note} onNote={setNote} />
 
-        {error && (
-          <Alert variant="destructive" className="animate-rise">
-            <TriangleAlertIcon />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
         <div
           className={cn(
-            "flex flex-col gap-3 sm:flex-row sm:items-center",
+            "flex flex-col gap-3",
             // Bar stuck to the bottom on phones; it respects the iPhone's home gesture area.
             fixedBar &&
-              "max-sm:animate-rise max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:gap-1.5 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
+              "max-sm:animate-rise max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
           )}
         >
-          <Button
-            ref={generateRef}
-            type="button"
-            size="lg"
-            // With the quote ready, the next step is the ticket: this one drops to secondary.
-            variant={phase === "done" ? "outline" : "default"}
-            onClick={generate}
-            disabled={!ready || busy || alreadyGenerated || recording || settling}
-            aria-busy={busy}
-            aria-describedby="generate-help"
-            className="w-full px-7 sm:w-auto"
-          >
-            <ButtonFaces
-              active={busy ? "busy" : "idle"}
-              faces={{
-                idle: "Generar cotización",
-                busy: (
-                  <>
-                    <Spinner />
-                    Armando tu cotización…
-                  </>
-                ),
-              }}
-            />
-          </Button>
-          <p id="generate-help" className={cn("type-body-sm text-muted-foreground", fixedBar && "max-sm:type-caption max-sm:text-center")}>
-            {busy
-              ? "Tarda unos segundos. Si sales de aquí, se sigue armando."
-              : recording
-                ? "Termina la grabación para generarla."
-                : voiceNote.asking
-                  ? "Primero dale permiso al micrófono o cancela la grabación."
-                  : photoState.adding > 0
-                    ? "Preparando las fotos…"
-              : alreadyGenerated
-                ? "Ya está lista. Cambia las fotos o las notas para armar otra."
-                : ready
-                ? "Tarda unos segundos."
-                : "Agrega una foto, una nota de voz o una nota escrita."}
-          </p>
+          {/* Next to the button that caused it: above the bar, on a short phone it stayed off screen. */}
+          {error && (
+            <Alert variant="destructive" className="animate-rise">
+              <TriangleAlertIcon />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center", fixedBar && "max-sm:gap-1.5")}>
+            <Button
+              ref={generateRef}
+              type="button"
+              size="lg"
+              // With the quote ready, the next step is the ticket: this one drops to secondary.
+              variant={phase === "done" ? "outline" : "default"}
+              onClick={generate}
+              disabled={!ready || busy || alreadyGenerated || recording || settling}
+              aria-busy={busy}
+              aria-describedby="generate-help"
+              className="w-full px-7 sm:w-auto"
+            >
+              <ButtonFaces
+                active={busy ? "busy" : "idle"}
+                faces={{
+                  idle: "Generar cotización",
+                  busy: (
+                    <>
+                      <Spinner />
+                      Armando tu cotización…
+                    </>
+                  ),
+                }}
+              />
+            </Button>
+            <p id="generate-help" className={cn("type-body-sm text-muted-foreground", fixedBar && "max-sm:type-caption max-sm:text-center")}>
+              {busy
+                ? "Tarda unos segundos. Si sales de aquí, se sigue armando."
+                : recording
+                  ? "Termina la grabación para generarla."
+                  : voiceNote.asking
+                    ? "Primero dale permiso al micrófono o cancela la grabación."
+                    : photoState.adding > 0
+                      ? "Preparando las fotos…"
+                : alreadyGenerated
+                  ? "Ya está lista. Cambia las fotos o las notas para armar otra."
+                  : ready
+                  ? "Tarda unos segundos."
+                  : "Agrega una foto, una nota de voz o una nota escrita."}
+            </p>
+          </div>
         </div>
       </div>
 

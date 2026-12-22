@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
+import { expect, expectInSight, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
 
 const PHOTO = path.join(__dirname, "fixtures", "rooftop.jpg");
 
@@ -213,6 +213,8 @@ test.describe("Nueva cotización (/nueva)", () => {
   test("if the server fails it shows the error and allows retrying", { tag: "@mobile" }, async ({ page, allowConsole, isMobile }) => {
     // The browser logs the simulated 500 response as a resource error: it is expected here.
     allowConsole.push(/status of 500/);
+    // A short phone: it is where the notice ended up below the button.
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
 
@@ -229,7 +231,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeVisible();
     // Where the button is: on a phone there is no console to look at.
-    await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeInViewport();
+    await expectInSight(page.getByRole("alert").filter({ hasText: "Error inesperado" }));
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
     if (isMobile) await expect(page.getByRole("button", { name: "Generar cotización" })).toBeFocused();
     // What was entered is still there.

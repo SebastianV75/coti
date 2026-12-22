@@ -117,17 +117,18 @@ export default function BusinessForm({ initial }: { initial: BusinessProfile }) 
           </CardContent>
         </Card>
       ))}
-      {errors.form && (
-        <p role="alert" className="type-body-sm text-destructive">
-          {errors.form}
-        </p>
-      )}
       {/* On phones the form is long: save stays at hand, stuck to the bottom. */}
       {/* Above the sections bar (--app-bar), which already covers the bottom edge of the phone. */}
       <div
         data-slot="sticky-bar"
         className="max-sm:sticky max-sm:bottom-(--app-bar) max-sm:z-20 max-sm:-mx-4 max-sm:border-t max-sm:bg-background/95 max-sm:px-4 max-sm:py-3 max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm"
       >
+        {/* Next to the button that caused it, so it is in sight wherever the form is. */}
+        {errors.form && (
+          <p role="alert" className="animate-fade-in type-body-sm pb-3 text-destructive">
+            {errors.form}
+          </p>
+        )}
         <Button type="submit" disabled={busy} aria-busy={busy} className="max-sm:w-full">
           <BusyLabel busy={busy}>Guardar datos</BusyLabel>
         </Button>

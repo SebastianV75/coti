@@ -40,8 +40,11 @@ export default function Offline({ business }: { business?: string }) {
     if (!business) return;
     void openOutbox(business, (quote) => {
       refresh();
-      toast.success("Tu cotización está lista", {
-        description: `${quote.client.name || "Cliente sin nombre"} · ${money2(quote.total)}`,
+      const client = quote.client.name || "Cliente sin nombre";
+      // Without any concept there is no amount yet: it says what is missing instead of announcing $0.00.
+      const empty = quote.items.length === 0;
+      toast.success(empty ? "Tu cotización necesita conceptos" : "Tu cotización está lista", {
+        description: empty ? `${client} · Agrégalos para mandarla` : `${client} · ${money2(quote.total)}`,
         action: { label: "Ver", onClick: () => router.push(`/cotizacion/${quote.id}`) },
         // Sonner stops the clock while the app is in the background.
         duration: 15_000,
