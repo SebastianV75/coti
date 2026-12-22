@@ -23,7 +23,8 @@ net
         pending = pending.slice(end + 2);
         if (data) {
           if (line !== ".") {
-            data.push(line);
+            // SMTP doubles the dot of a line that starts with one (a CSS class, for example).
+            data.push(line.startsWith(".") ? line.slice(1) : line);
             continue;
           }
           // The subject is enough, it carries the code; with accents it arrives encoded (=?UTF-8?Q?…?=).
