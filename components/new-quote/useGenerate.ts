@@ -140,6 +140,8 @@ export function useGenerate({
     error,
     /** What is on screen was already handed over: another tap would only create a duplicate. */
     handedOff: sentSignature === signature,
+    /** What was handed over is still in the outbox. False as soon as it goes back to being the draft on screen. */
+    given: phase === "working" && sentSignature !== null ? captured : null,
     generate,
     /** Leaves the finished ticket behind to capture another job. */
     reset() {

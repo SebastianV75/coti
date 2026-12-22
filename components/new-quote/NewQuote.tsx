@@ -81,8 +81,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const generation = useGenerate({
     business,
     draft: { photos: photos.map((p) => p.file), audio, seconds, note, example },
-    // A recording under way is already another job, even if the rest has not changed.
-    signature: [photos.map((p) => p.url).join("|"), recording ? "recording" : (audioUrl ?? ""), note.trim()].join("#"),
+    // A photo being added or a recording under way is already another job, even if the rest has not changed.
+    signature: [photos.map((p) => p.url).join("|"), photoState.adding, voiceNote.asking || recording ? "recording" : (audioUrl ?? ""), note.trim()].join("#"),
     onStart() {
       // On phones the form and the button that was tapped give way to the console: focus goes with it.
       if (stacked())
@@ -188,6 +188,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   const another = () => {
     if (generation.captured) clearHandedOver(generation.captured);
+    photoState.removeNotice();
     generation.reset();
     // The button that was tapped leaves with the ticket: focus goes to the start of the form.
     requestAnimationFrame(() => {
@@ -199,9 +200,9 @@ export default function NewQuote({ business, initialExample }: { business: strin
   // What was already handed over is kept by the outbox until it is a quote: the next one starts blank.
   // While one is being prepared, only what is new is saved: leaving and coming back must not mix the two jobs.
   // While recording, useVoiceNote saves the audio so far.
-  const given = busy ? generation.captured : null;
+  const { given } = generation;
   useEffect(() => {
-    const sameVoice = given !== null && audio === given.audio;
+    const sameVoice = given !== null && !recording && audio === given.audio;
     void saveCapture(
       handedOff
         ? EMPTY

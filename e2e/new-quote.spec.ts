@@ -622,6 +622,46 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
   });
 
+  test("leaving right when the server rejects it does not lose what was captured", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 422/);
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await wait;
+      await route.fulfill({ status: 422, json: { error: "No se pudo leer la foto." } });
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    // A slow phone: what is written to its database waits until it is let go.
+    await page.evaluate(
+      () =>
+        new Promise<void>((held) => {
+          const request = indexedDB.open("coti");
+          request.onsuccess = () => {
+            const store = request.result.transaction("captures", "readwrite").objectStore("captures");
+            const hold = () => {
+              if ("letGo" in window) return request.result.close();
+              store.get("x").onsuccess = hold;
+            };
+            hold();
+            held();
+          };
+        })
+    );
+    const rejected = page.waitForResponse((r) => r.status() === 422);
+    answer();
+    await rejected;
+    await page.waitForTimeout(300);
+    await page.getByRole("link", { name: "Mis precios" }).first().click();
+    await expect(page).toHaveURL(/precios/);
+    await page.evaluate(() => Object.assign(window, { letGo: true }));
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Poner azulejo en el baño de Irma");
+  });
+
   test("when it is ready, the form only keeps what was captured meanwhile", async ({ page }) => {
     let answer: () => void = () => {};
     const wait = new Promise<void>((resolve) => (answer = resolve));

@@ -22,6 +22,8 @@ export function useVoiceNote({
   const [audioUrl, setAudioUrl] = useState(() => readCapture(business).audioUrl);
   const [seconds, setSeconds] = useState(() => readCapture(business).seconds);
   const [recording, setRecording] = useState(false);
+  /** The phone is asking for permission to use the microphone. */
+  const [asking, setAsking] = useState(false);
 
   const live = useRef({ audio, audioUrl });
   useEffect(() => {
@@ -75,6 +77,7 @@ export function useVoiceNote({
 
   const record = async () => {
     try {
+      setAsking(true);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       chunks.current = [];
       // Safari on iPhone does not record webm: there we use mp4.
@@ -117,6 +120,8 @@ export function useVoiceNote({
       onError(
         "No se pudo usar el micrófono. Dale permiso al navegador o escribe la nota en el paso 3."
       );
+    } finally {
+      setAsking(false);
     }
   };
 
@@ -143,5 +148,5 @@ export function useVoiceNote({
     if (!recorder.current) setSeconds(0);
   };
 
-  return { audio, audioUrl, seconds, recording, load, record, finish, erase, eraseOnly };
+  return { audio, audioUrl, seconds, recording, asking, load, record, finish, erase, eraseOnly };
 }
