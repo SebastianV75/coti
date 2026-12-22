@@ -148,6 +148,15 @@ test.describe("New account", () => {
     const price = page.getByLabel("Precio de Sellado de domo");
     await expect(price).toBeFocused();
     await price.fill("850");
+
+    // A sample price out of range says why, not just that it is wrong.
+    const sample = page.getByRole("list", { name: "Conceptos y precios" }).getByRole("textbox").first();
+    const before = await sample.inputValue();
+    await sample.fill("99999999");
+    await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
+    await expect(page.getByText("Revisa el precio marcado. El precio no puede pasar de $1,000,000.")).toBeVisible();
+    await expect(sample).toBeFocused();
+    await sample.fill(before);
     await expectNoHorizontalOverflow(page);
     await page.getByRole("button", { name: /^Guardar \d+ precios y cotizar$/ }).click();
     await expect(page).toHaveURL(/\/nueva$/);

@@ -345,7 +345,9 @@ function PricesStep({
       const failed = parsed.filter((x) => !x.r.success).map((x) => x.key);
       setInvalidKeys(new Set(failed));
       if (failed.length) {
-        setError("Revisa los precios marcados: deben ser un número mayor a cero.");
+        // The reason of each one, once: "El precio no puede pasar de $1,000,000."
+        const reasons = new Set(parsed.flatMap((x) => x.r.error?.issues[0]?.message ?? []));
+        setError(`Revisa ${failed.length === 1 ? "el precio marcado" : "los precios marcados"}. ${[...reasons].join(" ")}`);
         document.getElementById(`${uid}-${failed[0]}`)?.focus();
         return;
       }

@@ -14,7 +14,7 @@ import {
   ShareIcon,
 } from "lucide-react";
 import { statusOnReopen, type Quote, type QuoteStatus } from "@/lib/types";
-import { longDate, money2 } from "@/lib/format";
+import { hasEmoji, longDate, money2 } from "@/lib/format";
 import { track } from "@/lib/client/analytics";
 import RollingAmount from "@/components/RollingAmount";
 import BusyLabel from "@/components/BusyLabel";
@@ -102,6 +102,15 @@ export default function QuoteActions({
 
   // At $0.00 there is nothing to send: concepts are added first.
   const noConcepts = quote.items.length === 0;
+  // Everything the client's PDF prints from the quote: it drops the emojis.
+  const emojis = [
+    quote.client.name,
+    quote.client.address,
+    quote.job.description,
+    quote.job.timing,
+    quote.job.notes,
+    ...quote.items.map((it) => it.description),
+  ].some(hasEmoji);
   const draft = status === "draft";
   const sent = status === "sent";
   const expired = sent && overdue;
@@ -273,6 +282,11 @@ export default function QuoteActions({
             <Shortcut href={`/api/quotes/${quote.id}/pdf`} label="Ver PDF" icon={<FileTextIcon />} />
             {!lost && <Shortcut href={`/pagar/${quote.id}`} label="Vista del cliente" icon={<EyeIcon />} />}
           </div>
+        )}
+        {!noConcepts && emojis && (
+          <p className="type-caption text-muted-foreground">
+            El PDF no lleva emojis. En la vista del cliente sí se ven.
+          </p>
         )}
 
         {!noConcepts && (

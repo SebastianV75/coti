@@ -46,7 +46,7 @@ export default function DetailsFields({
         </Field>
         <Field data-invalid={errors.phone ? true : undefined}>
           <Label htmlFor={fieldId("phone")}>Teléfono del cliente</Label>
-          <Input {...field("phone")} type="tel" inputMode="tel" placeholder="33 1234 5678" maxLength={20} />
+          <Input {...field("phone")} type="tel" inputMode="tel" placeholder="33 1234 5678" maxLength={60} />
           {error("phone")}
         </Field>
         <Field>

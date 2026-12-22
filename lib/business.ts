@@ -75,3 +75,14 @@ export function validClabe(clabe: string): boolean {
   const sum = [...clabe.slice(0, 17)].reduce((s, d, i) => s + ((Number(d) * [3, 7, 1][i % 3]) % 10), 0);
   return (10 - (sum % 10)) % 10 === Number(clabe[17]);
 }
+
+/**
+ * Does it look like an RFC? 3 letters (company) or 4 (person), the date as yymmdd and 3 characters more. The check
+ * digit is not verified: the SAT has issued some that do not follow the rule.
+ */
+export function validRfc(rfc: string): boolean {
+  const date = /^[A-ZÑ&]{3,4}\d{2}(\d{2})(\d{2})[A-Z0-9]{3}$/.exec(rfc);
+  if (!date) return false;
+  const [month, day] = [Number(date[1]), Number(date[2])];
+  return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+}

@@ -149,7 +149,10 @@ export function parsePastedList(
       cost: get("cost") || undefined,
     };
     if (!raw.price) {
-      rows.push({ row: n, ok: false, reason: raw.concept ? "Falta el precio." : "Faltan columnas: concepto, unidad y precio.", text });
+      let reason = raw.concept ? "Falta el precio." : "Faltan columnas: concepto, unidad y precio.";
+      // A single cell: the columns came separated by spaces, or by something that is not read.
+      if (c.length === 1) reason = "No se distinguen las columnas. Sepáralas con coma, punto y coma o tabulador: Codo, pieza, 35.";
+      rows.push({ row: n, ok: false, reason, text });
       continue;
     }
     const r = conceptInputSchema.safeParse(raw);

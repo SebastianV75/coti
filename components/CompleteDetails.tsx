@@ -196,7 +196,7 @@ export default function CompleteDetails({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="33 1234 5678"
-                maxLength={20}
+                maxLength={60}
                 aria-invalid={errors[phoneId] ? true : undefined}
                 aria-describedby={describedBy(phoneId, `${phoneId}-help`)}
               />

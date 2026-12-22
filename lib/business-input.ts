@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { messages } from "./zod-messages";
-import { BUSINESS_LIMITS, validClabe } from "./business";
+import { BUSINESS_LIMITS, validClabe, validRfc } from "./business";
 import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "./deposit";
 import { normalizePhone } from "./client-details";
 import { cleanPhone, cleanText } from "./security/sanitize-read";
 
 export { BUSINESS_LIMITS, validClabe };
+
+const RFC_ERROR = "Revisa el RFC: 12 o 13 letras y números, por ejemplo RUMA800101AB1.";
 
 /** Business data edited from the app. Shared by the form and the API (no Node). */
 
@@ -36,9 +38,10 @@ export const businessInputSchema = z.object(
     phone: z
       .string(messages("El teléfono debe ser texto.", "Falta el teléfono."))
       .max(60, "El teléfono es demasiado largo.")
-      .transform(cleanPhone)
       // The client writes to this number over WhatsApp: a pasted extension would turn it into another number.
-      .refine((t) => normalizePhone(t) !== null, "Escribe el WhatsApp del negocio a 10 dígitos, sin extensión, por ejemplo 33 3615 2048."),
+      // Checked before cleaning, which cuts long texts and could cut only the extension.
+      .refine((t) => normalizePhone(t) !== null, "Escribe el WhatsApp del negocio a 10 dígitos, sin extensión, por ejemplo 33 3615 2048.")
+      .transform(cleanPhone),
     city: text("la ciudad", BUSINESS_LIMITS.city),
     industry: text("el giro", BUSINESS_LIMITS.industry, { required: false }),
     paymentTerms: text("las condiciones de pago", BUSINESS_LIMITS.paymentTerms, { multiline: true }),
@@ -59,7 +62,12 @@ export const businessInputSchema = z.object(
         .min(DEPOSIT_PCT_MIN, "El anticipo es de al menos 1%.")
         .max(DEPOSIT_PCT_MAX, "El anticipo no puede pasar del 100%.")
     ),
-    rfc: optional(BUSINESS_LIMITS.rfc).transform((s) => s.toUpperCase()),
+    rfc: z
+      .string(messages("El RFC debe ser texto."))
+      .max(60, RFC_ERROR)
+      .transform((s) => cleanText(s, Number.MAX_SAFE_INTEGER).replace(/[\s.-]/g, "").toUpperCase())
+      .refine((s) => s === "" || validRfc(s), RFC_ERROR)
+      .default(""),
     email: optional(BUSINESS_LIMITS.email).refine(
       (s) => s === "" || z.string().email().safeParse(s).success,
       "Revisa el correo, por ejemplo hola@minegocio.mx."
@@ -69,6 +77,7 @@ export const businessInputSchema = z.object(
       .string(messages("La CLABE debe ser texto."))
       .max(60, "La CLABE lleva 18 dígitos.")
       .transform((s) => s.replace(/[\s-]/g, ""))
+      .refine((s) => /^\d*$/.test(s), { message: "La CLABE lleva solo números, 18 en total.", abort: true })
       .refine((s) => s === "" || /^\d{18}$/.test(s), "La CLABE lleva 18 dígitos.")
       .refine((s) => s === "" || !/^\d{18}$/.test(s) || validClabe(s), "Esa CLABE no es válida. Revisa los dígitos.")
       .default(""),

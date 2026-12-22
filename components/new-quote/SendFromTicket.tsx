@@ -110,7 +110,7 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
               value={written}
               onChange={(e) => setWritten(e.target.value)}
               placeholder="33 1234 5678"
-              maxLength={20}
+              maxLength={60}
               className="min-w-0 flex-1"
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${inputId}-error` : undefined}

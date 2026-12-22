@@ -69,7 +69,7 @@ const nameSchema = z
 const phoneSchema = z.string(messages("El teléfono debe ser texto.")).transform((raw, ctx) => {
   const tel = normalizePhone(raw);
   if (!tel) {
-    ctx.addIssue({ code: "custom", message: "Escribe el teléfono a 10 dígitos, por ejemplo 33 1234 5678." });
+    ctx.addIssue({ code: "custom", message: "Escribe el teléfono a 10 dígitos, sin extensión, por ejemplo 33 1234 5678." });
     return z.NEVER;
   }
   return tel;

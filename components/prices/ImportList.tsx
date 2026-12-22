@@ -115,11 +115,13 @@ export default function ImportList({
             <p className="type-body-sm text-foreground">
               {valid.length} {valid.length === 1 ? "fila lista" : "filas listas"}
               {withError.length ? ` · ${withError.length} con error` : ""}
-              <span className="text-muted-foreground">
-                {" "}
-                · separado por {list.separator}
-                {list.header ? ", con encabezado" : ""}
-              </span>
+              {valid.length > 0 && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · separado por {list.separator}
+                  {list.header ? ", con encabezado" : ""}
+                </span>
+              )}
             </p>
 
             {valid.length > 0 && (
