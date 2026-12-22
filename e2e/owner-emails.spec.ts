@@ -6,10 +6,13 @@ import { MAIL_URL, ownerEmail } from "./env";
 
 type Mail = { subject: string; raw: string };
 
-/** Emails about this folio that reached the owner. The folio goes in the subject, which may arrive encoded. */
-async function noticesOf(folio: string): Promise<Mail[]> {
+/**
+ * Emails about this quote that reached the owner. By its id, which goes in the button's link: every test starts the
+ * folios again, so the same folio is in the emails of other tests. Long lines arrive cut with "=".
+ */
+async function noticesOf(id: string): Promise<Mail[]> {
   const all = (await (await fetch(`${MAIL_URL}/all?to=${encodeURIComponent(ownerEmail())}`)).json()) as Mail[];
-  return all.filter((m) => m.raw.includes(folio));
+  return all.filter((m) => m.raw.replace(/=\r\n/g, "").includes(`/cotizacion/${id}`));
 }
 
 async function sent(request: APIRequestContext) {
@@ -23,7 +26,7 @@ test("accepting and sending the receipt email the owner once each", { tag: "@mob
   await client.goto(`/pagar/${q.id}`);
   await client.getByRole("button", { name: "Acepto la cotización" }).click();
   await expect(client.getByText("Usted aceptó la cotización")).toBeVisible();
-  await expect.poll(async () => (await noticesOf(q.folio)).length).toBe(1);
+  await expect.poll(async () => (await noticesOf(q.id)).length).toBe(1);
 
   const receipt = client.getByRole("link", { name: "Mandar mi comprobante" });
   for (let i = 0; i < 2; i++) {
@@ -36,10 +39,10 @@ test("accepting and sending the receipt email the owner once each", { tag: "@mob
     expect(told.status()).toBe(204);
     await whatsapp.close();
   }
-  await expect.poll(async () => (await noticesOf(q.folio)).length).toBe(2);
+  await expect.poll(async () => (await noticesOf(q.id)).length).toBe(2);
   // Time for a repeated one to arrive.
   await client.waitForTimeout(1_500);
-  expect(await noticesOf(q.folio)).toHaveLength(2);
+  expect(await noticesOf(q.id)).toHaveLength(2);
   await expectStatus(request, q.id, "accepted");
 });
 
@@ -75,5 +78,5 @@ test("what the owner taps in Vista del cliente is not told as the client's, also
   await client.reload();
   await Promise.all([client.waitForEvent("popup"), client.getByRole("link", { name: "Mandar mi comprobante" }).click()]);
   await client.waitForTimeout(1_500);
-  expect(await noticesOf(q.folio)).toHaveLength(0);
+  expect(await noticesOf(q.id)).toHaveLength(0);
 });
