@@ -5,14 +5,20 @@ import { money2 } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 
-/** What comes out of the printer: the quote summary on paper. */
-export default function PrintedTicket({ quote, ref }: { quote: Quote; ref: React.Ref<HTMLDivElement> }) {
+/** Printer lip and slot: the paper comes out underneath. */
+export function PrinterSlot() {
   return (
-    <div ref={ref} className="scroll-mt-32 px-3 pt-3">
-      {/* Printer lip and slot: the paper comes out underneath. */}
-      <div aria-hidden className="rounded-full border-b border-console-subtle/60 bg-console-line p-1">
-        <div className="h-1.5 rounded-full bg-inverse-edge" />
-      </div>
+    <div aria-hidden className="rounded-full border-b border-console-subtle/60 bg-console-line p-1">
+      <div className="h-1.5 rounded-full bg-inverse-edge" />
+    </div>
+  );
+}
+
+/** What comes out of the printer: the quote summary on paper. */
+export default function PrintedTicket({ quote }: { quote: Quote }) {
+  return (
+    <div className="px-3 pt-3">
+      <PrinterSlot />
       <div className="animate-print -mt-1">
         <div className="flex min-h-0 flex-col justify-end overflow-hidden">
           <div className="edge-torn mx-2.5 shrink-0 bg-card px-4 pt-5 pb-7 text-foreground">

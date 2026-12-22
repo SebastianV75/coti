@@ -86,6 +86,52 @@ describe("outbox", () => {
     expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
   });
 
+  describe("with the progress line by line", () => {
+    const streamed = (...chunks: string[]) =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(c) {
+            chunks.forEach((chunk) => c.enqueue(new TextEncoder().encode(chunk)));
+            c.close();
+          },
+        }),
+        { headers: { "content-type": "application/x-ndjson" } }
+      );
+    const result = JSON.stringify({ quote: { id: "k1", items: [], steps: [] }, demo: true });
+
+    it("tells each one, even if the network splits a line, and gives the result", async () => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      server.mockResolvedValueOnce(streamed('{"progress":{"doing":"listen"}}\n{"progr', 'ess":{"doing":"look"}}\n', `${result}\n`));
+      const heard = vi.fn();
+      expect(await outbox.send("b1", shipment("k1"), [], heard)).toMatchObject({ type: "ready", demo: true });
+      expect(heard.mock.calls).toEqual([[{ doing: "listen" }], [{ doing: "look" }]]);
+      expect(disk.size).toBe(0);
+    });
+
+    it("cut before the result, it stays waiting and is resent with the same key", async () => {
+      const outbox = await load();
+      const announced = vi.fn();
+      await outbox.openOutbox("b1", announced);
+      server.mockResolvedValueOnce(streamed('{"progress":{"doing":"look"}}\n')).mockResolvedValueOnce(ready("k1"));
+      expect((await outbox.send("b1", shipment("k1"))).type).toBe("offline");
+      outbox.release();
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_MS);
+      expect(announced).toHaveBeenCalledOnce();
+      expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
+    });
+
+    it.each([
+      [500, false],
+      [503, true],
+    ])("an error %i inside the answer counts like an HTTP one", async (status, passing) => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      server.mockResolvedValueOnce(streamed('{"progress":{"doing":"look"}}\n', `${JSON.stringify({ error: "No se pudo.", status })}\n`));
+      expect(await outbox.send("b1", shipment("k1"))).toEqual({ type: "rejected", message: "No se pudo.", status, passing });
+    });
+  });
+
   it("retries on its own even if the phone never announces that signal returned", async () => {
     const outbox = await load();
     await outbox.openOutbox("b1", vi.fn());

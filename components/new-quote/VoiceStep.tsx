@@ -21,7 +21,7 @@ export default function VoiceStep({
   /** There is already something to quote with: the microphone stops being the main action. */
   ready: boolean;
 }) {
-  const { audio, audioUrl, seconds, recording } = voice;
+  const { audio, audioUrl, seconds, recording, asking } = voice;
   return (
     <Card>
       <CardHeader>
@@ -48,7 +48,7 @@ export default function VoiceStep({
             }
             className="size-14 shrink-0 rounded-full"
             aria-label={
-              recording ? "Terminar grabación" : audio ? "Borrar y grabar otra vez" : "Grabar nota de voz"
+              recording ? "Terminar grabación" : asking ? "Cancelar la grabación" : audio ? "Borrar y grabar otra vez" : "Grabar nota de voz"
             }
           >
             {/* The icon enters with scale and blur: it reads as a single button that changes, not two crossing. */}
@@ -62,7 +62,7 @@ export default function VoiceStep({
 
           {/* Notice for the screen reader: it only changes on start or finish, not every second. */}
           <span role="status" className="sr-only">
-            {recording ? "Grabando nota de voz" : audio ? "Nota de voz lista" : ""}
+            {recording ? "Grabando nota de voz" : asking ? "Esperando el micrófono" : audio ? "Nota de voz lista" : ""}
           </span>
 
           <div className="min-w-0 flex-1">
@@ -83,6 +83,11 @@ export default function VoiceStep({
                   </span>
                 </div>
                 <p className="type-caption text-muted-foreground">Toca el botón rojo para terminar.</p>
+              </div>
+            ) : asking ? (
+              <div key="asking" className="animate-fade-in flex flex-col gap-0.5">
+                <p className="type-body font-semibold text-foreground">Esperando el micrófono…</p>
+                <p className="type-caption text-muted-foreground">Dale permiso, o toca otra vez para cancelar.</p>
               </div>
             ) : audio ? (
               <div key="audio" className="animate-fade-in flex flex-col gap-1">
