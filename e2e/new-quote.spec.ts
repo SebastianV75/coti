@@ -9,8 +9,8 @@ const DEMO = { subtotal: 22720, iva: 3635.2, total: 26355.2, deposit: 13177.6 };
 
 const STEPS = [
   // With a written note and no audio, the agent says it read the note.
-  /Escuché la nota de voz|No había audio: leí la nota escrita/,
-  /Leí \d+ fotos? del trabajo/,
+  /Modo demo: (usé una nota de ejemplo|leí la nota escrita, no el audio)|No había audio: leí la nota escrita/,
+  /Leí \d+ fotos? del trabajo|Sin fotos: usé lo que me contaste/,
   "Consulté tus precios",
   "Calculé la cotización",
   "Armé el PDF",
@@ -39,10 +39,21 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByText("1/6", { exact: true })).toBeVisible();
     await expect(generate).toBeEnabled();
 
+    // What the console said along the way: the server's progress may last less than a check.
+    await page.evaluate(() => {
+      const aside = document.querySelector("aside[aria-label='Avance de tu cotización']")!;
+      const said: string[] = ((window as unknown as { said: string[] }).said = []);
+      new MutationObserver(() => said.push(aside.textContent ?? "")).observe(aside, { subtree: true, childList: true, characterData: true });
+    });
     await generate.click();
-    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeDisabled();
+    // The ticket starts coming out of the printer with what was captured, without an amount yet.
+    const building = page.getByRole("complementary").filter({ hasText: /Mandando y esperando turno|Armando tu cotización/ });
+    await expect(building.getByText("Buscar en tus precios")).toBeVisible();
+    await expect(building.getByText("al final", { exact: true })).toBeVisible();
 
     const console = await waitForQuote(page);
+    const said = await page.evaluate(() => (window as unknown as { said: string[] }).said.join("\n"));
+    expect(said, "the server's progress reached the screen").toContain("Armando tu cotización");
     await expect(console.getByText("Total con IVA")).toBeVisible();
     // With cents, same as in the quote and the PDF: $13,177.60, not $13,178.
     await expect(console.getByText(mx2(DEMO.total), { exact: true })).toBeVisible();
@@ -199,7 +210,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
   });
 
-  test("if the server fails it shows the error and allows retrying", async ({ page, allowConsole }) => {
+  test("if the server fails it shows the error and allows retrying", { tag: "@mobile" }, async ({ page, allowConsole, isMobile }) => {
     // The browser logs the simulated 500 response as a resource error: it is expected here.
     allowConsole.push(/status of 500/);
     await page.goto("/nueva");
@@ -217,13 +228,31 @@ test.describe("Nueva cotización (/nueva)", () => {
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeVisible();
-    await expect(page.getByText("Se detuvo")).toBeVisible();
+    // Where the button is: on a phone there is no console to look at.
+    await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeInViewport();
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+    if (isMobile) await expect(page.getByRole("button", { name: "Generar cotización" })).toBeFocused();
     // What was entered is still there.
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await waitForQuote(page);
+  });
+
+  test("on a phone the ticket takes the place of the form, and another job can be started from it", { tag: "@mobile" }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, "On desktop both are side by side");
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await note.fill("Pintar la fachada de Lupita, 60 metros");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(note).toBeHidden();
+    const console = await waitForQuote(page);
+    await expect(console.getByText("Cotización lista")).toBeInViewport();
+    await expect(note).toBeHidden();
+    await console.getByRole("button", { name: "Hacer otra cotización" }).click();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveValue("");
+    await expect(page.getByRole("group", { name: "Datos del trabajo" })).toBeFocused();
   });
 
   test("on a phone there is no horizontal overflow before or after generating", { tag: "@mobile" }, async ({ page }) => {
@@ -540,6 +569,208 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await expect(tab.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
     }
     expect(await countWith(page, note)).toBe(1);
+  });
+
+  test("if it is left waiting while the next voice note is being recorded, the two jobs do not mix", async ({ page, allowConsole }) => {
+    allowConsole.push(/Failed to load resource|ERR_FAILED/);
+    let cut: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (cut = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await wait;
+      await route.abort("failed");
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    cut();
+    await expect(pending(page)).toContainText("Poner azulejo en el baño de Irma");
+    // The first one is in the outbox; the form only has the recording, which goes on.
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await expect(generate(page)).toBeEnabled();
+  });
+
+  test("leaving while one is prepared and the next is being recorded does not mix the two", async ({ page }) => {
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() === "POST") await wait;
+      await route.continue();
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await page.getByRole("link", { name: "Mis precios" }).first().click();
+    await expect(page).toHaveURL(/precios/);
+    answer();
+    await page.goto("/nueva");
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+  });
+
+  test.describe("while the phone asks for the microphone", () => {
+    type Mic = { allow: () => void; tracks: MediaStreamTrack[] };
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => {
+        const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        const mic = { allow: () => {}, tracks: [] as MediaStreamTrack[] };
+        Object.assign(window, { mic });
+        navigator.mediaDevices.getUserMedia = async (wanted) => {
+          await new Promise<void>((allow) => (mic.allow = allow));
+          const stream = await real(wanted);
+          mic.tracks.push(...stream.getTracks());
+          return stream;
+        };
+      });
+      await page.goto("/nueva");
+      await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+      await expect(generate(page)).toBeEnabled();
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(generate(page)).toBeDisabled();
+    });
+    const allow = (page: Page) => page.evaluate(() => (window as unknown as { mic: Mic }).mic.allow());
+    const tracks = (page: Page) => page.evaluate(() => (window as unknown as { mic: Mic }).mic.tracks.map((t) => t.readyState));
+
+    test("it is sent after recording", async ({ page }) => {
+      await allow(page);
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(generate(page)).toBeEnabled();
+    });
+
+    test("another tap cancels it and a late permission does not record", async ({ page }) => {
+      const cancel = page.getByRole("button", { name: "Cancelar la grabación" });
+      // Right after the first tap it is a double tap by accident: it does not cancel.
+      await cancel.click();
+      await expect(page.getByText("Esperando el micrófono…").first()).toBeVisible();
+      await page.waitForTimeout(700);
+      await cancel.click();
+      await expect(generate(page)).toBeEnabled();
+      await allow(page);
+      await expect.poll(() => tracks(page)).toEqual(["ended"]);
+      await expect(page.getByText(/Grabando/)).toHaveCount(0);
+    });
+
+    test("a voice note that comes back from the outbox is neither erased nor recorded over", async ({ page, allowConsole }) => {
+      allowConsole.push(/status of 422/);
+      await allow(page);
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      let answer: () => void = () => {};
+      const wait = new Promise<void>((resolve) => (answer = resolve));
+      await page.route("**/api/quotes", async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        await wait;
+        await route.fulfill({ status: 422, json: { error: "No se pudo leer la foto." } });
+      });
+      await generate(page).click();
+      await page.getByRole("link", { name: "Mis precios" }).first().click();
+      await expect(page).toHaveURL(/precios/);
+      answer();
+      await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+      await expect(pending(page)).toContainText("No se pudo armar");
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await page.getByRole("button", { name: "Volver a editar" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+      await allow(page);
+      await expect.poll(() => tracks(page)).toEqual(["ended", "ended"]);
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    });
+
+    test("leaving turns the microphone off even if it is allowed later", async ({ page }) => {
+      await page.getByRole("link", { name: "Mis precios" }).first().click();
+      await expect(page).toHaveURL(/precios/);
+      await allow(page);
+      await expect.poll(() => tracks(page)).toEqual(["ended"]);
+    });
+  });
+
+  test("leaving right when the server rejects it does not lose what was captured", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 422/);
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await wait;
+      await route.fulfill({ status: 422, json: { error: "No se pudo leer la foto." } });
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    // A slow phone: what is written to its database waits until it is let go.
+    await page.evaluate(
+      () =>
+        new Promise<void>((held) => {
+          const request = indexedDB.open("coti");
+          request.onsuccess = () => {
+            const store = request.result.transaction("captures", "readwrite").objectStore("captures");
+            const hold = () => {
+              if ("letGo" in window) return request.result.close();
+              store.get("x").onsuccess = hold;
+            };
+            hold();
+            held();
+          };
+        })
+    );
+    const rejected = page.waitForResponse((r) => r.status() === 422);
+    answer();
+    await rejected;
+    await page.waitForTimeout(300);
+    await page.getByRole("link", { name: "Mis precios" }).first().click();
+    await expect(page).toHaveURL(/precios/);
+    await page.evaluate(() => Object.assign(window, { letGo: true }));
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Poner azulejo en el baño de Irma");
+  });
+
+  test("when it is ready, the form only keeps what was captured meanwhile", async ({ page }) => {
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() === "POST") await wait;
+      await route.continue();
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Podar el jardín de Óscar");
+    answer();
+    await expect(page.getByRole("button", { name: "Hacer otra cotización" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Podar el jardín de Óscar");
+  });
+
+  test("starting another one keeps the next job if it is already written", async ({ page }) => {
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await note.fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    const another = page.getByRole("button", { name: "Hacer otra cotización" });
+    await expect(another).toBeVisible();
+    await note.fill("Podar el jardín de Óscar");
+    await another.click();
+    await expect(another).toBeHidden();
+    await expect(note).toHaveValue("Podar el jardín de Óscar");
+    await page.reload();
+    await expect(note).toHaveValue("Podar el jardín de Óscar");
   });
 
   test("if it fails when the next job is already being written, neither of the two is lost", async ({ page, allowConsole }) => {

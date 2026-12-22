@@ -6,10 +6,11 @@ import { businessFromApi, userAndBusinessFromApi } from "@/lib/session";
 import { runAgent } from "@/lib/agent";
 import { hasAI } from "@/lib/ai";
 import { AppError, toErrorResponse } from "@/lib/errors";
+import { PROGRESS_TYPE, streamProgress } from "@/lib/progress-stream";
 import { readMediaForm } from "@/lib/media-form";
 import { idempotencyKey } from "@/lib/schemas";
 import { guardAgentRun } from "@/lib/security/agent-guard";
-import type { Quote } from "@/lib/types";
+import type { AgentProgress, Quote } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -18,7 +19,8 @@ export const maxDuration = 120;
 const running = new Map<string, Promise<Quote>>();
 
 // The new quote screen uses the steps, the client and the message; the transcript it does not.
-const created = (quote: Quote) => NextResponse.json({ quote: { ...noCosts(quote), transcript: undefined }, demo: !hasAI() });
+const result = (quote: Quote) => ({ quote: { ...noCosts(quote), transcript: undefined }, demo: !hasAI() });
+const created = (quote: Quote) => NextResponse.json(result(quote));
 
 export async function GET(req: NextRequest) {
   try {
@@ -51,11 +53,11 @@ export async function POST(req: NextRequest) {
 
     const { note, images, audio } = await readMediaForm(req);
 
-    const build = async () => {
+    const build = async (onProgress?: (progress: AgentProgress) => void) => {
       // The current list is read on every quote: whatever was added in "Mis precios" counts immediately.
       const catalog = await listCatalog(business.id);
       const quote = await guardAgentRun(business.id, () =>
-        runAgent({ images, audio, note }, { business, catalog, userId: user.id })
+        runAgent({ images, audio, note }, { business, catalog, userId: user.id, onProgress })
       );
       if (!key) return insertQuote(business.id, quote);
       return insertQuote(business.id, { ...quote, id: key }).catch(async (err) => {
@@ -65,14 +67,17 @@ export async function POST(req: NextRequest) {
         throw err;
       });
     };
-    if (!key) return created(await build());
-
-    // While this body was uploading, the first attempt may have started or finished.
-    const run =
-      running.get(runKey) ??
-      (async () => (await getQuote(business.id, key)) ?? (await build()))().finally(() => running.delete(runKey));
-    running.set(runKey, run);
-    return created(await run);
+    const run = (onProgress?: (progress: AgentProgress) => void): Promise<Quote> => {
+      if (!key) return build(onProgress);
+      // While this body was uploading, the first attempt may have started or finished.
+      const current =
+        running.get(runKey) ??
+        (async () => (await getQuote(business.id, key)) ?? (await build(onProgress)))().finally(() => running.delete(runKey));
+      running.set(runKey, current);
+      return current;
+    };
+    if (!req.headers.get("accept")?.includes(PROGRESS_TYPE)) return created(await run());
+    return await streamProgress<AgentProgress>(async (report) => result(await run(report)), "POST /api/quotes");
   } catch (err) {
     return toErrorResponse(err, "POST /api/quotes");
   }

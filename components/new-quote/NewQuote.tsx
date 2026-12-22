@@ -21,8 +21,8 @@ import { Button } from "@/components/ui/button";
 import { ButtonFaces } from "@/components/ui/button-faces";
 import { Spinner } from "@/components/ui/spinner";
 
-// On phones the console sits below the form: we bring it into view
-// so the progress and, at the end, the total with the send button are visible.
+// On phones there is a single column: while Coti works and when the ticket is ready, the console takes
+// the place of the form (`focused`), so there is only one thing on screen.
 const stacked = () => window.matchMedia("(max-width: 1023px)").matches;
 const scroll = (): ScrollBehavior =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -37,8 +37,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const [loadingExample, setLoadingExample] = useState(false);
 
   const consoleRef = useRef<HTMLElement | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
   const generateRef = useRef<HTMLButtonElement | null>(null);
-  const resultRef = useRef<HTMLDivElement | null>(null);
   const pendingRef = useRef<HTMLDivElement | null>(null);
   const recoveredRef = useRef<HTMLDivElement | null>(null);
 
@@ -69,23 +69,37 @@ export default function NewQuote({ business, initialExample }: { business: strin
     setUnsaved(false);
   };
 
+  /** Empties what was handed over and keeps the rest: on desktop the next job may already be in the form. */
+  const clearHandedOver = (given: Draft) => {
+    photoState.removeFiles(given.photos);
+    voiceNote.eraseOnly(given.audio);
+    setNote((written) => (written.trim() === given.note.trim() ? "" : written));
+    if (given.example) setExample(false);
+    setRecovered(false);
+  };
+
   const generation = useGenerate({
     business,
     draft: { photos: photos.map((p) => p.file), audio, seconds, note, example },
-    signature: [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#"),
+    // A photo being added or a recording under way is already another job, even if the rest has not changed.
+    signature: [photos.map((p) => p.url).join("|"), photoState.adding, voiceNote.asking || recording ? "recording" : (audioUrl ?? ""), note.trim()].join("#"),
     onStart() {
-      // The console is shown on phones only once it starts: we scroll down to it already painted.
+      // On phones the form and the button that was tapped give way to the console: focus goes with it.
       if (stacked())
-        requestAnimationFrame(() => consoleRef.current?.scrollIntoView({ behavior: scroll(), block: "start" }));
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: 0 });
+          consoleRef.current?.focus({ preventScroll: true });
+        });
     },
-    onQueued(untouched) {
+    onQueued(given) {
       // It is already safe in the outbox: the form is left free for the next job.
-      if (untouched) reset();
+      clearHandedOver(given);
       requestAnimationFrame(() => {
         pendingRef.current?.focus({ preventScroll: true });
         pendingRef.current?.scrollIntoView({ behavior: scroll(), block: "center" });
       });
     },
+    onOvertaken: clearHandedOver,
   });
   const { phase, error, handedOff, generate, setError, clearError } = generation;
 
@@ -114,11 +128,16 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   useEffect(() => {
     if (phase !== "done") return;
-    // The ticket has to be seen coming out. On phones we scroll up to the slot; on
-    // desktop we go back to the top, because the fixed console is taller than the
+    // The ticket has to be seen coming out: the fixed console is taller than the
     // screen and from the generate button the ticket is out of view.
-    if (stacked()) resultRef.current?.scrollIntoView({ behavior: scroll(), block: "start" });
-    else window.scrollTo({ top: 0, behavior: scroll() });
+    window.scrollTo({ top: 0, behavior: scroll() });
+  }, [phase]);
+
+  // On phones the form comes back with the reason: focus, which was on the console, goes to the button to try again.
+  useEffect(() => {
+    if (phase !== "error" || !stacked()) return;
+    generateRef.current?.focus({ preventScroll: true });
+    generateRef.current?.scrollIntoView({ block: "center" });
   }, [phase]);
 
   // The example uses the same route as the user's photos and note (compressImages,
@@ -164,24 +183,56 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
   const busy = phase === "working";
+  // What is sent is always complete: neither a photo half-way nor a recording about to start.
+  const settling = voiceNote.asking || photoState.adding > 0;
   const alreadyGenerated = phase === "done" && handedOff;
+  const focused = busy || phase === "done";
+
+  const another = () => {
+    const before = generation.captured;
+    if (before) clearHandedOver(before);
+    if (photos.every((p) => before?.photos.includes(p.file))) photoState.removeNotice();
+    generation.reset();
+    // The button that was tapped leaves with the ticket: focus goes to the start of the form.
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 });
+      formRef.current?.focus({ preventScroll: true });
+    });
+  };
 
   // What was already handed over is kept by the outbox until it is a quote: the next one starts blank.
+  // While one is being prepared, only what is new is saved: leaving and coming back must not mix the two jobs.
   // While recording, useVoiceNote saves the audio so far.
+  const { given } = generation;
   useEffect(() => {
+    const sameVoice = given !== null && !recording && audio === given.audio;
     void saveCapture(
-      handedOff ? EMPTY : { photos, seconds, note, example, ...(recording ? {} : { audio, audioUrl }) }
+      handedOff
+        ? EMPTY
+        : {
+            photos: given ? photos.filter((p) => !given.photos.includes(p.file)) : photos,
+            seconds: sameVoice ? 0 : seconds,
+            note: given && note.trim() === given.note.trim() ? "" : note,
+            example: example && !given?.example,
+            ...(recording ? {} : { audio: sameVoice ? null : audio, audioUrl: sameVoice ? null : audioUrl }),
+          }
     ).then((ok) => {
       setUnsaved(!ok);
     });
-  }, [handedOff, photos, audio, audioUrl, seconds, note, example, recording]);
+  }, [handedOff, given, photos, audio, audioUrl, seconds, note, example, recording]);
 
   // On phones, with something loaded, "Generar" stays stuck to the bottom while the form is filled in.
   const fixedBar = ready && !alreadyGenerated;
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
-      <div className="flex min-w-0 flex-col gap-4">
+    <div data-focused={focused || undefined} className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
+      <div
+        ref={formRef}
+        tabIndex={-1}
+        role="group"
+        aria-label="Datos del trabajo"
+        className={cn("flex min-w-0 flex-col gap-4 outline-none", focused && "max-lg:hidden")}
+      >
         <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy} onEdit={applyDraft} />
         {recovered && !handedOff && (
           <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
@@ -250,7 +301,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             // With the quote ready, the next step is the ticket: this one drops to secondary.
             variant={phase === "done" ? "outline" : "default"}
             onClick={generate}
-            disabled={!ready || busy || alreadyGenerated || recording}
+            disabled={!ready || busy || alreadyGenerated || recording || settling}
             aria-busy={busy}
             aria-describedby="generate-help"
             className="w-full px-7 sm:w-auto"
@@ -273,6 +324,10 @@ export default function NewQuote({ business, initialExample }: { business: strin
               ? "Tarda unos segundos. Si sales de aquí, se sigue armando."
               : recording
                 ? "Termina la grabación para generarla."
+                : voiceNote.asking
+                  ? "Primero dale permiso al micrófono o cancela la grabación."
+                  : photoState.adding > 0
+                    ? "Preparando las fotos…"
               : alreadyGenerated
                 ? "Ya está lista. Cambia las fotos o las notas para armar otra."
                 : ready
@@ -282,7 +337,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         </div>
       </div>
 
-      <AgentConsole generation={generation} ref={consoleRef} ticketRef={resultRef} />
+      <AgentConsole generation={generation} ref={consoleRef} onAnother={another} />
     </div>
   );
 }
