@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { forgetCapture, liveDraft } from "@/components/new-quote/capture";
 import { Button } from "@/components/ui/button";
 import { forgetUser } from "@/lib/client/analytics";
 import { OFFLINE_ERROR } from "@/lib/client/api";
@@ -54,6 +55,7 @@ export default function SignOutButton({
     if (erase) {
       try {
         await eraseLocalWork();
+        forgetCapture();
       } catch {
         setBusy(false);
         toast.error("No se pudo borrar lo guardado", {
@@ -76,9 +78,11 @@ export default function SignOutButton({
   }
 
   async function ask() {
-    const found = await localWork();
-    if (!found.pending && !found.draft) return signOut();
-    setWork(found);
+    const [found, live] = [await localWork(), liveDraft()];
+    // A draft the phone refused to save is only in memory, and signing out reloads the page.
+    const draft = found.draft || live.draft;
+    if (!found.pending && !draft) return signOut();
+    setWork({ pending: found.pending, unsaved: found.unsaved + (live.unsaved ? 1 : 0), draft });
     setAsking(true);
   }
 

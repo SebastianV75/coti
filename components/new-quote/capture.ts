@@ -32,19 +32,39 @@ let stored: Partial<Record<Field, unknown>> = EMPTY;
  * same thing again after a reload, or from another tab, gives the same quote. Any change of input gets another key.
  */
 let identity: { key: string; photos: File[]; audio: Blob | null; note: string } | null = null;
+/**
+ * Which save each field on the phone comes from. The key is saved with the ones it belongs to: another tab may write
+ * a field afterwards, and with that key its content would get the quote of a different one.
+ */
+let versions: Partial<Record<Field, string>> = {};
+/** What decides the quote, and so what the key identifies. */
+const INPUT = ["photos", "audio", "note"] as const;
 /** The shipment that took the draft. Until something else is captured, what the phone has under `draft/` is its backup. */
 let handedTo: string | null = null;
 
 export function readCapture(business: string): Capture {
   if (owner !== business) {
+    forgetCapture();
     owner = business;
-    capture = EMPTY;
-    restored = false;
-    stored = EMPTY;
-    identity = null;
-    handedTo = null;
   }
   return capture;
+}
+
+/** It was deleted from the phone: it must not come back from memory either. */
+export function forgetCapture() {
+  owner = null;
+  capture = EMPTY;
+  restored = false;
+  stored = EMPTY;
+  versions = {};
+  identity = null;
+  handedTo = null;
+}
+
+/** What is captured right now, for whoever is about to close the page. `unsaved`: the phone does not have all of it. */
+export function liveDraft(): { draft: boolean; unsaved: boolean } {
+  const draft = !isEmpty(capture);
+  return { draft, unsaved: draft && !FIELDS.every(same) };
 }
 
 const isEmpty = ({ photos, audio, note }: Pick<Capture, "photos" | "audio" | "note">) =>
@@ -71,8 +91,8 @@ export function retireKey(key: string) {
 }
 
 /**
- * Saves only what changed: typing in the note does not write the photos again. False if the phone did not allow it;
- * what was left unsaved is tried again on the next change.
+ * Saves only what changed: typing in the note does not write the photos again. False if the phone does not have all of
+ * it; what was left unsaved is tried again on the next change.
  */
 export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   capture = { ...capture, ...changes };
@@ -91,11 +111,16 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   for (const f of changed) values[f] = f === "photos" ? filesOf(capture.photos) : capture[f];
   stored = { ...stored, ...values };
 
-  const record = (value: unknown) => ((Array.isArray(value) ? value.length > 0 : value) ? { savedAt, value } : undefined);
+  const record = (value: unknown, id?: string) =>
+    (Array.isArray(value) ? value.length > 0 : value) ? { savedAt, value, id } : undefined;
+  versions = { ...versions };
+  for (const f of changed) versions[f] = record(values[f]) && crypto.randomUUID();
+  const saved = versions;
   const key = isEmpty(capture) ? undefined : keyOf({ ...capture, photos: filesOf(capture.photos) });
   try {
-    await write([...changed.map((f): [string, unknown] => [`draft/${owner}/${f}`, record(values[f])]), [`draft/${owner}/key`, record(key)]]);
-    return true;
+    await write([...changed.map((f): [string, unknown] => [`draft/${owner}/${f}`, record(values[f], saved[f])]), [`draft/${owner}/key`, record(key && { key, of: saved })]]);
+    // An earlier save may have failed while this one was waiting.
+    return FIELDS.every(same);
   } catch {
     const missing = { ...stored };
     for (const f of changed) if (missing[f] === values[f]) delete missing[f];
@@ -120,18 +145,24 @@ export async function readDraft(): Promise<Draft | null> {
   const saved = await readAll("draft/").catch(() => []);
   const limit = Date.now() - DRAFT_DAYS * 24 * 3600 * 1000;
   const current: Record<string, unknown> = {};
+  const ids: Record<string, string | undefined> = {};
   const expired: string[] = [];
   for (const [key, record] of saved) {
-    const { savedAt, value } = record as { savedAt: number; value: unknown };
+    const { savedAt, value, id } = record as { savedAt: number; value: unknown; id?: string };
     if (savedAt < limit) expired.push(`draft/${key}`);
-    else if (key.startsWith(`${business}/`)) current[key.slice(business.length + 1)] = value;
+    else if (key.startsWith(`${business}/`)) {
+      const field = key.slice(business.length + 1);
+      current[field] = value;
+      ids[field] = id;
+    }
   }
   if (expired.length) void write(expired.map((key) => [key, undefined])).catch(() => {});
 
-  const { key, ...fields } = current;
+  const { key: kept, ...fields } = current;
   const draft: Draft = { photos: [], audio: null, seconds: 0, note: "", example: false, ...fields };
   if (isEmpty({ ...draft, photos: draft.photos.map((file) => ({ file, url: "" })) })) return null;
-  if (typeof key === "string" && !identity) {
+  const { key, of } = (kept ?? {}) as { key?: string; of?: typeof versions };
+  if (key && of && !identity && INPUT.every((f) => of[f] === ids[f])) {
     identity = { key, photos: draft.photos, audio: draft.audio, note: draft.note.trim() };
   }
   return draft;

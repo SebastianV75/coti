@@ -48,8 +48,15 @@ async function transaction<T>(mode: IDBTransactionMode, work: (store: IDBObjectS
   });
 }
 
-/** Saves everything or nothing. `undefined` deletes the key. */
+/** Another tab is deleting what this business has on the phone: nothing of it is saved again. */
+let closedTo: string | null = null;
+export const blockWrites = (business: string | null) => void (closedTo = business);
+
+/** Saves everything or nothing. `undefined` deletes the key. Keys are `<what>/<business>/<which>`. */
 export function write(entries: [key: string, value: unknown][]): Promise<void> {
+  if (closedTo && entries.some(([key, value]) => value !== undefined && key.split("/")[1] === closedTo)) {
+    return Promise.reject(new Error("This work is being deleted"));
+  }
   return transaction("readwrite", (store) => {
     for (const [key, value] of entries) {
       if (value === undefined) store.delete(key);
@@ -59,10 +66,20 @@ export function write(entries: [key: string, value: unknown][]): Promise<void> {
   });
 }
 
+const startingWith = (prefix: string) => IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+
+/** Deletes at once everything under those prefixes. */
+export function erase(prefixes: string[]): Promise<void> {
+  return transaction("readwrite", (store) => {
+    for (const prefix of prefixes) store.delete(startingWith(prefix));
+    return () => undefined;
+  });
+}
+
 /** What is saved under the keys that start with `prefix`, without the prefix. */
 export function readAll(prefix: string): Promise<[key: string, value: unknown][]> {
   return transaction("readonly", (store) => {
-    const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+    const range = startingWith(prefix);
     const keys = store.getAllKeys(range);
     const values = store.getAll(range);
     return () => keys.result.map((key, i) => [String(key).slice(prefix.length), values.result[i]]);
