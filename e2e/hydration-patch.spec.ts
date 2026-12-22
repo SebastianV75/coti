@@ -40,12 +40,17 @@ for (const build of ["production", "development"]) {
       const painted = root.firstChild;
       const errors: string[] = [];
       const late = Promise.resolve("Total");
+      let committed = false;
+      const ref = () => {
+        committed = true;
+      };
       React.startTransition(() => {
-        hydrateRoot(root, React.createElement("label", null, late), {
+        hydrateRoot(root, React.createElement("label", { ref }, late), {
           onRecoverableError: (error) => errors.push(String(error)),
         });
       });
-      await new Promise((done) => setTimeout(done, 300));
+      const giveUp = Date.now() + 5000;
+      while (!committed && Date.now() < giveUp) await new Promise((done) => setTimeout(done, 20));
       const hydrated = Object.keys(painted!).some((key) => key.startsWith("__reactFiber"));
       return { hydrated, errors, html: root.innerHTML, sameElement: root.firstChild === painted };
     }, modules);
