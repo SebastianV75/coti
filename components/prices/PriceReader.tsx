@@ -57,7 +57,11 @@ export default function PriceReader({
     void import("@/lib/price-rows").catch(() => {});
     try {
       const res = await fetch("/api/catalogo/leer", { method: "POST", body: form, signal: controller.signal });
-      if (!res.ok) return fail(await apiError(res, "No se pudo leer. Inténtalo de nuevo."), retry, res.status === 429 || res.status >= 500);
+      if (!res.ok) {
+        const message = await apiError(res, "No se pudo leer. Inténtalo de nuevo.");
+        if (controller.signal.aborted) return;
+        return fail(message, retry, res.status === 429 || res.status >= 500);
+      }
       const { rows, ...rest } = (await res.json()) as PriceRead;
       const warning = [notice, rest.warning].filter(Boolean).join(" ") || undefined;
       // Nothing to review: everything was already in the list.
@@ -89,7 +93,7 @@ export default function PriceReader({
           photos.push(file);
           continue;
         }
-        const { photos: pages, total } = await pdfPages(file, MAX_PHOTOS, signal);
+        const { photos: pages, total } = await pdfPages(file, Math.max(0, MAX_PHOTOS - photos.length), signal);
         cut ||= total > pages.length;
         photos.push(...pages);
       }

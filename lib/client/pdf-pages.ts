@@ -27,7 +27,13 @@ async function loadPdfjs() {
 export async function pdfPages(file: File, max: number, signal?: AbortSignal): Promise<{ photos: File[]; total: number }> {
   if (file.size > MAX_PDF_BYTES) throw new PdfError("El PDF pesa más de 20 MB. Manda una foto de las hojas con precios.");
   const pdfjs = await loadPdfjs();
-  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    // Scanners save pages as JPEG 2000, fax or JBIG2. Without these decoders the page comes out blank and with
+    // no error. The JS version, because the CSP does not allow WebAssembly. next.config.ts copies them.
+    wasmUrl: `${window.location.origin}/pdfjs/`,
+    useWasm: false,
+  });
   try {
     const doc = await task.promise;
     const photos: File[] = [];
