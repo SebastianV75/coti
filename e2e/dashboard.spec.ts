@@ -78,7 +78,7 @@ test.describe("Dashboard (/)", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("the search finds by client, folio or job, and explains when there is nothing", async ({ page, request }) => {
+  test("the search finds by client, folio, job, phone or total, and explains when there is nothing", async ({ page, request }) => {
     // With five there is no need to search; with six they no longer fit on a phone screen.
     await page.goto("/");
     if ((await listQuotes(request)).length <= 5) {
@@ -99,6 +99,12 @@ test.describe("Dashboard (/)", () => {
     await search.fill(accepted.folio);
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(accepted.client.name);
+
+    // The phone without its country code and the total as the list shows it.
+    await search.fill(sent.client.phone.replace(/\D/g, "").slice(-10));
+    await expect(rows.filter({ hasText: sent.client.name }).first()).toBeVisible();
+    await search.fill(mx2(accepted.total));
+    await expect(rows.filter({ hasText: accepted.client.name }).first()).toBeVisible();
 
     await search.fill("plomeria");
     await expect(rows.first()).toContainText("Ana Karen Ríos");
