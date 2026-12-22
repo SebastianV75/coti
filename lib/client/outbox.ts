@@ -44,6 +44,11 @@ export const RETRY_MS = 30_000;
 /** After an answer that passes on its own there is no hurry: resending right away would only add to the queue. */
 export const RETRY_LATER_MS = 2 * 60_000;
 
+/** Uploading several photos with a weak signal and waiting for a turn can take minutes; past this, nobody is answering. */
+export const ANSWER_MS = 5 * 60_000;
+/** Once it answers, the server gives a sign every few seconds (`PULSE_MS`): this long without one is a dead connection. */
+export const SILENCE_MS = 45_000;
+
 const NONE: Pending[] = [];
 let owner: string | null = null;
 let items: Pending[] = NONE;
@@ -219,13 +224,21 @@ export async function flush(): Promise<void> {
 type Answer = { quote?: Quote; demo?: boolean; error?: string; status?: number };
 
 /** Reads the answer line by line, telling about the progress, and returns the last line: the result. */
-async function follow(body: ReadableStream<Uint8Array>, tell: (progress: AgentProgress) => void): Promise<string> {
+async function follow(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  alive: () => void,
+  tell: (progress: AgentProgress) => void
+): Promise<string> {
   const reader = body.getReader();
+  signal.addEventListener("abort", () => void reader.cancel().catch(() => {}));
   const decoder = new TextDecoder();
   let rest = "";
   let last = "";
   for (;;) {
     const { done, value } = await reader.read();
+    signal.throwIfAborted();
+    alive();
     rest += decoder.decode(value, { stream: !done });
     const lines = rest.split("\n");
     rest = lines.pop()!;
@@ -247,19 +260,33 @@ async function post(business: string, { key, photos, audio, note }: Shipment): P
   if (audio) form.append("audio", audio, audio.type.includes("mp4") ? "nota.m4a" : "nota.webm");
   if (note) form.append("note", note);
 
+  // A network that drops without closing the connection never fails: without a limit the shipment would hang and,
+  // with it, the ones behind.
+  const cut = new AbortController();
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const waitAtMost = (ms: number) => {
+    clearTimeout(limit);
+    limit = setTimeout(() => cut.abort(), ms);
+  };
+
   let res: Response;
   let text: string;
   try {
+    waitAtMost(ANSWER_MS);
     res = await fetch("/api/quotes", {
       method: "POST",
       headers: { Accept: `${PROGRESS_TYPE}, application/json`, "Idempotency-Key": key, "Coti-Business": business },
       body: form,
+      signal: cut.signal,
     });
+    waitAtMost(SILENCE_MS);
     const streamed = res.body && res.headers.get("content-type")?.startsWith(PROGRESS_TYPE);
-    text = streamed ? await follow(res.body!, (p) => key === foreground && onProgress?.(p)) : await res.text();
+    text = streamed ? await follow(res.body!, cut.signal, () => waitAtMost(SILENCE_MS), (p) => key === foreground && onProgress?.(p)) : await res.text();
   } catch {
     // No response, or it was cut halfway: the quote may exist, and the key keeps the resend from duplicating it.
     return { type: "offline" };
+  } finally {
+    clearTimeout(limit);
   }
 
   let fromCoti = true;

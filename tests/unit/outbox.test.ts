@@ -121,6 +121,47 @@ describe("outbox", () => {
       expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
     });
 
+    it("a connection that goes silent is given up, and the ones behind go out", async () => {
+      const outbox = await load();
+      const announced = vi.fn();
+      await outbox.openOutbox("b1", announced);
+      let connection!: ReadableStreamDefaultController<Uint8Array>;
+      const say = (text: string) => connection.enqueue(new TextEncoder().encode(text));
+      const hung = new ReadableStream<Uint8Array>({ start: (c) => void (connection = c) });
+      server.mockResolvedValueOnce(new Response(hung, { headers: { "content-type": "application/x-ndjson" } }));
+      server.mockImplementation(async (_, init) => ready(new Headers(init.headers).get("idempotency-key")!));
+      const outcome = vi.fn();
+      void outbox.send("b1", shipment("k1")).then(outcome);
+      outbox.release();
+      await vi.advanceTimersByTimeAsync(0);
+      say('{"progress":{"doing":"look"}}\n');
+      // The server's sign of life, while the AI takes its time, keeps it waiting.
+      for (let i = 0; i < 6; i++) {
+        await vi.advanceTimersByTimeAsync(outbox.SILENCE_MS - 1000);
+        say(" ");
+      }
+      expect(outcome).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(outbox.SILENCE_MS + 1000);
+      expect(outcome).toHaveBeenCalledWith({ type: "offline" });
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_MS);
+      expect(announced).toHaveBeenCalledOnce();
+      expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
+    });
+
+    it("a server that never answers does not leave it hanging", async () => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      server.mockImplementationOnce(
+        (_, init) => new Promise((_, fail) => init.signal!.addEventListener("abort", () => fail(init.signal!.reason)))
+      );
+      const outcome = vi.fn();
+      void outbox.send("b1", shipment("k1")).then(outcome);
+      await vi.advanceTimersByTimeAsync(outbox.ANSWER_MS - 1000);
+      expect(outcome).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(outcome).toHaveBeenCalledWith({ type: "offline" });
+    });
+
     it.each([
       [500, false],
       [503, true],
