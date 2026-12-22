@@ -63,7 +63,7 @@ export default async function QuotePage({
     : [[], []];
   // For adding concepts: "Mis precios" without costs, which do not leave the server.
   const catalog = prices.map(({ id, concept, unit, price, category }) => ({ id, concept, unit, price, category }));
-  // A copy takes today's prices; what is no longer in "Mis precios" keeps the old one, and that has to be said.
+  // A copy is expected to have today's prices: where it does not, that has to be said.
   const copy = isCopy(quote);
   const oldPrices = quote.status === "draft" && copy ? withoutCurrentPrice(quote.items, prices) : [];
   // Quantities the note did not include and that Coti can ask for: only if the line items can be changed.
@@ -94,8 +94,8 @@ export default async function QuotePage({
         {oldPrices.length > 0 && (
           <Alert variant="warning" role="note">
             <TriangleAlertIcon aria-hidden />
-            <AlertTitle>{oldPrices.length === 1 ? "Un precio es de la cotización anterior" : `${oldPrices.length} precios son de la cotización anterior`}</AlertTitle>
-            <AlertDescription>Ya no están en Mis precios: {oldPrices.join(", ")}. Revísalos antes de mandarla.</AlertDescription>
+            <AlertTitle>{oldPrices.length === 1 ? "Un precio no es el de hoy" : `${oldPrices.length} precios no son los de hoy`}</AlertTitle>
+            <AlertDescription>No coinciden con Mis precios: {oldPrices.join(", ")}. Revísalos antes de mandarla.</AlertDescription>
           </Alert>
         )}
         {asking && (

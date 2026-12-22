@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createQuote, expect, expectNoHorizontalOverflow, getQuote, listQuotes, test } from "./base";
+import { setClient } from "./data";
 import { ID } from "./seed";
 
 test.describe("Duplicate a quote", { tag: "@mobile" }, () => {
@@ -56,6 +57,53 @@ test.describe("Duplicate a quote", { tag: "@mobile" }, () => {
     await button.click();
     await expect(page).not.toHaveURL(new RegExp(ID.enviada));
     expect(await listQuotes(request)).toHaveLength(before + 1);
+  });
+
+  test("choosing another client does not keep the phone or the address of the first one", async ({ page, request }) => {
+    const other = await createQuote(request, "Pintar la sala, 40 metros");
+    await setClient(other.id, { name: "Nora Solís", phone: "", address: "Calle Lago 9" });
+    const q = await getQuote(request, ID.pagada);
+    const copy = (await (await request.post(`/api/quotes/${q.id}/duplicate`)).json()).quote;
+    await page.goto(`/cotizacion/${copy.id}`);
+    const card = page.getByRole("form", { name: /Coti necesita/ });
+    const name = card.getByRole("combobox", { name: "Nombre del cliente" });
+    await name.fill("rob");
+    await card.getByRole("option", { name: /Roberto Salas/ }).click();
+    await expect(card.getByLabel("Teléfono del cliente")).not.toHaveValue("");
+    await name.fill("nora");
+    await card.getByRole("option", { name: /Nora Solís/ }).click();
+    await expect(card.getByLabel("Teléfono del cliente")).toHaveValue("");
+    await expect(card.getByLabel("Dirección")).toHaveValue("Calle Lago 9");
+
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    const editorName = editor.getByRole("combobox", { name: "Nombre del cliente" });
+    await editorName.fill("rob");
+    await editor.getByRole("option", { name: /Roberto Salas/ }).click();
+    await expect(editor.getByLabel("Dirección")).not.toHaveValue("");
+    await editorName.fill("nora");
+    await editor.getByRole("option", { name: /Nora Solís/ }).click();
+    await expect(editor.getByLabel("Teléfono del cliente")).toHaveValue("");
+    await expect(editor.getByLabel("Dirección")).toHaveValue("Calle Lago 9");
+  });
+
+  test("with a slow network, duplicating does not take the owner out of what they are writing", async ({ page }) => {
+    await page.goto(`/cotizacion/${ID.enviada}`);
+    let answer = () => {};
+    const waiting = new Promise<void>((r) => (answer = r));
+    await page.route("**/duplicate", async (route) => {
+      await waiting;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Duplicar" }).click();
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const address = page.getByRole("form", { name: "Editar cotización" }).getByLabel("Dirección");
+    await address.fill("Calle Nueva 7");
+    answer();
+    await expect(page.getByText(/Creaste la COT-/)).toBeVisible();
+    await expect(address).toHaveValue("Calle Nueva 7");
+    await page.getByRole("button", { name: "Abrir", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Cliente sin nombre");
   });
 
   test("the editor fills in a previous client with the keyboard and keeps the job's address", async ({ page, request }) => {

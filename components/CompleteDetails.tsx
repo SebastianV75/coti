@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PencilLineIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
@@ -77,10 +77,16 @@ export default function CompleteDetails({
   const phoneId = `${uid}-phone`;
   const addressId = `${uid}-address`;
   // With the name known ("la señora Laura"), the phone field offers the clients with that name.
-  const byName = absent.name || !clientName.trim() ? [] : suggestClients(clients, clientName);
+  const withPhone = clients.filter((c) => c.phone);
+  const byName = absent.name || !clientName.trim() ? [] : suggestClients(withPhone, clientName);
+  // The phone a previous client brought: choosing another one replaces it, or WhatsApp would open the wrong chat.
+  const brought = useRef("");
   function pick(c: PreviousClient) {
     if (absent.name) setName(c.name);
-    if (absent.phone && c.phone) setPhone(mxPhone(c.phone));
+    if (absent.phone && (c.phone || phone === brought.current)) {
+      brought.current = c.phone ? mxPhone(c.phone) : "";
+      setPhone(brought.current);
+    }
     setAddress(!savedAddress.trim() && c.address ? c.address : null);
     setErrors({});
   }
@@ -136,11 +142,12 @@ export default function CompleteDetails({
       return;
     }
 
-    const client = {
+    const contact = {
       ...(absent.name && name.trim() ? { name } : {}),
       ...(absent.phone && phone.trim() ? { phone } : {}),
-      ...(address?.trim() ? { address } : {}),
     };
+    // The address comes with the person: without a name or a phone there is nobody it belongs to.
+    const client = { ...contact, ...(Object.keys(contact).length && address?.trim() ? { address } : {}) };
     const newLineItems = quantities
       .map((c) => ({ conceptId: c.conceptId, quantity: quantityOf(value(c)) }))
       .filter((p): p is { conceptId: string; quantity: number } => p.quantity !== null);
@@ -158,9 +165,10 @@ export default function CompleteDetails({
         toast.error("No se pudieron guardar los datos", { description: error });
       } else {
         toast.success("Datos guardados", {
-          description: client.phone ? "Ya puedes mandarla por WhatsApp." : "Coti actualizó la cotización.",
+          description: contact.phone ? "Ya puedes mandarla por WhatsApp." : "Coti actualizó la cotización.",
         });
         setValues({});
+        setAddress(null);
       }
       refresh();
     } catch {
@@ -225,7 +233,7 @@ export default function CompleteDetails({
                 autoComplete="off"
                 value={phone}
                 onValueChange={setPhone}
-                options={phone.trim() ? suggestClients(clients, phone) : byName}
+                options={phone.trim() ? suggestClients(withPhone, phone) : byName}
                 onPick={pick}
                 placeholder="33 1234 5678"
                 maxLength={60}

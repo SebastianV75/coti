@@ -1,7 +1,6 @@
-import { removeMissing } from "./client-details";
 import { lineItemFrom } from "./edit-line-items";
 import { FOLLOW_UP_DAYS, addDays } from "./follow-up";
-import { calculateTotals, norm, PRICES_IN_NOTE, standardMessage } from "./pricing";
+import { calculateTotals, isAboutConcept, norm, standardMessage } from "./pricing";
 import type { LineItem, NewQuoteInput, PriceEntry, Quote } from "./types";
 
 /**
@@ -21,9 +20,9 @@ function entryOf(item: LineItem, catalog: readonly PriceEntry[]): PriceEntry | u
   return same.find((e) => e.concept === item.description) ?? same[0];
 }
 
-/** Line items whose concept is no longer in "Mis precios": there is no current price for them. */
+/** Line items that do not have the price of "Mis precios", because it changed or the concept is no longer there. */
 export function withoutCurrentPrice(items: readonly LineItem[], catalog: readonly PriceEntry[]): string[] {
-  return items.filter((it) => !entryOf(it, catalog)).map((it) => it.description);
+  return items.filter((it) => entryOf(it, catalog)?.price !== it.unitPrice).map((it) => it.description);
 }
 
 export function duplicateQuote(
@@ -37,7 +36,8 @@ export function duplicateQuote(
     const { description, quantity, unit, unitPrice, total, unitCost } = it;
     return { description, quantity, unit, unitPrice, total, ...(unitCost !== undefined ? { unitCost } : {}) };
   });
-  const missing = removeMissing(original.missing, { name: true, phone: true }).filter((f) => !f.startsWith(PRICES_IN_NOTE));
+  // The client reads these in their link: what the AI wrote freely may name the other client or what they asked for.
+  const missing = (original.missing ?? []).filter(isAboutConcept);
 
   return {
     id,

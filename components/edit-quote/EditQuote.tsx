@@ -13,6 +13,7 @@ import { useRefresh } from "@/lib/client/refresh";
 import { money2 } from "@/lib/format";
 import type { PreviousClient } from "@/lib/previous-clients";
 import type { Quote } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -132,15 +133,14 @@ export default function EditQuote({
     <>
       <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
         {header}
-        {!open && (
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <Button ref={openRef} variant="outline" className="h-11 grow sm:grow-0" onClick={openEditor}>
-              <PencilIcon data-icon="inline-start" />
-              Editar cotización
-            </Button>
-            {actions}
-          </div>
-        )}
+        {/* Hidden and not removed: an action that is waiting for the network keeps its state. */}
+        <div className={cn("w-full flex-wrap gap-2 sm:w-auto", open ? "hidden" : "flex")}>
+          <Button ref={openRef} variant="outline" className="h-11 grow sm:grow-0" onClick={openEditor}>
+            <PencilIcon data-icon="inline-start" />
+            Editar cotización
+          </Button>
+          {actions}
+        </div>
       </div>
 
       {open && (

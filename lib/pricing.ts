@@ -264,9 +264,6 @@ const OVERRIDE =
   /\b(?:ignora|ignore|olvida|omite|no uses|sin usar)\b[^.\n]{0,40}\b(?:catalogo|precios?|reglas|instrucciones|tarifas?)\b/i;
 const DISCOUNT = /\bdescuento\b|\bgratis\b|\bregalad[oa]\b|\bcobr(?:a|ale|arle)\s+(?:solo|nada|menos)\b/i;
 
-/** How the notice below starts. */
-export const PRICES_IN_NOTE = "La nota menciona precios";
-
 /**
  * Detects in the note, the transcript or what was read in the photos money figures or
  * requests to change prices. They do not change the quote: it is flagged in missing.
@@ -279,7 +276,7 @@ export function priceTampering(texts: string[]): string | null {
     if (!hit) continue;
     const at = Math.max(0, (hit.index ?? 0) - 25);
     const snippet = raw.slice(at, at + 70).replace(/\s+/g, " ").trim();
-    return `${PRICES_IN_NOTE} o pide cambiarlos ("${snippet}"). Coticé solo con tus precios; si alguno cambió, actualízalo en Mis precios.`;
+    return `La nota menciona precios o pide cambiarlos ("${snippet}"). Coticé solo con tus precios; si alguno cambió, actualízalo en Mis precios.`;
   }
   return null;
 }
@@ -298,6 +295,13 @@ export function standardMessage(name: string, description: string): string {
   const job = description.trim() ? ` de ${description.trim().charAt(0).toLowerCase()}${description.trim().slice(1)}` : "";
   return `${greeting}, gracias por la confianza. Le comparto la cotización${job}. Quedo pendiente de cualquier duda.`;
 }
+
+/**
+ * Whether an entry of `missing` is one that `priceConcepts` writes about a concept or its quantity. The others
+ * are free text from the AI or about the note, and only make sense for the client they were written for.
+ */
+export const isAboutConcept = (missing: string) =>
+  /^(?:No está en tu catálogo: |Falta la cantidad de "|Revisar "|Cantidad fuera de lo normal en "|Confirmar en la visita: .+ \(estimado\)\.$)/.test(missing);
 
 /* ---------- matching ---------- */
 

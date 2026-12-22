@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import * as duplicateRoute from "@/app/api/quotes/[id]/duplicate/route";
 import { CATALOG } from "@/lib/catalog";
 import { updateConcept } from "@/lib/catalog-store";
+import { applyDetails } from "@/lib/edit-details";
+import { isAboutConcept, priceConcepts } from "@/lib/pricing";
 import { duplicateQuote, isCopy, withoutCurrentPrice } from "@/lib/duplicate-quote";
 import { completeClientDetails, getQuote, insertQuote, listPreviousClients, listSummaries } from "@/lib/quote-store";
 import { MAX_SUGGESTIONS, previousClients, suggestClients } from "@/lib/previous-clients";
@@ -12,6 +14,7 @@ setupDb();
 
 const me = () => account().businessId;
 const NOW = new Date("2026-12-22T18:00:00.000Z");
+const QUANTITY = 'Falta la cantidad de "Sellador" (m²): medir en la visita.';
 const paint = CATALOG.find((c) => c.unit === "m²")!;
 
 /** An accepted, visited and paid quote: everything the copy must not carry over. */
@@ -30,12 +33,28 @@ const original = (over: Record<string, unknown> = {}) =>
     depositRule: { type: "percent", value: 30 },
     transcript: "Para Cliente Prueba",
     message: "Hola Cliente",
-    missing: ["Falta el nombre del cliente.", 'La nota menciona precios o pide cambiarlos ("a $5").', "Confirmar la humedad del muro."],
+    missing: ["Falta el nombre del cliente.", 'La nota menciona precios o pide cambiarlos ("a $5").', "La nota pide cambiar precios: cobrar a $300 el metro", "Confirmar con la señora Laura el color.", QUANTITY],
     photos: 3,
     ...over,
   });
 
 describe("duplicateQuote", () => {
+  it("every pending item that pricing writes about a concept goes to the copy", () => {
+    const c = (id: string, over: object) => ({ id, concept: "", quantity: 1, unit: "m²", ...over });
+    const { missing } = priceConcepts(
+      [
+        c("fuera_de_catalogo", { description: "Barandal" }),
+        c(paint.id, { quantity: null }),
+        c(paint.id, { unit: "pieza" }),
+        c(paint.id, { quantity: 9_999_999 }),
+        c(paint.id, { source: "estimate" }),
+      ] as never,
+      { catalog: [paint] }
+    );
+    expect(missing).toHaveLength(5);
+    expect(missing.filter(isAboutConcept)).toEqual(missing);
+  });
+
   it("is a new draft with today's prices and without the previous client", () => {
     const o = original();
     const copy = duplicateQuote(o, { id: "nueva", catalog: [{ ...paint, price: 100, cost: 60 }], now: NOW });
@@ -54,13 +73,15 @@ describe("duplicateQuote", () => {
       transcript: "",
       message: expect.stringMatching(/^Hola, .*pintura interior/),
       steps: [expect.objectContaining({ label: `Copié la ${o.folio}` })],
-      missing: ["Confirmar la humedad del muro."],
+      missing: [QUANTITY],
       followUpAt: "2026-12-25T18:00:00.000Z",
       photos: 0,
       origin: "manual",
     });
     expect(isCopy(copy)).toBe(true);
     expect(isCopy(o)).toBe(false);
+    // Naming the client in the editor also reaches the greeting.
+    expect(applyDetails(copy as never, { client: { name: "Laura Mendoza" } }).message).toMatch(/^Hola Laura,/);
   });
 
   it("what is no longer in Mis precios keeps its price and is reported; the same name in another unit is not the same", () => {
@@ -70,7 +91,9 @@ describe("duplicateQuote", () => {
       expect(copy.items).toEqual([{ description: paint.concept, quantity: 40, unit: paint.unit, unitPrice: 1, total: 40, unitCost: 0.5 }]);
       expect(withoutCurrentPrice(copy.items, catalog)).toEqual([paint.concept]);
     }
-    expect(withoutCurrentPrice(o.items, [paint])).toEqual([]);
+    // Adding the concept again, at another price, does not change the line item: it is still reported.
+    expect(withoutCurrentPrice(o.items, [{ ...paint, price: 1 }])).toEqual([]);
+    expect(withoutCurrentPrice(o.items, [{ ...paint, price: 2 }])).toEqual([paint.concept]);
   });
 
   it("finds the concept even if its accents or capitals were corrected, and an exact match goes first", () => {

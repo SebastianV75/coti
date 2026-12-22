@@ -18,6 +18,7 @@ export default function DuplicateQuote({ id }: { id: Quote["id"] }) {
   const [busy, setBusy] = useState(false);
   // The same key until it works: if the signal drops after saving, trying again finds that copy.
   const key = useRef<string | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
 
   async function duplicate() {
     setBusy(true);
@@ -25,8 +26,18 @@ export default function DuplicateQuote({ id }: { id: Quote["id"] }) {
     const r = await duplicateQuote(id, key.current);
     if (r.ok && r.data) {
       track("quote_duplicated");
-      toast.success(`Creaste la ${r.data.quote.folio}`, { description: "Es un borrador con tus precios de hoy." });
-      router.push(`/cotizacion/${r.data.quote.id}`);
+      const copy = r.data.quote;
+      const open = () => router.push(`/cotizacion/${copy.id}`);
+      // With a slow network they may have started writing here: leaving the page would lose it.
+      const writing = !button.current?.offsetParent || document.activeElement?.matches("input, textarea");
+      toast.success(`Creaste la ${copy.folio}`, {
+        description: "Es un borrador con tus precios de hoy.",
+        ...(writing ? { duration: 15_000, action: { label: "Abrir", onClick: open } } : {}),
+      });
+      if (writing) {
+        key.current = null;
+        setBusy(false);
+      } else open();
       // The dashboard kept in memory does not have it yet.
       refresh();
       return;
@@ -37,7 +48,7 @@ export default function DuplicateQuote({ id }: { id: Quote["id"] }) {
   }
 
   return (
-    <Button variant="outline" className="h-11 grow sm:grow-0" disabled={busy} aria-busy={busy} onClick={() => void duplicate()}>
+    <Button ref={button} variant="outline" className="h-11 grow sm:grow-0" disabled={busy} aria-busy={busy} onClick={() => void duplicate()}>
       <BusyLabel busy={busy} busyText="Duplicando…">
         <CopyPlusIcon data-icon="inline-start" />
         Duplicar

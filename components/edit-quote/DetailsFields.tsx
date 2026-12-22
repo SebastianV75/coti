@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import ClientCombobox from "@/components/ClientCombobox";
 import { mxPhone } from "@/lib/format";
 import { suggestClients, type PreviousClient } from "@/lib/previous-clients";
@@ -36,11 +37,15 @@ export default function DetailsFields({
     "aria-describedby":
       [help && `${fieldId(c)}-help`, errors[c] && `${fieldId(c)}-error`].filter(Boolean).join(" ") || undefined,
   });
-  /** The address that is already there stays: it is where this job is, which may not be the previous one. */
+  // The address a previous client brought: choosing another one replaces it, or it would keep someone else's.
+  const brought = useRef("");
+  /** An address that was written stays: it is where this job is, which may not be the previous one. */
   function pick(c: PreviousClient) {
     write("name", c.name);
     write("phone", c.phone ? mxPhone(c.phone) : "");
-    if (c.address && !details.address.trim()) write("address", c.address);
+    if (details.address.trim() && details.address !== brought.current) return;
+    brought.current = c.address;
+    write("address", c.address);
   }
   const error = (c: FieldKey) => errors[c] && <FieldError id={`${fieldId(c)}-error`}>{errors[c]}</FieldError>;
 
