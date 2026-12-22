@@ -25,6 +25,9 @@ export type AgentContext = {
   onProgress?: (progress: AgentProgress) => void;
 };
 
+/** What was heard or written, in quotes: seeing their own words tells the person it was understood. */
+const excerpt = (text: string) => `"${text.slice(0, 120)}${text.length > 120 ? "…" : ""}"`;
+
 /** Milliseconds since `start`, measured with the high-resolution clock. */
 const since = (start: number) => Math.round((performance.now() - start) * 10) / 10;
 
@@ -55,7 +58,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
       id: "listen",
       tool: "audio.transcribir",
       label: readNote ? "No había audio: leí la nota escrita" : "Escuché la nota de voz",
-      detail: `${read.transcript.split(/\s+/).filter(Boolean).length} palabras${readNote ? " leídas" : " transcritas"}`,
+      detail: excerpt(read.transcript),
       ms: since(start),
       status: "ok",
     });
@@ -79,7 +82,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
         id: "listen",
         tool: "audio.transcribir",
         label: heard.warning ? "No pude escuchar la nota de voz" : "Escuché la nota de voz",
-        detail: heard.warning ?? `"${transcript.slice(0, 120)}${transcript.length > 120 ? "…" : ""}"`,
+        detail: heard.warning ?? excerpt(transcript),
         ms: since(start),
         status: heard.warning ? "warn" : "ok",
       });
@@ -89,7 +92,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
         id: "listen",
         tool: "audio.transcribir",
         label: "No había audio: leí la nota escrita",
-        detail: input.note ? `"${input.note.slice(0, 100)}"` : "Sin nota",
+        detail: input.note ? excerpt(input.note) : "Sin nota",
         ms: 0,
         status: input.note ? "ok" : "warn",
       });

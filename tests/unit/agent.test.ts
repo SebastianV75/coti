@@ -33,6 +33,7 @@ describe("agent in demo mode (no key)", () => {
       "whatsapp.redactar",
     ]);
     expect(q.steps.every((s) => s.status === "ok" && s.label && s.detail)).toBe(true);
+    expect(q.steps[0].detail).toMatch(/^".{120}…"$/);
     expect(q.steps.find((s) => s.id === "look")?.label).toContain("2 fotos");
     // The step amounts come with cents, like the rest of the app.
     const norm = (s: string) => s.replace(/ /g, " ");

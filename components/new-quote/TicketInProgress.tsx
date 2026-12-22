@@ -22,12 +22,14 @@ export default function TicketInProgress({ captured, doing, steps }: { captured:
     return s ? (s.status === "ok" ? "done" : "warn") : doing === id ? "now" : "later";
   };
 
-  const heard = captured.audio ? step("listen") : undefined;
+  const listened = captured.audio ? step("listen") : undefined;
+  // If the voice note could not be heard, its row says so and here goes what was written.
+  const heard = listened?.status === "ok" ? listened : undefined;
   const note = captured.note.trim();
   const n = captured.photos.length;
   const rows: { id: string; state: State; text: string }[] = [
     ...(captured.audio
-      ? [{ id: "listen", state: state("listen"), text: heard?.label ?? (doing === "listen" ? "Escuchando tu nota de voz" : "Escuchar tu nota de voz") }]
+      ? [{ id: "listen", state: state("listen"), text: listened?.label ?? (doing === "listen" ? "Escuchando tu nota de voz" : "Escuchar tu nota de voz") }]
       : []),
     {
       id: "look",
