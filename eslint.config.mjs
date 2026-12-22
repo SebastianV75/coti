@@ -32,6 +32,7 @@ const config = [
     files: [
       "lib/pricing.ts",
       "lib/follow-up.ts",
+      "lib/job-progress.ts",
       "lib/quote-views.ts",
       "lib/owner-email.ts",
       "lib/deposit.ts",

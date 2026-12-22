@@ -39,6 +39,8 @@ export async function resetData(): Promise<void> {
       sentAt: toDate(q.sentAt),
       acceptedAt: toDate(q.acceptedAt),
       paidAt: toDate(q.paidAt),
+      finishedAt: toDate(q.finishedAt),
+      closedAt: toDate(q.closedAt),
       // Like quotes from before visits were recorded: each test that needs visits makes them.
       viewCount: null,
     }))

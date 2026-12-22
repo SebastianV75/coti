@@ -8,6 +8,7 @@ import { MAX_NAME_CHARS, MIN_DESCRIPTION_CHARS, normalizeName, normalizePhone } 
 import { round2 } from "./format";
 import { TEXT_LIMITS, cleanText } from "./security/sanitize-read";
 import { MAX_POSTPONE_DAYS } from "./follow-up";
+import { startProblem } from "./job-progress";
 import { STATUSES, type QuoteStatus } from "./types";
 
 /* ---------- Identifiers ---------- */
@@ -55,6 +56,26 @@ export const postponeBodySchema = z.object(
 export const renewBodySchema = z.object(
   { renew: z.literal(true, "Para renovar manda renovar: true.") },
   messages("El cuerpo debe ser un objeto JSON con el campo renovar.")
+);
+
+/** Undo a step marked by mistake: which one, so it only applies if it is still the current one. */
+export const undoBodySchema = z.strictObject(
+  { undo: z.enum(["deposit_paid", "finished", "closed"], "Ese paso no se puede corregir.") },
+  messages("El cuerpo debe ser un objeto JSON con el campo undo.", undefined, "Solo se manda el paso que se corrige.")
+);
+
+/** Day the job starts; null removes it. */
+export const startsOnBodySchema = z.strictObject(
+  {
+    startsOn: z
+      .string(messages("Elige el día en que empieza el trabajo."))
+      .superRefine((day, ctx) => {
+        const problem = startProblem(day);
+        if (problem) ctx.addIssue({ code: "custom", message: problem });
+      })
+      .nullable(),
+  },
+  messages("El cuerpo debe ser un objeto JSON con el campo startsOn.", undefined, "Solo se manda la fecha de inicio.")
 );
 
 const nameSchema = z
@@ -272,15 +293,18 @@ export const depositBodySchema = z.strictObject(
 );
 
 /**
- * Allowed transitions. Same status = idempotent (allowed).
- * deposit_paid is final. A lost quote can be reopened as draft or sent.
+ * Allowed transitions. Same status = idempotent (allowed). They only go forward: a step after the deposit is undone with
+ * its own action (undoBodySchema), so a screen left open on an old status cannot take the money back by mistake.
+ * closed is final. A lost quote can be reopened as draft or sent.
  * The deposit can be marked from any open status: sometimes the client deposits without notice.
  */
 export const TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
   draft: ["sent", "accepted", "deposit_paid", "lost"],
   sent: ["accepted", "deposit_paid", "lost"],
   accepted: ["deposit_paid", "lost"],
-  deposit_paid: [],
+  deposit_paid: ["finished"],
+  finished: ["closed"],
+  closed: [],
   lost: ["draft", "sent"],
 };
 

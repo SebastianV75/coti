@@ -1,4 +1,5 @@
 import { money2, round2 } from "./format";
+import { depositIn } from "./job-progress";
 import type { LineItem, Quote } from "./types";
 
 export type Profit = {
@@ -63,7 +64,7 @@ export function lossText({ cost, sale, noCost }: JobCosts, discount: number, sub
 }
 
 /** The only thing the client sees in their link: the whole page is serialized to their browser. */
-export type QuoteClient = Pick<Quote, "id" | "folio" | "status" | "subtotal" | "discount" | "iva" | "total" | "deposit" | "depositRule"> & {
+export type QuoteClient = Pick<Quote, "id" | "folio" | "status" | "subtotal" | "discount" | "iva" | "total" | "deposit" | "depositRule" | "startsOn"> & {
   job: Pick<Quote["job"], "description">;
   items: Pick<LineItem, "description" | "quantity" | "unit" | "total">[];
 };
@@ -86,6 +87,8 @@ export function forClient(q: Quote): QuoteClient {
     total: q.total,
     deposit: q.deposit,
     depositRule: q.depositRule,
+    // The day is set apart by the deposit: before it there is nothing to promise.
+    ...(q.startsOn && depositIn(q.status) ? { startsOn: q.startsOn } : {}),
   };
 }
 

@@ -1,6 +1,7 @@
 import {
   bigserial,
   boolean,
+  date as calendarDay,
   index,
   integer,
   jsonb,
@@ -12,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { AgentStep, DepositRule, DiscountRule, Terms, LineItem, Quote } from "../types";
+import type { AgentStep, DepositRule, DiscountRule, Terms, LineItem, Quote, QuoteEvent } from "../types";
 
 /**
  * Coti tables in Postgres. Changes are made here and then `pnpm db:generate`
@@ -160,6 +161,12 @@ export const quotes = pgTable(
     /** The client accepted it from their link (and not the owner from the app). */
     acceptedByClient: boolean("accepted_by_client").notNull().default(false),
     paidAt: date("paid_at"),
+    /** Day the job starts: a day of the calendar, without a time or a time zone. */
+    startsOn: calendarDay("starts_on", { mode: "string" }),
+    finishedAt: date("finished_at"),
+    closedAt: date("closed_at"),
+    /** What happened to it (lib/job-progress.ts). Empty until its status changes for the first time. */
+    history: jsonb("history").$type<QuoteEvent[]>(),
     /** The client says they made the deposit. The owner is told once per acceptance; it is never proof of payment. */
     depositReportedAt: date("deposit_reported_at"),
     /** The client's visits to their link: only when, and how many since it was last sent. A null count is not known: nobody was counting. */

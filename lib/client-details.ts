@@ -5,8 +5,8 @@ import type { Quote } from "./types";
  * No server dependencies: used by the page, the component and the database.
  */
 
-/** Statuses in which it no longer makes sense to ask the contractor for data. */
-export const INCOMPLETE_STATUSES: readonly Quote["status"][] = ["deposit_paid", "lost"];
+/** Statuses in which it no longer makes sense to ask the contractor for data. Finished does: the balance is asked for by WhatsApp. */
+export const INCOMPLETE_STATUSES: readonly Quote["status"][] = ["deposit_paid", "closed", "lost"];
 
 /** Longest name that is saved when completing or correcting it. */
 export const MAX_NAME_CHARS = 80;
