@@ -81,7 +81,7 @@ export default function ClientView({
   const balance = Math.max(0, quote.total - quote.deposit);
   const question = questionLink(businessPhone, quote.folio);
   const receipt = receiptLink(businessPhone, quote.folio, money2(quote.deposit));
-  const contact = [businessCity.trim(), businessPhone.trim() && `Tel. ${mxPhone(businessPhone)}`].filter(Boolean).join(" · ");
+  const contact = [businessCity.trim(), businessPhone.trim() && `Tel. ${mxPhone(businessPhone)}`.replaceAll(" ", "\u00a0")].filter(Boolean).join(" · ");
   const job = quote.job.description.trim();
   // To pass it to whoever decides with them (partner, building manager). Only where the phone has the sheet.
   const canShare = useCanShare();
@@ -124,7 +124,7 @@ export default function ClientView({
           <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
             {/* The paper is the contractor's: their name goes first and large, and Coti signs at the foot. */}
             <div className="flex flex-col gap-1">
-              <p className="type-title-lg text-balance hyphens-auto text-foreground max-[359px]:text-2xl">{businessName}</p>
+              <p className="type-title-lg text-balance text-foreground max-[359px]:text-2xl">{businessName}</p>
               {contact && <p className="type-caption tnum text-muted-foreground">{contact}</p>}
             </div>
             <div className="flex flex-col gap-1">
