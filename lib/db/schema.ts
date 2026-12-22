@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { AgentStep, DepositRule, Terms, LineItem, Quote } from "../types";
+import type { AgentStep, DepositRule, DiscountRule, Terms, LineItem, Quote } from "../types";
 
 /**
  * Coti tables in Postgres. Changes are made here and then `pnpm db:generate`
@@ -168,6 +168,9 @@ export const quotes = pgTable(
     steps: jsonb("steps").$type<AgentStep[]>().notNull(),
     missing: jsonb("missing").$type<string[]>(),
     subtotal: money("subtotal").notNull(),
+    /** Taken off the subtotal, before IVA (lib/discount.ts). Without a rule there is no discount. */
+    discount: money("discount").notNull().default(0),
+    discountRule: jsonb("discount_rule").$type<DiscountRule>(),
     iva: money("iva").notNull(),
     total: money("total").notNull(),
     deposit: money("deposit").notNull(),

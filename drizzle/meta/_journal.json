@@ -50,6 +50,13 @@
       "when": 1797937733065,
       "tag": "0006_quote_views",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797952314168,
+      "tag": "0007_negotiated_price",
+      "breakpoints": true
     }
   ]
 }

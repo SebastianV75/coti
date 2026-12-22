@@ -24,8 +24,11 @@ export function profitText(price: number, cost: number): string {
   return `Ganancia ${money2(round2(price - cost))}${pct === null ? "" : ` (${pct}% del precio)`}`;
 }
 
-/** Estimated profit of a quote with the cost copied into each line item. Owner only. */
-export function estimatedProfit(items: readonly LineItem[]): Profit {
+/**
+ * Estimated profit of a quote with the cost copied into each line item. Owner only. The discount (before IVA) comes out
+ * of the sale; line items without a cost carry their share of it.
+ */
+export function estimatedProfit(items: readonly Pick<LineItem, "quantity" | "total" | "unitCost">[], discount = 0): Profit {
   let cost = 0;
   let sale = 0;
   let withCost = 0;
@@ -36,7 +39,8 @@ export function estimatedProfit(items: readonly LineItem[]): Profit {
     sale += it.total;
   }
   cost = round2(cost);
-  sale = round2(sale);
+  const subtotal = items.reduce((sum, it) => sum + it.total, 0);
+  sale = round2(subtotal > 0 ? sale - (discount * sale) / subtotal : sale);
   return {
     profit: round2(sale - cost),
     cost,
@@ -48,7 +52,7 @@ export function estimatedProfit(items: readonly LineItem[]): Profit {
 }
 
 /** The only thing the client sees in their link: the whole page is serialized to their browser. */
-export type QuoteClient = Pick<Quote, "id" | "folio" | "status" | "subtotal" | "iva" | "total" | "deposit" | "depositRule"> & {
+export type QuoteClient = Pick<Quote, "id" | "folio" | "status" | "subtotal" | "discount" | "iva" | "total" | "deposit" | "depositRule"> & {
   job: Pick<Quote["job"], "description">;
   items: Pick<LineItem, "description" | "quantity" | "unit" | "total">[];
 };
@@ -65,6 +69,8 @@ export function forClient(q: Quote): QuoteClient {
     job: { description: q.job.description },
     items: q.items.map(({ description, quantity, unit, total }) => ({ description, quantity, unit, total })),
     subtotal: q.subtotal,
+    // Only when there is one: a quote without a discount keeps the version its client already has open.
+    ...(q.discount ? { discount: q.discount } : {}),
     iva: q.iva,
     total: q.total,
     deposit: q.deposit,

@@ -36,6 +36,12 @@ export type LineItem = {
   unitCost?: number;
 };
 
+/**
+ * What the owner took off the price, negotiating. `percent` of the line items; `amount`, pesos less in what the client
+ * pays; `total`, the figure the client ends up paying. The last two include IVA.
+ */
+export type DiscountRule = { type: "percent" | "amount" | "total"; value: number };
+
 /** Where the deposit comes from: a percentage of the total or a fixed amount in pesos. */
 export type DepositRule = { type: "percent" | "amount"; value: number };
 
@@ -63,8 +69,13 @@ export type Quote = {
     timing: string;
   };
   items: LineItem[];
+  /** Sum of the line items, before the discount and IVA. */
   subtotal: number;
+  /** Pesos the discount takes off the subtotal, before IVA. Missing without a discount. */
+  discount?: number;
+  discountRule?: DiscountRule;
   iva: number;
+  /** What the client pays: subtotal - discount + iva. */
   total: number;
   deposit: number;
   depositRule: DepositRule;
