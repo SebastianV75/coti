@@ -10,7 +10,7 @@ const DEMO = { subtotal: 22720, iva: 3635.2, total: 26355.2, deposit: 13177.6 };
 const STEPS = [
   // With a written note and no audio, the agent says it read the note.
   /Escuché la nota de voz|No había audio: leí la nota escrita/,
-  /Leí \d+ fotos? del trabajo/,
+  /Leí \d+ fotos? del trabajo|Sin fotos: usé lo que me contaste/,
   "Consulté tus precios",
   "Calculé la cotización",
   "Armé el PDF",
@@ -40,7 +40,10 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(generate).toBeEnabled();
 
     await generate.click();
-    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeDisabled();
+    // The ticket starts coming out of the printer with what was captured, without an amount yet.
+    const building = page.getByRole("complementary").filter({ hasText: /Mandando lo que capturaste|Armando tu cotización/ });
+    await expect(building.getByText("Buscar en tus precios")).toBeVisible();
+    await expect(building.getByText("al final", { exact: true })).toBeVisible();
 
     const console = await waitForQuote(page);
     await expect(console.getByText("Total con IVA")).toBeVisible();
@@ -217,13 +220,30 @@ test.describe("Nueva cotización (/nueva)", () => {
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeVisible();
-    await expect(page.getByText("Se detuvo")).toBeVisible();
+    // Where the button is: on a phone there is no console to look at.
+    await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeInViewport();
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
     // What was entered is still there.
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await waitForQuote(page);
+  });
+
+  test("on a phone the ticket takes the place of the form, and another job can be started from it", { tag: "@mobile" }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, "On desktop both are side by side");
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await note.fill("Pintar la fachada de Lupita, 60 metros");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(note).toBeHidden();
+    const console = await waitForQuote(page);
+    await expect(console.getByText("Cotización lista")).toBeInViewport();
+    await expect(note).toBeHidden();
+    await console.getByRole("button", { name: "Hacer otra cotización" }).click();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveValue("");
+    await expect(page.getByRole("group", { name: "Datos del trabajo" })).toBeFocused();
   });
 
   test("on a phone there is no horizontal overflow before or after generating", { tag: "@mobile" }, async ({ page }) => {

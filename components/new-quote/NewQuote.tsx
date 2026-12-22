@@ -21,8 +21,8 @@ import { Button } from "@/components/ui/button";
 import { ButtonFaces } from "@/components/ui/button-faces";
 import { Spinner } from "@/components/ui/spinner";
 
-// On phones the console sits below the form: we bring it into view
-// so the progress and, at the end, the total with the send button are visible.
+// On phones there is a single column: while Coti works and when the ticket is ready, the console takes
+// the place of the form (`focused`), so there is only one thing on screen.
 const stacked = () => window.matchMedia("(max-width: 1023px)").matches;
 const scroll = (): ScrollBehavior =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -37,8 +37,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const [loadingExample, setLoadingExample] = useState(false);
 
   const consoleRef = useRef<HTMLElement | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
   const generateRef = useRef<HTMLButtonElement | null>(null);
-  const resultRef = useRef<HTMLDivElement | null>(null);
   const pendingRef = useRef<HTMLDivElement | null>(null);
   const recoveredRef = useRef<HTMLDivElement | null>(null);
 
@@ -74,9 +74,12 @@ export default function NewQuote({ business, initialExample }: { business: strin
     draft: { photos: photos.map((p) => p.file), audio, seconds, note, example },
     signature: [photos.map((p) => p.url).join("|"), audioUrl ?? "", note.trim()].join("#"),
     onStart() {
-      // The console is shown on phones only once it starts: we scroll down to it already painted.
+      // On phones the form and the button that was tapped give way to the console: focus goes with it.
       if (stacked())
-        requestAnimationFrame(() => consoleRef.current?.scrollIntoView({ behavior: scroll(), block: "start" }));
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: 0 });
+          consoleRef.current?.focus({ preventScroll: true });
+        });
     },
     onQueued(untouched) {
       // It is already safe in the outbox: the form is left free for the next job.
@@ -114,11 +117,14 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   useEffect(() => {
     if (phase !== "done") return;
-    // The ticket has to be seen coming out. On phones we scroll up to the slot; on
-    // desktop we go back to the top, because the fixed console is taller than the
+    // The ticket has to be seen coming out: the fixed console is taller than the
     // screen and from the generate button the ticket is out of view.
-    if (stacked()) resultRef.current?.scrollIntoView({ behavior: scroll(), block: "start" });
-    else window.scrollTo({ top: 0, behavior: scroll() });
+    window.scrollTo({ top: 0, behavior: scroll() });
+  }, [phase]);
+
+  // On phones the form comes back with the reason: it is brought into view, next to the button to try again.
+  useEffect(() => {
+    if (phase === "error" && stacked()) generateRef.current?.scrollIntoView({ block: "center" });
   }, [phase]);
 
   // The example uses the same route as the user's photos and note (compressImages,
@@ -165,6 +171,17 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
   const busy = phase === "working";
   const alreadyGenerated = phase === "done" && handedOff;
+  const focused = busy || phase === "done";
+
+  const another = () => {
+    reset();
+    generation.reset();
+    // The button that was tapped leaves with the ticket: focus goes to the start of the form.
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 });
+      formRef.current?.focus({ preventScroll: true });
+    });
+  };
 
   // What was already handed over is kept by the outbox until it is a quote: the next one starts blank.
   // While recording, useVoiceNote saves the audio so far.
@@ -180,8 +197,14 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const fixedBar = ready && !alreadyGenerated;
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
-      <div className="flex min-w-0 flex-col gap-4">
+    <div data-focused={focused || undefined} className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
+      <div
+        ref={formRef}
+        tabIndex={-1}
+        role="group"
+        aria-label="Datos del trabajo"
+        className={cn("flex min-w-0 flex-col gap-4 outline-none", focused && "max-lg:hidden")}
+      >
         <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy} onEdit={applyDraft} />
         {recovered && !handedOff && (
           <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
@@ -282,7 +305,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         </div>
       </div>
 
-      <AgentConsole generation={generation} ref={consoleRef} ticketRef={resultRef} />
+      <AgentConsole generation={generation} ref={consoleRef} onAnother={another} />
     </div>
   );
 }

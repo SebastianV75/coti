@@ -1,9 +1,12 @@
-import { CheckIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckIcon, PlusIcon } from "lucide-react";
 import AppLink from "@/components/AppLink";
 import PrintedTicket from "@/components/new-quote/PrintedTicket";
-import { STEPS_IN_PROGRESS, type useGenerate } from "@/components/new-quote/useGenerate";
+import TicketInProgress from "@/components/new-quote/TicketInProgress";
+import type { useGenerate } from "@/components/new-quote/useGenerate";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 /** What is shown before generating: in the infinitive, because it has not started yet. */
 const PREVIOUS_STEPS = [
@@ -18,31 +21,43 @@ const PREVIOUS_STEPS = [
 export default function AgentConsole({
   generation,
   ref,
-  ticketRef,
+  onAnother,
 }: {
   generation: ReturnType<typeof useGenerate>;
   ref: React.Ref<HTMLElement>;
-  ticketRef: React.Ref<HTMLDivElement>;
+  onAnother: () => void;
 }) {
-  const { phase, waitIndex, steps, quote, demo } = generation;
+  const { phase, doing, captured, steps, quote, demo } = generation;
   const busy = phase === "working";
   const statusLabel =
-    phase === "done" ? "Listo" : busy ? "Trabajando" : phase === "error" ? "Se detuvo" : "Agente Coti";
+    phase === "done"
+      ? "Listo"
+      : busy
+        ? doing === "send"
+          ? "Mandando lo que capturaste"
+          : "Armando tu cotización"
+        : phase === "error"
+          ? "Se detuvo"
+          : "Agente Coti";
 
   return (
     <aside
       ref={ref}
-      // On phones, before generating, the console would only push the button down: it appears on start.
-      className={cn("flex min-w-0 scroll-mt-32 flex-col gap-3 lg:sticky lg:top-24 xl:top-8", phase === "idle" && "max-lg:hidden")}
+      tabIndex={-1}
+      // On phones there is a single column: the console takes the form's place while it works and with the ticket ready.
+      className={cn(
+        "flex min-w-0 flex-col gap-3 outline-none lg:sticky lg:top-24 xl:top-8",
+        (phase === "idle" || phase === "error") && "max-lg:hidden"
+      )}
       aria-live="polite"
     >
       <div className="overflow-hidden rounded-2xl bg-console text-console-foreground shadow-lg">
         <div className="flex items-center justify-between gap-3 border-b border-console-line px-5 py-4">
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span
               aria-hidden
               className={cn(
-                "size-2 rounded-[2px] transition-colors duration-300",
+                "size-2 shrink-0 rounded-[2px] transition-colors duration-300",
                 busy
                   ? "animate-pulse-dot bg-console-active"
                   : phase === "done"
@@ -52,14 +67,23 @@ export default function AgentConsole({
             />
             <span className="type-label text-console-foreground">{statusLabel}</span>
           </div>
-          {demo && <Badge variant="console">Demo</Badge>}
+          {busy && <Elapsed />}
+          {phase === "done" && demo && <Badge variant="console">Demo</Badge>}
         </div>
 
+        {busy && captured && <TicketInProgress captured={captured} doing={doing} steps={steps} />}
         {/* The ticket comes out printed through the slot, above the step log. */}
-        {phase === "done" && quote && <PrintedTicket ref={ticketRef} quote={quote} />}
+        {phase === "done" && quote && <PrintedTicket quote={quote} />}
 
         <div className="px-5 py-5">
-          {phase === "done" && <p className="type-label mb-4 text-console-muted">Cómo la armé</p>}
+          {busy && (
+            <p className="type-body-sm text-console-muted">
+              {doing === "send"
+                ? "Con poca señal, las fotos tardan más en subir."
+                : "Puedes salir de aquí: se sigue armando y Coti te avisa."}
+            </p>
+          )}
+
           {phase === "idle" && (
             <div className="flex flex-col gap-4">
               <p className="type-body text-console-foreground">
@@ -78,43 +102,27 @@ export default function AgentConsole({
             </div>
           )}
 
-          {busy && steps.length === 0 && (
-            <ol className="animate-fade-in flex flex-col gap-3 py-1">
-              {STEPS_IN_PROGRESS.map((p, i) => (
-                <li
-                  key={p}
-                  className={cn(
-                    "type-body-sm flex items-center gap-3 transition-colors",
-                    i === waitIndex ? "text-console-foreground" : "text-console-subtle"
-                  )}
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "size-1.5 rounded-[1px]",
-                      i === waitIndex ? "animate-pulse-dot bg-console-active" : "bg-console-line"
-                    )}
-                  />
-                  {p}
-                </li>
-              ))}
-            </ol>
-          )}
-
-          {(steps.length > 0 || phase === "done") && (
-            <ol className="flex flex-col gap-4">
-              {steps.map((s) => (
-                <li key={s.id} className="animate-rise flex items-start gap-3">
-                  <span className="animate-pop mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-console-success/15 text-console-success [animation-delay:120ms]">
-                    <CheckIcon aria-hidden className="size-3.5" strokeWidth={3} />
-                  </span>
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <p className="type-body font-medium text-console-foreground">{s.label}</p>
-                    <p className="type-caption break-words text-console-muted">{s.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+          {phase === "done" && (
+            <>
+              <Button type="button" variant="paper" className="mb-6 w-full" onClick={onAnother}>
+                <PlusIcon data-icon="inline-start" />
+                Hacer otra cotización
+              </Button>
+              <p className="type-label mb-4 text-console-muted">Cómo la armé</p>
+              <ol className="flex flex-col gap-4">
+                {steps.map((s) => (
+                  <li key={s.id} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-console-success/15 text-console-success">
+                      <CheckIcon aria-hidden className="size-3.5" strokeWidth={3} />
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <p className="type-body font-medium text-console-foreground">{s.label}</p>
+                      <p className="type-caption break-words text-console-muted">{s.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </>
           )}
 
           {phase === "error" && (
@@ -136,5 +144,20 @@ export default function AgentConsole({
         . Si falta un dato, lo deja anotado para la visita.
       </p>
     </aside>
+  );
+}
+
+/** Real time since the tap. Hidden from screen readers: it would be announced every second. */
+function Elapsed() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const id = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span aria-hidden className="type-code tnum shrink-0 text-console-muted">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
   );
 }

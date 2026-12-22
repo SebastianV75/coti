@@ -4,18 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { track, errorType } from "@/lib/client/analytics";
 import { discard, forgetBackup, getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
-import type { AgentStep, Quote } from "@/lib/types";
+import type { AgentProgress, AgentStep, Quote } from "@/lib/types";
 import { handOff, keyOf, retireKey, type Draft } from "@/components/new-quote/capture";
 
 export type Phase = "idle" | "working" | "done" | "error";
 
-/** What is shown while Coti works: in the gerund, because it is happening. */
-export const STEPS_IN_PROGRESS = [
-  "Escuchando la nota de voz",
-  "Leyendo las fotos del trabajo",
-  "Buscando en tus precios",
-  "Armando el PDF",
-];
+/** What is happening right now. `send`: the photos and the voice are on their way and the server has not said anything yet. */
+export type Doing = "send" | "listen" | "look";
 
 /** Sends what was captured to the agent and tracks the progress, the result and the error. */
 export function useGenerate({
@@ -34,7 +29,9 @@ export function useGenerate({
   onQueued: (untouched: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
-  const [waitIndex, setWaitIndex] = useState(0);
+  const [doing, setDoing] = useState<Doing>("send");
+  /** What was handed over: the form can already hold the next job. */
+  const [captured, setCaptured] = useState<Draft | null>(null);
   const [steps, setSteps] = useState<AgentStep[]>([]);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [demo, setDemo] = useState(false);
@@ -43,7 +40,6 @@ export function useGenerate({
   const [sentSignature, setSentSignature] = useState<string | null>(null);
 
   const refresh = useRefresh();
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   // Avoids two submissions if the button is tapped twice before it is disabled.
   const submitting = useRef(false);
 
@@ -57,7 +53,6 @@ export function useGenerate({
     mounted.current = true;
     return () => {
       mounted.current = false;
-      clearInterval(timer.current);
       // Leaving mid-way does not stop it: the outbox finishes and announces it.
       release();
     };
@@ -74,16 +69,20 @@ export function useGenerate({
     setError(null);
     setSteps([]);
     setQuote(null);
-    setWaitIndex(0);
+    setDoing("send");
+    setCaptured(draft);
     setSentSignature(signature);
     onStart();
 
-    // Advances to the last step and stays there: going back to the first looks like it started over.
-    timer.current = setInterval(() => setWaitIndex((i) => Math.min(i + 1, STEPS_IN_PROGRESS.length - 1)), 1400);
+    // Only what the server says it is doing or has done: nothing here advances with a clock.
+    const onProgress = (progress: AgentProgress) => {
+      if ("doing" in progress) setDoing(progress.doing);
+      else setSteps((done) => [...done, progress.done]);
+    };
 
     // The same input always goes with the same key: if the server did finish, it is not built twice.
     const key = keyOf(draft);
-    const outcome = await send(business, { ...draft, key, createdAt: Date.now(), note: draft.note.trim() }, handOff(key));
+    const outcome = await send(business, { ...draft, key, createdAt: Date.now(), note: draft.note.trim() }, handOff(key), onProgress);
     // No signal, or an answer that passes on its own (Coti is full, a Wi-Fi sign-in page): it stays in the outbox.
     const waits = outcome.type === "offline" || (outcome.type === "rejected" && outcome.passing);
     if (waits || outcome.type === "ready") retireKey(key);
@@ -92,25 +91,15 @@ export function useGenerate({
       track("quote_generation_failed", { error_type: errorType(status), status });
     }
     if (!mounted.current) return;
-    clearInterval(timer.current);
 
     if (outcome.type === "ready") {
       release();
       setQuote(outcome.quote);
       refresh();
       setDemo(outcome.demo);
-
-      // We reveal the agent's steps one by one so the work can be seen.
-      let i = 0;
-      timer.current = setInterval(() => {
-        i += 1;
-        setSteps(outcome.quote.steps.slice(0, i));
-        if (i >= outcome.quote.steps.length) {
-          clearInterval(timer.current);
-          setPhase("done");
-          submitting.current = false;
-        }
-      }, 250);
+      setSteps(outcome.quote.steps);
+      setPhase("done");
+      submitting.current = false;
       return;
     }
 
@@ -139,7 +128,8 @@ export function useGenerate({
 
   return {
     phase,
-    waitIndex,
+    doing,
+    captured,
     steps,
     quote,
     demo,
@@ -147,6 +137,13 @@ export function useGenerate({
     /** What is on screen was already handed over: another tap would only create a duplicate. */
     handedOff: sentSignature === signature,
     generate,
+    /** Leaves the finished ticket behind to capture another job. */
+    reset() {
+      setPhase("idle");
+      setQuote(null);
+      setSteps([]);
+      setSentSignature(null);
+    },
     setError,
     clearError: () => setError(null),
   };
