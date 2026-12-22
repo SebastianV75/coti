@@ -22,21 +22,26 @@ export type Shipment = {
 
 export type Pending = Shipment & {
   sending: boolean;
-  /** The server answered that it cannot: it is not resent on its own. `fixable`: changing what was captured may help. */
-  failure?: { message: string; fixable: boolean };
+  /**
+   * The server answered that it cannot. `fixable`: changing what was captured may help. `retryAt`: it is something that
+   * passes (Coti is full, a Wi-Fi sign-in page answered instead), so it is resent on its own from then on.
+   */
+  failure?: { message: string; fixable: boolean; retryAt?: number };
   /** This phone did not let it be saved: it is lost if the app is closed. */
   unsaved?: boolean;
 };
 
 export type Outcome =
   | { type: "ready"; quote: Quote; demo: boolean }
-  | { type: "rejected"; message: string; status: number }
+  | { type: "rejected"; message: string; status: number; passing: boolean }
   | { type: "offline" };
 
 /** Each one can weigh a few MB. */
 export const MAX_PENDING = 10;
 /** The phone may believe it has signal when it does not, and then nobody announces that it returned. */
 export const RETRY_MS = 30_000;
+/** After an answer that passes on its own there is no hurry: resending right away would only add to the queue. */
+export const RETRY_LATER_MS = 2 * 60_000;
 
 const NONE: Pending[] = [];
 let owner: string | null = null;
@@ -48,7 +53,11 @@ let onReady: ((quote: Quote) => void) | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
 const inFlight = new Map<string, Promise<Outcome>>();
+/** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
+const backups = new Map<string, string[]>();
 const listeners = new Set<() => void>();
+
+const isFixable = (status: number) => [400, 413, 422].includes(status);
 
 function update(next: Pending[]) {
   items = next;
@@ -89,12 +98,22 @@ export async function openOutbox(business: string, ready: (quote: Quote) => void
   await flush();
 }
 
-/** Sends what the new quote screen just captured. Without signal it stays waiting. */
-export function send(business: string, shipment: Shipment): Promise<Outcome> {
+/** Something else is going to be saved over that draft: deleting the shipment must not delete the new one. */
+export const forgetBackup = (key: string) => void backups.delete(key);
+
+/**
+ * Sends what the new quote screen just captured. Without signal it stays waiting. `draftKeys`: the draft it comes from,
+ * which leaves the phone only if the shipment gets saved.
+ */
+export function send(business: string, shipment: Shipment, draftKeys: string[] = []): Promise<Outcome> {
   owner ??= business;
   foreground = shipment.key;
   update([...items.filter((i) => i.key !== shipment.key), { ...shipment, sending: true }]);
-  write([[recordKey(business, shipment.key), shipment]]).catch(() => change(shipment.key, { unsaved: true }));
+  backups.set(shipment.key, draftKeys);
+  write([[recordKey(business, shipment.key), shipment], ...draftKeys.map((k): [string, undefined] => [k, undefined])]).then(
+    () => forgetBackup(shipment.key),
+    () => change(shipment.key, { unsaved: true })
+  );
   return deliver(shipment.key);
 }
 
@@ -109,7 +128,9 @@ export function release() {
  * closes or reloads, the quote would come back.
  */
 export async function discard(key: string): Promise<void> {
-  if (owner) await write([[recordKey(owner, key), undefined]]).catch(() => {});
+  const keys = [...(owner ? [recordKey(owner, key)] : []), ...(backups.get(key) ?? [])];
+  backups.delete(key);
+  await write(keys.map((k) => [k, undefined])).catch(() => {});
   update(items.filter((i) => i.key !== key));
 }
 
@@ -134,15 +155,28 @@ async function attemptOf(key: string): Promise<Outcome> {
     await discard(key);
     if (key !== foreground) onReady?.(outcome.quote);
   } else if (outcome.type === "rejected") {
-    const { message, status } = outcome;
-    change(key, { sending: false, failure: { message, fixable: [400, 413, 422].includes(status) } });
+    const { message, passing } = outcome;
+    const failure = { message, fixable: isFixable(outcome.status) };
+    change(key, { sending: false, failure: passing ? { ...failure, retryAt: Date.now() + RETRY_LATER_MS } : failure });
+    schedule();
   } else {
     change(key, { sending: false });
-    clearTimeout(retry);
-    retry = setTimeout(() => void flush(), RETRY_MS);
+    // It may wait for days: the browser is asked not to delete it to make room.
+    void navigator.storage?.persist?.().catch(() => {});
+    schedule();
   }
   return outcome;
 }
+
+/** Wakes up when the next waiting one is due. */
+function schedule() {
+  clearTimeout(retry);
+  const waits = items
+    .filter((i) => !i.sending && (!i.failure || i.failure.retryAt))
+    .map((i) => (i.failure?.retryAt ? Math.max(i.failure.retryAt - Date.now(), RETRY_MS) : RETRY_MS));
+  if (waits.length) retry = setTimeout(() => void flush().finally(schedule), Math.min(...waits));
+}
+const isDue = ({ failure }: Pending) => !failure || (failure.retryAt !== undefined && failure.retryAt <= Date.now());
 
 /** Sends the waiting ones in order, until one finds no signal. */
 export async function flush(): Promise<void> {
@@ -151,7 +185,7 @@ export async function flush(): Promise<void> {
   try {
     const tried = new Set<string>();
     for (;;) {
-      const next = items.find((i) => !i.sending && !i.failure && i.key !== foreground && !tried.has(i.key));
+      const next = items.find((i) => !i.sending && isDue(i) && i.key !== foreground && !tried.has(i.key));
       if (!next) return;
       tried.add(next.key);
       if ((await deliver(next.key)).type === "offline") return;
@@ -182,15 +216,22 @@ async function post(business: string, { key, photos, audio, note }: Shipment): P
     return { type: "offline" };
   }
 
+  let fromCoti = true;
   let data: { quote?: Quote; demo?: boolean; error?: string } = {};
   try {
     data = JSON.parse(text) as typeof data;
   } catch {
+    fromCoti = false;
     // Something arrived that is not Coti's response (a 502 from the proxy, an HTML page): it is not the person's internet.
   }
   if (!res.ok || !data.quote) {
     const message = typeof data.error === "string" ? data.error.trim() : "";
-    return { type: "rejected", status: res.status, message: message || "Coti no respondió bien. Inténtalo en un momento." };
+    return {
+      type: "rejected",
+      status: res.status,
+      message: message || "Coti no respondió bien. Inténtalo en un momento.",
+      passing: !isFixable(res.status) && (!fromCoti || res.status === 429 || res.status === 503),
+    };
   }
   track("quote_generated", {
     photos_count: photos.length,
@@ -200,4 +241,23 @@ async function post(business: string, { key, photos, audio, note }: Shipment): P
     demo: Boolean(data.demo),
   });
   return { type: "ready", quote: data.quote, demo: Boolean(data.demo) };
+}
+
+/** What the open account has on this phone and has not become a quote. */
+export async function localWork(): Promise<{ pending: number; unsaved: number; draft: boolean }> {
+  const draft = owner ? await readAll(`draft/${owner}/`).catch(() => []) : [];
+  return {
+    pending: items.length,
+    unsaved: items.filter((i) => i.unsaved).length,
+    draft: draft.some(([field]) => ["photos", "audio", "note"].includes(field)),
+  };
+}
+
+/** Deletes it: for whoever signs out on a phone that is not theirs. */
+export async function eraseLocalWork(): Promise<void> {
+  if (!owner) return;
+  const prefixes = [`draft/${owner}/`, recordKey(owner, "")];
+  const saved = await Promise.all(prefixes.map(async (p) => (await readAll(p)).map(([key]) => p + key)));
+  await write(saved.flat().map((key) => [key, undefined]));
+  update(NONE);
 }
