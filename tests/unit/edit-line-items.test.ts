@@ -76,6 +76,14 @@ describe("editarCotizacionBodySchema", () => {
 });
 
 describe("aplicarPartidas", () => {
+  it("does not apply a quantity to another concept if the quote changed on another screen", () => {
+    const { description } = items[0];
+    expect(applyLineItems(base(), [{ lineItem: 0, description, quantity: 70 }], CATALOG).items[0].quantity).toBe(70);
+    expect(() => applyLineItems(base(), [{ lineItem: 1, description, quantity: 70 }], CATALOG)).toThrow(
+      expect.objectContaining({ status: 409 })
+    );
+  });
+
   it("changes quantities, removes and adds, with server prices and the agent's totals", () => {
     const r = applyLineItems(base(), [{ lineItem: 1, quantity: 80 }, { conceptId: "imp-grietas", quantity: 12 }], CATALOG);
     expect(r.items.map((i) => [i.description, i.quantity, i.unitPrice, i.total])).toEqual([

@@ -127,6 +127,8 @@ const editedLineItemSchema = z
         .min(0, "Partida inválida.")
         .max(MAX_LINE_ITEMS * 4, "Partida inválida.")
         .optional(),
+      /** What that position said on screen: if it is now another concept, the edit is not applied to it. */
+      description: z.string(messages("Partida inválida.")).max(500, "Partida inválida.").optional(),
       conceptId: z
         .string(messages("Concepto inválido."))
         .min(1, "Concepto inválido.")

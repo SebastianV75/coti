@@ -132,6 +132,9 @@ export function applyLineItems(
     if (p.lineItem !== undefined) {
       const prev = quote.items[p.lineItem];
       if (!prev) throw new AppError("Esa partida ya no está en la cotización. Recarga la página.", 400);
+      if (p.description !== undefined && p.description !== prev.description) {
+        throw new AppError("Esta cotización cambió en otra pantalla. Recarga la página y vuelve a corregirla.", 409);
+      }
       if (usedItems.has(p.lineItem)) throw new AppError(`«${prev.description}» viene dos veces.`, 400);
       usedItems.add(p.lineItem);
       const quantity = reviewQuantity(p.quantity, prev.description, prev.unit);

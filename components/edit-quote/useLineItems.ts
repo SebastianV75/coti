@@ -39,7 +39,7 @@ const validQuantity = (s: string) => {
 /** What the row adds to the quote: 0 while its quantity is not valid. */
 const amountOf = (f: Row) => lineTotal(validQuantity(f.quantity) ?? 0, f.price);
 
-type LineItemBody = { lineItem: number; quantity: number | null } | { conceptId?: string; quantity: number | null };
+type LineItemBody = { lineItem: number; description: string; quantity: number | null } | { conceptId?: string; quantity: number | null };
 
 /**
  * The line items while they are corrected: change quantities, remove or add concepts from "Mis
@@ -126,7 +126,7 @@ export function useLineItems(items: EditableLineItem[], catalog: SelectableConce
     body: (): LineItemBody[] =>
       rows.map((f) =>
         f.lineItem !== undefined
-          ? { lineItem: f.lineItem, quantity: validQuantity(f.quantity) }
+          ? { lineItem: f.lineItem, description: f.description, quantity: validQuantity(f.quantity) }
           : { conceptId: f.conceptId, quantity: validQuantity(f.quantity) }
       ),
   };
