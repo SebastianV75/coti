@@ -74,6 +74,11 @@ test.describe("Duplicate a quote", { tag: "@mobile" }, () => {
     await card.getByRole("option", { name: /Nora Solís/ }).click();
     await expect(card.getByLabel("Teléfono del cliente")).toHaveValue("");
     await expect(card.getByLabel("Dirección")).toHaveValue("Calle Lago 9");
+    // One that was corrected is where this job is: it stays.
+    await card.getByLabel("Dirección").fill("Obra 3");
+    await name.fill("rob");
+    await card.getByRole("option", { name: /Roberto Salas/ }).click();
+    await expect(card.getByLabel("Dirección")).toHaveValue("Obra 3");
 
     await page.getByRole("button", { name: "Editar cotización" }).click();
     const editor = page.getByRole("form", { name: "Editar cotización" });

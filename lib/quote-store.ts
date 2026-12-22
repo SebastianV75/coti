@@ -458,7 +458,8 @@ export async function completeClientDetails(
         ...q.client,
         ...(details.name !== undefined ? { name: details.name } : {}),
         ...(details.phone !== undefined ? { phone: details.phone } : {}),
-        ...(details.address !== undefined ? { address: details.address } : {}),
+        // It only completes: one that is already there was corrected in the editor, or agreed with the client.
+        ...(details.address !== undefined && !q.client.address.trim() ? { address: details.address } : {}),
       },
       // The usual message greets by name as soon as there is one. The one the AI wrote stays as it is.
       ...(details.name !== undefined && q.message === standardMessage(q.client.name, q.job.description)

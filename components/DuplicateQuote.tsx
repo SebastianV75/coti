@@ -23,13 +23,18 @@ export default function DuplicateQuote({ id }: { id: Quote["id"] }) {
   async function duplicate() {
     setBusy(true);
     key.current ??= crypto.randomUUID();
+    // With a slow network they may start writing here meanwhile: leaving the page would lose it.
+    let wrote = false;
+    const onInput = () => (wrote = true);
+    document.addEventListener("input", onInput);
     const r = await duplicateQuote(id, key.current);
+    document.removeEventListener("input", onInput);
     if (r.ok && r.data) {
       track("quote_duplicated");
       const copy = r.data.quote;
       const open = () => router.push(`/cotizacion/${copy.id}`);
-      // With a slow network they may have started writing here: leaving the page would lose it.
-      const writing = !button.current?.offsetParent || document.activeElement?.matches("input, textarea");
+      // Hidden: the editor is open.
+      const writing = wrote || !button.current?.offsetParent;
       toast.success(`Creaste la ${copy.folio}`, {
         description: "Es un borrador con tus precios de hoy.",
         ...(writing ? { duration: 15_000, action: { label: "Abrir", onClick: open } } : {}),

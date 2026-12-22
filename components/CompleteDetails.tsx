@@ -44,8 +44,7 @@ export default function CompleteDetails({
   quantities = [],
   lineItems = [],
   clients = [],
-  clientName = "",
-  address: savedAddress = "",
+  saved,
   copy = false,
 }: {
   quoteId: Quote["id"];
@@ -56,9 +55,8 @@ export default function CompleteDetails({
   lineItems?: number[];
   /** Previous clients of the business, to fill in name, phone and address at once. */
   clients?: PreviousClient[];
-  /** What the quote already has: the name suggests whose phone it is, and an address is never replaced. */
-  clientName?: string;
-  address?: string;
+  /** What the quote already has: it says whose missing detail it is, and an address is never replaced. */
+  saved: Quote["client"];
   /** The quote is a copy: nothing was missing from a note, it just has no client yet. */
   copy?: boolean;
 }) {
@@ -78,16 +76,23 @@ export default function CompleteDetails({
   const addressId = `${uid}-address`;
   // With the name known ("la señora Laura"), the phone field offers the clients with that name.
   const withPhone = clients.filter((c) => c.phone);
-  const byName = absent.name || !clientName.trim() ? [] : suggestClients(withPhone, clientName);
+  const byName = absent.name || !saved.name.trim() ? [] : suggestClients(withPhone, saved.name);
+  // With the phone known, only its owner: another name would be sent to this phone.
+  const named = absent.phone ? clients : clients.filter((c) => c.phone === normalizePhone(saved.phone));
   // The phone a previous client brought: choosing another one replaces it, or WhatsApp would open the wrong chat.
   const brought = useRef("");
+  // The same for the address, unless it was corrected.
+  const broughtAddress = useRef("");
   function pick(c: PreviousClient) {
     if (absent.name) setName(c.name);
     if (absent.phone && (c.phone || phone === brought.current)) {
       brought.current = c.phone ? mxPhone(c.phone) : "";
       setPhone(brought.current);
     }
-    setAddress(!savedAddress.trim() && c.address ? c.address : null);
+    if (!saved.address.trim() && (!address?.trim() || address === broughtAddress.current)) {
+      broughtAddress.current = c.address;
+      setAddress(c.address || null);
+    }
     setErrors({});
   }
   const quantityId = (c: QuantityQuestion) => `${uid}-c-${c.conceptId}`;
@@ -147,7 +152,7 @@ export default function CompleteDetails({
       ...(absent.phone && phone.trim() ? { phone } : {}),
     };
     // The address comes with the person: without a name or a phone there is nobody it belongs to.
-    const client = { ...contact, ...(Object.keys(contact).length && address?.trim() ? { address } : {}) };
+    const client = { ...contact, ...(Object.keys(contact).length && address?.trim() && !saved.address.trim() ? { address } : {}) };
     const newLineItems = quantities
       .map((c) => ({ conceptId: c.conceptId, quantity: quantityOf(value(c)) }))
       .filter((p): p is { conceptId: string; quantity: number } => p.quantity !== null);
@@ -210,7 +215,7 @@ export default function CompleteDetails({
                 name="name"
                 value={name}
                 onValueChange={setName}
-                options={suggestClients(clients, name)}
+                options={suggestClients(named, name)}
                 onPick={pick}
                 autoComplete="off"
                 placeholder="Ej. Laura Mendoza"
@@ -245,7 +250,7 @@ export default function CompleteDetails({
             </Field>
           )}
 
-          {address !== null && (
+          {address !== null && !saved.address.trim() && (
             <Field>
               <Label htmlFor={addressId}>Dirección</Label>
               <Input

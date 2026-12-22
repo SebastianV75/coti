@@ -58,9 +58,11 @@ export default async function QuotePage({
   const costs = estimatedProfit(quote.items);
   const absent = detailsToComplete(quote);
   const editable = editableLineItems(quote.status);
-  const [prices, clients] = editable
-    ? await Promise.all([listCatalog(business.id), listPreviousClients(business.id)])
-    : [[], []];
+  const [prices, clients] = await Promise.all([
+    editable ? listCatalog(business.id) : [],
+    // An accepted quote can no longer be edited, but its name or phone can still be missing.
+    editable || absent.name || absent.phone ? listPreviousClients(business.id) : [],
+  ]);
   // For adding concepts: "Mis precios" without costs, which do not leave the server.
   const catalog = prices.map(({ id, concept, unit, price, category }) => ({ id, concept, unit, price, category }));
   // A copy is expected to have today's prices: where it does not, that has to be said.
@@ -105,8 +107,7 @@ export default async function QuotePage({
             quantities={quantities}
             lineItems={quote.items.map((it) => it.quantity)}
             clients={clients}
-            clientName={quote.client.name}
-            address={quote.client.address}
+            saved={quote.client}
             copy={copy && absent.name}
           />
         )}

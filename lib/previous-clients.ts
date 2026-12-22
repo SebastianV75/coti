@@ -1,4 +1,4 @@
-import { normalizeName, normalizePhone } from "./client-details";
+import { MAX_NAME_CHARS, normalizeName, normalizePhone } from "./client-details";
 import { matchesNumber, normalizeSearch, isMatch } from "./search";
 import type { Quote } from "./types";
 
@@ -18,7 +18,8 @@ export const MAX_SUGGESTIONS = 4;
 export function previousClients(clients: readonly Quote["client"][]): PreviousClient[] {
   const seen = new Map<string, PreviousClient>();
   for (const c of clients) {
-    const name = normalizeName(c.name);
+    // The AI may have saved a longer one than the forms accept.
+    const name = normalizeName(c.name).slice(0, MAX_NAME_CHARS).trim();
     const phone = normalizePhone(c.phone) ?? "";
     const address = normalizeName(c.address);
     if (!name || (!phone && !address)) continue;

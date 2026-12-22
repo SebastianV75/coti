@@ -14,15 +14,28 @@ const STEP_ID = "duplicate";
 
 export const isCopy = (q: Pick<Quote, "steps">) => q.steps.some((s) => s.id === STEP_ID);
 
-/** A line item stores its concept's name and unit, not its id: that is what it is found by. */
-function entryOf(item: LineItem, catalog: readonly PriceEntry[]): PriceEntry | undefined {
+/**
+ * A line item stores its concept's name and unit, not its id: that is what it is found by. There may be
+ * several, because "Mis precios" allows the same name in two categories.
+ */
+function entriesOf(item: LineItem, catalog: readonly PriceEntry[]): PriceEntry[] {
   const same = catalog.filter((e) => e.unit === item.unit && norm(e.concept) === norm(item.description));
-  return same.find((e) => e.concept === item.description) ?? same[0];
+  const exact = same.filter((e) => e.concept === item.description);
+  return exact.length ? exact : same;
 }
 
-/** Line items that do not have the price of "Mis precios", because it changed or the concept is no longer there. */
+/** The concept with today's price; undefined if there is none or it is not clear which one it was. */
+function entryOf(item: LineItem, catalog: readonly PriceEntry[]): PriceEntry | undefined {
+  const [first, ...others] = entriesOf(item, catalog);
+  return others.every((e) => e.price === first.price && e.cost === first.cost) ? first : undefined;
+}
+
+/**
+ * Line items that do not have the price of "Mis precios": it changed, the concept is no longer there, or
+ * several have its name and none has that price.
+ */
 export function withoutCurrentPrice(items: readonly LineItem[], catalog: readonly PriceEntry[]): string[] {
-  return items.filter((it) => entryOf(it, catalog)?.price !== it.unitPrice).map((it) => it.description);
+  return items.filter((it) => !entriesOf(it, catalog).some((e) => e.price === it.unitPrice)).map((it) => it.description);
 }
 
 export function duplicateQuote(

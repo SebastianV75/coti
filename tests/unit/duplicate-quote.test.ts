@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as duplicateRoute from "@/app/api/quotes/[id]/duplicate/route";
 import { CATALOG } from "@/lib/catalog";
 import { updateConcept } from "@/lib/catalog-store";
+import { MAX_NAME_CHARS } from "@/lib/client-details";
 import { applyDetails } from "@/lib/edit-details";
 import { isAboutConcept, priceConcepts } from "@/lib/pricing";
 import { duplicateQuote, isCopy, withoutCurrentPrice } from "@/lib/duplicate-quote";
@@ -104,6 +105,16 @@ describe("duplicateQuote", () => {
     expect(duplicateQuote(o, { id: "n", catalog: [fixed, exact] }).items[0].unitPrice).toBe(9);
   });
 
+  it("the same name in two categories: it is not known which one it was, so the price stays and is checked", () => {
+    const o = original();
+    const other = { ...paint, id: "b", category: "Otra" };
+    const at = (a: number, b: number) => [{ ...paint, price: a }, { ...other, price: b }];
+    expect(duplicateQuote(o, { id: "n", catalog: at(5, 9) }).items[0]).toMatchObject({ unitPrice: 1, unitCost: 0.5 });
+    expect(withoutCurrentPrice(o.items, at(5, 9))).toEqual([paint.concept]);
+    expect(withoutCurrentPrice(o.items, at(5, 1))).toEqual([]);
+    expect(duplicateQuote(o, { id: "n", catalog: at(5, 5) }).items[0].unitPrice).toBe(5);
+  });
+
   it("a fixed deposit never exceeds the new total", () => {
     const o = original({ depositRule: { type: "amount", value: 5000 } });
     expect(duplicateQuote(o, { id: "n", catalog: [{ ...paint, price: 10 }] })).toMatchObject({ total: 464, deposit: 464 });
@@ -176,6 +187,8 @@ describe("previous clients", () => {
       client("Mario Pérez", "523387654321", "Calle 2"),
       client("Solo dirección", "", "Calle 3"),
     ]);
+    // Every suggestion has to be one the forms can save.
+    expect(previousClients([client("a".repeat(120), "3312345678")])[0].name).toHaveLength(MAX_NAME_CHARS);
   });
 
   it("suggests by name without accents or by phone, and only a few", () => {
@@ -204,6 +217,9 @@ describe("completing the client of a copy", () => {
     const copy = await insertQuote(me(), duplicateQuote(original(), { id: randomUUID(), catalog: [paint] }));
     const done = await completeClientDetails(me(), copy.id, { name: "Laura Mendoza", phone: "523312345678", address: "Calle 1" });
     expect(done).toMatchObject({ ok: true, quote: { client: { name: "Laura Mendoza", address: "Calle 1" }, message: expect.stringMatching(/^Hola Laura, /) } });
+
+    // An address that is already there stays, for example the one corrected in the editor.
+    expect(await completeClientDetails(me(), copy.id, { phone: "523312345678", address: "Otra 2" })).toMatchObject({ quote: { client: { address: "Calle 1" } } });
 
     const ai = await insertQuote(me(), makeQuote({ id: randomUUID(), client: client(""), message: "Buenas tardes, aquí va." }));
     expect(await completeClientDetails(me(), ai.id, { name: "Laura" })).toMatchObject({ quote: { message: "Buenas tardes, aquí va." } });
