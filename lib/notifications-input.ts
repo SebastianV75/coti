@@ -49,4 +49,8 @@ export const subscriptionSchema = z.object(
 
 export const unsubscribeSchema = z.object({ endpoint }, messages(INVALID));
 
+const EMAIL_CHOICE = "Di si quieres los avisos por correo: true o false.";
+
+export const emailNoticesSchema = z.object({ email: z.boolean(messages(EMAIL_CHOICE)) }, messages(EMAIL_CHOICE));
+
 export type Subscription = z.infer<typeof subscriptionSchema>;

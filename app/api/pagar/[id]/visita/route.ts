@@ -1,11 +1,11 @@
-import { after, NextRequest, NextResponse } from "next/server";
-import { businessOfUser } from "@/lib/business-store";
+import { NextRequest, NextResponse } from "next/server";
+import { inBackground } from "@/lib/background";
 import { toErrorResponse } from "@/lib/errors";
 import { notifyBusiness, openedNotice } from "@/lib/notifications";
+import { viewerBusiness } from "@/lib/owner-notices";
 import { recordVisit } from "@/lib/quote-store";
 import { parseId } from "@/lib/schemas";
 import { isBot } from "@/lib/security/bots";
-import { userOf } from "@/lib/session";
 
 export const runtime = "nodejs";
 
@@ -18,17 +18,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const id = parseId((await params).id);
     if (!isBot(req.headers.get("user-agent"))) {
       // The owner looking at their own link does not count.
-      const user = req.headers.get("cookie") ? await userOf(req.headers) : null;
-      const viewer = user ? (await businessOfUser(user.id))?.id : undefined;
-      const visit = await recordVisit(id, viewer);
+      const visit = await recordVisit(id, await viewerBusiness(req.headers));
       if (visit?.first && visit.quote.status === "sent") {
         const { businessId, quote } = visit;
-        const task = () => notifyBusiness(businessId, openedNotice(quote));
-        try {
-          after(task);
-        } catch {
-          void task();
-        }
+        inBackground(() => notifyBusiness(businessId, openedNotice(quote)));
       }
     }
     return new NextResponse(null, { status: 204 });
