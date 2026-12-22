@@ -66,6 +66,7 @@ While it works, Coti shows you what it is doing at each moment: listening to the
 - **💬 It helps you send it by WhatsApp.** You can send it from the ticket or from the quote. Coti opens WhatsApp with the message and the link; you confirm the send.
 - **🧾 The client accepts from their link, without creating an account.** They see concepts, amounts and what is still to be confirmed; they can download the PDF or write you a question.
 - **💳 The deposit goes straight to your bank.** On accepting, the client sees your CLABE and sends you their payment receipt. Coti never touches that money: you confirm when it arrived.
+- **🔨 It follows the job until it is paid.** You set the start date, which the client sees in their link, mark the job as finished and ask for the balance by WhatsApp. Each step can be corrected and stays in the history of the quote.
 - **🔒 Each business sees only its own data.** You sign in with your email and a code, no password.
 - **🔔 It does not let anyone slip away.** The dashboard tells you who to write to today; it also recovers drafts that have gone more than three hours without being sent.
 - **📊 It shows how your business is doing.** How much you have quoted, how much you have collected, how much is still to collect and how many quotes you close.
@@ -90,6 +91,7 @@ If you enter your cost, Coti suggests the price with the markup over cost that y
 | WhatsApp message | ✅ WhatsApp opens with the message already written; you send it |
 | The client accepts from their link | ✅ Works, no account needed |
 | Deposit collection | ✋ By transfer to your account; you mark when it arrived. Collecting by card, OXXO or SPEI is the next priority on the [roadmap](docs/roadmap.md) |
+| Start date, end of the job and balance | ✅ You mark each step; the client sees it in their link |
 | Phone notifications | ✅ When the client accepts; follow-up reminders show up when you open Coti |
 
 ## What is next

@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/ayuda",
   title: "Ayuda: cómo hacer y mandar una cotización",
   description:
-    "Cómo hacer una cotización con fotos y nota de voz, corregirla, mandarla por WhatsApp, cobrar el anticipo y darle seguimiento con Coti.",
+    "Cómo hacer una cotización con fotos y nota de voz, corregirla, mandarla por WhatsApp, cobrar el anticipo y el saldo, y darle seguimiento con Coti.",
 });
 export const dynamic = "force-dynamic";
 
@@ -149,11 +149,32 @@ const topics = (notifications: boolean): Topic[] => [
     ),
   },
   {
+    id: "trabajo",
+    title: "Hacer el trabajo y cobrar el saldo",
+    content: (
+      <>
+        <p>
+          Con el anticipo recibido, toca <b>Poner fecha de inicio</b>. Tu cliente la ve en su link y se la puedes avisar por
+          WhatsApp. La puedes cambiar o quitar mientras no termines.
+        </p>
+        <p>
+          Al terminar, toca <b>Ya terminé el trabajo</b>. El link de tu cliente le muestra el saldo y tu cuenta, y tú le
+          escribes con <b>Cobrar el saldo por WhatsApp</b>. Cuando el dinero llegue, toca <b>Ya recibí el saldo</b>.
+        </p>
+        <p>
+          Si marcaste algo por error, abajo de los botones lo corriges: <b>No he recibido el anticipo</b>,{" "}
+          <b>Todavía no termino</b> o <b>No he recibido el saldo</b>. El <b>Historial</b> de la cotización guarda cada paso y
+          cada corrección.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "seguimiento",
     title: "Dar seguimiento",
     content: (
       <p>
-        Si un cliente no contesta en 3 días, o aceptó y no ha dado el anticipo en 2, aparece en{" "}
+        Si un cliente no contesta en 3 días, aceptó y no ha dado el anticipo en 2, o terminaste hace 2 y falta el saldo, aparece en{" "}
         <b>Seguimiento de hoy</b> con un mensaje listo. Esos recordatorios se ven al abrir Coti.
         Si no ha abierto el link, Coti te dice que se lo reenvíes; si lo abrió 3 veces o más, que le llames. Las veces que
         tú lo abres con tu sesión no cuentan. Cuando un cliente acepta o toca <b>Mandar mi comprobante</b>, Coti te escribe
