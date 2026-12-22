@@ -69,7 +69,7 @@ describe("demo mode end to end", () => {
     expect(q.items).toEqual([expect.objectContaining({ description: "Pintura vinílica interior (2 manos)", quantity: 40 })]);
     expect(q.missing).toContain("Falta el teléfono del cliente para mandarle la cotización.");
     expect(q.steps[0].label).toBe("No había audio: leí la nota escrita");
-    expect(q.steps[1].label).toBe("Leí 0 fotos del trabajo");
+    expect(q.steps[1].label).toBe("Sin fotos: usé lo que me contaste");
   });
 
   it("\"8 por 12\" is 96 m² and the 10-year trade uses the prefabricated one", async () => {

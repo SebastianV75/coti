@@ -14,8 +14,13 @@ export type AgentStep = {
   ms: number;
   /** Tool in whose call this step was already done; its time is included there. */
   sharedWith?: string;
+  /** Demo mode: the audio was not listened to, `detail` is an example. */
+  sample?: true;
   status: StepStatus;
 };
+
+/** What the agent reports while it works: what it is `doing`, only for what takes time, and each step it has `done`. */
+export type AgentProgress = { doing: "listen" | "look" } | { done: AgentStep };
 
 export type LineItem = {
   description: string;
