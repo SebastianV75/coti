@@ -44,7 +44,7 @@ export default async function PayPage({
   if (!r) notFound();
   const { quote, business } = r;
   // The dates are written here: in the browser they could come out in another time zone and not match on hydration.
-  const { validityDays } = termsOf(quote, business);
+  const { validityDays, warranty, paymentTerms } = termsOf(quote, business);
   const expires = expiresAt(quote.createdAt, validityDays);
 
   return (
@@ -56,6 +56,8 @@ export default async function PayPage({
         version={clientVersion(quote)}
         businessName={business.name}
         businessPhone={business.phone}
+        businessCity={business.city}
+        terms={{ warranty, paymentTerms }}
         account={business.clabe ? { clabe: business.clabe, bank: business.bank, accountHolder: business.accountHolder } : null}
         validity={longDate(expires.toISOString())}
         overdue={alreadyExpired(quote.createdAt, validityDays)}

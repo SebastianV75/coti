@@ -75,6 +75,29 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(client.getByText("Las medidas se confirman en la visita.")).toBeVisible();
   });
 
+  test("the paper is the contractor's, and on a phone the way to accept is always at hand", { tag: "@mobile" }, async ({ client, request, isMobile }) => {
+    const q = await sent(request);
+    await client.goto(`/pagar/${q.id}`);
+    const paper = client.getByRole("region", { name: /^Su cotización de / });
+    await expect(paper.getByText("Impermeabilizaciones Valenzuela", { exact: true })).toBeInViewport();
+    await expect(paper.getByText(/Tel\. \d/)).toBeVisible();
+    // What the business commits to is read before accepting.
+    await paper.getByRole("button", { name: "Garantía y forma de pago" }).click();
+    await expect(paper.getByText(/meses en mano de obra/)).toBeVisible();
+
+    const accept = client.getByRole("button", { name: "Acepto la cotización" });
+    const shortcut = client.getByRole("button", { name: "Revisar y aceptar" });
+    if (isMobile) await expect(shortcut).toBeVisible();
+    if (await shortcut.isVisible()) {
+      await shortcut.click();
+      await expect(accept).toBeInViewport();
+      await expect(accept).toBeFocused();
+      await expect(shortcut).toBeHidden();
+    }
+    // It leads to the button; it does not accept on its own.
+    await expect(accept).toBeEnabled();
+  });
+
   test("the client accepts, sees where to deposit and the owner marks the deposit", { tag: "@smoke" }, async ({ page, client, request }) => {
     const q = await sent(request);
     const collectedBefore = (await listQuotes(request))
