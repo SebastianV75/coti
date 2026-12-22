@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { discounted, discountProblem, fullTotal, roundTotals, savings } from "@/lib/discount";
 import { calculateTotals } from "@/lib/pricing";
-import { estimatedProfit, forClient } from "@/lib/profit";
+import { estimatedProfit, forClient, lossText } from "@/lib/profit";
+import { quoteMessage } from "@/lib/client/send";
 import { clientVersion } from "@/lib/quote-store";
 import type { DepositRule, DiscountRule } from "@/lib/types";
 import { makeQuote } from "./helpers";
@@ -76,6 +77,21 @@ describe("who sees what", () => {
     // The agreed figure is the sale plus IVA, whatever the split.
     const t = calculateTotals(items, HALF, { type: "total", value: 1000 });
     expect(cents(estimatedProfit(items, t.discount).sale) + cents(t.iva)).toBe(cents(t.total));
+  });
+
+  it("warns the owner below cost, and not at cost or above", () => {
+    const costs = { cost: 900, sale: 1000, noCost: 0 };
+    expect(lossText(costs, 0, 1000)).toBeNull();
+    expect(lossText(costs, 100, 1000)).toBeNull();
+    expect(lossText(costs, 100.01, 1000)).toBe("Quedas $0.01 por debajo de tu costo.");
+    expect(lossText({ ...costs, noCost: 2 }, 400, 2000)).toBe("Quedas $100.00 por debajo de tu costo, sin contar 2 conceptos sin costo.");
+    expect(lossText({ cost: 1100, sale: 1000, noCost: 0 }, 0, 1000)).toBe("Quedas $100.00 por debajo de tu costo.");
+  });
+
+  it("the WhatsApp message carries the total with the discount, and says so", () => {
+    const q = makeQuote({ total: 15000, deposit: 7500, discount: 100 });
+    expect(quoteMessage(q, "https://x")).toContain("Total con descuento $15,000.00 · Anticipo $7,500.00");
+    expect(quoteMessage({ ...q, discount: undefined }, "https://x")).toContain("\n\nTotal $15,000.00");
   });
 
   it("the client sees the discount and no costs, and their version changes with it", () => {

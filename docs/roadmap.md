@@ -12,6 +12,7 @@ The size is approximate: **S** is a small change, **M** touches several screens,
 - **Configurable deposit.** Each business sets its percentage and in each quote it can be changed to another percentage or a fixed amount, for example what the job costs.
 - **Own domain and email.** Production at <https://coti.sebasval.dev>, with the codes sent from that domain.
 - **The client accepts from their link** and sees where to send the deposit. The owner confirms that it arrived.
+- **Price adjustments on site** (December 2026). The owner changes the unit price of a line item, leaves the total at an agreed figure or gives a discount, and adds free-form concepts, with the option to save them in Mis precios. The agreed figure includes IVA. The AI still cannot set prices.
 
 ## Priorities
 
@@ -46,14 +47,6 @@ The client already accepts from their link. Still missing:
 - **"Vista"** state: knowing whether the client opened the link and how many times.
 - **More notifications** to the contractor: when the client opens the quote or pays. Today a notification arrives on acceptance.
 - With that, more useful follow-up: "La abrió 3 veces, llámale".
-
-## 4. Price adjustments on site · M
-
-In Mexico prices are negotiated on site. Today, in a quote you change quantities and remove or add concepts from Mis precios, but not the price of a line item.
-
-- Change the unit price of a line item.
-- Discount or rounded total ("déjalo en $15,000").
-- Free-form concept, with the option to save it in Mis precios.
 
 ## 5. First use without typing · M–L
 

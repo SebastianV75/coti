@@ -147,10 +147,13 @@ describe("negotiating on site", () => {
     await patch({ discount: { type: "total", value: 15000 } });
     expect((await acceptAsClient("n-1", { version: before })).status).toBe(409);
     expect((await acceptAsClient("n-1")).status).toBe(200);
-    for (const body of [{ discount: null }, { lineItems: [{ lineItem: 0, quantity: 10, unitPrice: 1 }] }]) {
-      expect((await patch(body)).status).toBe(400);
+    for (const status of ["accepted", "deposit_paid"]) {
+      expect((await patch({ status })).status).toBe(200);
+      for (const body of [{ discount: null }, { lineItems: [{ lineItem: 0, quantity: 10, unitPrice: 1 }] }]) {
+        expect((await patch(body)).status).toBe(400);
+      }
+      expect(await readStored("n-1")).toMatchObject({ status, total: 15000, deposit: 7500 });
     }
-    expect(await readStored("n-1")).toMatchObject({ status: "accepted", total: 15000 });
   });
 
   it("answers what the note left outside the catalog", async () => {
