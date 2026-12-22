@@ -25,10 +25,15 @@ export default function DuplicateQuote({ id }: { id: Quote["id"] }) {
     key.current ??= crypto.randomUUID();
     // With a slow network they may start writing here meanwhile: leaving the page would lose it.
     let wrote = false;
-    const onInput = () => (wrote = true);
-    document.addEventListener("input", onInput);
+    // Entering a field counts too: picking a previous client fills in the form without typing.
+    const onField = (e: Event) => {
+      if (e.target instanceof Element && e.target.matches("input, textarea")) wrote = true;
+    };
+    document.addEventListener("input", onField);
+    document.addEventListener("focusin", onField);
     const r = await duplicateQuote(id, key.current);
-    document.removeEventListener("input", onInput);
+    document.removeEventListener("input", onField);
+    document.removeEventListener("focusin", onField);
     if (r.ok && r.data) {
       track("quote_duplicated");
       const copy = r.data.quote;

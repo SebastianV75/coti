@@ -111,6 +111,26 @@ test.describe("Duplicate a quote", { tag: "@mobile" }, () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Cliente sin nombre");
   });
 
+  test("with a slow network, a client picked meanwhile is not lost", async ({ page, request }) => {
+    const copy = (await (await request.post(`/api/quotes/${ID.pagada}/duplicate`)).json()).quote;
+    await page.goto(`/cotizacion/${copy.id}`);
+    let answer = () => {};
+    const waiting = new Promise<void>((r) => (answer = r));
+    await page.route("**/duplicate", async (route) => {
+      await waiting;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Duplicar" }).click();
+    const name = page.getByRole("combobox", { name: "Nombre del cliente" });
+    await name.click();
+    await page.getByRole("option", { name: /Roberto Salas/ }).click();
+    await page.keyboard.press("Tab");
+    answer();
+    await expect(page.getByRole("button", { name: "Abrir", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(copy.id));
+    await expect(name).toHaveValue("Roberto Salas");
+  });
+
   test("the editor fills in a previous client with the keyboard and keeps the job's address", async ({ page, request }) => {
     const q = await createQuote(request, "Pintar la sala de Roberto, 40 metros");
     await request.patch(`/api/quotes/${q.id}`, { data: { details: { client: { address: "Obra nueva 5" } } } });
