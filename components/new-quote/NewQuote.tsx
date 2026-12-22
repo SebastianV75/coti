@@ -187,8 +187,9 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
   const busy = phase === "working";
+  const preparing = photoState.adding > 0;
   // What is sent is always complete: neither a photo half-way nor a recording about to start.
-  const settling = voiceNote.asking || photoState.adding > 0;
+  const settling = voiceNote.asking || preparing;
   const alreadyGenerated = phase === "done" && handedOff;
   const focused = busy || phase === "done";
 
@@ -237,7 +238,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         aria-label="Datos del trabajo"
         className={cn("flex min-w-0 flex-col gap-4 outline-none", focused && "max-lg:hidden")}
       >
-        <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy && !settling} onEdit={applyDraft} />
+        <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy && !preparing} onEdit={applyDraft} />
         {recovered && !handedOff && (
           <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
             <HistoryIcon className="shrink-0" />
@@ -266,7 +267,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
           <ExampleCoupon
             example={example}
             // Loading the example replaces what is there: with a job of one's own, it would be lost.
-            own={(ready || (settling && !loadingExample)) && !example}
+            own={(ready || (preparing && !loadingExample)) && !example}
             loading={loadingExample}
             busy={busy}
             recording={recording}
@@ -337,7 +338,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
                   ? "Termina la grabación para generarla."
                   : voiceNote.asking
                     ? "Primero dale permiso al micrófono o cancela la grabación."
-                    : photoState.adding > 0
+                    : preparing
                       ? "Preparando las fotos…"
                 : alreadyGenerated
                   ? "Ya está lista. Cambia las fotos o las notas para armar otra."
