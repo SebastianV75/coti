@@ -10,7 +10,7 @@ import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { draftRestored, EMPTY, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import { draftRestored, dropUnfinished, EMPTY, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
@@ -172,7 +172,9 @@ export default function NewQuote({ business, initialExample }: { business: strin
     }
   };
 
+  // A photo still being reduced belongs to what is being emptied or replaced.
   const startOver = () => {
+    dropUnfinished();
     reset();
     clearError();
     setExampleError(false);
@@ -235,7 +237,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         aria-label="Datos del trabajo"
         className={cn("flex min-w-0 flex-col gap-4 outline-none", focused && "max-lg:hidden")}
       >
-        <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy} onEdit={applyDraft} />
+        <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy && !settling} onEdit={applyDraft} />
         {recovered && !handedOff && (
           <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
             <HistoryIcon className="shrink-0" />
@@ -264,7 +266,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
           <ExampleCoupon
             example={example}
             // Loading the example replaces what is there: with a job of one's own, it would be lost.
-            own={ready && !example}
+            own={(ready || (settling && !loadingExample)) && !example}
             loading={loadingExample}
             busy={busy}
             recording={recording}

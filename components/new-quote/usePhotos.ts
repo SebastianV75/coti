@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { photoNotice } from "@/components/new-quote/photo-notice";
 import { currentWork, readCapture, saveCapture, type Photo } from "@/components/new-quote/capture";
 import { compressImages } from "@/lib/client/compress-image";
@@ -13,6 +13,18 @@ type Reduced = { good: File[]; rejected: string[] };
 /** Where the photos go when the screen they were added on is gone but the person already came back to it. */
 let openForm: ((reduced: Reduced) => void) | null = null;
 
+/** How many times photos were added and are still being reduced, also from a screen that was left: a quote waits for them. */
+let reducing = 0;
+const watchers = new Set<() => void>();
+const count = (change: number) => {
+  reducing += change;
+  watchers.forEach((notify) => notify());
+};
+const watchReducing = (notify: () => void) => {
+  watchers.add(notify);
+  return () => void watchers.delete(notify);
+};
+
 /** The job's photos: they are filtered, reduced and saved up to 6. */
 export function usePhotos(business: string) {
   const [{ photos, notice }, setStatus] = useState<{ photos: Photo[]; notice: string | null }>(() => ({
@@ -20,8 +32,7 @@ export function usePhotos(business: string) {
     notice: null,
   }));
 
-  /** How many times photos were added and are still being reduced. */
-  const [adding, setAdding] = useState(0);
+  const adding = useSyncExternalStore(watchReducing, () => reducing, () => 0);
 
   // On leaving, the previews of what is not kept (it already became a quote) are released.
   const shown = useRef(photos);
@@ -54,15 +65,15 @@ export function usePhotos(business: string) {
     setStatus((prev) => ({ ...prev, notice: null }));
     // All are processed: one that does not open must not take the place of a good one.
     const images = everything.filter((f) => f.type.startsWith("image/"));
-    setAdding((n) => n + 1);
+    count(1);
     const work = currentWork();
-    const compressed = await compressImages(images).finally(() => setAdding((n) => n - 1));
+    const compressed = await compressImages(images).finally(() => count(-1));
     const good = compressed.filter((f) => f !== null);
     const rejected = [
       ...everything.filter((f) => !f.type.startsWith("image/")),
       ...images.filter((_, i) => !compressed[i]),
     ].map((f) => f.name);
-    // The person signed out deleting their work, or another account came in.
+    // That work was deleted or replaced meanwhile, or another account came in.
     if (work !== currentWork()) return;
     if (openForm !== put && !own) return;
     // The screen was left while they were being reduced: they are kept with the rest, like a voice note.

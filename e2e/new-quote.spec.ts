@@ -586,11 +586,25 @@ test.describe("Nueva cotización: nothing is lost", () => {
     // Or when the person is already back: they show up, and what is written afterwards does not lose them.
     await addAndLeave();
     await page.getByRole("link", { name: "Nueva cotización" }).first().click();
-    await expect(page.getByLabel(/Nota escrita/)).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea");
+    // The quote waits for them: without this it would go out without its photo.
+    await expect(generate(page)).toBeDisabled();
     await letThrough();
     await expect(photo).toBeVisible();
+    await expect(generate(page)).toBeEnabled();
     await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Rosa");
     await expect.poll(savedPhotos).toBe(1);
+
+    // Whoever starts over does not find it later in the next job.
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await page.getByLabel("Agregar otra foto").setInputFiles(PHOTO);
+    await expect(page.getByText("Preparando las fotos…")).toBeVisible();
+    await page.getByRole("button", { name: "Empezar de cero" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Empezar de cero" }).click();
+    await letThrough();
+    await expect(page.getByText("Preparando las fotos…")).toHaveCount(0);
+    await expect(photo).toHaveCount(0);
   });
 
   test("a recording without any sound data is not taken for a voice note", async ({ page }) => {
