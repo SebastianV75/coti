@@ -247,7 +247,7 @@ function Buttons({
           {error}
         </p>
       )}
-      <div className="flex items-center gap-2 sm:justify-between">
+      <div className="flex items-center gap-2 max-sm:*:min-w-0 max-sm:*:px-4 sm:justify-between">
         {onBack ? (
           <Button type="button" variant="ghost-muted" size="lg" disabled={busy} onClick={onBack}>
             Atrás
@@ -510,7 +510,7 @@ function PricesStep({
           className="max-sm:flex-1"
         >
           {busy && <Spinner data-icon="inline-start" />}
-          {total === 0 ? "Entrar sin precios" : `Guardar ${total} ${total === 1 ? "precio" : "precios"} y cotizar`}
+          {total === 0 ? "Entrar sin precios" : "Guardar y cotizar"}
         </Button>
       </Buttons>
     </form>

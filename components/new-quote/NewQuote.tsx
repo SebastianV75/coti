@@ -181,7 +181,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1fr_420px] lg:gap-6">
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy} onEdit={applyDraft} />
         {recovered && !handedOff && (
           <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">

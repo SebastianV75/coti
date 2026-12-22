@@ -141,7 +141,7 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
           Editar cotización
         </AppLink>
       </Button>
-      <Button asChild variant="ghost-muted" className="h-11 w-full">
+      <Button asChild variant="ghost-muted" className="h-11 w-full px-2">
         <AppLink href={`/cotizacion/${quote.id}`} soon>
           Ver la cotización completa
           <ArrowRightIcon data-icon="inline-end" />
