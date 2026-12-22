@@ -653,11 +653,40 @@ test.describe("Nueva cotización: nothing is lost", () => {
     });
 
     test("another tap cancels it and a late permission does not record", async ({ page }) => {
-      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      const cancel = page.getByRole("button", { name: "Cancelar la grabación" });
+      // A double tap by accident does not cancel.
+      await page.waitForTimeout(700);
+      await cancel.click();
       await expect(generate(page)).toBeEnabled();
       await allow(page);
       await expect.poll(() => tracks(page)).toEqual(["ended"]);
       await expect(page.getByText(/Grabando/)).toHaveCount(0);
+    });
+
+    test("a voice note that comes back from the outbox is neither erased nor recorded over", async ({ page, allowConsole }) => {
+      allowConsole.push(/status of 500/);
+      await allow(page);
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      let answer: () => void = () => {};
+      const wait = new Promise<void>((resolve) => (answer = resolve));
+      await page.route("**/api/quotes", async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        await wait;
+        await route.fulfill({ status: 500, json: { error: "Algo salió mal de nuestro lado." } });
+      });
+      await generate(page).click();
+      await page.getByRole("link", { name: "Mis precios" }).first().click();
+      await expect(page).toHaveURL(/precios/);
+      answer();
+      await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+      await expect(pending(page)).toContainText("No se pudo armar");
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await page.getByRole("button", { name: "Volver a editar" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+      await allow(page);
+      await expect.poll(() => tracks(page)).toEqual(["ended", "ended"]);
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
     });
 
     test("leaving turns the microphone off even if it is allowed later", async ({ page }) => {

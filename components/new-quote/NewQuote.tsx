@@ -325,7 +325,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
               : recording
                 ? "Termina la grabación para generarla."
                 : voiceNote.asking
-                  ? "Dale permiso al micrófono, o tócalo otra vez para seguir sin grabar."
+                  ? "Primero dale permiso al micrófono o cancela la grabación."
                   : photoState.adding > 0
                     ? "Preparando las fotos…"
               : alreadyGenerated

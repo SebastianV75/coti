@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveCapture, readCapture } from "@/components/new-quote/capture";
 
 const SAVE_EVERY_MS = 3000;
+const DOUBLE_TAP_MS = 600;
 
 /** The voice note: record it with the microphone, delete it or load the example's. */
 export function useVoiceNote({
@@ -26,6 +27,11 @@ export function useVoiceNote({
   const [asking, setAsking] = useState(false);
   /** The permission may be answered late or never: only the latest request, and with the screen open, can record. */
   const request = useRef(0);
+  const askedAt = useRef(0);
+  const cancelRequest = () => {
+    request.current++;
+    setAsking(false);
+  };
 
   const live = useRef({ audio, audioUrl });
   useEffect(() => {
@@ -81,13 +87,17 @@ export function useVoiceNote({
   };
 
   const record = async () => {
-    const mine = ++request.current;
     // A second tap while the phone asks cancels it: whoever does not want to answer can still send the rest.
-    if (asking) return setAsking(false);
+    // A double tap is not that.
+    if (asking) return Date.now() - askedAt.current < DOUBLE_TAP_MS ? undefined : cancelRequest();
+    const mine = ++request.current;
+    askedAt.current = Date.now();
+    let stream: MediaStream | null = null;
+    const turnOff = () => stream?.getTracks().forEach((t) => t.stop());
     try {
       setAsking(true);
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (mine !== request.current) return stream.getTracks().forEach((t) => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (mine !== request.current) return turnOff();
       chunks.current = [];
       // Safari on iPhone does not record webm: there we use mp4.
       const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) =>
@@ -102,7 +112,7 @@ export function useVoiceNote({
       // Also when the phone stops it on its own (a call, the screen locking on iPhone).
       mr.onstop = () => {
         const voice = new Blob(chunks.current, { type });
-        stream.getTracks().forEach((t) => t.stop());
+        turnOff();
         if (timer.current) clearInterval(timer.current);
         if (!mounted.current) {
           if (voice.size > 0) void saveCapture({ audio: voice, audioUrl: URL.createObjectURL(voice) });
@@ -126,6 +136,7 @@ export function useVoiceNote({
       setSeconds(0);
       timer.current = setInterval(() => setSeconds((s) => s + 1), 1000);
     } catch {
+      turnOff();
       if (mine !== request.current) return;
       onError(
         "No se pudo usar el micrófono. Dale permiso al navegador o escribe la nota en el paso 3."
@@ -133,6 +144,12 @@ export function useVoiceNote({
     } finally {
       if (mine === request.current) setAsking(false);
     }
+  };
+
+  /** The example's note or one that comes back from the outbox: a permission answered later must not record over it. */
+  const loadSaved = (blob: Blob, durationSeconds: number) => {
+    cancelRequest();
+    load(blob, durationSeconds);
   };
 
   const finish = () => {
@@ -143,6 +160,7 @@ export function useVoiceNote({
   };
 
   const erase = () => {
+    cancelRequest();
     releaseUrl();
     setAudio(null);
     setAudioUrl(null);
@@ -158,5 +176,5 @@ export function useVoiceNote({
     if (!recorder.current) setSeconds(0);
   };
 
-  return { audio, audioUrl, seconds, recording, asking, load, record, finish, erase, eraseOnly };
+  return { audio, audioUrl, seconds, recording, asking, load: loadSaved, record, finish, erase, eraseOnly };
 }
