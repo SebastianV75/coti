@@ -18,6 +18,14 @@ The person using it quotes with a phone in hand, in full sun and sometimes weari
 
 There is only light mode.
 
+### The client's paper
+
+What the client receives (`/pagar/[id]` and the preview image of the link) belongs to the contractor, not to Coti.
+
+- **Their name is the largest at the top**, with their city and phone. Coti signs at the foot, small: "Hecha con Coti".
+- **The way to accept is always in sight.** While the accept button is off screen, `AcceptBar` shows the total and takes the client to it. It never accepts by itself: the deposit and the conditions are read first.
+- **Warranty and payment terms** are on the paper, closed in a `Collapsible` before the accept button.
+
 ## App navigation
 
 Once signed in, Coti is used like an app, not like a web page. Each screen is of one type:
@@ -88,7 +96,7 @@ Quote states take their tone from `STATUS_TONE` in [`StatusBadge`](components/St
 |---|---|
 | `components/ui/` | shadcn basics (`radix-maia` style) adapted to Coti. They know nothing about the business |
 | `components/` | Own pieces used by several screens |
-| `components/<topic>/` | Single-purpose pieces: `new-quote`, `edit-quote`, `prices`, `business`, `onboarding`, `landing` |
+| `components/<topic>/` | Single-purpose pieces: `new-quote`, `edit-quote`, `prices`, `business`, `onboarding`, `landing`, `client-ticket` |
 
 Before creating something, check whether it already exists:
 
