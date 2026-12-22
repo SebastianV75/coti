@@ -66,7 +66,8 @@ test.describe("After the deposit", () => {
     await expect(sheet).toHaveCount(0);
     expect(await message(page, "Avisarle la fecha por WhatsApp")).toContain(`El trabajo empieza el ${dayText(start)}.`);
     await client.reload();
-    await expect(client.getByText("Su trabajo empieza el")).toBeVisible();
+    // It is what the client comes back for: seen without scrolling.
+    await expect(client.getByText("Su trabajo empieza el")).toBeInViewport();
     await expect(client.getByText(dayText(start)).first()).toBeVisible();
     await noSeriousViolations(client, "main");
 
@@ -77,7 +78,7 @@ test.describe("After the deposit", () => {
     await noSeriousViolations(page, "main");
     await expectNoHorizontalOverflow(page);
     await client.reload();
-    await expect(client.getByText("Su trabajo quedó terminado")).toBeVisible();
+    await expect(client.getByText("Su trabajo quedó terminado")).toBeInViewport();
     await expect(client.getByRole("main")).toContainText(together("Saldo por pagar", mx2(7500)));
     await expect(client.getByText("032 180 00011835971 9")).toBeVisible();
     expect(await message(client, "Mandar mi comprobante")).toContain(`ya deposité el saldo de ${mx2(7500)}`);

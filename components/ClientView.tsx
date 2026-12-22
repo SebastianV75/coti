@@ -136,11 +136,8 @@ export default function ClientView({
     void fetch(`/api/pagar/${quote.id}/comprobante`, { method: "POST", keepalive: true }).catch(() => undefined);
   }
 
-  // wrap-anywhere is inherited: a very long name without spaces is broken instead of widening the page.
-  return (
-    <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
-      {/* First what is accepted: the line items, the totals and what is left to confirm. */}
-      {!closed && (
+  // The line items, the totals and what is left to confirm.
+  const paper = !closed && (
         <section aria-labelledby="quote-title" className="ticket-shadow">
           <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
             {/* The paper is the contractor's: their name goes first and large, and Coti signs at the foot. */}
@@ -229,9 +226,10 @@ export default function ClientView({
             </div>
           </div>
         </section>
-      )}
+      );
 
-      {/* The stub: the amount in ink and, below, what is left to do. */}
+  // The amount in ink and, below, what is left to do.
+  const stub = (
       <div className={cn("ticket-shadow", justAccepted && "animate-thunk [animation-delay:200ms]")}>
         <div className="edge-perforated rounded-md bg-card">
           <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
@@ -396,6 +394,14 @@ export default function ClientView({
           </div>
         </div>
       </div>
+  );
+
+  // wrap-anywhere is inherited: a very long name without spaces is broken instead of widening the page.
+  return (
+    <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
+      {/* First what is accepted. With the deposit in, first what the client comes back for: the start date or the balance. */}
+      {paid ? stub : paper}
+      {paid ? paper : stub}
 
       {!closed && !accepted && !paid && !outdated && !busy && quote.items.length > 0 && (
         <AcceptBar total={quote.total} target={acceptRef} />

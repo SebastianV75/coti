@@ -166,14 +166,14 @@ export default function QuoteActions({
    * WhatsApp button. Without a phone, wa.me would open a chat with no recipient: it is left
    * disabled and says why (the notice goes only once, below the main button).
    */
-  const waButton = (label: string, href: string | undefined, primary: boolean, onClick?: () => void) =>
+  const waButton = (label: React.ReactNode, href: string | undefined, primary: boolean, onClick?: () => void) =>
     noPhone ? (
-      <Button key={label} variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-no-phone">
+      <Button variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-no-phone">
         <WhatsAppIcon data-icon="inline-start" />
         <span className="truncate">{label}</span>
       </Button>
     ) : (
-      <Button key={label} asChild variant={primary && !asking ? "default" : "outline"} size="lg" className="w-full">
+      <Button asChild variant={primary && !asking ? "default" : "outline"} size="lg" className="w-full">
         <ExternalLink href={href} state={waState} icon={<WhatsAppIcon data-icon="inline-start" />} onClick={onClick}>
           <span className="truncate">{label}</span>
         </ExternalLink>
@@ -181,7 +181,7 @@ export default function QuoteActions({
     );
   const noPhoneNotice = noPhone && (
     <p id="wa-no-phone" className="type-caption text-center text-muted-foreground">
-      Escribe el teléfono arriba para mandarla.
+      Escribe el teléfono arriba para {finished ? "cobrarle por WhatsApp" : "mandarla"}.
     </p>
   );
 
@@ -342,7 +342,17 @@ export default function QuoteActions({
               noPhone={noPhone}
               busy={busy}
               onChange={(next) => void change(next)}
-              whatsApp={(label, primary) => waButton(label, waFollowUp, primary)}
+              whatsApp={(label, primary) =>
+                // On a phone the icon says it: with the words the label does not fit.
+                waButton(
+                  <>
+                    {label}
+                    <span className="max-sm:sr-only"> por WhatsApp</span>
+                  </>,
+                  waFollowUp,
+                  primary
+                )
+              }
             />
             {finished && noPhoneNotice}
           </>

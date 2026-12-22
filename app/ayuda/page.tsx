@@ -159,7 +159,7 @@ const topics = (notifications: boolean): Topic[] => [
         </p>
         <p>
           Al terminar, toca <b>Ya terminé el trabajo</b>. El link de tu cliente le muestra el saldo y tu cuenta, y tú le
-          escribes con <b>Cobrar el saldo por WhatsApp</b>. Cuando el dinero llegue, toca <b>Ya recibí el saldo</b>.
+          escribes con <b>Cobrar el saldo</b>. Cuando el dinero llegue, toca <b>Ya recibí el saldo</b>.
         </p>
         <p>
           Si marcaste algo por error, abajo de los botones lo corriges: <b>No he recibido el anticipo</b>,{" "}

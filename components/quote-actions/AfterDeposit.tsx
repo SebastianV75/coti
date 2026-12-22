@@ -55,7 +55,7 @@ export default function AfterDeposit({
     return (
       <>
         {started && finish}
-        {quote.startsOn && quote.startsOn >= (mxDay(new Date()) ?? "") && !noPhone && whatsApp("Avisarle la fecha por WhatsApp", !started)}
+        {quote.startsOn && quote.startsOn >= (mxDay(new Date()) ?? "") && !noPhone && whatsApp("Avisarle la fecha", !started)}
         <StartDate quote={quote} variant={quote.startsOn ? "outline" : "default"} size="lg" className="w-full" disabled={busy}>
           <CalendarDaysIcon data-icon="inline-start" />
           {quote.startsOn ? "Cambiar fecha de inicio" : "Poner fecha de inicio"}
@@ -68,7 +68,7 @@ export default function AfterDeposit({
   if (status === "finished") {
     return (
       <>
-        {whatsApp("Cobrar el saldo por WhatsApp", true)}
+        {whatsApp("Cobrar el saldo", true)}
         <Confirm
           title={`¿Ya recibiste ${money2(balance)}?`}
           text="Revisa el depósito en tu banco, o cuenta el efectivo, antes de marcarlo. Si te equivocas, lo puedes corregir."
@@ -85,7 +85,7 @@ export default function AfterDeposit({
     );
   }
 
-  return noPhone ? null : <>{whatsApp("Agradecerle por WhatsApp", false)}</>;
+  return noPhone ? null : <>{whatsApp("Agradecerle", false)}</>;
 }
 
 const UNDO: Partial<Record<QuoteStatus, { button: string; title: string; text: string }>> = {
