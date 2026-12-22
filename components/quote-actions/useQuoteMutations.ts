@@ -7,13 +7,14 @@ import { buzz } from "@/lib/client/motion";
 import { useRefresh } from "@/lib/client/refresh";
 import { deleteQuote, OFFLINE_ERROR, patchQuote } from "@/lib/client/api";
 import { changeStatus, notMarkedAsSent } from "@/lib/client/send";
+import { statusBefore, statusOnFinish } from "@/lib/job-progress";
 import type { Quote, QuoteStatus } from "@/lib/types";
 
 /**
  * Status, what is being saved and the mutations of the quote actions card: change status (optimistic, with
  * rollback), renew and erase. `actionsRef` goes on the container whose focus moves on to the next action.
  */
-export function useQuoteMutations(quote: Pick<Quote, "id" | "folio" | "status">) {
+export function useQuoteMutations(quote: Quote) {
   const router = useRouter();
   const refresh = useRefresh();
   const [status, setStatus] = useState<QuoteStatus>(quote.status);
@@ -46,22 +47,42 @@ export function useQuoteMutations(quote: Pick<Quote, "id" | "folio" | "status">)
     // The ones confirmed in a dialog stay out of this block and also disappear.
     const hadFocus =
       next === "lost" ||
-      next === "deposit_paid" || (actionsRef.current?.contains(document.activeElement) ?? false);
+      next === "deposit_paid" || next === "finished" || next === "closed" || (actionsRef.current?.contains(document.activeElement) ?? false);
     // The next step shows up immediately; if the server does not save it, it is reverted and a notice is shown.
     const before = status;
     setPending("change");
     focusNext.current = hadFocus;
-    setStatus(next);
+    setStatus(next === "finished" ? statusOnFinish(quote) : next);
     const r = await changeStatus(quote.id, next);
     if (r.ok) {
-      // The two changes that move money: a buzz on top of "Qué sigue", which already says it.
-      if (next === "accepted" || next === "deposit_paid") buzz();
+      // The changes that move money: a buzz on top of "Qué sigue", which already says it.
+      if (next === "accepted" || next === "deposit_paid" || next === "closed") buzz();
       refresh();
     } else {
       focusNext.current = hadFocus;
       setStatus(before);
       if (before === "draft" && next === "sent") notMarkedAsSent(r, () => void change("sent"));
       else toast.error(r.title, { description: r.detail });
+    }
+    setPending(null);
+  }
+
+  /** Corrects the current step: the server only does it if this is still the status. */
+  async function undo() {
+    const step = status;
+    const before = statusBefore({ ...quote, status });
+    if (!before) return;
+    setPending("change");
+    focusNext.current = true;
+    setStatus(before);
+    const r = await patchQuote(quote.id, { undo: step });
+    if (r.ok) {
+      toast.success("Corregido", { description: "Quedó en el historial." });
+      refresh();
+    } else {
+      setStatus(step);
+      if (r.offline) toast.error(OFFLINE_ERROR.title, { description: OFFLINE_ERROR.detail });
+      else toast.error("No se pudo corregir", { description: r.error });
     }
     setPending(null);
   }
@@ -102,6 +123,7 @@ export function useQuoteMutations(quote: Pick<Quote, "id" | "folio" | "status">)
     initialStatus,
     actionsRef,
     change,
+    undo,
     renew,
     erase,
   };

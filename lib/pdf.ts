@@ -9,8 +9,9 @@ import {
 } from "pdf-lib";
 import type { Quote } from "./types";
 import { tradeLabel } from "./catalog";
-import { EMOJI, calculationText, longDate, money2, number, mxPhone, TEXT } from "./format";
+import { EMOJI, calculationText, dayText, longDate, money2, number, mxPhone, TEXT } from "./format";
 import { clientMissing } from "./client-details";
+import { depositIn } from "./job-progress";
 import { termsOf, publicUrl, type BusinessProfile } from "./business";
 import { totalInWords } from "./number-to-words";
 
@@ -286,7 +287,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   for (const l of wrapText(regular, 9.5, quote.job?.description || "Trabajo descrito con el cliente", R - colB)) {
     right.push({ font: regular, text: l, size: 9.5, color: INK });
   }
-  right.push({ font: regular, text: `Inicio: ${quote.job?.timing || TEXT.noDate}`, size: 9.5, color: MUTED });
+  right.push({ font: regular, text: `Inicio: ${quote.startsOn && depositIn(quote.status) ? dayText(quote.startsOn) : quote.job?.timing || TEXT.noDate}`, size: 9.5, color: MUTED });
 
   // The 12 pt lines (name, trade) go down 15; the 9.5 pt ones, 12.5.
   const lower = (l: Line, next: Line | undefined) => (l.size === 12 && next?.size === 12 ? 14 : l.size === 12 ? 15 : 12.5);
@@ -371,11 +372,15 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   rect(M, y - boxH, 4, boxH, ACCENT);
   put(bold, quote.depositRule.type === "percent" ? `ANTICIPO PARA ARRANCAR · ${quote.depositRule.value}%` : "ANTICIPO PARA ARRANCAR", M + 18, y - 17, 7.5, ACCENT);
   put(bold, money2(quote.deposit), M + 18, y - 40, 20, INK);
-  putRight(regular, TEXT.balance, R - 14, y - 17, 8.5, MUTED);
+  putRight(regular, quote.status === "closed" ? "Saldo pagado" : quote.status === "finished" ? "Saldo por pagar" : TEXT.balance, R - 14, y - 17, 8.5, MUTED);
   putRight(bold, money2(balance), R - 14, y - 32, 12, INK);
-  if (quote.status === "deposit_paid") {
+  if (quote.status === "finished" && payUrl) {
+    const lead = "Anticipo pagado. Cómo dar el saldo:";
+    put(regular, lead, M + 18, y - 60, 8.5, MUTED);
+    link(payUrl, payUrl, M + 18 + width(regular, 8.5, lead) + 5, y - 60, 8.5);
+  } else if (depositIn(quote.status)) {
     // Already paid: the link would only confuse whoever opens it again.
-    put(bold, "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
+    put(bold, quote.status === "closed" ? "Pagada por completo" : "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
   } else if (payUrl) {
     const lead = quote.status === "accepted" ? "Aceptada. Cómo dar el anticipo:" : "Acepte la cotización aquí:";
     put(regular, lead, M + 18, y - 60, 8.5, MUTED);

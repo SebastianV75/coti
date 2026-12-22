@@ -8,6 +8,8 @@ import ExternalLink from "@/components/ExternalLink";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { money2 } from "@/lib/format";
+import { balanceOf } from "@/lib/job-progress";
+import type { QuoteStatus } from "@/lib/types";
 import { reminderMessage, type ReminderQuote } from "@/lib/follow-up";
 import { useRefresh } from "@/lib/client/refresh";
 import { changeStatus, paymentLink, useOrigin } from "@/lib/client/send";
@@ -15,8 +17,8 @@ import { waLink } from "@/lib/whatsapp";
 
 /**
  * The dashboard's shortcuts to what is done most often with a quote, without opening it: the
- * WhatsApp reminder (reply or deposit) and marking the deposit as received. They are visible
- * buttons, never a hidden gesture, and marking the deposit asks first because it cannot be undone.
+ * WhatsApp reminder (reply, deposit or balance) and marking the money as received. They are visible
+ * buttons, never a hidden gesture, and marking money asks first.
  */
 
 type ButtonProps = Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "className" | "children">;
@@ -55,14 +57,15 @@ export function ReminderButton({
   );
 }
 
-/** "Ya recibí el anticipo", with the same question the quote screen asks. Dialog loads on demand. */
-export function MarkDepositButton({
+/** "Ya recibí el anticipo" or, once the job is finished, "Ya recibí el saldo", with the same question the quote screen asks. Dialog loads on demand. */
+export function MarkPaidButton({
   quote,
   label,
   children,
   ...button
-}: ButtonProps & { quote: { id: string; folio: string; deposit: number; client: { name: string } }; label?: string }) {
+}: ButtonProps & { quote: { id: string; folio: string; status: QuoteStatus; total: number; deposit: number; client: { name: string } }; label?: string }) {
   const refresh = useRefresh();
+  const isBalance = quote.status === "finished";
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   // Busy until the page is read again: before that the button would offer the same deposit twice.
@@ -91,10 +94,12 @@ export function MarkDepositButton({
 
   async function confirm() {
     setSaving(true);
-    const r = await changeStatus(quote.id, "deposit_paid");
+    const r = await changeStatus(quote.id, isBalance ? "closed" : "deposit_paid");
     setSaving(false);
     if (r.ok) {
-      toast.success("Anticipo confirmado", { description: `${quote.client.name || quote.folio}: el trabajo quedó apartado.` });
+      toast.success(isBalance ? "Saldo confirmado" : "Anticipo confirmado", {
+        description: `${quote.client.name || quote.folio}: el trabajo quedó ${isBalance ? "pagado" : "apartado"}.`,
+      });
       startRefresh(refresh);
     } else {
       toast.error(r.title, { description: r.detail });
@@ -123,8 +128,8 @@ export function MarkDepositButton({
         <Dialog
           open={open}
           onOpenChange={setOpen}
-          title={`¿Ya recibiste ${money2(quote.deposit)}?`}
-          text={`Revisa el depósito de ${quote.client.name || "tu cliente"} (${quote.folio}) en tu banco antes de marcarlo. Después ya no se puede cambiar.`}
+          title={`¿Ya recibiste ${money2(isBalance ? balanceOf(quote) : quote.deposit)}?`}
+          text={`Revisa el depósito de ${quote.client.name || "tu cliente"} (${quote.folio}) en tu banco antes de marcarlo. Si te equivocas, lo puedes corregir.`}
           cancel="Todavía no"
           action="Sí, ya lo recibí"
           onConfirm={() => void confirm()}

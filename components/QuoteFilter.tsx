@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 type Filter = "all" | QuoteStatus;
 
 /* Filter order: the path of a quote, with "Perdida" at the end. */
-const ORDER: QuoteStatus[] = ["draft", "sent", "accepted", "deposit_paid", "lost"];
+const ORDER: QuoteStatus[] = ["draft", "sent", "accepted", "deposit_paid", "finished", "closed", "lost"];
 
 /** With more rows than this, the list no longer fits on a phone screen and the search box appears. */
 export const SEARCH_FROM = 5;

@@ -48,6 +48,7 @@ export default function CompleteDetails({
   clients = [],
   saved,
   copy = false,
+  forBalance = false,
 }: {
   quoteId: Quote["id"];
   absent: { name: boolean; phone: boolean };
@@ -65,6 +66,8 @@ export default function CompleteDetails({
   saved: Quote["client"];
   /** The quote is a copy: nothing was missing from a note, it just has no client yet. */
   copy?: boolean;
+  /** The job is finished: what is missing is needed to ask for the balance, not to send the quote. */
+  forBalance?: boolean;
 }) {
   const refresh = useRefresh();
   const uid = useId();
@@ -180,7 +183,9 @@ export default function CompleteDetails({
             agreedTotal && newLineItems.length
               ? "Se quitó el total acordado, porque era sin estos conceptos. Vuelve a ponerlo en Ajustar total."
               : contact.phone
-                ? "Ya puedes mandarla por WhatsApp."
+                ? forBalance
+                  ? "Ya puedes escribirle por WhatsApp."
+                  : "Ya puedes mandarla por WhatsApp."
                 : "Coti actualizó la cotización.",
         });
         setValues({});
@@ -206,7 +211,7 @@ export default function CompleteDetails({
             Coti pregunta
           </p>
           <h2 id={`${uid}-title`} className="type-heading text-foreground">
-            Coti necesita {total === 1 ? "1 dato" : `${total} datos`} para mandarla
+            Coti necesita {total === 1 ? "1 dato" : `${total} datos`} para {forBalance ? "cobrar el saldo" : "mandarla"}
           </h2>
           <p className="type-body-sm text-muted-foreground">
             {copy

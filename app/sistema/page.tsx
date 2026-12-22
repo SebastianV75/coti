@@ -204,6 +204,8 @@ const STATUSES: [QuoteStatus, string][] = [
   ["sent", "Ya la tiene el cliente. Hay que dar seguimiento."],
   ["accepted", "El cliente dijo que sí. Falta cobrar el anticipo."],
   ["deposit_paid", "Anticipo en la cuenta. Fecha apartada."],
+  ["finished", "Trabajo terminado. Falta cobrar el saldo."],
+  ["closed", "Saldo en la cuenta. Trabajo cerrado."],
   ["lost", "El cliente no siguió adelante."],
 ];
 
