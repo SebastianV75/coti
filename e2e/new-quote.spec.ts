@@ -667,36 +667,40 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await dialog.getByRole("button", { name: "Cancelar" }).click();
   });
 
-  test("what is deleted when signing out does not come back, even with another tab recording", async ({ page, context, allowConsole }) => {
-    allowConsole.push(/ERR_FAILED/);
-    const other = await context.newPage();
-    await other.goto("/nueva");
-    await other.getByRole("button", { name: "Grabar nota de voz" }).click();
-    await expect(other.getByText(/Grabando 0:0[4-9]/)).toBeVisible();
+  for (const notice of [true, false]) {
+    test(`what is deleted when signing out does not come back with another tab recording, ${notice ? "told" : "not told"} about it`, async ({ page, context, allowConsole }) => {
+      allowConsole.push(/ERR_FAILED/);
+      // Without the notice, the recording tab only finds out when it tries to save.
+      if (!notice) await context.addInitScript(() => Reflect.deleteProperty(window, "BroadcastChannel"));
+      const other = await context.newPage();
+      await other.goto("/nueva");
+      await other.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(other.getByText(/Grabando 0:0[4-9]/)).toBeVisible();
 
-    await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Borrador en un teléfono prestado");
-    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
-    // The session cannot be closed: the account stays open, but what was deleted is gone.
-    await page.route("**/api/acceso/salir", (route) => route.abort("failed"));
-    await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
-    const reloaded = other.waitForEvent("load");
-    await page.getByRole("alertdialog").getByRole("button", { name: "Borrar y cerrar sesión" }).click();
-    await expect(page.getByText("No se pudo cerrar la sesión")).toBeVisible();
-    await reloaded;
+      await page.goto("/nueva");
+      await page.getByLabel(/Nota escrita/).fill("Borrador en un teléfono prestado");
+      await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
+      // The session cannot be closed: the account stays open, but what was deleted is gone.
+      await page.route("**/api/acceso/salir", (route) => route.abort("failed"));
+      await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+      const reloaded = other.waitForEvent("load");
+      await page.getByRole("alertdialog").getByRole("button", { name: "Borrar y cerrar sesión" }).click();
+      await expect(page.getByText("No se pudo cerrar la sesión")).toBeVisible();
+      await reloaded;
 
-    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
-    // Longer than what a recording takes to be saved again.
-    await page.waitForTimeout(3500);
-    for (const tab of [page, other]) {
-      await tab.goto("/nueva");
-      await tab.waitForLoadState("networkidle");
-      await expect(tab.getByLabel(/Nota escrita/)).toHaveValue("");
-      await expect(tab.getByText("Borrador recuperado.")).toHaveCount(0);
-      await expect(tab.getByText(/Nota grabada/)).toHaveCount(0);
-    }
-  });
+      await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+      await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+      // Longer than what a recording takes to be saved again.
+      await page.waitForTimeout(3500);
+      for (const tab of [page, other]) {
+        await tab.goto("/nueva");
+        await tab.waitForLoadState("networkidle");
+        await expect(tab.getByLabel(/Nota escrita/)).toHaveValue("");
+        await expect(tab.getByText("Borrador recuperado.")).toHaveCount(0);
+        await expect(tab.getByText(/Nota grabada/)).toHaveCount(0);
+      }
+    });
+  }
 
   test("on a phone, the camera opens with a single tap and the example does not replace a job of one's own", async ({ page }, info) => {
     await page.goto("/nueva");
