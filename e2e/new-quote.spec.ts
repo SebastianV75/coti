@@ -454,6 +454,107 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText(/Nota grabada/)).toBeVisible();
   });
 
+  test("if the app dies while recording, what was said up to then is not lost", async ({ page, context }) => {
+    // Without the notice of going to the background: a crash or a dead battery gives none.
+    await page.addInitScript(() => (MediaRecorder.prototype.requestData = () => {}));
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[4-9]/)).toBeVisible();
+    await page.close();
+
+    const again = await context.newPage();
+    await again.goto("/nueva");
+    await expect(again.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(again.getByText(/Nota grabada · [3-9] s/)).toBeVisible();
+    // It is audio that plays, with its length, not a loose piece.
+    const player = again.locator("audio");
+    await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(2);
+    await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeLessThan(12);
+    await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.currentTime)).toBe(0);
+    await expect(generate(again)).toBeEnabled();
+  });
+
+  test("a recording without any sound data is not taken for a voice note", async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;
+    });
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText("Grabando 0:01")).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/No se grabó ningún sonido/)).toBeVisible();
+    await expect(page.getByText(/Nota grabada/)).toHaveCount(0);
+    await expect(generate(page)).toBeDisabled();
+  });
+
+  test("with no space for the outbox, reloading offline work brings the draft back and it is not duplicated", async ({ page, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    const note = "Resanar la fachada de Mariana, 18 metros";
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+        if (String(key).startsWith("outbox/")) throw new DOMException("No space", "QuotaExceededError");
+        return put.call(this, value, key);
+      };
+    });
+    // The server builds it, but the answer never reaches the phone.
+    let lost = 0;
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST" || lost > 0) return route.continue();
+      lost++;
+      await route.fetch();
+      await route.abort("failed");
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill(note);
+    await generate(page).click();
+    await expect(pending(page)).toContainText("no cierres Coti");
+
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue(note);
+    await generate(page).click();
+    await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
+    expect(await countWith(page, note)).toBe(1);
+  });
+
+  test("the same draft open in two tabs gives a single quote", async ({ page, context }) => {
+    const note = "Cambiar la chapa de Rogelio, 1 pieza";
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill(note);
+    const other = await context.newPage();
+    await other.goto("/nueva");
+    await expect(other.getByLabel(/Nota escrita/)).toHaveValue(note);
+    for (const tab of [page, other]) {
+      await generate(tab).click();
+      await expect(tab.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
+    }
+    expect(await countWith(page, note)).toBe(1);
+  });
+
+  test("if it fails when the next job is already being written, neither of the two is lost", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 500/);
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await wait;
+      await route.fulfill({ status: 500, json: { error: "Algo salió mal de nuestro lado." } });
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Podar el jardín de Óscar");
+    answer();
+    await expect(pending(page)).toContainText("No se pudo armar");
+    await expect(pending(page)).toContainText("Poner azulejo en el baño de Irma");
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Podar el jardín de Óscar");
+  });
+
   test("without signal it stays waiting, frees the form and goes out on its own when it returns", async ({ page, context, allowConsole }) => {
     allowConsole.push(/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/);
     const note = "Pintar la barda de Lucía, 31 metros";

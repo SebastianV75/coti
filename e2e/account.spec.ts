@@ -110,8 +110,11 @@ test.describe("New account", () => {
     await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
     arrive();
 
-    await page.getByRole("button", { name: /Cambiar las condiciones/ }).click();
-    await expect(page.getByRole("button", { name: /Cerrar las condiciones/ })).toBeVisible();
+    // The scripts have just arrived: a tap can still land before the page responds.
+    await expect(async () => {
+      await page.getByRole("button", { name: /Cambiar las condiciones/ }).click({ timeout: 1000 });
+      await expect(page.getByRole("button", { name: /Cerrar las condiciones/ })).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await page.getByLabel("Ciudad").fill("Guadalajara");
     await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Azoteas del Valle");
     await page.getByRole("button", { name: "Continuar" }).click();
@@ -188,6 +191,69 @@ test.describe("Each business sees only its own", () => {
 
     // The API rules (404 on read, change and delete; empty list) are in tests/unit/api.test.ts.
     expect((await page.goto(`/cotizacion/${ID.enviada}`))?.status()).toBe(404);
+  });
+
+  test("signing out with a quote waiting: it is kept for its account, out of sight of another, or deleted", async ({ client: page, allowConsole }, info) => {
+    test.setTimeout(90_000);
+    allowConsole.push(/ERR_FAILED/);
+    const note = "Pintar el portón de Beatriz, 9 metros";
+    const [mine, theirs] = [newEmail(info.project.name), newEmail(info.project.name)];
+    const business = { name: "Pinturas Bravo", phone: "33 1111 2222", city: "Tepic", validityDays: 15, depositPct: 50, paymentTerms: "50%", warranty: "Sin garantía", contactName: "", industry: "", rfc: "", email: "", bank: "", clabe: "", accountHolder: "" };
+    const concepts = [{ concept: "Pintura de portón", category: "Pintura", unit: "m²", price: 120 }];
+    const enter = async (email: string, isNew: boolean) => {
+      await page.goto("/entrar");
+      await signIn(page, email);
+      if (isNew) {
+        await expect(page).toHaveURL(/\/bienvenida$/);
+        expect((await page.request.put("/api/negocio", { data: business })).ok()).toBe(true);
+        expect((await page.request.post("/api/bienvenida", { data: { concepts } })).ok()).toBe(true);
+      } else await expect(page).not.toHaveURL(/entrar/);
+    };
+    const signOut = () => page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+    const signedOut = () => expect(page.getByRole("link", { name: "Crear mi cuenta" }).first()).toBeVisible();
+    const field = page.getByLabel(/Nota escrita/);
+
+    await enter(mine, true);
+    await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+    await page.goto("/nueva");
+    await field.fill(note);
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(page.getByRole("region", { name: "Cotizaciones por mandar" })).toBeVisible();
+    await page.goto("/negocio");
+    await signOut();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("hay 1 cotización por mandar");
+    await expectNoHorizontalOverflow(page);
+    await dialog.getByRole("button", { name: "Guardar y cerrar sesión" }).click();
+    await signedOut();
+    await page.unroute("**/api/quotes");
+
+    // Another account on the same phone: it does not see it, and with nothing of its own it signs out without questions.
+    await enter(theirs, true);
+    await page.goto("/nueva");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("region", { name: "Cotizaciones por mandar" })).toHaveCount(0);
+    expect(((await (await page.request.get("/api/quotes")).json()) as { quotes: unknown[] }).quotes).toHaveLength(0);
+    // Its draft, on the other hand, is deleted on request.
+    await field.fill("Borrador en un teléfono prestado");
+    await page.goto("/negocio");
+    await signOut();
+    await expect(dialog).toContainText("hay un borrador sin generar");
+    await dialog.getByRole("button", { name: "Borrar y cerrar sesión" }).click();
+    await signedOut();
+
+    // Back in its account it goes out on its own, once.
+    await enter(mine, false);
+    await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    expect(((await (await page.request.get("/api/quotes")).json()) as { quotes: unknown[] }).quotes).toHaveLength(1);
+    await page.goto("/negocio");
+    await signOut();
+    await signedOut();
+
+    await enter(theirs, false);
+    await page.goto("/nueva");
+    await page.waitForLoadState("networkidle");
+    await expect(field).toHaveValue("");
   });
 
   test("signed out, pages redirect to sign in and the API responds 401", { tag: "@smoke" }, async ({ client: page }) => {
