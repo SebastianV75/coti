@@ -13,6 +13,8 @@ const TIME = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, hour: "numeric", m
 export const VISIT_WINDOW_MS = 30 * 60_000;
 /** How long the page has to be on screen to count: a tap by mistake does not. */
 export const VISIT_DWELL_MS = 2_000;
+/** The owner's "Vista del cliente" link carries it: on an iPhone the installed app and Safari do not share the session. */
+export const OWNER_PREVIEW = "vista";
 /** From this many visits without an answer, a call works better than another message. */
 export const VIEWS_TO_CALL = 3;
 

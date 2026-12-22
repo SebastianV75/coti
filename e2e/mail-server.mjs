@@ -1,10 +1,10 @@
 // Minimal mail server for the suite: it receives over SMTP what the app sends and
-// shows it over HTTP (GET /last?to=address). It forwards nothing.
+// shows it over HTTP (GET /last?to=address, or /all?to=address with the raw messages). It forwards nothing.
 import http from "node:http";
 import net from "node:net";
 
 const [smtp, web] = process.argv.slice(2).map(Number);
-/** @type {{ to: string; subject: string }[]} */
+/** @type {{ to: string; subject: string; raw: string }[]} */
 const emails = [];
 
 net
@@ -23,11 +23,12 @@ net
         pending = pending.slice(end + 2);
         if (data) {
           if (line !== ".") {
-            data.push(line);
+            // SMTP doubles the dot of a line that starts with one (a CSS class, for example).
+            data.push(line.startsWith(".") ? line.slice(1) : line);
             continue;
           }
           // The subject is enough, it carries the code; with accents it arrives encoded (=?UTF-8?Q?…?=).
-          emails.push({ to, subject: /^Subject: (.*)$/im.exec(data.join("\n"))?.[1] ?? "" });
+          emails.push({ to, subject: /^Subject: (.*)$/im.exec(data.join("\n"))?.[1] ?? "", raw: data.join("\r\n") });
           data = null;
           say("250 received");
         } else if (/^(EHLO|HELO)/i.test(line)) say("250 coti-e2e");
@@ -48,9 +49,9 @@ net
 
 http
   .createServer((req, res) => {
-    const to = new URL(req.url, "http://localhost").searchParams.get("to");
-    const email = emails.findLast((e) => e.to === to);
+    const url = new URL(req.url, "http://localhost");
+    const received = emails.filter((e) => e.to === url.searchParams.get("to"));
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(email ?? null));
+    res.end(JSON.stringify(url.pathname === "/all" ? received : (received.at(-1) ?? null)));
   })
   .listen(web);
