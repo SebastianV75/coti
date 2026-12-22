@@ -42,7 +42,7 @@ describe("conceptoInputSchema", () => {
   const ok = { concept: "Carga de gas R410", category: "Climas", unit: "kg", price: "$450" };
 
   it("normalizes unit, amounts and text", () => {
-    const r = conceptInputSchema.parse({ ...ok, unit: "Kgs", cost: "" , concept: "  Carga   de gas <R410> " });
+    const r = conceptInputSchema.parse({ ...ok, unit: "Kgs", cost: "" , concept: "  Carga   de gas R410 " });
     expect(r).toEqual({ concept: "Carga de gas R410", category: "Climas", unit: "kg", price: 450 });
     expect(conceptInputSchema.parse({ ...ok, unit: "pza", cost: "300" })).toMatchObject({ unit: "pieza", cost: 300 });
     expect(conceptInputSchema.parse({ ...ok, unit: "jornada" }).unit).toBe("día");
@@ -56,11 +56,13 @@ describe("conceptoInputSchema", () => {
     };
     expect(msg({ unit: "galaxia" })).toMatch(/Unidad no reconocida: usa m², ml/);
     expect(msg({ price: 0 })).toMatch(/mayor que cero/);
-    expect(msg({ price: CATALOG_LIMITS.priceMax + 1 })).toMatch(/no puede pasar/);
+    expect(msg({ price: "99999999" })).toBe("El precio no puede pasar de $1,000,000.");
     expect(msg({ cost: -5 })).toMatch(/negativo/);
     expect(msg({ concept: "x" })).toMatch(/Escribe el concepto/);
     expect(msg({ concept: "a".repeat(CATALOG_LIMITS.concept + 1) })).toMatch(/no puede pasar de 120/);
     expect(msg({ category: "" })).toMatch(/Escribe la categoría/);
+    expect(msg({ concept: "<b>negrita</b>" })).toBe("Quita los signos < y > del concepto.");
+    expect(msg({ category: "Climas <1" })).toBe("Quita los signos < y > de la categoría.");
   });
 });
 
@@ -120,6 +122,12 @@ describe("parseListaPegada", () => {
       "4: El precio debe ser mayor que cero.",
       "5: Repetido: ya viene más arriba en lo que pegaste.",
     ]);
+  });
+
+  it("explains how to separate the columns when they come separated by spaces", () => {
+    const r = parsePastedList("Codo pieza 35\nTubo de cobre ml 120");
+    expect(r.valid).toEqual([]);
+    expect(r.rows.map((f) => (f.ok ? "" : f.reason))).toEqual(Array(2).fill(expect.stringMatching(/coma, punto y coma o tabulador/)));
   });
 
   it("warns about the concepts already in the list", () => {

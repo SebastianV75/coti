@@ -9,7 +9,7 @@ import {
 } from "pdf-lib";
 import type { Quote } from "./types";
 import { tradeLabel } from "./catalog";
-import { calculationText, longDate, money2, number, mxPhone, TEXT } from "./format";
+import { EMOJI, calculationText, longDate, money2, number, mxPhone, TEXT } from "./format";
 import { clientMissing } from "./client-details";
 import { termsOf, publicUrl, type BusinessProfile } from "./business";
 import { totalInWords } from "./number-to-words";
@@ -80,8 +80,6 @@ const SWAPS: Record<string, string> = {
   " ": " ",
 };
 
-// Emojis and their modifiers: removed, not drawn as "?".
-const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}‍︎️⃣]|[\u{1f1e6}-\u{1f1ff}]/gu;
 const SYMBOLS = /[✓✔✗✘✕]/gu;
 
 /**

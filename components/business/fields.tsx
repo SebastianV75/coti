@@ -25,20 +25,23 @@ type Def = {
   autoComplete?: string;
 };
 
+/** Room for what gets pasted with spaces, hyphens or an extension: cutting it in silence would hide the mistake. */
+const PASTED_MAX = 60;
+
 const DEFS: Record<FieldKey, Def> = {
   name: { label: "Nombre del negocio", max: BUSINESS_LIMITS.name, autoComplete: "organization", help: "Si no tienes uno, pon tu nombre." },
   contactName: { label: "Responsable (opcional)", max: BUSINESS_LIMITS.contactName, autoComplete: "name" },
-  phone: { label: "WhatsApp del negocio", max: BUSINESS_LIMITS.phone, inputMode: "tel", autoComplete: "tel", help: "Para que tu cliente te escriba." },
+  phone: { label: "WhatsApp del negocio", max: PASTED_MAX, inputMode: "tel", autoComplete: "tel", help: "Para que tu cliente te escriba." },
   city: { label: "Ciudad", max: BUSINESS_LIMITS.city, autoComplete: "address-level2" },
   industry: { label: "Giro (opcional)", max: BUSINESS_LIMITS.industry, help: "Por ejemplo, «Climas y refrigeración»." },
-  rfc: { label: "RFC (opcional)", max: BUSINESS_LIMITS.rfc },
+  rfc: { label: "RFC (opcional)", max: PASTED_MAX },
   email: { label: "Correo para tus clientes (opcional)", max: BUSINESS_LIMITS.email, inputMode: "email", autoComplete: "email" },
   validityDays: { label: "Vigencia de la cotización (días)", max: 3, inputMode: "numeric", help: "Después, tu cliente ya no la puede aceptar." },
   depositPct: { label: "Anticipo (% del total)", max: 3, inputMode: "numeric", help: "Para las nuevas. En cada una lo puedes cambiar." },
   paymentTerms: { label: "Condiciones de pago", max: BUSINESS_LIMITS.paymentTerms, multiline: true, help: "Sin porcentaje: el anticipo ya sale aparte." },
   warranty: { label: "Garantía", max: BUSINESS_LIMITS.warranty, multiline: true, help: "Sale en el PDF." },
   bank: { label: "Banco (opcional)", max: BUSINESS_LIMITS.bank },
-  clabe: { label: "CLABE (opcional)", max: 24, inputMode: "numeric", help: "18 dígitos." },
+  clabe: { label: "CLABE (opcional)", max: PASTED_MAX, inputMode: "numeric", help: "18 dígitos." },
   accountHolder: { label: "A nombre de (opcional)", max: BUSINESS_LIMITS.accountHolder },
 };
 

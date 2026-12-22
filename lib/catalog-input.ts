@@ -32,8 +32,9 @@ const textSchema = (field: string, max: number) =>
   z
     .string(messages(`${field} debe ser texto.`, `Falta ${field}.`))
     .max(max * 4, `${field} es demasiado largo.`)
-    // No < >: these texts reach the AI prompt inside <catalogo> (see lib/security/catalog-prompt.ts).
-    .transform((s) => cleanText(s.replace(/[<>]/g, ""), Number.MAX_SAFE_INTEGER))
+    // These texts reach the AI prompt inside <catalogo> (see lib/security/catalog-prompt.ts).
+    .refine((s) => !/[<>]/.test(s), `Quita los signos < y > ${field === "el concepto" ? "del concepto" : `de ${field}`}.`)
+    .transform((s) => cleanText(s, Number.MAX_SAFE_INTEGER))
     .pipe(
       z
         .string()

@@ -4,7 +4,7 @@ import * as React from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { normalizeSearch } from "@/lib/search";
+import { matchesNumber, normalizeSearch } from "@/lib/search";
 import type { QuoteStatus } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ const ORDER: QuoteStatus[] = ["draft", "sent", "accepted", "deposit_paid", "lost
 export const SEARCH_FROM = 5;
 
 /** What the search box needs from each row: `id` is the `data-id` of its `<li>`. */
-export type SearchableRow = { id: string; status: QuoteStatus; text: string };
+export type SearchableRow = { id: string; status: QuoteStatus; text: string; phone: string; amount: string };
 
 /*
  * Filter by status of the dashboard list. The rows are painted by the server
@@ -27,7 +27,7 @@ export type SearchableRow = { id: string; status: QuoteStatus; text: string };
  * The active button's background slides to the new one (200 ms, ease-out): it is used
  * many times, so it is short and does not animate the rows.
  *
- * The search box (name, folio or job) follows the same idea: rows that do not match are
+ * The search box (name, folio, job, phone or total) follows the same idea: rows that do not match are
  * hidden with a CSS rule by `data-id`, without repainting the list.
  */
 export default function QuoteFilter({
@@ -54,7 +54,7 @@ export default function QuoteFilter({
     const matched: typeof indexed = [];
     const notMatched: typeof indexed = [];
     for (const r of indexed) {
-      if (words.every((w) => r.norm.includes(w))) matched.push(r);
+      if (words.every((w) => r.norm.includes(w)) || matchesNumber(r, term)) matched.push(r);
       else notMatched.push(r);
     }
     return { matches: matched, hidden: notMatched };
@@ -113,7 +113,7 @@ export default function QuoteFilter({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Buscar cotización"
-              placeholder="Buscar por cliente, folio o trabajo"
+              placeholder="Cliente, folio, trabajo, teléfono o total"
               enterKeyHint="search"
               autoComplete="off"
               className="pl-10"

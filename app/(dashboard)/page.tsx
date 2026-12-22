@@ -22,6 +22,7 @@ import { money2, shortDate } from "@/lib/format";
 import { TRADE_LABEL } from "@/lib/catalog";
 import { forgottenDrafts, draftDetail, followUpStatus, nextStep, pendingFollowUps } from "@/lib/follow-up";
 import { normalizePhone } from "@/lib/client-details";
+import { searchNumbers } from "@/lib/search";
 import { requireBusiness, currentSession } from "@/lib/session";
 import { LANDING, pageMetadata } from "@/lib/seo";
 
@@ -85,6 +86,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     id: q.id,
     status: q.status,
     text: [q.client.name, q.folio, TRADE_LABEL[q.job.trade] || q.job.trade, q.job.description].join(" "),
+    ...searchNumbers(q.client.phone, q.total),
   }));
   const pendingItems = pendingFollowUps(quotes);
   const followUp: FollowUpItem[] = pendingItems.map(({ quote: q, daysSinceSent }) => ({
