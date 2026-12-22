@@ -96,8 +96,12 @@ export async function erase(prefixes: string[]): Promise<void> {
         if (marked) started = { mark };
       };
     });
-  // On a full phone the mark may not fit: deleting matters more.
-  await remove(true).catch(() => remove(false));
+  await remove(true).catch(async () => {
+    // On a full phone the mark may not fit until the rest is gone. The second pass also deletes what another tab saved
+    // in between. If not even the mark fits then, neither does a capture.
+    await remove(false);
+    await remove(true).catch(() => {});
+  });
 }
 
 /** What is saved under the keys that start with `prefix`, without the prefix. */

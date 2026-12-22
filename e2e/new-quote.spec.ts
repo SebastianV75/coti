@@ -667,11 +667,22 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await dialog.getByRole("button", { name: "Cancelar" }).click();
   });
 
-  for (const notice of [true, false]) {
-    test(`what is deleted when signing out does not come back with another tab recording, ${notice ? "told" : "not told"} about it`, async ({ page, context, allowConsole }) => {
+  for (const how of ["told about it", "not told about it", "not told and with the phone full"]) {
+    test(`what is deleted when signing out does not come back with another tab recording, ${how}`, async ({ page, context, allowConsole }) => {
       allowConsole.push(/ERR_FAILED/);
       // Without the notice, the recording tab only finds out when it tries to save.
-      if (!notice) await context.addInitScript(() => Reflect.deleteProperty(window, "BroadcastChannel"));
+      if (how !== "told about it") await context.addInitScript(() => Reflect.deleteProperty(window, "BroadcastChannel"));
+      if (how.endsWith("full")) {
+        await context.addInitScript(() => {
+          const put = IDBObjectStore.prototype.put;
+          let refused = false;
+          IDBObjectStore.prototype.put = function (value, key) {
+            if (key !== "erased" || refused) return put.call(this, value, key);
+            refused = true;
+            throw new DOMException("No space", "QuotaExceededError");
+          };
+        });
+      }
       const other = await context.newPage();
       await other.goto("/nueva");
       await other.getByRole("button", { name: "Grabar nota de voz" }).click();
