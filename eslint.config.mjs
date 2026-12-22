@@ -33,6 +33,7 @@ const config = [
       "lib/pricing.ts",
       "lib/follow-up.ts",
       "lib/quote-views.ts",
+      "lib/owner-email.ts",
       "lib/deposit.ts",
       "lib/edit-line-items.ts",
       "lib/edit-details.ts",
