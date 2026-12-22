@@ -404,7 +404,7 @@ export default function QuoteActions({
         <>
           <Separator />
           <div className="flex justify-center px-3 py-1.5">
-            <UndoStep quote={quote} status={status} busy={busy} onUndo={() => void undo()} />
+            <UndoStep key={status} quote={quote} status={status} busy={busy} onUndo={() => void undo()} />
           </div>
         </>
       )}
