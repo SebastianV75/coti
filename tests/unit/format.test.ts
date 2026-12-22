@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { calculationText, longDate, money, money2, number, relative, round2, shortDate, mxPhone, unitPlural } from "@/lib/format";
+import { calculationText, hasEmoji, longDate, money, money2, number, relative, round2, shortDate, mxPhone, unitPlural } from "@/lib/format";
 
 const norm = (s: string) => s.replace(/ /g, " ");
 
@@ -154,5 +154,12 @@ describe("round2", () => {
         expect(round2((q / 100) * (p / 100))).toBe(exact);
       }
     }
+  });
+});
+
+describe("hasEmoji", () => {
+  it("tells emojis from the signs of brands, numbers and measures", () => {
+    for (const text of ["Azotea 🎨", "Listo ✔️", "👨‍👩‍👧", "🇲🇽"]) expect(hasEmoji(text), text).toBe(true);
+    for (const text of ["Sika® Fester™ ©", "Tubo 1/2\" #3 × 20 m²", "→ 90°", ""]) expect(hasEmoji(text), text).toBe(false);
   });
 });

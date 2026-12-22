@@ -128,3 +128,10 @@ export function calculationText(it: {
   if (it.source && (it.source !== "note" || it.calculation)) parts.push(SOURCE_TEXT[it.source]);
   return parts.length ? parts.join(" · ") : null;
 }
+
+/** Emojis and their modifiers. Not ©, ® or ™: they are part of brand names and the PDF font has them. */
+export const EMOJI = /(?![©®™])\p{Extended_Pictographic}|[\p{Emoji_Modifier}\u200d\ufe0e\ufe0f\u20e3]|[\u{1f1e6}-\u{1f1ff}]/gu;
+
+export function hasEmoji(text: string): boolean {
+  return (text ?? "").search(EMOJI) !== -1;
+}
