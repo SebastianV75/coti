@@ -76,6 +76,11 @@ a dictation counts as one AI quote in all of them:
 | `COTI_ALLOWED_ORIGINS` | empty | Extra origins, comma-separated, that can write to the API. |
 | `COTI_FRAME_ANCESTORS` | empty | Sites that can show Coti in an iframe. Read when the image is built. |
 
+All of them are counted in Postgres, so a restart or a deploy does not reset them; only `COTI_AGENT_CONCURRENCY`, its queue
+and `COTI_AGENT_PER_BUSINESS` are per process. If the database does not answer, the per-IP, access code and notice email
+limits are counted in the memory of the process until it does (the log says `the database cannot count the limits`), and
+the AI is not used.
+
 Also, set a monthly cap in the Anthropic console and in the Groq console.
 
 ### PostHog

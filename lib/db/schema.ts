@@ -1,4 +1,5 @@
 import {
+  bigint,
   bigserial,
   boolean,
   date as calendarDay,
@@ -233,4 +234,24 @@ export const pushSubscriptions = pgTable(
     createdAt: date("created_at").notNull().defaultNow(),
   },
   (t) => [index("push_subscriptions_business_idx").on(t.businessId, t.createdAt)]
+);
+
+/**
+ * Counters of the usage limits (lib/security/postgres-rate-store.ts): one row per limit and who it applies to. They do not
+ * belong to a business: most are counted before knowing who is asking.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    /** Keyed hash (BETTER_AUTH_SECRET) of the limit and who it applies to: the email or IP cannot be read from it. */
+    key: text("key").primaryKey(),
+    /** Start of the current window, in milliseconds since 1970. */
+    windowStart: bigint("window_start", { mode: "number" }).notNull(),
+    count: integer("count").notNull(),
+    /** Count of the window right before: it still weighs in the current one. */
+    prevCount: integer("prev_count").notNull(),
+    /** From here on the row no longer weighs in any window and can be deleted. */
+    expiresAt: date("expires_at").notNull(),
+  },
+  (t) => [index("rate_limits_expires_at_idx").on(t.expiresAt)]
 );

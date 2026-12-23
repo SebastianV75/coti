@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { securityConfig } from "@/lib/security/config";
 import { clientIp } from "@/lib/security/client-ip";
-import { MemoryRateStore, type RateStore } from "@/lib/security/rate-limit";
+import { rateStore } from "@/lib/security/postgres-rate-store";
 import {
   CROSS_SITE_MESSAGE,
   LIMIT_MESSAGE,
@@ -18,9 +18,6 @@ import {
  * for reads. The global spending cap and the agent's concurrency live
  * in the route (lib/security/agent-guard.ts), because they need to know when the run ends.
  */
-
-// One instance per process. For several instances, replace it with a RateStore backed by Redis.
-const store: RateStore = new MemoryRateStore();
 
 function reject(req: NextRequest, status: number, message: string, headers: Record<string, string> = {}) {
   if (req.nextUrl.pathname.startsWith("/api/")) {
@@ -57,7 +54,7 @@ export async function middleware(req: NextRequest) {
   const cfg = securityConfig();
   const { limit, windowMs } = quotaFor(bucket, cfg);
   const ip = clientIp(req.headers, cfg.trustProxy, cfg.ipHeader);
-  const result = await store.hit(`${bucket}:${ip}`, limit, windowMs);
+  const result = await rateStore.hit(`${bucket}:${ip}`, limit, windowMs);
 
   if (!result.ok) {
     return reject(req, 429, LIMIT_MESSAGE[bucket], { "Retry-After": String(result.retryAfter) });
@@ -66,6 +63,8 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
+  // The limits are counted in Postgres, and `pg` does not run on Edge, the default here.
+  runtime: "nodejs",
   // Everything but static files (Next serves them at no cost). /ingest goes in full, also
   // what looks like a file, so that no request to PostHog goes out with the cookie.
   matcher: [

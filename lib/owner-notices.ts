@@ -4,7 +4,7 @@ import { sendEmail } from "./email";
 import { AppError, loggable } from "./errors";
 import { notifyBusiness, type Notice } from "./notifications";
 import type { OwnerEmail } from "./owner-email";
-import { MemoryRateStore } from "./security/rate-limit";
+import { rateStore } from "./security/postgres-rate-store";
 import { userOf } from "./session";
 
 /**
@@ -18,8 +18,6 @@ import { userOf } from "./session";
  */
 export const NOTICE_EMAIL_QUOTAS = { byBusiness: 40, global: 300 } as const;
 const DAY = 24 * 3_600_000;
-const byBusiness = new MemoryRateStore(5_000);
-const global = new MemoryRateStore(1);
 
 /** Business of whoever is signed in on this browser: the owner on their own link is not the client. */
 export async function viewerBusiness(headers: Headers): Promise<string | undefined> {
@@ -36,8 +34,8 @@ async function emailOwner(businessId: string, email: (origin: string) => OwnerEm
     const to = await noticeEmailOf(businessId);
     if (!to) return;
     if (
-      !byBusiness.hitSync(businessId, NOTICE_EMAIL_QUOTAS.byBusiness, DAY).ok ||
-      !global.hitSync("global", NOTICE_EMAIL_QUOTAS.global, DAY).ok
+      !(await rateStore.hit(`notice-business:${businessId}`, NOTICE_EMAIL_QUOTAS.byBusiness, DAY)).ok ||
+      !(await rateStore.hit("notice-global", NOTICE_EMAIL_QUOTAS.global, DAY)).ok
     ) {
       console.error("[coti] email notice skipped: cap reached");
       return;
