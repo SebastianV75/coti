@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Result } from "axe-core";
 import type { Page, TestInfo } from "@playwright/test";
-import { expect, test, settled } from "./base";
+import { expect, test, settled, openMoreActions } from "./base";
 import { ID, label } from "./seed";
 import { A11Y_BASELINE } from "./a11y-baseline";
 import { GUIDES } from "../lib/guides";
@@ -172,7 +172,8 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
 
   test("cotizacion: WhatsApp message expanded", async ({ page }, info) => {
     await page.goto(`/cotizacion/${ID.borrador}`);
-    await page.getByText("Ver el mensaje de WhatsApp").click();
+    await openMoreActions(page);
+    await page.getByRole("button", { name: "Ver el mensaje de WhatsApp" }).click();
     check("quote-message", info.project.name, await review(page), info);
   });
 

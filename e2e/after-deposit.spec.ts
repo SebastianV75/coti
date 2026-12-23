@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, settled, test, together } from "./base";
+import { createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, openMoreActions, settled, test, together } from "./base";
 import { dayText } from "../lib/format";
 import { dayFromNow } from "../lib/job-progress";
 import { pdfText } from "./pdf-text";
@@ -44,6 +44,7 @@ test.describe("After the deposit", () => {
     await editor.getByLabel("Precio por servicio de Retirar tinaco viejo").fill("800");
     await editor.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(editor).toHaveCount(0);
+    await openMoreActions(page);
     await page.getByRole("button", { name: "Ajustar total" }).click();
     const total = page.getByRole("dialog", { name: "Ajustar total" });
     await total.getByLabel("Lo que paga tu cliente, con IVA").fill("15000");
@@ -77,6 +78,7 @@ test.describe("After the deposit", () => {
     await expect(client.getByText(dayText(start)).first()).toBeVisible();
     await noSeriousViolations(client, "main");
 
+    await openMoreActions(page);
     await confirm(page, "Ya terminé el trabajo", "Sí, ya terminé");
     await expect(page.getByText("Saldo por cobrar")).toBeVisible();
     await expect(page.getByText(`Cobra el saldo de ${mx2(7500)} y márcalo cuando llegue.`)).toBeVisible();
@@ -108,10 +110,13 @@ test.describe("After the deposit", () => {
   test("each step marked by mistake is corrected and stays in the history", { tag: "@mobile" }, async ({ page, request }) => {
     const quote = await moved(request, "sent", "accepted", "deposit_paid", "finished", "closed");
     await page.goto(`/cotizacion/${quote.id}`);
+    await openMoreActions(page);
     await confirm(page, "No he recibido el saldo", "Sí, corregir");
     await expect(page.getByText("Saldo por cobrar")).toBeVisible();
+    await openMoreActions(page);
     await confirm(page, "Todavía no termino", "Sí, corregir");
     await expect(page.getByRole("button", { name: "Poner fecha de inicio" })).toBeVisible();
+    await openMoreActions(page);
     await confirm(page, "No he recibido el anticipo", "Sí, corregir");
     await expect(page.getByText("Pídele el anticipo y márcalo cuando llegue.")).toBeVisible();
     await expectStatus(request, quote.id, "accepted");
@@ -142,9 +147,12 @@ test.describe("After the deposit", () => {
     await expect(sheet).toHaveCount(0);
     await expect(page.getByText(`Empezó el ${dayText(today)}. Al terminar, márcalo.`)).toBeVisible();
 
+    await openMoreActions(page);
     await page.getByRole("button", { name: "Cambiar fecha de inicio" }).click();
     await sheet.getByRole("button", { name: "Quitar fecha" }).click();
     await expect(sheet).toHaveCount(0);
+    // Nor does "Más acciones" stay open over the new next step.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Poner fecha de inicio" })).toBeVisible();
     expect((await getQuote(request, quote.id)).startsOn).toBeUndefined();
   });

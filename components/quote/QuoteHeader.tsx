@@ -18,7 +18,8 @@ export default function QuoteHeader({ quote, overdue }: { quote: Quote; overdue:
           <StatusBadge status={quote.status} overdue={overdue} />
         </ChangedValue>
       </div>
-      <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+      {/* On phones the ticket, right below, already has the folio and the date. */}
+      <p className="type-caption flex flex-wrap items-center max-sm:hidden gap-x-2 gap-y-1 text-muted-foreground">
         <Folio>{quote.folio}</Folio>
         <span>
           creada {relative(quote.createdAt)} ·{" "}

@@ -37,6 +37,9 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import DuplicateQuote from "@/components/DuplicateQuote";
+import Action, { ActionPlace } from "@/components/quote-actions/Action";
 import AfterDeposit, { UndoStep } from "@/components/quote-actions/AfterDeposit";
 import Confirm from "@/components/quote-actions/Confirm";
 import Shortcut from "@/components/quote-actions/Shortcut";
@@ -47,6 +50,11 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
+/**
+ * What can be done with the quote. On desktop, a card next to the ticket with the money and every action. On phones
+ * the ticket already has the money: only "Qué sigue" stays on the page, the next step goes in a bar within
+ * reach of the thumb and the rest in the "Más acciones" sheet.
+ */
 export default function QuoteActions({
   quote,
   asking = false,
@@ -70,6 +78,14 @@ export default function QuoteActions({
   const { status, busy, renewing, erasing, initialStatus, actionsRef, change, undo, renew, erase } = useQuoteMutations(quote);
   // Sending changes the button for the follow-up one, in the same place: a double tap must not open both.
   const waState = useOpening();
+  const [moreOpen, setMoreOpen] = useState(false);
+  // Whatever was changed from the sheet shows on the page behind it.
+  const shown = `${status}|${quote.total}|${quote.deposit}|${quote.startsOn ?? ""}`;
+  const [before, setBefore] = useState(shown);
+  if (shown !== before) {
+    setBefore(shown);
+    setMoreOpen(false);
+  }
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -93,6 +109,7 @@ export default function QuoteActions({
       // Copying the link is sending it: the client can only accept a sent quote.
       if (draft) void change("sent");
       setCopied(true);
+      setMoreOpen(false);
       toast.success("Link copiado", {
         description: "Pégalo en el chat del cliente.",
       });
@@ -109,6 +126,7 @@ export default function QuoteActions({
     if (r === "cancelled") return;
     if (r === "failed") return copyLink();
     track("quote_shared");
+    setMoreOpen(false);
     // Like copying the link: once it reached another app, it counts as sent.
     if (draft) void change("sent");
   }
@@ -164,160 +182,78 @@ export default function QuoteActions({
 
   /**
    * WhatsApp button. Without a phone, wa.me would open a chat with no recipient: it is left
-   * disabled and says why (the notice goes only once, below the main button).
+   * disabled and says why (the notice goes only once, above the actions).
    */
   const waButton = (label: React.ReactNode, href: string | undefined, primary: boolean, onClick?: () => void) =>
     noPhone ? (
       <Button variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-no-phone">
         <WhatsAppIcon data-icon="inline-start" />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0">{label}</span>
       </Button>
     ) : (
       <Button asChild variant={primary && !asking ? "default" : "outline"} size="lg" className="w-full">
         <ExternalLink href={href} state={waState} icon={<WhatsAppIcon data-icon="inline-start" />} onClick={onClick}>
-          <span className="truncate">{label}</span>
+          <span className="min-w-0">{label}</span>
         </ExternalLink>
       </Button>
     );
-  const noPhoneNotice = noPhone && (
-    <p id="wa-no-phone" className="type-caption text-center text-muted-foreground">
-      Escribe el teléfono arriba para {finished ? "cobrarle por WhatsApp" : "mandarla"}.
-    </p>
-  );
+  // In the bar the icon says it: with the words the label takes three lines.
+  const byWhatsApp = <span className="max-lg:sr-only"> por WhatsApp</span>;
+  const call = advice === "call" && !noPhone;
+  const needsPhone = noPhone && !expired && ((draft && !noConcepts) || sent || accepted || finished);
 
-  return (
-    <Card className="gap-0 py-0 shadow-lg">
-      <div className="flex flex-col gap-3 p-5">
-        <p className="type-label text-muted-foreground">Total con IVA</p>
-        <p className="type-amount-xl break-words text-foreground">
-          <RollingAmount value={quote.total} />
-        </p>
-        {quote.discount ? (
-          <p className="type-caption tnum text-muted-foreground">Con descuento. Sin él son {money2(fullTotal(quote.subtotal))}.</p>
-        ) : null}
-        {loss && (
-          <Alert variant="warning" role="note">
-            <TriangleAlertIcon aria-hidden />
-            <AlertTitle>{loss} Solo tú ves este aviso.</AlertTitle>
-          </Alert>
-        )}
-        {prices && (draft || sent) && <AdjustTotal quote={quote} {...prices} />}
+  const steps = (
+    <>
+      {/* The main button is always the next step; the others stay secondary. */}
+      {draft && !noConcepts && (
+        <Action bar>
+          {waButton("Enviar por WhatsApp", waUrl, true, () => {
+            void change("sent");
+          })}
+        </Action>
+      )}
 
-        <div
-          className={cn(
-            "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 transition-colors duration-300",
-            paid ? "bg-success-soft text-success" : "bg-primary-soft text-primary-soft-foreground"
-          )}
-        >
-          <p className="type-label flex items-center gap-1.5">
-            {paid && <CheckIcon aria-hidden className="size-4" strokeWidth={2.5} />}
-            {paid ? "Anticipo cobrado" : quote.depositRule.type === "percent"
-                ? `Anticipo para arrancar (${quote.depositRule.value}%)`
-                : "Anticipo para arrancar"}
-          </p>
-          <p className="type-amount break-words">
-            <RollingAmount value={quote.deposit} />
-          </p>
-        </div>
-        {(finished || (status === "closed" && balance > 0)) && (
-          <div
-            className={cn(
-              "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 transition-colors duration-300",
-              finished ? "bg-warning-soft text-warning" : "bg-success-soft text-success"
-            )}
-          >
-            <p className="type-label flex items-center gap-1.5">
-              {!finished && <CheckIcon aria-hidden className="size-4" strokeWidth={2.5} />}
-              {finished ? "Saldo por cobrar" : "Saldo cobrado"}
-            </p>
-            <p className="type-amount tnum break-words">{money2(balance)}</p>
-          </div>
-        )}
-        {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} />}
-      </div>
-
-      {/* Stub cut: money on top, what is left to do below. */}
-      <div className="ticket-cut" />
-      <div className="mx-3 mt-4 flex flex-col gap-1 rounded-xl bg-muted px-3 py-3.5 inset-shadow-well">
-        <p className="type-label text-muted-foreground">Qué sigue</p>
-        <p aria-live="polite" className="type-body-lg text-foreground">
-          <span
-            key={`${status}-${advice}`}
-            className={cn(
-              "mark-highlight font-semibold",
-              status !== initialStatus.current && "animate-highlight"
-            )}
-          >
-            {nextStep[status]}
-          </span>
-        </p>
-        {/* Not repeated when "Qué sigue" already says that they have not opened it. */}
-        {opened && (sent ? expired || advice !== "resend" : (quote.views?.count ?? 0) > 0) && (
-          <p className="type-caption tnum flex items-center gap-1.5 text-muted-foreground">
-            <OpenedIcon aria-hidden className="size-3.5 shrink-0" />
-            {opened}
-          </p>
-        )}
-        {accepted && quote.acceptedByClient && quote.acceptedAt && (
-          <p className="type-caption text-muted-foreground">
-            Tu cliente la aceptó desde su link el {longDate(quote.acceptedAt)}.
-          </p>
-        )}
-        {quote.followUpAt && ((sent && !expired) || accepted || finished) && (
-          <p className="type-caption text-muted-foreground">
-            {/* A date that has already passed is not promised: it says it is due now. */}
-            {Date.parse(quote.followUpAt) <= Date.now()
-              ? `Le toca seguimiento desde el ${longDate(quote.followUpAt)}.`
-              : `Te lo recordamos el ${longDate(quote.followUpAt)}.`}
-          </p>
-        )}
-      </div>
-
-      <div ref={actionsRef} className="flex flex-col gap-2.5 p-5">
-        {/* The main button is always the next step; the others stay secondary. */}
-        {draft && !noConcepts && (
-          <>
-            {waButton("Enviar por WhatsApp", waUrl, true, () => {
-              void change("sent");
-            })}
-            {noPhoneNotice}
-          </>
-        )}
-
-        {sent && (
-          <>
-            {expired ? (
+      {sent && (
+        <>
+          {expired ? (
+            <Action bar>
               <Button size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => void renew()}>
                 <BusyLabel busy={renewing} busyText="Renovando…">
                   <RefreshCwIcon />
                   Renovar vigencia
                 </BusyLabel>
               </Button>
-            ) : (
-              <>
-                {advice === "call" && !noPhone && (
+            </Action>
+          ) : (
+            <>
+              {call && (
+                <Action bar>
                   <Button asChild variant={asking ? "outline" : "default"} size="lg" className="w-full">
                     <a href={telLink(quote.client.phone)}>
                       <PhoneIcon data-icon="inline-start" />
                       Llamarle
                     </a>
                   </Button>
-                )}
-                {waButton(advice === "resend" ? "Reenviar link por WhatsApp" : "Mandar seguimiento", waFollowUp, advice !== "call")}
-                {noPhoneNotice}
-              </>
-            )}
+                </Action>
+              )}
+              <Action bar={!call}>
+                {waButton(advice === "resend" ? <>Reenviar link{byWhatsApp}</> : "Mandar seguimiento", waFollowUp, advice !== "call")}
+              </Action>
+            </>
+          )}
+          <Action bar>
             <Button variant="outline" size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={() => change("accepted")}>
               <CheckIcon data-icon="inline-start" strokeWidth={2.5} />
               Me dijo que sí
             </Button>
-          </>
-        )}
+          </Action>
+        </>
+      )}
 
-        {accepted && (
-          <>
-            {waButton("Pedir el anticipo por WhatsApp", waFollowUp, true)}
-            {noPhoneNotice}
+      {accepted && (
+        <>
+          <Action bar>{waButton(<>Pedir el anticipo{byWhatsApp}</>, waFollowUp, true)}</Action>
+          <Action bar>
             <Confirm
               title={`¿Ya recibiste ${money2(quote.deposit)}?`}
               text="Revisa el depósito en tu banco antes de marcarlo. Si te equivocas, lo puedes corregir."
@@ -330,86 +266,79 @@ export default function QuoteActions({
                 Ya recibí el anticipo
               </Button>
             </Confirm>
-          </>
-        )}
+          </Action>
+        </>
+      )}
 
-        {paid && (
-          <>
-            <AfterDeposit
-              quote={quote}
-              status={status}
-              started={started}
-              noPhone={noPhone}
-              busy={busy}
-              onChange={(next) => void change(next)}
-              whatsApp={(label, primary) =>
-                // On a phone the icon says it: with the words the label does not fit.
-                waButton(
-                  <>
-                    {label}
-                    <span className="max-sm:sr-only"> por WhatsApp</span>
-                  </>,
-                  waFollowUp,
-                  primary
-                )
-              }
-            />
-            {finished && noPhoneNotice}
-          </>
-        )}
+      {paid && (
+        <AfterDeposit
+          quote={quote}
+          status={status}
+          started={started}
+          noPhone={noPhone}
+          busy={busy}
+          onChange={(next) => void change(next)}
+          whatsApp={(label, primary) => waButton(<>{label}{byWhatsApp}</>, waFollowUp, primary)}
+        />
+      )}
 
-        {lost && (
+      {lost && (
+        <Action bar>
           <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={() => void change(statusOnReopen(quote))}>
             <RotateCcwIcon data-icon="inline-start" />
             Reabrir cotización
           </Button>
-        )}
+        </Action>
+      )}
+    </>
+  );
 
-        {/* Shortcuts: what is consulted from time to time, in a single row so buttons are not stacked. */}
-        {!noConcepts && (
-          <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
-            {sent && (expired || advice !== "resend") && (
-              <Shortcut
-                href={waUrl}
-                disabled={noPhone}
-                label="Reenviar"
-                name="Reenviar por WhatsApp"
-                icon={<WhatsAppIcon />}
-              />
-            )}
-            <Shortcut href={`/api/quotes/${quote.id}/pdf`} label="Ver PDF" icon={<FileTextIcon />} />
-            {!lost && <Shortcut href={`/pagar/${quote.id}?vista=negocio`} label="Vista del cliente" icon={<EyeIcon />} />}
-          </div>
+  const lookups = !noConcepts && (
+    <div className="flex flex-col gap-2.5">
+      {/* Shortcuts: what is consulted from time to time, in a single row so buttons are not stacked. */}
+      <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
+        {sent && (expired || advice !== "resend") && (
+          <Shortcut
+            href={waUrl}
+            disabled={noPhone}
+            label="Reenviar"
+            name="Reenviar por WhatsApp"
+            icon={<WhatsAppIcon />}
+          />
         )}
-        {!noConcepts && emojis && (
-          <p className="type-caption text-muted-foreground">
-            El PDF no lleva emojis. En la vista del cliente sí se ven.
-          </p>
-        )}
-
-        {!noConcepts && (
-        <Collapsible className="mt-1 rounded-xl bg-muted inset-shadow-well">
-          <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="w-full justify-between rounded-xl px-4 font-medium">
-              Ver el mensaje de WhatsApp
-              <ChevronDownIcon
-                data-icon="inline-end"
-                className="text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/button:rotate-180"
-              />
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            {/* The message looks the way it reaches the client: a chat bubble. */}
-            <div className="px-3 pb-3">
-              <p className="type-body-sm whitespace-pre-wrap break-words rounded-xl rounded-tr-none bg-success-soft px-3.5 py-3 text-foreground shadow-sm">
-                {draft || lost ? message : followUp}
-              </p>
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-        )}
+        <Shortcut href={`/api/quotes/${quote.id}/pdf`} label="Ver PDF" icon={<FileTextIcon />} />
+        {!lost && <Shortcut href={`/pagar/${quote.id}?vista=negocio`} label="Vista del cliente" icon={<EyeIcon />} />}
       </div>
+      {emojis && (
+        <p className="type-caption text-muted-foreground">
+          El PDF no lleva emojis. En la vista del cliente sí se ven.
+        </p>
+      )}
 
+      <Collapsible className="mt-1 rounded-xl bg-muted inset-shadow-well">
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" className="w-full justify-between rounded-xl px-4 font-medium">
+            Ver el mensaje de WhatsApp
+            <ChevronDownIcon
+              data-icon="inline-end"
+              className="text-muted-foreground transition-[rotate] duration-200 ease-out group-data-[state=open]/button:rotate-180"
+            />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          {/* The message looks the way it reaches the client: a chat bubble. */}
+          <div className="px-3 pb-3">
+            <p className="type-body-sm whitespace-pre-wrap break-words rounded-xl rounded-tr-none bg-success-soft px-3.5 py-3 text-foreground shadow-sm">
+              {draft || lost ? message : followUp}
+            </p>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
+  );
+
+  const footer = (
+    <>
       {paid && (
         <>
           <Separator />
@@ -481,6 +410,149 @@ export default function QuoteActions({
           </div>
         </>
       )}
+    </>
+  );
+
+  return (
+    <Card className="gap-0 py-0 shadow-lg max-lg:gap-3 max-lg:overflow-visible max-lg:rounded-none max-lg:bg-transparent max-lg:shadow-none">
+      {/* On phones the ticket has the total and the deposit: here only what it does not say. */}
+      <div className={cn("flex flex-col gap-3 p-5 max-lg:p-0", !paid && !loss && "max-lg:hidden")}>
+        <p className="type-label text-muted-foreground max-lg:hidden">Total con IVA</p>
+        <p className="type-amount-xl break-words text-foreground max-lg:hidden">
+          <RollingAmount value={quote.total} />
+        </p>
+        {quote.discount ? (
+          <p className="type-caption tnum text-muted-foreground max-lg:hidden">Con descuento. Sin él son {money2(fullTotal(quote.subtotal))}.</p>
+        ) : null}
+        {loss && (
+          <Alert variant="warning" role="note">
+            <TriangleAlertIcon aria-hidden />
+            <AlertTitle>{loss} Solo tú ves este aviso.</AlertTitle>
+          </Alert>
+        )}
+        {prices && (draft || sent) && <div className="max-lg:hidden"><AdjustTotal quote={quote} {...prices} /></div>}
+
+        <div
+          className={cn(
+            "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 transition-colors duration-300",
+            paid ? "bg-success-soft text-success" : "bg-primary-soft text-primary-soft-foreground max-lg:hidden"
+          )}
+        >
+          <p className="type-label flex items-center gap-1.5">
+            {paid && <CheckIcon aria-hidden className="size-4" strokeWidth={2.5} />}
+            {paid ? "Anticipo cobrado" : quote.depositRule.type === "percent"
+                ? `Anticipo para arrancar (${quote.depositRule.value}%)`
+                : "Anticipo para arrancar"}
+          </p>
+          <p className="type-amount break-words">
+            <RollingAmount value={quote.deposit} />
+          </p>
+        </div>
+        {(finished || (status === "closed" && balance > 0)) && (
+          <div
+            className={cn(
+              "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 transition-colors duration-300",
+              finished ? "bg-warning-soft text-warning" : "bg-success-soft text-success"
+            )}
+          >
+            <p className="type-label flex items-center gap-1.5">
+              {!finished && <CheckIcon aria-hidden className="size-4" strokeWidth={2.5} />}
+              {finished ? "Saldo por cobrar" : "Saldo cobrado"}
+            </p>
+            <p className="type-amount tnum break-words">{money2(balance)}</p>
+          </div>
+        )}
+        {deposit && (draft || sent) && <div className="max-lg:hidden"><ChangeDeposit quote={quote} {...deposit} /></div>}
+      </div>
+
+      {/* Stub cut: money on top, what is left to do below. */}
+      <div className="ticket-cut max-lg:hidden" />
+      <div className="mx-3 mt-4 flex flex-col gap-1 rounded-xl px-3 py-3.5 max-lg:m-0 max-lg:p-0 lg:bg-muted lg:inset-shadow-well">
+        <p className="type-label text-muted-foreground max-lg:sr-only">Qué sigue</p>
+        <p aria-live="polite" className="type-body-lg text-foreground">
+          <span
+            key={`${status}-${advice}`}
+            className={cn(
+              "mark-highlight font-semibold",
+              status !== initialStatus.current && "animate-highlight"
+            )}
+          >
+            {nextStep[status]}
+          </span>
+        </p>
+        {/* Not repeated when "Qué sigue" already says that they have not opened it. */}
+        {opened && (sent ? expired || advice !== "resend" : (quote.views?.count ?? 0) > 0) && (
+          <p className="type-caption tnum flex items-center gap-1.5 text-muted-foreground">
+            <OpenedIcon aria-hidden className="size-3.5 shrink-0" />
+            {opened}
+          </p>
+        )}
+        {accepted && quote.acceptedByClient && quote.acceptedAt && (
+          <p className="type-caption text-muted-foreground">
+            Tu cliente la aceptó desde su link el {longDate(quote.acceptedAt)}.
+          </p>
+        )}
+        {quote.followUpAt && ((sent && !expired) || accepted || finished) && (
+          <p className="type-caption text-muted-foreground">
+            {/* A date that has already passed is not promised: it says it is due now. */}
+            {Date.parse(quote.followUpAt) <= Date.now()
+              ? `Le toca seguimiento desde el ${longDate(quote.followUpAt)}.`
+              : `Te lo recordamos el ${longDate(quote.followUpAt)}.`}
+          </p>
+        )}
+      </div>
+
+      {/* On phones, fixed to the bottom. --app-bar (globals.css) reserves its height and raises the notices. */}
+      <div
+        ref={actionsRef}
+        data-slot="action-bar"
+        className="flex flex-col gap-2.5 p-5 pb-2.5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:gap-2 max-lg:border-t max-lg:bg-card/95 max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-lg:backdrop-blur-sm"
+      >
+        {needsPhone && (
+          <p id="wa-no-phone" className="type-caption w-full text-center text-muted-foreground">
+            Escribe el teléfono arriba para {finished ? "cobrarle por WhatsApp" : "mandarla"}.
+          </p>
+        )}
+        <div
+          className={cn(
+            "flex flex-col gap-2.5 max-lg:flex-row max-lg:gap-2",
+            // A label that does not fit goes to a second line: it is never cut.
+            "max-lg:*:data-[slot=button]:h-auto max-lg:*:data-[slot=button]:min-h-12 max-lg:*:data-[slot=button]:w-auto max-lg:*:data-[slot=button]:min-w-0 max-lg:*:data-[slot=button]:shrink max-lg:*:data-[slot=button]:grow max-lg:*:data-[slot=button]:px-2.5 max-lg:*:data-[slot=button]:text-sm max-lg:*:data-[slot=button]:leading-tight max-lg:*:data-[slot=button]:whitespace-normal max-lg:*:data-[slot=button]:text-center max-lg:*:data-[slot=button]:text-balance",
+            // On phones the width is for the words: the secondary goes without an icon and, on the smallest ones, both.
+            "max-sm:[&>[data-variant=outline]>svg]:hidden max-[359px]:[&>[data-slot=button]>:has(svg)]:hidden max-[359px]:[&>[data-slot=button]>svg]:hidden"
+          )}
+        >
+          {steps}
+          <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+            <SheetTrigger asChild>
+              {/* The notices sit where the sheet has its buttons. */}
+              <Button variant="outline" aria-label="Más acciones" className="h-auto min-h-12 shrink-0 px-3 text-sm lg:hidden" onClick={() => toast.dismiss()}>
+                Más
+              </Button>
+            </SheetTrigger>
+            <SheetContent aria-describedby={undefined} className="gap-4">
+              <SheetHeader>
+                <SheetTitle>Más acciones</SheetTitle>
+              </SheetHeader>
+              <ActionPlace value="sheet">
+                <div className="flex flex-col gap-2.5 empty:hidden">{steps}</div>
+              </ActionPlace>
+              {lookups}
+              <div className="grid grid-cols-2 gap-2 *:w-full">
+                {prices && (draft || sent) && <AdjustTotal quote={quote} {...prices} />}
+                {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} variant="outline" />}
+                <DuplicateQuote id={quote.id} className="col-span-2 sm:hidden" />
+              </div>
+              <div className="-mx-3 -mb-2">{footer}</div>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </div>
+
+      <div className="max-lg:hidden">
+        <div className="px-5 pb-5">{lookups}</div>
+        {footer}
+      </div>
     </Card>
   );
 }

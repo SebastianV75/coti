@@ -9,7 +9,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme="light"
       position="bottom-center"
-      // Above the phone's sections bar (--app-bar) or the screen edge.
+      // Above the bar stuck to the bottom (--app-bar) or the screen edge.
+      offset={{ bottom: "calc(24px + var(--app-bar, 0px))" }}
       mobileOffset={{ bottom: "calc(16px + max(var(--app-bar, 0px), env(safe-area-inset-bottom, 0px)))" }}
       className="ph-mask toaster group !font-sans"
       icons={{

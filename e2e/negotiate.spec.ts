@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, test, together } from "./base";
+import { createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, test, together, openMoreActions } from "./base";
 import { pdfText } from "./pdf-text";
 
 const WATERPROOFING = "Impermeabilizante acrílico 5 años (3 capas)";
@@ -36,6 +36,7 @@ test.describe("Negotiating on site", () => {
     const doc = page.getByRole("region", { name: "Documento de la cotización" });
     await expect(doc).toContainText(together("Total", mx2(20381.2)));
 
+    await openMoreActions(page);
     await page.getByRole("button", { name: "Ajustar total" }).click();
     const sheet = page.getByRole("dialog", { name: "Ajustar total" });
     await expect(sheet.getByLabel("Lo que paga tu cliente, con IVA")).toBeFocused();

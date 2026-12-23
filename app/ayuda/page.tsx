@@ -70,12 +70,12 @@ const topics = (notifications: boolean): Topic[] => [
     content: (
       <>
         <p>
-          Toca <b>Editar cotización</b>, en el ticket recién hecho o al abrirla. Puedes cambiar cantidades y precios,
+          Toca <b>Editar cotización</b> en el ticket recién hecho, o <b>Editar</b>, arriba, al abrirla en el celular. Puedes cambiar cantidades y precios,
           quitar o agregar conceptos y corregir los datos del cliente y del trabajo. Se puede mientras sea borrador o
           ya la hayas mandado; cuando el cliente la acepta, ya no cambia.
         </p>
         <p>
-          Para repetir un trabajo parecido, abre la cotización y toca <b>Duplicar</b>: sale un borrador con los mismos
+          Para repetir un trabajo parecido, abre la cotización y toca <b>Duplicar</b> (en el celular, dentro de <b>Más</b>): sale un borrador con los mismos
           conceptos y tus precios de hoy, sin el descuento que hayas dado. Al escribir el nombre, Coti te ofrece los clientes que ya cotizaste.
         </p>
       </>
@@ -87,7 +87,7 @@ const topics = (notifications: boolean): Topic[] => [
     content: (
       <>
         <p>
-          Abre la cotización y toca <b>Ajustar total</b>. Puedes dejarla en una cifra, como $15,000, o quitarle pesos o un
+          Abre la cotización y toca <b>Ajustar total</b> (en el celular, dentro de <b>Más</b>). Puedes dejarla en una cifra, como $15,000, o quitarle pesos o un
           porcentaje. La cifra que escribes es la que paga tu cliente, con IVA; Coti saca el descuento, el IVA y el anticipo.
         </p>
         <p>
@@ -142,7 +142,7 @@ const topics = (notifications: boolean): Topic[] => [
           <AppLink href="/negocio#condiciones" className={link}>
             Mi negocio
           </AppLink>
-          . Para un solo trabajo, abre la cotización y toca <b>Cambiar anticipo</b>: puede ser otro porcentaje o un monto
+          . Para un solo trabajo, abre la cotización y toca <b>Cambiar anticipo</b> (en el celular, dentro de <b>Más</b>): puede ser otro porcentaje o un monto
           fijo. Si ya la aceptaron, el anticipo no cambia.
         </p>
       </>
@@ -162,7 +162,7 @@ const topics = (notifications: boolean): Topic[] => [
           escribes con <b>Cobrar el saldo</b>. Cuando el dinero llegue, toca <b>Ya recibí el saldo</b>.
         </p>
         <p>
-          Si marcaste algo por error, abajo de los botones lo corriges: <b>No he recibido el anticipo</b>,{" "}
+          Si marcaste algo por error, lo corriges abajo de los botones o, en el celular, en <b>Más</b>: <b>No he recibido el anticipo</b>,{" "}
           <b>Todavía no termino</b> o <b>No he recibido el saldo</b>. El <b>Historial</b> de la cotización guarda cada paso y
           cada corrección.
         </p>

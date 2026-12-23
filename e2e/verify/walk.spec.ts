@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { codeFor } from "../code";
 import { age } from "../data";
 import { ID } from "../seed";
-import { capture, createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, test, together } from "./base";
+import { capture, createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, openMoreActions, test, together } from "./base";
 
 // The main flows on a phone, as the contractor and as their client, leaving a capture of each step.
 // The exact rules are tested in tests/unit and e2e/*.spec.ts: here only what tells that the step worked.
@@ -75,6 +75,7 @@ test("2 both: negotiate, accept, deposit, start date and balance", async ({ page
   await step(page, "2-01-editor");
   await editor.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(editor).toHaveCount(0);
+  await openMoreActions(page);
   await page.getByRole("button", { name: "Ajustar total" }).click();
   const total = page.getByRole("dialog", { name: "Ajustar total" });
   await total.getByLabel("Lo que paga tu cliente, con IVA").fill("15000");
@@ -108,6 +109,8 @@ test("2 both: negotiate, accept, deposit, start date and balance", async ({ page
   await expect(client.getByText("Su trabajo empieza el")).toBeVisible();
   await step(client, "2-07-client-start-date");
 
+  await openMoreActions(page);
+  await step(page, "2-07b-more-actions");
   await confirm(page, "Ya terminé el trabajo", "Sí, ya terminé");
   await expect(page.getByText(`Cobra el saldo de ${mx2(7500)} y márcalo cuando llegue.`)).toBeVisible();
   await step(page, "2-08-owner-balance");

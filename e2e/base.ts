@@ -177,6 +177,13 @@ export async function expectInSight(target: Locator) {
     .toBe(true);
 }
 
+/** On phones, whatever is not the next step of a quote is in the "Más acciones" sheet; on desktop it is all in view. */
+export async function openMoreActions(page: Page) {
+  if (page.viewportSize()!.width >= 1024) return;
+  await page.getByRole("button", { name: "Más acciones" }).click();
+  await expect(page.getByRole("dialog", { name: "Más acciones" })).toBeVisible();
+}
+
 /** Lines taken by the first word of a text: more than one means it was cut in two. */
 export const linesOfFirstWord = (text: Locator) =>
   text.evaluate((e) => {

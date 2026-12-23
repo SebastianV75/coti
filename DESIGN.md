@@ -33,13 +33,14 @@ Once signed in, Coti is used like an app, not like a web page. Each screen is of
 | Type | Screens | Phone | Desktop (from `xl`) |
 |---|---|---|---|
 | Section | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Only the logo at the top; the section bar and the floating "Nueva" button at the bottom | Fixed sidebar with the section marked; the section name above the content |
-| Detail or capture | A quote, Nueva cotización | "‹ Cotizaciones" at the top instead of the logo and no bottom bar: the screen is only for that task | The same sidebar. A quote has "Todas las cotizaciones" above the title; on `/nueva` the "Nueva cotización" button is marked |
+| Detail or capture | A quote, Nueva cotización | "‹ Cotizaciones" at the top instead of the logo and no bottom bar: the screen is only for that task. A quote has "Editar" across from it | The same sidebar. A quote has "Todas las cotizaciones" above the title; on `/nueva` the "Nueva cotización" button is marked |
 
 - Between `sm` and `xl` (tablets, medium windows) the sections are tabs in the top bar, with "Nueva cotización" and the account.
 - `TopBar` builds all the bars: `active` marks the section, `back` turns the screen into a detail screen and `title` puts the name next to the logo when the screen does not show it large (the dashboard).
 - **Title = section name.** A section's `h1` says where you are ("Mis precios") and the line below says what it is for. Task screens may name the task ("Cuéntale el trabajo a Coti.").
 - **Floating button.** "Nueva" sits at the bottom right, above the bar. It is blue when it is what comes next and ink (`inverse`) with `cta="quiet"`, so there are never two blues. It hides itself if the screen has a save bar or an open form with its own blue button (`data-own-cta`).
-- **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On screens without a section bar it is 0.
+- **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On a quote it is the height of its actions bar, and on the other screens without a section bar, 0.
+- **On phones the document goes before the actions.** A quote (`/cotizacion/[id]`) opens with the name, what comes next and the ticket. The actions go in a bar fixed to the bottom (`data-slot="action-bar"`): the blue one, at most one secondary, and "Más", with words and not dots, which opens a sheet with the rest. `Action` says which ones stay in the bar; the list is written once. A label that does not fit goes to a second line, it is never cut. From `lg` everything is in the card next to the ticket.
 - **Safe areas.** The top bar adds `env(safe-area-inset-top)` and the bottom one `env(safe-area-inset-bottom)`.
 
 ### Desktop
