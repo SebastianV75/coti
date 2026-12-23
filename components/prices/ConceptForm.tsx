@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ConceptInput } from "@/lib/catalog-input";
 import { CATALOG_LIMITS, increaseOf, parseAmount, priceWithIncrease } from "@/lib/catalog-limits";
+import { money2, round2 } from "@/lib/format";
 import { profitText } from "@/lib/profit";
 import { CATALOG_UNITS } from "@/lib/pricing";
 import type { PriceEntry } from "@/lib/types";
@@ -76,7 +77,8 @@ export default function ConceptForm({
 
   const costN = num(v.cost);
   const priceN = num(v.price);
-  const profit = costN !== null && priceN !== null && priceN > 0 ? profitText(priceN, costN) : null;
+  const loss = costN !== null && priceN !== null && priceN > 0 && costN > priceN ? round2(costN - priceN) : null;
+  const profit = loss === null && costN !== null && priceN !== null && priceN > 0 ? profitText(priceN, costN) : null;
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -217,11 +219,18 @@ export default function ConceptForm({
             placeholder="$0"
             autoComplete="off"
             aria-invalid={errors.price ? true : undefined}
-            aria-describedby={describe("price", `${id("price")}-help`)}
+            aria-describedby={describe("price", loss !== null ? `${id("price")}-loss` : `${id("price")}-help`)}
           />
-          <FieldDescription id={`${id("price")}-help`}>
-            {profit !== null ? `${profit} por ${v.unit}.` : `Sin IVA, por ${v.unit}.`}
-          </FieldDescription>
+          {loss !== null ? (
+            // A warning, not an error: selling below cost can be on purpose.
+            <p id={`${id("price")}-loss`} role="status" className="type-caption text-warning">
+              Está por debajo de tu costo: pierdes {money2(loss)} por {v.unit}.
+            </p>
+          ) : (
+            <FieldDescription id={`${id("price")}-help`}>
+              {profit !== null ? `${profit} por ${v.unit}.` : `Sin IVA, por ${v.unit}.`}
+            </FieldDescription>
+          )}
           {errors.price && <FieldError id={`${id("price")}-error`}>{errors.price}</FieldError>}
         </Field>
       </div>

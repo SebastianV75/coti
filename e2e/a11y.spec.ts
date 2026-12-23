@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Result } from "axe-core";
 import type { Page, TestInfo } from "@playwright/test";
-import { expect, test } from "./base";
+import { expect, test, settled } from "./base";
 import { ID, label } from "./seed";
 import { A11Y_BASELINE } from "./a11y-baseline";
 import { GUIDES } from "../lib/guides";
@@ -31,16 +31,7 @@ const PUBLIC_PAGES = [
 ];
 
 async function review(page: Page): Promise<Result[]> {
-  // Mid-transition, the measured contrast is not what is seen at the end. The ones driven by scroll
-  // do not finish on their own (and do not touch opacity): only the timed ones are awaited.
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.timeline === document.timeline && a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => {}))
-    )
-  );
+  await settled(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
@@ -118,7 +109,7 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
     await client.getByRole("button", { name: /Cambiar las condiciones/ }).click();
     check("onboarding-conditions", info.project.name, await review(client), info);
     await client.getByRole("button", { name: "Continuar" }).click();
-    await expect(client.getByRole("heading", { level: 1, name: "¿Qué trabajos haces?" })).toBeFocused();
+    await expect(client.getByRole("heading", { level: 1, name: "Pon tus precios" })).toBeFocused();
     await mockReading(client);
     await client.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(client.getByTestId("read-row")).toHaveCount(2);
@@ -129,7 +120,7 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
   test("precios: reading and reviewing a photo", async ({ page }, info) => {
     await mockReading(page);
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto o voz/ }).click();
+    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
     check("prices-reader", info.project.name, await review(page), info);
     await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(page.getByTestId("read-review")).toBeVisible();
@@ -170,6 +161,13 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
     await page.goto("/");
     await expect(page.getByText("Tienes 1 cotización por mandar.")).toBeVisible();
     check("dashboard-pending", info.project.name, await review(page), info);
+
+    await page.goto("/negocio");
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("1 cotización por mandar y un borrador sin generar");
+    check("sign-out-pending", info.project.name, await review(page), info);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Cerrar sesión", exact: true })).toBeFocused();
   });
 
   test("cotizacion: WhatsApp message expanded", async ({ page }, info) => {

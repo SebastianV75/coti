@@ -14,8 +14,8 @@ export type Transcription = {
 type Audio = { buffer: Buffer; mimeType: string };
 type Engine = "groq" | "hex" | "whisper";
 
-const NO_VOICE = "No se escuchó voz en la nota. Seguí con las fotos y la nota escrita.";
-const NO_ENGINE = "No pude transcribir la nota de voz. Seguí con las fotos y la nota escrita.";
+const NO_VOICE = "No se escuchó voz en la nota. Seguí sin ella.";
+const NO_ENGINE = "No pude transcribir la nota de voz. Seguí sin ella.";
 
 /** Engine chain according to COTI_STT. In "auto": Groq (if there is a key), Hex and local Whisper. */
 function chain(): Engine[] {

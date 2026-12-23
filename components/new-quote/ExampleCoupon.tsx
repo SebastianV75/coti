@@ -55,7 +55,7 @@ export default function ExampleCoupon({
           size="sm"
           onClick={onRemove}
           disabled={busy}
-          className="h-11 shrink-0 sm:h-10 sm:px-4"
+          className="h-11 shrink-0 px-3 sm:px-4"
         >
           <XIcon data-icon="inline-start" />
           Quitar ejemplo
@@ -68,7 +68,7 @@ export default function ExampleCoupon({
           onClick={onUse}
           disabled={busy || recording || loading || own}
           aria-busy={loading}
-          className="h-11 shrink-0 sm:h-10 sm:px-4"
+          className="h-11 shrink-0 px-3 sm:px-4"
         >
           <ButtonFaces
             active={loading ? "busy" : "idle"}
@@ -77,7 +77,7 @@ export default function ExampleCoupon({
               busy: (
                 <>
                   <Spinner />
-                  Cargando ejemplo…
+                  Cargando…
                 </>
               ),
             }}

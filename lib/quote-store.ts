@@ -1,21 +1,25 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { calculateDeposit } from "./deposit";
 import { termsOf } from "./business";
 import { toBusiness, type Business } from "./business-store";
 import { INCOMPLETE_STATUSES, removeMissing } from "./client-details";
+import { MAX_PREVIOUS_QUOTES, previousClients, type PreviousClient } from "./previous-clients";
+import { standardMessage } from "./pricing";
 import { getDb, type Executor } from "./db/client";
 import { quotes, businesses } from "./db/schema";
 import { applyDetails } from "./edit-details";
-import { applyLineItems, editableLineItems } from "./edit-line-items";
+import { applyPrices, editableLineItems } from "./edit-line-items";
 import { AppError } from "./errors";
 import { folioOf } from "./folio";
 import { forClient } from "./profit";
-import { money2 } from "./format";
+import { money2, round2 } from "./format";
+import { VISIT_WINDOW_MS } from "./quote-views";
 import type { QuoteSummary } from "./quote-summary";
 import type { EditQuoteBody } from "./schemas";
-import { FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_STATUSES, isOverdue, addDays, alreadyExpired } from "./follow-up";
+import { FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_DAYS_BALANCE, FOLLOW_UP_STATUSES, isOverdue, addDays, alreadyExpired } from "./follow-up";
+import { addEvent, depositIn, statusOnFinish, undoStep } from "./job-progress";
 import { statusOnReopen, type DepositRule, type Terms, type PriceEntry, type Quote, type NewQuoteInput } from "./types";
 
 /**
@@ -32,6 +36,27 @@ export type ChangedValue =
   | { ok: true; quote: Quote }
   | { ok: false; reason: "not_found" | "invalid" | "no_concepts" | "change"; from?: Quote["status"] };
 
+/** A draft has no visits to show, and a null count means nobody was counting when it was sent. */
+function viewsOf(f: Pick<Row, "status" | "viewCount" | "firstViewedAt" | "lastViewedAt">): Pick<Quote, "views"> {
+  if (f.status === "draft" || f.viewCount === null) return {};
+  return {
+    views: {
+      count: f.viewCount,
+      ...(f.firstViewedAt ? { firstAt: f.firstViewedAt.toISOString() } : {}),
+      ...(f.lastViewedAt ? { lastAt: f.lastViewedAt.toISOString() } : {}),
+    },
+  };
+}
+
+/**
+ * While a deploy rolls out, the previous version can save new totals and leave the discount it does not know about. Its
+ * totals have no discount, so that is what counts: what the client sees always adds up.
+ */
+function discountOf(f: Pick<Row, "subtotal" | "discount" | "discountRule" | "iva" | "total">): Pick<Quote, "discount" | "discountRule"> {
+  if (!f.discountRule || round2(f.subtotal - f.discount + f.iva) !== f.total) return {};
+  return { discount: f.discount, discountRule: f.discountRule };
+}
+
 function aQuote(f: Row): Quote {
   return {
     id: f.id,
@@ -42,6 +67,7 @@ function aQuote(f: Row): Quote {
     job: f.job,
     items: f.items,
     subtotal: f.subtotal,
+    ...discountOf(f),
     iva: f.iva,
     total: f.total,
     deposit: f.deposit,
@@ -56,6 +82,11 @@ function aQuote(f: Row): Quote {
     ...(f.acceptedAt ? { acceptedAt: f.acceptedAt.toISOString() } : {}),
     ...(f.acceptedByClient ? { acceptedByClient: true } : {}),
     ...(f.paidAt ? { paidAt: f.paidAt.toISOString() } : {}),
+    ...(f.startsOn ? { startsOn: f.startsOn } : {}),
+    ...(f.finishedAt ? { finishedAt: f.finishedAt.toISOString() } : {}),
+    ...(f.closedAt ? { closedAt: f.closedAt.toISOString() } : {}),
+    ...(f.history ? { history: f.history } : {}),
+    ...viewsOf(f),
     photos: f.photos,
     origin: f.origin,
   };
@@ -76,6 +107,10 @@ export function savableText<T>(v: T): T {
 
 const toDate = (iso: string | undefined) => (iso ? new Date(iso) : null);
 
+/**
+ * Without the visits or the reported deposit: only `recordVisit`, `reportDeposit` and `withLock` write them, so
+ * saving a change never puts back an old value.
+ */
 function toRow(q: Quote, businessId: string): typeof quotes.$inferInsert {
   const clean = savableText(q);
   return {
@@ -89,12 +124,18 @@ function toRow(q: Quote, businessId: string): typeof quotes.$inferInsert {
     acceptedAt: toDate(clean.acceptedAt),
     acceptedByClient: clean.acceptedByClient ?? false,
     paidAt: toDate(clean.paidAt),
+    startsOn: clean.startsOn ?? null,
+    finishedAt: toDate(clean.finishedAt),
+    closedAt: toDate(clean.closedAt),
+    history: clean.history ?? null,
     client: clean.client,
     job: clean.job,
     items: clean.items,
     steps: clean.steps,
     missing: clean.missing?.length ? clean.missing : null,
     subtotal: clean.subtotal,
+    discount: clean.discountRule ? (clean.discount ?? 0) : 0,
+    discountRule: clean.discountRule ?? null,
     iva: clean.iva,
     total: clean.total,
     deposit: clean.deposit,
@@ -139,6 +180,11 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       followUpAt: quotes.followUpAt,
       sentAt: quotes.sentAt,
       paidAt: quotes.paidAt,
+      startsOn: quotes.startsOn,
+      finishedAt: quotes.finishedAt,
+      viewCount: quotes.viewCount,
+      firstViewedAt: quotes.firstViewedAt,
+      lastViewedAt: quotes.lastViewedAt,
       // The validity frozen when it was sent or, if there is no copy, the business's (as termsOf).
       validityDays: validityExpr,
     })
@@ -163,9 +209,26 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       followUpAt: f.followUpAt.toISOString(),
       ...(f.sentAt ? { sentAt: f.sentAt.toISOString() } : {}),
       ...(f.paidAt ? { paidAt: f.paidAt.toISOString() } : {}),
+      ...(f.startsOn ? { startsOn: f.startsOn } : {}),
+      ...(f.finishedAt ? { finishedAt: f.finishedAt.toISOString() } : {}),
+      ...viewsOf(f),
       ...(isOverdue(f.status, createdAt, validity, now) ? { overdue: true as const } : {}),
     };
   });
+}
+
+/**
+ * Who this business has quoted before, to fill in the next quote. Only its own: the filter by
+ * business is here and there is no other way to ask for them.
+ */
+export async function listPreviousClients(businessId: string): Promise<PreviousClient[]> {
+  const rows = await getDb()
+    .select({ client: quotes.client })
+    .from(quotes)
+    .where(eq(quotes.businessId, businessId))
+    .orderBy(desc(quotes.createdAt))
+    .limit(MAX_PREVIOUS_QUOTES);
+  return previousClients(rows.map((r) => r.client));
 }
 
 export async function getQuote(businessId: string, id: string): Promise<Quote | undefined> {
@@ -193,15 +256,17 @@ export async function getPublicQuoteWithBusiness(id: string): Promise<{ quote: Q
 /** Minimal fields needed for Open Graph images, without reading line items, steps or transcript. */
 export async function getPublicQuoteOg(
   id: string
-): Promise<{ folio: string; clientName: string; total: number; deposit: number } | undefined> {
+): Promise<{ folio: string; businessName: string; clientName: string; total: number; deposit: number } | undefined> {
   const [row] = await getDb()
     .select({
       folio: quotes.folio,
+      businessName: businesses.name,
       clientName: textOf(quotes.client, "name"),
       total: quotes.total,
       deposit: quotes.deposit,
     })
     .from(quotes)
+    .innerJoin(businesses, eq(businesses.id, quotes.businessId))
     .where(eq(quotes.id, id))
     .limit(1);
   return row;
@@ -218,7 +283,7 @@ export async function insertQuote(businessId: string, newQuote: NewQuoteInput): 
     if (!n) throw new Error(`Business ${businessId} does not exist`);
     const [f] = await tx
       .insert(quotes)
-      .values(toRow({ ...newQuote, folio: folioOf(n.folio) }, businessId))
+      .values({ ...toRow({ ...newQuote, folio: folioOf(n.folio) }, businessId), viewCount: newQuote.sentAt ? 0 : null })
       .returning();
     return aQuote(f);
   });
@@ -230,10 +295,13 @@ export async function insertQuote(businessId: string, newQuote: NewQuoteInput): 
  *
  * The terms are also frozen here: when it stops being a draft the quote keeps the ones
  * the business has at that moment, and if it goes back to draft it drops them.
+ *
+ * Every change of status is written down in the history; `undo` marks the ones that correct a step.
  */
 async function withLock(
   where: ReturnType<typeof belongsTo>,
-  applyChange: (q: Quote, terms: Terms, businessId: string) => Partial<Quote> | "no_concepts" | "change" | null
+  applyChange: (q: Quote, terms: Terms, businessId: string) => Partial<Quote> | "no_concepts" | "change" | null,
+  { undo = false }: { undo?: boolean } = {}
 ): Promise<ChangedValue> {
   return getDb().transaction(async (tx: Executor) => {
     const [f] = await tx.select().from(quotes).where(where).limit(1).for("update");
@@ -257,9 +325,24 @@ async function withLock(
     if (!Object.keys(changes).length) return { ok: true as const, quote: current };
     const newQuote: Quote = { ...current, ...changes };
     newQuote.terms = newQuote.status === "draft" ? undefined : terms;
+    if (newQuote.status !== current.status) {
+      newQuote.history = addEvent(current, {
+        at: new Date().toISOString(),
+        status: newQuote.status,
+        from: current.status,
+        ...(undo ? { undo: true as const } : {}),
+        ...(newQuote.status === "accepted" && newQuote.acceptedByClient && !undo ? { byClient: true as const } : {}),
+      });
+    }
     const [g] = await tx
       .update(quotes)
-      .set(toRow(newQuote, f.businessId))
+      .set({
+        ...toRow(newQuote, f.businessId),
+        // Sending it, or renewing it, starts the count of visits.
+        ...(newQuote.sentAt !== current.sentAt ? { viewCount: 0 } : {}),
+        // Another acceptance, none, or a deposit that had not arrived: the one reported before no longer counts.
+        ...(newQuote.acceptedAt !== current.acceptedAt || (current.paidAt && !newQuote.paidAt) ? { depositReportedAt: null } : {}),
+      })
       .where(eq(quotes.id, f.id))
       .returning();
     return { ok: true as const, quote: aQuote(g) };
@@ -269,23 +352,29 @@ async function withLock(
 /** A quote at $0.00 is neither sent nor accepted: it first needs at least one concept. */
 const ASK_CONCEPTS: readonly Quote["status"][] = ["sent", "accepted", "deposit_paid"];
 
-/** Changes the status if `allow` permits it. The same status is idempotent. */
+/**
+ * Changes the status if `allow` permits it. The same status is idempotent. Finishing a job without a balance left
+ * closes it (see statusOnFinish).
+ */
 export async function transitionQuote(
   businessId: string,
   id: string,
-  next: Quote["status"],
+  asked: Quote["status"],
   allow: (from: Quote["status"], to: Quote["status"]) => boolean
 ): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q, { validityDays }) => {
-    if (!allow(q.status, next)) return null;
+    const next = asked === "finished" ? statusOnFinish(q) : asked;
     if (q.status === next) return {};
+    if (!allow(q.status, asked)) return null;
     const reopens = q.status === "lost";
     if (reopens && next !== statusOnReopen(q)) return null;
-    if (ASK_CONCEPTS.includes(next) && !q.items.length) return "no_concepts";
+    if (ASK_CONCEPTS.includes(next) && !(q.total > 0)) return "no_concepts";
     const now = new Date();
     return {
       status: next,
       ...(next === "deposit_paid" ? { paidAt: now.toISOString() } : {}),
+      ...(asked === "finished" ? { finishedAt: now.toISOString(), followUpAt: addDays(now, FOLLOW_UP_DAYS_BALANCE).toISOString() } : {}),
+      ...(next === "closed" ? { closedAt: now.toISOString() } : {}),
       // Follow-up counts from when it is sent and, again, from when it is accepted.
       // Reopening does not send it again: it keeps the dates it had.
       ...(next === "sent" && !reopens
@@ -300,6 +389,38 @@ export async function transitionQuote(
       ...(next === "draft" || next === "sent" ? { acceptedAt: undefined, acceptedByClient: undefined } : {}),
     };
   });
+}
+
+/**
+ * Undoes a step marked by mistake: the deposit, the end of the job or the balance. Only if `step` is still the current
+ * status; asking again for one that was just undone changes nothing.
+ */
+export async function undoLastStep(businessId: string, id: string, step: Quote["status"]): Promise<ChangedValue> {
+  return withLock(
+    belongsTo(businessId, id),
+    (q) => {
+      if (q.status === step) return undoStep(q, new Date());
+      const last = q.history?.at(-1);
+      return last && "status" in last && last.undo && last.from === step ? {} : null;
+    },
+    { undo: true }
+  );
+}
+
+/** The day the job starts, or null to remove it. Only with the deposit in and the job not finished. */
+export async function setStart(businessId: string, id: string, startsOn: string | null): Promise<ChangedValue> {
+  return withLock(belongsTo(businessId, id), (q) => {
+    if (q.status !== "deposit_paid") return null;
+    if ((q.startsOn ?? null) === startsOn) return {};
+    return { startsOn: startsOn ?? undefined, history: addEvent(q, { at: new Date().toISOString(), startsOn }) };
+  });
+}
+
+/** Fingerprint of the line items and the discount the owner is editing: someone else's change in between is not overwritten. */
+export function priceVersion(q: Pick<Quote, "items" | "discountRule">): string {
+  const items = q.items.map((i) => [i.description, i.quantity, i.unit, i.unitPrice]);
+  const rule = q.discountRule && [q.discountRule.type, q.discountRule.value];
+  return createHash("sha256").update(JSON.stringify([items, rule ?? null])).digest("base64url");
 }
 
 /**
@@ -321,7 +442,7 @@ export function clientVersion(q: Quote): string {
 export async function acceptByClient(id: string, version: string): Promise<ChangedValue & { notifyTo?: string }> {
   let notifyTo: string | undefined;
   const change = await withLock(eq(quotes.id, id), (q, { validityDays }, businessId) => {
-    if (q.status === "accepted" || q.status === "deposit_paid") return {};
+    if (q.status === "accepted" || depositIn(q.status)) return {};
     if (q.status === "lost" || alreadyExpired(q.createdAt, validityDays)) return null;
     // Draft or without concepts: the business is still preparing it.
     if (q.status !== "sent" || !q.items.length) return "no_concepts";
@@ -338,18 +459,75 @@ export async function acceptByClient(id: string, version: string): Promise<Chang
   return { ...change, notifyTo };
 }
 
-/** Deletes a quote that has not been sent. The others were already seen by the client and are kept. */
+/**
+ * The client says from their link that they made the deposit. Only the first time per acceptance returns the
+ * quote: a double tap, a retry or another tab find it already written. `viewer` is the business of whoever is
+ * signed in: the owner testing their own link does not use up the notice. It does not touch the status.
+ *
+ * A mark older than the acceptance belongs to a previous one: a version of the app that does not know the column
+ * may have reopened the quote without clearing it. Hence the new mark is never older than the acceptance.
+ */
+export async function reportDeposit(id: string, viewer?: string): Promise<{ businessId: string; quote: Quote } | undefined> {
+  const [f] = await getDb()
+    .update(quotes)
+    .set({ depositReportedAt: sql`greatest(${new Date().toISOString()}::timestamptz, ${quotes.acceptedAt})` })
+    .where(
+      and(
+        eq(quotes.id, id),
+        eq(quotes.status, "accepted"),
+        or(isNull(quotes.depositReportedAt), lt(quotes.depositReportedAt, quotes.acceptedAt)),
+        viewer ? ne(quotes.businessId, viewer) : undefined
+      )
+    )
+    .returning();
+  return f && { businessId: f.businessId, quote: aQuote(f) };
+}
+
+/**
+ * Counts a visit to the client's link. Within `VISIT_WINDOW_MS` of the last one it is the same visit: only its
+ * time moves. The row is locked, so two tabs at once count once and only one is `first`. `viewer` is the business
+ * of whoever is signed in: its own quotes do not count. Drafts do not either: the client does not have them yet.
+ * undefined if nothing was recorded; `first` if nobody had opened it.
+ */
+export async function recordVisit(
+  id: string,
+  viewer?: string,
+  now: Date = new Date()
+): Promise<{ first: boolean; businessId: string; quote: Quote } | undefined> {
+  return getDb().transaction(async (tx) => {
+    const [f] = await tx
+      .select()
+      .from(quotes)
+      .where(and(eq(quotes.id, id), ne(quotes.status, "draft"), viewer ? ne(quotes.businessId, viewer) : undefined))
+      .limit(1)
+      .for("update");
+    if (!f) return undefined;
+    const count = f.viewCount ?? 0;
+    const last = f.lastViewedAt?.getTime() ?? -Infinity;
+    // With the count at zero it was just sent or renewed: a visit from before does not absorb this one.
+    const same = count > 0 && now.getTime() - last < VISIT_WINDOW_MS;
+    const views = {
+      viewCount: same ? count : count + 1,
+      firstViewedAt: f.firstViewedAt ?? now,
+      lastViewedAt: now.getTime() > last ? now : f.lastViewedAt,
+    };
+    await tx.update(quotes).set(views).where(eq(quotes.id, id));
+    return { first: !f.firstViewedAt, businessId: f.businessId, quote: aQuote({ ...f, ...views }) };
+  });
+}
+
+/** Deletes a quote that has not been sent (see canErase). The others were already seen by the client and are kept. */
 export async function deleteDraft(businessId: string, id: string): Promise<{ ok: true } | { ok: false; reason: "not_found" | "invalid" }> {
   const [f] = await getDb()
     .delete(quotes)
-    .where(and(belongsTo(businessId, id), eq(quotes.status, "draft")))
+    .where(and(belongsTo(businessId, id), eq(quotes.status, "draft"), sql`(${quotes.history} is null or not ${quotes.history} @> '[{"status":"deposit_paid"}]'::jsonb)`))
     .returning({ id: quotes.id });
   if (f) return { ok: true };
   const [exists] = await getDb().select({ id: quotes.id }).from(quotes).where(belongsTo(businessId, id)).limit(1);
   return { ok: false, reason: exists ? "invalid" : "not_found" };
 }
 
-/** Moves the follow-up `days` days from now. Only if it is waiting for a reply or a deposit. */
+/** Moves the follow-up `days` days from now. Only if it is waiting for a reply, a deposit or the balance. */
 export async function postponeFollowUp(businessId: string, id: string, days: number): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q) =>
     FOLLOW_UP_STATUSES.includes(q.status) ? { followUpAt: addDays(new Date(), days).toISOString() } : null
@@ -380,7 +558,7 @@ export async function renewValidity(businessId: string, id: string): Promise<Cha
 export async function completeClientDetails(
   businessId: string,
   id: string,
-  details: { name?: string; phone?: string }
+  details: { name?: string; phone?: string; address?: string }
 ): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q) => {
     if (INCOMPLETE_STATUSES.includes(q.status)) return null;
@@ -389,7 +567,13 @@ export async function completeClientDetails(
         ...q.client,
         ...(details.name !== undefined ? { name: details.name } : {}),
         ...(details.phone !== undefined ? { phone: details.phone } : {}),
+        // It only completes: one that is already there was corrected in the editor, or agreed with the client.
+        ...(details.address !== undefined && !q.client.address.trim() ? { address: details.address } : {}),
       },
+      // The usual message greets by name as soon as there is one. The one the AI wrote stays as it is.
+      ...(details.name !== undefined && q.message === standardMessage(q.client.name, q.job.description)
+        ? { message: standardMessage(details.name, q.job.description) }
+        : {}),
       missing: removeMissing(q.missing, {
         name: details.name !== undefined,
         phone: details.phone !== undefined,
@@ -399,20 +583,23 @@ export async function completeClientDetails(
 }
 
 /**
- * Saves what the owner corrected: the line items, with their totals (lib/edit-line-items.ts), and the
+ * Saves what the owner corrected: the line items and the discount, with their totals (lib/edit-line-items.ts), and the
  * client and job details (lib/edit-details.ts). All or nothing. Only in draft or sent:
  * accepted is already an agreement. Invalid data throws AppError 400.
  */
 export async function editQuote(
   businessId: string,
   id: string,
-  { lineItems, details }: EditQuoteBody,
+  { lineItems, details, discount, version }: EditQuoteBody,
   catalog: readonly PriceEntry[]
 ): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q) => {
     if (!editableLineItems(q.status)) return null;
+    // Line items go by position: with other ones underneath, a price would land on the wrong concept.
+    if (version !== undefined && version !== priceVersion(q)) return "change";
     const withDetails = details ? applyDetails(q, details) : {};
-    return { ...withDetails, ...(lineItems ? applyLineItems({ ...q, ...withDetails }, lineItems, catalog) : {}) };
+    const prices = lineItems || discount !== undefined ? applyPrices({ ...q, ...withDetails }, { lineItems, discount }, catalog) : {};
+    return { ...withDetails, ...prices };
   });
 }
 

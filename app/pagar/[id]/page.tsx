@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ClientView from "@/components/ClientView";
+import VisitBeacon from "@/components/VisitBeacon";
 import { cache } from "react";
 import { getPublicQuoteWithBusiness, clientVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
@@ -43,17 +44,20 @@ export default async function PayPage({
   if (!r) notFound();
   const { quote, business } = r;
   // The dates are written here: in the browser they could come out in another time zone and not match on hydration.
-  const { validityDays } = termsOf(quote, business);
+  const { validityDays, warranty, paymentTerms } = termsOf(quote, business);
   const expires = expiresAt(quote.createdAt, validityDays);
 
   return (
     <main id="contenido" className="ph-mask flex min-h-dvh items-start justify-center bg-secondary px-4 py-8 sm:py-12">
+      <VisitBeacon id={quote.id} />
       {/* Without costs: this component is serialized to the client's browser. */}
       <ClientView
         quote={forClient(quote)}
         version={clientVersion(quote)}
         businessName={business.name}
         businessPhone={business.phone}
+        businessCity={business.city}
+        terms={{ warranty, paymentTerms }}
         account={business.clabe ? { clabe: business.clabe, bank: business.bank, accountHolder: business.accountHolder } : null}
         validity={longDate(expires.toISOString())}
         overdue={alreadyExpired(quote.createdAt, validityDays)}

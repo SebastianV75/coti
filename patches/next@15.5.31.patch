@@ -1,0 +1,74 @@
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+index 4376913076151ad78dcc4059ad4152fad25478da..ff27989f1826445ed0e8610d2e94639b78eef039 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+@@ -4616,6 +4616,18 @@
+             hydrationParentFiber = hydrationParentFiber.return;
+         }
+     }
++    // Backport of react/react#35494 (React 19.3): a host element that suspended after claiming its DOM node is
++    // replayed, so the hydration cursor goes back to that node. Without it, a page that arrives in pieces is discarded.
++    function popHydrationStateOnInterruptedWork(fiber) {
++      if (fiber !== hydrationParentFiber) return;
++      if (!isHydrating) {
++        popToNextHostParent(fiber);
++        isHydrating = !0;
++        return;
++      }
++      popToNextHostParent(fiber);
++      if (5 === fiber.tag && null != fiber.stateNode) nextHydratableInstance = fiber.stateNode;
++    }
+     function popHydrationState(fiber) {
+       if (fiber !== hydrationParentFiber) return !1;
+       if (!isHydrating)
+@@ -15776,6 +15788,7 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          popHydrationStateOnInterruptedWork(unitOfWork);
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+index 755076a5cf15273f024c18fdc6a8805f1e36860b..a527f6ebe61368ef0d52d99943346d102bb3add5 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+@@ -2836,6 +2836,18 @@ function popToNextHostParent(fiber) {
+         hydrationParentFiber = hydrationParentFiber.return;
+     }
+ }
++// Backport of react/react#35494 (React 19.3): a host element that suspended after claiming its DOM node is
++// replayed, so the hydration cursor goes back to that node. Without it, a page that arrives in pieces is discarded.
++function popHydrationStateOnInterruptedWork(fiber) {
++  if (fiber !== hydrationParentFiber) return;
++  if (!isHydrating) {
++    popToNextHostParent(fiber);
++    isHydrating = !0;
++    return;
++  }
++  popToNextHostParent(fiber);
++  if (5 === fiber.tag && null != fiber.stateNode) nextHydratableInstance = fiber.stateNode;
++}
+ function popHydrationState(fiber) {
+   if (fiber !== hydrationParentFiber) return !1;
+   if (!isHydrating) return popToNextHostParent(fiber), (isHydrating = !0), !1;
+@@ -11210,6 +11222,7 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      popHydrationStateOnInterruptedWork(next);
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
+diff --git a/dist/server/next-server.js b/dist/server/next-server.js
+--- a/dist/server/next-server.js
++++ b/dist/server/next-server.js
+@@ -1259,7 +1259,7 @@
+                 });
+             } finally{
+                 if (hasRequestBody) {
+-                    requestData.body.finalize();
++                    await requestData.body.finalize();
+                 }
+             }
+         } else {

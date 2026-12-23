@@ -10,7 +10,7 @@ import { Field, FieldDescription } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CATALOG_LIMITS } from "@/lib/catalog-limits";
-import { importPrices, importedText } from "@/lib/client/import-prices";
+import { importPrices, importedText, type Imported } from "@/lib/client/import-prices";
 import { money2 } from "@/lib/format";
 import type { parsePastedList as ParsePastedList } from "@/lib/pasted-list";
 import type { PriceEntry } from "@/lib/types";
@@ -30,7 +30,7 @@ export default function ImportList({
   existing: readonly PriceEntry[];
   /** How many concepts fit before reaching the maximum. */
   available: number;
-  onImported: (newItems: PriceEntry[]) => void;
+  onImported: (saved: Imported) => void;
 }) {
   const uid = useId();
   const [text, setText] = useState("");
@@ -69,7 +69,7 @@ export default function ImportList({
         toast.error(result.error);
         return;
       }
-      onImported(result.added);
+      onImported(result);
       setText("");
       toast.success(importedText(result));
     } catch {
@@ -115,11 +115,13 @@ export default function ImportList({
             <p className="type-body-sm text-foreground">
               {valid.length} {valid.length === 1 ? "fila lista" : "filas listas"}
               {withError.length ? ` · ${withError.length} con error` : ""}
-              <span className="text-muted-foreground">
-                {" "}
-                · separado por {list.separator}
-                {list.header ? ", con encabezado" : ""}
-              </span>
+              {valid.length > 0 && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · separado por {list.separator}
+                  {list.header ? ", con encabezado" : ""}
+                </span>
+              )}
             </p>
 
             {valid.length > 0 && (

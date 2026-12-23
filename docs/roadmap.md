@@ -12,6 +12,8 @@ The size is approximate: **S** is a small change, **M** touches several screens,
 - **Configurable deposit.** Each business sets its percentage and in each quote it can be changed to another percentage or a fixed amount, for example what the job costs.
 - **Own domain and email.** Production at <https://coti.sebasval.dev>, with the codes sent from that domain.
 - **The client accepts from their link** and sees where to send the deposit. The owner confirms that it arrived.
+- **Price adjustments on site** (December 2026). The owner changes the unit price of a line item, leaves the total at an agreed figure or gives a discount, and adds free-form concepts, with the option to save them in Mis precios. The agreed figure includes IVA. The AI still cannot set prices.
+- **After the deposit** (December 2026). The owner sets a start date that the client sees in their link, marks the job as finished, asks for the balance by WhatsApp and marks it as received. A pending balance shows up in the follow-up two days after finishing. Each step can be corrected and the quote keeps its history.
 
 ## Priorities
 
@@ -47,14 +49,6 @@ The client already accepts from their link. Still missing:
 - **More notifications** to the contractor: when the client opens the quote or pays. Today a notification arrives on acceptance.
 - With that, more useful follow-up: "La abrió 3 veces, llámale".
 
-## 4. Price adjustments on site · M
-
-In Mexico prices are negotiated on site. Today, in a quote you change quantities and remove or add concepts from Mis precios, but not the price of a line item.
-
-- Change the unit price of a line item.
-- Discount or rounded total ("déjalo en $15,000").
-- Free-form concept, with the option to save it in Mis precios.
-
 ## 5. First use without typing · M–L
 
 - **Import prices from a photo** of their list or of an old quote, with Claude reading the image, or dictate them by voice.
@@ -68,13 +62,9 @@ Today, if the tab reloads or the phone closes the browser when opening the camer
 - Save the draft (photos, audio and note) on the phone with IndexedDB.
 - A send queue that sends the quote when the signal returns.
 
-## 7. After the deposit · M–L
+## 7. Photos of the finished job · M
 
-Today the flow ends when the owner marks the deposit.
-
-- Job start date.
-- Balance reminder.
-- Closing with photos of the finished job and collection of the rest.
+The job is closed when the balance arrives, without photos. Coti does not store photos on disk today, so this needs a decision first: where they are stored, for how long and who can see them.
 
 ## 8. Repeat clients and jobs · M
 

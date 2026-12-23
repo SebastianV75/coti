@@ -7,18 +7,20 @@ import BusyLabel from "@/components/BusyLabel";
 import DetailsFields from "@/components/edit-quote/DetailsFields";
 import LineItemFields, { NO_CONCEPTS } from "@/components/edit-quote/LineItemFields";
 import { FIELDS, FROM_CLIENT, detailsOf, errorOf, type FieldKey } from "@/components/edit-quote/details";
-import { saveChanges } from "@/components/edit-quote/save";
+import { conceptsText, saveChanges } from "@/components/edit-quote/save";
 import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/edit-quote/useLineItems";
 import { useRefresh } from "@/lib/client/refresh";
 import { money2 } from "@/lib/format";
+import type { PreviousClient } from "@/lib/previous-clients";
 import type { Quote } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const EDIT_ANCHOR = "#editar";
 
-type Editable = Pick<Quote, "id" | "status" | "client" | "job" | "transcript"> & { items: EditableLineItem[] };
+type Editable = Pick<Quote, "id" | "status" | "client" | "job" | "transcript" | "discountRule"> & { items: EditableLineItem[] };
 
 /**
  * The owner corrects what Coti understood: line items, client and job details, in a single
@@ -27,26 +29,39 @@ type Editable = Pick<Quote, "id" | "status" | "client" | "job" | "transcript"> &
  */
 export default function EditQuote({
   quote,
+  version,
   catalog,
   header,
+  actions,
+  clients,
   children,
 }: {
   quote: Editable;
+  /** priceVersion of these line items: if they change elsewhere meanwhile, nothing is saved. */
+  version: string;
   catalog: SelectableConcept[];
   header: React.ReactNode;
+  /** What goes next to "Editar cotización". */
+  actions: React.ReactNode;
+  /** To fill in the client from a previous quote. */
+  clients: PreviousClient[];
   children: React.ReactNode;
 }) {
   const refresh = useRefresh();
   const uid = useId();
   const [open, setOpen] = useState(false);
   const [base, setBase] = useState(() => detailsOf(quote));
+  // The one it was opened with, like the line items: the page may be read again while editing.
+  const [baseVersion, setBaseVersion] = useState(version);
   const [details, setDetails] = useState(base);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
+  /** Why it was not saved: it stays next to Guardar until it is tried again. */
+  const [failure, setFailure] = useState<{ error: string; detail?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // The button that opens the editor and the title: focus goes back and forth between them on open and close.
   const openRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const p = useLineItems(quote.items, catalog, titleRef);
+  const p = useLineItems(quote.items, catalog, titleRef, quote.discountRule);
 
   // Arrived with "Editar cotización" from the ticket in /nueva. The anchor is removed on open, so
   // that reloading or going back does not open it again; on save it is not, because Next would apply the
@@ -74,6 +89,8 @@ export default function EditQuote({
     setBase(current);
     setDetails(current);
     setErrors({});
+    setFailure(null);
+    setBaseVersion(version);
     p.reset();
     setOpen(true);
   }
@@ -98,8 +115,10 @@ export default function EditQuote({
 
     const pick = (fields: FieldKey[]) => (fields.length ? Object.fromEntries(fields.map((c) => [c, details[c]])) : undefined);
     setBusy(true);
+    setFailure(null);
     const r = await saveChanges(quote.id, {
-      lineItems: p.hasChanges ? p.body() : undefined,
+      ...(p.hasChanges ? { lineItems: p.body(), version: baseVersion } : {}),
+      ...(p.removesDiscount ? { discount: null } : {}),
       details: changedItems.length
         ? {
             client: pick(changedItems.filter((c) => FROM_CLIENT.includes(c))),
@@ -109,11 +128,12 @@ export default function EditQuote({
     });
     setBusy(false);
     if ("error" in r) {
-      toast.error(r.error, { description: r.detail });
+      setFailure(r);
       return;
     }
     const notifications = [
       p.hasChanges && `Nuevo total: ${money2(r.quote.total)}.`,
+      conceptsText(r.concepts),
       quote.status === "sent" && "El cliente tiene la versión anterior: reenvíasela por WhatsApp.",
     ].filter(Boolean);
     toast.success("Cotización guardada", { description: notifications.join(" ") || undefined });
@@ -125,12 +145,14 @@ export default function EditQuote({
     <>
       <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
         {header}
-        {!open && (
-          <Button ref={openRef} variant="outline" className="h-11 w-full sm:w-auto" onClick={openEditor}>
+        {/* Hidden and not removed: an action that is waiting for the network keeps its state. */}
+        <div className={cn("w-full flex-wrap gap-2 sm:w-auto", open ? "hidden" : "flex")}>
+          <Button ref={openRef} variant="outline" className="h-11 grow sm:grow-0" onClick={openEditor}>
             <PencilIcon data-icon="inline-start" />
             Editar cotización
           </Button>
-        )}
+          {actions}
+        </div>
       </div>
 
       {open && (
@@ -176,7 +198,7 @@ export default function EditQuote({
                     Partidas
                   </h3>
                   <p className="type-body-sm text-muted-foreground">
-                    Los precios salen de Mis precios.
+                    Un precio que cambies aquí vale solo para esta cotización.
                   </p>
                 </div>
                 <LineItemFields
@@ -185,11 +207,17 @@ export default function EditQuote({
                 />
               </section>
 
-              <DetailsFields uid={uid} fieldId={fieldId} details={details} errors={errors} write={write} />
+              <DetailsFields uid={uid} fieldId={fieldId} details={details} errors={errors} write={write} clients={clients} />
             </div>
 
             {/* On phones the form is long: Guardar stays stuck to the bottom, as in /negocio, and takes the wide part. */}
-            <div data-slot="sticky-bar" className="flex gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-(--card-spacing) max-sm:border-t max-sm:bg-card/95 max-sm:px-(--card-spacing) max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm sm:justify-end">
+            <div data-slot="sticky-bar" className="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-(--card-spacing) max-sm:border-t max-sm:bg-card/95 max-sm:px-(--card-spacing) max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-sm:backdrop-blur-sm sm:justify-end">
+              {failure && (
+                <p role="alert" className="animate-fade-in type-body-sm w-full text-destructive">
+                  <b className="font-semibold">{failure.error}</b>
+                  {failure.detail && ` · ${failure.detail}`}
+                </p>
+              )}
               <Button
                 type="button"
                 variant="outline"

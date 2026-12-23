@@ -7,7 +7,7 @@ export function StepNumber({ n, done }: { n: number; done: boolean }) {
     <span
       aria-hidden
       className={cn(
-        "type-code mr-2.5 inline-flex size-7 items-center justify-center rounded-md align-[-0.4em] transition-colors duration-200",
+        "type-code inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors duration-200",
         done ? "bg-success text-card" : "bg-primary-soft text-primary-text"
       )}
     >
@@ -18,9 +18,9 @@ export function StepNumber({ n, done }: { n: number; done: boolean }) {
 
 export function StepTitle({ n, done, children }: { n: number; done: boolean; children: React.ReactNode }) {
   return (
-    <h2 className="type-heading text-foreground">
+    <h2 className="type-heading flex items-center gap-2.5 text-foreground">
       <StepNumber n={n} done={done} />
-      {children}
+      <span className="min-w-0">{children}</span>
     </h2>
   );
 }

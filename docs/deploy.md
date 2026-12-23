@@ -76,6 +76,11 @@ a dictation counts as one AI quote in all of them:
 | `COTI_ALLOWED_ORIGINS` | empty | Extra origins, comma-separated, that can write to the API. |
 | `COTI_FRAME_ANCESTORS` | empty | Sites that can show Coti in an iframe. Read when the image is built. |
 
+All of them are counted in Postgres, so a restart or a deploy does not reset them; only `COTI_AGENT_CONCURRENCY`, its queue
+and `COTI_AGENT_PER_BUSINESS` are per process. If the database does not answer, the per-IP, access code and notice email
+limits are counted in the memory of the process until it does (the log says `the database cannot count the limits`), and
+the AI is not used.
+
 Also, set a monthly cap in the Anthropic console and in the Groq console.
 
 ### PostHog
@@ -111,6 +116,12 @@ it to about 500 emails per day):
 1. Turn on two-step verification for the account.
 2. Create an app password at <https://myaccount.google.com/apppasswords>.
 3. `SMTP_URL=smtps://account%40gmail.com:apppassword@smtp.gmail.com:465` (the at sign goes as `%40` and the password without spaces).
+
+**What it sends.** The access codes and, to the owner's account email, a notice when a client accepts from their link
+or taps "Mandar mi comprobante". The owner turns the notices off in **Mi negocio**. The button in them uses
+`COTI_URL_PUBLICA`. If one does not go out, the client is not affected and the reason is left in the logs as
+`[coti] could not send the email: …`; it is not retried. At most 300 notices go out per day (40 per
+business), so that they do not use up the quota of the access codes.
 
 ## Push notifications
 

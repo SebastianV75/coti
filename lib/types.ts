@@ -1,5 +1,5 @@
 /** Statuses of a quote: the only list; lib/schemas.ts validates against it. */
-export const STATUSES = ["draft", "sent", "accepted", "deposit_paid", "lost"] as const;
+export const STATUSES = ["draft", "sent", "accepted", "deposit_paid", "finished", "closed", "lost"] as const;
 
 export type QuoteStatus = (typeof STATUSES)[number];
 
@@ -14,8 +14,13 @@ export type AgentStep = {
   ms: number;
   /** Tool in whose call this step was already done; its time is included there. */
   sharedWith?: string;
+  /** Demo mode: the audio was not listened to, `detail` is an example. */
+  sample?: true;
   status: StepStatus;
 };
+
+/** What the agent reports while it works: what it is `doing`, only for what takes time, and each step it has `done`. */
+export type AgentProgress = { doing: "listen" | "look" } | { done: AgentStep };
 
 export type LineItem = {
   description: string;
@@ -36,11 +41,25 @@ export type LineItem = {
   unitCost?: number;
 };
 
+/**
+ * What the owner took off the price, negotiating. `percent` of the line items; `amount`, pesos less in what the client
+ * pays; `total`, the figure the client ends up paying. The last two include IVA.
+ */
+export type DiscountRule = { type: "percent" | "amount" | "total"; value: number };
+
 /** Where the deposit comes from: a percentage of the total or a fixed amount in pesos. */
 export type DepositRule = { type: "percent" | "amount"; value: number };
 
 /** What the business promises the client in a quote. */
 export type Terms = { validityDays: number; paymentTerms: string; warranty: string };
+
+/** The client's visits to their link. `count` is 0 and there are no dates until they open it. */
+export type QuoteViews = { count: number; firstAt?: string; lastAt?: string };
+
+/** A status change, with where it came from, or a change of the start date. `undo`: the owner corrected a step. */
+export type QuoteEvent =
+  | { at: string; status: QuoteStatus; from?: QuoteStatus; undo?: true; byClient?: true }
+  | { at: string; startsOn: string | null };
 
 export type Quote = {
   id: string;
@@ -60,8 +79,13 @@ export type Quote = {
     timing: string;
   };
   items: LineItem[];
+  /** Sum of the line items, before the discount and IVA. */
   subtotal: number;
+  /** Pesos the discount takes off the subtotal, before IVA. Missing without a discount. */
+  discount?: number;
+  discountRule?: DiscountRule;
   iva: number;
+  /** What the client pays: subtotal - discount + iva. */
   total: number;
   deposit: number;
   depositRule: DepositRule;
@@ -83,6 +107,15 @@ export type Quote = {
   acceptedAt?: string;
   acceptedByClient?: boolean;
   paidAt?: string;
+  /** Day the job starts, "AAAA-MM-DD" in Mexico. The client sees it once the deposit is in. */
+  startsOn?: string;
+  /** When the job was finished and when the balance arrived. */
+  finishedAt?: string;
+  closedAt?: string;
+  /** What happened, oldest first. Missing in quotes that have not moved since it is kept (see historyOf). */
+  history?: QuoteEvent[];
+  /** Missing in drafts and in quotes sent before visits were recorded: there it is not known, which is not "not opened". */
+  views?: QuoteViews;
   photos: number;
   origin: "agent" | "manual";
 };
@@ -108,6 +141,8 @@ export const STATUS_LABEL: Record<QuoteStatus, string> = {
   sent: "Enviada",
   accepted: "Aceptada",
   deposit_paid: "Anticipo confirmado",
+  finished: "Falta el saldo",
+  closed: "Pagada",
   lost: "Perdida",
 };
 

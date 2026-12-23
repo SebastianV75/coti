@@ -20,6 +20,7 @@ import type { ConceptInput } from "@/lib/catalog-input";
 import { profitText } from "@/lib/profit";
 import { useRefresh } from "@/lib/client/refresh";
 import { apiError } from "@/lib/client/api-error";
+import type { Imported } from "@/lib/client/import-prices";
 import { money, money2 } from "@/lib/format";
 import type { PriceEntry } from "@/lib/types";
 
@@ -165,8 +166,9 @@ export default function PricesEditor({
     }
   }
 
-  function imported(newItems: PriceEntry[]) {
-    setConcepts((prev) => [...prev, ...newItems]);
+  function imported({ added, updated }: Imported) {
+    const changed = new Map(updated.map((p) => [p.id, p]));
+    setConcepts((prev) => [...prev.map((p) => changed.get(p.id) ?? p), ...added]);
     refresh();
   }
 
@@ -181,22 +183,22 @@ export default function PricesEditor({
       <Card className="gap-0 divide-y overflow-clip py-0">
         <AddOption
           icon={CameraIcon}
-          title="Foto o voz"
+          title="Foto, PDF o voz"
           text="De una lista, un recibo o una cotización vieja"
           open={reading}
           onOpenChange={setReading}
         >
-          {filledIn ? (
-            full
-          ) : (
+          {/* With the list full it can still change prices. */}
+          <div className="flex flex-col gap-3">
+            {filledIn && full}
             <ReadPrices
               read={read}
               onChange={setRead}
               existing={concepts}
-              available={maximum - concepts.length}
+              available={Math.max(0, maximum - concepts.length)}
               onImported={imported}
             />
-          )}
+          </div>
         </AddOption>
         <AddOption
           icon={PlusIcon}
@@ -254,7 +256,7 @@ export default function PricesEditor({
                   <TagsIcon />
                 </EmptyMedia>
                 <EmptyTitle as="h3">Todavía no hay conceptos</EmptyTitle>
-                <EmptyDescription>Empieza arriba: una foto de tu lista, tu voz, uno por uno o desde Excel.</EmptyDescription>
+                <EmptyDescription>Empieza arriba: una foto o un PDF de tu lista, tu voz, uno por uno o desde Excel.</EmptyDescription>
               </EmptyHeader>
             </Empty>
           </Card>

@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { messages } from "./zod-messages";
+import { CATALOG_LIMITS, conceptInputSchema } from "./catalog-input";
+import { DISCOUNT_PCT_MAX } from "./discount";
 import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "./deposit";
 import { AppError } from "./errors";
 import { MAX_NAME_CHARS, MIN_DESCRIPTION_CHARS, normalizeName, normalizePhone } from "./client-details";
 import { round2 } from "./format";
 import { TEXT_LIMITS, cleanText } from "./security/sanitize-read";
 import { MAX_POSTPONE_DAYS } from "./follow-up";
+import { startProblem } from "./job-progress";
 import { STATUSES, type QuoteStatus } from "./types";
 
 /* ---------- Identifiers ---------- */
@@ -55,6 +58,26 @@ export const renewBodySchema = z.object(
   messages("El cuerpo debe ser un objeto JSON con el campo renovar.")
 );
 
+/** Undo a step marked by mistake: which one, so it only applies if it is still the current one. */
+export const undoBodySchema = z.strictObject(
+  { undo: z.enum(["deposit_paid", "finished", "closed"], "Ese paso no se puede corregir.") },
+  messages("El cuerpo debe ser un objeto JSON con el campo undo.", undefined, "Solo se manda el paso que se corrige.")
+);
+
+/** Day the job starts; null removes it. */
+export const startsOnBodySchema = z.strictObject(
+  {
+    startsOn: z
+      .string(messages("Elige el día en que empieza el trabajo."))
+      .superRefine((day, ctx) => {
+        const problem = startProblem(day);
+        if (problem) ctx.addIssue({ code: "custom", message: problem });
+      })
+      .nullable(),
+  },
+  messages("El cuerpo debe ser un objeto JSON con el campo startsOn.", undefined, "Solo se manda la fecha de inicio.")
+);
+
 const nameSchema = z
   .string(messages("El nombre debe ser texto."))
   .transform(normalizeName)
@@ -69,11 +92,18 @@ const nameSchema = z
 const phoneSchema = z.string(messages("El teléfono debe ser texto.")).transform((raw, ctx) => {
   const tel = normalizePhone(raw);
   if (!tel) {
-    ctx.addIssue({ code: "custom", message: "Escribe el teléfono a 10 dígitos, por ejemplo 33 1234 5678." });
+    ctx.addIssue({ code: "custom", message: "Escribe el teléfono a 10 dígitos, sin extensión, por ejemplo 33 1234 5678." });
     return z.NEVER;
   }
   return tel;
 });
+
+/** Text the owner writes: no control characters or extra spaces. */
+const editedText = (field: string, max: number, { multiline = false } = {}) =>
+  z
+    .string(messages(`${field}: escribe texto.`))
+    .max(max, `${field}: máximo ${max} caracteres.`)
+    .transform((s) => cleanText(s, max, { multiline }));
 
 /** Complete the client details that the note did not include. At least one of the two. */
 export const completeDetailsBodySchema = z.object(
@@ -83,6 +113,8 @@ export const completeDetailsBodySchema = z.object(
         {
           name: nameSchema.optional(),
           phone: phoneSchema.optional(),
+          // Comes along when one of the previous clients is picked.
+          address: editedText("Dirección", TEXT_LIMITS.address).optional(),
         },
         messages("Los datos del cliente deben ser un objeto.", "Faltan los datos del cliente.")
       )
@@ -96,10 +128,11 @@ export const completeDetailsBodySchema = z.object(
 export type CompleteDetailsBody = z.infer<typeof completeDetailsBodySchema>;
 
 /**
- * The line items when editing a quote. The client sends only which line item stays
- * (by its position) or which concept from "Mis precios" is added (by its id), with its quantity.
- * Never prices: the object is strict and rejects any other field. The cap per unit
- * and the existence of each line item or concept are checked on the server (lib/edit-line-items.ts).
+ * The line items when editing a quote. The owner's screen sends which line item stays (by its position), which
+ * concept from "Mis precios" is added (by its id) or a free-form one (`custom`), with its quantity. `unitPrice` only
+ * comes when the owner wrote it; without it the server's stays. Totals and costs never come from here: the object is
+ * strict and rejects any other field. The cap per unit and the existence of each line item or concept are checked on
+ * the server (lib/edit-line-items.ts).
  */
 export const MAX_LINE_ITEMS = 40;
 
@@ -108,7 +141,21 @@ const quantitySchema = z
   .finite("La cantidad debe ser un número.")
   .refine((n) => Math.round(n * 100) > 0, "La cantidad debe ser mayor que cero.");
 
-/** A line item: the one that was already there (`lineItem`, its position) or a new concept (`conceptId`), never both. */
+/** Price before IVA that the owner writes for one line item. */
+const unitPriceSchema = z
+  .number(messages("El precio debe ser un número.", "Falta el precio."))
+  .finite("El precio debe ser un número.")
+  .transform(round2)
+  .refine((n) => n > 0, "El precio debe ser mayor que cero.")
+  .refine((n) => n <= CATALOG_LIMITS.priceMax, `El precio no puede pasar de $${CATALOG_LIMITS.priceMax.toLocaleString("es-MX")}.`);
+
+/** A concept that is not in "Mis precios". It is only saved there if `save` says so. */
+const customConceptSchema = z.strictObject(
+  { concept: conceptInputSchema.shape.concept, unit: conceptInputSchema.shape.unit, save: z.boolean().optional() },
+  messages("El concepto libre debe ser un objeto.", undefined, "El concepto libre lleva solo su nombre y su unidad.")
+);
+
+/** A line item: the one that was already there (`lineItem`, its position), a concept (`conceptId`) or a free-form one, only one. */
 const editedLineItemSchema = z
   .strictObject(
     {
@@ -123,24 +170,44 @@ const editedLineItemSchema = z
         .min(1, "Concepto inválido.")
         .max(80, "Concepto inválido.")
         .optional(),
+      custom: customConceptSchema.optional(),
+      unitPrice: unitPriceSchema.optional(),
       quantity: quantitySchema,
     },
     messages(
       "Cada partida debe ser un objeto.",
       undefined,
-      "Cada partida lleva solo la partida o el concepto y su cantidad; nunca precios."
+      "Cada partida lleva solo la partida o el concepto, su cantidad y su precio unitario; los totales los calcula Coti."
     )
   )
-  .refine((p) => (p.lineItem === undefined) !== (p.conceptId === undefined), {
+  .refine((p) => [p.lineItem, p.conceptId, p.custom].filter((x) => x !== undefined).length === 1, {
     message: "Cada partida lleva la partida que ya estaba o el concepto que se agrega, no las dos.",
-  });
+  })
+  .refine((p) => p.custom === undefined || p.unitPrice !== undefined, { message: "Ponle precio al concepto libre." });
 
-/** Text the owner writes: no control characters or extra spaces. */
-const editedText = (field: string, max: number, { multiline = false } = {}) =>
-  z
-    .string(messages(`${field}: escribe texto.`))
-    .max(max, `${field}: máximo ${max} caracteres.`)
-    .transform((s) => cleanText(s, max, { multiline }));
+/** The discount: a percentage, pesos less or the figure it is left at. Whether it fits the line items is checked by the server. */
+const discountSchema = z.discriminatedUnion(
+  "type",
+  [
+    z.strictObject({
+      type: z.literal("percent"),
+      value: z
+        .number(messages("El porcentaje debe ser un número.", "Falta el porcentaje."))
+        .transform(round2)
+        .refine((n) => n > 0, "El descuento debe ser mayor que cero.")
+        .refine((n) => n <= DISCOUNT_PCT_MAX, `El descuento no puede pasar de ${DISCOUNT_PCT_MAX}%.`),
+    }),
+    z.strictObject({
+      type: z.enum(["amount", "total"]),
+      value: z
+        .number(messages("El monto debe ser un número.", "Falta el monto."))
+        .finite("El monto debe ser un número.")
+        .transform(round2)
+        .refine((n) => n > 0, "El monto debe ser mayor que cero."),
+    }),
+  ],
+  messages("El descuento es un porcentaje, un monto o el total acordado.", "Falta el descuento.")
+);
 
 /** Correct what Coti understood about the client and the job. Only the fields that change are sent. */
 const editedDetailsSchema = z.strictObject(
@@ -173,7 +240,10 @@ const editedDetailsSchema = z.strictObject(
 
 export type EditedDetails = z.infer<typeof editedDetailsSchema>;
 
-/** Edit the quote: the line items, the details or both in a single save. */
+/**
+ * Edit the quote: the line items, the discount, the details or all in a single save. `discount: null` removes it.
+ * `version` is the `priceVersion` the owner was looking at: if the prices changed meanwhile, nothing is saved.
+ */
 export const editQuoteBodySchema = z
   .strictObject(
     {
@@ -183,10 +253,12 @@ export const editQuoteBodySchema = z
         .min(1, "La cotización necesita al menos una partida.")
         .max(MAX_LINE_ITEMS, `Máximo ${MAX_LINE_ITEMS} partidas por cotización.`)
         .optional(),
+      discount: discountSchema.nullable().optional(),
+      version: z.string(messages("Versión inválida.")).max(64, "Versión inválida.").optional(),
     },
-    messages("El cuerpo debe ser un objeto JSON con las partidas o los datos.", undefined, "Solo se mandan las partidas y los datos.")
+    messages("El cuerpo debe ser un objeto JSON con las partidas o los datos.", undefined, "Solo se mandan las partidas, el descuento y los datos.")
   )
-  .refine((b) => b.details !== undefined || b.lineItems !== undefined, { message: "Manda las partidas o los datos que cambian." });
+  .refine((b) => b.details !== undefined || b.lineItems !== undefined || b.discount !== undefined, { message: "Manda las partidas o los datos que cambian." });
 
 export type EditQuoteBody = z.infer<typeof editQuoteBodySchema>;
 export type EditedLineItem = NonNullable<EditQuoteBody["lineItems"]>[number];
@@ -221,15 +293,18 @@ export const depositBodySchema = z.strictObject(
 );
 
 /**
- * Allowed transitions. Same status = idempotent (allowed).
- * deposit_paid is final. A lost quote can be reopened as draft or sent.
+ * Allowed transitions. Same status = idempotent (allowed). They only go forward: a step after the deposit is undone with
+ * its own action (undoBodySchema), so a screen left open on an old status cannot take the money back by mistake.
+ * closed is final. A lost quote can be reopened as draft or sent.
  * The deposit can be marked from any open status: sometimes the client deposits without notice.
  */
 export const TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
   draft: ["sent", "accepted", "deposit_paid", "lost"],
   sent: ["accepted", "deposit_paid", "lost"],
   accepted: ["deposit_paid", "lost"],
-  deposit_paid: [],
+  deposit_paid: ["finished"],
+  finished: ["closed"],
+  closed: [],
   lost: ["draft", "sent"],
 };
 

@@ -1,11 +1,14 @@
-import { BanknoteIcon, PlusIcon, RotateCcwIcon, SendIcon } from "lucide-react";
+import { BanknoteIcon, PhoneIcon, PlusIcon, RotateCcwIcon, SendIcon } from "lucide-react";
 import AppLink from "@/components/AppLink";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
-import { MarkDepositButton, ReminderButton } from "@/components/QuoteShortcuts";
+import { MarkPaidButton, ReminderButton } from "@/components/QuoteShortcuts";
 import { Button } from "@/components/ui/button";
-import { money2 } from "@/lib/format";
-import { followUpStatus, howLongAgo, type NextStep } from "@/lib/follow-up";
+import { dayText, money2 } from "@/lib/format";
+import { balanceOf } from "@/lib/job-progress";
+import { followUpStatus, howLongAgo, mxDay, type NextStep } from "@/lib/follow-up";
 import type { QuoteSummary } from "@/lib/quote-summary";
+import { adviceFor, adviceText, openedSinceSent, whenOpened } from "@/lib/quote-views";
+import { telLink } from "@/lib/whatsapp";
 import { normalizePhone } from "@/lib/client-details";
 
 /**
@@ -88,21 +91,60 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
         detail: `Aceptó la cotización ${q.folio}. Cuando veas ${money2(q.deposit)} en tu cuenta, márcalo para apartar la fecha.`,
         actions: [
           // Keyed by quote: if another one takes this place, an open confirmation closes instead of moving to it.
-          <MarkDepositButton key={`deposit-${q.id}`} quote={q} size="lg" className={PRIMARY}>
+          <MarkPaidButton key={`deposit-${q.id}`} quote={q} size="lg" className={PRIMARY}>
             <BanknoteIcon data-icon="inline-start" />
             Ya recibí el anticipo
-          </MarkDepositButton>,
+          </MarkPaidButton>,
           phone ? reminder("Pedir el anticipo", false) : null,
           viewQuote(q),
         ],
       };
-    case "follow-up":
+    case "balance":
+      return {
+        title: `Cobra el saldo de ${name}`,
+        detail: `Ya terminaste el trabajo de la ${q.folio}. Faltan ${money2(balanceOf(q))} de un total de ${money2(q.total)}.`,
+        actions: [
+          phone ? reminder("Cobrar el saldo", true) : primaryOpen(q, "Agregar su teléfono"),
+          <MarkPaidButton key={`balance-${q.id}`} quote={q} variant="outline" className={PRIMARY}>
+            <BanknoteIcon data-icon="inline-start" />
+            Ya recibí el saldo
+          </MarkPaidButton>,
+          viewQuote(q),
+        ],
+      };
+    case "follow-up": {
+      const advice = adviceFor(q);
+      // Without a phone there is nowhere to call or send it: it falls to the general case, which asks for it.
+      if (phone && advice === "call") {
+        return {
+          title: `Llámale a ${name}`,
+          detail: `Abrió tu cotización ${q.views!.count} veces, la última ${whenOpened(q.views!.lastAt!)}, y no la ha aceptado. En una llamada le resuelves la duda.`,
+          actions: [
+            <Button key="call" asChild size="lg" className={PRIMARY}>
+              <a href={telLink(q.client.phone)}>
+                <PhoneIcon data-icon="inline-start" />
+                Llamarle
+              </a>
+            </Button>,
+            reminder("Mandar recordatorio", false),
+            viewQuote(q),
+          ],
+        };
+      }
+      if (phone && advice === "resend") {
+        return {
+          title: `Reenvíale el link a ${name}`,
+          detail: `Se la mandaste ${howLongAgo(step.daysSinceSent)} y no la ha abierto. Puede que no le haya llegado.`,
+          actions: [reminder("Reenviar link", true), viewQuote(q)],
+        };
+      }
       return {
         title: `Dale seguimiento a ${name}`,
-        detail: `${followUpStatus("sent", step.daysSinceSent)} y no ha respondido. Un recordatorio ayuda a cerrar el trabajo.`,
+        detail: `${followUpStatus("sent", step.daysSinceSent)}. ${adviceText(q) ?? "No ha respondido."} Un recordatorio ayuda a cerrar el trabajo.`,
         // Without a phone, WhatsApp would open a chat with no one: the quote is where it is added.
         actions: phone ? [reminder("Mandar recordatorio", true), viewQuote(q)] : [primaryOpen(q, "Agregar su teléfono")],
       };
+    }
     case "draft":
       return {
         title: `Termina y manda la cotización de ${name}`,
@@ -115,18 +157,36 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
         detail: "Ya venció y tu cliente no la puede aceptar. Renuévala y mándale el seguimiento.",
         actions: [primaryOpen(q, "Renovar cotización", <RotateCcwIcon data-icon="inline-start" />), newQuote(false)],
       };
-    case "waiting":
+    case "waiting": {
+      const seen = openedSinceSent(q);
+      const opened = seen === null ? "" : seen ? ` y la abrió ${whenOpened(q.views!.lastAt!)}` : " y todavía no la abre";
       return {
         title: `${name} ya tiene tu cotización`,
-        detail: `Se la mandaste ${howLongAgo(step.daysSinceSent)}. Si no responde, aquí te avisamos cuándo darle seguimiento.`,
+        detail: `Se la mandaste ${howLongAgo(step.daysSinceSent)}${opened}. Si no responde, aquí te avisamos cuándo darle seguimiento.`,
         actions: [newQuote(true), phone ? reminder("Escribirle por WhatsApp", false) : viewQuote(q)],
       };
-    case "paid":
-      return {
-        title: `Anticipo confirmado de ${name}`,
-        detail: "La fecha del trabajo quedó apartada. ¿Tienes otro trabajo por cotizar?",
-        actions: [newQuote(true), viewQuote(q)],
-      };
+    }
+    case "paid": {
+      if (!q.startsOn) {
+        return {
+          title: `Anticipo confirmado de ${name}`,
+          detail: "Ponle fecha de inicio para que tu cliente la vea en su link. ¿Tienes otro trabajo por cotizar?",
+          actions: [newQuote(true), viewQuote(q, "Poner fecha")],
+        };
+      }
+      const day = dayText(q.startsOn);
+      return q.startsOn > (mxDay(new Date()) ?? "")
+        ? {
+            title: `Empiezas con ${name} el ${day}`,
+            detail: "Es tu siguiente trabajo. ¿Tienes otro por cotizar?",
+            actions: [newQuote(true), viewQuote(q)],
+          }
+        : {
+            title: `El trabajo de ${name} está en marcha`,
+            detail: `Empezó el ${day}. Cuando termines, márcalo en la cotización para cobrar el saldo.`,
+            actions: [newQuote(true), viewQuote(q)],
+          };
+    }
   }
 }
 

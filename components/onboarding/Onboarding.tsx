@@ -23,7 +23,8 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { track } from "@/lib/client/analytics";
 import { apiError } from "@/lib/client/api-error";
-import type { DraftRow, rowProblems as RowProblems } from "@/lib/price-rows";
+import type { DraftRow, reviewRows as ReviewRows } from "@/lib/price-rows";
+import { categoryKey } from "@/lib/catalog";
 import { TEMPLATES } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
@@ -246,7 +247,7 @@ function Buttons({
           {error}
         </p>
       )}
-      <div className="flex items-center gap-2 sm:justify-between">
+      <div className="flex items-center gap-2 max-sm:*:min-w-0 max-sm:*:px-4 sm:justify-between">
         {onBack ? (
           <Button type="button" variant="ghost-muted" size="lg" disabled={busy} onClick={onBack}>
             Atrás
@@ -262,7 +263,7 @@ function Buttons({
 
 function PricesStep({
   titleRef,
-  samples,
+  samples: chosen,
   setSamples,
   own,
   setOwn,
@@ -282,15 +283,20 @@ function PricesStep({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [checkRows, setCheckRows] = useState<typeof RowProblems | null>(null);
+  const [checkRows, setCheckRows] = useState<typeof ReviewRows | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  const selected = new Set(samples.map((l) => l.category));
+  const selected = new Set(chosen.map((l) => l.category));
+  // The person's own price wins over the sample of the same concept.
+  const samples = useMemo(() => {
+    const names = new Set(own.map((r) => categoryKey(r.concept)));
+    return chosen.filter((l) => !names.has(categoryKey(l.concept)));
+  }, [chosen, own]);
   useEffect(() => {
     if (!own.length || checkRows) return;
     let active = true;
     import("@/lib/price-rows").then(
       (m) => {
-        if (active) setCheckRows(() => m.rowProblems);
+        if (active) setCheckRows(() => m.reviewRows);
       },
       () => {}
     );
@@ -298,7 +304,7 @@ function PricesStep({
       active = false;
     };
   }, [own.length, checkRows]);
-  const problems = useMemo(() => (own.length && checkRows ? checkRows(own, []) : NO_PROBLEMS), [own, checkRows]);
+  const problems = useMemo(() => (own.length && checkRows ? checkRows(own, []).problems : NO_PROBLEMS), [own, checkRows]);
   const total = own.length + samples.length;
 
   function toggle(trade: string) {
@@ -345,7 +351,9 @@ function PricesStep({
       const failed = parsed.filter((x) => !x.r.success).map((x) => x.key);
       setInvalidKeys(new Set(failed));
       if (failed.length) {
-        setError("Revisa los precios marcados: deben ser un número mayor a cero.");
+        // The reason of each one, once: "El precio no puede pasar de $1,000,000."
+        const reasons = new Set(parsed.flatMap((x) => x.r.error?.issues[0]?.message ?? []));
+        setError(`Revisa ${failed.length === 1 ? "el precio marcado" : "los precios marcados"}. ${[...reasons].join(" ")}`);
         document.getElementById(`${uid}-${failed[0]}`)?.focus();
         return;
       }
@@ -385,46 +393,55 @@ function PricesStep({
     >
       <Header
         ref={titleRef}
-        title="¿Qué trabajos haces?"
-        text="Elige tu oficio para empezar con una lista de muestra y probar Coti de una vez."
+        title="Pon tus precios"
+        text="Tómale foto a tu libreta, tu lista o una cotización vieja. Coti la lee y tú revisas cada precio."
       />
 
-      <fieldset disabled={busy} className="-mt-2">
-        <legend className="sr-only">Oficios</legend>
-        <div className="flex flex-wrap gap-2">
-          {TEMPLATES.map(({ trade }) => {
-            const active = selected.has(trade);
-            return (
-              <Button
-                key={trade}
-                type="button"
-                variant="outline"
-                aria-pressed={active}
-                onClick={() => toggle(trade)}
-                className={cn("h-11 px-4", active && "border-primary bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft")}
-              >
-                {active && <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
-                {trade}
-              </Button>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      <section aria-labelledby={`${uid}-own`} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 id={`${uid}-own`} className="type-title text-foreground">
-            ¿Ya tienes tus precios?
-          </h2>
-          <p className="type-body-sm text-muted-foreground">Coti los lee y tú los revisas aquí mismo.</p>
-        </div>
+      <section aria-label="Tus propios precios" className="-mt-2 flex flex-col gap-3">
         {own.length > 0 && (
           <Card className="gap-0 px-(--card-spacing) py-0">
             <EditablePriceRows rows={own} problems={problems} onChange={setOwn} />
           </Card>
         )}
-        {notice && <p className="type-caption font-semibold text-warning">{notice}</p>}
-        <PriceReader onRead={addOwn} />
+        {notice && (
+          <p role="status" className="type-caption font-semibold text-warning">
+            {notice}
+          </p>
+        )}
+        <PriceReader
+          onRead={addOwn}
+          alternative="Mientras, elige tu oficio aquí abajo, o entra sin precios y cárgalos después en Mis precios."
+        />
+      </section>
+
+      <section aria-labelledby={`${uid}-trades`} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id={`${uid}-trades`} className="type-title text-foreground">
+            ¿No los tienes a la mano?
+          </h2>
+          <p className="type-body-sm text-muted-foreground">Elige tu oficio y empieza con una lista de muestra.</p>
+        </div>
+        <fieldset disabled={busy}>
+          <legend className="sr-only">Oficios</legend>
+          <div className="flex flex-wrap gap-2">
+            {TEMPLATES.map(({ trade }) => {
+              const active = selected.has(trade);
+              return (
+                <Button
+                  key={trade}
+                  type="button"
+                  variant="outline"
+                  aria-pressed={active}
+                  onClick={() => toggle(trade)}
+                  className={cn("h-11 px-4", active && "border-primary bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft")}
+                >
+                  {active && <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
+                  {trade}
+                </Button>
+              );
+            })}
+          </div>
+        </fieldset>
       </section>
 
       {samples.length > 0 && (
@@ -493,7 +510,7 @@ function PricesStep({
           className="max-sm:flex-1"
         >
           {busy && <Spinner data-icon="inline-start" />}
-          {total === 0 ? "Entrar sin precios" : `Guardar ${total} ${total === 1 ? "precio" : "precios"} y cotizar`}
+          {total === 0 ? "Entrar sin precios" : "Guardar y cotizar"}
         </Button>
       </Buttons>
     </form>

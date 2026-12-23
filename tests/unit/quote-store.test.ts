@@ -56,6 +56,7 @@ describe("save and read", () => {
       followUpAt: q.followUpAt,
       ...(q.sentAt ? { sentAt: q.sentAt } : {}),
       ...(q.paidAt ? { paidAt: q.paidAt } : {}),
+      ...(q.sentAt ? { views: { count: 0 } } : {}),
     });
     const list = await listSummaries(me());
     // toStrictEqual: no extra keys appear either, not even with undefined.
@@ -115,6 +116,7 @@ describe("each business sees only its own", () => {
     expect(await getPublicQuoteWithBusiness("no-existe")).toBeUndefined();
     expect(await getPublicQuoteOg("mia")).toEqual({
       folio: joined!.quote.folio,
+      businessName: joined!.business.name,
       clientName: joined!.quote.client.name,
       total: joined!.quote.total,
       deposit: joined!.quote.deposit,

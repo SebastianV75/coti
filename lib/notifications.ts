@@ -25,6 +25,26 @@ export function acceptedNotice(q: Pick<Quote, "id" | "folio" | "total" | "deposi
   };
 }
 
+/** The client says they made the deposit. Coti cannot see the bank: it asks the owner to check. */
+export function depositReportedNotice(q: Pick<Quote, "id" | "folio" | "deposit" | "client">): Notice {
+  return {
+    title: `${q.client.name.trim() || "Tu cliente"} dice que ya depositó`,
+    body: `${q.folio} · Anticipo ${money2(q.deposit)}. Revisa tu banco y confírmalo en Coti.`,
+    url: `/cotizacion/${q.id}`,
+    tag: `deposito-${q.id}`,
+  };
+}
+
+/** The first time the client opens their link: the moment to be ready for their questions. */
+export function openedNotice(q: Pick<Quote, "id" | "folio" | "total" | "client">): Notice {
+  return {
+    title: `${q.client.name.trim() || "Tu cliente"} abrió tu cotización`,
+    body: `${q.folio} · Total ${money2(q.total)}`,
+    url: `/cotizacion/${q.id}`,
+    tag: `abierta-${q.id}`,
+  };
+}
+
 /** Sends the notification to all the business's devices and deletes those that no longer exist (404 or 410). */
 export async function notifyBusiness(businessId: string, notice: Notice): Promise<void> {
   const vapidDetails = notificationsConfig();

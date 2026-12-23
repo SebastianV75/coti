@@ -1,25 +1,34 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { parseAmount } from "@/lib/catalog-limits";
+import { CATALOG_LIMITS, parseAmount } from "@/lib/catalog-limits";
+import { discountProblem } from "@/lib/discount";
+import { round2 } from "@/lib/format";
 import { calculateTotals, lineTotal } from "@/lib/pricing";
-import type { LineItem, PriceEntry } from "@/lib/types";
+import type { DiscountRule, LineItem, PriceEntry } from "@/lib/types";
 
 /** What the editor needs from "Mis precios": without costs, which do not leave the server. */
 export type SelectableConcept = Pick<PriceEntry, "id" | "concept" | "unit" | "price" | "category">;
 
 export type EditableLineItem = Pick<LineItem, "description" | "quantity" | "unit" | "unitPrice">;
 
-type Row = {
+export type Row = {
   key: string;
   /** Position of the line item in the quote; missing on added concepts. */
   lineItem?: number;
   conceptId?: string;
+  /** A concept that is not in "Mis precios": the owner writes its name and unit. `save`, also keep it there. */
+  custom?: { save: boolean };
   description: string;
   unit: string;
-  price: number;
+  /** The price it came with: the quote's or the catalog's. A free-form concept has none. */
+  price: number | null;
+  priceText: string;
   quantity: string;
 };
+
+/** What is wrong in each field of a row. */
+export type RowErrors = Partial<Record<"name" | "quantity" | "price", string>>;
 
 const rowsOf = (items: EditableLineItem[]): Row[] =>
   items.map((it, i) => ({
@@ -28,36 +37,92 @@ const rowsOf = (items: EditableLineItem[]): Row[] =>
     description: it.description,
     unit: it.unit,
     price: it.unitPrice,
+    priceText: String(it.unitPrice),
     quantity: String(it.quantity),
   }));
 
-const validQuantity = (s: string) => {
+/** "180.00" is still the 180 it came with. A saved figure with more decimals counts as itself. */
+const sameNumber = (text: string, saved: number) => text === String(saved) || positive(text) === saved;
+
+const positive = (s: string) => {
   const n = parseAmount(s);
-  return n !== null && Math.round(n * 100) > 0 ? Math.round(n * 100) / 100 : null;
+  return n !== null && round2(n) > 0 ? round2(n) : null;
 };
 
-/** What the row adds to the quote: 0 while its quantity is not valid. */
-const amountOf = (f: Row) => lineTotal(validQuantity(f.quantity) ?? 0, f.price);
+/** What the row adds to the quote: 0 while its quantity or its price is not valid. */
+const amountOf = (f: Row) => lineTotal(positive(f.quantity) ?? 0, positive(f.priceText) ?? 0);
 
-type LineItemBody = { lineItem: number; quantity: number | null } | { conceptId?: string; quantity: number | null };
+/** The owner wrote another price than the one it came with. */
+export const changedPrice = (f: Row) => f.price !== null && !sameNumber(f.priceText, f.price);
+
+function errorsOf(f: Row): RowErrors {
+  const price = positive(f.priceText);
+  const name = f.description.trim();
+  return {
+    ...(f.custom && name.length < 2
+      ? { name: "Escribe el nombre del concepto." }
+      : f.custom && /[<>]/.test(name)
+        ? { name: "El nombre no puede llevar < ni >." }
+        : {}),
+    ...(positive(f.quantity) === null ? { quantity: "Escribe una cantidad mayor que cero." } : {}),
+    ...(price === null
+      ? { price: "Escribe un precio mayor que cero." }
+      : price > CATALOG_LIMITS.priceMax
+        ? { price: `El precio no puede pasar de $${CATALOG_LIMITS.priceMax.toLocaleString("es-MX")}.` }
+        : {}),
+  };
+}
+
+type LineItemBody = {
+  lineItem?: number;
+  conceptId?: string;
+  custom?: { concept: string; unit: string; save?: true };
+  quantity: number | null;
+  unitPrice?: number | null;
+};
 
 /**
- * The line items while they are corrected: change quantities, remove or add concepts from "Mis
- * precios". Only positions, ids and quantities are sent: the prices and totals are set by the
- * server. The amounts shown meanwhile come from the same functions the server uses.
+ * The line items while they are corrected: change quantities and prices, remove line items, add concepts from "Mis
+ * precios" or free-form ones. A price is only sent when the owner wrote another one. The amounts shown meanwhile come
+ * from the same functions the server uses.
  */
-export function useLineItems(items: EditableLineItem[], catalog: SelectableConcept[], noRows: React.RefObject<HTMLElement | null>) {
+export function useLineItems(
+  items: EditableLineItem[],
+  catalog: SelectableConcept[],
+  noRows: React.RefObject<HTMLElement | null>,
+  discountRule?: DiscountRule
+) {
   const uid = useId();
   // The line items it was opened with: the page may be read again while editing.
   const [base, setBase] = useState(items);
   const [rows, setRows] = useState<Row[]>(() => rowsOf(items));
   const [conceptToAdd, setConceptToAdd] = useState("");
-  const [invalid, setInvalid] = useState<Set<string>>(new Set());
+  const [errors, setErrors] = useState<Record<string, RowErrors>>({});
+  const [removesDiscount, setRemovesDiscount] = useState(false);
   const nextKey = useRef(0);
 
   const inList = new Set(rows.map((f) => f.description));
   const available = catalog.filter((c) => !inList.has(c.concept));
   const inputId = (f: Row) => `${uid}-${f.key}`;
+  const fieldId = (f: Row, field: keyof RowErrors) => (field === "quantity" ? inputId(f) : `${inputId(f)}-${field}`);
+
+  const hasChanges =
+    rows.length !== base.length ||
+    rows.some((f, i) => f.lineItem !== i || !sameNumber(f.quantity, base[i].quantity) || !sameNumber(f.priceText, base[i].unitPrice));
+  // As the server does (applyPrices): an agreed total was for these line items and does not survive changing them.
+  const dropsAgreedTotal = hasChanges && discountRule?.type === "total";
+  const amounts = rows.map((f) => ({ total: amountOf(f) }));
+  const subtotal = round2(amounts.reduce((sum, a) => sum + a.total, 0));
+  const discountLeft = hasChanges && !dropsAgreedTotal && !removesDiscount ? discountRule : undefined;
+  // What is left costs less than the discount: the server would not take it, so the owner has to remove it here.
+  const discountIssue = discountLeft && subtotal > 0 ? discountProblem(subtotal, discountLeft) : null;
+  const keptRule = hasChanges ? (discountIssue ? undefined : discountLeft) : discountRule;
+
+  function append(row: Omit<Row, "key">, focus: "quantity" | "name") {
+    const key = `n${nextKey.current++}`;
+    setRows((fs) => [...fs, { key, ...row }]);
+    requestAnimationFrame(() => document.getElementById(fieldId({ key, ...row }, focus))?.focus());
+  }
 
   return {
     uid,
@@ -65,26 +130,37 @@ export function useLineItems(items: EditableLineItem[], catalog: SelectableConce
     rows,
     conceptToAdd,
     setConceptToAdd,
-    invalid,
+    errors,
     available,
     categories: [...new Set(available.map((c) => c.category))],
     inputId,
+    fieldId,
     amountOf,
     // The deposit is not shown while editing, so its rule does not matter here.
-    totals: calculateTotals(rows.map((f) => ({ total: amountOf(f) })), { type: "percent", value: 0 }),
-    hasChanges:
-      rows.length !== base.length || rows.some((f, i) => f.lineItem !== i || f.quantity !== String(base[i].quantity)),
+    totals: calculateTotals(amounts, { type: "percent", value: 0 }, keptRule),
+    hasChanges,
+    dropsAgreedTotal,
+    discountIssue,
+    removesDiscount: hasChanges && removesDiscount,
+    removeDiscount: () => setRemovesDiscount(true),
 
     reset() {
+      setRemovesDiscount(false);
       setBase(items);
       setRows(rowsOf(items));
-      setInvalid(new Set());
+      setErrors({});
       setConceptToAdd("");
     },
 
-    applyChange(key: string, quantity: string) {
-      setRows((fs) => fs.map((f) => (f.key === key ? { ...f, quantity } : f)));
-      if (invalid.has(key)) setInvalid((s) => new Set([...s].filter((k) => k !== key)));
+    applyChange(key: string, change: Partial<Pick<Row, "quantity" | "priceText" | "description" | "unit" | "custom">>) {
+      setRows((fs) => fs.map((f) => (f.key === key ? { ...f, ...change } : f)));
+      if (errors[key]) {
+        const left = { ...errors[key] };
+        if (change.quantity !== undefined) delete left.quantity;
+        if (change.priceText !== undefined) delete left.price;
+        if (change.description !== undefined) delete left.name;
+        setErrors((e) => ({ ...e, [key]: left }));
+      }
     },
 
     remove(key: string) {
@@ -100,34 +176,43 @@ export function useLineItems(items: EditableLineItem[], catalog: SelectableConce
     add() {
       const c = catalog.find((x) => x.id === conceptToAdd);
       if (!c) return;
-      const key = `n${nextKey.current++}`;
-      setRows((fs) => [
-        ...fs,
+      append(
         {
-          key,
           conceptId: c.id,
           description: c.concept,
           unit: c.unit,
           price: c.price,
+          priceText: String(c.price),
           quantity: c.unit === "servicio" ? "1" : "",
         },
-      ]);
+        "quantity"
+      );
       setConceptToAdd("");
-      requestAnimationFrame(() => document.getElementById(`${uid}-${key}`)?.focus());
     },
 
-    /** Marks the quantities that are not valid; returns the id of the first field to correct. */
+    /** A free-form concept: most are one job at one price, so only its name and price are left to write. */
+    addCustom() {
+      append({ custom: { save: false }, description: "", unit: "servicio", price: null, priceText: "", quantity: "1" }, "name");
+    },
+
+    /** Marks what is not valid; returns the id of the first field to correct. */
     review(): string | null {
-      const invalidRows = rows.filter((f) => validQuantity(f.quantity) === null);
-      setInvalid(new Set(invalidRows.map((f) => f.key)));
-      return invalidRows.length ? inputId(invalidRows[0]) : null;
+      const found = rows.map((f) => [f, errorsOf(f)] as const).filter(([, e]) => Object.keys(e).length);
+      setErrors(Object.fromEntries(found.map(([f, e]) => [f.key, e])));
+      if (!found.length) return discountIssue ? `${uid}-remove-discount` : null;
+      const [row, rowErrors] = found[0];
+      return fieldId(row, (["name", "quantity", "price"] as const).find((c) => rowErrors[c])!);
     },
 
     body: (): LineItemBody[] =>
-      rows.map((f) =>
-        f.lineItem !== undefined
-          ? { lineItem: f.lineItem, quantity: validQuantity(f.quantity) }
-          : { conceptId: f.conceptId, quantity: validQuantity(f.quantity) }
-      ),
+      rows.map((f) => {
+        const quantity = positive(f.quantity);
+        const unitPrice = positive(f.priceText);
+        if (f.custom) {
+          return { custom: { concept: f.description.trim(), unit: f.unit, ...(f.custom.save ? { save: true as const } : {}) }, quantity, unitPrice };
+        }
+        const from = f.lineItem !== undefined ? { lineItem: f.lineItem } : { conceptId: f.conceptId };
+        return { ...from, quantity, ...(changedPrice(f) ? { unitPrice } : {}) };
+      }),
   };
 }

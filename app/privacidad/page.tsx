@@ -89,6 +89,9 @@ export default function PrivacyPage() {
             <li>Armar tus cotizaciones, el PDF y la página que ve tu cliente.</li>
             <li>Mostrarle a tu cliente a dónde depositar el anticipo, si pusiste tu CLABE. Requiere tu consentimiento.</li>
             <li>Recordarte a quién dar seguimiento.</li>
+            <li>
+              Avisarte por correo cuando tu cliente acepta o dice que ya depositó. Lo puedes apagar en Mi negocio.
+            </li>
             <li>Evitar abusos, corregir fallas y responderte si nos escribes.</li>
           </ul>
           <p>No usamos tus datos para publicidad y no los vendemos.</p>
@@ -106,12 +109,15 @@ export default function PrivacyPage() {
             <dd>
               La inteligencia artificial que arma la cotización. Recibe las fotos, el texto de la nota, los nombres de tus
               conceptos y el nombre, giro y ciudad de tu negocio. Al cotizar no recibe tus precios ni tus costos. Si cargas tu
-              lista con una foto o con tu voz, recibe esa foto o ese texto para leerla, con los precios que traiga.
+              lista con una foto, un PDF o tu voz, recibe esas imágenes o ese texto para leerla, con los precios que traiga.
             </dd>
             <dt>Groq</dt>
             <dd>Convierte en texto la nota de voz y los precios que dictas. Recibe el audio.</dd>
             <dt>Resend</dt>
-            <dd>Manda los códigos para entrar. Recibe tu correo.</dd>
+            <dd>
+              Manda los códigos para entrar y los avisos de tus cotizaciones por correo. Recibe tu correo y, en los avisos, el
+              nombre del cliente, el folio y los montos.
+            </dd>
             <dt>PostHog</dt>
             <dd>
               Mide cómo se usa Coti, graba las sesiones y registra los errores, con servidores en Estados Unidos. Las
@@ -142,7 +148,8 @@ export default function PrivacyPage() {
         <>
           <p>
             El negocio que le cotizó puso en Coti su nombre, su teléfono y los datos del trabajo. Coti guarda también la
-            fecha en que acepta. No necesita cuenta. Cuando abre su link, usamos PostHog, con servidores en Estados
+            fecha en que acepta, cuándo y cuántas veces abre su link y cuándo toca Mandar mi comprobante, y se lo avisa a ese
+            negocio. Ese aviso sale por correo con Resend y lleva su nombre, el folio y los montos. No necesita cuenta. Cuando abre su link, usamos PostHog, con servidores en Estados
             Unidos, para medir el uso, grabar la visita con el contenido de la cotización oculto y registrar errores. No
             usamos sus datos para nada más.
           </p>
@@ -200,8 +207,8 @@ export default function PrivacyPage() {
           Mientras armas una cotización, Coti guarda en tu teléfono las fotos, la nota de voz y lo que escribes, para que no
           las pierdas si se cierra la app o te quedas sin señal. Se borran de ahí cuando la cotización queda lista o cuando
           las descartas. Un borrador de más de 30 días se borra la siguiente vez que abres Nueva cotización; las que están
-          por mandar esperan hasta que salen o las descartas. Cerrar sesión no las borra, pero Coti solo las muestra en tu
-          cuenta.
+          por mandar esperan hasta que salen o las descartas. Si cierras sesión con algo pendiente, Coti te pregunta si lo
+          guarda o lo borra; lo que se queda solo se muestra en tu cuenta.
         </p>
       ),
     },

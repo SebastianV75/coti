@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const { email } = body.data;
 
     const cfg = securityConfig();
-    const fits = canSendAnotherCode(email, clientIp(req.headers, cfg.trustProxy, cfg.ipHeader));
+    const fits = await canSendAnotherCode(email, clientIp(req.headers, cfg.trustProxy, cfg.ipHeader));
     if (!fits.ok) {
       throw new AppError("Ya te mandamos varios códigos a ese correo. Usa el último o espera una hora.", 429, {
         "Retry-After": String(fits.retryAfter),

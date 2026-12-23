@@ -37,6 +37,14 @@ const item = (description: string, quantity: number, unitPrice: number) => ({
 });
 
 describe("buildQuotePdf", () => {
+  it("the discount has its own row, and without one it is not mentioned", async () => {
+    const q = makeQuote({ subtotal: 14800, discount: 1868.97, iva: 2068.97, total: 15000, deposit: 7500 });
+    const [p1] = await pagesContent(await buildQuotePdf(q, { business: BUSINESS }));
+    for (const text of ["Descuento", "-$1,868.97", "$14,800.00", "$2,068.97", "$15,000.00", "$7,500.00"]) expect(p1.text).toContain(text);
+    const [plain] = await pagesContent(await buildQuotePdf(makeQuote(), { business: BUSINESS }));
+    expect(plain.text).not.toContain("Descuento");
+  });
+
   it("generates a valid PDF that can be opened again", async () => {
     const bytes = await buildQuotePdf(makeQuote(), { business: BUSINESS });
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");

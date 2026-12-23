@@ -4,11 +4,11 @@ Guide for coding agents working on Coti (Next.js 15, Drizzle, Postgres). For wha
 
 ## Map of `lib/`
 
-- **Pure domain** (no DB, no `next/*`, no stores; enforced by `no-restricted-imports` in `eslint.config.mjs`): `pricing`, `follow-up`, `deposit`, `edit-line-items`, `edit-details`, `client-details`, `pdf`, `agent`, `format`, `profit`, `folio`, `catalog`, `types`. Add new business rules here, as functions that take data and return data.
+- **Pure domain** (no DB, no `next/*`, no stores; enforced by `no-restricted-imports` in `eslint.config.mjs`): `pricing`, `follow-up`, `job-progress`, `quote-views`, `owner-email`, `deposit`, `discount`, `edit-line-items`, `edit-details`, `duplicate-quote`, `previous-clients`, `client-details`, `pdf`, `agent`, `format`, `profit`, `folio`, `catalog`, `types`. Add new business rules here, as functions that take data and return data.
 - **Persistence**: `*-store.ts` (`quote-store`, `business-store`, `catalog-store`, `notifications-store`). Every function takes a `businessId` and a quote of another business behaves as if it did not exist. The only exception is `getPublicQuote` (the client link).
 - **Boundaries**: `schemas.ts` and `*-input.ts` validate what comes from the browser (zod, messages in Spanish). Routes in `app/api/**` parse, call a store or domain function and map the result to HTTP; they hold no business rules.
 - **Search engines**: `seo.ts`. A new public page needs `pageMetadata` and its path in `PUBLIC_PATHS` (sitemap).
-- **Infra**: `db/` (client and schema), `ai.ts`, `whisper.ts`, `stt/`, `transcribe.ts`, `email.ts`, `notifications.ts`, `security/` (rate limits, agent guard, body limits, sanitizing).
+- **Infra**: `db/` (client and schema), `ai.ts`, `whisper.ts`, `stt/`, `transcribe.ts`, `email.ts`, `notifications.ts` (push), `owner-notices.ts` (push and email to the owner), `security/` (rate limits, agent guard, body limits, sanitizing).
 
 ## Commands
 
@@ -16,6 +16,7 @@ Guide for coding agents working on Coti (Next.js 15, Drizzle, Postgres). For wha
 - `pnpm test:unit` (about 16 s): Vitest with PGlite and the real route handlers. No Postgres needed.
 - E2E needs Postgres from `docker compose up -d`. Run one spec on its own port: `E2E_PORT=<port> pnpm exec playwright test e2e/quote.spec.ts`.
 - `pnpm build` before pushing anything that touches routes or config.
+- To check a change or reproduce a report in the real app, follow the skill [verify-coti](.claude/skills/verify-coti/SKILL.md) (`scripts/verify.sh`).
 
 ## Tests
 

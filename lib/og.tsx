@@ -85,7 +85,7 @@ function Cut({ color }: { color: string }) {
 /** Folio in mono and blue, without a frame, as in the app. */
 export function OgFolio({ children, tone }: { children: ReactNode; tone: OgTone }) {
   return (
-    <div style={{ display: "flex", fontFamily: "Mono", fontSize: 30, letterSpacing: 1, color: OG_TONES[tone].accentText }}>
+    <div style={{ display: "flex", flexShrink: 0, whiteSpace: "nowrap", fontFamily: "Mono", fontSize: 30, letterSpacing: 1, color: OG_TONES[tone].accentText }}>
       {children}
     </div>
   );
@@ -93,10 +93,13 @@ export function OgFolio({ children, tone }: { children: ReactNode; tone: OgTone 
 
 export function OgFrame({
   tone,
+  owner,
   corner,
   children,
 }: {
   tone: OgTone;
+  /** Whose paper it is: the business's name takes the place of the Coti brand. */
+  owner?: string;
   corner?: ReactNode;
   children: ReactNode;
 }) {
@@ -124,7 +127,26 @@ export function OgFrame({
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <OgWordmark height={64} tone={tone} />
+            {owner ? (
+              <div
+                style={{
+                  display: "block",
+                  maxWidth: 740,
+                  marginRight: 32,
+                  flexShrink: 1,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  fontFamily: "Display",
+                  fontSize: owner.length > 24 ? 42 : 54,
+                  lineHeight: 1.25,
+                }}
+              >
+                {owner}
+              </div>
+            ) : (
+              <OgWordmark height={64} tone={tone} />
+            )}
             {corner}
           </div>
           <Cut color={t.cut} />

@@ -1,6 +1,7 @@
 import { track } from "@/lib/client/analytics";
-import { readAll, write } from "@/lib/client/local-db";
-import type { Quote } from "@/lib/types";
+import { erase, readAll, whenErased, write } from "@/lib/client/local-db";
+import { PROGRESS_TYPE } from "@/lib/progress-stream";
+import type { AgentProgress, Quote } from "@/lib/types";
 
 /**
  * Quotes on their way to the server. Each one is saved on the phone before it is sent and deleted when its quote
@@ -22,33 +23,52 @@ export type Shipment = {
 
 export type Pending = Shipment & {
   sending: boolean;
-  /** The server answered that it cannot: it is not resent on its own. `fixable`: changing what was captured may help. */
-  failure?: { message: string; fixable: boolean };
+  /**
+   * The server answered that it cannot. `fixable`: changing what was captured may help. `retryAt`: it is something that
+   * passes (Coti is full, a Wi-Fi sign-in page answered instead), so it is resent on its own from then on.
+   */
+  failure?: { message: string; fixable: boolean; retryAt?: number };
   /** This phone did not let it be saved: it is lost if the app is closed. */
   unsaved?: boolean;
 };
 
 export type Outcome =
   | { type: "ready"; quote: Quote; demo: boolean }
-  | { type: "rejected"; message: string; status: number }
+  | { type: "rejected"; message: string; status: number; passing: boolean }
   | { type: "offline" };
 
 /** Each one can weigh a few MB. */
 export const MAX_PENDING = 10;
 /** The phone may believe it has signal when it does not, and then nobody announces that it returned. */
 export const RETRY_MS = 30_000;
+/** After an answer that passes on its own there is no hurry: resending right away would only add to the queue. */
+export const RETRY_LATER_MS = 2 * 60_000;
+
+/** Uploading several photos with a weak signal and waiting for a turn can take minutes; past this, nobody is answering. */
+export const ANSWER_MS = 5 * 60_000;
+/** Once it answers, the server gives a sign every few seconds (`PULSE_MS`): this long without one is a dead connection. */
+export const SILENCE_MS = 45_000;
 
 const NONE: Pending[] = [];
 let owner: string | null = null;
 let items: Pending[] = NONE;
 /** The one the new quote screen is showing: that screen tells its result. */
 let foreground: string | null = null;
+/** That screen, while it follows the work. */
+let onProgress: ((progress: AgentProgress) => void) | null = null;
 let visible: Pending[] = NONE;
 let onReady: ((quote: Quote) => void) | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
 const inFlight = new Map<string, Promise<Outcome>>();
+/** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
+const backups = new Map<string, string[]>();
 const listeners = new Set<() => void>();
+
+/** Tells the other tabs of this browser which business deleted its work. Without it they find out when they save. */
+let tabs: BroadcastChannel | null = null;
+
+const isFixable = (status: number) => [400, 413, 422].includes(status);
 
 function update(next: Pending[]) {
   items = next;
@@ -80,6 +100,14 @@ export async function openOutbox(business: string, ready: (quote: Quote) => void
   update(NONE);
   window.addEventListener("online", onReturn);
   document.addEventListener("visibilitychange", onReturn);
+  // What was deleted is still on this page: it starts over.
+  whenErased(() => window.location.reload());
+  if (typeof BroadcastChannel !== "undefined") {
+    tabs ??= new BroadcastChannel("coti-local-work");
+    tabs.onmessage = ({ data }: MessageEvent<string>) => {
+      if (data === owner) window.location.reload();
+    };
+  }
   const saved = await readAll(recordKey(business, "")).catch(() => []);
   if (owner !== business) return;
   const loaded = saved
@@ -89,18 +117,35 @@ export async function openOutbox(business: string, ready: (quote: Quote) => void
   await flush();
 }
 
-/** Sends what the new quote screen just captured. Without signal it stays waiting. */
-export function send(business: string, shipment: Shipment): Promise<Outcome> {
+/** Something else is going to be saved over that draft: deleting the shipment must not delete the new one. */
+export const forgetBackup = (key: string) => void backups.delete(key);
+
+/**
+ * Sends what the new quote screen just captured. Without signal it stays waiting. `draftKeys`: the draft it comes from,
+ * which leaves the phone only if the shipment gets saved. `follow` hears what the server is doing until `release`.
+ */
+export function send(
+  business: string,
+  shipment: Shipment,
+  draftKeys: string[] = [],
+  follow: ((progress: AgentProgress) => void) | null = null
+): Promise<Outcome> {
   owner ??= business;
   foreground = shipment.key;
+  onProgress = follow;
   update([...items.filter((i) => i.key !== shipment.key), { ...shipment, sending: true }]);
-  write([[recordKey(business, shipment.key), shipment]]).catch(() => change(shipment.key, { unsaved: true }));
+  backups.set(shipment.key, draftKeys);
+  write([[recordKey(business, shipment.key), shipment], ...draftKeys.map((k): [string, undefined] => [k, undefined])]).then(
+    () => forgetBackup(shipment.key),
+    () => change(shipment.key, { unsaved: true })
+  );
   return deliver(shipment.key);
 }
 
 /** The new quote screen stopped showing its shipment: from here on it is like the others. */
 export function release() {
   foreground = null;
+  onProgress = null;
   update(items);
 }
 
@@ -109,7 +154,9 @@ export function release() {
  * closes or reloads, the quote would come back.
  */
 export async function discard(key: string): Promise<void> {
-  if (owner) await write([[recordKey(owner, key), undefined]]).catch(() => {});
+  const keys = [...(owner ? [recordKey(owner, key)] : []), ...(backups.get(key) ?? [])];
+  backups.delete(key);
+  await write(keys.map((k) => [k, undefined])).catch(() => {});
   update(items.filter((i) => i.key !== key));
 }
 
@@ -134,15 +181,28 @@ async function attemptOf(key: string): Promise<Outcome> {
     await discard(key);
     if (key !== foreground) onReady?.(outcome.quote);
   } else if (outcome.type === "rejected") {
-    const { message, status } = outcome;
-    change(key, { sending: false, failure: { message, fixable: [400, 413, 422].includes(status) } });
+    const { message, passing } = outcome;
+    const failure = { message, fixable: isFixable(outcome.status) };
+    change(key, { sending: false, failure: passing ? { ...failure, retryAt: Date.now() + RETRY_LATER_MS } : failure });
+    schedule();
   } else {
     change(key, { sending: false });
-    clearTimeout(retry);
-    retry = setTimeout(() => void flush(), RETRY_MS);
+    // It may wait for days: the browser is asked not to delete it to make room.
+    void navigator.storage?.persist?.().catch(() => {});
+    schedule();
   }
   return outcome;
 }
+
+/** Wakes up when the next waiting one is due. */
+function schedule() {
+  clearTimeout(retry);
+  const waits = items
+    .filter((i) => !i.sending && (!i.failure || i.failure.retryAt))
+    .map((i) => (i.failure?.retryAt ? Math.max(i.failure.retryAt - Date.now(), RETRY_MS) : RETRY_MS));
+  if (waits.length) retry = setTimeout(() => void flush().finally(schedule), Math.min(...waits));
+}
+const isDue = ({ failure }: Pending) => !failure || (failure.retryAt !== undefined && failure.retryAt <= Date.now());
 
 /** Sends the waiting ones in order, until one finds no signal. */
 export async function flush(): Promise<void> {
@@ -151,7 +211,7 @@ export async function flush(): Promise<void> {
   try {
     const tried = new Set<string>();
     for (;;) {
-      const next = items.find((i) => !i.sending && !i.failure && i.key !== foreground && !tried.has(i.key));
+      const next = items.find((i) => !i.sending && isDue(i) && i.key !== foreground && !tried.has(i.key));
       if (!next) return;
       tried.add(next.key);
       if ((await deliver(next.key)).type === "offline") return;
@@ -161,6 +221,45 @@ export async function flush(): Promise<void> {
   }
 }
 
+type Answer = { quote?: Quote; demo?: boolean; error?: string; status?: number };
+
+/** The body as it arrives. Each piece shows the connection is alive, however slow it is. */
+async function* pieces(body: ReadableStream<Uint8Array>, signal: AbortSignal, alive: () => void) {
+  const reader = body.getReader();
+  signal.addEventListener("abort", () => void reader.cancel().catch(() => {}));
+  const decoder = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    signal.throwIfAborted();
+    alive();
+    yield decoder.decode(value, { stream: !done });
+    if (done) return;
+  }
+}
+
+/** Reads the answer line by line, telling about the progress, and returns the last line: the result. */
+async function follow(body: AsyncIterable<string>, tell: (progress: AgentProgress) => void): Promise<string> {
+  let rest = "";
+  let last = "";
+  for await (const piece of body) {
+    const lines = (rest + piece).split("\n");
+    rest = lines.pop()!;
+    for (const line of lines) {
+      const { progress } = JSON.parse(line) as { progress?: AgentProgress };
+      if (progress) tell(progress);
+      else last = line;
+    }
+  }
+  if (!last) throw new Error("The answer was cut before the result");
+  return last;
+}
+
+async function whole(body: AsyncIterable<string>): Promise<string> {
+  let text = "";
+  for await (const piece of body) text += piece;
+  return text;
+}
+
 async function post(business: string, { key, photos, audio, note }: Shipment): Promise<Outcome> {
   if (!navigator.onLine) return { type: "offline" };
   const form = new FormData();
@@ -168,29 +267,55 @@ async function post(business: string, { key, photos, audio, note }: Shipment): P
   if (audio) form.append("audio", audio, audio.type.includes("mp4") ? "nota.m4a" : "nota.webm");
   if (note) form.append("note", note);
 
+  // A network that drops without closing the connection never fails: without a limit the shipment would hang and,
+  // with it, the ones behind.
+  const cut = new AbortController();
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const waitAtMost = (ms: number) => {
+    clearTimeout(limit);
+    limit = setTimeout(() => cut.abort(), ms);
+  };
+
   let res: Response;
   let text: string;
   try {
+    waitAtMost(ANSWER_MS);
     res = await fetch("/api/quotes", {
       method: "POST",
-      headers: { "Idempotency-Key": key, "Coti-Business": business },
+      headers: { Accept: `${PROGRESS_TYPE}, application/json`, "Idempotency-Key": key, "Coti-Business": business },
       body: form,
+      signal: cut.signal,
     });
-    text = await res.text();
+    waitAtMost(SILENCE_MS);
+    const body = res.body ? pieces(res.body, cut.signal, () => waitAtMost(SILENCE_MS)) : null;
+    const streamed = res.headers.get("content-type")?.startsWith(PROGRESS_TYPE);
+    if (!body) text = "";
+    else text = streamed ? await follow(body, (p) => key === foreground && onProgress?.(p)) : await whole(body);
   } catch {
     // No response, or it was cut halfway: the quote may exist, and the key keeps the resend from duplicating it.
     return { type: "offline" };
+  } finally {
+    clearTimeout(limit);
   }
 
-  let data: { quote?: Quote; demo?: boolean; error?: string } = {};
+  let fromCoti = true;
+  let data: Answer = {};
   try {
-    data = JSON.parse(text) as typeof data;
+    data = JSON.parse(text) as Answer;
   } catch {
+    fromCoti = false;
     // Something arrived that is not Coti's response (a 502 from the proxy, an HTML page): it is not the person's internet.
   }
+  // Once it is telling its progress the answer is already a 200: what fails afterwards comes inside.
+  const status = data.status ?? res.status;
   if (!res.ok || !data.quote) {
     const message = typeof data.error === "string" ? data.error.trim() : "";
-    return { type: "rejected", status: res.status, message: message || "Coti no respondió bien. Inténtalo en un momento." };
+    return {
+      type: "rejected",
+      status,
+      message: message || "Coti no respondió bien. Inténtalo en un momento.",
+      passing: !isFixable(status) && (!fromCoti || status === 429 || status === 503),
+    };
   }
   track("quote_generated", {
     photos_count: photos.length,
@@ -200,4 +325,23 @@ async function post(business: string, { key, photos, audio, note }: Shipment): P
     demo: Boolean(data.demo),
   });
   return { type: "ready", quote: data.quote, demo: Boolean(data.demo) };
+}
+
+/** What the open account has on this phone and has not become a quote. */
+export async function localWork(): Promise<{ pending: number; unsaved: number; draft: boolean }> {
+  const draft = owner ? await readAll(`draft/${owner}/`).catch(() => []) : [];
+  return {
+    pending: items.length,
+    unsaved: items.filter((i) => i.unsaved).length,
+    draft: draft.some(([field]) => ["photos", "audio", "note"].includes(field)),
+  };
+}
+
+/** Deletes it: for whoever signs out on a phone that is not theirs. */
+export async function eraseLocalWork(): Promise<void> {
+  const business = owner;
+  if (!business) return;
+  await erase([`draft/${business}/`, recordKey(business, "")]);
+  tabs?.postMessage(business);
+  update(NONE);
 }

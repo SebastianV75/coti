@@ -1,4 +1,4 @@
-import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { resetData } from "./data";
 import { createWorkerAccount } from "./worker-account";
 import type { Quote } from "../lib/types";
@@ -148,11 +148,53 @@ export async function expectStatus(request: APIRequestContext, id: string, statu
 
 /** No horizontal overflow: on a phone it is the most common defect. */
 export async function expectNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow, "The page must not overflow horizontally").toBeLessThanOrEqual(1);
+  const size = page.viewportSize()!;
+  // On a phone the browser widens clientWidth along with the content, so subtracting it hides the overflow:
+  // the reference is the width of the screen. Phones are also checked at 320 px, the narrowest one supported.
+  const widths = size.width < 640 ? [320, size.width] : [size.width];
+  for (const width of widths) {
+    if (page.viewportSize()!.width !== width) await page.setViewportSize({ width, height: size.height });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth), `The page must not overflow horizontally at ${width} px`)
+      .toBeLessThanOrEqual(width + 1);
+  }
 }
 
 /** Contiguous text regardless of the breaks between elements (textContent has no spaces between blocks). */
 export function together(...parts: string[]): RegExp {
   return new RegExp(parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
+}
+
+/** In sight for real: `toBeInViewport` also passes for something left behind a bar pinned to the bottom. */
+export async function expectInSight(target: Locator) {
+  await expect
+    .poll(() =>
+      target.evaluate((e) => {
+        const { left, top, width, height } = e.getBoundingClientRect();
+        return [top + 2, top + height - 2].every((y) => e.contains(document.elementFromPoint(left + width / 2, y)));
+      })
+    )
+    .toBe(true);
+}
+
+/** Lines taken by the first word of a text: more than one means it was cut in two. */
+export const linesOfFirstWord = (text: Locator) =>
+  text.evaluate((e) => {
+    const word = document.createRange();
+    word.setStart(e.firstChild!, 0);
+    word.setEnd(e.firstChild!, e.textContent!.indexOf(" "));
+    return word.getClientRects().length;
+  });
+
+/** Mid-animation, the measured contrast is not what is seen at the end. */
+export async function settled(page: Page) {
+  // The ones driven by scroll do not finish on their own (and do not touch opacity): only the timed ones are awaited.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline === document.timeline && a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => {}))
+    )
+  );
 }

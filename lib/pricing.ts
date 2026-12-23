@@ -2,11 +2,13 @@ import { calculateDeposit } from "./deposit";
 import { CATALOG, categoryKey } from "./catalog";
 import { greetingName } from "./follow-up";
 import { number, round2 } from "./format";
-import type { DepositRule, LineItem, PriceEntry } from "./types";
+import { discounted, IVA } from "./discount";
+import type { DepositRule, DiscountRule, LineItem, PriceEntry } from "./types";
 
 /**
  * Agent pricing: converts what the AI (or demo mode) read into line items with
- * catalog prices. It is deterministic and is the only place where prices are assigned:
+ * catalog prices. It is deterministic and is the only place where the AI's concepts get a price
+ * (the owner can change it later by hand, lib/edit-line-items.ts):
  * the AI picks concepts by their id and gives quantities; prices always come from the
  * business's current catalog (lib/catalog-store.ts), which arrives in `opts.catalog`.
  * What does not match with confidence is not quoted: it goes into `missing` for the visit.
@@ -227,19 +229,23 @@ export function lineTotal(quantity: number, unitPrice: number): number {
   return round2(quantity * unitPrice);
 }
 
-export const IVA = 0.16;
+export { IVA };
 
-/** Subtotal, 16 % IVA, total and deposit of some line items. The app's only totals calculation. */
-export function calculateTotals(items: readonly Pick<LineItem, "total">[], rule: DepositRule): {
+/** Subtotal, discount, 16 % IVA, total and deposit of some line items. The app's only totals calculation. */
+export function calculateTotals(
+  items: readonly Pick<LineItem, "total">[],
+  rule: DepositRule,
+  discountRule?: DiscountRule
+): {
   subtotal: number;
+  discount: number;
   iva: number;
   total: number;
   deposit: number;
 } {
   const subtotal = round2(items.reduce((sum, i) => sum + i.total, 0));
-  const iva = round2(subtotal * IVA);
-  const total = round2(subtotal + iva);
-  return { subtotal, iva, total, deposit: calculateDeposit(total, rule) };
+  const { discount, iva, total } = discounted(subtotal, discountRule);
+  return { subtotal, discount, iva, total, deposit: calculateDeposit(total, rule) };
 }
 
 const SOURCES = ["note", "photo", "estimate"] as const;
@@ -295,6 +301,13 @@ export function standardMessage(name: string, description: string): string {
   const job = description.trim() ? ` de ${description.trim().charAt(0).toLowerCase()}${description.trim().slice(1)}` : "";
   return `${greeting}, gracias por la confianza. Le comparto la cotización${job}. Quedo pendiente de cualquier duda.`;
 }
+
+/**
+ * Whether an entry of `missing` is one that `priceConcepts` writes about a concept or its quantity. The others
+ * are free text from the AI or about the note, and only make sense for the client they were written for.
+ */
+export const isAboutConcept = (missing: string) =>
+  /^(?:No está en tu catálogo: |Falta la cantidad de "|Revisar "|Cantidad fuera de lo normal en "|Confirmar en la visita: .+ \(estimado\)\.$)/.test(missing);
 
 /* ---------- matching ---------- */
 

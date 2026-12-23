@@ -69,6 +69,15 @@ export function mxPhone(raw: string): string {
   return /^(33|55|81)/.test(d) ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}` : `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
 }
 
+/**
+ * City and phone under the business's name on its paper. The number is held together so it never ends up split
+ * between two lines.
+ */
+export function businessContact({ city, phone }: { city: string; phone: string }): string {
+  const tel = phone.trim() && `Tel. ${mxPhone(phone.trim())}`.replaceAll(" ", "\u00a0");
+  return [city.trim(), tel].filter(Boolean).join(" · ");
+}
+
 /** The same texts on the page, the PDF and the payment. */
 export const TEXT = {
   balance: "Saldo al terminar el trabajo",
@@ -90,6 +99,20 @@ export function shortDate(iso: string): string {
 export function longDate(iso: string): string {
   const d = toDate(iso);
   return d ? LONG_DATE.format(d) : DASH;
+}
+
+const DAY_TEXT = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const DAY_TEXT_YEAR = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/**
+ * A day of the calendar ("AAAA-MM-DD") in words: "lunes 4 de enero"; with the year if it is not this one. It has no
+ * time, so it is not moved to any time zone.
+ */
+export function dayText(day: string, now: Date = new Date()): string {
+  const d = toDate(`${day}T00:00:00Z`);
+  if (!d) return DASH;
+  const format = day.slice(0, 4) === CALENDAR_DAY.format(now).slice(0, 4) ? DAY_TEXT : DAY_TEXT_YEAR;
+  return format.format(d).replace(",", "");
 }
 
 export function relative(iso: string): string {
@@ -127,4 +150,11 @@ export function calculationText(it: {
   if (it.conversion) parts.push(it.conversion);
   if (it.source && (it.source !== "note" || it.calculation)) parts.push(SOURCE_TEXT[it.source]);
   return parts.length ? parts.join(" · ") : null;
+}
+
+/** Emojis and their modifiers. Not ©, ® or ™: they are part of brand names and the PDF font has them. */
+export const EMOJI = /(?![©®™])\p{Extended_Pictographic}|[\p{Emoji_Modifier}\u200d\ufe0e\ufe0f\u20e3]|[\u{1f1e6}-\u{1f1ff}]/gu;
+
+export function hasEmoji(text: string): boolean {
+  return (text ?? "").search(EMOJI) !== -1;
 }

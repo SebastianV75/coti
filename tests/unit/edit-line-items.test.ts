@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import { addConcept } from "@/lib/catalog-store";
 import { CATALOG } from "@/lib/catalog";
-import { applyLineItems, quantityQuestions, removeResolvedMissing } from "@/lib/edit-line-items";
+import { applyLineItems, applyPrices, quantityQuestions, removeResolvedMissing } from "@/lib/edit-line-items";
 import { AppError } from "@/lib/errors";
 import { calculateTotals } from "@/lib/pricing";
 import { MAX_LINE_ITEMS, editQuoteBodySchema } from "@/lib/schemas";
@@ -51,10 +51,13 @@ describe("editarCotizacionBodySchema", () => {
     expect(issue({ lineItems: [{ lineItem: 0, quantity: 10 }, { conceptId: "imp-grietas", quantity: 12.5 }] })).toBeNull();
   });
 
-  it("rejects prices, totals or costs sent by the client", () => {
-    expect(issue({ lineItems: [{ lineItem: 0, quantity: 1, unitPrice: 1 }] })).toMatch(/nunca precios/);
-    expect(issue({ lineItems: [{ conceptId: "imp-grietas", quantity: 1, total: 1 }] })).toMatch(/nunca precios/);
-    expect(issue({ lineItems: [{ conceptId: "imp-grietas", quantity: 1, unitCost: 0 }] })).toMatch(/nunca precios/);
+  it("takes the owner's unit price, never totals or costs", () => {
+    expect(issue({ lineItems: [{ lineItem: 0, quantity: 1, unitPrice: 1 }, { conceptId: "imp-grietas", quantity: 1, unitPrice: 9.5 }] })).toBeNull();
+    for (const unitPrice of [0, -5, 0.001, 1_000_001, "5", null, Infinity, NaN]) {
+      expect(issue({ lineItems: [{ lineItem: 0, quantity: 1, unitPrice }] }), String(unitPrice)).not.toBeNull();
+    }
+    expect(issue({ lineItems: [{ conceptId: "imp-grietas", quantity: 1, total: 1 }] })).toMatch(/los totales los calcula Coti/);
+    expect(issue({ lineItems: [{ conceptId: "imp-grietas", quantity: 1, unitCost: 0 }] })).toMatch(/los totales los calcula Coti/);
     expect(issue({ lineItems: [{ lineItem: 0, quantity: 1 }], total: 1 })).toMatch(/Solo se mandan las partidas/);
   });
 
@@ -77,15 +80,15 @@ describe("editarCotizacionBodySchema", () => {
 
 describe("aplicarPartidas", () => {
   it("changes quantities, removes and adds, with server prices and the agent's totals", () => {
-    const r = applyLineItems(base(), [{ lineItem: 1, quantity: 80 }, { conceptId: "imp-grietas", quantity: 12 }], CATALOG);
-    expect(r.items.map((i) => [i.description, i.quantity, i.unitPrice, i.total])).toEqual([
+    const r = applyPrices(base(), { lineItems: [{ lineItem: 1, quantity: 80 }, { conceptId: "imp-grietas", quantity: 12 }] }, CATALOG);
+    expect(r.items!.map((i) => [i.description, i.quantity, i.unitPrice, i.total])).toEqual([
       ["Impermeabilizante acrílico 5 años (3 capas)", 80, 210, 16800],
       ["Sellado de grietas y fisuras", 12, 180, 2160],
     ]);
     // What was already there keeps its saved cost.
-    expect(r.items[0].unitCost).toBe(120);
+    expect(r.items![0].unitCost).toBe(120);
     expect(r).toMatchObject({ subtotal: 18960, iva: 3033.6, total: 21993.6, deposit: 10996.8 });
-    expect(r).toMatchObject(calculateTotals(r.items, base().depositRule));
+    expect(r).toMatchObject(calculateTotals(r.items!, base().depositRule));
   });
 
   it("a line item without change stays the same; with a new quantity it loses Coti's calculation", () => {
@@ -138,7 +141,6 @@ describe("aplicarPartidas", () => {
     expect(removeResolvedMissing(fs, ["Sellado de grietas y fisuras"], true)).toEqual([
       missing[1],
       missing[2],
-      "No está en tu catálogo: Sellado de grietas y fisuras",
     ]);
     expect(removeResolvedMissing(fs, [], false)).toEqual(fs);
   });
@@ -199,9 +201,9 @@ describe("PATCH /api/quotes/[id] · edit line items", () => {
     }
   });
 
-  it("rejects client prices and unknown ids without changing anything", async () => {
+  it("rejects client totals and unknown ids without changing anything", async () => {
     await save(base());
-    expect((await patch("ed-1", { lineItems: [{ lineItem: 0, quantity: 1, unitPrice: 1 }] })).status).toBe(400);
+    expect((await patch("ed-1", { lineItems: [{ lineItem: 0, quantity: 1, total: 1 }] })).status).toBe(400);
     const res = await patch("ed-1", { lineItems: [{ conceptId: "inventado", quantity: 1 }] });
     expect(res.status).toBe(400);
     expect((await readStored("ed-1"))?.total).toBe(22167.6);

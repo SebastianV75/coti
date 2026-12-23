@@ -277,6 +277,7 @@ describe("quote calculations", () => {
   it("calculateTotals adds up, adds 16 % IVA and takes the deposit with the quote's rule", () => {
     expect(calculateTotals([{ total: 1000 }, { total: 250.5 }], { type: "percent", value: 50 })).toEqual({
       subtotal: 1250.5,
+      discount: 0,
       iva: 200.08,
       total: 1450.58,
       deposit: 725.29,
@@ -285,7 +286,7 @@ describe("quote calculations", () => {
     expect(calculateTotals([{ total: 1000 }], { type: "amount", value: 500 }).deposit).toBe(500);
     // A fixed amount greater than the total stays at the total.
     expect(calculateTotals([{ total: 1000 }], { type: "amount", value: 5000 }).deposit).toBe(1160);
-    expect(calculateTotals([], { type: "amount", value: 500 })).toEqual({ subtotal: 0, iva: 0, total: 0, deposit: 0 });
+    expect(calculateTotals([], { type: "amount", value: 500 })).toEqual({ subtotal: 0, discount: 0, iva: 0, total: 0, deposit: 0 });
   });
 });
 

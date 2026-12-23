@@ -19,6 +19,10 @@ export function hasEmail(env: Record<string, string | undefined> = process.env):
   return Boolean(env.SMTP_URL?.trim() || (env.RESEND_API_KEY?.trim() && env.COTI_CORREO_DE?.trim()));
 }
 
+/** Why it failed, for the log. Both services may repeat the recipient's address in the error: it is removed. */
+const reason = (err: unknown) =>
+  (err instanceof Error ? err.message : String(err)).replace(/[^\s<>"'`(),;:]+@[^\s<>"'`(),;:]+/g, "[correo]");
+
 async function sendViaResend(key: string, from: string, { to, subject, text, html }: Email): Promise<void> {
   const res = await fetch(RESEND_URL, {
     method: "POST",
@@ -37,7 +41,7 @@ export async function sendEmail(email: Email): Promise<void> {
     try {
       return await sendViaResend(key, from, email);
     } catch (err) {
-      console.error("[coti] could not send the email:", err instanceof Error ? err.message : err);
+      console.error("[coti] could not send the email:", reason(err));
       throw new AppError(EMAIL_FAILED, 502);
     }
   }
@@ -51,14 +55,14 @@ export async function sendEmail(email: Email): Promise<void> {
     console.info(`[coti] email for ${to}: ${subject}\n${text}`);
     return;
   }
-  const transport = nodemailer.createTransport(url, {
-    from: from || undefined,
-  });
+  const transport = nodemailer.createTransport(
+    { url, connectionTimeout: WAIT_MS, greetingTimeout: WAIT_MS, socketTimeout: WAIT_MS },
+    { from: from || undefined }
+  );
   try {
     await transport.sendMail({ to, subject, text, html });
   } catch (err) {
-    // The SMTP error may contain the recipient's address: it only goes to the server log.
-    console.error("[coti] could not send the email:", err instanceof Error ? err.message : err);
+    console.error("[coti] could not send the email:", reason(err));
     throw new AppError(EMAIL_FAILED, 502);
   } finally {
     transport.close();

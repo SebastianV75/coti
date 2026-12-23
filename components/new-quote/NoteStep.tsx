@@ -11,9 +11,11 @@ export default function NoteStep({ note, onNote }: { note: string; onNote: (note
     <Card>
       <CardContent>
         <Field>
-          <label htmlFor="written-note" className="type-heading text-foreground">
+          <label htmlFor="written-note" className="type-heading flex items-center gap-2.5 text-foreground">
             <StepNumber n={3} done={note.trim().length > 3} />
-            Nota escrita <span className="font-normal text-muted-foreground">(si prefieres escribir)</span>
+            <span className="min-w-0">
+              Nota escrita <span className="font-normal text-muted-foreground">(si prefieres escribir)</span>
+            </span>
           </label>
           <Textarea
             id="written-note"

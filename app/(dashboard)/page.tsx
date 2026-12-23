@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BanknoteIcon, ChevronRightIcon } from "lucide-react";
+import { BanknoteIcon, ChevronRightIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import Container from "@/components/Container";
 import AppLink from "@/components/AppLink";
 import TopBar from "@/components/TopBar";
@@ -12,7 +12,7 @@ import FirstSteps from "@/components/FirstSteps";
 import InstallInvite from "@/components/pwa/InstallInvite";
 import NextStepCard from "@/components/NextStepCard";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
-import { MarkDepositButton, ReminderButton } from "@/components/QuoteShortcuts";
+import { MarkPaidButton, ReminderButton } from "@/components/QuoteShortcuts";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,10 @@ import { listSummaries } from "@/lib/quote-store";
 import { money2, shortDate } from "@/lib/format";
 import { TRADE_LABEL } from "@/lib/catalog";
 import { forgottenDrafts, draftDetail, followUpStatus, nextStep, pendingFollowUps } from "@/lib/follow-up";
+import { balanceOf, depositIn, receivedOf } from "@/lib/job-progress";
+import { adviceFor, adviceText, openedSinceSent, viewsText } from "@/lib/quote-views";
 import { normalizePhone } from "@/lib/client-details";
+import { searchNumbers } from "@/lib/search";
 import { requireBusiness, currentSession } from "@/lib/session";
 import { LANDING, pageMetadata } from "@/lib/seo";
 
@@ -62,8 +65,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       validCount++;
       quoted += q.total;
     }
-    if (q.status === "deposit_paid") {
-      collected += q.deposit;
+    if (depositIn(q.status)) {
+      collected += receivedOf(q);
+      if (q.status === "finished") toCollect += balanceOf(q);
       decidedCount++;
       wonCount++;
     } else if (q.status === "accepted") {
@@ -85,6 +89,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     id: q.id,
     status: q.status,
     text: [q.client.name, q.folio, TRADE_LABEL[q.job.trade] || q.job.trade, q.job.description].join(" "),
+    ...searchNumbers(q.client.phone, q.total),
   }));
   const pendingItems = pendingFollowUps(quotes);
   const followUp: FollowUpItem[] = pendingItems.map(({ quote: q, daysSinceSent }) => ({
@@ -97,6 +102,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     total: q.total,
     deposit: q.deposit,
     detail: followUpStatus(q.status, daysSinceSent),
+    sentAt: q.sentAt,
+    views: q.views,
+    advice: adviceFor(q),
+    opened: adviceText(q),
   }));
   // After the clients who are waiting, whatever was left unsent.
   for (const { quote: q, days, hours } of forgottenDrafts(quotes)) {
@@ -110,6 +119,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       total: q.total,
       deposit: q.deposit,
       detail: draftDetail(days, hours),
+      advice: "remind",
+      opened: null,
     });
   }
 
@@ -163,9 +174,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                   {recentQuotes.map((q, i) => {
                     // Shortcuts only for what waits on the client and only with a phone to write to.
                     const phone = normalizePhone(q.client.phone) !== null;
-                    const remind = phone && (q.status === "accepted" || (q.status === "sent" && !q.overdue));
-                    const markDeposit = q.status === "accepted";
+                    const remind = phone && (q.status === "accepted" || q.status === "finished" || (q.status === "sent" && !q.overdue));
+                    const markPaid = q.status === "accepted" || q.status === "finished";
+                    const money = q.status === "finished" ? `saldo ${money2(balanceOf(q))}` : `anticipo ${money2(q.deposit)}`;
+                    const owed = q.status === "finished" ? "el saldo" : "el anticipo";
                     const name = q.client.name || "Cliente sin nombre";
+                    // Only while an answer is awaited: once accepted or lost, whether they opened it no longer matters here.
+                    const opened = q.status === "sent" ? viewsText(q) : null;
+                    const OpenedIcon = openedSinceSent(q) ? EyeIcon : EyeOffIcon;
                     return (
                       <li key={q.id} data-status={q.status} data-id={q.id} className="relative border-t-[1.5px] border-dashed border-cut">
                         <AppLink
@@ -214,7 +230,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                               {money2(q.total)}
                             </p>
                             <p className="type-caption tnum truncate text-muted-foreground">
-                              anticipo {money2(q.deposit)}
+                              {money}
                             </p>
                           </div>
 
@@ -222,13 +238,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                             className={cn(
                               "mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-0",
                               // Room for the shortcuts, which sit over this line on phones.
-                              (remind || markDeposit) && "max-lg:pr-26"
+                              (remind || markPaid) && "max-lg:pr-26"
                             )}
                           >
                             <StatusBadge status={q.status} overdue={q.overdue} />
                             <span className="type-caption tnum text-muted-foreground lg:hidden">
-                              anticipo {money2(q.deposit)} · {shortDate(q.createdAt)}
+                              {money} · {shortDate(q.createdAt)}
                             </span>
+                            {opened && (
+                              <span className="type-caption tnum flex basis-full items-start gap-1.5 text-muted-foreground">
+                                <OpenedIcon aria-hidden className="mt-0.75 size-3.5 shrink-0" />
+                                {opened}
+                              </span>
+                            )}
                           </div>
 
                           <div className="type-caption hidden text-muted-foreground lg:block">
@@ -243,7 +265,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                         </AppLink>
                         {/* Outside the link (a button cannot go inside one) and above it: bottom right on
                             phones, in their own column on desktop. */}
-                        {(remind || markDeposit) && (
+                        {(remind || markPaid) && (
                           <div className="absolute right-4 bottom-2 flex gap-2 sm:right-6 lg:top-1/2 lg:right-[60px] lg:bottom-auto lg:-translate-y-1/2">
                             {remind && (
                               <ReminderButton
@@ -251,14 +273,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                                 variant="outline"
                                 size="icon-sm"
                                 className="hit-44"
-                                label={q.status === "accepted" ? `Pedir el anticipo a ${name} por WhatsApp` : `Mandar recordatorio a ${name} por WhatsApp`}
+                                label={markPaid ? `Pedir ${owed} a ${name} por WhatsApp` : `Mandar recordatorio a ${name} por WhatsApp`}
                                 icon={<WhatsAppIcon />}
                               />
                             )}
-                            {markDeposit && (
-                              <MarkDepositButton quote={q} variant="outline" size="icon-sm" className="hit-44" label={`Ya recibí el anticipo de ${name}`}>
+                            {markPaid && (
+                              <MarkPaidButton quote={q} variant="outline" size="icon-sm" className="hit-44" label={`Ya recibí ${owed} de ${name}`}>
                                 <BanknoteIcon />
-                              </MarkDepositButton>
+                              </MarkPaidButton>
                             )}
                           </div>
                         )}
@@ -285,13 +307,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
             {/* The numbers go last: on the first visits they overwhelm more than they help. */}
             <section aria-label="Resumen" className="stub-pad overflow-hidden rounded-2xl bg-card shadow-md">
               <Stat
-                label="Anticipos por cobrar"
+                label="Por cobrar"
                 value={money2(toCollect)}
-                note="de trabajos aceptados"
+                note="anticipos y saldos pendientes"
                 tone="warning"
                 pending={toCollect > 0}
               />
-              <Stat label="Anticipos cobrados" value={money2(collected)} note="ya en tu cuenta" tone="success" />
+              <Stat label="Cobrado" value={money2(collected)} note="anticipos y saldos recibidos" tone="success" />
               <Stat label="Total cotizado" value={money2(quoted)} note={validCount === 1 ? "1 cotización vigente" : `${validCount} cotizaciones vigentes`} />
               <Stat
                 label="Trabajos ganados"

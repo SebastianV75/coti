@@ -5,10 +5,16 @@ import { CheckIcon, FileTextIcon, MessageCircleQuestionMarkIcon, RefreshCwIcon, 
 import { toast } from "sonner";
 import type { QuoteStatus } from "@/lib/types";
 import type { QuoteClient } from "@/lib/profit";
+import { mxDay } from "@/lib/follow-up";
+import { balanceOf, depositIn } from "@/lib/job-progress";
 import { depositLabel } from "@/lib/deposit";
-import { money2, number, TEXT, unitPlural } from "@/lib/format";
+import { savings } from "@/lib/discount";
+import { businessContact, dayText, money2, number, TEXT, unitPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
+import { isOwnerPreview } from "@/lib/client/owner-preview";
 import { paymentLink, share, useCanShare } from "@/lib/client/send";
+import AcceptBar from "@/components/client-ticket/AcceptBar";
+import ClientTerms from "@/components/client-ticket/ClientTerms";
 import CopyButton from "@/components/CopyButton";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
@@ -35,6 +41,8 @@ export default function ClientView({
   version,
   businessName,
   businessPhone,
+  businessCity,
+  terms,
   account,
   validity,
   overdue,
@@ -46,6 +54,8 @@ export default function ClientView({
   businessName: string;
   /** The business's phone for "Tengo una duda". Empty: it is not offered. */
   businessPhone: string;
+  businessCity: string;
+  terms: { warranty: string; paymentTerms: string };
   account: Account | null;
   /** Date until which the quote is valid, already written out ("26 de diciembre de 2026"). */
   validity: string;
@@ -61,6 +71,7 @@ export default function ClientView({
   const [outdated, setOutdated] = useState(false);
 
   // On accept, the button disappears: focus moves to the notice so it is not lost.
+  const acceptRef = useRef<HTMLButtonElement>(null);
   const readyRef = useRef<HTMLParagraphElement>(null);
   const justAccepted = status === "accepted" && quote.status !== "accepted";
   useEffect(() => {
@@ -68,12 +79,17 @@ export default function ClientView({
   }, [justAccepted]);
 
   const accepted = status === "accepted";
-  const paid = status === "deposit_paid";
+  const paid = depositIn(status);
+  const finished = status === "finished";
+  const settled = status === "closed";
   // Lost: the business no longer follows it. Expired: the prices are no longer committed.
   const closed = status === "lost" || (overdue && !accepted && !paid);
-  const balance = Math.max(0, quote.total - quote.deposit);
+  const balance = balanceOf(quote);
   const question = questionLink(businessPhone, quote.folio);
-  const receipt = receiptLink(businessPhone, quote.folio, money2(quote.deposit));
+  const receipt = finished
+    ? receiptLink(businessPhone, quote.folio, money2(balance), "saldo")
+    : receiptLink(businessPhone, quote.folio, money2(quote.deposit));
+  const contact = businessContact({ city: businessCity, phone: businessPhone });
   const job = quote.job.description.trim();
   // To pass it to whoever decides with them (partner, building manager). Only where the phone has the sheet.
   const canShare = useCanShare();
@@ -93,10 +109,18 @@ export default function ClientView({
       const res = await fetch(`/api/pagar/${quote.id}/aceptar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version }),
+        body: JSON.stringify({ version, ...(isOwnerPreview(quote.id) ? { ownerPreview: true } : {}) }),
       });
-      if (res.ok) setStatus(((await res.json()) as { status: QuoteStatus }).status);
-      else {
+      if (res.ok) {
+        const saved = (await res.json()) as { status: QuoteStatus; version: string };
+        // Accepted before from another tab or by the business, which could have changed the amounts since: these are not used.
+        if (saved.version === version) setStatus(saved.status);
+        else {
+          // What changed is at the top, and the reload would keep them at the accept button.
+          window.history.scrollRestoration = "manual";
+          window.location.reload();
+        }
+      } else {
         setOutdated(res.status === 409);
         setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
       }
@@ -107,23 +131,27 @@ export default function ClientView({
     }
   }
 
-  // wrap-anywhere is inherited: a very long name without spaces is broken instead of widening the page.
-  return (
-    <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
-      <div className="flex justify-center">
-        <Logo />
-      </div>
+  /**
+   * Tells the owner, without delaying WhatsApp: the link opens on its own and `keepalive` lets the request finish
+   * when the phone switches apps. If it fails nothing is shown: the receipt itself goes through WhatsApp.
+   */
+  function reportDeposit() {
+    if (isOwnerPreview(quote.id)) return;
+    void fetch(`/api/pagar/${quote.id}/comprobante`, { method: "POST", keepalive: true }).catch(() => undefined);
+  }
 
-      {/* First what is accepted: the line items, the totals and what is left to confirm. */}
-      {!closed && (
+  // The line items, the totals and what is left to confirm.
+  const paper = !closed && (
         <section aria-labelledby="quote-title" className="ticket-shadow">
           <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
+            {/* The paper is the contractor's: their name goes first and large, and Coti signs at the foot. */}
             <div className="flex flex-col gap-1">
-              <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-                <span>{businessName}</span>
-                <Folio>{quote.folio}</Folio>
-              </p>
-              <h1 id="quote-title" className="type-title text-foreground">
+              <p className="type-title-lg text-[clamp(1.25rem,7.2vw,1.75rem)] text-balance text-foreground">{businessName}</p>
+              {contact && <p className="type-caption tnum text-muted-foreground">{contact}</p>}
+            </div>
+            <div className="flex flex-col gap-1">
+              <Folio>{quote.folio}</Folio>
+              <h1 id="quote-title" className="type-heading text-foreground">
                 {job ? `Su cotización de ${lowercase(job)}` : "Su cotización"}
               </h1>
             </div>
@@ -149,9 +177,15 @@ export default function ClientView({
 
             <dl className="flex flex-col gap-1.5">
               <Row label="Subtotal" value={money2(quote.subtotal)} />
+              {quote.discount ? <Row label="Descuento" value={`−${money2(quote.discount)}`} /> : null}
               <Row label="IVA 16%" value={money2(quote.iva)} />
               <Row label="Total" value={money2(quote.total)} strong />
             </dl>
+            {quote.discount ? (
+              <p className="type-caption tnum rounded-lg bg-success-soft px-4 py-3 text-success">
+                Con el descuento usted paga {money2(savings(quote))} menos, ya con IVA.
+              </p>
+            ) : null}
 
             {toConfirm.length > 0 && (
               <div className="flex flex-col gap-2 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
@@ -165,6 +199,8 @@ export default function ClientView({
                 </ul>
               </div>
             )}
+
+            <ClientTerms {...terms} />
 
             <p className="type-micro text-muted-foreground">
               {/* Once accepted, validity does not apply and its date may be expired. */}
@@ -194,17 +230,31 @@ export default function ClientView({
             </div>
           </div>
         </section>
-      )}
+      );
 
-      {/* The stub: the amount in ink and, below, what is left to do. */}
+  // The amount in ink and, below, what is left to do.
+  const stub = (
       <div className={cn("ticket-shadow", justAccepted && "animate-thunk [animation-delay:200ms]")}>
         <div className="edge-perforated rounded-md bg-card">
           <div className="flex flex-col gap-1 bg-console px-6 pb-6 pt-7 text-console-foreground">
             {closed ? (
               <>
                 <p className="type-caption text-console-muted">Cotización de</p>
-                <h1 className="type-heading">{businessName}</h1>
+                <h1 className="type-title text-balance">{businessName}</h1>
+                {contact && <p className="type-caption tnum text-console-muted">{contact}</p>}
                 <Folio className="mt-2 self-start text-console-active">{quote.folio}</Folio>
+              </>
+            ) : finished || settled ? (
+              <>
+                <h2 className="type-caption text-console-muted">{finished ? "Saldo por pagar" : "Total pagado"}</h2>
+                <p className="type-amount-xl mt-1">{money2(finished ? balance : quote.total)}</p>
+                <p className="type-caption tnum text-console-muted">
+                  {finished
+                    ? `de un total de ${money2(quote.total)} · Anticipo recibido: ${money2(quote.deposit)}`
+                    : balance > 0
+                      ? `Anticipo ${money2(quote.deposit)} · Saldo ${money2(balance)}`
+                      : "Con el anticipo pagó el total"}
+                </p>
               </>
             ) : (
               <>
@@ -237,6 +287,38 @@ export default function ClientView({
                   </Button>
                 )}
               </div>
+            ) : finished ? (
+              <>
+                <div className="flex flex-col items-center gap-2 text-center">
+                  <span aria-hidden data-stamp="Terminado" className="stamp mb-3 text-[1.75rem] text-info" />
+                  <p role="status" className="type-title text-foreground">
+                    Su trabajo quedó terminado
+                  </p>
+                  <p className="type-body text-muted-foreground">
+                    {account ? "Para liquidarlo, deposite el saldo a esta cuenta." : `${businessName} le dirá cómo dar el saldo.`}
+                  </p>
+                </div>
+                {account && <AccountDetails account={account} business={businessName} folio={quote.folio} />}
+                {receipt && (
+                  <Button asChild size="lg" variant={account ? "default" : "outline"} className="w-full">
+                    <a href={account ? receipt : (question ?? receipt)} target="_blank" rel="noreferrer">
+                      <WhatsAppIcon data-icon="inline-start" />
+                      {account ? "Mandar mi comprobante" : "Escribirle por WhatsApp"}
+                    </a>
+                  </Button>
+                )}
+              </>
+            ) : settled ? (
+              <div className="flex flex-col items-center gap-2 text-center">
+                <span aria-hidden data-stamp="Pagado" className="stamp mb-3 text-[1.75rem] text-success" />
+                <p role="status" className="type-title text-foreground">
+                  Trabajo terminado y pagado
+                </p>
+                <p className="type-body text-muted-foreground">
+                  <strong className="font-semibold text-foreground">{businessName}</strong> ya recibió el pago completo. Gracias
+                  por su confianza.
+                </p>
+              </div>
             ) : paid ? (
               <div className="flex flex-col items-center gap-2 text-center">
                 <span aria-hidden data-stamp="Pagado" className="stamp mb-3 text-[1.75rem] text-success" />
@@ -247,6 +329,12 @@ export default function ClientView({
                   <strong className="font-semibold text-foreground">{businessName}</strong> ya recibió su anticipo. Su
                   trabajo quedó apartado.
                 </p>
+                {quote.startsOn && (
+                  <div className="mt-2 flex w-full flex-col gap-0.5 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
+                    <p className="type-caption text-muted-foreground">Su trabajo {quote.startsOn < (mxDay(new Date()) ?? "") ? "empezó" : "empieza"} el</p>
+                    <p className="type-title text-foreground">{dayText(quote.startsOn)}</p>
+                  </div>
+                )}
               </div>
             ) : accepted ? (
               <>
@@ -268,7 +356,12 @@ export default function ClientView({
                 {account && <AccountDetails account={account} business={businessName} folio={quote.folio} />}
                 {receipt && (
                   <Button asChild size="lg" variant={account ? "default" : "outline"} className="w-full">
-                    <a href={account ? receipt : (question ?? receipt)} target="_blank" rel="noreferrer">
+                    <a
+                      href={account ? receipt : (question ?? receipt)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={account ? reportDeposit : undefined}
+                    >
                       <WhatsAppIcon data-icon="inline-start" />
                       {account ? "Mandar mi comprobante" : "Escribirle por WhatsApp"}
                     </a>
@@ -290,7 +383,7 @@ export default function ClientView({
                     Ver la versión nueva
                   </Button>
                 ) : (
-                  <Button type="button" size="lg" className="w-full" disabled={busy || quote.items.length === 0} aria-busy={busy} onClick={accept}>
+                  <Button ref={acceptRef} type="button" size="lg" className="w-full" disabled={busy || quote.items.length === 0} aria-busy={busy} onClick={accept}>
                     {busy ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
                     Acepto la cotización
                   </Button>
@@ -305,9 +398,24 @@ export default function ClientView({
           </div>
         </div>
       </div>
+  );
 
+  // wrap-anywhere is inherited: a very long name without spaces is broken instead of widening the page.
+  return (
+    <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
+      {/* First what is accepted. With the deposit in, first what the client comes back for: the start date or the balance. */}
+      {paid ? stub : paper}
+      {paid ? paper : stub}
+
+      {!closed && !accepted && !paid && !outdated && !busy && quote.items.length > 0 && (
+        <AcceptBar total={quote.total} target={acceptRef} />
+      )}
+
+      <p className="flex items-center justify-center gap-2 pt-2 type-caption text-muted-foreground">
+        Hecha con <Logo size="sm" />
+      </p>
       <p className="type-micro text-center text-muted-foreground">
-        Hecha con Coti. El trato y el pago son directamente con {businessName}.{" "}
+        El trato y el pago son directamente con {businessName}.{" "}
         <a href="/privacidad#cliente" className="font-semibold text-foreground underline underline-offset-2">
           Cómo se usan sus datos
         </a>

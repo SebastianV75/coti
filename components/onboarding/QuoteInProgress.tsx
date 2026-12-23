@@ -1,7 +1,7 @@
 import Folio from "@/components/Folio";
 import type { Values } from "@/components/business/fields";
 import { parseAmount } from "@/lib/catalog-limits";
-import { money } from "@/lib/format";
+import { businessContact, money } from "@/lib/format";
 import type { DraftRow } from "@/lib/price-rows";
 import { cn } from "@/lib/utils";
 
@@ -25,9 +25,7 @@ export default function QuoteInProgress({
   className?: string;
 }) {
   const name = values.name.trim();
-  const contact = [values.phone.trim() && `WhatsApp ${values.phone.trim()}`, values.city.trim()]
-    .filter(Boolean)
-    .join(" · ");
+  const contact = businessContact(values);
   const clabe = values.clabe.replace(/\D/g, "");
 
   return (
@@ -41,16 +39,20 @@ export default function QuoteInProgress({
           )}
         >
           <div className="flex flex-col gap-1">
-            <p className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-              {name ? <span className="text-foreground">{name}</span> : <RowLine className="w-28" />}
-              <Folio>COT-{new Date().getFullYear()}-0001</Folio>
-            </p>
-            <p className={cn("text-foreground", compact ? "type-heading" : "type-title")}>Su cotización</p>
-            {contact ? (
-              <p className="type-micro text-muted-foreground">{contact}</p>
+            {name ? (
+              <p className="type-title text-balance text-foreground">{name}</p>
             ) : (
-              <RowLine className="mt-1 w-40" />
+              <RowLine className="my-2 w-40" />
             )}
+            {contact ? (
+              <p className="type-micro tnum text-muted-foreground">{contact}</p>
+            ) : (
+              <RowLine className="my-1 w-28" />
+            )}
+          </div>
+          <div className={cn("flex flex-col gap-1", compact && "mt-2")}>
+            <Folio>COT-{new Date().getFullYear()}-0001</Folio>
+            <p className="type-heading text-foreground">Su cotización</p>
           </div>
 
           {!compact && (
@@ -61,9 +63,10 @@ export default function QuoteInProgress({
                       <li key={l.key} className="flex items-baseline gap-2 py-2.5">
                         <span className="type-caption min-w-0 text-foreground">{l.concept}</span>
                         <span className="leader" />
-                        <span className="type-caption tnum shrink-0 font-semibold text-foreground">
-                          {money(parseAmount(l.price) ?? 0)}
-                          <span className="type-code font-normal text-muted-foreground"> /{l.unit}</span>
+                        <span className="type-caption tnum flex shrink-0 items-baseline font-semibold text-foreground">
+                          {/* A price still missing is a blank line, never $0. */}
+                          {parseAmount(l.price) ? money(parseAmount(l.price) ?? 0) : <RowLine className="w-10" />}
+                          <span className="type-code font-normal whitespace-pre text-muted-foreground"> /{l.unit}</span>
                         </span>
                       </li>
                     ))

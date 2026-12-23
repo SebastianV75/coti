@@ -62,7 +62,7 @@ describe("GET /api/quotes", () => {
     const { quotes: listed } = await (await quotesRoute.GET(request("/api/quotes"))).json();
     const q = listed.find((x: { id: string }) => x.id === "listado-1");
     expect(Object.keys(q).sort()).toEqual(
-      ["deposit", "client", "createdAt", "sentAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "job"].sort()
+      ["deposit", "client", "createdAt", "sentAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "job", "views"].sort()
     );
     expect(q.client).toEqual({ name: "Cliente Prueba", phone: "5213312345678" });
     expect(q.job).toEqual({ trade: "pintura", description: "Pintura interior" });
@@ -204,9 +204,9 @@ describe("GET /api/quotes/[id]", () => {
 });
 
 describe("PATCH/PUT /api/quotes/[id]", () => {
-  it("rejects with 413 a body over 8 KB without changing anything", async () => {
+  it("rejects with 413 a body over 24 KB without changing anything", async () => {
     await save(makeQuote({ id: "p-big", status: "draft" }));
-    const res = await patch("p-big", { status: "sent", filler: "x".repeat(10_000) });
+    const res = await patch("p-big", { status: "sent", filler: "x".repeat(25_000) });
     expect(res.status).toBe(413);
     expect((await readStored("p-big"))?.status).toBe("draft");
   });
@@ -418,9 +418,9 @@ describe("PATCH /api/quotes/[id] · complete client details", () => {
     expect((await patch("../x", { client: { name: "Ana" } })).status).toBe(400);
   });
 
-  it("rejects with 413 a body over 8 KB", async () => {
+  it("rejects with 413 a body over 24 KB", async () => {
     await save(makeQuote({ id: "cd4", client: noDetails }));
-    const res = await patch("cd4", { client: { name: "Ana" }, filler: "x".repeat(10_000) });
+    const res = await patch("cd4", { client: { name: "Ana" }, filler: "x".repeat(25_000) });
     expect(res.status).toBe(413);
     expect((await readStored("cd4"))?.client.name).toBe("");
   });

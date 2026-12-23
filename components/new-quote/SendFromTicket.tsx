@@ -110,7 +110,7 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
               value={written}
               onChange={(e) => setWritten(e.target.value)}
               placeholder="33 1234 5678"
-              maxLength={20}
+              maxLength={60}
               className="min-w-0 flex-1"
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${inputId}-error` : undefined}
@@ -141,7 +141,7 @@ export default function SendFromTicket({ quote }: { quote: Quote }) {
           Editar cotización
         </AppLink>
       </Button>
-      <Button asChild variant="ghost-muted" className="h-11 w-full">
+      <Button asChild variant="ghost-muted" className="h-11 w-full px-2">
         <AppLink href={`/cotizacion/${quote.id}`} soon>
           Ver la cotización completa
           <ArrowRightIcon data-icon="inline-end" />

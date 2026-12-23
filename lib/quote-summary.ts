@@ -18,6 +18,9 @@ export type QuoteSummary = Pick<
   | "followUpAt"
   | "sentAt"
   | "paidAt"
+  | "startsOn"
+  | "finishedAt"
+  | "views"
 > & {
   client: Pick<Quote["client"], "name" | "phone">;
   job: Pick<Quote["job"], "trade" | "description">;

@@ -18,7 +18,8 @@ export type Separator = "tab" | "coma" | "punto y coma";
 
 export type ListRow =
   | { row: number; ok: true; details: ConceptInput }
-  | { row: number; ok: false; reason: string; text: string };
+  /** `duplicate`: the row is valid, but that concept is already in the list. */
+  | { row: number; ok: false; reason: string; text: string; duplicate?: ConceptInput };
 
 export type PastedList = {
   rows: ListRow[];
@@ -149,7 +150,10 @@ export function parsePastedList(
       cost: get("cost") || undefined,
     };
     if (!raw.price) {
-      rows.push({ row: n, ok: false, reason: raw.concept ? "Falta el precio." : "Faltan columnas: concepto, unidad y precio.", text });
+      let reason = raw.concept ? "Falta el precio." : "Faltan columnas: concepto, unidad y precio.";
+      // A single cell: the columns came separated by spaces, or by something that is not read.
+      if (c.length === 1) reason = "No se distinguen las columnas. Sepáralas con coma, punto y coma o tabulador: Codo, pieza, 35.";
+      rows.push({ row: n, ok: false, reason, text });
       continue;
     }
     const r = conceptInputSchema.safeParse(raw);
@@ -159,7 +163,7 @@ export function parsePastedList(
     }
     const key = `${categoryKey(r.data.category)}|${plan(r.data.concept)}`;
     if (existing.has(key)) {
-      rows.push({ row: n, ok: false, reason: `Ya está en tu lista: «${r.data.concept}» en ${r.data.category}.`, text });
+      rows.push({ row: n, ok: false, reason: `Ya está en tu lista: «${r.data.concept}» en ${r.data.category}.`, text, duplicate: r.data });
       continue;
     }
     if (seenItems.has(key)) {

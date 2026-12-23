@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAgent } from "@/lib/agent";
 import { CATALOG } from "@/lib/catalog";
 import { money2 } from "@/lib/format";
+import type { AgentProgress } from "@/lib/types";
 import { FOLLOW_UP_DAYS } from "@/lib/follow-up";
 import { CONTEXT, BUSINESS, noKey } from "./helpers";
 
@@ -32,6 +33,7 @@ describe("agent in demo mode (no key)", () => {
       "whatsapp.redactar",
     ]);
     expect(q.steps.every((s) => s.status === "ok" && s.label && s.detail)).toBe(true);
+    expect(q.steps[0].detail).toMatch(/^".{120}…"$/);
     expect(q.steps.find((s) => s.id === "look")?.label).toContain("2 fotos");
     // The step amounts come with cents, like the rest of the app.
     const norm = (s: string) => s.replace(/ /g, " ");
@@ -39,6 +41,20 @@ describe("agent in demo mode (no key)", () => {
       norm(`Subtotal ${money2(q.subtotal)} + IVA = ${money2(q.total)}`)
     );
     expect(q.steps.find((s) => s.id === "pdf")!.detail).toContain(`anticipo de ${money2(q.deposit)}`);
+  });
+
+  it("tells what it is doing before doing it and each step once it is done", async () => {
+    const heard: AgentProgress[] = [];
+    const q = await runAgent({ images: [IMG], note: "" }, { ...CONTEXT, onProgress: (p) => heard.push(p) });
+    expect(heard[0]).toEqual({ doing: "look" });
+    expect(heard.flatMap((p) => ("done" in p ? [p.done] : []))).toEqual(q.steps);
+  });
+
+  it("does not claim to have heard an audio it did not listen to", async () => {
+    const audio = { buffer: Buffer.from("a"), mimeType: "audio/webm" };
+    const listen = async (note: string) => (await runAgent({ images: [], audio, note }, CONTEXT)).steps[0];
+    expect(await listen("")).toMatchObject({ label: "Modo demo: usé una nota de ejemplo", sample: true });
+    expect(await listen("Pintar la sala, 40 metros")).toMatchObject({ label: "Modo demo: leí la nota escrita, no el audio", sample: true });
   });
 
   it("computes subtotal, 16 % IVA, total and 50 % deposit with catalog prices", async () => {
@@ -166,6 +182,28 @@ describe("agent with simulated AI", () => {
     expect(step.detail).toContain("No pude transcribir");
     expect(q.transcript).toBe("pintar la sala");
     expect(q.items.length).toBeGreaterThan(0);
+  });
+
+  it("with only an audio it could not hear, it does not say it used what was told", async () => {
+    const { runAgent } = await loadWith({
+      read: baseRead,
+      transcribe: async () => ({ text: "", engine: "none", warning: "No pude transcribir la nota de voz." }),
+    });
+    const q = await runAgent({ images: [], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" }, CONTEXT);
+    expect(q.steps.find((s) => s.id === "look")).toMatchObject({ label: "Sin fotos ni nota que leer", status: "warn" });
+  });
+
+  it("reports what it heard while the reading is still pending", async () => {
+    let hear!: (value: unknown) => void;
+    const { runAgent } = await loadWith({ read: baseRead, transcribe: () => new Promise((resolve) => (hear = resolve)) });
+    const told: string[] = [];
+    const onProgress = (p: AgentProgress) => void told.push("doing" in p ? `doing ${p.doing}` : `done ${p.done.id}`);
+    const run = runAgent({ images: [IMG], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" }, { ...CONTEXT, onProgress });
+    await vi.waitFor(() => expect(hear).toBeDefined());
+    expect(told).toEqual(["doing listen"]);
+    hear({ text: "azotea de 33 metros", engine: "hex" });
+    await run;
+    expect(told.slice(0, 4)).toEqual(["doing listen", "done listen", "doing look", "done look"]);
   });
 
   it("with transcribed audio it marks the step as ok", async () => {

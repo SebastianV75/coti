@@ -36,16 +36,16 @@ test.describe("Dashboard (/)", () => {
     const quotes = await listQuotes(request);
     const validValue = quotes.filter((q) => q.status !== "lost" && !q.overdue);
     const quoted = validValue.reduce((s, q) => s + q.total, 0);
-    const collected = quotes.filter((q) => q.status === "deposit_paid").reduce((s, q) => s + q.deposit, 0);
-    const toCollect = quotes.filter((q) => q.status === "accepted").reduce((s, q) => s + q.deposit, 0);
-    const decided = quotes.filter((q) => ["accepted", "deposit_paid", "lost"].includes(q.status));
-    const won = quotes.filter((q) => ["accepted", "deposit_paid"].includes(q.status));
+    const collected = quotes.filter((q) => ["deposit_paid", "finished", "closed"].includes(q.status)).reduce((s, q) => s + (q.status === "closed" ? q.total : q.deposit), 0);
+    const toCollect = quotes.reduce((s, q) => s + (q.status === "accepted" ? q.deposit : q.status === "finished" ? q.total - q.deposit : 0), 0);
+    const decided = quotes.filter((q) => ["accepted", "deposit_paid", "finished", "closed", "lost"].includes(q.status));
+    const won = quotes.filter((q) => ["accepted", "deposit_paid", "finished", "closed"].includes(q.status));
     const closing = decided.length ? Math.round((won.length / decided.length) * 100) : 0;
 
     await page.goto("/");
     const summary = page.getByRole("region", { name: "Resumen" });
-    await expect(summary).toContainText(together("Anticipos por cobrar", mx2(toCollect)));
-    await expect(summary).toContainText(together("Anticipos cobrados", mx2(collected)));
+    await expect(summary).toContainText(together("Por cobrar", mx2(toCollect)));
+    await expect(summary).toContainText(together("Cobrado", mx2(collected)));
     await expect(summary).toContainText(together("Total cotizado", mx2(quoted)));
     await expect(summary).toContainText(`${validValue.length} cotizaciones vigentes`);
     await expect(summary).toContainText(together("Trabajos ganados", `${closing}%`));
@@ -78,7 +78,7 @@ test.describe("Dashboard (/)", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("the search finds by client, folio or job, and explains when there is nothing", async ({ page, request }) => {
+  test("the search finds by client, folio, job, phone or total, and explains when there is nothing", async ({ page, request }) => {
     // With five there is no need to search; with six they no longer fit on a phone screen.
     await page.goto("/");
     if ((await listQuotes(request)).length <= 5) {
@@ -99,6 +99,12 @@ test.describe("Dashboard (/)", () => {
     await search.fill(accepted.folio);
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(accepted.client.name);
+
+    // The phone without its country code and the total as the list shows it.
+    await search.fill(sent.client.phone.replace(/\D/g, "").slice(-10));
+    await expect(rows.filter({ hasText: sent.client.name }).first()).toBeVisible();
+    await search.fill(mx2(accepted.total));
+    await expect(rows.filter({ hasText: accepted.client.name }).first()).toBeVisible();
 
     await search.fill("plomeria");
     await expect(rows.first()).toContainText("Ana Karen Ríos");

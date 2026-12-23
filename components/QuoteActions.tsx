@@ -7,27 +7,37 @@ import {
   CheckIcon,
   ChevronDownIcon,
   EyeIcon,
+  EyeOffIcon,
   FileTextIcon,
   LinkIcon,
+  PhoneIcon,
   RefreshCwIcon,
   RotateCcwIcon,
   ShareIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { statusOnReopen, type Quote, type QuoteStatus } from "@/lib/types";
-import { longDate, money2 } from "@/lib/format";
+import { dayText, hasEmoji, longDate, money2 } from "@/lib/format";
 import { track } from "@/lib/client/analytics";
 import RollingAmount from "@/components/RollingAmount";
 import BusyLabel from "@/components/BusyLabel";
 import ExternalLink, { useOpening } from "@/components/ExternalLink";
+import AdjustTotal from "@/components/AdjustTotal";
 import ChangeDeposit from "@/components/ChangeDeposit";
 import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
-import { reminderMessage } from "@/lib/follow-up";
+import { mxDay, reminderMessage } from "@/lib/follow-up";
+import { balanceOf, canErase, depositIn } from "@/lib/job-progress";
+import { fullTotal } from "@/lib/discount";
+import { lossText, type JobCosts } from "@/lib/profit";
 import { cn } from "@/lib/utils";
-import { waLink } from "@/lib/whatsapp";
+import { adviceFor, openedSinceSent, viewsText } from "@/lib/quote-views";
+import { telLink, waLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import AfterDeposit, { UndoStep } from "@/components/quote-actions/AfterDeposit";
 import Confirm from "@/components/quote-actions/Confirm";
 import Shortcut from "@/components/quote-actions/Shortcut";
 import { useQuoteMutations } from "@/components/quote-actions/useQuoteMutations";
@@ -42,6 +52,7 @@ export default function QuoteActions({
   asking = false,
   noPhone = false,
   deposit = null,
+  prices = null,
   overdue = false,
 }: {
   quote: Quote;
@@ -53,8 +64,10 @@ export default function QuoteActions({
   noPhone?: boolean;
   /** What the deposit is edited with; null when the amount is already agreed or there is no total. */
   deposit?: { cost: number | null; paymentTerms: string } | null;
+  /** What the total is adjusted with; null once it is agreed or without line items. `costs`, null if none is known. */
+  prices?: { version: string; costs: JobCosts | null } | null;
 }) {
-  const { status, busy, renewing, erasing, initialStatus, actionsRef, change, renew, erase } = useQuoteMutations(quote);
+  const { status, busy, renewing, erasing, initialStatus, actionsRef, change, undo, renew, erase } = useQuoteMutations(quote);
   // Sending changes the button for the follow-up one, in the same place: a double tap must not open both.
   const waState = useOpening();
   const [copied, setCopied] = useState(false);
@@ -68,7 +81,7 @@ export default function QuoteActions({
   const payUrl = paymentLink(origin, quote.id);
   const message = quoteMessage(quote, payUrl);
   const waUrl = origin ? waLink(quote.client.phone, message) : undefined;
-  // Sent: the follow-up; accepted: the deposit link. The same text the dashboard uses.
+  // Sent: the follow-up; accepted: the deposit link; afterwards, the start date, the balance or the thanks. The same text the dashboard uses.
   const followUp = reminderMessage({ ...quote, status }, payUrl);
   const waFollowUp = origin ? waLink(quote.client.phone, followUp) : undefined;
   const canShare = useCanShare();
@@ -92,7 +105,7 @@ export default function QuoteActions({
 
   /** The system share sheet, with the same message as WhatsApp. Closing it changes nothing. */
   async function shareQuote() {
-    const r = await share({ title: `Cotización ${quote.folio}`, text: sent || accepted ? followUp : message });
+    const r = await share({ title: `Cotización ${quote.folio}`, text: draft || lost ? message : followUp });
     if (r === "cancelled") return;
     if (r === "failed") return copyLink();
     track("quote_shared");
@@ -100,22 +113,52 @@ export default function QuoteActions({
     if (draft) void change("sent");
   }
 
+  const loss = prices?.costs ? lossText(prices.costs, quote.discount ?? 0, quote.subtotal) : null;
+
   // At $0.00 there is nothing to send: concepts are added first.
   const noConcepts = quote.items.length === 0;
+  // Everything the client's PDF prints from the quote: it drops the emojis.
+  const emojis = [
+    quote.client.name,
+    quote.client.address,
+    quote.job.description,
+    quote.job.timing,
+    quote.job.notes,
+    ...quote.items.map((it) => it.description),
+  ].some(hasEmoji);
   const draft = status === "draft";
   const sent = status === "sent";
   const expired = sent && overdue;
   const accepted = status === "accepted";
-  const paid = status === "deposit_paid";
+  // From here on the price is closed and the deposit is in.
+  const paid = depositIn(status);
+  const finished = status === "finished";
+  const balance = balanceOf(quote);
+  const started = quote.startsOn !== undefined && quote.startsOn <= (mxDay(new Date()) ?? "");
   const lost = status === "lost";
+
+  // From the client's visits: whether to call, send the link again or just remind.
+  const advice = adviceFor({ ...quote, status });
+  const opened = draft || paid ? null : viewsText({ ...quote, status });
+  const OpenedIcon = openedSinceSent(quote) ? EyeIcon : EyeOffIcon;
 
   const nextStep: Record<QuoteStatus, string> = {
     draft: noConcepts ? "Agrega los conceptos del trabajo para poder mandarla." : "Mándasela al cliente por WhatsApp.",
     sent: expired
       ? "Ya venció y tu cliente no la puede aceptar. Renuévala para mandarle el seguimiento."
-      : "Espera su respuesta o mándale un recordatorio.",
+      : advice === "call"
+        ? "Ya la revisó varias veces y no acepta: llámale."
+        : advice === "resend"
+          ? "No la ha abierto: reenvíale el link."
+          : "Espera su respuesta o mándale un recordatorio.",
     accepted: "Pídele el anticipo y márcalo cuando llegue.",
-    deposit_paid: "Anticipo recibido. El trabajo quedó apartado.",
+    deposit_paid: !quote.startsOn
+      ? "Anticipo recibido. Ponle fecha al trabajo."
+      : started
+        ? `Empezó el ${dayText(quote.startsOn)}. Al terminar, márcalo.`
+        : `Empieza el ${dayText(quote.startsOn)}.`,
+    finished: `Cobra el saldo de ${money2(balance)} y márcalo cuando llegue.`,
+    closed: "Trabajo terminado y pagado.",
     lost: "Esta cotización no siguió adelante.",
   };
 
@@ -123,14 +166,14 @@ export default function QuoteActions({
    * WhatsApp button. Without a phone, wa.me would open a chat with no recipient: it is left
    * disabled and says why (the notice goes only once, below the main button).
    */
-  const waButton = (label: string, href: string | undefined, primary: boolean, onClick?: () => void) =>
+  const waButton = (label: React.ReactNode, href: string | undefined, primary: boolean, onClick?: () => void) =>
     noPhone ? (
-      <Button key={label} variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-no-phone">
+      <Button variant="outline" size="lg" className="w-full" disabled aria-describedby="wa-no-phone">
         <WhatsAppIcon data-icon="inline-start" />
         <span className="truncate">{label}</span>
       </Button>
     ) : (
-      <Button key={label} asChild variant={primary && !asking ? "default" : "outline"} size="lg" className="w-full">
+      <Button asChild variant={primary && !asking ? "default" : "outline"} size="lg" className="w-full">
         <ExternalLink href={href} state={waState} icon={<WhatsAppIcon data-icon="inline-start" />} onClick={onClick}>
           <span className="truncate">{label}</span>
         </ExternalLink>
@@ -138,7 +181,7 @@ export default function QuoteActions({
     );
   const noPhoneNotice = noPhone && (
     <p id="wa-no-phone" className="type-caption text-center text-muted-foreground">
-      Escribe el teléfono arriba para mandarla.
+      Escribe el teléfono arriba para {finished ? "cobrarle por WhatsApp" : "mandarla"}.
     </p>
   );
 
@@ -149,6 +192,16 @@ export default function QuoteActions({
         <p className="type-amount-xl break-words text-foreground">
           <RollingAmount value={quote.total} />
         </p>
+        {quote.discount ? (
+          <p className="type-caption tnum text-muted-foreground">Con descuento. Sin él son {money2(fullTotal(quote.subtotal))}.</p>
+        ) : null}
+        {loss && (
+          <Alert variant="warning" role="note">
+            <TriangleAlertIcon aria-hidden />
+            <AlertTitle>{loss} Solo tú ves este aviso.</AlertTitle>
+          </Alert>
+        )}
+        {prices && (draft || sent) && <AdjustTotal quote={quote} {...prices} />}
 
         <div
           className={cn(
@@ -166,6 +219,20 @@ export default function QuoteActions({
             <RollingAmount value={quote.deposit} />
           </p>
         </div>
+        {(finished || (status === "closed" && balance > 0)) && (
+          <div
+            className={cn(
+              "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 transition-colors duration-300",
+              finished ? "bg-warning-soft text-warning" : "bg-success-soft text-success"
+            )}
+          >
+            <p className="type-label flex items-center gap-1.5">
+              {!finished && <CheckIcon aria-hidden className="size-4" strokeWidth={2.5} />}
+              {finished ? "Saldo por cobrar" : "Saldo cobrado"}
+            </p>
+            <p className="type-amount tnum break-words">{money2(balance)}</p>
+          </div>
+        )}
         {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} />}
       </div>
 
@@ -175,7 +242,7 @@ export default function QuoteActions({
         <p className="type-label text-muted-foreground">Qué sigue</p>
         <p aria-live="polite" className="type-body-lg text-foreground">
           <span
-            key={status}
+            key={`${status}-${advice}`}
             className={cn(
               "mark-highlight font-semibold",
               status !== initialStatus.current && "animate-highlight"
@@ -184,12 +251,19 @@ export default function QuoteActions({
             {nextStep[status]}
           </span>
         </p>
+        {/* Not repeated when "Qué sigue" already says that they have not opened it. */}
+        {opened && (sent ? expired || advice !== "resend" : (quote.views?.count ?? 0) > 0) && (
+          <p className="type-caption tnum flex items-center gap-1.5 text-muted-foreground">
+            <OpenedIcon aria-hidden className="size-3.5 shrink-0" />
+            {opened}
+          </p>
+        )}
         {accepted && quote.acceptedByClient && quote.acceptedAt && (
           <p className="type-caption text-muted-foreground">
             Tu cliente la aceptó desde su link el {longDate(quote.acceptedAt)}.
           </p>
         )}
-        {quote.followUpAt && ((sent && !expired) || accepted) && (
+        {quote.followUpAt && ((sent && !expired) || accepted || finished) && (
           <p className="type-caption text-muted-foreground">
             {/* A date that has already passed is not promised: it says it is due now. */}
             {Date.parse(quote.followUpAt) <= Date.now()
@@ -221,7 +295,15 @@ export default function QuoteActions({
               </Button>
             ) : (
               <>
-                {waButton("Mandar seguimiento", waFollowUp, true)}
+                {advice === "call" && !noPhone && (
+                  <Button asChild variant={asking ? "outline" : "default"} size="lg" className="w-full">
+                    <a href={telLink(quote.client.phone)}>
+                      <PhoneIcon data-icon="inline-start" />
+                      Llamarle
+                    </a>
+                  </Button>
+                )}
+                {waButton(advice === "resend" ? "Reenviar link por WhatsApp" : "Mandar seguimiento", waFollowUp, advice !== "call")}
                 {noPhoneNotice}
               </>
             )}
@@ -238,7 +320,7 @@ export default function QuoteActions({
             {noPhoneNotice}
             <Confirm
               title={`¿Ya recibiste ${money2(quote.deposit)}?`}
-              text="Revisa el depósito en tu banco antes de marcarlo. Después ya no se puede cambiar."
+              text="Revisa el depósito en tu banco antes de marcarlo. Si te equivocas, lo puedes corregir."
               cancel="Todavía no"
               action="Sí, ya lo recibí"
               onConfirm={() => void change("deposit_paid")}
@@ -248,6 +330,31 @@ export default function QuoteActions({
                 Ya recibí el anticipo
               </Button>
             </Confirm>
+          </>
+        )}
+
+        {paid && (
+          <>
+            <AfterDeposit
+              quote={quote}
+              status={status}
+              started={started}
+              noPhone={noPhone}
+              busy={busy}
+              onChange={(next) => void change(next)}
+              whatsApp={(label, primary) =>
+                // On a phone the icon says it: with the words the label does not fit.
+                waButton(
+                  <>
+                    {label}
+                    <span className="max-sm:sr-only"> por WhatsApp</span>
+                  </>,
+                  waFollowUp,
+                  primary
+                )
+              }
+            />
+            {finished && noPhoneNotice}
           </>
         )}
 
@@ -261,7 +368,7 @@ export default function QuoteActions({
         {/* Shortcuts: what is consulted from time to time, in a single row so buttons are not stacked. */}
         {!noConcepts && (
           <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
-            {sent && (
+            {sent && (expired || advice !== "resend") && (
               <Shortcut
                 href={waUrl}
                 disabled={noPhone}
@@ -271,8 +378,13 @@ export default function QuoteActions({
               />
             )}
             <Shortcut href={`/api/quotes/${quote.id}/pdf`} label="Ver PDF" icon={<FileTextIcon />} />
-            {!lost && <Shortcut href={`/pagar/${quote.id}`} label="Vista del cliente" icon={<EyeIcon />} />}
+            {!lost && <Shortcut href={`/pagar/${quote.id}?vista=negocio`} label="Vista del cliente" icon={<EyeIcon />} />}
           </div>
+        )}
+        {!noConcepts && emojis && (
+          <p className="type-caption text-muted-foreground">
+            El PDF no lleva emojis. En la vista del cliente sí se ven.
+          </p>
         )}
 
         {!noConcepts && (
@@ -290,13 +402,22 @@ export default function QuoteActions({
             {/* The message looks the way it reaches the client: a chat bubble. */}
             <div className="px-3 pb-3">
               <p className="type-body-sm whitespace-pre-wrap break-words rounded-xl rounded-tr-none bg-success-soft px-3.5 py-3 text-foreground shadow-sm">
-                {sent || accepted ? followUp : message}
+                {draft || lost ? message : followUp}
               </p>
             </div>
           </CollapsibleContent>
         </Collapsible>
         )}
       </div>
+
+      {paid && (
+        <>
+          <Separator />
+          <div className="flex justify-center px-3 py-1.5">
+            <UndoStep key={status} quote={quote} status={status} busy={busy} onUndo={() => void undo()} />
+          </div>
+        </>
+      )}
 
       {!paid && !lost && (
         <>
@@ -328,7 +449,7 @@ export default function QuoteActions({
               {copied ? "Link copiado" : "Copiar link del cliente"}
             </Button>
             )}
-            {draft ? (
+            {canErase({ ...quote, status }) ? (
               <Confirm
                 title="¿Borrar esta cotización?"
                 text={`Todavía no se la mandas a nadie. Se borra la ${quote.folio} y no se puede recuperar.`}

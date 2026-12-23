@@ -2,6 +2,8 @@ node_modules/
 .next/
 out/
 .cache/
+# Copied from pdfjs-dist by next.config.ts
+public/pdfjs/
 data/
 *.log
 .env
@@ -18,3 +20,5 @@ test-results/
 playwright-report/
 blob-report/
 evals/results/
+# Throwaway walkthroughs (.claude/skills/verify-coti)
+e2e/verify/scratch-*.spec.ts

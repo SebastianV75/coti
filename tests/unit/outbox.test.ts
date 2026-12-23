@@ -3,8 +3,16 @@ import type { Quote } from "@/lib/types";
 
 /** What the browser saves, shared by the "loads" of the page within a test. */
 const disk = new Map<string, unknown>();
+/** What the phone refuses to save, as when there is no space left. */
+let refuses: (key: string) => boolean = () => false;
 vi.mock("@/lib/client/local-db", () => ({
+  whenErased: vi.fn(),
+  erase: async (prefixes: string[]) => {
+    for (const k of [...disk.keys()]) if (prefixes.some((p) => k.startsWith(p))) disk.delete(k);
+  },
   write: async (entries: [string, unknown][]) => {
+    // Everything or nothing, like an IndexedDB transaction.
+    if (entries.some(([k, v]) => v !== undefined && refuses(k))) throw new DOMException("No space", "QuotaExceededError");
     for (const [k, v] of entries) if (v === undefined) disk.delete(k);
     else disk.set(k, v);
   },
@@ -27,6 +35,7 @@ async function load() {
 
 beforeEach(() => {
   disk.clear();
+  refuses = () => false;
   nav.onLine = true;
   server.mockReset();
   vi.useFakeTimers();
@@ -34,6 +43,7 @@ beforeEach(() => {
   vi.stubGlobal("window", new EventTarget());
   vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
   vi.stubGlobal("fetch", server);
+  vi.stubGlobal("BroadcastChannel", undefined);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -76,6 +86,111 @@ describe("outbox", () => {
     expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
   });
 
+  describe("with the progress line by line", () => {
+    const streamed = (...chunks: string[]) =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(c) {
+            chunks.forEach((chunk) => c.enqueue(new TextEncoder().encode(chunk)));
+            c.close();
+          },
+        }),
+        { headers: { "content-type": "application/x-ndjson" } }
+      );
+    const result = JSON.stringify({ quote: { id: "k1", items: [], steps: [] }, demo: true });
+
+    it("tells each one, even if the network splits a line, and gives the result", async () => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      server.mockResolvedValueOnce(streamed('{"progress":{"doing":"listen"}}\n{"progr', 'ess":{"doing":"look"}}\n', `${result}\n`));
+      const heard = vi.fn();
+      expect(await outbox.send("b1", shipment("k1"), [], heard)).toMatchObject({ type: "ready", demo: true });
+      expect(heard.mock.calls).toEqual([[{ doing: "listen" }], [{ doing: "look" }]]);
+      expect(disk.size).toBe(0);
+    });
+
+    it("cut before the result, it stays waiting and is resent with the same key", async () => {
+      const outbox = await load();
+      const announced = vi.fn();
+      await outbox.openOutbox("b1", announced);
+      server.mockResolvedValueOnce(streamed('{"progress":{"doing":"look"}}\n')).mockResolvedValueOnce(ready("k1"));
+      expect((await outbox.send("b1", shipment("k1"))).type).toBe("offline");
+      outbox.release();
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_MS);
+      expect(announced).toHaveBeenCalledOnce();
+      expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
+    });
+
+    it("a connection that goes silent is given up, and the ones behind go out", async () => {
+      const outbox = await load();
+      const announced = vi.fn();
+      await outbox.openOutbox("b1", announced);
+      let connection!: ReadableStreamDefaultController<Uint8Array>;
+      const say = (text: string) => connection.enqueue(new TextEncoder().encode(text));
+      const hung = new ReadableStream<Uint8Array>({ start: (c) => void (connection = c) });
+      server.mockResolvedValueOnce(new Response(hung, { headers: { "content-type": "application/x-ndjson" } }));
+      server.mockImplementation(async (_, init) => ready(new Headers(init.headers).get("idempotency-key")!));
+      const outcome = vi.fn();
+      void outbox.send("b1", shipment("k1")).then(outcome);
+      outbox.release();
+      await vi.advanceTimersByTimeAsync(0);
+      say('{"progress":{"doing":"look"}}\n');
+      // The server's sign of life, while the AI takes its time, keeps it waiting.
+      for (let i = 0; i < 6; i++) {
+        await vi.advanceTimersByTimeAsync(outbox.SILENCE_MS - 1000);
+        say(" ");
+      }
+      expect(outcome).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(outbox.SILENCE_MS + 1000);
+      expect(outcome).toHaveBeenCalledWith({ type: "offline" });
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_MS);
+      expect(announced).toHaveBeenCalledOnce();
+      expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
+    });
+
+    it("a plain answer that downloads slowly but keeps arriving is not given up", async () => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      let connection!: ReadableStreamDefaultController<Uint8Array>;
+      const slow = new ReadableStream<Uint8Array>({ start: (c) => void (connection = c) });
+      const text = await ready("k1").text();
+      server.mockResolvedValueOnce(new Response(slow, { headers: { "content-type": "application/json" } }));
+      const outcome = vi.fn();
+      void outbox.send("b1", shipment("k1")).then(outcome);
+      for (const part of [text.slice(0, 9), text.slice(9, 20), text.slice(20)]) {
+        await vi.advanceTimersByTimeAsync(outbox.SILENCE_MS - 1000);
+        connection.enqueue(new TextEncoder().encode(part));
+      }
+      connection.close();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(outcome).toHaveBeenCalledWith(expect.objectContaining({ type: "ready" }));
+    });
+
+    it("a server that never answers does not leave it hanging", async () => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      server.mockImplementationOnce(
+        (_, init) => new Promise((_, fail) => init.signal!.addEventListener("abort", () => fail(init.signal!.reason)))
+      );
+      const outcome = vi.fn();
+      void outbox.send("b1", shipment("k1")).then(outcome);
+      await vi.advanceTimersByTimeAsync(outbox.ANSWER_MS - 1000);
+      expect(outcome).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(outcome).toHaveBeenCalledWith({ type: "offline" });
+    });
+
+    it.each([
+      [500, false],
+      [503, true],
+    ])("an error %i inside the answer counts like an HTTP one", async (status, passing) => {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      server.mockResolvedValueOnce(streamed('{"progress":{"doing":"look"}}\n', `${JSON.stringify({ error: "No se pudo.", status })}\n`));
+      expect(await outbox.send("b1", shipment("k1"))).toEqual({ type: "rejected", message: "No se pudo.", status, passing });
+    });
+  });
+
   it("retries on its own even if the phone never announces that signal returned", async () => {
     const outbox = await load();
     await outbox.openOutbox("b1", vi.fn());
@@ -99,10 +214,61 @@ describe("outbox", () => {
     await outbox.flush();
     expect(server).toHaveBeenCalledTimes(2);
 
+    await vi.advanceTimersByTimeAsync(outbox.RETRY_LATER_MS * 2);
+    expect(server).toHaveBeenCalledTimes(2);
+
     // By hand, yes.
-    server.mockResolvedValueOnce(answer(502, "<html>Bad Gateway</html>"));
+    server.mockResolvedValueOnce(answer(500, { error: "Algo salió mal." }));
     await outbox.deliver("bad");
-    expect(outbox.getPending()[0].failure).toEqual({ message: "Coti no respondió bien. Inténtalo en un momento.", fixable: false });
+    expect(outbox.getPending()[0].failure).toEqual({ message: "Algo salió mal.", fixable: false });
+  });
+
+  it.each([
+    ["the sign-in page of a Wi-Fi network", 200, "<html>Entra a la red</html>"],
+    ["the proxy during a deploy", 502, "<html>Bad Gateway</html>"],
+    ["Coti being full", 503, { error: "Coti está ocupado." }],
+    ["the usage limit", 429, { error: "Espera unos minutos." }],
+  ])("if what answered was %s, it goes out on its own later with the same key", async (_, status, body) => {
+    disk.set("outbox/b1/k1", shipment("k1"));
+    const outbox = await load();
+    const announced = vi.fn();
+    server.mockResolvedValueOnce(answer(status, body)).mockResolvedValueOnce(ready("k1"));
+    await outbox.openOutbox("b1", announced);
+    expect(outbox.getPending()[0].failure?.retryAt).toBeGreaterThan(Date.now());
+    // Coming back to the app right away does not hammer the server.
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(outbox.RETRY_MS);
+    expect(server).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(outbox.RETRY_LATER_MS);
+    expect(announced).toHaveBeenCalledOnce();
+    expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
+    expect(disk.size).toBe(0);
+  });
+
+  it("a photo that weighs too much for the proxy is not resent on its own", async () => {
+    disk.set("outbox/b1/k1", shipment("k1"));
+    const outbox = await load();
+    server.mockResolvedValueOnce(answer(413, "<html>Too large</html>"));
+    await outbox.openOutbox("b1", vi.fn());
+    expect(outbox.getPending()[0].failure).toMatchObject({ fixable: true });
+    expect(outbox.getPending()[0].failure?.retryAt).toBeUndefined();
+  });
+
+  it("signing out: it tells what the account has on the phone, and deleting it leaves the others' work", async () => {
+    disk.set("outbox/b2/k9", shipment("k9"));
+    disk.set("draft/b2/note", { savedAt: Date.now(), value: "de otra cuenta" });
+    const outbox = await load();
+    await outbox.openOutbox("b1", vi.fn());
+    expect(await outbox.localWork()).toEqual({ pending: 0, unsaved: 0, draft: false });
+    nav.onLine = false;
+    disk.set("draft/b1/seconds", { savedAt: Date.now(), value: 3 });
+    await outbox.send("b1", shipment("k1"));
+    expect(await outbox.localWork()).toEqual({ pending: 1, unsaved: 0, draft: false });
+    disk.set("draft/b1/note", { savedAt: Date.now(), value: "Pintar" });
+    expect(await outbox.localWork()).toMatchObject({ draft: true });
+    await outbox.eraseLocalWork();
+    expect([...disk.keys()].sort()).toEqual(["draft/b2/note", "outbox/b2/k9"]);
+    expect(outbox.getPending()).toEqual([]);
   });
 
   it("does not show or send what another business left on the same phone", async () => {
@@ -168,5 +334,142 @@ describe("outbox", () => {
     outbox = await load();
     await outbox.openOutbox("b1", vi.fn());
     expect(outbox.getPending()).toEqual([]);
+  });
+});
+
+describe("from the draft to the outbox", () => {
+  const photo = new File(["foto"], "azotea.jpg", { type: "image/jpeg" });
+  const captured = { photos: [{ file: photo, url: "blob:1" }], note: "Impermeabilizar azotea" };
+
+  async function loadBoth() {
+    const outbox = await load();
+    const capture = await import("@/components/new-quote/capture");
+    await outbox.openOutbox("b1", vi.fn());
+    capture.readCapture("b1");
+    return { outbox, capture };
+  }
+  type Modules = Awaited<ReturnType<typeof loadBoth>>;
+  /** What the new quote screen does on "Generar cotización". */
+  async function generate({ outbox, capture }: Modules, draft: { photos: File[]; audio: Blob | null; note: string }) {
+    const key = capture.keyOf(draft);
+    const sent = outbox.send("b1", { ...shipment(key), ...draft }, capture.handOff(key));
+    await capture.saveCapture(capture.EMPTY);
+    const outcome = await sent;
+    if (outcome.type !== "rejected" || outcome.passing) capture.retireKey(key);
+    outbox.release();
+    return { key, outcome };
+  }
+  const draft = { photos: [photo], audio: null, note: captured.note };
+
+  it("the draft leaves the phone in the same write that saves the shipment", async () => {
+    const modules = await loadBoth();
+    await modules.capture.saveCapture(captured);
+    expect(disk.has("draft/b1/photos")).toBe(true);
+    nav.onLine = false;
+    const { key } = await generate(modules, draft);
+    expect([...disk.keys()]).toEqual([`outbox/b1/${key}`]);
+  });
+
+  it("if the shipment does not fit, the draft stays, and after a reload it goes with the same key", async () => {
+    let modules = await loadBoth();
+    await modules.capture.saveCapture(captured);
+    refuses = (k) => k.startsWith("outbox/");
+    server.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { key } = await generate(modules, draft);
+    expect(modules.outbox.getPending()).toMatchObject([{ key, unsaved: true }]);
+    expect(disk.has("draft/b1/photos")).toBe(true);
+
+    modules = await loadBoth();
+    const back = await modules.capture.readDraft();
+    expect(back).toMatchObject({ note: captured.note, photos: [photo] });
+    expect(modules.capture.keyOf(back!)).toBe(key);
+  });
+
+  it("if it does not fit but the quote arrives, the draft does not come back", async () => {
+    const modules = await loadBoth();
+    await modules.capture.saveCapture(captured);
+    refuses = (k) => k.startsWith("outbox/");
+    server.mockResolvedValueOnce(ready("x"));
+    await generate(modules, draft);
+    expect(disk.size).toBe(0);
+  });
+
+  it("what is captured next is not deleted when the one that did not fit gets sent", async () => {
+    const modules = await loadBoth();
+    await modules.capture.saveCapture(captured);
+    refuses = (k) => k.startsWith("outbox/");
+    server.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { key } = await generate(modules, draft);
+    await modules.capture.saveCapture({ note: "Otro trabajo" });
+    expect(disk.has("draft/b1/photos")).toBe(false);
+    server.mockResolvedValueOnce(ready(key));
+    await modules.outbox.deliver(key);
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: "Otro trabajo" });
+  });
+
+  it("a change of input gets another key; the same thing captured again later is another job", async () => {
+    const modules = await loadBoth();
+    const { capture } = modules;
+    const key = capture.keyOf(draft);
+    expect(capture.keyOf({ ...draft, note: ` ${draft.note} ` })).toBe(key);
+    expect(capture.keyOf({ ...draft, note: "Otra" })).not.toBe(key);
+    server.mockResolvedValueOnce(ready("x"));
+    const { key: sent } = await generate(modules, draft);
+    expect(capture.keyOf(draft)).not.toBe(sent);
+  });
+
+  it("what the phone refused once is saved with the next change", async () => {
+    const { capture } = await loadBoth();
+    refuses = (k) => k === "draft/b1/photos";
+    expect(await capture.saveCapture(captured)).toBe(false);
+    expect(disk.size).toBe(0);
+    refuses = () => false;
+    expect(await capture.saveCapture({ note: "Impermeabilizar azotea y bajada" })).toBe(true);
+    expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
+  });
+
+  it("a save that goes well does not hide that an earlier one failed", async () => {
+    const { capture } = await loadBoth();
+    refuses = (k) => k === "draft/b1/photos";
+    const photos = capture.saveCapture({ photos: captured.photos });
+    const note = capture.saveCapture({ note: "Pintar" });
+    expect(await Promise.all([photos, note])).toEqual([false, false]);
+    expect(capture.liveDraft()).toEqual({ draft: true, unsaved: true });
+  });
+
+  it("a key is not reused if another tab changed the draft it was saved with", async () => {
+    const one = await loadBoth();
+    await one.capture.saveCapture(captured);
+    const key = one.capture.keyOf(draft);
+    const reloaded = await loadBoth();
+    expect(reloaded.capture.keyOf((await reloaded.capture.readDraft())!)).toBe(key);
+
+    // Two tabs with the same draft: each writes only what it changes, and the phone ends up with a mix of both.
+    const two = await loadBoth();
+    const back = (await two.capture.readDraft())!;
+    await two.capture.saveCapture({ photos: [{ file: back.photos[0], url: "blob:2" }], note: back.note });
+    await two.capture.saveCapture({ note: "Pintar la barda" });
+    const other = new File(["otra"], "barda.jpg", { type: "image/jpeg" });
+    await one.capture.saveCapture({ photos: [{ file: other, url: "blob:3" }] });
+    const keys = [one.capture.keyOf({ ...draft, photos: [other] }), two.capture.keyOf({ ...back, note: "Pintar la barda" })];
+
+    const after = await loadBoth();
+    const mixed = (await after.capture.readDraft())!;
+    expect(mixed).toMatchObject({ photos: [other], note: "Pintar la barda" });
+    expect(keys).not.toContain(after.capture.keyOf(mixed));
+  });
+
+  it("what was deleted from the phone does not come back from memory", async () => {
+    const { capture, outbox } = await loadBoth();
+    await capture.saveCapture(captured);
+    expect(capture.liveDraft()).toEqual({ draft: true, unsaved: false });
+    const work = capture.currentWork();
+    await outbox.eraseLocalWork();
+    capture.forgetCapture();
+    // What was still being prepared, like a photo, sees that its work is gone.
+    expect(capture.currentWork()).not.toBe(work);
+    expect(capture.liveDraft()).toEqual({ draft: false, unsaved: false });
+    expect(capture.readCapture("b1")).toEqual(capture.EMPTY);
+    expect(await capture.readDraft()).toBeNull();
   });
 });

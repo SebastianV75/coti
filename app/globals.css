@@ -404,6 +404,12 @@
       scroll-padding-bottom: calc(var(--app-bar) + 10rem);
     }
   }
+  /* The one on the client's page also shows on wide screens. */
+  html:has([data-slot="sticky-bar"][data-any-width]) {
+    @media (width >= 40rem) {
+      scroll-padding-bottom: 7rem;
+    }
+  }
   body {
     @apply bg-background text-foreground;
     /* With the phone on its side, the notch does not cover the content. Upright it is 0. */
@@ -719,7 +725,7 @@ html:has([data-pending]) [data-slot="topbar"]::after {
 @utility animate-print {
   overflow: clip;
   & > * {
-    animation: print-feed 1.1s linear both;
+    animation: print-feed 0.7s linear both;
   }
 }
 
@@ -840,6 +846,18 @@ html:has([data-pending]) [data-slot="topbar"]::after {
   animation: pulse-dot 1.2s ease-in-out infinite;
 }
 
+/* Coti looking at a photo: a line of light goes down it. Only transform, so it holds with the phone busy. */
+@keyframes scan {
+  from { translate: 0 -100%; }
+  to { translate: 0 100%; }
+}
+@utility animate-scan {
+  animation: scan 1.6s var(--ease-in-out) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
 @keyframes wave-bar {
   0%, 100% { transform: scaleY(0.35); }
   50% { transform: scaleY(1); }
@@ -866,6 +884,8 @@ html:has([data-pending]) [data-slot="topbar"]::after {
 [data-filter="sent"] [data-status]:not([data-status="sent"]),
 [data-filter="accepted"] [data-status]:not([data-status="accepted"]),
 [data-filter="deposit_paid"] [data-status]:not([data-status="deposit_paid"]),
+[data-filter="finished"] [data-status]:not([data-status="finished"]),
+[data-filter="closed"] [data-status]:not([data-status="closed"]),
 [data-filter="lost"] [data-status]:not([data-status="lost"]) {
   display: none;
 }
@@ -885,10 +905,6 @@ html:has([data-pending]) [data-slot="topbar"]::after {
 @keyframes scroll-drift {
   to { translate: 0 -10%; }
 }
-@keyframes scroll-ticker {
-  from { translate: 4% 0; }
-  to { translate: -38% 0; }
-}
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .scroll-rise {
@@ -905,11 +921,6 @@ html:has([data-pending]) [data-slot="topbar"]::after {
       animation: scroll-drift linear both;
       animation-timeline: view();
       animation-range: exit 0% exit 100%;
-    }
-    .scroll-ticker {
-      animation: scroll-ticker linear both;
-      animation-timeline: view();
-      animation-range: cover 0% cover 100%;
     }
     /* The stamp falls when the paper reaches the middle of the screen. */
     .scroll-stamp {

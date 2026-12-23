@@ -1,26 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, type PDFRef } from "pdf-lib";
-import { createQuote, expect, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
+import { createQuote, expect, expectInSight, expectNoHorizontalOverflow, getQuote, mx2, test } from "./base";
+import { pdfText } from "./pdf-text";
 import { ID } from "./seed";
-
-/** Text drawn in the PDF (pdf-lib writes each text as <hex> Tj). */
-async function pdfText(bytes: Uint8Array): Promise<string> {
-  const doc = await PDFDocument.load(bytes);
-  return doc
-    .getPages()
-    .map((page) => {
-      const contents = page.node.Contents();
-      const refs = contents instanceof PDFArray ? contents.asArray() : [contents];
-      const raw = refs
-        .map((ref) => {
-          const stream = doc.context.lookup(ref as PDFRef);
-          return stream instanceof PDFRawStream ? Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1") : "";
-        })
-        .join("\n");
-      return [...raw.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)].map((m) => Buffer.from(m[1], "hex").toString("latin1")).join("\n");
-    })
-    .join("\n");
-}
 
 test.describe("Edit quote (/cotizacion/[id])", () => {
   test("changes a quantity, removes a line item and adds a concept: total and PDF up to date", { tag: "@smoke" }, async ({ page, request }) => {
@@ -146,7 +127,7 @@ test.describe("Edit quote (/cotizacion/[id])", () => {
     await expect(editor).toHaveCount(0);
   });
 
-  test("on a phone Guardar stays within reach while the form is filled in", { tag: "@mobile" }, async ({ page, request }, info) => {
+  test("on a phone Guardar stays within reach while the form is filled in", { tag: "@mobile" }, async ({ page, request, allowConsole }, info) => {
     test.skip(info.project.name !== "mobile", "The fixed bar is phone-only");
     const quote = await createQuote(request);
     await page.goto(`/cotizacion/${quote.id}#editar`);
@@ -156,6 +137,16 @@ test.describe("Edit quote (/cotizacion/[id])", () => {
     await expect(editor.getByRole("button", { name: "Guardar" })).toBeInViewport();
     await editor.getByLabel("Dirección").scrollIntoViewIfNeeded();
     await expect(editor.getByRole("button", { name: "Guardar" })).toBeInViewport();
+
+    // If it is not saved, the reason stays next to the button and what was written is still there.
+    allowConsole.push(/ERR_FAILED/);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await editor.getByLabel("Dirección").fill("Calle Roble 12");
+    await page.route(`**/api/quotes/${quote.id}`, (route) => (route.request().method() === "PATCH" ? route.abort("failed") : route.continue()));
+    await editor.getByRole("button", { name: "Guardar" }).click();
+    await expectInSight(editor.getByRole("alert"));
+    await expect(editor.getByRole("button", { name: "Guardar" })).toBeEnabled();
+    await expect(editor.getByLabel("Dirección")).toHaveValue("Calle Roble 12");
   });
 
   test("an accepted quote is not edited", async ({ page }) => {

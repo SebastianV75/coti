@@ -24,6 +24,8 @@ export default async function NewQuotePage() {
         <PageHeader
           eyebrow="Nueva cotización"
           title="Cuéntale el trabajo a Coti."
+          // On phones the ticket takes the whole screen; the title stays for screen readers.
+          className="max-lg:[main:has([data-focused])_&]:sr-only"
           // On phones without a subtitle: the photo and the microphone have to fit on the first screen.
           description={<span className="max-sm:hidden">Fotos y una nota de voz, como se lo dirías a tu ayudante.</span>}
         />

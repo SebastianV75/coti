@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/ayuda",
   title: "Ayuda: cómo hacer y mandar una cotización",
   description:
-    "Cómo hacer una cotización con fotos y nota de voz, corregirla, mandarla por WhatsApp, cobrar el anticipo y darle seguimiento con Coti.",
+    "Cómo hacer una cotización con fotos y nota de voz, corregirla, mandarla por WhatsApp, cobrar el anticipo y el saldo, y darle seguimiento con Coti.",
 });
 export const dynamic = "force-dynamic";
 
@@ -70,16 +70,38 @@ const topics = (notifications: boolean): Topic[] => [
     content: (
       <>
         <p>
-          Toca <b>Editar cotización</b>, en el ticket recién hecho o al abrirla. Puedes cambiar cantidades, quitar o
-          agregar conceptos de tu lista y corregir los datos del cliente y del trabajo. Se puede mientras sea borrador o
+          Toca <b>Editar cotización</b>, en el ticket recién hecho o al abrirla. Puedes cambiar cantidades y precios,
+          quitar o agregar conceptos y corregir los datos del cliente y del trabajo. Se puede mientras sea borrador o
           ya la hayas mandado; cuando el cliente la acepta, ya no cambia.
         </p>
         <p>
-          Los precios se cambian en{" "}
+          Para repetir un trabajo parecido, abre la cotización y toca <b>Duplicar</b>: sale un borrador con los mismos
+          conceptos y tus precios de hoy, sin el descuento que hayas dado. Al escribir el nombre, Coti te ofrece los clientes que ya cotizaste.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "negociar",
+    title: "Negociar el precio en la obra",
+    content: (
+      <>
+        <p>
+          Abre la cotización y toca <b>Ajustar total</b>. Puedes dejarla en una cifra, como $15,000, o quitarle pesos o un
+          porcentaje. La cifra que escribes es la que paga tu cliente, con IVA; Coti saca el descuento, el IVA y el anticipo.
+        </p>
+        <p>
+          Para bajar el precio de una sola partida, toca <b>Editar cotización</b> y escríbelo. Ahí mismo,{" "}
+          <b>Agregar concepto libre</b> suma algo que no está en tu lista; márcalo si también lo quieres en Mis precios.
+          Lo que cambias en una cotización no cambia{" "}
           <AppLink href="/precios" className={link}>
             Mis precios
-          </AppLink>{" "}
-          y aplican a las cotizaciones nuevas.
+          </AppLink>
+          .
+        </p>
+        <p>
+          Si quedas por debajo de tu costo, Coti te avisa solo a ti. Tu cliente ve el descuento y el total. Si ya se la habías
+          mandado, reenvíasela: no puede aceptar la versión anterior.
         </p>
       </>
     ),
@@ -127,16 +149,44 @@ const topics = (notifications: boolean): Topic[] => [
     ),
   },
   {
+    id: "trabajo",
+    title: "Hacer el trabajo y cobrar el saldo",
+    content: (
+      <>
+        <p>
+          Con el anticipo recibido, toca <b>Poner fecha de inicio</b>. Tu cliente la ve en su link y se la puedes avisar por
+          WhatsApp. La puedes cambiar o quitar mientras no termines.
+        </p>
+        <p>
+          Al terminar, toca <b>Ya terminé el trabajo</b>. El link de tu cliente le muestra el saldo y tu cuenta, y tú le
+          escribes con <b>Cobrar el saldo</b>. Cuando el dinero llegue, toca <b>Ya recibí el saldo</b>.
+        </p>
+        <p>
+          Si marcaste algo por error, abajo de los botones lo corriges: <b>No he recibido el anticipo</b>,{" "}
+          <b>Todavía no termino</b> o <b>No he recibido el saldo</b>. El <b>Historial</b> de la cotización guarda cada paso y
+          cada corrección.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "seguimiento",
     title: "Dar seguimiento",
     content: (
       <p>
-        Si un cliente no contesta en 3 días, o aceptó y no ha dado el anticipo en 2, aparece en{" "}
+        Si un cliente no contesta en 3 días, aceptó y no ha dado el anticipo en 2, o terminaste hace 2 y falta el saldo, aparece en{" "}
         <b>Seguimiento de hoy</b> con un mensaje listo. Esos recordatorios se ven al abrir Coti.
+        Si no ha abierto el link, Coti te dice que se lo reenvíes; si lo abrió 3 veces o más, que le llames. Las veces que
+        tú lo abres con tu sesión no cuentan. Cuando un cliente acepta o te manda el comprobante del anticipo, Coti te escribe
+        al correo con el que entras; lo apagas en{" "}
+        <AppLink href="/negocio#correos" className={link}>
+          Mi negocio
+        </AppLink>
+        . Coti no ve tu banco: revisa que el depósito haya llegado antes de confirmarlo.
         {notifications && (
           <>
             {" "}
-            Cuando un cliente acepta desde su link, te puede llegar un aviso al celular: actívalo en{" "}
+            También te puede llegar un aviso al celular, incluso cuando abre su link por primera vez: actívalo en{" "}
             <AppLink href="/negocio#avisos" className={link}>
               Mi negocio
             </AppLink>
@@ -156,8 +206,8 @@ const topics = (notifications: boolean): Topic[] => [
           en <b>Por confirmar en la visita</b>.
         </p>
         <p>
-          Puedes cargar tu lista con una foto, dictándola o pegándola de Excel. Coti la lee y tú revisas cada precio antes de
-          guardarlo: si un precio no se lee, lo deja vacío para que lo pongas tú.
+          Puedes cargar tu lista con una foto o un PDF, dictándola o pegándola de Excel. Coti la lee y tú revisas cada precio antes de
+          guardarlo: si un precio no se lee, lo deja vacío para que lo pongas tú. Si un concepto ya está en tu lista, tú decides si cambia de precio.
         </p>
         <p>
           El costo de cada concepto es opcional. Si lo pones, cada cotización te muestra la ganancia estimada. Solo la ves

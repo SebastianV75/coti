@@ -1,5 +1,5 @@
 import Container from "@/components/Container";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, TriangleAlertIcon } from "lucide-react";
 import AppLink from "@/components/AppLink";
 import { estimatedProfit, noCosts } from "@/lib/profit";
 import type { Metadata } from "next";
@@ -13,7 +13,10 @@ import { listCatalog } from "@/lib/catalog-store";
 import { editableLineItems, quantityQuestions } from "@/lib/edit-line-items";
 import { Button } from "@/components/ui/button";
 import { cache } from "react";
-import { getQuote } from "@/lib/quote-store";
+import DuplicateQuote from "@/components/DuplicateQuote";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { isCopy, withoutCurrentPrice } from "@/lib/duplicate-quote";
+import { getQuote, listPreviousClients, priceVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { isOverdue } from "@/lib/follow-up";
 import { requireBusiness } from "@/lib/session";
@@ -52,13 +55,21 @@ export default async function QuotePage({
   const business = await requireBusiness();
   const terms = termsOf(quote, business);
   const overdue = isOverdue(quote.status, quote.createdAt, terms.validityDays);
+  // Without the discount: the notices take it off themselves, with the one being written.
   const costs = estimatedProfit(quote.items);
+  const version = priceVersion(quote);
   const absent = detailsToComplete(quote);
   const editable = editableLineItems(quote.status);
+  const [prices, clients] = await Promise.all([
+    editable ? listCatalog(business.id) : [],
+    // An accepted quote can no longer be edited, but its name or phone can still be missing.
+    editable || absent.name || absent.phone ? listPreviousClients(business.id) : [],
+  ]);
   // For adding concepts: "Mis precios" without costs, which do not leave the server.
-  const catalog = editable
-    ? (await listCatalog(business.id)).map(({ id, concept, unit, price, category }) => ({ id, concept, unit, price, category }))
-    : [];
+  const catalog = prices.map(({ id, concept, unit, price, category }) => ({ id, concept, unit, price, category }));
+  // A copy is expected to have today's prices: where it does not, that has to be said.
+  const copy = isCopy(quote);
+  const oldPrices = quote.status === "draft" && copy ? withoutCurrentPrice(quote.items, prices) : [];
   // Quantities the note did not include and that Coti can ask for: only if the line items can be changed.
   const quantities = editable ? quantityQuestions(quote.missing, catalog, quote.items) : [];
   // If Coti still asks something, that is the next step and the only blue button.
@@ -66,13 +77,14 @@ export default async function QuotePage({
   // At $0.00 and with no quantities to ask for: the first thing is to choose the concepts.
   const noConcepts = editable && quote.items.length === 0;
   const asksConcepts = noConcepts && quantities.length === 0;
-  const concepts = <AddConcepts quoteId={quote.id} catalog={catalog} />;
+  const concepts = <AddConcepts quoteId={quote.id} version={version} catalog={catalog} />;
   // What the "Coti pregunta" card asks is not repeated in the site visit list.
   const asked = new Set(quantities.map((c) => c.missingItem));
   const toConfirm = removeMissing(quote.missing, { name: true, phone: true }).filter((f) => !asked.has(f));
 
   // The key avoids the React warning in dev: this element is born on the server and EditQuote
   // (client) renders it next to the Edit button, and React validates it as if it came in a list.
+  const duplicate = <DuplicateQuote key="duplicate" id={quote.id} />;
   const header = <QuoteHeader quote={quote} overdue={overdue} />;
 
   /*
@@ -83,12 +95,25 @@ export default async function QuotePage({
   const body = (
     <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:gap-y-4">
       <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1">
+        {oldPrices.length > 0 && (
+          <Alert variant="warning" role="note">
+            <TriangleAlertIcon aria-hidden />
+            <AlertTitle>{oldPrices.length === 1 ? "Un precio no es el de hoy" : `${oldPrices.length} precios no son los de hoy`}</AlertTitle>
+            <AlertDescription>No coinciden con Mis precios: {oldPrices.join(", ")}. Revísalos antes de mandarla.</AlertDescription>
+          </Alert>
+        )}
         {asking && (
           <CompleteDetails
             quoteId={quote.id}
             absent={absent}
             quantities={quantities}
             lineItems={quote.items.map((it) => it.quantity)}
+            version={version}
+            agreedTotal={quote.discountRule?.type === "total"}
+            clients={clients}
+            saved={quote.client}
+            copy={copy && absent.name}
+            forBalance={quote.status === "finished"}
           />
         )}
         {asksConcepts && concepts}
@@ -100,6 +125,11 @@ export default async function QuotePage({
           deposit={
             editable && quote.total > 0
               ? { cost: costs.noCost === 0 ? costs.cost : null, paymentTerms: terms.paymentTerms }
+              : null
+          }
+          prices={
+            editable && quote.total > 0
+              ? { version, costs: costs.withCost ? { cost: costs.cost, sale: costs.sale, noCost: costs.noCost } : null }
               : null
           }
         />
@@ -132,12 +162,15 @@ export default async function QuotePage({
         </Button>
 
         {editable ? (
-          <EditQuote quote={noCosts(quote)} catalog={catalog} header={header}>
+          <EditQuote quote={noCosts(quote)} version={version} catalog={catalog} header={header} actions={duplicate} clients={clients}>
             {body}
           </EditQuote>
         ) : (
           <>
-            <div className="sm:mt-3">{header}</div>
+            <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
+              {header}
+              <div className="flex w-full sm:w-auto">{duplicate}</div>
+            </div>
             {body}
           </>
         )}

@@ -1,6 +1,6 @@
-import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, together, listQuotes, mx2, test } from "./base";
+import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, together, listQuotes, mx2, test } from "./base";
 import { ID } from "./seed";
-import { age, renameBusiness } from "./data";
+import { age, changeFromElsewhere, expireFollowUp, renameBusiness, setViews } from "./data";
 import type { APIRequestContext } from "@playwright/test";
 
 // `page` is the owner with their session; `client` is whoever opens the link they received through WhatsApp.
@@ -75,11 +75,43 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(client.getByText("Las medidas se confirman en la visita.")).toBeVisible();
   });
 
+  test("the paper is the contractor's, and the way to accept is always at hand", { tag: "@mobile" }, async ({ client, request, isMobile }) => {
+    const q = await sent(request);
+    // Low enough for the button to start off screen on desktop too.
+    if (!isMobile) await client.setViewportSize({ width: 1280, height: 600 });
+    await client.goto(`/pagar/${q.id}`);
+    const paper = client.getByRole("region", { name: /^Su cotización de / });
+    const name = paper.getByText("Impermeabilizaciones Valenzuela", { exact: true });
+    await expect(name).toBeInViewport();
+    // A long word of the name fits on one line at any width instead of being cut in two.
+    const { width, height } = client.viewportSize()!;
+    for (const w of [320, 360, 390, width]) {
+      await client.setViewportSize({ width: w, height });
+      expect(await linesOfFirstWord(name), `name at ${w}px`).toBe(1);
+    }
+    // The number is held together with no-break spaces, which a regular expression does not match with a plain one.
+    await expect(paper.getByText(/Tel\.\s\d/)).toBeVisible();
+    // What the business commits to is read before accepting.
+    await paper.getByRole("button", { name: "Garantía y forma de pago" }).click();
+    await expect(paper.getByText(/meses en mano de obra/)).toBeVisible();
+
+    const accept = client.getByRole("button", { name: "Acepto la cotización" });
+    const shortcut = client.getByRole("button", { name: "Revisar y aceptar" });
+    await expect(shortcut).toBeVisible();
+    await shortcut.click();
+    await expect(accept).toBeInViewport();
+    await expect(accept).toBeFocused();
+    await expect(shortcut).toBeHidden();
+    // It leads to the button; it does not accept on its own.
+    await expect(accept).toBeEnabled();
+    expect((await getQuote(request, q.id)).status).toBe("sent");
+  });
+
   test("the client accepts, sees where to deposit and the owner marks the deposit", { tag: "@smoke" }, async ({ page, client, request }) => {
     const q = await sent(request);
     const collectedBefore = (await listQuotes(request))
-      .filter((x) => x.status === "deposit_paid")
-      .reduce((s, x) => s + x.deposit, 0);
+      .filter((x) => ["deposit_paid", "finished", "closed"].includes(x.status))
+      .reduce((s, x) => s + (x.status === "closed" ? x.total : x.deposit), 0);
     await page.goto(`/cotizacion/${q.id}`);
     await expect(page.getByRole("button", { name: "Me dijo que sí" })).toBeVisible();
 
@@ -114,13 +146,13 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(page.getByRole("main").getByText("Aceptada", { exact: true })).toBeVisible();
     await expect(page.getByText(/Tu cliente la aceptó desde su link el \d+ de \w+/)).toBeVisible();
 
-    // Only the owner says whether the deposit arrived, and it is confirmed because it cannot be undone.
+    // Only the owner says whether the deposit arrived, and it is confirmed first because it is money.
     await page.getByRole("button", { name: "Ya recibí el anticipo" }).click();
     const notice = page.getByRole("alertdialog");
     await expect(notice).toContainText(`¿Ya recibiste ${mx2(q.deposit)}?`);
     await notice.getByRole("button", { name: "Sí, ya lo recibí" }).click();
     await expect(page.getByText("Anticipo cobrado")).toBeVisible();
-    await expect(page.getByText("Anticipo recibido. El trabajo quedó apartado.")).toBeVisible();
+    await expect(page.getByText("Anticipo recibido. Ponle fecha al trabajo.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await expectStatus(request, q.id, "deposit_paid");
@@ -134,7 +166,7 @@ test.describe("Client link (/pagar/[id])", () => {
 
     await page.goto("/");
     await expect(page.getByRole("region", { name: "Resumen" })).toContainText(
-      together("Anticipos cobrados", mx2(collectedBefore + q.deposit))
+      together("Cobrado", mx2(collectedBefore + q.deposit))
     );
   });
 
@@ -218,6 +250,84 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(client.getByRole("status").filter({ hasText: "Anticipo recibido" })).toBeVisible();
     await expect(client.getByText("Saldo al terminar el trabajo").first()).toBeVisible();
     await expect(client.getByRole("button", { name: "Acepto la cotización" })).toHaveCount(0);
+  });
+
+  test("opening the link changes what the owner sees; the owner's own visits do not", { tag: "@smoke" }, async ({ page, client, request }) => {
+    const q = await sent(request);
+    const row = page.getByTestId("quotes").locator(`[data-id="${q.id}"]`);
+    await page.goto("/");
+    await expect(row).toContainText("No la ha abierto");
+
+    // The owner looks at it: with their session it does not count.
+    const own = page.waitForResponse((r) => r.url().endsWith("/visita"));
+    await page.goto(`/pagar/${q.id}`);
+    expect((await own).status()).toBe(204);
+    expect((await getQuote(request, q.id)).views).toEqual({ count: 0 });
+
+    // "Vista del cliente" is not reported even without a session (the app installed on an iPhone), and leaves a clean link.
+    let reported = 0;
+    client.on("request", (r) => void (r.url().endsWith("/visita") && reported++));
+    await client.goto(`/pagar/${q.id}?vista=negocio`);
+    await expect(client).toHaveURL(`http://localhost:${PORT}/pagar/${q.id}`);
+    await client.waitForTimeout(2500);
+    expect(reported).toBe(0);
+
+    // The client opens it, and reloads.
+    for (const open of [() => client.goto(`/pagar/${q.id}`), () => client.reload()]) {
+      const visit = client.waitForResponse((r) => r.url().endsWith("/visita"));
+      await open();
+      expect((await visit).status()).toBe(204);
+    }
+    expect((await getQuote(request, q.id)).views).toMatchObject({ count: 1 });
+
+    await page.goto("/");
+    await expect(row).toContainText(/La abrió hoy \d{2}:\d{2}/);
+    await page.goto(`/cotizacion/${q.id}`);
+    await expect(page.getByText(/^La abrió hoy \d{2}:\d{2}$/)).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test("without signal the visit waits and is counted when it returns", async ({ client, request, allowConsole }) => {
+    allowConsole.push(/ERR_INTERNET_DISCONNECTED/);
+    const q = await sent(request);
+    await client.goto(`/pagar/${q.id}`);
+    await client.context().setOffline(true);
+    await client.waitForTimeout(2500);
+    expect((await getQuote(request, q.id)).views).toEqual({ count: 0 });
+    await client.context().setOffline(false);
+    await expect.poll(async () => (await getQuote(request, q.id)).views?.count).toBe(1);
+  });
+
+  test("follow-up says to call whoever keeps opening it and to resend it to whoever has not", { tag: "@mobile" }, async ({ page, request }) => {
+    const [hot, cold] = [await sent(request), await sent(request)];
+    // Only what waits for an answer: the seed's accepted quote would take "Qué sigue".
+    await changeFromElsewhere(ID.aceptada, "lost");
+    await expireFollowUp(cold.id);
+    await expireFollowUp(hot.id);
+    await setViews(hot.id, 3, 1);
+    await setViews(cold.id, 0);
+
+    await page.goto("/");
+    const section = page.getByTestId("follow-up-today");
+    const first = section.getByRole("listitem").first();
+    await expect(first).toContainText(hot.folio);
+    await expect(first).toContainText("La abrió 3 veces y no acepta: llámale.");
+    await expect(first.getByRole("link", { name: /^Llamarle a / })).toHaveAttribute("href", /^tel:\+52\d{10}$/);
+    await expect(page.getByTestId("next-step").getByRole("link", { name: "Llamarle" })).toHaveAttribute("href", /^tel:\+52\d{10}$/);
+
+    const second = section.getByRole("listitem").filter({ hasText: cold.folio });
+    await expect(second).toContainText("No la ha abierto: reenvíale el link.");
+    const resend = second.getByRole("link", { name: /^Reenviar el link a / });
+    await expect(resend).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
+    expect(new URL((await resend.getAttribute("href"))!).searchParams.get("text")).toContain("por si no le llegó");
+    await expectNoHorizontalOverflow(page);
+
+    await page.goto(`/cotizacion/${hot.id}`);
+    await expect(page.getByRole("link", { name: "Llamarle" })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await page.goto(`/cotizacion/${cold.id}`);
+    await expect(page.getByRole("link", { name: "Reenviar link por WhatsApp" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toHaveCount(0);
   });
 
   test("downloads the PDF without an account and the link preview talks about its quote", async ({ client, request }) => {

@@ -1,9 +1,11 @@
 import { noCosts } from "@/lib/profit";
 import type { ZodType } from "zod";
 import { NextRequest, NextResponse } from "next/server";
-import { type ChangedValue, deleteDraft, changeDeposit, completeClientDetails, editQuote, getQuote, postponeFollowUp, renewValidity, transitionQuote } from "@/lib/quote-store";
+import { type ChangedValue, deleteDraft, changeDeposit, completeClientDetails, editQuote, getQuote, postponeFollowUp, renewValidity, setStart, transitionQuote, undoLastStep } from "@/lib/quote-store";
 import { businessFromApi } from "@/lib/session";
-import { listCatalog } from "@/lib/catalog-store";
+import { importConcepts, listCatalog } from "@/lib/catalog-store";
+import { CATALOG_LIMITS, DEFAULT_CATEGORY } from "@/lib/catalog-limits";
+import { tradeLabel } from "@/lib/catalog";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
 import {
   depositBodySchema,
@@ -16,6 +18,8 @@ import {
   patchBodySchema,
   postponeBodySchema,
   renewBodySchema,
+  startsOnBodySchema,
+  undoBodySchema,
 } from "@/lib/schemas";
 import { STATUS_LABEL } from "@/lib/types";
 import { readJsonLimited } from "@/lib/security/body-limit";
@@ -38,11 +42,41 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 
 type Failure = Extract<ChangedValue, { ok: false }>;
 
+/** Free-form concepts the owner asked to keep: how many were saved in "Mis precios" and why the others were not. */
+type SavedConcepts = { saved: number; skipped: { concept: string; reason: string }[] };
+type ActionResult = ChangedValue & { concepts?: SavedConcepts };
+
 /** The one place that turns the store's result into the HTTP response. */
-function respond(result: ChangedValue, invalid: string | ((r: Failure) => string)) {
-  if (result.ok) return NextResponse.json({ quote: noCosts(result.quote) });
+function respond(result: ActionResult, invalid: string | ((r: Failure) => string)) {
+  if (result.ok) {
+    return NextResponse.json({ quote: noCosts(result.quote), ...(result.concepts ? { concepts: result.concepts } : {}) });
+  }
+  if (result.reason === "change") {
+    return errorResponse("Los precios de esta cotización cambiaron mientras la editabas. Recarga la página para ver los de ahora.", 409);
+  }
   if (result.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
   return errorResponse(typeof invalid === "string" ? invalid : invalid(result), 400);
+}
+
+/**
+ * Saves the edit and, only if the owner asked for it, the free-form concepts in "Mis precios". The quote goes first: a
+ * full list or a repeated name must not lose what was agreed with the client.
+ */
+async function edit(businessId: string, id: string, body: EditQuoteBody): Promise<ActionResult> {
+  const result = await editQuote(businessId, id, body, body.lineItems ? await listCatalog(businessId) : []);
+  if (!result.ok) return result;
+  const category = (tradeLabel(result.quote.job.trade).replace(/[<>]/g, "").trim() || DEFAULT_CATEGORY).slice(0, CATALOG_LIMITS.category);
+  const rows = (body.lineItems ?? []).flatMap(({ custom, unitPrice }) =>
+    custom?.save && unitPrice !== undefined ? [{ concept: custom.concept, unit: custom.unit, price: unitPrice, category }] : []
+  );
+  if (!rows.length) return result;
+  try {
+    const { added, skipped } = await importConcepts(businessId, rows);
+    return { ...result, concepts: { saved: added.length, skipped } };
+  } catch (err) {
+    console.error("Free-form concepts not saved", err instanceof Error ? err.message : err);
+    return { ...result, concepts: { saved: 0, skipped: rows.map((r) => ({ concept: r.concept, reason: "No se pudo guardar." })) } };
+  }
 }
 
 type Json = Record<string, unknown>;
@@ -50,19 +84,19 @@ type Action = {
   /** Key(s) that select this action. The first one found in `ACTIONS` wins, so the order is the precedence. */
   keys: string[];
   schema: ZodType;
-  run: (businessId: string, id: string, body: never) => Promise<ChangedValue>;
+  run: (businessId: string, id: string, body: never) => Promise<ActionResult>;
   /** Message when the store refuses (the quote is in a status that does not allow it). */
   invalid: string;
 };
 
-// None of these change the status, except the final `status` fallback in PATCH.
+// Only `undo` changes the status, besides the final `status` fallback in PATCH.
 const ACTIONS: Action[] = [
   {
     // Postpone the follow-up reminder.
     keys: ["postponeDays"],
     schema: postponeBodySchema,
     run: (b, id, body: { postponeDays: number }) => postponeFollowUp(b, id, body.postponeDays),
-    invalid: "Solo se puede posponer el seguimiento de una cotización enviada o aceptada.",
+    invalid: "Solo se puede posponer el seguimiento de una cotización enviada o aceptada, o con saldo pendiente.",
   },
   {
     // Renew an expired quote: it is dated today and the client can accept it again.
@@ -72,6 +106,20 @@ const ACTIONS: Action[] = [
     invalid: "Solo se renueva una cotización enviada que ya venció.",
   },
   {
+    // Undo a step marked by mistake: the deposit, the end of the job or the balance.
+    keys: ["undo"],
+    schema: undoBodySchema,
+    run: (b, id, body: { undo: Parameters<typeof undoLastStep>[2] }) => undoLastStep(b, id, body.undo),
+    invalid: "Esta cotización ya cambió. Recarga la página para ver cómo está ahora.",
+  },
+  {
+    // The day the job starts.
+    keys: ["startsOn"],
+    schema: startsOnBodySchema,
+    run: (b, id, body: { startsOn: string | null }) => setStart(b, id, body.startsOn),
+    invalid: "La fecha de inicio se pone cuando ya recibiste el anticipo y el trabajo no está terminado.",
+  },
+  {
     // Fill in the client's name or phone that the note did not include.
     keys: ["client"],
     schema: completeDetailsBodySchema,
@@ -79,10 +127,10 @@ const ACTIONS: Action[] = [
     invalid: "Ya no se pueden cambiar los datos de una cotización con anticipo pagado o perdida.",
   },
   {
-    // Edit line items (quantities, remove or add concepts; never prices) and the client and job details.
-    keys: ["lineItems", "details"],
+    // Edit line items (quantities, prices, remove or add concepts), the discount and the client and job details.
+    keys: ["lineItems", "discount", "details"],
     schema: editQuoteBodySchema,
-    run: async (b, id, body: EditQuoteBody) => editQuote(b, id, body, body.lineItems ? await listCatalog(b) : []),
+    run: edit,
     invalid: "Solo se puede editar una cotización en borrador o enviada.",
   },
   {
@@ -99,9 +147,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const id = parseId((await params).id);
     const { id: businessId } = await businessFromApi(req.headers);
 
-    // A status change weighs a few bytes and 40 line items about 4 KB:
-    // 8 KB is plenty and avoids parsing huge bodies.
-    const json = await readJsonLimited(req, 8 * 1024);
+    // A status change weighs a few bytes; 40 free-form line items with long names, about 16 KB.
+    const json = await readJsonLimited(req, 24 * 1024);
 
     const action =
       json && typeof json === "object" && !Array.isArray(json)

@@ -1,14 +1,16 @@
 import { ChevronDownIcon, MessageSquareQuoteIcon } from "lucide-react";
 import EstimatedProfit from "@/components/EstimatedProfit";
+import QuoteHistory from "@/components/quote/QuoteHistory";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { Quote } from "@/lib/types";
 
-/** Reference material: the estimated profit and what the person told Coti. */
+/** Reference material: the estimated profit, what happened and what the person told Coti. */
 export default function QuoteReference({ quote }: { quote: Quote }) {
   return (
     <>
-      <EstimatedProfit items={quote.items} />
+      <EstimatedProfit items={quote.items} discount={quote.discount} />
+      <QuoteHistory quote={quote} />
 
       {quote.transcript && (
         /* Reference item: closed and sunken, so it does not compete with the actions. */

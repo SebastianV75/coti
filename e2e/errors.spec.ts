@@ -46,6 +46,17 @@ test.describe("Nonexistent routes", () => {
   });
 });
 
+// Next loses bodies that arrive in pieces when the middleware runs on Node.js, unless it is patched (pnpm-workspace.yaml).
+test("large photos arrive whole", { tag: "@smoke" }, async ({ request }) => {
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(9 * 1024 * 1024)]);
+  const form = new FormData();
+  form.append("note", "Impermeabilizar azotea de 40 m2");
+  for (const name of ["a.jpg", "b.jpg"]) form.append("photos", new File([jpeg], name, { type: "image/jpeg" }));
+  const res = await request.post("/api/quotes", { multipart: form });
+  expect(res.status()).toBe(200);
+  expect((await res.json()).quote.photos).toBe(2);
+});
+
 test("no API route is open to other origins", { tag: "@smoke" }, async ({ request }) => {
   for (const route of ["/api/quotes", "/api/catalogo", `/api/quotes/${ID.enviada}`]) {
     const res = await request.get(route, { headers: { Origin: "https://otro-sitio.example" } });

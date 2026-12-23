@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
+import { expect, expectInSight, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
 
 const PHOTO = path.join(__dirname, "fixtures", "rooftop.jpg");
 
@@ -9,8 +9,8 @@ const DEMO = { subtotal: 22720, iva: 3635.2, total: 26355.2, deposit: 13177.6 };
 
 const STEPS = [
   // With a written note and no audio, the agent says it read the note.
-  /Escuché la nota de voz|No había audio: leí la nota escrita/,
-  /Leí \d+ fotos? del trabajo/,
+  /Modo demo: (usé una nota de ejemplo|leí la nota escrita, no el audio)|No había audio: leí la nota escrita/,
+  /Leí \d+ fotos? del trabajo|Sin fotos: usé lo que me contaste/,
   "Consulté tus precios",
   "Calculé la cotización",
   "Armé el PDF",
@@ -39,10 +39,21 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByText("1/6", { exact: true })).toBeVisible();
     await expect(generate).toBeEnabled();
 
+    // What the console said along the way: the server's progress may last less than a check.
+    await page.evaluate(() => {
+      const aside = document.querySelector("aside[aria-label='Avance de tu cotización']")!;
+      const said: string[] = ((window as unknown as { said: string[] }).said = []);
+      new MutationObserver(() => said.push(aside.textContent ?? "")).observe(aside, { subtree: true, childList: true, characterData: true });
+    });
     await generate.click();
-    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeDisabled();
+    // The ticket starts coming out of the printer with what was captured, without an amount yet.
+    const building = page.getByRole("complementary").filter({ hasText: /Mandando y esperando turno|Armando tu cotización/ });
+    await expect(building.getByText("Buscar en tus precios")).toBeVisible();
+    await expect(building.getByText("al final", { exact: true })).toBeVisible();
 
     const console = await waitForQuote(page);
+    const said = await page.evaluate(() => (window as unknown as { said: string[] }).said.join("\n"));
+    expect(said, "the server's progress reached the screen").toContain("Armando tu cotización");
     await expect(console.getByText("Total con IVA")).toBeVisible();
     // With cents, same as in the quote and the PDF: $13,177.60, not $13,178.
     await expect(console.getByText(mx2(DEMO.total), { exact: true })).toBeVisible();
@@ -161,7 +172,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
   });
 
-  test("with the example, if the usage limit responds 429 the API message is shown", async ({ page, allowConsole }) => {
+  test("with the example, if the usage limit responds 429 the API message is shown and it stays to be sent", async ({ page, allowConsole }) => {
     allowConsole.push(/status of 429/);
     const message = "Vas muy rápido: ya armaste varias cotizaciones seguidas. Espera unos minutos y vuelve a intentarlo.";
     await page.route("**/api/quotes", (route) =>
@@ -177,12 +188,15 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(alert).toBeVisible();
     // Without "revisa tu conexión": the notice already says what to do.
     await expect(alert).not.toContainText("conexión");
-    await expect(page.getByText("Se detuvo")).toBeVisible();
-    await expect(page.getByText(/Espera unos minutos y toca/)).toBeVisible();
-    // What was loaded is still there and can be retried.
-    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+    // It passes on its own: the photos and the note wait there and the form is free for another job.
+    await expect(alert).toContainText("Pendiente de mandar");
+    await expect(alert).toContainText("Se vuelve a mandar sola");
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
     await expectNoHorizontalOverflow(page);
+    await page.unroute("**/api/quotes");
+    await alert.getByRole("button", { name: "Reintentar ahora" }).click();
+    await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    await expect(alert).toHaveCount(0);
   });
 
   test("remove a photo before generating", async ({ page }) => {
@@ -196,9 +210,11 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
   });
 
-  test("if the server fails it shows the error and allows retrying", async ({ page, allowConsole }) => {
+  test("if the server fails it shows the error and allows retrying", { tag: "@mobile" }, async ({ page, allowConsole, isMobile }) => {
     // The browser logs the simulated 500 response as a resource error: it is expected here.
     allowConsole.push(/status of 500/);
+    // A short phone: it is where the notice ended up below the button.
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
     await page.goto("/nueva");
     await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
 
@@ -214,13 +230,31 @@ test.describe("Nueva cotización (/nueva)", () => {
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Error inesperado" })).toBeVisible();
-    await expect(page.getByText("Se detuvo")).toBeVisible();
+    // Where the button is: on a phone there is no console to look at.
+    await expectInSight(page.getByRole("alert").filter({ hasText: "Error inesperado" }));
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+    if (isMobile) await expect(page.getByRole("button", { name: "Generar cotización" })).toBeFocused();
     // What was entered is still there.
     await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await waitForQuote(page);
+  });
+
+  test("on a phone the ticket takes the place of the form, and another job can be started from it", { tag: "@mobile" }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, "On desktop both are side by side");
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await note.fill("Pintar la fachada de Lupita, 60 metros");
+    await page.getByRole("button", { name: "Generar cotización" }).click();
+    await expect(note).toBeHidden();
+    const console = await waitForQuote(page);
+    await expect(console.getByText("Cotización lista")).toBeInViewport();
+    await expect(note).toBeHidden();
+    await console.getByRole("button", { name: "Hacer otra cotización" }).click();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveValue("");
+    await expect(page.getByRole("group", { name: "Datos del trabajo" })).toBeFocused();
   });
 
   test("on a phone there is no horizontal overflow before or after generating", { tag: "@mobile" }, async ({ page }) => {
@@ -363,7 +397,11 @@ test.describe("Nueva cotización: notices and limits", () => {
     const alert = page.getByRole("alert").filter({ hasText: "Coti no respondió bien" });
     await expect(alert).toBeVisible();
     await expect(alert).not.toContainText("internet");
-    await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
+    // A Wi-Fi sign-in page answers the same way: it waits and is sent again, also after closing Coti.
+    await expect(alert).toContainText("Reparar fuga en el baño principal");
+    await page.unroute("**/api/quotes");
+    await page.reload();
+    await expect(page.getByText("Tu cotización está lista")).toBeVisible();
   });
 
   test("without a connection it does say so", async ({ page, allowConsole }) => {
@@ -454,6 +492,404 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText(/Nota grabada/)).toBeVisible();
   });
 
+  test("if the app dies while recording, what was said up to then is not lost", async ({ page, context }) => {
+    // Without the notice of going to the background: a crash or a dead battery gives none.
+    await page.addInitScript(() => (MediaRecorder.prototype.requestData = () => {}));
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[4-9]/)).toBeVisible();
+    await page.close();
+
+    const again = await context.newPage();
+    await again.goto("/nueva");
+    await expect(again.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(again.getByText(/Nota grabada · [3-9] s/)).toBeVisible();
+    // It is audio that plays, with its length, not a loose piece.
+    const player = again.locator("audio");
+    await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(2);
+    await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeLessThan(12);
+    await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.currentTime)).toBe(0);
+    await expect(generate(again)).toBeEnabled();
+  });
+
+  test("without permission for the microphone, the reason shows under it and leaves once it records", { tag: "@mobile" }, async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
+    await page.addInitScript(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      let denied = false;
+      navigator.mediaDevices.getUserMedia = async (wanted) => {
+        if (denied) return real(wanted);
+        denied = true;
+        throw new DOMException("Permission denied", "NotAllowedError");
+      };
+    });
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    const reason = page.getByRole("alert").filter({ hasText: "No se pudo usar el micrófono" });
+    await expect(reason).toBeVisible();
+    await expectInSight(reason);
+    // Later than a double tap by accident.
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await expect(reason).toHaveCount(0);
+  });
+
+  test("leaving while the photos are being reduced does not lose them", async ({ page }) => {
+    // Each photo waits, before it is opened, until the test lets it through.
+    await page.addInitScript(() => {
+      const real = window.createImageBitmap.bind(window);
+      const wait = new Promise<void>((resolve) => Object.assign(window, { letPhotosThrough: resolve }));
+      window.createImageBitmap = (async (...args: Parameters<typeof real>) => {
+        await wait;
+        return real(...args);
+      }) as typeof window.createImageBitmap;
+    });
+    const letThrough = () => page.evaluate(() => (window as unknown as { letPhotosThrough: () => void }).letPhotosThrough());
+    const savedPhotos = () =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const request = indexedDB.open("coti", 1);
+            request.onsuccess = () => {
+              const all = request.result.transaction("captures").objectStore("captures").getAllKeys();
+              all.onsuccess = () => {
+                request.result.close();
+                resolve(all.result.filter((k) => String(k).endsWith("/photos")).length);
+              };
+            };
+          })
+      );
+    const go = async (link: string, title: string) => {
+      await page.getByRole("link", { name: link }).first().click();
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    };
+    const photo = page.getByRole("img", { name: "Foto 1" });
+    const addAndLeave = async () => {
+      await page.goto("/nueva");
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await expect(page.getByText("Preparando las fotos…")).toBeVisible();
+      await go("Mis precios", "Mis precios");
+    };
+
+    // They finish with another screen open.
+    await addAndLeave();
+    expect(await savedPhotos()).toBe(0);
+    await letThrough();
+    await expect.poll(savedPhotos).toBe(1);
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(photo).toBeVisible();
+    await page.getByRole("button", { name: /^Quitar/ }).first().click();
+    await expect(photo).toHaveCount(0);
+    await expect.poll(savedPhotos).toBe(0);
+
+    // Or when the person is already back: they show up, and what is written afterwards does not lose them.
+    await addAndLeave();
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea");
+    // The quote waits for them: without this it would go out without its photo.
+    await expect(generate(page)).toBeDisabled();
+    await letThrough();
+    await expect(photo).toBeVisible();
+    await expect(generate(page)).toBeEnabled();
+    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Rosa");
+    await expect.poll(savedPhotos).toBe(1);
+
+    // Whoever starts over does not find it later in the next job.
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await page.getByLabel("Agregar otra foto").setInputFiles(PHOTO);
+    await expect(page.getByText("Preparando las fotos…")).toBeVisible();
+    await page.getByRole("button", { name: "Empezar de cero" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Empezar de cero" }).click();
+    await letThrough();
+    await expect(page.getByText("Preparando las fotos…")).toHaveCount(0);
+    await expect(photo).toHaveCount(0);
+  });
+
+  test("a recording without any sound data is not taken for a voice note", async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;
+    });
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText("Grabando 0:01")).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/No se grabó ningún sonido/)).toBeVisible();
+    await expect(page.getByText(/Nota grabada/)).toHaveCount(0);
+    await expect(generate(page)).toBeDisabled();
+  });
+
+  test("with no space for the outbox, reloading offline work brings the draft back and it is not duplicated", async ({ page, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    const note = "Resanar la fachada de Mariana, 18 metros";
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+        if (String(key).startsWith("outbox/")) throw new DOMException("No space", "QuotaExceededError");
+        return put.call(this, value, key);
+      };
+    });
+    // The server builds it, but the answer never reaches the phone.
+    let lost = 0;
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST" || lost > 0) return route.continue();
+      lost++;
+      await route.fetch();
+      await route.abort("failed");
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill(note);
+    await generate(page).click();
+    await expect(pending(page)).toContainText("no cierres Coti");
+
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue(note);
+    await generate(page).click();
+    await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
+    expect(await countWith(page, note)).toBe(1);
+  });
+
+  test("the same draft open in two tabs gives a single quote", async ({ page, context }) => {
+    const note = "Cambiar la chapa de Rogelio, 1 pieza";
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill(note);
+    const other = await context.newPage();
+    await other.goto("/nueva");
+    await expect(other.getByLabel(/Nota escrita/)).toHaveValue(note);
+    for (const tab of [page, other]) {
+      await generate(tab).click();
+      await expect(tab.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
+    }
+    expect(await countWith(page, note)).toBe(1);
+  });
+
+  test("if it is left waiting while the next voice note is being recorded, the two jobs do not mix", async ({ page, allowConsole }) => {
+    allowConsole.push(/Failed to load resource|ERR_FAILED/);
+    let cut: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (cut = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await wait;
+      await route.abort("failed");
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    cut();
+    await expect(pending(page)).toContainText("Poner azulejo en el baño de Irma");
+    // The first one is in the outbox; the form only has the recording, which goes on.
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await expect(generate(page)).toBeEnabled();
+  });
+
+  test("leaving while one is prepared and the next is being recorded does not mix the two", async ({ page }) => {
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() === "POST") await wait;
+      await route.continue();
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await page.getByRole("link", { name: "Mis precios" }).first().click();
+    await expect(page).toHaveURL(/precios/);
+    answer();
+    await page.goto("/nueva");
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+  });
+
+  test.describe("while the phone asks for the microphone", () => {
+    type Mic = { allow: () => void; tracks: MediaStreamTrack[] };
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => {
+        const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        const mic = { allow: () => {}, tracks: [] as MediaStreamTrack[] };
+        Object.assign(window, { mic });
+        navigator.mediaDevices.getUserMedia = async (wanted) => {
+          await new Promise<void>((allow) => (mic.allow = allow));
+          const stream = await real(wanted);
+          mic.tracks.push(...stream.getTracks());
+          return stream;
+        };
+      });
+      await page.goto("/nueva");
+      await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+      await expect(generate(page)).toBeEnabled();
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(generate(page)).toBeDisabled();
+    });
+    const allow = (page: Page) => page.evaluate(() => (window as unknown as { mic: Mic }).mic.allow());
+    const tracks = (page: Page) => page.evaluate(() => (window as unknown as { mic: Mic }).mic.tracks.map((t) => t.readyState));
+
+    test("it is sent after recording", async ({ page }) => {
+      await allow(page);
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(generate(page)).toBeEnabled();
+    });
+
+    test("another tap cancels it and a late permission does not record", async ({ page }) => {
+      const cancel = page.getByRole("button", { name: "Cancelar la grabación" });
+      // Right after the first tap it is a double tap by accident: it does not cancel.
+      await cancel.click();
+      await expect(page.getByText("Esperando el micrófono…").first()).toBeVisible();
+      await page.waitForTimeout(700);
+      await cancel.click();
+      await expect(generate(page)).toBeEnabled();
+      await allow(page);
+      await expect.poll(() => tracks(page)).toEqual(["ended"]);
+      await expect(page.getByText(/Grabando/)).toHaveCount(0);
+    });
+
+    test("a voice note that comes back from the outbox is neither erased nor recorded over", async ({ page, allowConsole }) => {
+      allowConsole.push(/status of 422/);
+      await allow(page);
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      let answer: () => void = () => {};
+      const wait = new Promise<void>((resolve) => (answer = resolve));
+      await page.route("**/api/quotes", async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        await wait;
+        await route.fulfill({ status: 422, json: { error: "No se pudo leer la foto." } });
+      });
+      await generate(page).click();
+      await page.getByRole("link", { name: "Mis precios" }).first().click();
+      await expect(page).toHaveURL(/precios/);
+      answer();
+      await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+      await expect(pending(page)).toContainText("No se pudo armar");
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await page.getByRole("button", { name: "Volver a editar" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+      await allow(page);
+      await expect.poll(() => tracks(page)).toEqual(["ended", "ended"]);
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    });
+
+    test("leaving turns the microphone off even if it is allowed later", async ({ page }) => {
+      await page.getByRole("link", { name: "Mis precios" }).first().click();
+      await expect(page).toHaveURL(/precios/);
+      await allow(page);
+      await expect.poll(() => tracks(page)).toEqual(["ended"]);
+    });
+  });
+
+  test("leaving right when the server rejects it does not lose what was captured", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 422/);
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await wait;
+      await route.fulfill({ status: 422, json: { error: "No se pudo leer la foto." } });
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    // A slow phone: what is written to its database waits until it is let go.
+    await page.evaluate(
+      () =>
+        new Promise<void>((held) => {
+          const request = indexedDB.open("coti");
+          request.onsuccess = () => {
+            const store = request.result.transaction("captures", "readwrite").objectStore("captures");
+            const hold = () => {
+              if ("letGo" in window) return request.result.close();
+              store.get("x").onsuccess = hold;
+            };
+            hold();
+            held();
+          };
+        })
+    );
+    const rejected = page.waitForResponse((r) => r.status() === 422);
+    answer();
+    await rejected;
+    await page.waitForTimeout(300);
+    await page.getByRole("link", { name: "Mis precios" }).first().click();
+    await expect(page).toHaveURL(/precios/);
+    await page.evaluate(() => Object.assign(window, { letGo: true }));
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Poner azulejo en el baño de Irma");
+  });
+
+  test("when it is ready, the form only keeps what was captured meanwhile", async ({ page }) => {
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() === "POST") await wait;
+      await route.continue();
+    });
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Podar el jardín de Óscar");
+    answer();
+    await expect(page.getByRole("button", { name: "Hacer otra cotización" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Podar el jardín de Óscar");
+  });
+
+  test("starting another one keeps the next job if it is already written", async ({ page }) => {
+    await page.goto("/nueva");
+    const note = page.getByLabel(/Nota escrita/);
+    await note.fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    const another = page.getByRole("button", { name: "Hacer otra cotización" });
+    await expect(another).toBeVisible();
+    await note.fill("Podar el jardín de Óscar");
+    await another.click();
+    await expect(another).toBeHidden();
+    await expect(note).toHaveValue("Podar el jardín de Óscar");
+    await page.reload();
+    await expect(note).toHaveValue("Podar el jardín de Óscar");
+  });
+
+  test("if it fails when the next job is already being written, neither of the two is lost", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 500/);
+    let answer: () => void = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await wait;
+      await route.fulfill({ status: 500, json: { error: "Algo salió mal de nuestro lado." } });
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+    await page.getByLabel(/Nota escrita/).fill("Podar el jardín de Óscar");
+    answer();
+    await expect(pending(page)).toContainText("No se pudo armar");
+    await expect(pending(page)).toContainText("Poner azulejo en el baño de Irma");
+    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Podar el jardín de Óscar");
+  });
+
   test("without signal it stays waiting, frees the form and goes out on its own when it returns", async ({ page, context, allowConsole }) => {
     allowConsole.push(/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/);
     const note = "Pintar la barda de Lucía, 31 metros";
@@ -540,6 +976,70 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await generate(page).click();
     await waitForQuote(page);
   });
+
+  test("signing out warns about a draft that the phone did not let be saved", async ({ page }) => {
+    await page.addInitScript(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("No space", "QuotaExceededError");
+      };
+    });
+    await page.goto("/nueva");
+    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await expect(page.getByText(/no dejó guardar el borrador/)).toBeVisible();
+    // Without reloading: it is only in memory.
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
+    await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("hay un borrador sin generar");
+    await expect(dialog).toContainText("se pierde al cerrar sesión");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+  });
+
+  for (const how of ["told about it", "not told about it", "not told and with the phone full"]) {
+    test(`what is deleted when signing out does not come back with another tab recording, ${how}`, async ({ page, context, allowConsole }) => {
+      allowConsole.push(/ERR_FAILED/);
+      // Without the notice, the recording tab only finds out when it tries to save.
+      if (how !== "told about it") await context.addInitScript(() => Reflect.deleteProperty(window, "BroadcastChannel"));
+      if (how.endsWith("full")) {
+        await context.addInitScript(() => {
+          const put = IDBObjectStore.prototype.put;
+          let refused = false;
+          IDBObjectStore.prototype.put = function (value, key) {
+            if (key !== "erased" || refused) return put.call(this, value, key);
+            refused = true;
+            throw new DOMException("No space", "QuotaExceededError");
+          };
+        });
+      }
+      const other = await context.newPage();
+      await other.goto("/nueva");
+      await other.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(other.getByText(/Grabando 0:0[4-9]/)).toBeVisible();
+
+      await page.goto("/nueva");
+      await page.getByLabel(/Nota escrita/).fill("Borrador en un teléfono prestado");
+      await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
+      // The session cannot be closed: the account stays open, but what was deleted is gone.
+      await page.route("**/api/acceso/salir", (route) => route.abort("failed"));
+      await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+      const reloaded = other.waitForEvent("load");
+      await page.getByRole("alertdialog").getByRole("button", { name: "Borrar y cerrar sesión" }).click();
+      await expect(page.getByText("No se pudo cerrar la sesión")).toBeVisible();
+      await reloaded;
+
+      await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+      await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+      // Longer than what a recording takes to be saved again.
+      await page.waitForTimeout(3500);
+      for (const tab of [page, other]) {
+        await tab.goto("/nueva");
+        await tab.waitForLoadState("networkidle");
+        await expect(tab.getByLabel(/Nota escrita/)).toHaveValue("");
+        await expect(tab.getByText("Borrador recuperado.")).toHaveCount(0);
+        await expect(tab.getByText(/Nota grabada/)).toHaveCount(0);
+      }
+    });
+  }
 
   test("on a phone, the camera opens with a single tap and the example does not replace a job of one's own", async ({ page }, info) => {
     await page.goto("/nueva");

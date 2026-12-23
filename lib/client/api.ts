@@ -32,6 +32,11 @@ export function patchQuote(id: Quote["id"], body: unknown, fallback = "Inténtal
   );
 }
 
+/** POST /api/quotes/[id]/duplicate. The same `key` never creates two copies, so it can be retried. */
+export function duplicateQuote(id: Quote["id"], key: string): Promise<ApiResult<{ quote: Quote } | null>> {
+  return request(`/api/quotes/${id}/duplicate`, { method: "POST", headers: { "Idempotency-Key": key } }, "Inténtalo otra vez.");
+}
+
 /** DELETE /api/quotes/[id]. */
 export function deleteQuote(id: Quote["id"], fallback = "Inténtalo otra vez."): Promise<ApiResult<null>> {
   return request(`/api/quotes/${id}`, { method: "DELETE" }, fallback);

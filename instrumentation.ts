@@ -1,6 +1,6 @@
 /** Runs once when the server starts, before serving (not in the browser or at build time). */
 export async function register() {
-  // The imports go inside the `if` so the edge bundle (middleware) drops them:
+  // The imports go inside the `if` so the edge bundle drops them:
   // they use fs, network and child_process, which do not exist in that runtime.
   if (process.env.NEXT_RUNTIME === "nodejs") {
     // Routes catch their errors (lib/errors.ts) and onRequestError does not see them: they are reported here.

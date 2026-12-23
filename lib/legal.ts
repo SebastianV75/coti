@@ -2,7 +2,7 @@
  * Responsible party details for the privacy notice and the terms. The law requires a name and
  * address; they go in variables because the repository is public.
  */
-export const LEGAL_ACTUALIZADO = "19 de diciembre de 2026";
+export const LEGAL_ACTUALIZADO = "22 de diciembre de 2026";
 
 export type ContactName = { name: string; homeAddress: string; email: string };
 

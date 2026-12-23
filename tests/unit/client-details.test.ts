@@ -69,6 +69,15 @@ describe("lib/cliente", () => {
     expect(clientMissing(undefined)).toEqual([]);
   });
 
+  it("clientMissing keeps to the owner what the note said about prices", () => {
+    const missing = [
+      'La nota menciona precios o pide cambiarlos ("cóbrale más caro"). Coticé solo con tus precios.',
+      "La nota pide cambiar precios: cobrar a $300 el metro",
+      "Confirmar el color",
+    ];
+    expect(clientMissing(missing)).toEqual(["Confirmar el color"]);
+  });
+
   it("removeMissing recognizes variants the model writes", () => {
     const f = ["Teléfono del cliente no mencionado.", "Número de WhatsApp del cliente", "Nombre del cliente sin confirmar", "Confirmar el nombre de la calle"];
     expect(removeMissing(f, { phone: true })).toEqual([f[2], f[3]]);

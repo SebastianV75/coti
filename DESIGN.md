@@ -18,6 +18,14 @@ The person using it quotes with a phone in hand, in full sun and sometimes weari
 
 There is only light mode.
 
+### The client's paper
+
+What the client receives (`/pagar/[id]` and the preview image of the link) belongs to the contractor, not to Coti.
+
+- **Their name is the largest at the top**, with their city and phone. Coti signs at the foot of the page, small: "Hecha con Coti". The preview image only carries the business. The copies the contractor sees (`QuoteTicket`, `QuoteInProgress`) start the same way.
+- **The way to accept is always in sight.** While the accept button is further down, `AcceptBar` shows the total and takes the client to it. It never accepts by itself: the deposit and the conditions are read first.
+- **Warranty and payment terms** are on the paper, closed in a `Collapsible` before the accept button.
+
 ## App navigation
 
 Once signed in, Coti is used like an app, not like a web page. Each screen is of one type:
@@ -74,11 +82,15 @@ Quote states take their tone from `STATUS_TONE` in [`StatusBadge`](components/St
 
 **Elevation.** Surfaces are flat. `shadow-md` is a card: a 1 px warm edge and almost no shadow. `shadow-lg` is for the featured card and the console, `shadow-xl` for what floats (dialogs and notices). `key` gives buttons a 1 px edge that sinks on press and `inset-shadow-well` outlines fields and filters.
 
-**Motion.** `ease-out` to enter and respond, `ease-in-out` to move on screen, never `ease-in`. Press 150–160 ms, menus and notices 200 ms. Amounts that change on screen use `RollingAmount`: the digits roll in 300 ms and the amount is tinted for 1 s (`animate-flash`, also on a line item just added); with reduced motion only the tint stays. Everything respects `prefers-reduced-motion`. On the landing page, scroll-driven motion uses `scroll-rise`, `scroll-tilt`, `scroll-drift`, `scroll-ticker` and `scroll-stamp` (stagger with `--delay`): it only moves, rotates or scales, never changes opacity, and stays still without `animation-timeline` or with reduced motion. It is not used outside the landing page.
+**Motion.** `ease-out` to enter and respond, `ease-in-out` to move on screen, never `ease-in`. Press 150–160 ms, menus and notices 200 ms. Amounts that change on screen use `RollingAmount`: the digits roll in 300 ms and the amount is tinted for 1 s (`animate-flash`, also on a line item just added); with reduced motion only the tint stays. Everything respects `prefers-reduced-motion`. On the landing page, scroll-driven motion uses `scroll-rise`, `scroll-tilt`, `scroll-drift` and `scroll-stamp` (stagger with `--delay`): it only moves, rotates or scales, never changes opacity, and stays still without `animation-timeline` or with reduced motion. It is not used outside the landing page.
+
+**The ticket is printed in front of you.** While Coti works, `/nueva` shows the ticket coming out of the printer with what is already known: what it heard or what was written, the photos, and what is left to do. Progress comes from the server (`lib/progress-stream.ts`): no step is marked by a timer, no percentage is invented and no wait is added so the animation can be seen. What is unknown is left blank ("Total con IVA … al final"), and the only clock is the real elapsed time. On phones the ticket takes the place of the form while it works and when it is ready, with "Hacer otra cotización" to go back; on an error the form returns with everything that was captured.
 
 **Ticket motifs.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` and `stamp` are for the quote and its receipts, not for decorating any card. So are the dashes (`border-cut`): rows, bars, cards and empty lists are separated with a solid `border`. The only dashes outside the ticket are the photo tile, because that is how a drop area is recognized, and the draft stamp. The same goes for `type-eyebrow` (uppercase mono): it labels the ticket; outside it, in screen headings, panels and the console, the label is `type-label` in lowercase. `type-hero` (sized by its `@container`) and the `bg-notebook` grid belong only to the landing page hero.
 
-**Landing page hero.** First what it is about, then how: the `h1` says "Cotizaciones en un dos por tres." and the sum "Foto + nota de voz = cotización." goes below as text (`type-title-lg`, `type-display` from `sm`). `type-hero` is calculated so the title fits on two lines from 360 px; "dos por tres." is never split. At 390 × 844 the first screenful reaches down to the checks. The block comes in three groups (what it is, what it gives you, what you do) with little air inside each and more between them. "Cotización" is said once per line: the subtitle picks it up with "Mándala".
+**Landing page hero.** First what it is about, then how: the `h1` says "Cotizaciones en un dos por tres." and the sum "Foto + nota de voz = cotización." goes below, on a single line from 360 px (`type-title`, `type-title-lg` from `sm`), followed by one paragraph: what you stop doing (notebook, Excel), what Coti does and for whom. `type-hero` is calculated so the title fits on two lines from 360 px; "dos por tres." is never split. At 390 × 844 the first screenful reaches the voice note of the sample, so the ticket is seen coming. The sample tells the whole flow: photo and voice note, ticket, WhatsApp message, accepted.
+
+**Landing page claims.** Only what the app does today, with its limits (no signal: it captures, but does not build the quote). No testimonials, user counts or times that nobody has measured. Sample data comes from `components/landing/sample.ts` and is labeled as such.
 
 ## Components
 
@@ -86,7 +98,7 @@ Quote states take their tone from `STATUS_TONE` in [`StatusBadge`](components/St
 |---|---|
 | `components/ui/` | shadcn basics (`radix-maia` style) adapted to Coti. They know nothing about the business |
 | `components/` | Own pieces used by several screens |
-| `components/<topic>/` | Single-purpose pieces: `new-quote`, `edit-quote`, `prices`, `business`, `onboarding`, `landing` |
+| `components/<topic>/` | Single-purpose pieces: `new-quote`, `edit-quote`, `prices`, `business`, `onboarding`, `landing`, `client-ticket` |
 
 Before creating something, check whether it already exists:
 
@@ -100,7 +112,7 @@ Before creating something, check whether it already exists:
 | Internal link | `AppLink`, which shows the wait |
 | Action | `Button`; if it changes text on save, `BusyLabel` (or `ButtonFaces` for other faces), always with `aria-busy`. The lookup actions of a quote (PDF, client view, resend) go in a row of shortcuts, not stacked |
 | Saving next to Cancelar on a phone | The blue button takes the wide part (`flex-1`) and Cancelar only what it needs |
-| Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick |
+| Saving a long form on a phone | Bar pinned to the bottom (`max-sm:sticky max-sm:bottom-0`, or `max-sm:bottom-(--app-bar)` if the screen has a section bar, like `/negocio`), as in `/nueva`, `/negocio`, `/bienvenida` and the quote editor. With `data-slot="sticky-bar"` the focus of a field with an error is not covered by it. Inside a `Card`, the card carries `overflow-clip`: with `overflow-hidden` the bar does not stick. If the action fails, the reason goes inside the bar, next to the button: outside it, a short phone does not show it |
 | Field | `Field` + `FieldLabel` + `Input`, `Textarea` or `NativeSelect` |
 | Field error | `FieldError`, with `aria-invalid` on the field |
 | Hidden detail | `Collapsible`, not `<details>` |
@@ -117,8 +129,8 @@ Before creating something, check whether it already exists:
 | List that adds or removes rows | `AnimatedList` |
 | Taking or uploading photos | `PhotoDropzone`. Another tile next to it uses its `dropTile` and `dropTileIcon` |
 | Way of adding that stays closed in a list | `AddOption`: icon, name and one line; several go in the same card |
-| Reading prices from a photo or a dictation | `PriceReader`. It only reads; whoever uses it shows the rows |
-| Reviewing rows that the AI read | `EditablePriceRows`. What could not be read stays empty and marked, never with an estimated value, and nothing is saved without the person's button |
+| Reading prices from a photo, a PDF or a dictation | `PriceReader`. It only reads; whoever uses it shows the rows and says, in `alternative`, what can be done on that screen while the AI is not available |
+| Reviewing rows that the AI read | `EditablePriceRows`. What could not be read stays empty and marked, never with an estimated value, and nothing is saved without the person's button. A concept that is already in the list says its current price and only changes if the person presses "Cambiar a…" |
 
 ### Adding one from shadcn
 
