@@ -1,13 +1,15 @@
-import { expect, expectNoHorizontalOverflow, getQuote, test } from "./base";
+import { expect, expectNoHorizontalOverflow, expectStatus, getQuote, test } from "./base";
 import { ID } from "./seed";
 import { codeFor } from "./code";
+import { hydrated } from "./hydrated";
 import { mockReading } from "./reading";
 import type { Page } from "@playwright/test";
 
 // Walkthrough of someone who does not know Coti: signed out and with an email nobody has used.
 
 let n = 0;
-const newEmail = (project: string) => `nuevo-${project}-${Date.now()}-${++n}@ejemplo.mx`;
+// With --repeat-each two workers start the same test in the same millisecond: the worker goes in the address too.
+const newEmail = (project: string) => `nuevo-${project}-${process.env.TEST_PARALLEL_INDEX}-${Date.now()}-${++n}@ejemplo.mx`;
 
 async function signIn(page: Page, email: string) {
   await page.getByLabel("Correo").fill(email);
@@ -30,7 +32,10 @@ test.describe("New account", () => {
     // Step 1: the business details. It does not advance without the required ones.
     await expect(page).toHaveURL(/\/bienvenida$/);
     await expect(page.getByRole("heading", { name: "¿Quién cotiza?" })).toBeVisible();
-    await page.getByRole("button", { name: "Continuar" }).click();
+    // Signing in loads the page anew: the button is in sight before it answers.
+    const next = page.getByRole("button", { name: "Continuar" });
+    await hydrated(next);
+    await next.click();
     await expect(page.getByLabel("Nombre del negocio")).toHaveAttribute("aria-invalid", "true");
     await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
     await page.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
@@ -78,7 +83,8 @@ test.describe("New account", () => {
     await expect.poll(() => externalHits.some((u) => u.startsWith("https://wa.me/523312345678?text="))).toBe(true);
     await expect(page.getByRole("link", { name: "Mandar seguimiento" })).toBeVisible();
 
-    // With the three steps done, the guide goes away.
+    // With the three steps done, the guide goes away. The screen says "sent" before it is saved.
+    await expectStatus(page.request, id, "sent");
     await page.goto("/");
     await expect(page.getByTestId("quotes")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Manda tu primera cotización" })).toHaveCount(0);

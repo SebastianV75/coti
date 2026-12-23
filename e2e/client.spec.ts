@@ -1,6 +1,7 @@
 import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, together, listQuotes, mx2, test } from "./base";
 import { ID } from "./seed";
 import { age, changeFromElsewhere, expireFollowUp, renameBusiness, setViews } from "./data";
+import { hydrated } from "./hydrated";
 import type { APIRequestContext } from "@playwright/test";
 
 // `page` is the owner with their session; `client` is whoever opens the link they received through WhatsApp.
@@ -206,7 +207,10 @@ test.describe("Client link (/pagar/[id])", () => {
     await client.getByRole("button", { name: "Acepto la cotización" }).click();
     await client.getByRole("button", { name: "Ver la versión nueva" }).click();
     await expect(client.getByRole("heading", { name: "Anticipo del 30% para apartar la fecha" })).toBeVisible();
-    await client.getByRole("button", { name: "Acepto la cotización" }).click();
+    // The new version has just loaded: the button is in sight before it answers.
+    const accept = client.getByRole("button", { name: "Acepto la cotización" });
+    await hydrated(accept);
+    await accept.click();
     await expect(client.getByRole("status").filter({ hasText: "Usted aceptó la cotización" })).toBeVisible();
   });
 
