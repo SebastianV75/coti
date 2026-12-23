@@ -24,7 +24,7 @@ and the no-console-errors walk. The whole smoke run must stay under ~4 minutes i
 
 ## Full E2E
 
-- `build` makes `.next` once (with the same `NEXT_PUBLIC_*` as the suite's `webServer`) and uploads it in a tar; each shard downloads it
+- `build` makes `.next` once (with the same `NEXT_PUBLIC_*` as the suite's `webServer`) and uploads it with `public/` in a tar; each shard downloads it
   and runs with `E2E_PREBUILT=1`, so `playwright.config.ts` skips the build.
 - Each shard is its own runner with its own Postgres service, so shards never share data. Inside a shard there are two
   workers, each with its own account and business. More shards = more speed; change `shard: [...]` and `SHARDS` in `e2e.yml`.

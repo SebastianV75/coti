@@ -38,7 +38,8 @@ jobs:
           NEXT_PUBLIC_POSTHOG_KEY: ""
           NEXT_TELEMETRY_DISABLED: "1"
       # In a tar: the artifact would replace the links of pnpm in .next/standalone with copies, and Next would not start.
-      - run: tar --exclude=.next/cache -czf next-build.tgz .next
+      # With public/, as in the Dockerfile: the build writes the PDF decoders there (next.config.ts).
+      - run: tar --exclude=.next/cache -czf next-build.tgz .next public
       - uses: actions/upload-artifact@v7
         with:
           name: next-build
