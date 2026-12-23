@@ -84,7 +84,7 @@ export function setupDb(opts: { prices?: boolean } = {}): void {
 
   beforeEach(async () => {
     delete process.env.ANTHROPIC_API_KEY;
-    await getDb().execute(sql`truncate "user", verification cascade`);
+    await getDb().execute(sql`truncate "user", verification, rate_limits cascade`);
     current = await createAccount("dueno@ejemplo.mx", opts);
   });
 

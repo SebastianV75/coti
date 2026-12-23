@@ -2,8 +2,8 @@
  * Rate limit with an approximate sliding window (two weighted fixed windows):
  * O(1) memory per key and no double bursts at the window edge.
  *
- * Storage sits behind `RateStore` so the process memory can be swapped
- * for Redis (several instances, e.g. Vercel) without touching whoever uses it.
+ * The app counts in Postgres (postgres-rate-store.ts). The process memory is what it falls back to when the
+ * database does not answer: both apply the same rules.
  */
 
 export type RateResult = {

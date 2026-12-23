@@ -13,7 +13,9 @@ allowBuilds:
 overrides:
   next>postcss: ^8.5.23
 
-# Backport of react/react#35494: without it React throws away the page when it arrives in pieces (slow network).
+# Two backports:
+# - react/react#35494: without it React throws away the page when it arrives in pieces (slow network).
+# - vercel/next.js#85418: without it large uploads fail with a 500 when the middleware runs on Node.js.
 # Remove it when moving to Next 16.2 or later: 16.0 and 16.1 do not have the fix.
 patchedDependencies:
   next@15.5.31: patches/next@15.5.31.patch
