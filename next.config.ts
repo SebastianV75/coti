@@ -15,12 +15,15 @@ const nextConfig: NextConfig = {
   // and never enter the route bundles or the browser bundle.
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "onnxruntime-web", "sharp"],
   poweredByHeader: false,
+  // `next dev` would write its own instructions into AGENTS.md on every start.
+  agentRules: false,
   // Metadata always in <head>, the only place where a canonical counts. By default Next streams it into
   // <body> except for a list of bots, which does not include Googlebot.
   htmlLimitedBots: /.*/,
   // The share images read the fonts in assets/fonts with fs.
   outputFileTracingIncludes: { "/**": ["./assets/fonts/*.ttf"] },
   experimental: {
+    agentUpgrade: false,
     serverActions: { bodySizeLimit: "25mb" },
     // With a proxy, Next trims the body to 10 MB by default: uploading several photos would fail.
     // A bit more than MAX_BODY_BYTES (25 MB, lib/schemas.ts) so the route sees the excess and answers 413.
