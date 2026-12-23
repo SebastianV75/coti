@@ -106,6 +106,8 @@ export default function PricesEditor({
       const Comp = EditView ?? (await loadSheet());
       setEditView(() => Comp);
       preloadDialog();
+      // The validator of the form: without waiting for it, so saving seldom has to.
+      void import("@/lib/catalog-input").catch(() => {});
       // On phones the notices sit where the sheet has its buttons.
       toast.dismiss();
       setEditing(p);
@@ -177,13 +179,18 @@ export default function PricesEditor({
     return null;
   }
 
-  async function save(id: string, details: ConceptInput): Promise<string | null> {
-    setSaving((prev) => new Set(prev).add(id));
-    try {
-      return await sendChange(id, details);
-    } finally {
-      setSaving((prev) => new Set([...prev].filter((x) => x !== id)));
-    }
+  function markSaving(id: string, busy: boolean) {
+    setSaving((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /** The sheet says it while it is open; closed, a notice does. */
+  function tellIfClosed(id: string, error: string) {
+    if (openId.current !== id) toast.error("No se guardaron los cambios", { description: error });
   }
 
   async function sendChange(id: string, details: ConceptInput): Promise<string | null> {
@@ -196,7 +203,7 @@ export default function PricesEditor({
       });
     } catch {
       const error = "Sin conexión. Revisa tu internet e inténtalo otra vez.";
-      if (openId.current !== id) toast.error("No se guardaron los cambios", { description: error });
+      tellIfClosed(id, error);
       return error;
     }
     if (!res.ok) {
@@ -383,7 +390,9 @@ export default function PricesEditor({
           concept={editing}
           categories={categories}
           saving={saving.has(editing.id)}
-          send={(details) => save(editing.id, details)}
+          send={(details) => sendChange(editing.id, details)}
+          onBusy={(busy) => markSaving(editing.id, busy)}
+          onError={(error) => tellIfClosed(editing.id, error)}
         />
       )}
       {Dialog && deleting && (

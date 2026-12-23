@@ -17,6 +17,8 @@ export default function EditConceptSheet({
   categories,
   saving,
   send,
+  onBusy,
+  onError,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,6 +29,8 @@ export default function EditConceptSheet({
   /** Its changes are on their way: deleting waits, so the two never cross. */
   saving: boolean;
   send: (details: ConceptInput) => Promise<string | null>;
+  onBusy: (busy: boolean) => void;
+  onError: (message: string) => void;
 }) {
   const next = useRef<"erase" | null>(null);
   return (
@@ -49,6 +53,8 @@ export default function EditConceptSheet({
           buttonText="Guardar cambios"
           send={send}
           onCancel={() => onOpenChange(false)}
+          onBusy={onBusy}
+          onError={onError}
         />
         <Button
           type="button"

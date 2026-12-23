@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ChevronDownIcon } from "lucide-react";
 import BusyLabel from "@/components/BusyLabel";
@@ -33,6 +33,8 @@ export default function ConceptForm({
   buttonText,
   send,
   onCancel,
+  onBusy,
+  onError,
 }: {
   /** Accessible name of the form ("Agregar concepto", "Editar concepto"). */
   name: string;
@@ -42,6 +44,10 @@ export default function ConceptForm({
   /** Returns the API's error message, or null if it was saved. */
   send: (details: ConceptInput) => Promise<string | null>;
   onCancel?: () => void;
+  /** True from the tap on save, before anything is loaded or sent, until its result is known. */
+  onBusy?: (busy: boolean) => void;
+  /** It could not be sent. The form shows it too, if it is still there. */
+  onError?: (message: string) => void;
 }) {
   const uid = useId();
   const id = (c: FieldKey | "profit") => `${uid}-${c}`;
@@ -57,7 +63,9 @@ export default function ConceptForm({
   };
   const [v, setV] = useState(emptyValue);
   const [errors, setErrors] = useState<Errors>({});
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"checking" | "sending" | null>(null);
+  // The save on its way. Until it is sent, "Cancelar" can still drop it.
+  const saving = useRef<{ sent: boolean } | null>(null);
   const [more, setMore] = useState(false);
 
   const set = (field: FieldKey, value: string) =>
@@ -70,13 +78,42 @@ export default function ConceptForm({
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // Marked before the first wait: with bad signal the validator takes a while to arrive.
+    const attempt = { sent: false };
+    saving.current = attempt;
+    setBusy("checking");
+    onBusy?.(true);
+    try {
+      await checkAndSend(attempt);
+    } finally {
+      // A dropped one is already released, and another may be on its way.
+      if (saving.current === attempt) release();
+    }
+  }
+
+  function release() {
+    saving.current = null;
+    setBusy(null);
+    onBusy?.(false);
+  }
+
+  function cancel() {
+    if (saving.current && !saving.current.sent) release();
+    onCancel?.();
+  }
+
+  async function checkAndSend(attempt: { sent: boolean }) {
     let conceptInputSchema: (typeof import("@/lib/catalog-input"))["conceptInputSchema"];
     try {
       ({ conceptInputSchema } = await import("@/lib/catalog-input"));
     } catch {
-      setErrors({ form: "Revisa tu internet e inténtalo otra vez." });
+      if (saving.current !== attempt) return;
+      const error = "Revisa tu internet e inténtalo otra vez.";
+      setErrors({ form: error });
+      onError?.(error);
       return;
     }
+    if (saving.current !== attempt) return;
     const r = conceptInputSchema.safeParse({
       concept: v.concept,
       category: v.category,
@@ -98,18 +135,18 @@ export default function ConceptForm({
         if (next.concept || next.category || next.unit) setMore(true);
       });
       if (firstItem) document.getElementById(id(firstItem))?.focus();
+      onError?.(r.error.issues[0].message);
       return;
     }
     setErrors({});
-    setBusy(true);
+    attempt.sent = true;
+    setBusy("sending");
     try {
       const error = await send(r.data);
       if (error) setErrors({ form: error });
       else if (!initial) setV({ ...emptyValue, category: r.data.category, unit: r.data.unit });
     } catch {
       setErrors({ form: "Sin conexión. Revisa tu internet e inténtalo otra vez." });
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -298,12 +335,12 @@ export default function ConceptForm({
 
       <div className="flex flex-wrap gap-2">
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel}>
-            {busy ? "Cerrar" : "Cancelar"}
+          <Button type="button" variant="outline" onClick={cancel}>
+            {busy === "sending" ? "Cerrar" : "Cancelar"}
           </Button>
         )}
-        <Button type="submit" className={onCancel ? "flex-1" : "max-sm:flex-1"} disabled={busy} aria-busy={busy}>
-          <BusyLabel busy={busy}>{buttonText}</BusyLabel>
+        <Button type="submit" className={onCancel ? "flex-1" : "max-sm:flex-1"} disabled={busy !== null} aria-busy={busy !== null}>
+          <BusyLabel busy={busy !== null}>{buttonText}</BusyLabel>
         </Button>
       </div>
     </form>

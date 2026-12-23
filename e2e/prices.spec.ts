@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { CATALOG, categoriesOf } from "../lib/catalog";
 import { expect, expectInSight, expectNoHorizontalOverflow, mx0, mx2, openAddPrices, test } from "./base";
 import { mockReading } from "./reading";
@@ -5,6 +6,35 @@ import { ID } from "./seed";
 
 // The two projects (desktop and phone) share the account and its list, so each
 // test uses names with the project to avoid colliding with what the other run added.
+
+/** Holds the download of the code that validates a concept, found by one of its messages: its file name changes with each build. */
+async function holdValidator(page: Page) {
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  let found = () => {};
+  const requested = new Promise<void>((resolve) => (found = resolve));
+  let arrived: Promise<unknown> = Promise.resolve();
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("El precio debe ser mayor que cero.")) {
+      arrived = page.waitForResponse(route.request().url()).then((r) => r.finished());
+      found();
+      await gate;
+    }
+    await route.fulfill({ response });
+  });
+  return {
+    requested,
+    release: async () => {
+      open();
+      await arrived;
+      // Later downloads go straight through: one still being read when the test ends would fail it.
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      // Whatever was waiting for it runs, and would send its request.
+      await page.waitForTimeout(500);
+    },
+  };
+}
 
 test.describe("Mis precios (/precios)", () => {
   test("shows the list by category, with unit and price, and each concept can be changed", async ({ page }) => {
@@ -185,6 +215,65 @@ test.describe("Mis precios (/precios)", () => {
     await expect(row).toContainText(mx0(price + 150));
     await row.click();
     await expect(form.getByLabel("Precio de venta")).toHaveValue(String(price + 150));
+  });
+
+  test("canceling while the validator is still downloading drops the save", { tag: "@mobile" }, async ({ page, request }, info) => {
+    const concept = `Sellado de juntas ${info.project.name}`;
+    const made = await request.post("/api/catalogo", { data: { concept, category: "Pintura", unit: "m²", price: 40 } });
+    expect(made.ok()).toBe(true);
+    const validator = await holdValidator(page);
+    const sent: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "PATCH") sent.push(r.url());
+    });
+    await page.goto("/precios");
+    const row = page.getByRole("button", { name: `Editar ${concept}` });
+    const form = page.getByRole("form", { name: `Editar ${concept}` });
+    await row.click();
+    await form.getByLabel("Precio de venta").fill("50");
+    await form.getByRole("button", { name: "Guardar cambios" }).click();
+    await validator.requested;
+    await form.getByRole("button", { name: "Cancelar" }).click();
+    await expect(form).toHaveCount(0);
+    await expect(row).toContainText(mx0(40));
+
+    // What is typed next is not lost when the validator arrives.
+    await row.click();
+    await form.getByLabel("Costo (opcional)").fill("15");
+    await validator.release();
+    await expect(form.getByLabel("Costo (opcional)")).toHaveValue("15");
+    await expect(form.getByLabel("Precio de venta")).toHaveValue("40");
+    expect(sent).toEqual([]);
+    await form.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByText("Cambios guardados.")).toBeVisible();
+    expect(sent).toHaveLength(1);
+    await page.reload();
+    await expect(row).toContainText(mx0(40));
+    await expect(row).toContainText(`Ganas ${mx2(25)}`);
+  });
+
+  test("closing the sheet while the validator is still downloading keeps the concept busy until it is saved", { tag: "@mobile" }, async ({ page, request }, info) => {
+    const concept = `Sellado de grietas ${info.project.name}`;
+    const made = await request.post("/api/catalogo", { data: { concept, category: "Pintura", unit: "m²", price: 40 } });
+    expect(made.ok()).toBe(true);
+    const validator = await holdValidator(page);
+    await page.goto("/precios");
+    const row = page.getByRole("button", { name: `Editar ${concept}` });
+    const form = page.getByRole("form", { name: `Editar ${concept}` });
+    await row.click();
+    await form.getByLabel("Precio de venta").fill("50");
+    await form.getByRole("button", { name: "Guardar cambios" }).click();
+    await validator.requested;
+    await expect(page.getByRole("button", { name: "Borrar concepto" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(form).toHaveCount(0);
+    await expect(row).toContainText("Guardando…");
+    await page.keyboard.press("Enter");
+    await expect(form).toHaveCount(0);
+
+    await validator.release();
+    await expect(page.getByText("Cambios guardados.")).toBeVisible();
+    await expect(row).toContainText(mx0(50));
   });
 
   test("imports a pasted list with a preview of valid rows and rows with errors", async ({ page }, info) => {
