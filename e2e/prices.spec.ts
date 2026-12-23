@@ -513,6 +513,77 @@ test.describe("Reading prices from a photo or a dictation", () => {
     await expect.poll(micTracks).toEqual(["ended"]);
   });
 
+  test("closing the panel while a dictation is read cancels it, and the panel stays closed", { tag: "@mobile" }, async ({ page }) => {
+    const micTracks = await watchMicrophone(page);
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/catalogo/leer", async (route) => {
+      await gate;
+      // Canceled, there is nobody to answer.
+      await route.fulfill({ json: { rows: [{ concept: "Lectura cancelada", unit: "pieza", price: 100, category: "Pintura" }] } }).catch(() => {});
+    });
+    const canceled: string[] = [];
+    page.on("requestfailed", (r) => canceled.push(new URL(r.url()).pathname));
+    await page.goto("/precios");
+    await openAddPrices(page, /Foto, PDF o voz/);
+    await page.getByRole("button", { name: /Dictar precios/ }).click();
+    await expect(page.getByText(/^Grabando 0:0[1-9]/)).toBeVisible();
+    const request = page.waitForRequest("**/api/catalogo/leer");
+    await page.getByRole("button", { name: "Terminar y leer" }).click();
+    await request;
+    await expect(page.getByText("Escuchando tus precios…")).toBeVisible();
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+
+    const panel = page.getByRole("group", { name: "Agregar precios" });
+    await expect.soft.poll(() => canceled, { timeout: 2000 }).toContain("/api/catalogo/leer");
+    answer();
+    await page.waitForTimeout(700);
+    await expect(panel).toBeHidden();
+    await expect(page.getByTestId("read-review")).toHaveCount(0);
+    expect(await micTracks()).toEqual(["ended"]);
+
+    // Opening it again starts over.
+    await openAddPrices(page, /Foto, PDF o voz/);
+    await expect(page.getByRole("button", { name: /Dictar precios/ })).toBeVisible();
+    await expect(page.getByTestId("read-review")).toHaveCount(0);
+  });
+
+  test("closing the panel while it saves leaves it closed, and what is missing waits there", { tag: "@mobile" }, async ({ page }, info) => {
+    await mockReading(page, ` cierre ${info.project.name}`);
+    let save = () => {};
+    const gate = new Promise<void>((resolve) => (save = resolve));
+    await page.route("**/api/catalogo/importar", async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await page.goto("/precios");
+    await openAddPrices(page, /Foto, PDF o voz/);
+    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await page.getByTestId("read-review").getByRole("button", { name: "Guardar 1 precio" }).click();
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    const panel = page.getByRole("group", { name: "Agregar precios" });
+    await expect(panel).toBeHidden();
+    save();
+    await expect(page.getByTestId("concept").filter({ hasText: `Impermeabilizante acrílico cierre ${info.project.name}` })).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(panel).toBeHidden();
+    await page.getByRole("button", { name: "Agregar", exact: true }).click();
+    await expect(page.getByTestId("read-row")).toHaveCount(1);
+  });
+
+  test("undoing a discarded list opens the closed panel again", { tag: "@mobile" }, async ({ page }) => {
+    await mockReading(page, " deshacer");
+    await page.goto("/precios");
+    await openAddPrices(page, /Foto, PDF o voz/);
+    await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
+    await page.getByTestId("read-review").getByRole("button", { name: "Descartar" }).click();
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(page.getByRole("group", { name: "Agregar precios" })).toBeHidden();
+    await page.getByRole("button", { name: "Deshacer" }).click();
+    await expect(page.getByTestId("read-row").first()).toBeVisible();
+    await expect(page.getByTestId("read-row")).toHaveCount(2);
+  });
+
   test("without an AI key or without a connection it says what to do, and nothing is lost", async ({ page, allowConsole }) => {
     allowConsole.push(/status of 503/, /ERR_INTERNET_DISCONNECTED|ERR_FAILED/);
     await page.goto("/precios");

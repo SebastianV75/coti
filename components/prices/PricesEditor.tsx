@@ -127,12 +127,10 @@ export default function PricesEditor({
     setAddOpen(!addOpen);
   }
 
-  // What was read can come back from a notice ("Deshacer", "Revisar") with everything closed.
-  useEffect(() => {
-    if (!read) return;
+  function openReading() {
     setAddOpen(true);
     setReading(true);
-  }, [read]);
+  }
 
   const categories = useMemo(() => categoriesOf(concepts), [concepts]);
   const indexedConcepts = useMemo(
@@ -291,6 +289,7 @@ export default function PricesEditor({
             <ReadPrices
               read={read}
               onChange={setRead}
+              onReopen={openReading}
               existing={concepts}
               available={Math.max(0, maximum - concepts.length)}
               onImported={imported}

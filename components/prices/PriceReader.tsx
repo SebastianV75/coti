@@ -38,12 +38,17 @@ export default function PriceReader({
   onRead: (read: ReadList) => void;
   /** What can be done on this screen while the AI is not available. */
   alternative: string;
-  /** False when the panel it is in is closed: it never records out of sight. */
+  /** False when the panel it is in is closed: closing cancels, so it never records or reads out of sight. */
   active?: boolean;
 }) {
   const [status, setStatus] = useState<Status>({ is: "idle" });
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (active) return;
+    request.current?.abort();
+    setStatus((prev) => (prev.is === "reading" ? { is: "idle" } : prev));
+  }, [active]);
 
   const fail = (message: string, retry?: () => void, aiDown = false) => setStatus({ is: "error", message, retry, aiDown });
 

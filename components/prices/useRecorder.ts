@@ -70,6 +70,8 @@ export function useRecorder({
         if (e.data.size > 0) chunks.push(e.data);
       };
       mr.onstop = () => {
+        // Closed between the tap on finish and the last piece of audio.
+        if (!mounted.current || !activeNow.current) return;
         const type = (mr.mimeType || mimeType || "audio/webm").split(";")[0];
         const audio = new Blob(chunks, { type });
         if (audio.size > 0) onRecorded(audio);
