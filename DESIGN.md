@@ -24,6 +24,7 @@ What the client receives (`/pagar/[id]` and the preview image of the link) belon
 
 - **Their name is the largest at the top**, with their city and phone. Coti signs at the foot of the page, small: "Hecha con Coti". The preview image only carries the business. The copies the contractor sees (`QuoteTicket`, `QuoteInProgress`) start the same way.
 - **The way to accept is always in sight.** While the accept button is further down, `AcceptBar` shows the total and takes the client to it. It never accepts by itself: the deposit and the conditions are read first.
+- **Once accepted, first what is paid.** The deposit, the CLABE and the reference to copy and the button for the receipt go before the paper; later, the start date or the balance. The paper with the breakdown stays below.
 - **Warranty and payment terms** are on the paper, closed in a `Collapsible` before the accept button.
 
 ## App navigation
