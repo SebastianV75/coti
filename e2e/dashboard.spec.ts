@@ -341,6 +341,18 @@ test.describe("Dashboard (/)", () => {
       await expect(page.getByTestId("today").getByText(q.folio)).toHaveCount(0);
     });
 
+    test("a postponed deposit is still pending: it stays in Hoy, with nothing left to postpone", async ({ page }) => {
+      await expireFollowUp(accepted.id, "accepted");
+      await page.goto("/");
+      const row = page.getByTestId("today").getByRole("listitem").filter({ hasText: accepted.folio });
+      await openRow(row);
+      await row.getByRole("button", { name: /Posponer 2 días/ }).click();
+      await expect(page.getByText(/Seguimiento de .* pospuesto/)).toBeVisible();
+      await expect(row).toContainText("Falta el anticipo");
+      await expect(row.getByRole("button", { name: /Posponer/ })).toHaveCount(0);
+      await expect(row.getByRole("button", { name: /Ya recibí el anticipo/ })).toBeVisible();
+    });
+
     test("if the API rejects postponing, the row stays and the reason is explained", async ({ page, request, allowConsole }) => {
       allowConsole.push(/status of 500/);
       const q = await createQuote(request);

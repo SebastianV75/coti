@@ -24,6 +24,9 @@ const EXIT_MS = 220;
 
 type Item = TodayItem<QuoteSummary>;
 
+/** What was postponed: this wait, not the quote. With another date or status it waits for something else and shows again. */
+const waitKey = (q: QuoteSummary) => `${q.id} ${q.status} ${q.followUpAt}`;
+
 /**
  * "Hoy" on the dashboard: everything that waits for the contractor in a single list, with the next step first and
  * already open (lib/follow-up.ts → todayList). Only one row is open at a time, so there is a single blue button.
@@ -38,20 +41,21 @@ export default function TodayList({ items }: { items: Item[] }) {
   // undefined until one is tapped: the first one is open. null: they closed them all.
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
 
-  const visible = items.filter((i) => !postponed.has(i.quote.id));
-  const staying = visible.filter((i) => !leaving.has(i.quote.id));
+  const visible = items.filter((i) => !postponed.has(waitKey(i.quote)));
+  const staying = visible.filter((i) => !leaving.has(waitKey(i.quote)));
   // If the open one was handled and left the list, the next step takes its place.
   const open = chosen === null || staying.some((i) => i.quote.id === chosen) ? chosen : staying[0]?.quote.id;
 
   async function postpone(q: QuoteSummary) {
     const next = staying[staying.findIndex((i) => i.quote.id === q.id) + 1] ?? staying.find((i) => i.quote.id !== q.id);
     if (next) list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(next.quote.id)}"]`)?.focus({ preventScroll: true });
+    const key = waitKey(q);
     // The row closes on tap; if the server does not save it, it comes back and a notice is shown.
-    setLeaving((prev) => new Set(prev).add(q.id));
-    const close = setTimeout(() => setPostponed((prev) => new Set(prev).add(q.id)), EXIT_MS);
+    setLeaving((prev) => new Set(prev).add(key));
+    const close = setTimeout(() => setPostponed((prev) => new Set(prev).add(key)), EXIT_MS);
     const goBack = () => {
       clearTimeout(close);
-      const without = (prev: ReadonlySet<string>) => new Set([...prev].filter((id) => id !== q.id));
+      const without = (prev: ReadonlySet<string>) => new Set([...prev].filter((k) => k !== key));
       setLeaving(without);
       setPostponed(without);
     };
@@ -100,7 +104,7 @@ export default function TodayList({ items }: { items: Item[] }) {
           {visible.map((item, i) => {
             const q = item.quote;
             const on = q.id === open;
-            const gone = leaving.has(q.id);
+            const gone = leaving.has(waitKey(q));
             return (
               <li
                 key={q.id}
