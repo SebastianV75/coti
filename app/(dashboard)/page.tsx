@@ -117,16 +117,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         {/* The money goes first, once there is some: on the first visits, two zeros say nothing. */}
         {(toCollect > 0 || collected > 0) && (
           <section aria-label="Resumen">
-            <dl className="-mb-1 grid grid-cols-[1.35fr_1fr] items-end gap-3 sm:flex sm:gap-12">
+            <dl className="-mb-1 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,14rem))]">
               <div className="@container min-w-0">
                 <dt className="type-label text-muted-foreground">Por cobrar</dt>
-                <dd className={cn("type-amount mt-1 break-words text-[min(2rem,15cqi)]", toCollect > 0 ? "text-foreground" : "text-muted-foreground")}>
+                <dd className={cn("type-amount mt-1 break-words text-[min(2rem,15cqi)] leading-9", toCollect > 0 ? "text-foreground" : "text-muted-foreground")}>
                   {money2(toCollect)}
                 </dd>
               </div>
               <div className="@container min-w-0">
                 <dt className="type-label text-muted-foreground">Cobrado</dt>
-                <dd className="type-amount mt-1 break-words text-[min(1.25rem,14cqi)] leading-[1.6] text-success">{money2(collected)}</dd>
+                <dd className="type-amount mt-1 break-words text-[min(1.25rem,14cqi)] leading-9 text-success">{money2(collected)}</dd>
               </div>
             </dl>
           </section>
@@ -186,8 +186,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                           )}
                         >
                           {/* Phone: name and total, the job, and the status with one note. The shortcuts are inside the quote. */}
-                          <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
-                            <div className="flex min-w-0 flex-col gap-0.5">
+                          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 lg:block lg:min-w-0">
+                            <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-0.5">
                               <div className="flex min-w-0 items-baseline gap-2">
                                 <span className="type-heading truncate text-foreground">
                                   {q.client.name || "Cliente sin nombre"}
@@ -196,7 +196,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                                   {q.folio}
                                 </span>
                               </div>
-                              <p className="type-caption truncate text-muted-foreground">
+                              <p className="type-caption col-span-full truncate text-muted-foreground max-lg:row-start-2">
                                 <span className="max-lg:hidden">{TRADE_LABEL[q.job.trade] || q.job.trade} · </span>
                                 {q.job.description}
                               </p>

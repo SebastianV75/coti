@@ -156,11 +156,13 @@ export default function TodayList({ items }: { items: Item[] }) {
                           {item.due && item.kind !== "draft" && (
                             <Button
                               variant="ghost-muted"
-                              className="px-4"
+                              className="px-4 max-sm:flex-1"
                               aria-label={`Posponer ${POSTPONE_DAYS} días el seguimiento de ${clientName(q)}`}
                               onClick={() => void postpone(q)}
                             >
-                              Posponer {POSTPONE_DAYS} días
+                              <span>
+                                Posponer<span className="max-sm:sr-only"> {POSTPONE_DAYS} días</span>
+                              </span>
                             </Button>
                           )}
                         </div>
@@ -189,7 +191,7 @@ function reason({ kind, quote: q, detail }: Item): string {
 
 /** On phones the first button takes the whole row; the second one shares the next with "Posponer". */
 const FIRST = "max-sm:w-full";
-const SECOND = "max-sm:flex-1";
+const SECOND = "max-sm:flex-1 max-sm:px-3";
 
 function Actions({ item: { kind, quote: q } }: { item: Item }) {
   const name = clientName(q);

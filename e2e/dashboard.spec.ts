@@ -52,6 +52,10 @@ test.describe("Dashboard (/)", () => {
     const summary = page.getByRole("region", { name: "Resumen" });
     await expect(summary).toContainText(together("Por cobrar", mx2(toCollect)));
     await expect(summary).toContainText(together("Cobrado", mx2(collected)));
+    // In sight and whole, not only in the page.
+    for (const amount of await summary.locator("dd").all()) {
+      expect(await amount.evaluate((a) => a.getBoundingClientRect().height > 20 && a.scrollWidth <= a.clientWidth && parseFloat(getComputedStyle(a).fontSize) >= 16)).toBe(true);
+    }
     await expect(page.getByTestId("totals")).toHaveText(
       `Total cotizado ${mx2(quoted)} en ${validValue.length} cotizaciones vigentes. Ganaste ${won.length} de ${decided.length} que ya decidieron.`
     );
