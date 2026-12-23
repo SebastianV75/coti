@@ -75,10 +75,13 @@ heavy() {
   return "$code"
 }
 
+# SIGINT first: with SIGTERM, Playwright leaves the servers it started running.
 stop_job() {
-  kill -- "-${JOB}" 2>/dev/null || true
-  for _ in {1..100}; do kill -0 -- "-${JOB}" 2>/dev/null || return 0; sleep 0.1; done
-  kill -9 -- "-${JOB}" 2>/dev/null || true
+  local signal
+  for signal in INT TERM KILL; do
+    kill -s "$signal" -- "-${JOB}" 2>/dev/null || return 0
+    for _ in {1..80}; do kill -0 -- "-${JOB}" 2>/dev/null || return 0; sleep 0.1; done
+  done
 }
 
 # logged <name> <command...>: one line if it works; the end of the log if it does not.
@@ -309,7 +312,7 @@ cmd_e2e() {
   [[ $# -gt 0 ]] || fail "say which spec to run" "scripts/verify.sh e2e e2e/client.spec.ts --project=mobile"
   need_app
   local port=$((PORT + 2)) code=0
-  E2E_PREBUILT=1 E2E_PORT="$port" E2E_DATABASE_URL="$(database_url "$port")" \
+  COTI_VERIFY_OWNER="$TASK" E2E_PREBUILT=1 E2E_PORT="$port" E2E_DATABASE_URL="$(database_url "$port")" \
     heavy pnpm exec playwright test --reporter=list --output "${DIR}/failures-e2e" "$@" || code=$?
   [[ $code -eq 0 ]] || fail "e2e failed" "read the output above; traces, if any, are in ${DIR}/failures-e2e"
   echo "status: ok"
