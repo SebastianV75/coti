@@ -519,7 +519,7 @@ export default function QuoteActions({
             // A label that does not fit goes to a second line: it is never cut.
             "max-lg:*:data-[slot=button]:h-auto max-lg:*:data-[slot=button]:min-h-12 max-lg:*:data-[slot=button]:w-auto max-lg:*:data-[slot=button]:min-w-0 max-lg:*:data-[slot=button]:shrink max-lg:*:data-[slot=button]:grow max-lg:*:data-[slot=button]:px-2.5 max-lg:*:data-[slot=button]:text-sm max-lg:*:data-[slot=button]:leading-tight max-lg:*:data-[slot=button]:whitespace-normal max-lg:*:data-[slot=button]:text-center max-lg:*:data-[slot=button]:text-balance",
             // On phones the width is for the words: the secondary goes without an icon and, on the smallest ones, both.
-            "max-sm:[&>[data-variant=outline]>svg]:hidden max-[359px]:[&>[data-slot=button]>:has(svg)]:hidden max-[359px]:[&>[data-slot=button]>svg]:hidden"
+            "max-sm:[&>[data-variant=outline]>svg]:hidden max-[359px]:[&>[data-slot=button]>:has(svg):not([data-slot=button-faces])]:hidden max-[359px]:[&>[data-slot=button]_svg]:hidden"
           )}
         >
           {steps}

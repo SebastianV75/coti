@@ -244,6 +244,22 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(client.getByRole("button", { name: "Acepto la cotización" })).toBeVisible();
   });
 
+  test("on the narrowest phones the action bar keeps the words of its buttons", { tag: "@mobile" }, async ({ page, request }) => {
+    const q = await sent(request);
+    await age(q.id, 40);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`/cotizacion/${q.id}`);
+    // The visible text, not only the name: the icon is what gives way.
+    const renew = page.getByRole("button", { name: "Renovar vigencia" });
+    await expect(renew.getByText("Renovar vigencia")).toBeVisible();
+    await expect(renew.locator("svg").first()).toBeHidden();
+    await expect(page.getByRole("button", { name: "Me dijo que sí" })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await renew.click();
+    await expect(page.getByRole("link", { name: /Mandar seguimiento/ }).getByText("Mandar seguimiento")).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
+
   test("already paid, it says it was received and asks for nothing", async ({ client }) => {
     await client.goto(`/pagar/${ID.pagada}`);
     await expect(client.getByRole("heading", { level: 1, name: /^Su cotización de impermeabilización/ })).toBeVisible();
