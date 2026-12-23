@@ -60,3 +60,15 @@ index 755076a5cf15273f024c18fdc6a8805f1e36860b..a527f6ebe61368ef0d52d99943346d10
      default:
        unwindInterruptedWork(current, next),
          (next = workInProgress =
+diff --git a/dist/server/next-server.js b/dist/server/next-server.js
+--- a/dist/server/next-server.js
++++ b/dist/server/next-server.js
+@@ -1259,7 +1259,7 @@
+                 });
+             } finally{
+                 if (hasRequestBody) {
+-                    requestData.body.finalize();
++                    await requestData.body.finalize();
+                 }
+             }
+         } else {

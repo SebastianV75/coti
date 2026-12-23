@@ -185,7 +185,7 @@ overrides:
   next>postcss: ^8.5.23
 
 patchedDependencies:
-  next@15.5.31: 20155c73e48def6719bef542e5f4aa9d3db5559e1eb064eabaad42dadcbfab71
+  next@15.5.31: 0c4712b2aeae8358fbc55e8dd767b867dafc0036e7b0fb99afe8446317786fc9
 
 importers:
 
@@ -196,7 +196,7 @@ importers:
         version: 4.3.2(@types/node@22.20.8)
       better-auth:
         specifier: ^1.7.30
-        version: 1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(next@15.5.31(patch_hash=20155c73e48def6719bef542e5f4aa9d3db5559e1eb064eabaad42dadcbfab71)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(pg@8.23.1)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))
+        version: 1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(next@15.5.31(patch_hash=0c4712b2aeae8358fbc55e8dd767b867dafc0036e7b0fb99afe8446317786fc9)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(pg@8.23.1)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -211,7 +211,7 @@ importers:
         version: 1.90.0(@types/react@19.3.3)(react@19.1.10)
       next:
         specifier: 15.5.31
-        version: 15.5.31(patch_hash=20155c73e48def6719bef542e5f4aa9d3db5559e1eb064eabaad42dadcbfab71)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+        version: 15.5.31(patch_hash=0c4712b2aeae8358fbc55e8dd767b867dafc0036e7b0fb99afe8446317786fc9)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
       nodemailer:
         specifier: ^10.6.7
         version: 10.6.7
@@ -7193,7 +7193,7 @@ snapshots:
 
   baseline-browser-mapping@2.11.44: {}
 
-  better-auth@1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(next@15.5.31(patch_hash=20155c73e48def6719bef542e5f4aa9d3db5559e1eb064eabaad42dadcbfab71)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(pg@8.23.1)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))):
+  better-auth@1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(next@15.5.31(patch_hash=0c4712b2aeae8358fbc55e8dd767b867dafc0036e7b0fb99afe8446317786fc9)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(pg@8.23.1)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))):
     dependencies:
       '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/drizzle-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))
@@ -7215,7 +7215,7 @@ snapshots:
     optionalDependencies:
       drizzle-kit: 0.31.11
       drizzle-orm: 0.45.4(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
-      next: 15.5.31(patch_hash=20155c73e48def6719bef542e5f4aa9d3db5559e1eb064eabaad42dadcbfab71)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+      next: 15.5.31(patch_hash=0c4712b2aeae8358fbc55e8dd767b867dafc0036e7b0fb99afe8446317786fc9)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
       pg: 8.23.1
       react: 19.1.10
       react-dom: 19.1.10(react@19.1.10)
@@ -8510,7 +8510,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next@15.5.31(patch_hash=20155c73e48def6719bef542e5f4aa9d3db5559e1eb064eabaad42dadcbfab71)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10):
+  next@15.5.31(patch_hash=0c4712b2aeae8358fbc55e8dd767b867dafc0036e7b0fb99afe8446317786fc9)(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10):
     dependencies:
       '@next/env': 15.5.31
       '@swc/helpers': 0.5.15
