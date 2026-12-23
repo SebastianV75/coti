@@ -279,9 +279,9 @@ describe("todayList", () => {
   it("money to collect leads before its reminder is due, and then there is nothing to postpone", () => {
     const accepted = q({ id: "accepted", status: "accepted", followUpAt: later });
     const sent = q({ id: "sent", status: "sent", followUpAt: due });
-    expect(todayList([sent, accepted], NOW).map((i) => [i.quote.id, i.due])).toEqual([["accepted", false], ["sent", true]]);
+    expect(todayList([sent, accepted], NOW).map((i) => i.quote.id)).toEqual(["accepted", "sent"]);
     const finished = q({ id: "finished", status: "finished", followUpAt: later, finishedAt: "2026-12-11T16:00:00Z" });
-    expect(todayList([finished], NOW)).toMatchObject([{ kind: "balance", due: false, daysSinceSent: 1 }]);
+    expect(todayList([finished], NOW)).toMatchObject([{ kind: "balance", daysSinceSent: 1 }]);
   });
 
   it("is empty when nothing waits for the contractor", () => {

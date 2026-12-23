@@ -341,16 +341,30 @@ test.describe("Dashboard (/)", () => {
       await expect(page.getByTestId("today").getByText(q.folio)).toHaveCount(0);
     });
 
-    test("a postponed deposit is still pending: it stays in Hoy, with nothing left to postpone", async ({ page }) => {
+    test("a deposit is asked for or marked, never postponed, even with its reminder overdue", async ({ page }) => {
       await expireFollowUp(accepted.id, "accepted");
       await page.goto("/");
       const row = page.getByTestId("today").getByRole("listitem").filter({ hasText: accepted.folio });
       await openRow(row);
-      await row.getByRole("button", { name: /Posponer 2 días/ }).click();
-      await expect(page.getByText(/Seguimiento de .* pospuesto/)).toBeVisible();
-      await expect(row).toContainText("Falta el anticipo");
-      await expect(row.getByRole("button", { name: /Posponer/ })).toHaveCount(0);
       await expect(row.getByRole("button", { name: /Ya recibí el anticipo/ })).toBeVisible();
+      await expect(row.getByRole("link", { name: /^Pedir el anticipo/ })).toBeVisible();
+      await expect(row.getByRole("button", { name: /Posponer/ })).toHaveCount(0);
+    });
+
+    test("a postponed quote comes back to Hoy as soon as the client accepts it", async ({ page, request }) => {
+      const q = await createQuote(request);
+      await expireFollowUp(q.id, "sent");
+      await page.goto("/");
+      const row = page.getByTestId("today").getByRole("listitem").filter({ hasText: q.folio });
+      await openRow(row);
+      await row.getByRole("button", { name: /Posponer 2 días/ }).click();
+      await expect(row).toHaveCount(0);
+      await expireFollowUp(q.id, "accepted");
+      // Another postponed one refreshes the list without loading the page again.
+      const other = page.getByTestId("today").getByRole("listitem").filter({ hasText: sent.folio });
+      await openRow(other);
+      await other.getByRole("button", { name: /Posponer 2 días/ }).click();
+      await expect(row).toContainText("Falta el anticipo");
     });
 
     test("if the API rejects postponing, the row stays and the reason is explained", async ({ page, request, allowConsole }) => {

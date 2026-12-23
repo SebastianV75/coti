@@ -157,7 +157,8 @@ export default function TodayList({ items }: { items: Item[] }) {
                         </AppLink>
                         <div className="flex flex-wrap gap-2">
                           <Actions item={item} />
-                          {item.due && item.kind !== "draft" && (
+                          {/* A deposit or a balance is still owed: it is asked for or marked, not postponed. */}
+                          {item.kind === "follow-up" && (
                             <Button
                               variant="ghost-muted"
                               className="px-4 max-sm:flex-1"

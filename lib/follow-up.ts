@@ -318,11 +318,10 @@ export function nextStep<Q extends ForFollowUp>(quotes: readonly Q[], now: Date 
 
 /* ---------- "Hoy" on the dashboard ---------- */
 
-/** Something that waits for the contractor today. `due`: its follow-up date has arrived, so it can be postponed. */
+/** Something that waits for the contractor today. */
 export type TodayItem<Q extends ForFollowUp = Quote> = {
   quote: Q;
   kind: "deposit" | "balance" | "follow-up" | "draft";
-  due: boolean;
   /** Calendar days since it was sent, finished or, a draft, made. */
   daysSinceSent: number;
   /** "Enviada hace 4 días" or "La hiciste ayer y no la mandaste". */
@@ -335,19 +334,17 @@ export type TodayItem<Q extends ForFollowUp = Quote> = {
  * due. Empty when nothing is waiting: then `nextStep` says what can be done.
  */
 export function todayList<Q extends ForFollowUp>(quotes: readonly Q[], now: Date = new Date()): TodayItem<Q>[] {
-  const waiting = (quote: Q, daysSinceSent: number, due: boolean): TodayItem<Q> => ({
+  const waiting = (quote: Q, daysSinceSent: number): TodayItem<Q> => ({
     quote,
     kind: quote.status === "accepted" ? "deposit" : quote.status === "finished" ? "balance" : "follow-up",
-    due,
     daysSinceSent,
     detail: followUpStatus(quote.status, daysSinceSent),
   });
   const items: TodayItem<Q>[] = [
-    ...pendingFollowUps(quotes, now).map((p) => waiting(p.quote, p.daysSinceSent, true)),
+    ...pendingFollowUps(quotes, now).map((p) => waiting(p.quote, p.daysSinceSent)),
     ...forgottenDrafts(quotes, now).map((d) => ({
       quote: d.quote,
       kind: "draft" as const,
-      due: true,
       daysSinceSent: d.days,
       detail: draftDetail(d.days, d.hours),
     })),
@@ -359,5 +356,5 @@ export function todayList<Q extends ForFollowUp>(quotes: readonly Q[], now: Date
   if (step.kind !== "deposit" && step.kind !== "balance") return items;
   const today = mxDay(now) ?? "";
   const since = mxDay((step.kind === "balance" && step.quote.finishedAt) || sentDate(step.quote)) ?? today;
-  return [waiting(step.quote, Math.max(0, diffDays(since, today)), false), ...items];
+  return [waiting(step.quote, Math.max(0, diffDays(since, today))), ...items];
 }
