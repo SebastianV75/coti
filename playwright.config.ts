@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
-import webpush from "web-push";
 import { BASE_URL, MAIL_URL, DATABASE_URL, PORT, SMTP_PORT } from "./e2e/env";
+import { serverEnv } from "./e2e/server-env.mjs";
 
 // Chromium with a fake microphone: lets us test the voice note recording
 // without hardware or interactive permissions.
@@ -11,11 +11,10 @@ const fakeMic = {
   ],
 };
 
-// Throwaway notification keys: nothing is sent (no test leaves a device subscribed when accepting).
-const vapid = webpush.generateVAPIDKeys();
-
 export default defineConfig({
   testDir: "./e2e",
+  // Walkthroughs of scripts/verify.sh, with their own config.
+  testIgnore: "verify/**",
   outputDir: "./test-results",
   // One server and one database, but each worker signs up its own account and business with its own
   // seed (see `account` in e2e/base.ts), so tests in different workers never touch the same data.
@@ -81,38 +80,6 @@ export default defineConfig({
     timeout: 300_000,
     stdout: "ignore",
     stderr: "pipe",
-    env: {
-      DATABASE_URL,
-      BETTER_AUTH_SECRET: "only-for-the-e2e-tests-0123456789",
-      COTI_URL_PUBLICA: BASE_URL,
-      SMTP_URL: `smtp://127.0.0.1:${SMTP_PORT}`,
-      COTI_CORREO_DE: "Coti <coti@ejemplo.mx>",
-      VAPID_PUBLIC_KEY: vapid.publicKey,
-      VAPID_PRIVATE_KEY: vapid.privateKey,
-      VAPID_SUBJECT: "mailto:coti@ejemplo.mx",
-      // No key and in demo mode: the app reads the note with simple rules (lib/demo.ts), with no external network.
-      ANTHROPIC_API_KEY: "",
-      COTI_MODO_DEMO: "true",
-      NEXT_TELEMETRY_DISABLED: "1",
-      // Tests do not send analytics, even if there is a key in .env.
-      NEXT_PUBLIC_POSTHOG_KEY: "",
-      PORT: String(PORT),
-      // The suite makes many POST/PATCH requests in a row from localhost: the
-      // lib/security limits are raised only here. The production defaults do not change.
-      COTI_TRUST_PROXY: "false",
-      COTI_RATE_CREATE: "1000/60",
-      COTI_RATE_WRITE: "1000/60",
-      COTI_RATE_READ: "10000/60",
-      COTI_RATE_PAGE: "10000/60",
-      COTI_RATE_ACCESS: "1000/60",
-      COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY: "10000",
-      COTI_MAX_AGENT_RUNS_PER_HOUR: "10000",
-      COTI_MAX_AGENT_RUNS_PER_DAY: "10000",
-      COTI_MAX_AGENT_RUNS_PER_BUSINESS_HOUR: "10000",
-      COTI_MAX_AGENT_RUNS_PER_NEW_BUSINESS_DAY: "10000",
-      COTI_AGENT_NEW_BUSINESS_PCT: "100",
-      COTI_AGENT_PER_BUSINESS: "50",
-      COTI_AGENT_QUEUE: "50",
-    },
+    env: serverEnv({ port: PORT, smtpPort: SMTP_PORT, databaseUrl: DATABASE_URL }),
   }],
 });
