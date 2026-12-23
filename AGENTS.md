@@ -16,6 +16,7 @@ Guide for coding agents working on Coti (Next.js 15, Drizzle, Postgres). For wha
 - `pnpm test:unit` (about 16 s): Vitest with PGlite and the real route handlers. No Postgres needed.
 - E2E needs Postgres from `docker compose up -d`. Run one spec on its own port: `E2E_PORT=<port> pnpm exec playwright test e2e/quote.spec.ts`.
 - `pnpm build` before pushing anything that touches routes or config.
+- To check a change or reproduce a report in the real app, follow the skill [verify-coti](.claude/skills/verify-coti/SKILL.md) (`scripts/verify.sh`).
 
 ## Tests
 

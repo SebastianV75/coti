@@ -1,0 +1,67 @@
+---
+name: verify-coti
+description: Check that a change in Coti works in the real app, not only in the tests. Use it before opening a PR that touches a screen or a flow, to reproduce a bug report, and to confirm a fix, as the contractor and as their client, on a phone.
+---
+
+# Verify Coti
+
+`scripts/verify.sh` starts Coti isolated (own port, own Postgres, sample data) and walks it in a real browser. Run it from the root of your worktree. It needs no `.env` and never reaches production: emails stay in a local server, there are no AI keys (demo mode) and the browser of the walkthroughs blocks every external site.
+
+## Steps
+
+```bash
+scripts/verify.sh doctor   # what is missing, and the command that fixes it
+scripts/verify.sh check    # typecheck and lint
+scripts/verify.sh test     # unit tests; or only some: test tests/unit/discount.test.ts
+scripts/verify.sh up       # build and start; prints the URL and how to sign in
+scripts/verify.sh walk     # main flows on a phone, with captures
+scripts/verify.sh down     # always, also when something failed
+```
+
+1. **Look up the flow you touched** in the map: [contractor](features/contractor.md) or [client](features/client.md). It says how to get there, what must be seen and which test covers it.
+2. **Walk it.** If `walk` does not go through your change, write your own walkthrough (below).
+3. **Open the captures and look at them.** A passing walkthrough says that the texts were there, not that the screen looks right. Look for cut or covered text, wrong amounts and leftovers of the previous state. The design rules are in [DESIGN.md](../../../DESIGN.md).
+4. **Run the specs of the flow**: `scripts/verify.sh e2e e2e/client.spec.ts --project=mobile`. That project only runs the tests tagged `@mobile` or `@smoke`; without `--project` everything runs.
+5. **`down`**, and report what you walked, what you saw and what you did not check.
+
+If the code changes after `up`, `walk` and `e2e` refuse to run: `up` again rebuilds and restarts with fresh data.
+
+## Reproduce a report or check a fix
+
+Write the steps of the report as a walkthrough in `e2e/verify/scratch-<name>.spec.ts` (git ignores them) and run it with `scripts/verify.sh walk scratch-<name>`:
+
+```ts
+import { ID } from "../seed";
+import { capture, createQuote, expect, test } from "./base";
+
+test("the client sees the total", async ({ page, client, request }) => {
+  const quote = await createQuote(request); // or a known one: ID.enviada, ID.aceptada, ID.pagada…
+  await page.goto(`/cotizacion/${quote.id}`); // `page` is the contractor, signed in
+  await client.goto(`/pagar/${ID.enviada}`); // `client` has no session
+  await expect(client.getByRole("button", { name: "Acepto la cotización" })).toBeVisible();
+  await capture(client, "client-total"); // captures/client-total.png; { fullPage: true } for the whole page
+});
+```
+
+See it fail before the fix, keep that capture (`mv captures before` in the evidence folder), apply the fix, `up`, and see it pass. Then turn it into a permanent test: a rule goes to `tests/unit`, a UI flow to `e2e/`. Helpers to reach other states (expired, visited, overdue) are in `e2e/data.ts`.
+
+To drive it by hand with a browser tool, use the URL and the account that `up` prints. `walk` puts the sample data back, so do not run it halfway through.
+
+## Evidence
+
+`~/.cache/agent-scratch/coti-verify-<task>/`, where the task is the branch or `COTI_VERIFY_TASK`: `captures/`, `logs/` (build, app, unit…) and `failures/` with the Playwright trace. `walk` without arguments empties `captures/` first. Sample data only, so captures can go in the PR. `clean` deletes the folder of this task once the evidence is no longer needed.
+
+## Good to know
+
+- `check`, `test`, `up`, `walk` and `e2e` take turns with other heavy jobs through `~/.cache/agent-scratch/heavy-build.lock`. "waiting" is normal; do not delete the lock.
+- Do not run `pnpm dev` or `pnpm build` in the same worktree while the app is up: they write to the same `.next`.
+- What this does not check: the real AI, transcription, email delivery, push notifications and WhatsApp itself. Say so if your change depends on them.
+- In full-page captures the bar pinned to the bottom appears in the middle of the page. It is an effect of the capture.
+- A bug in the app that is not yours is reported, not fixed on the way.
+
+## Keep it working
+
+- **A flow changes** (text, step, route): in the same PR, update its row in `features/` and its step in `e2e/verify/walk.spec.ts`. A new main flow gets a row and a step.
+- **The walkthrough and the app disagree**: decide which one is wrong. If the app changed on purpose, fix the walkthrough; if not, it is a regression. Never loosen a check to make it pass.
+- **The app needs a new variable** or talks to a new service: add it to `e2e/server-env.mjs`, empty if it could reach the real one.
+- **The same mistake happens twice**: make it impossible to repeat, with the first that fits: a lint rule, a unit test, a check in `verify.sh`, a step in `walk.spec.ts`. Only if none does, a line in "Good to know".
