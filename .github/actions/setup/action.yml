@@ -10,22 +10,22 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@v4
-    - uses: actions/setup-node@v4
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
       with:
         node-version: 22
         cache: pnpm
     - run: pnpm install --frozen-lockfile
       shell: bash
     - if: inputs.next-cache == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: .next/cache
         # A new key per source change; restore-keys picks the latest cache of the same lockfile.
         key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'public/**', 'assets/**', 'next.config.ts', 'middleware.ts') }}
         restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
     - if: inputs.playwright == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}

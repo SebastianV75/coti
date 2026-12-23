@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           next-cache: "true"
@@ -37,7 +37,7 @@ jobs:
         env:
           NEXT_PUBLIC_POSTHOG_KEY: ""
           NEXT_TELEMETRY_DISABLED: "1"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: next-build
           path: |
@@ -68,11 +68,11 @@ jobs:
           - 5433:5432
         options: --health-cmd "pg_isready -U coti" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           playwright: "true"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: next-build
           path: .next
@@ -80,7 +80,7 @@ jobs:
         env:
           E2E_PREBUILT: "1"
       # Also when it passes: a flaky test keeps the trace of its failed first attempt.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-${{ matrix.project }}-${{ matrix.shard }}
@@ -107,13 +107,13 @@ jobs:
           echo "shards: $RESULT"
           [ "$RESULT" = success ]
       # Marker for image.yml: these exact files (git tree) passed the whole suite.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Mark this tree as tested
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "$tree" > e2e-passed.txt
           echo "tree=$tree" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: e2e-passed-${{ env.tree }}
           path: e2e-passed.txt
