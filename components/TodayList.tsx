@@ -1,0 +1,257 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { toast } from "sonner";
+import { BanknoteIcon, ChevronDownIcon, ChevronRightIcon, CircleCheckBigIcon, PhoneIcon, SendIcon } from "lucide-react";
+import { useRefresh } from "@/lib/client/refresh";
+import AppLink from "@/components/AppLink";
+import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
+import { MarkPaidButton, ReminderButton } from "@/components/QuoteShortcuts";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
+import { normalizePhone } from "@/lib/client-details";
+import { apiError } from "@/lib/client/api-error";
+import { longDate, money2 } from "@/lib/format";
+import { followUpStatus, POSTPONE_DAYS, type TodayItem } from "@/lib/follow-up";
+import { balanceOf } from "@/lib/job-progress";
+import { adviceFor, adviceText } from "@/lib/quote-views";
+import type { QuoteSummary } from "@/lib/quote-summary";
+import { cn } from "@/lib/utils";
+import { telLink } from "@/lib/whatsapp";
+
+/** How long the postponed row takes to close. */
+const EXIT_MS = 220;
+
+type Item = TodayItem<QuoteSummary>;
+
+/**
+ * "Hoy" on the dashboard: everything that waits for the contractor in a single list, with the next step first and
+ * already open (lib/follow-up.ts → todayList). Only one row is open at a time, so there is a single blue button.
+ */
+export default function TodayList({ items }: { items: Item[] }) {
+  const refresh = useRefresh();
+  const uid = useId();
+  const list = useRef<HTMLUListElement>(null);
+  const [postponed, setPostponed] = useState<ReadonlySet<string>>(new Set());
+  // Row being closed: it stays mounted for as long as the animation lasts and then leaves the list.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  // undefined until one is tapped: the first one is open. null: they closed them all.
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+
+  const visible = items.filter((i) => !postponed.has(i.quote.id));
+  const staying = visible.filter((i) => !leaving.has(i.quote.id));
+  // If the open one was handled and left the list, the next step takes its place.
+  const open = chosen === null || staying.some((i) => i.quote.id === chosen) ? chosen : staying[0]?.quote.id;
+
+  async function postpone(q: QuoteSummary) {
+    const next = staying[staying.findIndex((i) => i.quote.id === q.id) + 1] ?? staying.find((i) => i.quote.id !== q.id);
+    if (next) list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(next.quote.id)}"]`)?.focus({ preventScroll: true });
+    // The row closes on tap; if the server does not save it, it comes back and a notice is shown.
+    setLeaving((prev) => new Set(prev).add(q.id));
+    const close = setTimeout(() => setPostponed((prev) => new Set(prev).add(q.id)), EXIT_MS);
+    const goBack = () => {
+      clearTimeout(close);
+      const without = (prev: ReadonlySet<string>) => new Set([...prev].filter((id) => id !== q.id));
+      setLeaving(without);
+      setPostponed(without);
+    };
+    try {
+      const res = await fetch(`/api/quotes/${q.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postponeDays: POSTPONE_DAYS }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { quote?: { followUpAt?: string } };
+        toast.success(`Seguimiento de ${clientName(q)} pospuesto`, {
+          description: data.quote?.followUpAt
+            ? `Te lo recordamos el ${longDate(data.quote.followUpAt)}.`
+            : `Te lo recordamos en ${POSTPONE_DAYS} días.`,
+        });
+        refresh();
+      } else {
+        goBack();
+        toast.error("No se pudo posponer", { description: await apiError(res, "Inténtalo otra vez.") });
+      }
+    } catch {
+      goBack();
+      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
+    }
+  }
+
+  return (
+    <Card className="gap-0 py-0 shadow-lg" data-testid="today">
+      <CardHeader className={cn("py-4", visible.length > 0 && "border-b [.border-b]:pb-4")}>
+        <CardTitle as="h2">Hoy</CardTitle>
+        {staying.length > 0 && (
+          <CardAction className="type-caption tnum self-center text-muted-foreground">
+            {staying.length} {staying.length === 1 ? "pendiente" : "pendientes"}
+          </CardAction>
+        )}
+      </CardHeader>
+
+      {visible.length === 0 ? (
+        <p role="status" className="type-body-sm -mt-1 flex animate-fade-in items-center gap-2 px-4 pb-4 text-muted-foreground sm:px-6">
+          <CircleCheckBigIcon aria-hidden className="size-4 shrink-0 text-success" />
+          Al día: nadie espera tu mensaje.
+        </p>
+      ) : (
+        <ul ref={list} className="divide-y">
+          {visible.map((item, i) => {
+            const q = item.quote;
+            const on = q.id === open;
+            const gone = leaving.has(q.id);
+            return (
+              <li
+                key={q.id}
+                inert={gone || undefined}
+                className={cn("grid transition-[grid-template-rows,opacity] ease-out", gone ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]")}
+                style={{ transitionDuration: `${EXIT_MS}ms` }}
+              >
+                <div className="min-h-0 min-w-0 overflow-hidden">
+                  <h3>
+                    <button
+                      type="button"
+                      data-row={q.id}
+                      aria-expanded={on}
+                      aria-controls={`${uid}-${q.id}`}
+                      onClick={() => setChosen(on ? null : q.id)}
+                      className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 text-left transition-colors duration-120 ease-out focus-visible:-outline-offset-3! active:bg-secondary [@media(hover:hover)]:hover:bg-muted sm:px-6"
+                    >
+                      <span className="type-heading truncate text-foreground">{clientName(q)}</span>
+                      <span className="type-heading tnum text-foreground">{money2(q.total)}</span>
+                      <ChevronDownIcon
+                        aria-hidden
+                        className={cn("size-5 text-muted-foreground transition-[rotate] duration-200 ease-out", on && "rotate-180")}
+                      />
+                      <span className={cn("type-body-sm col-span-full", i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                        {/* The next step carries the mark, as on the quote. */}
+                        <span className={cn(i === 0 && "mark-highlight")}>{reason(item)}</span>
+                      </span>
+                    </button>
+                  </h3>
+                  <div
+                    id={`${uid}-${q.id}`}
+                    // Closed it is also invisible: its buttons leave the keyboard and the screen reader.
+                    className={cn(
+                      "grid transition-[grid-template-rows,visibility] duration-200 ease-out",
+                      on ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]"
+                    )}
+                  >
+                    <div className="min-h-0 min-w-0 overflow-hidden">
+                      <div className="flex flex-col gap-3 px-4 pt-0.5 pb-4 sm:px-6">
+                        <AppLink
+                          href={`/cotizacion/${q.id}`}
+                          aria-label={`Ver cotización ${q.folio} de ${clientName(q)}`}
+                          className="type-caption tnum -my-2 flex min-h-11 items-center gap-1 self-start text-muted-foreground hover:text-foreground"
+                        >
+                          <span>
+                            <span className="font-semibold text-primary-text">Ver cotización</span> {q.folio}
+                            {item.kind === "follow-up" && adviceText(q) && ` · ${followUpStatus("sent", item.daysSinceSent)}`}
+                          </span>
+                          <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
+                        </AppLink>
+                        <div className="flex flex-wrap gap-2">
+                          <Actions item={item} />
+                          {item.due && item.kind !== "draft" && (
+                            <Button
+                              variant="ghost-muted"
+                              className="px-4"
+                              aria-label={`Posponer ${POSTPONE_DAYS} días el seguimiento de ${clientName(q)}`}
+                              onClick={() => void postpone(q)}
+                            >
+                              Posponer {POSTPONE_DAYS} días
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+const clientName = (q: QuoteSummary) => q.client.name || "Cliente sin nombre";
+
+/** Why it is on the list, in one line. */
+function reason({ kind, quote: q, detail }: Item): string {
+  if (kind === "deposit") return `Aceptó. Falta el anticipo de ${money2(q.deposit)}.`;
+  if (kind === "balance") return `Terminaste el trabajo. Falta el saldo de ${money2(balanceOf(q))}.`;
+  if (kind === "draft") return `${detail}.`;
+  return adviceText(q) ?? `${detail}. No ha respondido.`;
+}
+
+/** On phones the first button takes the whole row; the second one shares the next with "Posponer". */
+const FIRST = "max-sm:w-full";
+const SECOND = "max-sm:flex-1";
+
+function Actions({ item: { kind, quote: q } }: { item: Item }) {
+  const name = clientName(q);
+  const wa = (text: string, label: string, first: boolean) => (
+    <ReminderButton
+      quote={q}
+      label={`${label} a ${name}`}
+      variant={first ? "default" : "outline"}
+      className={first ? FIRST : SECOND}
+      icon={<WhatsAppIcon data-icon="inline-start" />}
+    >
+      {text}
+    </ReminderButton>
+  );
+  const inQuote = (text: string, label: string, icon: React.ReactNode, first: boolean) => (
+    <Button asChild variant={first ? "default" : "outline"} className={first ? FIRST : SECOND}>
+      <AppLink href={`/cotizacion/${q.id}`} aria-label={`${label} ${name}`}>
+        {icon}
+        {text}
+      </AppLink>
+    </Button>
+  );
+  // Without a number WhatsApp can reach, it would open a chat with no one: the quote is where it is added.
+  const phone = normalizePhone(q.client.phone) !== null;
+  const addPhone = (first: boolean) => inQuote("Agregar su teléfono", "Agregar su teléfono a", <PhoneIcon data-icon="inline-start" />, first);
+
+  if (kind === "draft") return inQuote("Terminar y mandar", "Terminar y mandar la cotización de", <SendIcon data-icon="inline-start" />, true);
+
+  if (kind === "deposit" || kind === "balance") {
+    const deposit = kind === "deposit";
+    const paid = (
+      <MarkPaidButton quote={q} variant={deposit ? "default" : "outline"} className={deposit ? FIRST : SECOND} name={name}>
+        <BanknoteIcon data-icon="inline-start" />
+        {deposit ? "Ya recibí el anticipo" : "Ya recibí el saldo"}
+      </MarkPaidButton>
+    );
+    return deposit ? (
+      <>
+        {paid}
+        {phone ? wa("Pedir el anticipo", "Pedir el anticipo", false) : addPhone(false)}
+      </>
+    ) : (
+      <>
+        {phone ? wa("Cobrar el saldo", "Cobrar el saldo", true) : addPhone(true)}
+        {paid}
+      </>
+    );
+  }
+
+  if (!phone) return addPhone(true);
+  const advice = adviceFor(q);
+  if (advice === "resend") return wa("Reenviar link", "Reenviar link", true);
+  if (advice === "remind") return wa("Mandar recordatorio", "Mandar recordatorio", true);
+  return (
+    <>
+      <Button asChild className={FIRST}>
+        <a href={telLink(q.client.phone)} aria-label={`Llamarle a ${name}`}>
+          <PhoneIcon data-icon="inline-start" />
+          Llamarle
+        </a>
+      </Button>
+      {wa("Recordatorio", "Mandar recordatorio", false)}
+    </>
+  );
+}

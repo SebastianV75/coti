@@ -18,11 +18,20 @@ export { default as Logo } from "@/components/Logo";
 
 type Section = "quotes" | "prices" | "business" | "help" | "newQuote";
 
-const NAV: { key: Section; href: string; label: string; icon: React.ReactNode }[] = [
+const NAV: { key: Section; href: string; label: string; short?: string; icon: React.ReactNode }[] = [
   { key: "quotes", href: "/", label: "Cotizaciones", icon: <ReceiptTextIcon /> },
-  { key: "prices", href: "/precios", label: "Mis precios", icon: <TagsIcon /> },
-  { key: "business", href: "/negocio", label: "Mi negocio", icon: <StoreIcon /> },
+  { key: "prices", href: "/precios", label: "Mis precios", short: "Precios", icon: <TagsIcon /> },
+  { key: "business", href: "/negocio", label: "Mi negocio", short: "Negocio", icon: <StoreIcon /> },
   { key: "help", href: "/ayuda", label: "Ayuda", icon: <CircleHelpIcon /> },
+];
+
+/** The phone's bar: the same sections with "Nueva" in the center, under the thumb. */
+const PHONE_NAV = [
+  // Its name starts with what is seen, so asking for it by voice works.
+  { ...NAV[0], label: "Inicio, cotizaciones", short: "Inicio" },
+  NAV[1],
+  { key: "newQuote", href: "/nueva", label: "Nueva cotización", short: "Nueva", icon: <PlusIcon strokeWidth={2.5} />, action: true },
+  ...NAV.slice(2),
 ];
 
 /** Initials of the responsible person ("Sebastián Valenzuela" → "SV"). */
@@ -40,24 +49,21 @@ function initials(name: string): string {
  * The app bar. On desktop (from `xl`), a fixed sidebar with the logo, "Nueva cotización", the
  * sections and the account at the bottom. On tablets and medium windows, all of that in the top bar with tabs.
  * On phones, like an app: on top only the logo (or "volver" on a detail screen) and at the bottom
- * the sections bar with the floating "Nueva cotización" button above it.
+ * the sections bar with "Nueva cotización" in the center.
  * - `cta="quiet"`: the view already has its blue button (the quote's next step, for
- *   example) and "Nueva cotización" stays secondary: outline on top, ink on the floating one.
+ *   example) and "Nueva cotización" stays secondary, with an outline. In the phone's bar it is always ink.
  * - `back`: detail or capture screen. On phones it replaces the logo with "volver" and removes the
  *   bottom bar, so the screen is only about that task and its save bar stays free.
- * - `title`: screen name next to the logo on phones, for screens that do not show their title large.
  * Without an account ready (Help or a broken link opened without a session) it only offers to sign in.
  */
 export default async function TopBar({
   active,
   cta = "primary",
   back,
-  title,
 }: {
   active?: Section;
   cta?: "primary" | "quiet";
   back?: { href: string; text: string; label: string };
-  title?: string;
 }) {
   const session = await currentSession();
   const business = session?.business?.onboarding ? session.business : undefined;
@@ -106,13 +112,6 @@ export default async function TopBar({
             >
               <Logo />
             </AppLink>
-            {/* Phone: where you are, next to the logo, if the page does not say it large. The marked tab already announces it. */}
-            {!back && title && (
-              <span aria-hidden className="type-heading -ml-2.5 flex min-w-0 items-center gap-2.5 text-foreground sm:hidden">
-                <span className="h-5 w-px bg-border" />
-                <span className="truncate">{title}</span>
-              </span>
-            )}
             <NavTabs items={NAV} active={active} className="hidden items-center gap-1 sm:flex" />
           </div>
 
@@ -173,20 +172,7 @@ export default async function TopBar({
           data-slot="app-bar"
           className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom,0px)] sm:hidden"
         >
-          {active !== "newQuote" && (
-            <Button
-              asChild
-              variant={cta === "primary" ? "default" : "inverse"}
-              data-floating=""
-              className="absolute right-4 bottom-[calc(100%+0.75rem)] rounded-full pr-5"
-            >
-              <AppLink href="/nueva" aria-label="Nueva cotización">
-                <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
-                Nueva
-              </AppLink>
-            </Button>
-          )}
-          <NavTabs items={NAV} active={active} bar className="flex px-1" />
+          <NavTabs items={PHONE_NAV} active={active} bar className="flex px-1" />
         </div>
       )}
     </>

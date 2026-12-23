@@ -12,6 +12,7 @@ import {
   reminderMessage,
   greetingName,
   nextStep,
+  todayList,
 } from "@/lib/follow-up";
 import { questionLink, waLink, waPhone } from "@/lib/whatsapp";
 import { makeQuote } from "./helpers";
@@ -260,5 +261,36 @@ describe("nextStep", () => {
   it("counts the days a waiting client has had the quote", () => {
     const s = nextStep([q({ id: "w", status: "sent", followUpAt: later, sentAt: "2026-12-11T16:00:00Z" })], NOW);
     expect(s).toMatchObject({ kind: "waiting", daysSinceSent: 1 });
+  });
+});
+
+describe("todayList", () => {
+  const due = "2026-12-10T16:00:00Z";
+  const later = "2026-12-20T16:00:00Z";
+  const ids = (quotes: ReturnType<typeof q>[]) => todayList(quotes, NOW).map((i) => `${i.kind}:${i.quote.id}`);
+
+  it("puts the next step first and lists each quote once", () => {
+    const sent = q({ id: "sent", status: "sent", followUpAt: "2026-12-05T16:00:00Z" });
+    const accepted = q({ id: "accepted", status: "accepted", followUpAt: due });
+    const draft = q({ id: "draft", status: "draft" });
+    expect(ids([draft, sent, accepted])).toEqual(["deposit:accepted", "follow-up:sent", "draft:draft"]);
+  });
+
+  it("money to collect leads before its reminder is due, and then there is nothing to postpone", () => {
+    const accepted = q({ id: "accepted", status: "accepted", followUpAt: later });
+    const sent = q({ id: "sent", status: "sent", followUpAt: due });
+    expect(todayList([sent, accepted], NOW).map((i) => [i.quote.id, i.due])).toEqual([["accepted", false], ["sent", true]]);
+    const finished = q({ id: "finished", status: "finished", followUpAt: later, finishedAt: "2026-12-11T16:00:00Z" });
+    expect(todayList([finished], NOW)).toMatchObject([{ kind: "balance", due: false, daysSinceSent: 1 }]);
+  });
+
+  it("is empty when nothing waits for the contractor", () => {
+    expect(ids([])).toEqual([]);
+    expect(ids([
+      q({ id: "waiting", status: "sent", followUpAt: later, sentAt: "2026-12-11T16:00:00Z" }),
+      q({ id: "fresh", status: "draft", createdAt: "2026-12-12T15:30:00Z" }),
+      q({ id: "paid", status: "deposit_paid" }),
+      q({ id: "lost", status: "lost" }),
+    ])).toEqual([]);
   });
 });
