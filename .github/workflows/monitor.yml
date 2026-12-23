@@ -20,13 +20,13 @@ jobs:
     steps:
       - name: Check coti.sebasval.dev
         env:
-          URL: https://coti.sebasval.dev/api/health
+          URL: https://coti.sebasval.dev/api/health?check=services
         run: |
           # Three attempts 30 s apart, so an outage of a few seconds does not raise an alert.
-          # .aiEstado and .correo are the keys of versions before the rename to English.
+          # The second and third forms are what versions still in production may answer.
           for attempt in 1 2 3; do
             code=$(curl -sS -m 20 -o health.json -w '%{http_code}' "$URL" || true)
-            if [ "$code" = 200 ] && jq -e '.ok == true and (.aiStatus // .aiEstado) == "ok" and (.email // .correo) == true' health.json >/dev/null 2>&1; then
+            if [ "$code" = 200 ] && jq -e '.status == "ok" or (.ok == true and (.aiStatus // .aiEstado) == "ok" and (.email // .correo) == true)' health.json >/dev/null 2>&1; then
               echo "Production is healthy: $(cat health.json)"
               exit 0
             fi

@@ -70,6 +70,23 @@ test.describe("Landing page (/ signed out)", { tag: "@mobile" }, () => {
     await expect(page.getByRole("contentinfo").getByRole("link", { name: "Adriano Agulló" })).toBeVisible();
   });
 
+  test("serves robots.txt, the sitemap and a healthcheck that only says its status", async ({ client: page }) => {
+    const robots = await page.request.get("/robots.txt");
+    expect(robots.status()).toBe(200);
+    expect(await robots.text()).toContain("User-Agent: *");
+    const sitemap = await page.request.get("/sitemap.xml");
+    expect(sitemap.status()).toBe(200);
+    const text = await sitemap.text();
+    expect(text).toContain("/ayuda</loc>");
+    expect(text).not.toMatch(/\/(pagar|cotizacion)\//);
+    const health = await page.request.get("/api/health");
+    expect(await health.json()).toEqual({ status: "ok" });
+
+    // The brand in the footer is not a section of the page.
+    await page.goto("/");
+    await expect(page.getByRole("contentinfo").getByRole("heading", { name: "Coti", exact: true })).toHaveCount(0);
+  });
+
   test("help and legal texts carry the same footer, without overflowing", async ({ client: page }) => {
     for (const route of ["/ayuda", "/privacidad", "/terminos"]) {
       await page.goto(route);

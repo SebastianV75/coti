@@ -238,15 +238,17 @@ again) and change the domain.
 
 ```bash
 curl https://<domain>/api/health
-# {"ok":true,"version":"0.1.0","ai":true,"aiStatus":"ok","stt":"groq","db":"ok","email":true}
+# {"status":"ok"}
+curl "https://<domain>/api/health?check=services"
+# {"status":"ok"}
 ```
 
-- `db: "error"` (HTTP 503) → the database does not respond or does not have the tables.
-- `email: false` → `RESEND_API_KEY` with `COTI_CORREO_DE`, or `SMTP_URL`, is missing: nobody can sign in.
-- `ai: false` → the AI does not work or it is unknown; `aiStatus` says why:
-  - `no_key`: `ANTHROPIC_API_KEY` is missing.
-  - `key_rejected`: Anthropic does not accept it (expired, revoked or copied wrong). It has to be replaced and redeployed.
-  - `unchecked`: there was no clear answer from Anthropic; it is retried after a minute.
+- `error` (HTTP 503) → the database does not respond or does not have the tables.
+- `degraded` (only with `check=services`, HTTP 200) → sign-in or the AI do not work. It does not say which, on purpose:
+  - Email: `RESEND_API_KEY` with `COTI_CORREO_DE`, or `SMTP_URL`, is missing: nobody can sign in.
+  - AI: `ANTHROPIC_API_KEY` is missing, Anthropic does not accept it (replace it and redeploy) or there was no clear
+    answer from Anthropic (it is retried after a minute). The last two leave a `[coti] healthcheck: …` line in the
+    logs; a missing key does not, so check the variables of the running app.
 
 A good key is rechecked every 10 minutes. Whether the account has a balance is not checked: that failure shows up in the logs
 as `[coti] Anthropic <code>: …` when generating a quote.

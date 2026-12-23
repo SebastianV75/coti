@@ -6,7 +6,7 @@ import { setupDb } from "./helpers";
 setupDb();
 
 beforeEach(() => {
-  for (const k of ["ANTHROPIC_API_KEY", "GROQ_API_KEY", "COTI_STT", "SMTP_URL", "RESEND_API_KEY"]) vi.stubEnv(k, "");
+  for (const k of ["ANTHROPIC_API_KEY", "GROQ_API_KEY", "RESEND_API_KEY", "COTI_CORREO_DE", "SMTP_URL"]) vi.stubEnv(k, "");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -14,51 +14,67 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const get = (query = "") => GET(new Request(`http://localhost/api/health${query}`));
+const services = () => get("?check=services");
+const configured = (apiKey: string) => {
+  vi.stubEnv("ANTHROPIC_API_KEY", apiKey);
+  vi.stubEnv("SMTP_URL", "smtp://coti:secreta@correo.ejemplo.mx:587");
+};
+
 describe("GET /api/health", () => {
-  it("answers 200 with the status and without exposing secrets", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-secreta");
+  it("answers only the status, without asking the AI", async () => {
+    configured("sk-ant-secreta");
     vi.stubEnv("GROQ_API_KEY", "gsk_secreta");
-    vi.stubEnv("SMTP_URL", "smtp://coti:secreta@correo.ejemplo.mx:587");
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [] })));
-    const res = await GET();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await get();
     expect(res.status).toBe(200);
-    expect(await res.clone().text()).not.toMatch(/secreta|ejemplo\.mx/);
-    expect(await res.json()).toMatchObject({ ok: true, ai: true, aiStatus: "ok", stt: "groq", db: "ok", email: true });
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({ status: "ok" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("without keys it reports ai and email as false and respects COTI_STT", async () => {
-    vi.stubEnv("COTI_STT", "none");
-    expect(await (await GET()).json()).toMatchObject({ ai: false, aiStatus: "no_key", stt: "none", db: "ok", email: false });
+  it("with check=services says degraded without a key or without email, still with 200", async () => {
+    const res = await services();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "degraded" });
+
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-sin-correo");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [] })));
+    expect(await (await services()).json()).toEqual({ status: "degraded" });
+
+    configured("sk-ant-buena");
+    expect(await (await services()).json()).toEqual({ status: "ok" });
   });
 
   // Each test uses a different key: the result is remembered per key.
-  it("a rejected key is reported with 200, is logged and is not queried on every healthcheck", async () => {
+  it("a rejected key is degraded, is logged and is not queried on every healthcheck", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-vencida");
+    configured("sk-ant-vencida");
     const fetchMock = vi.fn(async () => Response.json({ error: { message: "invalid x-api-key" } }, { status: 401 }));
     vi.stubGlobal("fetch", fetchMock);
-    const res = await GET();
+    const res = await services();
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ ok: true, ai: false, aiStatus: "key_rejected" });
-    await GET();
+    expect(await res.json()).toEqual({ status: "degraded" });
+    await services();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("401"));
   });
 
   it("if Anthropic does not answer it keeps the last thing known about the key", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-sin-red");
+    configured("sk-ant-sin-red");
     const fetchMock = vi.fn<() => Promise<Response>>().mockRejectedValue(new Error("no network"));
     vi.stubGlobal("fetch", fetchMock);
     const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
-    expect(await (await GET()).json()).toMatchObject({ ok: true, ai: false, aiStatus: "unchecked" });
+    expect(await (await services()).json()).toEqual({ status: "degraded" });
 
     fetchMock.mockResolvedValueOnce(Response.json({ data: [] }));
     now.mockReturnValue(1_000_000 + 61_000);
-    expect(await (await GET()).json()).toMatchObject({ ai: true, aiStatus: "ok" });
+    expect(await (await services()).json()).toEqual({ status: "ok" });
 
     now.mockReturnValue(1_000_000 + 12 * 60_000);
-    expect(await (await GET()).json()).toMatchObject({ ai: true, aiStatus: "ok" });
+    expect(await (await services()).json()).toEqual({ status: "ok" });
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -66,11 +82,12 @@ describe("GET /api/health", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const db = getDb();
     setDb({ execute: () => Promise.reject(new Error("connect ECONNREFUSED 10.0.0.5:5432")) } as unknown as Db);
-    const res = await GET();
+    const res = await get();
+    const checked = await services();
     setDb(db);
     expect(res.status).toBe(503);
-    const text = await res.text();
-    expect(JSON.parse(text)).toMatchObject({ ok: false, db: "error" });
-    expect(text).not.toContain("10.0.0.5");
+    expect(await res.json()).toEqual({ status: "error" });
+    expect(checked.status).toBe(503);
+    expect(await checked.json()).toEqual({ status: "error" });
   });
 });
