@@ -125,7 +125,7 @@ export function useVoiceNote({
         setRecording(false);
         if (voice.size === 0) {
           setSeconds(0);
-          setError("No se grabó ningún sonido. Revisa que otra app no esté usando el micrófono o escribe la nota en el paso 3.");
+          setError("No se grabó ningún sonido. Revisa que otra app no esté usando el micrófono o escribe la nota aquí abajo.");
           return;
         }
         justRecorded.current = true;
@@ -142,7 +142,7 @@ export function useVoiceNote({
       turnOff();
       if (mine !== request.current) return;
       setError(
-        "No se pudo usar el micrófono. Dale permiso al navegador o escribe la nota en el paso 3."
+        "No se pudo usar el micrófono. Dale permiso al navegador o escribe la nota aquí abajo."
       );
     } finally {
       if (mine === request.current) setAsking(false);

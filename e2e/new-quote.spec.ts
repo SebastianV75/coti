@@ -547,7 +547,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Grabar nota de voz" }).click();
     const reason = page.getByRole("alert").filter({ hasText: "No se pudo usar el micrófono" });
-    await expect(reason).toBeVisible();
+    await expect(reason).toHaveText("No se pudo usar el micrófono. Dale permiso al navegador o escribe la nota aquí abajo.");
     await expectInSight(reason);
     // Later than a double tap by accident.
     await page.waitForTimeout(700);
