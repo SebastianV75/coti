@@ -8,7 +8,8 @@ import type { Page } from "@playwright/test";
 // Walkthrough of someone who does not know Coti: signed out and with an email nobody has used.
 
 let n = 0;
-const newEmail = (project: string) => `nuevo-${project}-${Date.now()}-${++n}@ejemplo.mx`;
+// With --repeat-each two workers start the same test in the same millisecond: the worker goes in the address too.
+const newEmail = (project: string) => `nuevo-${project}-${process.env.TEST_PARALLEL_INDEX}-${Date.now()}-${++n}@ejemplo.mx`;
 
 async function signIn(page: Page, email: string) {
   await page.getByLabel("Correo").fill(email);
