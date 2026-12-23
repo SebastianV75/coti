@@ -189,9 +189,9 @@ describe("readFormDataLimited", () => {
   });
 });
 
-describe("next.config: body with middleware", () => {
-  it("the middleware body cap does not trim valid uploads (Next uses 10 MB by default)", () => {
-    const raw = String(nextConfig.experimental?.middlewareClientMaxBodySize ?? "");
+describe("next.config: body with the proxy", () => {
+  it("the proxy body cap does not trim valid uploads (Next uses 10 MB by default)", () => {
+    const raw = String(nextConfig.experimental?.proxyClientMaxBodySize ?? "");
     const mb = Number(raw.match(/^(\d+)mb$/)?.[1]);
     expect(mb * 1024 * 1024).toBeGreaterThan(MAX_BODY_BYTES);
   });

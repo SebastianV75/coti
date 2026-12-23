@@ -46,7 +46,7 @@ test.describe("Nonexistent routes", () => {
   });
 });
 
-// Next loses bodies that arrive in pieces when the middleware runs on Node.js, unless it is patched (pnpm-workspace.yaml).
+// Next 15 lost bodies that arrive in pieces when the proxy runs on Node.js. Fixed since 16.2; this keeps it that way.
 test("large photos arrive whole", { tag: "@smoke" }, async ({ request }) => {
   const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(9 * 1024 * 1024)]);
   const form = new FormData();

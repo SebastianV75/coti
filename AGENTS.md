@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guide for coding agents working on Coti (Next.js 15, Drizzle, Postgres). For what the product does and how to run it, see [README.md](README.md); for deployment, [docs/deploy.md](docs/deploy.md); for design rules, [DESIGN.md](DESIGN.md); for plans, [docs/roadmap.md](docs/roadmap.md). Do not duplicate them here.
+Guide for coding agents working on Coti (Next.js 16, Drizzle, Postgres). For what the product does and how to run it, see [README.md](README.md); for deployment, [docs/deploy.md](docs/deploy.md); for design rules, [DESIGN.md](DESIGN.md); for plans, [docs/roadmap.md](docs/roadmap.md). Do not duplicate them here.
 
 ## Map of `lib/`
 

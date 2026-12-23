@@ -22,7 +22,7 @@ runs:
       with:
         path: .next/cache
         # A new key per source change; restore-keys picks the latest cache of the same lockfile.
-        key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'public/**', 'assets/**', 'next.config.ts', 'middleware.ts') }}
+        key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'public/**', 'assets/**', 'next.config.ts', 'proxy.ts') }}
         restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
     - if: inputs.playwright == 'true'
       uses: actions/cache@v6
