@@ -155,6 +155,7 @@ test.describe("Mis precios (/precios)", () => {
     await expect(form.getByRole("alert")).toContainText("Sin conexión");
     await expectInSight(form.getByRole("alert"));
     await expect(form.getByLabel("Precio de venta")).toHaveValue("77");
+    await expect(form.getByLabel("Precio de venta")).toBeEditable();
     await expectNoHorizontalOverflow(page);
     await form.getByRole("button", { name: "Cancelar" }).click();
     await expect(form).toHaveCount(0);
@@ -274,6 +275,42 @@ test.describe("Mis precios (/precios)", () => {
     await validator.release();
     await expect(page.getByText("Cambios guardados.")).toBeVisible();
     await expect(row).toContainText(mx0(50));
+  });
+
+  test("nothing can be typed over a price that is being saved, not even while the validator downloads", { tag: "@mobile" }, async ({ page, request }, info) => {
+    const concept = `Sellado de domos ${info.project.name}`;
+    const made = await request.post("/api/catalogo", { data: { concept, category: "Pintura", unit: "m²", price: 40 } });
+    expect(made.ok()).toBe(true);
+    const validator = await holdValidator(page);
+    await page.goto("/precios");
+    const row = page.getByRole("button", { name: `Editar ${concept}` });
+    const form = page.getByRole("form", { name: `Editar ${concept}` });
+    const price = form.getByLabel("Precio de venta");
+    await row.click();
+    await form.getByRole("button", { name: "Nombre, categoría y unidad" }).click();
+    await price.fill("50");
+    await form.getByRole("button", { name: "Guardar cambios" }).click();
+    await validator.requested;
+
+    // Typed by hand: `fill` would wait for the field to be free.
+    await price.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("60");
+    await page.keyboard.press("Enter");
+    await expect(price).toHaveValue("50");
+    for (const field of ["Costo (opcional)", "Aumento %", "Concepto", "Categoría", "Unidad"]) {
+      await expect(form.getByLabel(field, { exact: true }), field).not.toBeEditable();
+    }
+
+    await validator.release();
+    await expect(page.getByText("Cambios guardados.")).toBeVisible();
+    await expect(form).toHaveCount(0);
+    await expect(row).toContainText(mx0(50));
+    // Once it is saved it can be changed again.
+    await row.click();
+    await price.fill("60");
+    await form.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(row).toContainText(mx0(60));
   });
 
   test("imports a pasted list with a preview of valid rows and rows with errors", async ({ page }, info) => {

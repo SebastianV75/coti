@@ -66,6 +66,8 @@ export default function ConceptForm({
   const [busy, setBusy] = useState<"checking" | "sending" | null>(null);
   // The save on its way. Until it is sent, "Cancelar" can still drop it.
   const saving = useRef<{ sent: boolean } | null>(null);
+  // What is typed after the tap on save would not be in what is sent, and would be lost when it closes.
+  const locked = busy !== null;
   const [more, setMore] = useState(false);
 
   const set = (field: FieldKey, value: string) =>
@@ -162,6 +164,7 @@ export default function ConceptForm({
           id={id("concept")}
           value={v.concept}
           onChange={(e) => set("concept", e.target.value)}
+          readOnly={locked}
           placeholder="Ej. Instalación de minisplit 1 ton"
           maxLength={CATALOG_LIMITS.concept}
           autoComplete="off"
@@ -178,6 +181,7 @@ export default function ConceptForm({
           id={id("category")}
           value={v.category}
           onChange={(e) => set("category", e.target.value)}
+          readOnly={locked}
           placeholder="Ej. Climas"
           list={`${uid}-categories`}
           maxLength={CATALOG_LIMITS.category}
@@ -201,6 +205,7 @@ export default function ConceptForm({
           id={id("unit")}
           value={v.unit}
           onChange={(e) => set("unit", e.target.value)}
+          disabled={locked}
           aria-invalid={errors.unit ? true : undefined}
           aria-describedby={describe("unit")}
         >
@@ -220,6 +225,7 @@ export default function ConceptForm({
           id={id("cost")}
           value={v.cost}
           onChange={(e) => set("cost", e.target.value)}
+          readOnly={locked}
           inputMode="decimal"
           placeholder="$0"
           autoComplete="off"
@@ -236,6 +242,7 @@ export default function ConceptForm({
           id={id("increase")}
           value={v.increase}
           onChange={(e) => set("increase", e.target.value)}
+          readOnly={locked}
           inputMode="decimal"
           placeholder="30"
           autoComplete="off"
@@ -254,6 +261,7 @@ export default function ConceptForm({
           id={id("price")}
           value={v.price}
           onChange={(e) => set("price", e.target.value)}
+          readOnly={locked}
           inputMode="decimal"
           placeholder="$0"
           autoComplete="off"
@@ -339,8 +347,8 @@ export default function ConceptForm({
             {busy === "sending" ? "Cerrar" : "Cancelar"}
           </Button>
         )}
-        <Button type="submit" className={onCancel ? "flex-1" : "max-sm:flex-1"} disabled={busy !== null} aria-busy={busy !== null}>
-          <BusyLabel busy={busy !== null}>{buttonText}</BusyLabel>
+        <Button type="submit" className={onCancel ? "flex-1" : "max-sm:flex-1"} disabled={locked} aria-busy={locked}>
+          <BusyLabel busy={locked}>{buttonText}</BusyLabel>
         </Button>
       </div>
     </form>
