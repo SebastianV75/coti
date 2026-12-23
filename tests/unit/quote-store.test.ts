@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { todayList } from "@/lib/follow-up";
 import { canTransition } from "@/lib/schemas";
 import {
   completeClientDetails,
@@ -193,6 +194,25 @@ describe("follow-up in the database", () => {
     await save(makeQuote({ id: "seg-4", status: "draft" }));
     expect(await postponeFollowUp(me(), "seg-4", 2)).toMatchObject({ ok: false, reason: "invalid", from: "draft" });
     expect(await postponeFollowUp(me(), "no-existe", 2)).toMatchObject({ ok: false, reason: "not_found" });
+  });
+
+  it("postponing a deposit moves its reminder, but it stays first in Hoy because it is still owed", async () => {
+    await save(makeQuote({ id: "seg-5", status: "sent", followUpAt: "2020-01-01T00:00:00Z" }));
+    await save(makeQuote({ id: "seg-6", status: "sent", followUpAt: "2020-01-01T00:00:00Z" }));
+    const today = async () => todayList(await listSummaries(me())).map((i) => `${i.kind}:${i.quote.id}`);
+
+    expect((await transitionQuote(me(), "seg-6", "accepted", canTransition)).ok).toBe(true);
+    expect(await today()).toEqual(["deposit:seg-6", "follow-up:seg-5"]);
+
+    const r = await postponeFollowUp(me(), "seg-6", 2);
+    if (!r.ok) throw new Error("it should have postponed");
+    expect(Date.parse(r.quote.followUpAt)).toBeGreaterThan(Date.now());
+    // Its kind is what keeps "Posponer" off the row (TodayList): only "follow-up" offers it.
+    expect(await today()).toEqual(["deposit:seg-6", "follow-up:seg-5"]);
+
+    // A reply does respect the date.
+    expect((await postponeFollowUp(me(), "seg-5", 2)).ok).toBe(true);
+    expect(await today()).toEqual(["deposit:seg-6"]);
   });
 });
 

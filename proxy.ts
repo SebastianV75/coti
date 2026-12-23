@@ -29,7 +29,7 @@ function reject(req: NextRequest, status: number, message: string, headers: Reco
   });
 }
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   // The PostHog proxy (next.config.ts) does not carry the session or spend the app's limits.
   if (pathname.startsWith("/ingest/")) {
@@ -63,8 +63,6 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // The limits are counted in Postgres, and `pg` does not run on Edge, the default here.
-  runtime: "nodejs",
   // Everything but static files (Next serves them at no cost). /ingest goes in full, also
   // what looks like a file, so that no request to PostHog goes out with the cookie.
   matcher: [

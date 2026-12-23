@@ -1,4 +1,5 @@
 import { BanknoteIcon, CalendarDaysIcon, HammerIcon, Undo2Icon } from "lucide-react";
+import Action from "@/components/quote-actions/Action";
 import Confirm from "@/components/quote-actions/Confirm";
 import StartDate from "@/components/StartDate";
 import { Button } from "@/components/ui/button";
@@ -52,15 +53,18 @@ export default function AfterDeposit({
         </Button>
       </Confirm>
     );
+    const tell = quote.startsOn !== undefined && quote.startsOn >= (mxDay(new Date()) ?? "") && !noPhone;
     return (
       <>
-        {started && finish}
-        {quote.startsOn && quote.startsOn >= (mxDay(new Date()) ?? "") && !noPhone && whatsApp("Avisarle la fecha", !started)}
-        <StartDate quote={quote} variant={quote.startsOn ? "outline" : "default"} size="lg" className="w-full" disabled={busy}>
-          <CalendarDaysIcon data-icon="inline-start" />
-          {quote.startsOn ? "Cambiar fecha de inicio" : "Poner fecha de inicio"}
-        </StartDate>
-        {!started && finish}
+        {started && <Action bar>{finish}</Action>}
+        {tell && <Action bar={!started}>{whatsApp("Avisarle la fecha", !started)}</Action>}
+        <Action bar={!started && !tell}>
+          <StartDate quote={quote} variant={quote.startsOn ? "outline" : "default"} size="lg" className="w-full" disabled={busy}>
+            <CalendarDaysIcon data-icon="inline-start" />
+            {quote.startsOn ? "Cambiar fecha de inicio" : "Poner fecha de inicio"}
+          </StartDate>
+        </Action>
+        {!started && <Action>{finish}</Action>}
       </>
     );
   }
@@ -68,24 +72,26 @@ export default function AfterDeposit({
   if (status === "finished") {
     return (
       <>
-        {whatsApp("Cobrar el saldo", true)}
-        <Confirm
-          title={`¿Ya recibiste ${money2(balance)}?`}
-          text="Revisa el depósito en tu banco, o cuenta el efectivo, antes de marcarlo. Si te equivocas, lo puedes corregir."
-          cancel="Todavía no"
-          action="Sí, ya lo recibí"
-          onConfirm={() => onChange("closed")}
-        >
-          <Button variant="outline" size="lg" className="w-full" disabled={busy} aria-busy={busy}>
-            <BanknoteIcon data-icon="inline-start" />
-            Ya recibí el saldo
-          </Button>
-        </Confirm>
+        <Action bar>{whatsApp("Cobrar el saldo", true)}</Action>
+        <Action bar>
+          <Confirm
+            title={`¿Ya recibiste ${money2(balance)}?`}
+            text="Revisa el depósito en tu banco, o cuenta el efectivo, antes de marcarlo. Si te equivocas, lo puedes corregir."
+            cancel="Todavía no"
+            action="Sí, ya lo recibí"
+            onConfirm={() => onChange("closed")}
+          >
+            <Button variant="outline" size="lg" className="w-full" disabled={busy} aria-busy={busy}>
+              <BanknoteIcon data-icon="inline-start" />
+              Ya recibí el saldo
+            </Button>
+          </Confirm>
+        </Action>
       </>
     );
   }
 
-  return noPhone ? null : <>{whatsApp("Agradecerle", false)}</>;
+  return noPhone ? null : <Action bar>{whatsApp("Agradecerle", false)}</Action>;
 }
 
 const UNDO: Partial<Record<QuoteStatus, { button: string; title: string; text: string }>> = {

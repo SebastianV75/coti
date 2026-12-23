@@ -315,3 +315,46 @@ export function nextStep<Q extends ForFollowUp>(quotes: readonly Q[], now: Date 
   if (paid) return { kind: "paid", quote: paid };
   return { kind: "new" };
 }
+
+/* ---------- "Hoy" on the dashboard ---------- */
+
+/** Something that waits for the contractor today. */
+export type TodayItem<Q extends ForFollowUp = Quote> = {
+  quote: Q;
+  kind: "deposit" | "balance" | "follow-up" | "draft";
+  /** Calendar days since it was sent, finished or, a draft, made. */
+  daysSinceSent: number;
+  /** "Enviada hace 4 días" or "La hiciste ayer y no la mandaste". */
+  detail: string;
+};
+
+/**
+ * What is pending today, once per quote: the next step first, then the overdue follow-ups and the forgotten drafts.
+ * An accepted quote without its deposit, or a finished job without its balance, leads even before its reminder is
+ * due. Empty when nothing is waiting: then `nextStep` says what can be done.
+ */
+export function todayList<Q extends ForFollowUp>(quotes: readonly Q[], now: Date = new Date()): TodayItem<Q>[] {
+  const waiting = (quote: Q, daysSinceSent: number): TodayItem<Q> => ({
+    quote,
+    kind: quote.status === "accepted" ? "deposit" : quote.status === "finished" ? "balance" : "follow-up",
+    daysSinceSent,
+    detail: followUpStatus(quote.status, daysSinceSent),
+  });
+  const items: TodayItem<Q>[] = [
+    ...pendingFollowUps(quotes, now).map((p) => waiting(p.quote, p.daysSinceSent)),
+    ...forgottenDrafts(quotes, now).map((d) => ({
+      quote: d.quote,
+      kind: "draft" as const,
+      daysSinceSent: d.days,
+      detail: draftDetail(d.days, d.hours),
+    })),
+  ];
+  const step = nextStep(quotes, now);
+  if (step.kind === "new") return items;
+  const lead = items.find((i) => i.quote === step.quote);
+  if (lead) return [lead, ...items.filter((i) => i !== lead)];
+  if (step.kind !== "deposit" && step.kind !== "balance") return items;
+  const today = mxDay(now) ?? "";
+  const since = mxDay((step.kind === "balance" && step.quote.finishedAt) || sentDate(step.quote)) ?? today;
+  return [waiting(step.quote, Math.max(0, diffDays(since, today))), ...items];
+}

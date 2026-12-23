@@ -381,6 +381,19 @@
     }
   }
   /*
+   * The same for the actions of a quote (QuoteActions), which stay at the bottom until the desktop layout.
+   * With the editor open they are hidden and its save bar takes their place.
+   */
+  html:has([data-slot="action-bar"]:not([hidden] *)) {
+    @media (width < 64rem) {
+      --app-bar: calc(4.5rem + 1px + env(safe-area-inset-bottom, 0px));
+      scroll-padding-bottom: calc(var(--app-bar) + 1rem);
+      body {
+        padding-bottom: var(--app-bar);
+      }
+    }
+  }
+  /*
    * Desktop (from xl): the top bar becomes the fixed sidebar (Sidebar). The body leaves its width
    * free, --sidebar-width, and there is no longer a bar height to reserve at the top.
    * Narrow (`data-sidebar="rail"`, SidebarToggle) it is 4rem: icons only.
@@ -433,14 +446,6 @@
   ::selection {
     background: var(--primary-soft);
     color: var(--primary-soft-foreground);
-  }
-}
-
-/* Without a layer so it beats the button utilities: the floating "Nueva cotización" would cover the save bar,
-   and next to an open form with its own blue button (`data-own-cta`) there would be two. */
-@media (width < 40rem) {
-  html:has([data-slot="sticky-bar"], [data-own-cta]) [data-floating] {
-    display: none;
   }
 }
 
@@ -608,25 +613,6 @@ html:has([data-pending]) [data-slot="topbar"]::after {
   }
   &::after {
     right: -8px;
-  }
-}
-
-/* Strip of metrics: cells of the same card separated by a line. Two columns on phones, four on desktop. */
-@utility stub-pad {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  & > :nth-child(even) {
-    border-left: 1px solid var(--border);
-  }
-  & > :nth-child(n + 3) {
-    border-top: 1px solid var(--border);
-  }
-  @media (min-width: 64rem) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    & > :nth-child(n + 2) {
-      border-left: 1px solid var(--border);
-      border-top: 0;
-    }
   }
 }
 

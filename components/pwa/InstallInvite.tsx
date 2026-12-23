@@ -39,7 +39,7 @@ export default function InstallInvite() {
   return (
     <section
       aria-label="Instalar Coti"
-      className="flex items-center gap-3 rounded-2xl border border-dashed border-cut bg-muted py-2 pl-4 pr-2"
+      className="flex items-center gap-3 rounded-2xl border bg-muted py-2 pl-4 pr-2"
     >
       {invite === "button" ? (
         <>

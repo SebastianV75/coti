@@ -148,7 +148,7 @@ export default function StartDateSheet({
           <p aria-live="polite" className="type-title min-h-7 text-foreground">
             {valid ? `Empieza el ${dayText(day)}` : ""}
           </p>
-          <div className="flex gap-2 border-t-[1.5px] border-dashed border-cut pt-5">
+          <div className="flex gap-2 border-t pt-5">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {busy ? "Cerrar" : "Cancelar"}
             </Button>

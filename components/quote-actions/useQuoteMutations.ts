@@ -41,7 +41,9 @@ export function useQuoteMutations(quote: Quote) {
     // While it saved, focus was moved somewhere else: it stays there.
     const at = document.activeElement;
     if (at && at !== document.body && !actionsRef.current?.contains(at) && !at.closest("[role=alertdialog]")) return;
-    actionsRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
+    // On phones, part of the actions are not in the bar.
+    const next = actionsRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])") ?? [];
+    Array.from(next).find((el) => el.getClientRects().length > 0)?.focus();
   }, [status, pending]);
 
   async function change(next: QuoteStatus) {

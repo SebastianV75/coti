@@ -146,10 +146,18 @@ export default function EditQuote({
       <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
         {header}
         {/* Hidden and not removed: an action that is waiting for the network keeps its state. */}
-        <div className={cn("w-full flex-wrap gap-2 sm:w-auto", open ? "hidden" : "flex")}>
-          <Button ref={openRef} variant="outline" className="h-11 grow sm:grow-0" onClick={openEditor}>
+        <div className={cn("flex-wrap gap-2", open ? "hidden" : "flex max-sm:contents")}>
+          {/* On phones it sits in the top bar, across from "volver": the ticket starts higher. */}
+          <Button
+            ref={openRef}
+            variant="outline"
+            className="h-11 max-sm:fixed max-sm:top-[calc(env(safe-area-inset-top,0px)+0.375rem)] max-sm:right-4 max-sm:z-30"
+            onClick={openEditor}
+          >
             <PencilIcon data-icon="inline-start" />
-            Editar cotización
+            <span>
+              Editar<span className="max-sm:sr-only"> cotización</span>
+            </span>
           </Button>
           {actions}
         </div>

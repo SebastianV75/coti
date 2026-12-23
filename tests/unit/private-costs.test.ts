@@ -1,7 +1,7 @@
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, type PDFRef } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { money2 } from "@/lib/format";
-import { estimatedProfit, forClient, pctOfPrice, noCosts, profitText } from "@/lib/profit";
+import { estimatedProfit, forClient, pctOfPrice, noCosts, profitShort, profitText } from "@/lib/profit";
 import { buildQuotePdf } from "@/lib/pdf";
 import { safeMessage } from "@/lib/pricing";
 import { reminderMessage } from "@/lib/follow-up";
@@ -69,6 +69,13 @@ describe("estimated profit (owner only)", () => {
     expect(pctOfPrice(35, 0)).toBe(100);
     expect(pctOfPrice(0, 20)).toBeNull();
     expect(profitText(0, 20)).not.toContain("%");
+  });
+
+  it("a row of the price list says what is earned, or what is lost below cost", () => {
+    expect(profitShort(35, 20)).toBe("Ganas $15.00 (43%)");
+    expect(profitShort(20, 20)).toBe("Ganas $0.00 (0%)");
+    expect(profitShort(90.1, 100)).toBe("Pierdes $9.90");
+    expect(profitShort(0, 0)).toBe("Ganas $0.00");
   });
 
   it("noCosts removes the costs without touching anything else or the original quote", () => {

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Result } from "axe-core";
 import type { Page, TestInfo } from "@playwright/test";
-import { expect, test, settled } from "./base";
+import { expect, test, settled, openAddPrices, openMoreActions } from "./base";
 import { ID, label } from "./seed";
 import { A11Y_BASELINE } from "./a11y-baseline";
 import { GUIDES } from "../lib/guides";
@@ -120,16 +120,23 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
   test("precios: reading and reviewing a photo", async ({ page }, info) => {
     await mockReading(page);
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await openAddPrices(page, /Foto, PDF o voz/);
     check("prices-reader", info.project.name, await review(page), info);
     await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(page.getByTestId("read-review")).toBeVisible();
     check("prices-review", info.project.name, await review(page), info);
   });
 
+  test("precios: changing a concept", async ({ page }, info) => {
+    await page.goto("/precios");
+    await page.getByTestId("concept").first().getByRole("button").click();
+    await page.getByRole("button", { name: "Nombre, categoría y unidad" }).click();
+    check("prices-edit", info.project.name, await review(page), info);
+  });
+
   test("nueva: agent console with the quote ready", async ({ page }, info) => {
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
+    await page.getByLabel("O escríbelo").fill("Impermeabilizar la azotea de Laura, 78 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
     check("new-quote-ready", info.project.name, await review(page), info);
@@ -149,7 +156,7 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
     allowConsole.push(/ERR_FAILED/);
     await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
     await page.goto("/nueva");
-    const note = page.getByLabel(/Nota escrita/);
+    const note = page.getByLabel("O escríbelo");
     await note.fill("Pintar la sala de Roberto, 40 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByText("Pendiente de mandar")).toBeVisible();
@@ -172,7 +179,8 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
 
   test("cotizacion: WhatsApp message expanded", async ({ page }, info) => {
     await page.goto(`/cotizacion/${ID.borrador}`);
-    await page.getByText("Ver el mensaje de WhatsApp").click();
+    await openMoreActions(page);
+    await page.getByRole("button", { name: "Ver el mensaje de WhatsApp" }).click();
     check("quote-message", info.project.name, await review(page), info);
   });
 

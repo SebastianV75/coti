@@ -11,6 +11,7 @@ export default function CopyButton({
   label,
   done,
   hint,
+  withText = false,
 }: {
   text: string;
   /** Accessible name: "Copiar CLABE". */
@@ -19,6 +20,8 @@ export default function CopyButton({
   done: string;
   /** What to do if the browser refuses. */
   hint: string;
+  /** Says "Copiar" next to the icon where it fits: for the values that have to be copied to go on. */
+  withText?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -31,9 +34,9 @@ export default function CopyButton({
     <Button
       type="button"
       variant="outline"
-      size="icon"
+      size={withText ? "sm" : "icon"}
       aria-label={copied ? done : label}
-      className="size-11 shrink-0"
+      className={withText ? "h-11 shrink-0 max-[359px]:w-11 max-[359px]:px-0" : "size-11 shrink-0"}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -51,6 +54,7 @@ export default function CopyButton({
       >
         {copied ? <CheckIcon className="text-success" strokeWidth={2.5} /> : <CopyIcon />}
       </span>
+      {withText && <span className="max-[359px]:hidden">Copiar</span>}
     </Button>
   );
 }

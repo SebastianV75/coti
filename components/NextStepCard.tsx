@@ -1,22 +1,23 @@
-import { BanknoteIcon, PhoneIcon, PlusIcon, RotateCcwIcon, SendIcon } from "lucide-react";
+import { PlusIcon, RotateCcwIcon, SendIcon } from "lucide-react";
 import AppLink from "@/components/AppLink";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
-import { MarkPaidButton, ReminderButton } from "@/components/QuoteShortcuts";
+import { ReminderButton } from "@/components/QuoteShortcuts";
 import { Button } from "@/components/ui/button";
-import { dayText, money2 } from "@/lib/format";
-import { balanceOf } from "@/lib/job-progress";
-import { followUpStatus, howLongAgo, mxDay, type NextStep } from "@/lib/follow-up";
+import { dayText } from "@/lib/format";
+import { howLongAgo, mxDay, type NextStep } from "@/lib/follow-up";
 import type { QuoteSummary } from "@/lib/quote-summary";
-import { adviceFor, adviceText, openedSinceSent, whenOpened } from "@/lib/quote-views";
-import { telLink } from "@/lib/whatsapp";
+import { openedSinceSent, whenOpened } from "@/lib/quote-views";
 import { normalizePhone } from "@/lib/client-details";
 
+/** What waits for the contractor goes in TodayList. */
+type QuietStep = Exclude<NextStep<QuoteSummary>, { kind: "deposit" | "balance" | "follow-up" }>;
+
 /**
- * "Qué sigue" on the dashboard: the one thing to do now, from the quotes' real statuses
- * (lib/follow-up.ts → nextStep). A single blue button and at most two quiet ones, so it never
+ * "Qué sigue" on the dashboard when "Hoy" is empty: what can be done now, from the quotes' real statuses
+ * (lib/follow-up.ts → nextStep). A single blue button and at most one quiet one, so it never
  * leaves the contractor without a way forward.
  */
-export default function NextStepCard({ step }: { step: NextStep<QuoteSummary> }) {
+export default function NextStepCard({ step }: { step: QuietStep }) {
   const { title, detail, actions } = content(step);
   return (
     <section
@@ -59,7 +60,7 @@ function viewQuote(q: QuoteSummary, text = "Ver cotización") {
   );
 }
 
-function content(step: NextStep<QuoteSummary>): { title: string; detail: string; actions: React.ReactNode[] } {
+function content(step: QuietStep): { title: string; detail: string; actions: React.ReactNode[] } {
   if (step.kind === "new") {
     return {
       title: "Haz tu siguiente cotización",
@@ -85,66 +86,6 @@ function content(step: NextStep<QuoteSummary>): { title: string; detail: string;
   );
 
   switch (step.kind) {
-    case "deposit":
-      return {
-        title: `Confirma el anticipo de ${name}`,
-        detail: `Aceptó la cotización ${q.folio}. Cuando veas ${money2(q.deposit)} en tu cuenta, márcalo para apartar la fecha.`,
-        actions: [
-          // Keyed by quote: if another one takes this place, an open confirmation closes instead of moving to it.
-          <MarkPaidButton key={`deposit-${q.id}`} quote={q} size="lg" className={PRIMARY}>
-            <BanknoteIcon data-icon="inline-start" />
-            Ya recibí el anticipo
-          </MarkPaidButton>,
-          phone ? reminder("Pedir el anticipo", false) : null,
-          viewQuote(q),
-        ],
-      };
-    case "balance":
-      return {
-        title: `Cobra el saldo de ${name}`,
-        detail: `Ya terminaste el trabajo de la ${q.folio}. Faltan ${money2(balanceOf(q))} de un total de ${money2(q.total)}.`,
-        actions: [
-          phone ? reminder("Cobrar el saldo", true) : primaryOpen(q, "Agregar su teléfono"),
-          <MarkPaidButton key={`balance-${q.id}`} quote={q} variant="outline" className={PRIMARY}>
-            <BanknoteIcon data-icon="inline-start" />
-            Ya recibí el saldo
-          </MarkPaidButton>,
-          viewQuote(q),
-        ],
-      };
-    case "follow-up": {
-      const advice = adviceFor(q);
-      // Without a phone there is nowhere to call or send it: it falls to the general case, which asks for it.
-      if (phone && advice === "call") {
-        return {
-          title: `Llámale a ${name}`,
-          detail: `Abrió tu cotización ${q.views!.count} veces, la última ${whenOpened(q.views!.lastAt!)}, y no la ha aceptado. En una llamada le resuelves la duda.`,
-          actions: [
-            <Button key="call" asChild size="lg" className={PRIMARY}>
-              <a href={telLink(q.client.phone)}>
-                <PhoneIcon data-icon="inline-start" />
-                Llamarle
-              </a>
-            </Button>,
-            reminder("Mandar recordatorio", false),
-            viewQuote(q),
-          ],
-        };
-      }
-      if (phone && advice === "resend") {
-        return {
-          title: `Reenvíale el link a ${name}`,
-          detail: `Se la mandaste ${howLongAgo(step.daysSinceSent)} y no la ha abierto. Puede que no le haya llegado.`,
-          actions: [reminder("Reenviar link", true), viewQuote(q)],
-        };
-      }
-      return {
-        title: `Dale seguimiento a ${name}`,
-        detail: `${followUpStatus("sent", step.daysSinceSent)}. ${adviceText(q) ?? "No ha respondido."} Un recordatorio ayuda a cerrar el trabajo.`,
-        // Without a phone, WhatsApp would open a chat with no one: the quote is where it is added.
-        actions: phone ? [reminder("Mandar recordatorio", true), viewQuote(q)] : [primaryOpen(q, "Agregar su teléfono")],
-      };
-    }
     case "draft":
       return {
         title: `Termina y manda la cotización de ${name}`,

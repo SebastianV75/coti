@@ -1,7 +1,7 @@
 import { rateStore } from "./security/postgres-rate-store";
 
 /**
- * Quotas for sending codes, in addition to the middleware's per-IP limit. They prevent filling
+ * Quotas for sending codes, in addition to the proxy's per-IP limit. They prevent filling
  * someone's inbox and bound the guessing attempts (3 per code).
  *
  * - By email + IP (strict): a stranger who requests codes for your email exhausts their own quota, not yours.

@@ -32,7 +32,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await page.goto("/nueva");
     const generate = page.getByRole("button", { name: "Generar cotización" });
     await expect(generate).toBeDisabled();
-    await expect(page.getByText("Agrega una foto, una nota de voz o una nota escrita.")).toBeVisible();
+    await expect(page.getByText("Con tu voz, un texto o una foto basta.")).toBeVisible();
 
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
@@ -66,7 +66,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await console.getByRole("link", { name: /Ver la cotización completa/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: /Laura Mendoza/ })).toBeVisible();
-    await expect(page.getByText(folio).first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "Documento de la cotización" }).getByText(folio)).toBeVisible();
     await expect(page.getByRole("main").getByText("Borrador", { exact: true })).toBeVisible();
 
     // The quote was saved with a photo and the demo amounts.
@@ -102,7 +102,7 @@ test.describe("Nueva cotización (/nueva)", () => {
   test("with only a written note (no photo or audio)", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/nueva");
     const generate = page.getByRole("button", { name: "Generar cotización" });
-    const note = page.getByLabel(/Nota escrita/);
+    const note = page.getByLabel("O escríbelo");
 
     await note.fill("ok");
     await expect(generate).toBeDisabled();
@@ -129,7 +129,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByText("1/6", { exact: true })).toBeVisible();
     await expect(page.getByText(/Nota de ejemplo/)).toBeVisible();
     await expect(page.locator("audio")).toHaveCount(1);
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue(/Ricardo Ortega.*8 por 12/);
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(/Ricardo Ortega.*8 por 12/);
     await expect(generate).toBeEnabled();
     // The console explains what it is going to do on desktop; on a phone it appears only on generating.
     const plan = page.getByText("Cuando le des generar", { exact: false });
@@ -168,7 +168,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
     await expect(page.getByText("0/6", { exact: true })).toBeVisible();
     await expect(page.locator("audio")).toHaveCount(0);
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("");
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
   });
 
@@ -191,7 +191,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     // It passes on its own: the photos and the note wait there and the form is free for another job.
     await expect(alert).toContainText("Pendiente de mandar");
     await expect(alert).toContainText("Se vuelve a mandar sola");
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("");
     await expectNoHorizontalOverflow(page);
     await page.unroute("**/api/quotes");
     await alert.getByRole("button", { name: "Reintentar ahora" }).click();
@@ -216,7 +216,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     // A short phone: it is where the notice ended up below the button.
     if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
 
     let fail = true;
     await page.route("**/api/quotes", async (route) => {
@@ -235,7 +235,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await expect(page.getByRole("button", { name: "Generar cotización" })).toBeEnabled();
     if (isMobile) await expect(page.getByRole("button", { name: "Generar cotización" })).toBeFocused();
     // What was entered is still there.
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await waitForQuote(page);
@@ -244,7 +244,7 @@ test.describe("Nueva cotización (/nueva)", () => {
   test("on a phone the ticket takes the place of the form, and another job can be started from it", { tag: "@mobile" }, async ({ page, isMobile }) => {
     test.skip(!isMobile, "On desktop both are side by side");
     await page.goto("/nueva");
-    const note = page.getByLabel(/Nota escrita/);
+    const note = page.getByLabel("O escríbelo");
     await note.fill("Pintar la fachada de Lupita, 60 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(note).toBeHidden();
@@ -275,7 +275,7 @@ test.describe("Nueva cotización: send it from the ticket", () => {
 
   test("with a phone: Enviar por WhatsApp opens wa.me and marks it as sent", { tag: "@smoke" }, async ({ page, externalHits }) => {
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Pintar la sala para Mario Pérez, su cel 33 1234 5678, 40 metros");
+    await page.getByLabel("O escríbelo").fill("Pintar la sala para Mario Pérez, su cel 33 1234 5678, 40 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await waitForQuote(page);
     const id = await ticketId(page);
@@ -294,7 +294,7 @@ test.describe("Nueva cotización: send it from the ticket", () => {
 
   test("without a phone: it asks for it right there, saves it and lets it be sent", async ({ page }) => {
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Pintar la sala de la casa, unos 30 metros");
+    await page.getByLabel("O escríbelo").fill("Pintar la sala de la casa, unos 30 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await waitForQuote(page);
     const id = await ticketId(page);
@@ -337,7 +337,7 @@ test.describe("Nueva cotización: notices and limits", () => {
 
   test("with the quote ready, generating again waits for something to change", async ({ page }) => {
     await page.goto("/nueva");
-    const note = page.getByLabel(/Nota escrita/);
+    const note = page.getByLabel("O escríbelo");
     await note.fill("Pintar la sala de Roberto, 40 metros");
     const generate = page.getByRole("button", { name: "Generar cotización" });
     await generate.click();
@@ -378,7 +378,7 @@ test.describe("Nueva cotización: notices and limits", () => {
 
   test("the written note has the same limit as the server and warns near the cap", async ({ page }) => {
     await page.goto("/nueva");
-    const note = page.getByLabel(/Nota escrita/);
+    const note = page.getByLabel("O escríbelo");
     await expect(note).toHaveAttribute("maxlength", "2000");
     await note.fill("a".repeat(1700));
     await expect(page.getByText("1,700 de 2,000 caracteres")).toBeVisible();
@@ -392,7 +392,7 @@ test.describe("Nueva cotización: notices and limits", () => {
         : route.continue()
     );
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     const alert = page.getByRole("alert").filter({ hasText: "Coti no respondió bien" });
     await expect(alert).toBeVisible();
@@ -408,7 +408,7 @@ test.describe("Nueva cotización: notices and limits", () => {
     allowConsole.push(/Failed to fetch|ERR_FAILED|net::/);
     await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "No hubo conexión con Coti" })).toBeVisible();
   });
@@ -421,9 +421,28 @@ test.describe("Nueva cotización: notices and limits", () => {
   });
 });
 
+/** What the browser keeps of a job that was left halfway. */
+const savedKeys = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const opening = indexedDB.open("coti");
+        opening.onerror = () => reject(opening.error);
+        opening.onsuccess = () => {
+          const request = opening.result.transaction("captures").objectStore("captures").getAllKeys();
+          request.onsuccess = () => {
+            opening.result.close();
+            resolve(request.result.map(String).filter((key) => key !== "erased"));
+          };
+          request.onerror = () => reject(request.error);
+        };
+      })
+  );
+
 test.describe("Nueva cotización: nothing is lost", () => {
   const generate = (page: Page) => page.getByRole("button", { name: "Generar cotización" });
-  const pending = (page: Page) => page.getByRole("region", { name: "Cotizaciones por mandar" });
+  // Hidden too: while a dialog closes, the page behind it is hidden from getByRole and "none left" would pass too early.
+  const pending = (page: Page) => page.getByRole("region", { name: "Cotizaciones por mandar", includeHidden: true });
   /** Each test uses its own note: the demo copies it to the transcript and that is how its quotes are counted. */
   const countWith = async (page: Page, note: string) => {
     const quotes = await listQuotes(page.request);
@@ -439,7 +458,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
     await page.getByRole("button", { name: "Terminar grabación" }).click();
     await expect(page.getByText(/Nota grabada/)).toBeVisible();
-    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
 
     await page.reload();
     await expect(page.getByText("Borrador recuperado.")).toBeInViewport();
@@ -447,14 +466,16 @@ test.describe("Nueva cotización: nothing is lost", () => {
     // The photo is really painted: its preview URL is new.
     await expect.poll(() => page.getByRole("img", { name: "Foto 1" }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
     await expect(page.getByText(/Nota grabada · [1-9]\d* s/)).toBeVisible();
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("Reparar fuga en el baño principal");
     await expect(generate(page)).toBeEnabled();
     await expectNoHorizontalOverflow(page);
 
     await page.getByRole("button", { name: "Empezar de cero" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Empezar de cero" }).click();
     await expect(page.getByText("0/6", { exact: true })).toBeVisible();
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("");
+    // The form empties before the browser has finished deleting what it kept.
+    await expect.poll(() => savedKeys(page)).toEqual([]);
     await page.reload();
     await expect(page.getByText("0/6", { exact: true })).toBeVisible();
     await page.waitForLoadState("networkidle");
@@ -526,7 +547,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Grabar nota de voz" }).click();
     const reason = page.getByRole("alert").filter({ hasText: "No se pudo usar el micrófono" });
-    await expect(reason).toBeVisible();
+    await expect(reason).toHaveText("No se pudo usar el micrófono. Dale permiso al navegador o escribe la nota aquí abajo.");
     await expectInSight(reason);
     // Later than a double tap by accident.
     await page.waitForTimeout(700);
@@ -586,13 +607,13 @@ test.describe("Nueva cotización: nothing is lost", () => {
     // Or when the person is already back: they show up, and what is written afterwards does not lose them.
     await addAndLeave();
     await page.getByRole("link", { name: "Nueva cotización" }).first().click();
-    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea");
+    await page.getByLabel("O escríbelo").fill("Impermeabilizar la azotea");
     // The quote waits for them: without this it would go out without its photo.
     await expect(generate(page)).toBeDisabled();
     await letThrough();
     await expect(photo).toBeVisible();
     await expect(generate(page)).toBeEnabled();
-    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Rosa");
+    await page.getByLabel("O escríbelo").fill("Impermeabilizar la azotea de Rosa");
     await expect.poll(savedPhotos).toBe(1);
 
     // Whoever starts over does not find it later in the next job.
@@ -641,14 +662,14 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await page.getByLabel(/Nota escrita/).fill(note);
+    await page.getByLabel("O escríbelo").fill(note);
     await generate(page).click();
     await expect(pending(page)).toContainText("no cierres Coti");
 
     await page.reload();
     await expect(page.getByText("Borrador recuperado.")).toBeVisible();
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue(note);
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(note);
     await generate(page).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
     expect(await countWith(page, note)).toBe(1);
@@ -657,10 +678,10 @@ test.describe("Nueva cotización: nothing is lost", () => {
   test("the same draft open in two tabs gives a single quote", async ({ page, context }) => {
     const note = "Cambiar la chapa de Rogelio, 1 pieza";
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill(note);
+    await page.getByLabel("O escríbelo").fill(note);
     const other = await context.newPage();
     await other.goto("/nueva");
-    await expect(other.getByLabel(/Nota escrita/)).toHaveValue(note);
+    await expect(other.getByLabel("O escríbelo")).toHaveValue(note);
     for (const tab of [page, other]) {
       await generate(tab).click();
       await expect(tab.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
@@ -679,7 +700,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     });
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
-    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await page.getByLabel("O escríbelo").fill("Poner azulejo en el baño de Irma");
     await generate(page).click();
     await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
     await page.getByRole("button", { name: "Grabar nota de voz" }).click();
@@ -687,7 +708,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     cut();
     await expect(pending(page)).toContainText("Poner azulejo en el baño de Irma");
     // The first one is in the outbox; the form only has the recording, which goes on.
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("");
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
     await page.getByRole("button", { name: "Terminar grabación" }).click();
     await expect(page.getByText(/Nota grabada/)).toBeVisible();
@@ -703,7 +724,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     });
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
-    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await page.getByLabel("O escríbelo").fill("Poner azulejo en el baño de Irma");
     await generate(page).click();
     await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
     await page.getByRole("button", { name: "Grabar nota de voz" }).click();
@@ -715,7 +736,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     answer();
     await page.goto("/nueva");
     await expect(page.getByText(/Nota grabada/)).toBeVisible();
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("");
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
   });
 
@@ -734,7 +755,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
         };
       });
       await page.goto("/nueva");
-      await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+      await page.getByLabel("O escríbelo").fill("Poner azulejo en el baño de Irma");
       await expect(generate(page)).toBeEnabled();
       await page.getByRole("button", { name: "Grabar nota de voz" }).click();
       await expect(generate(page)).toBeDisabled();
@@ -806,7 +827,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await route.fulfill({ status: 422, json: { error: "No se pudo leer la foto." } });
     });
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await page.getByLabel("O escríbelo").fill("Poner azulejo en el baño de Irma");
     await generate(page).click();
     await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
     // A slow phone: what is written to its database waits until it is let go.
@@ -833,7 +854,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page).toHaveURL(/precios/);
     await page.evaluate(() => Object.assign(window, { letGo: true }));
     await page.getByRole("link", { name: "Nueva cotización" }).first().click();
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Poner azulejo en el baño de Irma");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("Poner azulejo en el baño de Irma");
   });
 
   test("when it is ready, the form only keeps what was captured meanwhile", async ({ page }) => {
@@ -845,19 +866,19 @@ test.describe("Nueva cotización: nothing is lost", () => {
     });
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
-    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await page.getByLabel("O escríbelo").fill("Poner azulejo en el baño de Irma");
     await generate(page).click();
     await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
-    await page.getByLabel(/Nota escrita/).fill("Podar el jardín de Óscar");
+    await page.getByLabel("O escríbelo").fill("Podar el jardín de Óscar");
     answer();
     await expect(page.getByRole("button", { name: "Hacer otra cotización" })).toBeVisible();
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Podar el jardín de Óscar");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("Podar el jardín de Óscar");
   });
 
   test("starting another one keeps the next job if it is already written", async ({ page }) => {
     await page.goto("/nueva");
-    const note = page.getByLabel(/Nota escrita/);
+    const note = page.getByLabel("O escríbelo");
     await note.fill("Poner azulejo en el baño de Irma");
     await generate(page).click();
     const another = page.getByRole("button", { name: "Hacer otra cotización" });
@@ -880,14 +901,14 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await route.fulfill({ status: 500, json: { error: "Algo salió mal de nuestro lado." } });
     });
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Poner azulejo en el baño de Irma");
+    await page.getByLabel("O escríbelo").fill("Poner azulejo en el baño de Irma");
     await generate(page).click();
     await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
-    await page.getByLabel(/Nota escrita/).fill("Podar el jardín de Óscar");
+    await page.getByLabel("O escríbelo").fill("Podar el jardín de Óscar");
     answer();
     await expect(pending(page)).toContainText("No se pudo armar");
     await expect(pending(page)).toContainText("Poner azulejo en el baño de Irma");
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Podar el jardín de Óscar");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("Podar el jardín de Óscar");
   });
 
   test("without signal it stays waiting, frees the form and goes out on its own when it returns", async ({ page, context, allowConsole }) => {
@@ -898,13 +919,13 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await context.setOffline(true);
     await expect(page.getByRole("status").filter({ hasText: "Sin señal." })).toContainText("se manda sola");
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
-    await page.getByLabel(/Nota escrita/).fill(note);
+    await page.getByLabel("O escríbelo").fill(note);
     await generate(page).click();
 
     await expect(pending(page)).toContainText("Pendiente de mandar");
     await expect(pending(page)).toContainText(`1 foto · “${note}”`);
     await expect(pending(page)).toBeFocused();
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("");
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     // Retrying without signal changes nothing.
@@ -930,7 +951,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await route.abort("failed");
     });
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill(note);
+    await page.getByLabel("O escríbelo").fill(note);
     await generate(page).click();
     await expect(pending(page)).toContainText("Pendiente de mandar");
     expect(await countWith(page, note)).toBe(1);
@@ -946,7 +967,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     allowConsole.push(/ERR_FAILED/);
     await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Poner el piso de la cocina, 14 metros");
+    await page.getByLabel("O escríbelo").fill("Poner el piso de la cocina, 14 metros");
     await generate(page).click();
     await expect(pending(page)).toBeVisible();
 
@@ -971,7 +992,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
       };
     });
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
     await expect(page.getByText(/no dejó guardar el borrador/)).toBeVisible();
     await generate(page).click();
     await waitForQuote(page);
@@ -984,7 +1005,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
       };
     });
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
     await expect(page.getByText(/no dejó guardar el borrador/)).toBeVisible();
     // Without reloading: it is only in memory.
     await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
@@ -1017,7 +1038,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await expect(other.getByText(/Grabando 0:0[4-9]/)).toBeVisible();
 
       await page.goto("/nueva");
-      await page.getByLabel(/Nota escrita/).fill("Borrador en un teléfono prestado");
+      await page.getByLabel("O escríbelo").fill("Borrador en un teléfono prestado");
       await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mi negocio" }).click();
       // The session cannot be closed: the account stays open, but what was deleted is gone.
       await page.route("**/api/acceso/salir", (route) => route.abort("failed"));
@@ -1028,13 +1049,13 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await reloaded;
 
       await page.getByRole("link", { name: "Nueva cotización" }).first().click();
-      await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+      await expect(page.getByLabel("O escríbelo")).toHaveValue("");
       // Longer than what a recording takes to be saved again.
       await page.waitForTimeout(3500);
       for (const tab of [page, other]) {
         await tab.goto("/nueva");
         await tab.waitForLoadState("networkidle");
-        await expect(tab.getByLabel(/Nota escrita/)).toHaveValue("");
+        await expect(tab.getByLabel("O escríbelo")).toHaveValue("");
         await expect(tab.getByText("Borrador recuperado.")).toHaveCount(0);
         await expect(tab.getByText(/Nota grabada/)).toHaveCount(0);
       }
@@ -1047,7 +1068,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     if (info.project.name === "mobile") {
       await expect(page.getByText("Tomar foto")).toBeInViewport();
       await expect(page.getByRole("button", { name: "Grabar nota de voz" })).toBeInViewport();
-      await expect(page.getByLabel(/Nota escrita/)).toBeInViewport();
+      await expect(page.getByLabel("O escríbelo")).toBeInViewport();
       await expect(camera).toHaveAttribute("capture", "environment");
       await camera.setInputFiles(PHOTO);
     } else {

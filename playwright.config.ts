@@ -21,7 +21,8 @@ export default defineConfig({
   // Tests of one worker still share its business: a spec that needs its tests in order says so with
   // `test.describe.configure({ mode: "serial" })`.
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 3,
+  // Two everywhere: with more, the suite saturates a development machine.
+  workers: 2,
   // In CI one retry tells a flaky test (it passes the second time and is reported as flaky, with the
   // trace of the first attempt kept) from a broken one. Locally a failure is a failure.
   retries: process.env.CI ? 1 : 0,
@@ -63,7 +64,7 @@ export default defineConfig({
       },
     },
   ],
-  // Production build + next start: the build takes ~1 min once, but
+  // Production build + the server of the Docker image (e2e/serve.mjs): the build takes ~1 min once, but
   // the server answers without compiling routes on demand. In dev, the first
   // visit to each route compiles and makes the tests slow and unstable, and dev
   // also adds overlays and warnings to the console.
@@ -73,7 +74,7 @@ export default defineConfig({
     url: MAIL_URL,
     reuseExistingServer: false,
   }, {
-    command: `node e2e/create-db.mjs && ${process.env.E2E_PREBUILT ? "" : "pnpm build && "}pnpm exec next start -p ${PORT}`,
+    command: `node e2e/create-db.mjs && ${process.env.E2E_PREBUILT ? "" : "pnpm build && "}node e2e/serve.mjs`,
     // Answers 503 until the database is ready.
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: false,

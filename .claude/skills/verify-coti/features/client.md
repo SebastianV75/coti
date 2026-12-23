@@ -5,7 +5,7 @@ Opens the link without an account: `/pagar/<id>`. In a walkthrough, use the `cli
 | Flow | How to get there | What must be seen | Walk | Tests |
 |---|---|---|---|---|
 | Read the quote | Link of a sent quote | The contractor's name on top, concepts, total and validity. Never costs or profit | 2-03 | `client`, `private-costs` (unit) |
-| Accept | Acepto la cotización | Accepted, and only now the CLABE, with the deposit to pay | 2-04 | `client` |
+| Accept | Acepto la cotización | Accepted, and only now the deposit to pay and the CLABE, above the breakdown and without scrolling | 2-04 | `client` |
 | Send the receipt | Accepted → Mandar mi comprobante | WhatsApp to the contractor; the owner gets one email | – | `owner-emails` |
 | Follow the job | Same link after the deposit | Deposit received and the start date, without scrolling | 2-07 | `after-deposit` |
 | Pay the balance | Same link when the job is finished | The balance and the CLABE again | 2-09 | `after-deposit` |

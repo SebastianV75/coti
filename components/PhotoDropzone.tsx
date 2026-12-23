@@ -20,6 +20,7 @@ export default function PhotoDropzone({
   note,
   accept = "image/*",
   uploadText = "Subir foto",
+  compact = false,
   onFiles,
 }: {
   title: string;
@@ -28,6 +29,8 @@ export default function PhotoDropzone({
   accept?: string;
   /** Name of the gallery button with a finger. */
   uploadText?: string;
+  /** One line each, like buttons: where photos help but are not the main thing. */
+  compact?: boolean;
   onFiles: (files: FileList) => void;
 }) {
   const [dragging, setDragging] = useState(false);
@@ -35,11 +38,13 @@ export default function PhotoDropzone({
     if (e.target.files) onFiles(e.target.files);
     e.target.value = "";
   };
+  const tile = cn(dropTile, compact && "min-h-12 flex-row gap-2 border border-solid bg-card");
+  const tileIcon = compact ? "text-muted-foreground" : dropTileIcon;
   return (
     <div className="grid gap-3 pointer-coarse:grid-cols-2">
-      <label className={cn(dropTile, "hidden px-2 py-3 pointer-coarse:flex")}>
+      <label className={cn(tile, "hidden px-2 py-3 pointer-coarse:flex", compact && "py-2")}>
         <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} />
-        <span className={dropTileIcon}>
+        <span className={tileIcon}>
           <CameraIcon aria-hidden className="size-5" />
         </span>
         <span className="type-body font-semibold text-foreground">Tomar foto</span>
@@ -56,13 +61,13 @@ export default function PhotoDropzone({
           onFiles(e.dataTransfer.files);
         }}
         className={cn(
-          dropTile,
-          "px-4 py-4 sm:py-7 pointer-coarse:px-2 pointer-coarse:py-3",
+          tile,
+          compact ? "px-4 py-2 pointer-coarse:px-2" : "px-4 py-4 sm:py-7 pointer-coarse:px-2 pointer-coarse:py-3",
           dragging ? "border-primary bg-primary-soft" : "hover:border-foreground/60"
         )}
       >
         <input type="file" accept={accept} multiple className="sr-only" onChange={pick} />
-        <span className={cn(dropTileIcon, dragging ? "scale-110" : "group-hover/drop:scale-105")}>
+        <span className={cn(tileIcon, dragging ? "scale-110" : "group-hover/drop:scale-105")}>
           <CameraIcon aria-hidden className="size-5 pointer-coarse:hidden" />
           <ImagesIcon aria-hidden className="hidden size-5 pointer-coarse:block" />
         </span>

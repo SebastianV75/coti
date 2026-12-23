@@ -101,7 +101,7 @@ export default function QuoteFilter({
 
   return (
     <>
-      <div className="flex flex-col gap-3 border-b-[1.5px] border-dashed border-cut px-4 py-3 sm:px-6">
+      <div className="flex flex-col gap-3 border-b px-4 py-3 sm:px-6">
         {searchBox && (
           <div className="relative">
             <SearchIcon
@@ -154,7 +154,7 @@ export default function QuoteFilter({
                   )}
                 >
                   {o.label}
-                  <span className="type-code tnum text-muted-foreground">{o.n}</span>
+                  <span className="type-caption tnum text-muted-foreground">{o.n}</span>
                 </button>
               );
             })}

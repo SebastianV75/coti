@@ -4,7 +4,7 @@ import { parseQuota, securityConfig } from "@/lib/security/config";
 import { clientIp, normalizeIp } from "@/lib/security/client-ip";
 import { MemoryRateStore } from "@/lib/security/rate-limit";
 import { classify, isCrossSiteWrite } from "@/lib/security/request-policy";
-import { middleware } from "@/middleware";
+import { proxy } from "@/proxy";
 
 describe("MemoryRateStore", () => {
   it("lets through up to the limit and then answers with Retry-After", () => {
@@ -153,7 +153,7 @@ describe("isCrossSiteWrite", () => {
   });
 });
 
-describe("middleware", () => {
+describe("proxy", () => {
   const saved = { ...process.env };
   beforeEach(() => {
     vi.stubEnv("COTI_TRUST_PROXY", "true");
@@ -170,32 +170,32 @@ describe("middleware", () => {
 
   it("answers 429 with Retry-After and a message in Spanish when the create limit is exceeded", async () => {
     const ip = { "x-forwarded-for": "203.0.113.7" };
-    expect((await middleware(req("POST", "/api/quotes", ip))).status).toBe(200);
-    expect((await middleware(req("POST", "/api/quotes", ip))).status).toBe(200);
-    const res = await middleware(req("POST", "/api/quotes", ip));
+    expect((await proxy(req("POST", "/api/quotes", ip))).status).toBe(200);
+    expect((await proxy(req("POST", "/api/quotes", ip))).status).toBe(200);
+    const res = await proxy(req("POST", "/api/quotes", ip));
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
     expect((await res.json()).error).toMatch(/espera/i);
     // Another IP is not affected.
-    expect((await middleware(req("POST", "/api/quotes", { "x-forwarded-for": "203.0.113.8" }))).status).toBe(200);
+    expect((await proxy(req("POST", "/api/quotes", { "x-forwarded-for": "203.0.113.8" }))).status).toBe(200);
   });
 
   it("reads have their own limit, looser", async () => {
     const ip = { "x-forwarded-for": "198.51.100.1" };
-    for (let i = 0; i < 3; i++) expect((await middleware(req("GET", "/api/quotes", ip))).status).toBe(200);
-    expect((await middleware(req("GET", "/api/quotes", ip))).status).toBe(429);
+    for (let i = 0; i < 3; i++) expect((await proxy(req("GET", "/api/quotes", ip))).status).toBe(200);
+    expect((await proxy(req("GET", "/api/quotes", ip))).status).toBe(429);
   });
 
   it("signing in has its own limit against attempts to guess the code", async () => {
     vi.stubEnv("COTI_RATE_ACCESS", "2/600");
     const ip = { "x-forwarded-for": "198.51.100.9" };
-    for (let i = 0; i < 2; i++) expect((await middleware(req("POST", "/api/acceso/entrar", ip))).status).toBe(200);
-    expect((await middleware(req("POST", "/api/acceso/codigo", ip))).status).toBe(429);
+    for (let i = 0; i < 2; i++) expect((await proxy(req("POST", "/api/acceso/entrar", ip))).status).toBe(200);
+    expect((await proxy(req("POST", "/api/acceso/codigo", ip))).status).toBe(429);
   });
 
   it("the PostHog proxy gets neither the session nor the quote link", async () => {
     const id = "11111111-1111-4111-8111-111111111111";
-    const res = await middleware(
+    const res = await proxy(
       req("POST", "/ingest/e/", { cookie: "coti.session_token=x", referer: `https://coti.example/pagar/${id}` })
     );
     // Next forwards only the headers listed here.
@@ -205,11 +205,11 @@ describe("middleware", () => {
 
   it("/api/health is never limited", async () => {
     vi.stubEnv("COTI_RATE_READ", "0/60");
-    for (let i = 0; i < 5; i++) expect((await middleware(req("GET", "/api/health"))).status).toBe(200);
+    for (let i = 0; i < 5; i++) expect((await proxy(req("GET", "/api/health"))).status).toBe(200);
   });
 
   it("blocks with 403 a PATCH from another site", async () => {
-    const res = await middleware(
+    const res = await proxy(
       req("PATCH", "/api/quotes/abc", { origin: "https://evil.example", host: "localhost:3000" })
     );
     expect(res.status).toBe(403);

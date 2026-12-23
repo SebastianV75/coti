@@ -44,14 +44,22 @@ function Shape({ path }: { path: string }) {
     return (
       <>
         <Skeleton className="-mb-2 hidden h-10 w-56 xl:block" />
-        {/* "Qué sigue" first, as the dashboard: label, title, one line and its button. */}
-        <div className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-lg sm:p-6">
+        {/* The money, then "Hoy" with its first row open, as the dashboard. */}
+        <div className="-mb-1 flex gap-12">
+          {["w-36", "w-24"].map((w) => (
+            <div key={w} className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className={cn("h-8", w)} />
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col gap-4 rounded-2xl bg-card p-4 shadow-lg sm:px-6">
+          <Skeleton className="h-5 w-12" />
           <div className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-7 w-3/4 max-w-md" />
-            <Skeleton className="h-4 w-full max-w-lg" />
+            <Skeleton className="h-5 w-1/2 max-w-56" />
+            <Skeleton className="h-4 w-4/5 max-w-80" />
           </div>
-          <Skeleton className="h-14 w-full rounded-xl sm:w-60" />
+          <Skeleton className="h-12 w-full rounded-xl sm:w-60" />
         </div>
         {/* What comes below is a list: its title, how many and the rows. */}
         <div className="rounded-2xl bg-card shadow-md">
@@ -59,7 +67,7 @@ function Shape({ path }: { path: string }) {
             <Skeleton className="h-5 w-32" />
             <Skeleton className="h-4 w-20" />
           </div>
-          <ul className="divide-y-[1.5px] divide-dashed divide-cut">
+          <ul className="divide-y">
             {times(6).map((i) => (
               <li key={i} className="flex items-start justify-between gap-4 px-4 py-4 sm:px-6">
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -82,7 +90,21 @@ function Shape({ path }: { path: string }) {
       </>
     );
   if (path.startsWith("/cotizacion/")) return <QuoteShape />;
-  if (path === "/nueva" || path === "/negocio")
+  if (path === "/nueva")
+    return (
+      <>
+        <Title />
+        <div className="flex flex-col items-center gap-3 rounded-2xl bg-card p-7 shadow-md">
+          <Skeleton className="size-24 rounded-full" />
+          <Skeleton className="h-5 w-28" />
+        </div>
+        <div className="flex flex-col gap-5 rounded-2xl bg-card p-5 shadow-md sm:p-6">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      </>
+    );
+  if (path === "/negocio")
     return (
       <>
         <Title />
@@ -106,7 +128,7 @@ function Shape({ path }: { path: string }) {
   );
 }
 
-/** A quote: header, the total with its actions (on top on phones, on the right on desktop) and the ticket. */
+/** A quote: header, what is next (on desktop, the card on the right with the money and the actions) and the ticket. */
 function QuoteShape() {
   return (
     <div>
@@ -114,12 +136,16 @@ function QuoteShape() {
       <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-8 w-56 max-w-full sm:h-10" />
-          <Skeleton className="h-5 w-64 max-w-full" />
+          <Skeleton className="h-5 w-64 max-w-full max-sm:hidden" />
         </div>
-        <Skeleton className="h-11 w-full rounded-xl sm:w-44" />
+        <Skeleton className="h-11 w-44 rounded-xl max-sm:hidden" />
       </div>
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-lg lg:order-last lg:self-start">
+      <div className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex flex-col gap-2 lg:hidden">
+          <Skeleton className="h-6 w-4/5 max-w-md" />
+          <Skeleton className="h-4 w-3/5 max-w-xs" />
+        </div>
+        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-lg max-lg:hidden lg:order-last lg:self-start">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-10 w-3/5" />
           <Skeleton className="h-19 w-full" />
@@ -162,7 +188,7 @@ function Title() {
 
 function Rows() {
   return (
-    <div className="divide-y-[1.5px] divide-dashed divide-cut rounded-2xl bg-card shadow-md">
+    <div className="divide-y rounded-2xl bg-card shadow-md">
       {times(8).map((i) => (
         <div key={i} className="flex items-start justify-between gap-4 px-4 py-5 sm:px-6">
           <div className="flex flex-1 flex-col gap-2.5">

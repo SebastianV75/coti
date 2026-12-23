@@ -24,6 +24,7 @@ What the client receives (`/pagar/[id]` and the preview image of the link) belon
 
 - **Their name is the largest at the top**, with their city and phone. Coti signs at the foot of the page, small: "Hecha con Coti". The preview image only carries the business. The copies the contractor sees (`QuoteTicket`, `QuoteInProgress`) start the same way.
 - **The way to accept is always in sight.** While the accept button is further down, `AcceptBar` shows the total and takes the client to it. It never accepts by itself: the deposit and the conditions are read first.
+- **Once accepted, first what is paid.** The deposit, the CLABE and the reference to copy and the button for the receipt go before the paper; later, the start date or the balance. The paper with the breakdown stays below.
 - **Warranty and payment terms** are on the paper, closed in a `Collapsible` before the accept button.
 
 ## App navigation
@@ -32,14 +33,18 @@ Once signed in, Coti is used like an app, not like a web page. Each screen is of
 
 | Type | Screens | Phone | Desktop (from `xl`) |
 |---|---|---|---|
-| Section | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Only the logo at the top; the section bar and the floating "Nueva" button at the bottom | Fixed sidebar with the section marked; the section name above the content |
-| Detail or capture | A quote, Nueva cotización | "‹ Cotizaciones" at the top instead of the logo and no bottom bar: the screen is only for that task | The same sidebar. A quote has "Todas las cotizaciones" above the title; on `/nueva` the "Nueva cotización" button is marked |
+| Section | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Only the logo at the top; at the bottom the bar with the sections and "Nueva" in the center | Fixed sidebar with the section marked; the section name above the content |
+| Detail or capture | A quote, Nueva cotización | "‹ Cotizaciones" at the top instead of the logo and no bottom bar: the screen is only for that task. A quote has "Editar" across from it | The same sidebar. A quote has "Todas las cotizaciones" above the title; on `/nueva` the "Nueva cotización" button is marked |
 
 - Between `sm` and `xl` (tablets, medium windows) the sections are tabs in the top bar, with "Nueva cotización" and the account.
-- `TopBar` builds all the bars: `active` marks the section, `back` turns the screen into a detail screen and `title` puts the name next to the logo when the screen does not show it large (the dashboard).
+- `TopBar` builds all the bars: `active` marks the section and `back` turns the screen into a detail screen.
 - **Title = section name.** A section's `h1` says where you are ("Mis precios") and the line below says what it is for. Task screens may name the task ("Cuéntale el trabajo a Coti.").
-- **Floating button.** "Nueva" sits at the bottom right, above the bar. It is blue when it is what comes next and ink (`inverse`) with `cta="quiet"`, so there are never two blues. It hides itself if the screen has a save bar or an open form with its own blue button (`data-own-cta`).
-- **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On screens without a section bar it is 0.
+- **"Nueva" in the bar.** On phones it goes in the center of the section bar, solid ink (`inverse`), so it never covers an amount nor competes with the blue button. Five places fit because the names are shortened there: Inicio, Precios, Negocio. The screen reader still hears the full name, which starts with or contains what is seen.
+- **The dashboard, by urgency.** The money (`Por cobrar`, `Cobrado`), then "Hoy" and then every quote. "Hoy" (`TodayList`) is a single list with what waits for the contractor, each quote once: the next step goes first, marked and open; the others open on tap, one at a time, so there is only one blue button. With nothing waiting, `NextStepCard` says what can be done. The rows of the list carry the status as text (`StatusBadge plain`); the stamp is for the quote.
+- **A long list is for reading.** In "Mis precios" each concept is one row: name and price, and below what is earned and the unit. The whole row is the button and opens a sheet with the price, the cost and the profit live; the name, the category, the unit and deleting are also there. The ways to add are behind "Agregar", next to the title, and stay open only while the list is empty.
+- **One quote, one way in.** On `/nueva` the microphone is the center of the screen; writing and photos go below, in one card, without step numbers: any of the three is enough. The example is a plain line above.
+- **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On a quote it is the height of its actions bar, and on the other screens without a section bar, 0.
+- **On phones the document goes before the actions.** A quote (`/cotizacion/[id]`) opens with the name, what comes next and the ticket. The actions go in a bar fixed to the bottom (`data-slot="action-bar"`): the blue one, at most one secondary, and "Más", with words and not dots, which opens a sheet with the rest. `Action` says which ones stay in the bar; the list is written once. A label that does not fit goes to a second line, it is never cut. From `lg` everything is in the card next to the ticket.
 - **Safe areas.** The top bar adds `env(safe-area-inset-top)` and the bottom one `env(safe-area-inset-bottom)`.
 
 ### Desktop
@@ -70,7 +75,7 @@ Components use roles (`bg-card`, `text-muted-foreground`), never primitives (`--
 
 Quote states take their tone from `STATUS_TONE` in [`StatusBadge`](components/StatusBadge.tsx) and always carry their name.
 
-**Typography.** Geist for reading, titles and amounts; Geist Mono for folio numbers, measurements and labels. Nothing below 13 px.
+**Typography.** Geist for reading, titles and amounts; Geist Mono (`type-code`, `type-eyebrow`) only for what the ticket prints: the folio, measurements and its labels, plus the CLABE and the text pasted in columns, which are checked character by character. Counts, units and dates on the screens are `type-caption`. Nothing below 13 px.
 
 - Screens: `type-display`, `type-title-lg`, `type-title`, `type-heading`, `type-body-lg`, `type-body`, `type-body-sm`, `type-caption`, `type-micro`, `type-label`, `type-eyebrow`, `type-code`.
 - Amounts: `type-amount-xl`, `type-amount`. Any figure that gets compared carries `tnum`.
@@ -86,7 +91,7 @@ Quote states take their tone from `STATUS_TONE` in [`StatusBadge`](components/St
 
 **The ticket is printed in front of you.** While Coti works, `/nueva` shows the ticket coming out of the printer with what is already known: what it heard or what was written, the photos, and what is left to do. Progress comes from the server (`lib/progress-stream.ts`): no step is marked by a timer, no percentage is invented and no wait is added so the animation can be seen. What is unknown is left blank ("Total con IVA … al final"), and the only clock is the real elapsed time. On phones the ticket takes the place of the form while it works and when it is ready, with "Hacer otra cotización" to go back; on an error the form returns with everything that was captured.
 
-**Ticket motifs.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` and `stamp` are for the quote and its receipts, not for decorating any card. So are the dashes (`border-cut`): rows, bars, cards and empty lists are separated with a solid `border`. The only dashes outside the ticket are the photo tile, because that is how a drop area is recognized, and the draft stamp. The same goes for `type-eyebrow` (uppercase mono): it labels the ticket; outside it, in screen headings, panels and the console, the label is `type-label` in lowercase. `type-hero` (sized by its `@container`) and the `bg-notebook` grid belong only to the landing page hero.
+**Ticket motifs.** `edge-perforated`, `edge-torn`, `ticket-cut`, `bg-ruler` and `stamp` are for the quote and its receipts, not for decorating any card. So are the dashes (`border-cut`): rows, bars, cards and empty lists are separated with a solid `border`. The only dashes outside the ticket are the large photo tile, because that is how a drop area is recognized, and the draft stamp. The same goes for `type-eyebrow` (uppercase mono): it labels the ticket; outside it, in screen headings, panels and the console, the label is `type-label` in lowercase. `type-hero` (sized by its `@container`) and the `bg-notebook` grid belong only to the landing page hero.
 
 **Landing page hero.** First what it is about, then how: the `h1` says "Cotizaciones en un dos por tres." and the sum "Foto + nota de voz = cotización." goes below, on a single line from 360 px (`type-title`, `type-title-lg` from `sm`), followed by one paragraph: what you stop doing (notebook, Excel), what Coti does and for whom. `type-hero` is calculated so the title fits on two lines from 360 px; "dos por tres." is never split. At 390 × 844 the first screenful reaches the voice note of the sample, so the ticket is seen coming. The sample tells the whole flow: photo and voice note, ticket, WhatsApp message, accepted.
 

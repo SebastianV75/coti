@@ -1,6 +1,7 @@
 import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, together, listQuotes, mx2, test } from "./base";
 import { ID } from "./seed";
 import { age, changeFromElsewhere, expireFollowUp, renameBusiness, setViews } from "./data";
+import { hydrated } from "./hydrated";
 import type { APIRequestContext } from "@playwright/test";
 
 // `page` is the owner with their session; `client` is whoever opens the link they received through WhatsApp.
@@ -119,16 +120,26 @@ test.describe("Client link (/pagar/[id])", () => {
     await client.getByRole("button", { name: "Acepto la cotización" }).click();
     const ready = client.getByRole("status").filter({ hasText: "Usted aceptó la cotización" });
     await expect(ready).toBeFocused();
+    // What to pay goes before the breakdown, and is in sight without scrolling.
+    await expect(client.getByText(mx2(q.deposit), { exact: true })).toBeInViewport();
+    await expect(client.getByRole("button", { name: "Copiar CLABE" })).toBeInViewport();
+    const top = async (l: ReturnType<typeof client.getByText>) => (await l.boundingBox())!.y;
+    expect(await top(client.getByRole("button", { name: "Copiar CLABE" }))).toBeLessThan(
+      await top(client.getByRole("region", { name: /^Su cotización de / }))
+    );
 
     // The CLABE is read in groups and copied with all 18 digits together.
     await expect(client.getByText("032 180 00011835971 9")).toBeVisible();
     await expect(client.getByText("BBVA")).toBeVisible();
     // With no account holder entered, the account is in the business's name.
-    await expect(client.getByText("A nombre de").locator("..")).toContainText("Impermeabilizaciones Valenzuela");
+    await expect(client.getByText(/a nombre de/i)).toHaveText("BBVA, a nombre de Impermeabilizaciones Valenzuela");
     await client.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await client.getByRole("button", { name: "Copiar CLABE" }).click();
     await expect(client.getByText("CLABE copiada")).toBeVisible();
     expect(await client.evaluate(() => navigator.clipboard.readText())).toBe("032180000118359719");
+    await client.getByRole("button", { name: "Copiar concepto" }).click();
+    await expect(client.getByText("Concepto copiado")).toBeVisible();
+    expect(await client.evaluate(() => navigator.clipboard.readText())).toBe(q.folio);
 
     const receipt = client.getByRole("link", { name: "Mandar mi comprobante" });
     const url = new URL((await receipt.getAttribute("href"))!);
@@ -206,7 +217,10 @@ test.describe("Client link (/pagar/[id])", () => {
     await client.getByRole("button", { name: "Acepto la cotización" }).click();
     await client.getByRole("button", { name: "Ver la versión nueva" }).click();
     await expect(client.getByRole("heading", { name: "Anticipo del 30% para apartar la fecha" })).toBeVisible();
-    await client.getByRole("button", { name: "Acepto la cotización" }).click();
+    // The new version has just loaded: the button is in sight before it answers.
+    const accept = client.getByRole("button", { name: "Acepto la cotización" });
+    await hydrated(accept);
+    await accept.click();
     await expect(client.getByRole("status").filter({ hasText: "Usted aceptó la cotización" })).toBeVisible();
   });
 
@@ -242,6 +256,22 @@ test.describe("Client link (/pagar/[id])", () => {
 
     await client.goto(`/pagar/${q.id}`);
     await expect(client.getByRole("button", { name: "Acepto la cotización" })).toBeVisible();
+  });
+
+  test("on the narrowest phones the action bar keeps the words of its buttons", { tag: "@mobile" }, async ({ page, request }) => {
+    const q = await sent(request);
+    await age(q.id, 40);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`/cotizacion/${q.id}`);
+    // The visible text, not only the name: the icon is what gives way.
+    const renew = page.getByRole("button", { name: "Renovar vigencia" });
+    await expect(renew.getByText("Renovar vigencia")).toBeVisible();
+    await expect(renew.locator("svg").first()).toBeHidden();
+    await expect(page.getByRole("button", { name: "Me dijo que sí" })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await renew.click();
+    await expect(page.getByRole("link", { name: /Mandar seguimiento/ }).getByText("Mandar seguimiento")).toBeVisible();
+    await expectNoHorizontalOverflow(page);
   });
 
   test("already paid, it says it was received and asks for nothing", async ({ client }) => {
@@ -300,7 +330,7 @@ test.describe("Client link (/pagar/[id])", () => {
 
   test("follow-up says to call whoever keeps opening it and to resend it to whoever has not", { tag: "@mobile" }, async ({ page, request }) => {
     const [hot, cold] = [await sent(request), await sent(request)];
-    // Only what waits for an answer: the seed's accepted quote would take "Qué sigue".
+    // Only what waits for an answer: the seed's accepted quote would go first.
     await changeFromElsewhere(ID.aceptada, "lost");
     await expireFollowUp(cold.id);
     await expireFollowUp(hot.id);
@@ -308,16 +338,16 @@ test.describe("Client link (/pagar/[id])", () => {
     await setViews(cold.id, 0);
 
     await page.goto("/");
-    const section = page.getByTestId("follow-up-today");
+    const section = page.getByTestId("today");
     const first = section.getByRole("listitem").first();
-    await expect(first).toContainText(hot.folio);
     await expect(first).toContainText("La abrió 3 veces y no acepta: llámale.");
     await expect(first.getByRole("link", { name: /^Llamarle a / })).toHaveAttribute("href", /^tel:\+52\d{10}$/);
-    await expect(page.getByTestId("next-step").getByRole("link", { name: "Llamarle" })).toHaveAttribute("href", /^tel:\+52\d{10}$/);
+    await expect(first.getByRole("link", { name: new RegExp(`^Ver cotización ${hot.folio}`) })).toBeVisible();
 
     const second = section.getByRole("listitem").filter({ hasText: cold.folio });
+    await second.getByRole("button", { expanded: false }).click();
     await expect(second).toContainText("No la ha abierto: reenvíale el link.");
-    const resend = second.getByRole("link", { name: /^Reenviar el link a / });
+    const resend = second.getByRole("link", { name: /^Reenviar link a / });
     await expect(resend).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     expect(new URL((await resend.getAttribute("href"))!).searchParams.get("text")).toContain("por si no le llegó");
     await expectNoHorizontalOverflow(page);

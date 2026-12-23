@@ -1,7 +1,7 @@
 import type { Quota, SecurityConfig } from "./config";
 
 /**
- * Which limit applies to each request. No Node dependencies: the middleware uses it.
+ * Which limit applies to each request. No Node dependencies: the proxy uses it.
  */
 
 export type Bucket = "create" | "access" | "write" | "read" | "page";

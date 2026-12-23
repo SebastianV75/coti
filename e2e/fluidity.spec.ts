@@ -11,8 +11,8 @@ test.describe("Immediate response", () => {
 
     test("deleting a concept: the row goes away on confirm and comes back to its place", async ({ page }) => {
       await page.goto("/precios");
-      const names = page.getByTestId("concept").getByRole("button", { name: /^Borrar / });
-      const labels = () => names.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? b.textContent));
+      const names = page.getByTestId("concept").getByRole("button", { name: /^Editar / });
+      const labels = () => names.evaluateAll((bs) => bs.map((b) => b.textContent));
       const before = await labels();
       let respond = () => {};
       const wait = new Promise<void>((r) => (respond = r));
@@ -21,7 +21,8 @@ test.describe("Immediate response", () => {
         await route.fulfill({ status: 500, json: { error: "Falla de prueba" } });
       });
       await names.nth(1).click();
-      await page.getByRole("button", { name: "Borrar concepto" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Borrar concepto" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Borrar concepto" }).click();
       await expect.poll(async () => (await labels()).length).toBe(before.length - 1);
       respond();
       await expect(page.getByText("Falla de prueba")).toBeVisible();
@@ -124,7 +125,8 @@ test.describe("Immediate response", () => {
       const pages: string[] = [];
       page.on("request", (r) => {
         const url = new URL(r.url());
-        if (url.searchParams.has("_rsc")) pages.push(url.pathname);
+        // Next asks for the shape of each route (/_tree, ~200 bytes) before the page itself: it does not count.
+        if (url.searchParams.has("_rsc") && !r.headers()["next-router-segment-prefetch"]) pages.push(url.pathname);
       });
       return pages;
     };
@@ -135,6 +137,13 @@ test.describe("Immediate response", () => {
       await expect.poll(() => [...pages].sort()).toEqual(expect.arrayContaining(["/ayuda", "/negocio", "/nueva", "/precios"]));
       await page.waitForLoadState("networkidle");
       expect(new Set(pages).size).toBe(pages.length);
+
+      // What was brought is the whole page: opening it does not ask the server for it again.
+      pages.length = 0;
+      await page.getByRole("link", { name: "Mis precios" }).first().click();
+      await expect(page).toHaveURL(/\/precios$/);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(pages).not.toContain("/precios");
 
       pages.length = 0;
       await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
@@ -237,15 +246,15 @@ test.describe("What was entered in Nueva cotización", () => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
     await goAndReturn(page);
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible({ timeout: 20_000 });
     await goAndReturn(page);
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("");
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
   });
 

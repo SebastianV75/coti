@@ -20,7 +20,7 @@ export default function LineItemFields({ p, empty }: { p: ReturnType<typeof useL
   return (
     <>
       {p.rows.length === 0 ? (
-        <p className="type-body-sm rounded-xl border border-dashed border-input px-3 py-3 text-muted-foreground">
+        <p className="type-body-sm rounded-xl border px-3 py-3 text-muted-foreground">
           {empty}
         </p>
       ) : (
