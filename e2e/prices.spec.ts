@@ -400,6 +400,45 @@ test.describe("Reading prices from a photo or a dictation", () => {
     await expect(page.getByTestId("read-row")).toHaveCount(2);
   });
 
+  test("closing while dictating turns the microphone off, also after a save", { tag: "@mobile" }, async ({ page }, info) => {
+    await page.addInitScript(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      const tracks: MediaStreamTrack[] = [];
+      Object.assign(window, { micTracks: tracks });
+      navigator.mediaDevices.getUserMedia = async (wanted) => {
+        const stream = await real(wanted);
+        tracks.push(...stream.getTracks());
+        return stream;
+      };
+    });
+    const micTracks = () => page.evaluate(() => (window as unknown as { micTracks: MediaStreamTrack[] }).micTracks.map((t) => t.readyState));
+    await mockReading(page, "", {
+      rows: [{ concept: `Lavado de cisterna ${info.project.name}`, unit: "pieza", price: 640, category: "Plomería" }],
+    });
+    await page.goto("/precios");
+    await openAddPrices(page, /Foto, PDF o voz/);
+    const dictate = async () => {
+      await page.getByRole("button", { name: /Dictar precios/ }).click();
+      await expect(page.getByText(/^Grabando 0:0[1-9]/)).toBeVisible();
+    };
+    const close = page.getByRole("button", { name: "Cerrar", exact: true });
+    await dictate();
+    expect(await micTracks()).toEqual(["live"]);
+    await close.click();
+    await expect.poll(micTracks).toEqual(["ended"]);
+
+    await openAddPrices(page, /Foto, PDF o voz/);
+    await dictate();
+    await page.getByRole("button", { name: "Terminar y leer" }).click();
+    await page.getByTestId("read-review").getByRole("button", { name: "Guardar 1 precio" }).click();
+    await expect(page.getByTestId("read-review")).toHaveCount(0);
+
+    await dictate();
+    expect(await micTracks()).toEqual(["ended", "ended", "live"]);
+    await close.click();
+    await expect.poll(micTracks).toEqual(["ended", "ended", "ended"]);
+  });
+
   test("without an AI key or without a connection it says what to do, and nothing is lost", async ({ page, allowConsole }) => {
     allowConsole.push(/status of 503/, /ERR_INTERNET_DISCONNECTED|ERR_FAILED/);
     await page.goto("/precios");

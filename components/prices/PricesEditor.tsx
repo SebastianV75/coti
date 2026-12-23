@@ -123,7 +123,7 @@ export default function PricesEditor({
 
   function toggleAdd() {
     // Closing never leaves the microphone on out of sight. What was already read waits here.
-    if (addOpen && !read) setReading(false);
+    if (addOpen && !read?.rows.length) setReading(false);
     setAddOpen(!addOpen);
   }
 
