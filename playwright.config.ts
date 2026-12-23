@@ -21,7 +21,8 @@ export default defineConfig({
   // Tests of one worker still share its business: a spec that needs its tests in order says so with
   // `test.describe.configure({ mode: "serial" })`.
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 3,
+  // Two everywhere: with more, the suite saturates a development machine.
+  workers: 2,
   // In CI one retry tells a flaky test (it passes the second time and is reported as flaky, with the
   // trace of the first attempt kept) from a broken one. Locally a failure is a failure.
   retries: process.env.CI ? 1 : 0,
