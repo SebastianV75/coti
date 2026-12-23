@@ -120,16 +120,26 @@ test.describe("Client link (/pagar/[id])", () => {
     await client.getByRole("button", { name: "Acepto la cotización" }).click();
     const ready = client.getByRole("status").filter({ hasText: "Usted aceptó la cotización" });
     await expect(ready).toBeFocused();
+    // What to pay goes before the breakdown, and is in sight without scrolling.
+    await expect(client.getByText(mx2(q.deposit), { exact: true })).toBeInViewport();
+    await expect(client.getByRole("button", { name: "Copiar CLABE" })).toBeInViewport();
+    const top = async (l: ReturnType<typeof client.getByText>) => (await l.boundingBox())!.y;
+    expect(await top(client.getByRole("button", { name: "Copiar CLABE" }))).toBeLessThan(
+      await top(client.getByRole("region", { name: /^Su cotización de / }))
+    );
 
     // The CLABE is read in groups and copied with all 18 digits together.
     await expect(client.getByText("032 180 00011835971 9")).toBeVisible();
     await expect(client.getByText("BBVA")).toBeVisible();
     // With no account holder entered, the account is in the business's name.
-    await expect(client.getByText("A nombre de").locator("..")).toContainText("Impermeabilizaciones Valenzuela");
+    await expect(client.getByText(/a nombre de/i)).toHaveText("BBVA, a nombre de Impermeabilizaciones Valenzuela");
     await client.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await client.getByRole("button", { name: "Copiar CLABE" }).click();
     await expect(client.getByText("CLABE copiada")).toBeVisible();
     expect(await client.evaluate(() => navigator.clipboard.readText())).toBe("032180000118359719");
+    await client.getByRole("button", { name: "Copiar concepto" }).click();
+    await expect(client.getByText("Concepto copiado")).toBeVisible();
+    expect(await client.evaluate(() => navigator.clipboard.readText())).toBe(q.folio);
 
     const receipt = client.getByRole("link", { name: "Mandar mi comprobante" });
     const url = new URL((await receipt.getAttribute("href"))!);

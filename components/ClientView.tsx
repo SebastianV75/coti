@@ -75,7 +75,10 @@ export default function ClientView({
   const readyRef = useRef<HTMLParagraphElement>(null);
   const justAccepted = status === "accepted" && quote.status !== "accepted";
   useEffect(() => {
-    if (justAccepted) readyRef.current?.focus();
+    if (!justAccepted) return;
+    // What to pay is now at the top, and the client was at the foot of the paper.
+    window.scrollTo(0, 0);
+    readyRef.current?.focus({ preventScroll: true });
   }, [justAccepted]);
 
   const accepted = status === "accepted";
@@ -338,21 +341,11 @@ export default function ClientView({
               </div>
             ) : accepted ? (
               <>
-                <div className="flex flex-col items-center gap-2 text-center">
-                  <span
-                    aria-hidden
-                    data-stamp="Aceptada"
-                    className={cn("stamp mb-3 text-[1.75rem] text-info", justAccepted && "animate-stamp [animation-delay:80ms]")}
-                  />
-                  <p ref={readyRef} tabIndex={-1} role="status" className="type-title text-foreground outline-none">
-                    Usted aceptó la cotización
+                {!account && (
+                  <p className="type-body text-center text-muted-foreground">
+                    {businessName} le dirá cómo dar el anticipo para apartar la fecha.
                   </p>
-                  <p className="type-body text-muted-foreground">
-                    {account
-                      ? "Para apartar la fecha, deposite el anticipo a esta cuenta."
-                      : `${businessName} le dirá cómo dar el anticipo para apartar la fecha.`}
-                  </p>
-                </div>
+                )}
                 {account && <AccountDetails account={account} business={businessName} folio={quote.folio} />}
                 {receipt && (
                   <Button asChild size="lg" variant={account ? "default" : "outline"} className="w-full">
@@ -403,9 +396,17 @@ export default function ClientView({
   // wrap-anywhere is inherited: a very long name without spaces is broken instead of widening the page.
   return (
     <div className="flex w-full max-w-[420px] flex-col gap-4 wrap-anywhere">
-      {/* First what is accepted. With the deposit in, first what the client comes back for: the start date or the balance. */}
-      {paid ? stub : paper}
-      {paid ? paper : stub}
+      {/* First what is accepted. From then on, first what the client comes back for: the deposit, the start date or the balance. */}
+      {accepted && (
+        <div className="flex flex-col gap-0.5 text-center">
+          <p className="type-heading text-balance text-foreground">{businessName}</p>
+          <p ref={readyRef} tabIndex={-1} role="status" className="type-body text-muted-foreground outline-none">
+            Usted aceptó la cotización <span className="whitespace-nowrap">{quote.folio}</span>
+          </p>
+        </div>
+      )}
+      {accepted || paid ? stub : paper}
+      {accepted || paid ? paper : stub}
 
       {!closed && !accepted && !paid && !outdated && !busy && quote.items.length > 0 && (
         <AcceptBar total={quote.total} target={acceptRef} />
@@ -437,38 +438,39 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
+/** Where to deposit. What has to be typed in the bank's app is copied with one tap. */
 function AccountDetails({ account, business, folio }: { account: Account; business: string; folio: string }) {
   return (
-    <div className="flex flex-col gap-3 rounded-lg bg-muted px-4 py-3.5 inset-shadow-well">
-      <div className="flex items-center justify-between gap-2">
-        <dl className="min-w-0">
-          <dt className="type-eyebrow text-muted-foreground">CLABE</dt>
-          {/* In groups to check it against the bank's app; when copied, all 18 digits go together. */}
-          <dd className="type-body-sm tnum font-mono font-semibold text-foreground">
-            {account.clabe.replace(/^(\d{3})(\d{3})(\d{11})(\d)$/, "$1 $2 $3 $4")}
-          </dd>
-        </dl>
-        <CopyButton
-          text={account.clabe}
-          label="Copiar CLABE"
-          done="CLABE copiada"
-          hint="Mantenga presionada la CLABE para copiarla."
+    <div className="flex flex-col gap-3">
+      <dl className="divide-y border-b">
+        {/* In groups to check it against the bank's app; when copied, all 18 digits go together. */}
+        <ToCopy
+          label="CLABE"
+          value={account.clabe.replace(/^(\d{3})(\d{3})(\d{11})(\d)$/, "$1 $2 $3 $4")}
+          copy={<CopyButton withText text={account.clabe} label="Copiar CLABE" done="CLABE copiada" hint="Mantenga presionada la CLABE para copiarla." />}
         />
-      </div>
-      <dl className="flex flex-col gap-3">
-        {account.bank && <Detail label="Banco" value={account.bank} />}
-        <Detail label="A nombre de" value={account.accountHolder || business} />
-        <Detail label="Concepto" value={folio} />
+        <ToCopy
+          label="Concepto"
+          value={folio}
+          copy={<CopyButton withText text={folio} label="Copiar concepto" done="Concepto copiado" hint="Mantenga presionado el concepto para copiarlo." />}
+        />
       </dl>
+      <p className="type-body-sm text-muted-foreground">
+        {account.bank ? `${account.bank}, a nombre de ` : "A nombre de "}
+        <span className="text-foreground">{account.accountHolder || business}</span>
+      </p>
     </div>
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
+function ToCopy({ label, value, copy }: { label: string; value: string; copy: React.ReactNode }) {
   return (
-    <div>
-      <dt className="type-eyebrow text-muted-foreground">{label}</dt>
-      <dd className="type-body-sm text-foreground">{value}</dd>
+    <div className="flex items-center justify-between gap-2 pb-3 not-first:pt-3">
+      <div className="min-w-0">
+        <dt className="type-caption text-muted-foreground">{label}</dt>
+        <dd className="type-body-sm tnum font-mono font-semibold text-foreground">{value}</dd>
+      </div>
+      {copy}
     </div>
   );
 }
