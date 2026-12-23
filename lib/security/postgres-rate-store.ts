@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { lt, sql } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { rateLimits } from "../db/schema";
@@ -24,7 +24,7 @@ export class PostgresRateStore implements RateStore {
     if (limit <= 0) return rejected;
 
     const t = rateLimits;
-    const id = createHash("sha256").update(key).digest("hex");
+    const id = createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "").update(key).digest("hex");
     // A request can arrive after another one already opened the next window: it counts in that one, it does not reopen its own.
     const current = sql`greatest(${t.windowStart}, ${start}::bigint)`;
     const count = sql`case when ${t.windowStart} >= ${start}::bigint then ${t.count} else 0 end`;
@@ -32,23 +32,24 @@ export class PostgresRateStore implements RateStore {
       when ${t.windowStart} = ${start - windowMs}::bigint then ${t.count} else 0 end`;
     const weight = sql`(1 - greatest(0, ${now}::bigint - ${current})::float8 / ${windowMs}::bigint)`;
 
+    // Commits without waiting for the disk: this runs on every page view, and a Postgres crash only loses the last moments.
+    // It goes in the values because they are always evaluated: a rejection also commits (it locks the row), and if it
+    // waited, a flood of them from one IP would hold the connections of the whole app.
+    const zero = sql`case when set_config('synchronous_commit', 'off', true) is not null then 0 end`;
+
     const rows = await getDb()
       .insert(t)
-      .values({ key: id, windowStart: start, count: 1, prevCount: 0, expiresAt: new Date(start + 2 * windowMs) })
+      .values({ key: id, windowStart: start, count: 1, prevCount: zero, expiresAt: new Date(start + 2 * windowMs) })
       .onConflictDoUpdate({
         target: t.key,
         set: { windowStart: current, count: sql`${count} + 1`, prevCount: prev, expiresAt: sql`greatest(${t.expiresAt}, excluded.expires_at)` },
         // If it does not fit, nothing is written and no row comes back.
         setWhere: sql`${count} + (${prev}) * ${weight} + 1 <= ${limit}`,
       })
-      .returning({
-        count: t.count,
-        prevCount: t.prevCount,
-        // Commits without waiting for the disk: this runs on every page view, and a Postgres crash only loses the last moments.
-        commit: sql`set_config('synchronous_commit', 'off', true)`,
-      });
+      .returning({ count: t.count, prevCount: t.prevCount });
 
-    if (Math.random() < PURGE_PROBABILITY) await purgeExpiredLimits(now).catch((e) => console.error("[coti] could not clean up limits:", loggable(e)));
+    // Nobody waits for it: this request is already counted.
+    if (Math.random() < PURGE_PROBABILITY) void purgeExpiredLimits(now).catch((e) => console.error("[coti] could not clean up limits:", loggable(e)));
     if (!rows.length) return rejected;
     const used = rows[0].count + rows[0].prevCount * (1 - (now - start) / windowMs);
     return { ok: true, limit, remaining: Math.max(0, Math.floor(limit - used)), retryAfter: 0 };

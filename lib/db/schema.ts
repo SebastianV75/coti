@@ -243,7 +243,7 @@ export const pushSubscriptions = pgTable(
 export const rateLimits = pgTable(
   "rate_limits",
   {
-    /** Hash of the limit and who it applies to: the email or IP is not stored. */
+    /** Keyed hash (BETTER_AUTH_SECRET) of the limit and who it applies to: the email or IP cannot be read from it. */
     key: text("key").primaryKey(),
     /** Start of the current window, in milliseconds since 1970. */
     windowStart: bigint("window_start", { mode: "number" }).notNull(),

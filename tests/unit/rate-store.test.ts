@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CODE_QUOTAS, canSendAnotherCode } from "@/lib/access";
-import { getDb, setDb } from "@/lib/db/client";
+import { getDb, setDb, type Db } from "@/lib/db/client";
 import { rateLimits } from "@/lib/db/schema";
 import { FallbackRateStore, PostgresRateStore, purgeExpiredLimits } from "@/lib/security/postgres-rate-store";
 import { MemoryRateStore, type RateStore } from "@/lib/security/rate-limit";
@@ -59,6 +59,21 @@ describe("PostgresRateStore", () => {
     await purgeExpiredLimits(T0 + 3 * W);
     expect(await getDb().$count(rateLimits)).toBe(1);
     expect((await store.hit("ten-minutes", 1, 10 * W, T0 + 3 * W)).ok).toBe(false);
+  });
+
+  it("neither what fits nor what is rejected waits for the disk", async () => {
+    const db = getDb();
+    for (const ok of [true, false]) {
+      await db.transaction(async (tx) => {
+        setDb(tx as unknown as Db);
+        try {
+          expect((await new PostgresRateStore().hit("a", 1, W, T0)).ok).toBe(ok);
+          expect((await tx.execute(sql`show synchronous_commit`)).rows).toEqual([{ synchronous_commit: "off" }]);
+        } finally {
+          setDb(db);
+        }
+      });
+    }
   });
 
   it("does not store the email or the IP", async () => {
