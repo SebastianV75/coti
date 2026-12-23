@@ -1,6 +1,6 @@
 import { waPhone } from "../lib/whatsapp";
 import { ID, SEED } from "./seed";
-import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, mx2, test } from "./base";
+import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, mx2, openMoreActions, test } from "./base";
 
 const sent = SEED.find((q) => q.id === ID.enviada)!;
 const draft = SEED.find((q) => q.id === ID.borrador)!;
@@ -62,6 +62,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
 
   test("the PDF downloads: 200, application/pdf and starts with %PDF", { tag: "@smoke" }, async ({ page, request }) => {
     await page.goto(`/cotizacion/${sent.id}`);
+    await openMoreActions(page);
     const viewPdf = page.getByRole("link", { name: "Ver PDF" });
     await expect(viewPdf).toHaveAttribute("href", `/api/quotes/${sent.id}/pdf`);
     await expect(viewPdf).toHaveAttribute("target", "_blank");
@@ -115,7 +116,9 @@ test.describe("Quote (/cotizacion/[id])", () => {
     expect(externalHits.some((u) => u.startsWith(`https://wa.me/${waPhone(q.client.phone)}?text=`))).toBe(true);
 
     await expect(main.getByText("Enviada", { exact: true })).toBeVisible();
+    await openMoreActions(page);
     await expect(page.getByRole("link", { name: "Reenviar por WhatsApp" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expectStatus(request, q.id, "sent");
 
     await page.getByRole("button", { name: "Me dijo que sí" }).click();
@@ -301,6 +304,7 @@ test.describe("Quote (/cotizacion/[id])", () => {
     });
     const q = await createQuote(request);
     await page.goto(`/cotizacion/${q.id}`);
+    await openMoreActions(page);
     await expect(page.getByRole("button", { name: "Copiar link del cliente" })).toHaveCount(0);
     const share = page.getByRole("button", { name: "Mandar por otra app" });
 
@@ -316,6 +320,48 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expectStatus(request, q.id, "sent");
     const data = await page.evaluate(() => (window as unknown as { shareCalls: ShareData[] }).shareCalls[1]);
     expect(data.text).toContain(`http://localhost:${PORT}/pagar/${q.id}`);
+  });
+
+  test("on a phone the ticket comes first, and the next step and the rest stay within reach", { tag: "@mobile" }, async ({ page, request, isMobile }) => {
+    test.skip(!isMobile, "on desktop the actions go in a card next to the ticket");
+    await page.goto(`/cotizacion/${sent.id}`);
+    const bar = page.locator("[data-slot=action-bar]");
+    const more = page.getByRole("button", { name: "Más acciones" });
+    const size = page.viewportSize()!;
+    for (const width of [320, 390, size.width]) {
+      await page.setViewportSize({ width, height: 780 });
+      await expect(page.getByText("Conceptos", { exact: true })).toBeInViewport();
+      for (const button of [bar.getByRole("link", { name: "Mandar seguimiento" }), bar.getByRole("button", { name: "Me dijo que sí" }), more]) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        expect(await button.evaluate((b) => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight), `whole label at ${width}px`).toBe(true);
+      }
+      await expectNoHorizontalOverflow(page);
+    }
+
+    // Each task of the sheet gives focus back to where it was opened from.
+    await more.click();
+    const deposit = page.getByRole("button", { name: "Cambiar anticipo" });
+    await deposit.click();
+    await expect(page.getByRole("dialog", { name: "Cambiar anticipo" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(deposit).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+
+    // What changes the quote closes the sheet: the result is on the page.
+    const q = await createQuote(request);
+    await page.goto(`/cotizacion/${q.id}`);
+    await more.click();
+    await deposit.click();
+    await page.getByLabel("% del total").fill("30");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await expect(page.getByRole("region", { name: "Documento de la cotización" })).toContainText("30%");
+    // The bar does not cover the end of the page.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const end = await page.getByRole("main").evaluate((m) => m.getBoundingClientRect().bottom);
+    expect(end).toBeLessThanOrEqual((await bar.evaluate((b) => b.getBoundingClientRect().top)) + 1);
   });
 
   test("go back to the dashboard from the quote", async ({ page }) => {

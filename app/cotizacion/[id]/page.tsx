@@ -82,18 +82,19 @@ export default async function QuotePage({
   const asked = new Set(quantities.map((c) => c.missingItem));
   const toConfirm = removeMissing(quote.missing, { name: true, phone: true }).filter((f) => !asked.has(f));
 
+  // On phones, Duplicar goes in "Más acciones".
   // The key avoids the React warning in dev: this element is born on the server and EditQuote
   // (client) renders it next to the Edit button, and React validates it as if it came in a list.
-  const duplicate = <DuplicateQuote key="duplicate" id={quote.id} />;
+  const duplicate = <DuplicateQuote key="duplicate" id={quote.id} className="max-sm:hidden" />;
   const header = <QuoteHeader quote={quote} overdue={overdue} />;
 
   /*
-    On phones, the document order is the reading order: what Coti asks, the total with the
-    actions, the ticket and, at the end, the reference material. On desktop, the ticket on the left and the
-    rest in the right column, in that same order.
+    On phones, the document order is the reading order: what Coti asks, what is next, the ticket and, at the
+    end, the reference material; the actions go in a bar fixed to the bottom. On desktop, the ticket on the
+    left and the rest in the right column, with the money and the actions.
   */
   const body = (
-    <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:gap-y-4">
+    <div className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:gap-y-4">
       <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1">
         {oldPrices.length > 0 && (
           <Alert variant="warning" role="note">
@@ -152,7 +153,7 @@ export default async function QuotePage({
     <>
       <TopBar active="quotes" cta="quiet" back={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
       {/* Clip: the stamp comes in larger than its place and on phones it stuck out past the page width. */}
-      <Container as="main" id="contenido" className="ph-mask overflow-x-clip pb-24 pt-5 sm:pt-8 xl:pt-6">
+      <Container as="main" id="contenido" className="ph-mask overflow-x-clip pb-10 pt-5 lg:pb-24 sm:pt-8 xl:pt-6">
         {/* On phones, back goes in the top bar. */}
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2 h-11 max-sm:hidden">
           <AppLink href="/">
@@ -169,7 +170,7 @@ export default async function QuotePage({
           <>
             <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
               {header}
-              <div className="flex w-full sm:w-auto">{duplicate}</div>
+              <div className="flex max-sm:hidden">{duplicate}</div>
             </div>
             {body}
           </>

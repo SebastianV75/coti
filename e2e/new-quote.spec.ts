@@ -66,7 +66,7 @@ test.describe("Nueva cotización (/nueva)", () => {
     await console.getByRole("link", { name: /Ver la cotización completa/ }).click();
     await expect(page).toHaveURL(/\/cotizacion\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: /Laura Mendoza/ })).toBeVisible();
-    await expect(page.getByText(folio).first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "Documento de la cotización" }).getByText(folio)).toBeVisible();
     await expect(page.getByRole("main").getByText("Borrador", { exact: true })).toBeVisible();
 
     // The quote was saved with a photo and the demo amounts.

@@ -106,7 +106,7 @@ function Shape({ path }: { path: string }) {
   );
 }
 
-/** A quote: header, the total with its actions (on top on phones, on the right on desktop) and the ticket. */
+/** A quote: header, what is next (on desktop, the card on the right with the money and the actions) and the ticket. */
 function QuoteShape() {
   return (
     <div>
@@ -114,12 +114,16 @@ function QuoteShape() {
       <div className="flex flex-wrap items-end justify-between gap-4 sm:mt-3">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-8 w-56 max-w-full sm:h-10" />
-          <Skeleton className="h-5 w-64 max-w-full" />
+          <Skeleton className="h-5 w-64 max-w-full max-sm:hidden" />
         </div>
-        <Skeleton className="h-11 w-full rounded-xl sm:w-44" />
+        <Skeleton className="h-11 w-44 rounded-xl max-sm:hidden" />
       </div>
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-lg lg:order-last lg:self-start">
+      <div className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex flex-col gap-2 lg:hidden">
+          <Skeleton className="h-6 w-4/5 max-w-md" />
+          <Skeleton className="h-4 w-3/5 max-w-xs" />
+        </div>
+        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-lg max-lg:hidden lg:order-last lg:self-start">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-10 w-3/5" />
           <Skeleton className="h-19 w-full" />

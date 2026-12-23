@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createQuote, expect, expectNoHorizontalOverflow, getQuote, listQuotes, test } from "./base";
+import { createQuote, expect, expectNoHorizontalOverflow, getQuote, listQuotes, test, openMoreActions } from "./base";
 import { setClient } from "./data";
 import { ID } from "./seed";
 
@@ -11,6 +11,7 @@ test.describe("Duplicate a quote", { tag: "@mobile" }, () => {
     // Also from one that is already closed, where nothing can be edited.
     await page.goto(`/cotizacion/${original.id}`);
     await expectNoHorizontalOverflow(page);
+    await openMoreActions(page);
     await page.getByRole("button", { name: "Duplicar" }).click();
     await expect(page).not.toHaveURL(new RegExp(original.id));
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Cliente sin nombre");
@@ -50,10 +51,14 @@ test.describe("Duplicate a quote", { tag: "@mobile" }, () => {
       await route.abort("failed");
     });
     const button = page.getByRole("button", { name: "Duplicar" });
+    await openMoreActions(page);
     await button.click();
     await expect(page.getByText("Sin conexión")).toBeVisible();
     await expect(button).toBeEnabled();
     await page.unroute("**/duplicate");
+    // Leaving "Más acciones" and coming back is still the same try.
+    await page.keyboard.press("Escape");
+    await openMoreActions(page);
     await button.click();
     await expect(page).not.toHaveURL(new RegExp(ID.enviada));
     expect(await listQuotes(request)).toHaveLength(before + 1);
@@ -100,7 +105,9 @@ test.describe("Duplicate a quote", { tag: "@mobile" }, () => {
       await waiting;
       await route.continue();
     });
+    await openMoreActions(page);
     await page.getByRole("button", { name: "Duplicar" }).click();
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Editar cotización" }).click();
     const address = page.getByRole("form", { name: "Editar cotización" }).getByLabel("Dirección");
     await address.fill("Calle Nueva 7");
@@ -120,7 +127,9 @@ test.describe("Duplicate a quote", { tag: "@mobile" }, () => {
       await waiting;
       await route.continue();
     });
+    await openMoreActions(page);
     await page.getByRole("button", { name: "Duplicar" }).click();
+    await page.keyboard.press("Escape");
     const name = page.getByRole("combobox", { name: "Nombre del cliente" });
     await name.click();
     await page.getByRole("option", { name: /Roberto Salas/ }).click();
