@@ -66,9 +66,10 @@ export default async function Footer({ landing = false }: { landing?: boolean })
   const columns = (
     <>
       <nav aria-labelledby="footer-coti" className="flex flex-col gap-2">
-        <h2 id="footer-coti" className={cn("type-label", t.text)}>
+        {/* Not a heading: a screen reader would list the brand as a section of the page. */}
+        <p id="footer-coti" className={cn("type-label", t.text)}>
           Coti
-        </h2>
+        </p>
         <ul className="type-body-sm flex flex-col">
           {NO_SESSION.map((l) => (
             <li key={l.href}>
