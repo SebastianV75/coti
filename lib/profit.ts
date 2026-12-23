@@ -25,6 +25,13 @@ export function profitText(price: number, cost: number): string {
   return `Ganancia ${money2(round2(price - cost))}${pct === null ? "" : ` (${pct}% del precio)`}`;
 }
 
+/** "Ganas $15.00 (43%)" or "Pierdes $5.00": the same figures, for a row of the price list. */
+export function profitShort(price: number, cost: number): string {
+  if (cost > price) return `Pierdes ${money2(round2(cost - price))}`;
+  const pct = pctOfPrice(price, cost);
+  return `Ganas ${money2(round2(price - cost))}${pct === null ? "" : ` (${pct}%)`}`;
+}
+
 /**
  * Estimated profit of a quote with the cost copied into each line item. Owner only. The discount (before IVA) comes out
  * of the sale; line items without a cost carry their share of it.

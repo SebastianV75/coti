@@ -1,5 +1,5 @@
 import { CATALOG, categoriesOf } from "../lib/catalog";
-import { expect, expectInSight, expectNoHorizontalOverflow, mx0, mx2, test } from "./base";
+import { expect, expectInSight, expectNoHorizontalOverflow, mx0, mx2, openAddPrices, test } from "./base";
 import { mockReading } from "./reading";
 import { ID } from "./seed";
 
@@ -25,7 +25,6 @@ test.describe("Mis precios (/precios)", () => {
       await expect(row).toContainText(mx0(p.price));
       await expect(row).toContainText(`por ${p.unit}`);
       await expect(row.getByRole("button", { name: `Editar ${p.concept}` })).toBeVisible();
-      await expect(row.getByRole("button", { name: `Borrar ${p.concept}` })).toBeVisible();
     }
     await expectNoHorizontalOverflow(page);
   });
@@ -55,7 +54,7 @@ test.describe("Mis precios (/precios)", () => {
 
     // With a full list, adding stays closed so the list is seen first.
     await expect(page.getByRole("form", { name: "Agregar concepto" })).toHaveCount(0);
-    await page.getByRole("button", { name: /Agregar un concepto/ }).click();
+    await openAddPrices(page, /Agregar un concepto/);
     const created = page.getByRole("form", { name: "Agregar concepto" });
     await created.getByLabel("Concepto", { exact: true }).fill(concept);
     await created.getByLabel("Categoría", { exact: true }).fill(category);
@@ -71,22 +70,38 @@ test.describe("Mis precios (/precios)", () => {
     const row = page.getByTestId("concept").filter({ has: page.getByText(concept, { exact: true }) });
     await expect(row).toContainText(mx0(2850));
     await expect(row).toContainText("por servicio");
-    await expect(row).toContainText(`Costo ${mx2(1900)} · Ganancia ${mx2(950)} (33% del precio)`);
+    await expect(row).toContainText(`Ganas ${mx2(950)} (33%)`);
 
-    // Editing: when the price changes, the markup is recalculated.
+    // The whole row opens the concept. When the price changes, the profit and the markup follow.
     await row.getByRole("button", { name: `Editar ${concept}` }).click();
     const editMode = page.getByRole("form", { name: `Editar ${concept}` });
+    await expect(editMode.getByLabel("Precio de venta")).toBeFocused();
+    await editMode.getByLabel("Precio de venta").fill("1500");
+    await expect(editMode).toContainText(`Pierdes ${mx2(400)} por servicio`);
     await editMode.getByLabel("Precio de venta").fill("3100");
+    await expect(editMode).toContainText(`Ganas ${mx2(1200)} (39%) por servicio`);
     await expect(editMode.getByLabel("Aumento %")).toHaveValue("63.2");
     await editMode.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Cambios guardados.")).toBeVisible();
     await expect(row).toContainText(mx0(3100));
+    await expect(row.getByRole("button")).toBeFocused();
+
+    // A name left empty is asked for where it is, even with its part closed.
+    await row.getByRole("button").click();
+    await editMode.getByRole("button", { name: "Nombre, categoría y unidad" }).click();
+    await editMode.getByLabel("Concepto", { exact: true }).fill("");
+    await editMode.getByRole("button", { name: "Nombre, categoría y unidad" }).click();
+    await editMode.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(editMode.getByLabel("Concepto", { exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(editMode).toHaveCount(0);
 
     // It is saved on the server.
     await page.reload();
     await expect(row).toContainText(mx0(3100));
 
-    await row.getByRole("button", { name: `Borrar ${concept}` }).click();
+    await row.getByRole("button", { name: `Editar ${concept}` }).click();
+    await page.getByRole("dialog", { name: concept }).getByRole("button", { name: "Borrar concepto" }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(`¿Borrar «${concept}»?`);
     await dialog.getByRole("button", { name: "Borrar concepto" }).click();
@@ -98,6 +113,24 @@ test.describe("Mis precios (/precios)", () => {
     await expect(page.getByText(concept, { exact: true })).toHaveCount(0);
   });
 
+  test("if saving a price fails, the sheet stays with what was typed and says why", { tag: "@mobile" }, async ({ page, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    await page.goto("/precios");
+    const { concept, price } = CATALOG[0];
+    await page.getByRole("button", { name: `Editar ${concept}` }).click();
+    const form = page.getByRole("form", { name: `Editar ${concept}` });
+    await form.getByLabel("Precio de venta").fill("77");
+    await page.route("**/api/catalogo/*", (route) => route.abort("failed"));
+    await form.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(form.getByRole("alert")).toContainText("Sin conexión");
+    await expectInSight(form.getByRole("alert"));
+    await expect(form.getByLabel("Precio de venta")).toHaveValue("77");
+    await expectNoHorizontalOverflow(page);
+    await form.getByRole("button", { name: "Cancelar" }).click();
+    await expect(form).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Editar ${concept}` })).toContainText(mx0(price));
+  });
+
   test("imports a pasted list with a preview of valid rows and rows with errors", async ({ page }, info) => {
     const category = `Refrigeración ${info.project.name}`;
     const a = `Carga de gas R410 ${info.project.name}`;
@@ -106,7 +139,7 @@ test.describe("Mis precios (/precios)", () => {
 
     // Pasting a list is rarely used: it is closed until opened.
     await expect(page.getByLabel("Lista para pegar")).toBeHidden();
-    await page.getByRole("button", { name: /Pegar una lista/ }).click();
+    await openAddPrices(page, /Pegar una lista/);
     const list = page.getByLabel("Lista para pegar");
     await list.fill(
       [
@@ -141,7 +174,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
     const suffix = ` foto ${info.project.name}`;
     await mockReading(page, suffix);
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await openAddPrices(page, /Foto, PDF o voz/);
     const request = page.waitForRequest("**/api/catalogo/leer");
     await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     expect((await request).postData() ?? "").toContain('name="photos"');
@@ -170,7 +203,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
   test("a dictation shows what was heard, and discarding can be undone", async ({ page }) => {
     await mockReading(page, " voz", { heard: "impermeabilizante acrílico, metro, ciento ochenta y cinco" });
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await openAddPrices(page, /Foto, PDF o voz/);
     await page.getByRole("button", { name: /Dictar precios/ }).click();
     await expect(page.getByText(/^Grabando 0:0[1-9]/)).toBeVisible();
     const request = page.waitForRequest("**/api/catalogo/leer");
@@ -188,7 +221,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
   test("without an AI key or without a connection it says what to do, and nothing is lost", async ({ page, allowConsole }) => {
     allowConsole.push(/status of 503/, /ERR_INTERNET_DISCONNECTED|ERR_FAILED/);
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await openAddPrices(page, /Foto, PDF o voz/);
     const reader = page.getByTestId("price-reader");
     // The E2E server has no key: this is the real answer.
     await reader.locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
@@ -216,7 +249,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
       ],
     });
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await openAddPrices(page, /Foto, PDF o voz/);
     await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("e2e/fixtures/price-list.jpg");
 
     const review = page.getByTestId("read-review");
@@ -243,7 +276,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
     await expect(row("Resane y plastecido de muros")).toContainText(mx0(150));
     await page.reload();
     await expect(row("Resane y plastecido de muros")).toContainText(mx0(150));
-    await expect(row("Resane y plastecido de muros")).toContainText(`Costo ${mx2(72)}`);
+    await expect(row("Resane y plastecido de muros")).toContainText(`Ganas ${mx2(78)} (52%)`);
     await expect(row("Pintura de esmalte en herrería")).toContainText(mx0(150));
     await expect(row(added)).toHaveCount(1);
   });
@@ -251,7 +284,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
   test("a PDF is sent as photos of its pages, and one that does not open says what to do", async ({ page }) => {
     await mockReading(page, " pdf");
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await openAddPrices(page, /Foto, PDF o voz/);
     const reader = page.getByTestId("price-reader");
     const files = reader.locator('input[type="file"][multiple]');
     await files.setInputFiles({ name: "rota.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 nada") });
@@ -275,7 +308,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
   test("a scanned PDF does not come out blank, and canceling the reading leaves no error", async ({ page }) => {
     await page.route("**/api/catalogo/leer", () => {});
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await openAddPrices(page, /Foto, PDF o voz/);
     const reader = page.getByTestId("price-reader");
     const request = page.waitForRequest("**/api/catalogo/leer");
     // One page as a fax (CCITT) and one as JPEG 2000: what scanners save, and what needs its own decoder.
@@ -296,7 +329,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
       route.fulfill({ status: 429, json: { error: "Llegaste al máximo de usos de la IA por día." } })
     );
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await openAddPrices(page, /Foto, PDF o voz/);
     const reader = page.getByTestId("price-reader");
     await reader.locator('input[type="file"][multiple]').setInputFiles("e2e/fixtures/price-list.jpg");
     await expect(reader.getByRole("alert")).toContainText(

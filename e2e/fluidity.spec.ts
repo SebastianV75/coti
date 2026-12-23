@@ -11,8 +11,8 @@ test.describe("Immediate response", () => {
 
     test("deleting a concept: the row goes away on confirm and comes back to its place", async ({ page }) => {
       await page.goto("/precios");
-      const names = page.getByTestId("concept").getByRole("button", { name: /^Borrar / });
-      const labels = () => names.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? b.textContent));
+      const names = page.getByTestId("concept").getByRole("button", { name: /^Editar / });
+      const labels = () => names.evaluateAll((bs) => bs.map((b) => b.textContent));
       const before = await labels();
       let respond = () => {};
       const wait = new Promise<void>((r) => (respond = r));
@@ -21,7 +21,8 @@ test.describe("Immediate response", () => {
         await route.fulfill({ status: 500, json: { error: "Falla de prueba" } });
       });
       await names.nth(1).click();
-      await page.getByRole("button", { name: "Borrar concepto" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Borrar concepto" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Borrar concepto" }).click();
       await expect.poll(async () => (await labels()).length).toBe(before.length - 1);
       respond();
       await expect(page.getByText("Falla de prueba")).toBeVisible();

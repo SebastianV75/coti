@@ -16,7 +16,7 @@ Signed in, unless it says otherwise. "Walk" is the capture that `scripts/verify.
 | Deposit | Accepted quote → Ya recibí el anticipo | It asks first; then asks for the start date | 2-05 | `client`, `dashboard` |
 | Start date, end, balance | Quote with deposit → Poner fecha de inicio → Ya terminé el trabajo (Más, until the job starts) → Ya recibí el saldo | Each step tells what comes next; it can be corrected | 2-06, 2-08, 2-10 | `after-deposit` |
 | Dashboard | `/` | The money, Hoy with the next step open, the list and the totals | 3-01 | `dashboard` |
-| Prices | `/precios` | List by category, search, photo, voice or pasted list | 3-02 | `prices` |
+| Prices | `/precios` | List by category and search; tapping a row opens its price, cost and profit; Agregar opens photo, voice or pasted list | 3-02 | `prices` |
 | Business | `/negocio` | Details, conditions, account for the deposit, notices, sign out | 3-03 | `prices`, `owner-emails`, `pwa` |
 | Help | `/ayuda` | Topics that open one by one | 3-04 | `landing` |
 | Server failure | `/nueva` when `POST /api/quotes` fails | The reason next to the button; nothing typed is lost | 4-01 | `new-quote`, `fluidity` |

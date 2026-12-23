@@ -1,15 +1,18 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { CameraIcon, PencilIcon, PlusIcon, SearchIcon, TagsIcon, Trash2Icon, XIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CameraIcon, InfoIcon, ListPlusIcon, PlusIcon, SearchIcon, TagsIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import AnimatedList from "@/components/AnimatedList";
 import type ConfirmDialogContent from "@/components/ConfirmDialogContent";
+import PageHeader from "@/components/PageHeader";
 import AddOption from "@/components/prices/AddOption";
 import ConceptForm from "@/components/prices/ConceptForm";
 import ImportList from "@/components/prices/ImportList";
 import type { ReadList } from "@/components/prices/PriceReader";
 import ReadPrices from "@/components/prices/ReadPrices";
+import { lazySheet } from "@/components/quote-actions/useLazySheet";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -17,12 +20,13 @@ import { Input } from "@/components/ui/input";
 import { categoryKey, categoriesOf } from "@/lib/catalog";
 import { normalizeSearch } from "@/lib/search";
 import type { ConceptInput } from "@/lib/catalog-input";
-import { profitText } from "@/lib/profit";
+import { profitShort } from "@/lib/profit";
 import { useRefresh } from "@/lib/client/refresh";
 import { apiError } from "@/lib/client/api-error";
 import type { Imported } from "@/lib/client/import-prices";
-import { money, money2 } from "@/lib/format";
+import { money } from "@/lib/format";
 import type { PriceEntry } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 let dialogPromise: Promise<typeof ConfirmDialogContent> | null = null;
 function loadDialog() {
@@ -34,6 +38,9 @@ function loadDialog() {
     }
   ));
 }
+
+const loadSheet = lazySheet(() => import("@/components/prices/EditConceptSheet"));
+type EditSheet = Awaited<ReturnType<typeof loadSheet>>;
 
 const conceptsText = (n: number) => `${n} ${n === 1 ? "concepto" : "conceptos"}`;
 
@@ -52,9 +59,12 @@ export default function PricesEditor({
   maximum: number;
 }) {
   const [concepts, setConcepts] = useState(initial);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<PriceEntry | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [EditView, setEditView] = useState<EditSheet | null>(null);
   // With the list empty, the fastest way to fill it is open. With a list, what is done most
   // is reviewing or correcting a price: everything stays closed so the list is visible.
+  const [addOpen, setAddOpen] = useState(initial.length === 0);
   const [reading, setReading] = useState(initial.length === 0);
   const [adding, setAdding] = useState(false);
   const [read, setRead] = useState<ReadList | null>(null);
@@ -62,22 +72,20 @@ export default function PricesEditor({
   const [deleting, setDeleting] = useState<PriceEntry | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [Dialog, setDialog] = useState<typeof ConfirmDialogContent | null>(null);
-  const deleteTriggerRef = useRef<HTMLElement | null>(null);
+  // With bad signal the sheet can be closed while it saves: the result is then told in a notice.
+  const openId = useRef<string | null>(null);
+  useEffect(() => {
+    openId.current = editOpen && editing ? editing.id : null;
+  }, [editOpen, editing]);
   const refresh = useRefresh();
 
   const preloadDialog = () => {
     if (!Dialog) void loadDialog().then((Comp) => setDialog(() => Comp), () => {});
   };
 
-  async function askDelete(p: PriceEntry, trigger: HTMLElement) {
-    deleteTriggerRef.current = trigger;
-    if (Dialog) {
-      setDeleting(p);
-      setDeleteOpen(true);
-      return;
-    }
+  async function askDelete(p: PriceEntry) {
     try {
-      const Comp = await loadDialog();
+      const Comp = Dialog ?? (await loadDialog());
       setDialog(() => Comp);
       setDeleting(p);
       setDeleteOpen(true);
@@ -85,6 +93,41 @@ export default function PricesEditor({
       toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
     }
   }
+
+  const preloadEdit = () => {
+    if (!EditView) void loadSheet().then((Comp) => setEditView(() => Comp), () => {});
+  };
+
+  async function edit(p: PriceEntry) {
+    try {
+      const Comp = EditView ?? (await loadSheet());
+      setEditView(() => Comp);
+      preloadDialog();
+      // On phones the notices sit where the sheet has its buttons.
+      toast.dismiss();
+      setEditing(p);
+      setEditOpen(true);
+    } catch {
+      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
+    }
+  }
+
+  // By its id and not by the element: with another category the row is drawn again in another card.
+  const focusRow = (id: string) =>
+    document.querySelector<HTMLElement>(`li[data-concept-id="${CSS.escape(id)}"]:not([inert]) button`)?.focus();
+
+  function toggleAdd() {
+    // Closing never leaves the microphone on out of sight. What was already read waits here.
+    if (addOpen && !read) setReading(false);
+    setAddOpen(!addOpen);
+  }
+
+  // What was read can come back from a notice ("Deshacer", "Revisar") with everything closed.
+  useEffect(() => {
+    if (!read) return;
+    setAddOpen(true);
+    setReading(true);
+  }, [read]);
 
   const categories = useMemo(() => categoriesOf(concepts), [concepts]);
   const indexedConcepts = useMemo(
@@ -132,15 +175,26 @@ export default function PricesEditor({
   }
 
   async function save(id: string, details: ConceptInput): Promise<string | null> {
-    const res = await fetch(`/api/catalogo/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(details),
-    });
-    if (!res.ok) return apiError(res, "No se pudieron guardar los cambios. Intenta de nuevo.");
+    let res: Response;
+    try {
+      res = await fetch(`/api/catalogo/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(details),
+      });
+    } catch {
+      const error = "Sin conexión. Revisa tu internet e inténtalo otra vez.";
+      if (openId.current !== id) toast.error("No se guardaron los cambios", { description: error });
+      return error;
+    }
+    if (!res.ok) {
+      const error = await apiError(res, "No se pudieron guardar los cambios. Intenta de nuevo.");
+      if (openId.current !== id) toast.error(error);
+      return error;
+    }
     const { concept } = (await res.json()) as { concept: PriceEntry };
     setConcepts((prev) => prev.map((p) => (p.id === id ? concept : p)));
-    setEditing(null);
+    if (openId.current === id) setEditOpen(false);
     refresh();
     toast.success("Cambios guardados.");
     return null;
@@ -178,9 +232,25 @@ export default function PricesEditor({
     </p>
   );
 
+  const empty = concepts.length === 0;
+
   return (
-    <div className="flex flex-col gap-8">
-      <Card className="gap-0 divide-y overflow-clip py-0">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Mis precios"
+        description={empty ? "Coti solo cotiza con esta lista. Lo que no esté aquí queda para la visita." : undefined}
+        actions={
+          !empty && (
+            <Button type="button" variant="outline" className="h-11" aria-expanded={addOpen} aria-controls="add-prices" onClick={toggleAdd}>
+              {addOpen ? <XIcon data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
+              {addOpen ? "Cerrar" : "Agregar"}
+            </Button>
+          )
+        }
+      />
+
+      {/* Hidden and not removed: a list pasted halfway is still there on opening it again. */}
+      <Card id="add-prices" role="group" aria-label="Agregar precios" hidden={!addOpen && !empty} className="gap-0 divide-y overflow-clip py-0">
         <AddOption
           icon={CameraIcon}
           title="Foto, PDF o voz"
@@ -201,7 +271,7 @@ export default function PricesEditor({
           </div>
         </AddOption>
         <AddOption
-          icon={PlusIcon}
+          icon={ListPlusIcon}
           title="Agregar un concepto"
           text="Uno por uno, con su precio"
           open={adding}
@@ -217,17 +287,9 @@ export default function PricesEditor({
       </Card>
 
       <section aria-labelledby="my-list" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="my-list" className="type-title text-foreground">
-            Tu lista
-          </h2>
-          {concepts.length > 0 && (
-            <p className="type-code text-muted-foreground">
-              {conceptsText(concepts.length)} de {maximum} · {categories.length}{" "}
-              {categories.length === 1 ? "categoría" : "categorías"}
-            </p>
-          )}
-        </div>
+        <h2 id="my-list" className="sr-only">
+          Tu lista
+        </h2>
 
         {searchBox && (
           <div className="relative">
@@ -248,7 +310,7 @@ export default function PricesEditor({
           {term ? `${found} ${found === 1 ? "concepto encontrado" : "conceptos encontrados"}` : ""}
         </p>
 
-        {concepts.length === 0 ? (
+        {empty ? (
           <Card>
             <Empty className="py-4">
               <EmptyHeader>
@@ -274,7 +336,7 @@ export default function PricesEditor({
               <Card key={categoryKey(category)} className="gap-0 py-0" data-testid="category">
                 <CardHeader className="border-b py-4 [.border-b]:pb-4">
                   <CardTitle as="h3">{category}</CardTitle>
-                  <CardAction className="type-code self-center text-muted-foreground">
+                  <CardAction className="type-caption tnum self-center text-muted-foreground">
                     {conceptsText(items.length)}
                   </CardAction>
                 </CardHeader>
@@ -282,36 +344,35 @@ export default function PricesEditor({
                   className="divide-y"
                   items={items}
                   getKey={(p) => p.id}
-                  propsOf={(p) =>
-                    editing === p.id ? {} : { "data-testid": "concept", "data-concept-id": p.id }
-                  }
-                  row={(p) =>
-                    editing === p.id ? (
-                      <div className="animate-rise px-4 py-4 sm:px-6">
-                        <ConceptForm
-                          name={`Editar ${p.concept}`}
-                          initial={p}
-                          categories={categories}
-                          buttonText="Guardar cambios"
-                          send={(details) => save(p.id, details)}
-                          onCancel={() => setEditing(null)}
-                        />
-                      </div>
-                    ) : (
-                      <ConceptRow
-                        p={p}
-                        onEdit={() => setEditing(p.id)}
-                        onPreloadDelete={preloadDialog}
-                        onDelete={(el) => void askDelete(p, el)}
-                      />
-                    )
-                  }
+                  propsOf={(p) => ({ "data-testid": "concept", "data-concept-id": p.id })}
+                  row={(p) => <ConceptRow p={p} onPreload={preloadEdit} onEdit={() => void edit(p)} />}
                 />
               </Card>
             ))}
           </div>
         )}
       </section>
+
+      {!empty && (
+        <Alert variant="muted" role="note">
+          <InfoIcon />
+          <AlertDescription>
+            Coti solo cotiza con esta lista: lo que no esté aquí queda para la visita. El costo y la ganancia solo los ves tú. Llevas{" "}
+            {conceptsText(concepts.length)} de {maximum}.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {EditView && editing && (
+        <EditView
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          onClosed={(next) => (next === "erase" ? void askDelete(editing) : focusRow(editing.id))}
+          concept={editing}
+          categories={categories}
+          send={(details) => save(editing.id, details)}
+        />
+      )}
       {Dialog && deleting && (
         <Dialog
           open={deleteOpen}
@@ -322,63 +383,33 @@ export default function PricesEditor({
           action="Borrar concepto"
           destructive
           onConfirm={() => void erase(deleting)}
-          onCloseFocus={() => deleteTriggerRef.current?.focus()}
+          onCloseFocus={() => focusRow(deleting.id)}
         />
       )}
     </div>
   );
 }
 
-function ConceptRow({
-  p,
-  onEdit,
-  onPreloadDelete,
-  onDelete,
-}: {
-  p: PriceEntry;
-  onEdit: () => void;
-  onPreloadDelete: () => void;
-  onDelete: (trigger: HTMLElement) => void;
-}) {
+/** The whole row is the button: it opens the concept to change its price, its details or delete it. */
+function ConceptRow({ p, onPreload, onEdit }: { p: PriceEntry; onPreload: () => void; onEdit: () => void }) {
   return (
-    <div className="flex flex-col gap-2 px-4 py-3 sm:px-6">
-      <div className="flex items-start justify-between gap-4">
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="type-body-sm min-w-0 break-words text-foreground">{p.concept}</span>
-          {p.cost !== undefined && (
-            // The profit drops whole to another line; it only splits if it does not fit on one.
-            <span className="type-code flex flex-wrap gap-x-[1ch] text-muted-foreground">
-              <span className="whitespace-nowrap">Costo {money2(p.cost)} ·</span>{" "}
-              <span>{profitText(p.price, p.cost)}</span>
-            </span>
-          )}
-        </span>
-        <span className="flex shrink-0 flex-col items-end">
-          <span className="type-heading tnum text-foreground">{money(p.price)}</span>
-          <span className="type-code text-muted-foreground">por {p.unit}</span>
-        </span>
-      </div>
-      {/* Apart: Borrar is not hit when reaching for Editar. */}
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="button" variant="ghost-muted" size="xs" className="hit-44" onClick={onEdit} aria-label={`Editar ${p.concept}`}>
-          <PencilIcon data-icon="inline-start" aria-hidden />
-          Editar
-        </Button>
-        <Button
-          type="button"
-          variant="destructive-ghost"
-          size="xs"
-          className="hit-44"
-          aria-label={`Borrar ${p.concept}`}
-          aria-haspopup="dialog"
-          onPointerEnter={onPreloadDelete}
-          onFocus={onPreloadDelete}
-          onClick={(e) => onDelete(e.currentTarget)}
-        >
-          <Trash2Icon data-icon="inline-start" aria-hidden />
-          Borrar
-        </Button>
-      </div>
-    </div>
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onPointerEnter={onPreload}
+      onFocus={onPreload}
+      onClick={onEdit}
+      className="grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 px-4 py-3 text-left transition-colors duration-120 ease-out focus-visible:-outline-offset-3! active:bg-secondary [@media(hover:hover)]:hover:bg-muted sm:px-6"
+    >
+      <span className="type-label min-w-0 break-words text-foreground">
+        <span className="sr-only">Editar </span>
+        {p.concept}
+      </span>{" "}
+      <span className="type-heading tnum text-right text-foreground">{money(p.price)}</span>{" "}
+      <span className={cn("type-caption tnum min-w-0", p.cost !== undefined && p.cost > p.price ? "text-warning" : "text-muted-foreground")}>
+        {p.cost === undefined ? "Sin costo anotado" : profitShort(p.price, p.cost)}
+      </span>{" "}
+      <span className="type-caption text-right text-muted-foreground">por {p.unit}</span>
+    </button>
   );
 }

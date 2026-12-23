@@ -205,3 +205,9 @@ export async function settled(page: Page) {
     )
   );
 }
+
+/** In "Mis precios" the ways to add are behind "Agregar". */
+export async function openAddPrices(page: Page, way: string | RegExp) {
+  await page.getByRole("button", { name: "Agregar", exact: true }).click();
+  await page.getByRole("group", { name: "Agregar precios" }).getByRole("button", { name: way }).click();
+}
