@@ -53,7 +53,7 @@ test.describe("New account", () => {
 
     // A starter price list, which can be corrected right there.
     await page.getByRole("button", { name: "Impermeabilización", exact: true }).click();
-    await page.getByRole("textbox", { name: /Limpieza y preparación de superficie/ }).fill("48");
+    await page.getByRole("textbox", { name: /Impermeabilizante acrílico 5 años/ }).fill("48");
     await expectNoHorizontalOverflow(page);
     await page.getByRole("button", { name: "Guardar y cotizar" }).click();
 
@@ -74,7 +74,7 @@ test.describe("New account", () => {
     const id = page.url().split("/").pop()!;
     const q = await getQuote(page.request, id);
     expect(q.folio).toMatch(/^COT-\d{4}-0001$/);
-    expect(q.items.find((i) => i.description === "Limpieza y preparación de superficie")?.unitPrice).toBe(48);
+    expect(q.items.find((i) => i.description === "Impermeabilizante acrílico 5 años (3 capas)")?.unitPrice).toBe(48);
     expect(q.total).toBeGreaterThan(0);
 
     const popup = page.waitForEvent("popup");

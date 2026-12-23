@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TEMPLATES } from "@/lib/templates";
 import { analyzeJob, demoRead, inputSchemaFor, normalizeRead, systemPrompt, toolSchema } from "@/lib/ai";
 import { runAgent } from "@/lib/agent";
 import { CATALOG } from "@/lib/catalog";
@@ -96,9 +95,8 @@ describe("schema and prompt built from the current catalog", () => {
     expect(p).toMatch(/datos/i);
   });
 
-  it("a new account with the waterproofing template keeps its rules", () => {
-    const { concepts, trade } = TEMPLATES.find((p) => p.trade === "Impermeabilización")!;
-    const list = concepts.map((c, i) => ({ ...c, id: `concepto-${i}`, category: trade }));
+  it("adds the waterproofing rules only to a list that has its concepts", () => {
+    const list = TEST_CATALOG.filter((p) => p.category === "Impermeabilización");
     expect(systemPrompt(list)).toContain("lleva siempre limpieza y preparación de superficie");
     expect(systemPrompt([MINISPLIT, GAS])).not.toContain("lleva siempre limpieza");
   });

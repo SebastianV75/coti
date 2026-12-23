@@ -99,6 +99,13 @@ describe("demo mode end to end", () => {
   });
 });
 
+describe("the sample prices of each trade", () => {
+  it.each(TEMPLATES.map((p) => [p.trade, p] as const))("%s: every price links to its public source", (_trade, p) => {
+    expect(p.concepts.length).toBeGreaterThan(0);
+    for (const x of p.concepts) expect(x.source, x.concept).toMatch(/^https:\/\/\S+$/);
+  });
+});
+
 describe("the example note of each trade", () => {
   noKey();
 

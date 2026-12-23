@@ -452,7 +452,7 @@ function PricesStep({
             </h2>
             <p className="type-body-sm text-muted-foreground">
               <strong className="font-semibold text-foreground">Cámbialos por los tuyos</strong> antes de mandar una cotización
-              real: no vienen de un estudio de mercado.
+              real: son ejemplos tomados de fuentes públicas, no los precios de tu zona.
             </p>
           </div>
           <Card className="gap-0 py-0">
