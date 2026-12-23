@@ -63,7 +63,7 @@ export default function Offline({ business }: { business?: string }) {
   return (
     <div role="status" aria-live="polite">
       {(!online || showPending) && (
-        <div className="animate-fade-in border-t-[1.5px] border-dashed border-cut bg-warning-soft text-warning">
+        <div className="animate-fade-in border-t bg-warning-soft text-warning">
           <Container className="type-body-sm flex items-center gap-2 py-2">
             {online ? (
               <CloudUploadIcon aria-hidden className="size-4 shrink-0" />

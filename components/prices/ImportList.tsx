@@ -141,7 +141,7 @@ export default function ImportList({
                   ) : null
                 )}
                 {valid.length > VIEW_MAX && (
-                  <li className="type-code text-muted-foreground">y {valid.length - VIEW_MAX} más</li>
+                  <li className="type-caption tnum text-muted-foreground">y {valid.length - VIEW_MAX} más</li>
                 )}
               </ul>
             )}
@@ -154,13 +154,13 @@ export default function ImportList({
                       <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
                       <span className="min-w-0 break-words">
                         Fila {f.row}: {f.reason}
-                        {f.text && <span className="type-code block truncate text-muted-foreground">{f.text}</span>}
+                        {f.text && <span className="type-caption block truncate text-muted-foreground">{f.text}</span>}
                       </span>
                     </li>
                   ) : null
                 )}
                 {withError.length > VIEW_MAX && (
-                  <li className="type-code text-muted-foreground">y {withError.length - VIEW_MAX} más con error</li>
+                  <li className="type-caption tnum text-muted-foreground">y {withError.length - VIEW_MAX} más con error</li>
                 )}
               </ul>
             )}

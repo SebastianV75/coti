@@ -98,7 +98,7 @@ export function SheetDemo() {
           <SheetTitle>Cambiar anticipo</SheetTitle>
           <SheetDescription className="tnum">Total con IVA: $12,180.00.</SheetDescription>
         </SheetHeader>
-        <div className="flex gap-2 border-t-[1.5px] border-dashed border-cut pt-5">
+        <div className="flex gap-2 border-t pt-5">
           <SheetClose asChild>
             <Button variant="outline" className="flex-1">
               Cancelar

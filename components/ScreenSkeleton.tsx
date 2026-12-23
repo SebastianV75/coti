@@ -188,7 +188,7 @@ function Title() {
 
 function Rows() {
   return (
-    <div className="divide-y-[1.5px] divide-dashed divide-cut rounded-2xl bg-card shadow-md">
+    <div className="divide-y rounded-2xl bg-card shadow-md">
       {times(8).map((i) => (
         <div key={i} className="flex items-start justify-between gap-4 px-4 py-5 sm:px-6">
           <div className="flex flex-1 flex-col gap-2.5">

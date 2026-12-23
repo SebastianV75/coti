@@ -154,7 +154,7 @@ export default function QuoteFilter({
                   )}
                 >
                   {o.label}
-                  <span className="type-code tnum text-muted-foreground">{o.n}</span>
+                  <span className="type-caption tnum text-muted-foreground">{o.n}</span>
                 </button>
               );
             })}

@@ -59,7 +59,7 @@ function Input() {
       <div className="flex gap-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/ejemplo/azotea-mini.jpg" alt="" width={72} height={72} loading="lazy" decoding="async" className="size-18 rounded-lg object-cover" />
-        <div className="flex size-18 items-center justify-center rounded-lg border-[1.5px] border-dashed border-input">
+        <div className="flex size-18 items-center justify-center rounded-lg border border-input">
           <span className="type-code text-muted-foreground">+5</span>
         </div>
       </div>
