@@ -195,7 +195,7 @@ export default function ConceptForm({
     ),
     cost: (
       <Field data-invalid={errors.cost ? true : undefined}>
-        <Label htmlFor={id("cost")}>{initial ? "Te cuesta (opcional)" : "Costo (opcional)"}</Label>
+        <Label htmlFor={id("cost")}>Costo (opcional)</Label>
         <Input
           id={id("cost")}
           value={v.cost}
