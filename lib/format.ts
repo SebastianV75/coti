@@ -74,7 +74,7 @@ export function mxPhone(raw: string): string {
  * between two lines.
  */
 export function businessContact({ city, phone }: { city: string; phone: string }): string {
-  const tel = phone.trim() && `Tel. ${mxPhone(phone.trim())}`.replaceAll(" ", "\u00a0");
+  const tel = phone.trim() && `Tel. ${mxPhone(phone.trim())}`.replace(/ /g, "\u00a0");
   return [city.trim(), tel].filter(Boolean).join(" · ");
 }
 
