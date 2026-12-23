@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ConceptInput } from "@/lib/catalog-input";
-import { CATALOG_LIMITS, increaseOf, parseAmount, priceWithIncrease } from "@/lib/catalog-limits";
+import { amountText, CATALOG_LIMITS, increaseOf, typedAmount, typePrice } from "@/lib/catalog-limits";
 import { money2, round2 } from "@/lib/format";
 import { profitShort, profitText } from "@/lib/profit";
 import { CATALOG_UNITS } from "@/lib/pricing";
@@ -20,12 +20,6 @@ import { cn } from "@/lib/utils";
 
 type FieldKey = "concept" | "category" | "unit" | "price" | "cost" | "increase";
 type Errors = Partial<Record<FieldKey | "form", string>>;
-
-const num = (s: string) => {
-  const n = parseAmount(s);
-  return n !== null && n >= 0 ? n : null;
-};
-const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 /**
  * Creating or editing a concept. The price is typed directly or comes from the cost plus a
@@ -51,42 +45,26 @@ export default function ConceptForm({
 }) {
   const uid = useId();
   const id = (c: FieldKey | "profit") => `${uid}-${c}`;
+  const savedIncrease = initial?.cost !== undefined ? increaseOf(initial.cost, initial.price) : null;
   const emptyValue = {
     concept: initial?.concept ?? "",
     category: initial?.category ?? "",
     unit: initial?.unit ?? "servicio",
-    price: initial ? fmt(initial.price) : "",
-    cost: initial?.cost !== undefined ? fmt(initial.cost) : "",
-    increase: initial?.cost !== undefined ? String(increaseOf(initial.cost, initial.price) ?? "") : "",
+    price: initial ? amountText(initial.price) : "",
+    cost: initial?.cost !== undefined ? amountText(initial.cost) : "",
+    increase: String(savedIncrease ?? ""),
+    byIncrease: savedIncrease !== null,
   };
   const [v, setV] = useState(emptyValue);
-  // Who rules: their markup, or the price as it is.
-  const [byIncrease, setByIncrease] = useState(emptyValue.increase !== "");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
 
-  const set = (field: FieldKey, value: string) => {
-    if (field === "increase") setByIncrease(value.trim() !== "");
-    if (field === "price") setByIncrease(false);
-    setV((prev) => {
-      const next = { ...prev, [field]: value };
-      const cost = num(next.cost);
-      if (field === "cost" || field === "increase") {
-        const increase = parseAmount(next.increase);
-        if ((field === "increase" || byIncrease) && cost !== null && increase !== null && increase > -100) next.price = fmt(priceWithIncrease(cost, increase));
-        else if (field === "cost" && cost !== null && num(next.price) !== null) {
-          next.increase = String(increaseOf(cost, num(next.price)!) ?? "");
-        }
-      } else if (field === "price" && cost !== null && num(next.price) !== null) {
-        next.increase = String(increaseOf(cost, num(next.price)!) ?? "");
-      }
-      return next;
-    });
-  };
+  const set = (field: FieldKey, value: string) =>
+    setV((prev) => (field === "price" || field === "cost" || field === "increase" ? typePrice(prev, field, value) : { ...prev, [field]: value }));
 
-  const costN = num(v.cost);
-  const priceN = num(v.price);
+  const costN = typedAmount(v.cost);
+  const priceN = typedAmount(v.price);
   const loss = costN !== null && priceN !== null && priceN > 0 && costN > priceN ? round2(costN - priceN) : null;
   const profit = loss === null && costN !== null && priceN !== null && priceN > 0 ? profitText(priceN, costN) : null;
 
@@ -127,10 +105,7 @@ export default function ConceptForm({
     try {
       const error = await send(r.data);
       if (error) setErrors({ form: error });
-      else if (!initial) {
-        setV({ ...emptyValue, category: r.data.category, unit: r.data.unit });
-        setByIncrease(false);
-      }
+      else if (!initial) setV({ ...emptyValue, category: r.data.category, unit: r.data.unit });
     } catch {
       setErrors({ form: "Sin conexión. Revisa tu internet e inténtalo otra vez." });
     } finally {
