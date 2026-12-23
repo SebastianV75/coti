@@ -143,7 +143,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
             <Card className="gap-0 py-0" data-testid="quotes">
               <CardHeader className="border-b py-4 sm:py-5 [.border-b]:pb-4 sm:[.border-b]:pb-5">
                 <CardTitle as="h2">Cotizaciones</CardTitle>
-                <CardAction className="type-code self-center text-muted-foreground">
+                <CardAction className="type-caption tnum self-center text-muted-foreground">
                   {quotes.length} en total
                 </CardAction>
               </CardHeader>
@@ -192,7 +192,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                                 <span className="type-heading truncate text-foreground">
                                   {q.client.name || "Cliente sin nombre"}
                                 </span>
-                                <span className="type-code hidden shrink-0 text-muted-foreground sm:inline">
+                                <span className="type-caption tnum hidden shrink-0 text-muted-foreground sm:inline">
                                   {q.folio}
                                 </span>
                               </div>

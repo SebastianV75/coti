@@ -84,7 +84,7 @@ export default function Onboarding({ initial, initialStep }: { initial: Values; 
                 {i < step ? (
                   <CheckIcon aria-hidden strokeWidth={2.5} className="size-3.5 shrink-0 text-primary-text" />
                 ) : (
-                  <span aria-hidden className="type-code tnum">
+                  <span aria-hidden className="tnum">
                     {i + 1}
                   </span>
                 )}
@@ -465,7 +465,7 @@ function PricesStep({
                 <div className="flex items-center gap-2 py-2.5 pl-4 pr-1.5 sm:pl-6 sm:pr-3">
                   <label htmlFor={`${uid}-${l.key}`} className="flex min-w-0 flex-1 flex-col">
                     <span className="type-body-sm break-words text-foreground">{l.concept}</span>
-                    <span className="type-code text-muted-foreground">por {l.unit}</span>
+                    <span className="type-caption text-muted-foreground">por {l.unit}</span>
                   </label>
                   <span aria-hidden className="type-body-sm text-muted-foreground">
                     $

@@ -207,7 +207,7 @@ export default function CompleteDetails({
     <Card size="sm" className="overflow-visible border-primary/35 bg-primary-soft/40">
       <form onSubmit={save} noValidate aria-labelledby={`${uid}-title`} className="flex flex-col gap-4 px-(--card-spacing)">
         <div className="flex flex-col gap-1">
-          <p className="type-eyebrow flex items-center gap-1.5 text-primary-text">
+          <p className="type-label flex items-center gap-1.5 text-primary-text">
             <PencilLineIcon aria-hidden className="size-3.5" />
             Coti pregunta
           </p>

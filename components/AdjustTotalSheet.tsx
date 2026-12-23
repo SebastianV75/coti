@@ -222,7 +222,7 @@ export default function AdjustTotalSheet({
             </Alert>
           )}
 
-          <div className="flex gap-2 border-t-[1.5px] border-dashed border-cut pt-5">
+          <div className="flex gap-2 border-t pt-5">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {busy ? "Cerrar" : "Cancelar"}
             </Button>

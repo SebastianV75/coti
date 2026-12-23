@@ -57,7 +57,7 @@ export default function FirstSteps({ withPrices, quotes }: { withPrices: boolean
               <span
                 aria-hidden
                 className={cn(
-                  "type-code flex size-7 shrink-0 items-center justify-center rounded-md",
+                  "type-label tnum flex size-7 shrink-0 items-center justify-center rounded-md",
                   p.ready ? "bg-success text-card" : i === current ? "bg-primary-soft text-primary-text" : "bg-muted text-muted-foreground"
                 )}
               >
