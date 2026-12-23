@@ -122,7 +122,7 @@ export default function PricesEditor({
     document.querySelector<HTMLElement>(`li[data-concept-id="${CSS.escape(id)}"]:not([inert]) button`)?.focus();
 
   function toggleAdd() {
-    // Closing never leaves the microphone on out of sight. What was already read waits here.
+    // What was already read waits here.
     if (addOpen && !read?.rows.length) setReading(false);
     setAddOpen(!addOpen);
   }
@@ -286,6 +286,7 @@ export default function PricesEditor({
               existing={concepts}
               available={Math.max(0, maximum - concepts.length)}
               onImported={imported}
+              active={reading && (addOpen || empty)}
             />
           </div>
         </AddOption>

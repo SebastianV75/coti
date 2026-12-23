@@ -33,10 +33,13 @@ export type ReadList = Omit<PriceRead, "rows"> & { rows: DraftRow[] };
 export default function PriceReader({
   onRead,
   alternative,
+  active = true,
 }: {
   onRead: (read: ReadList) => void;
   /** What can be done on this screen while the AI is not available. */
   alternative: string;
+  /** False when the panel it is in is closed: it never records out of sight. */
+  active?: boolean;
 }) {
   const [status, setStatus] = useState<Status>({ is: "idle" });
   const request = useRef<AbortController | null>(null);
@@ -116,6 +119,7 @@ export default function PriceReader({
 
   const voice = useRecorder({
     maxSeconds: MAX_SECONDS,
+    active,
     onRecorded: (audio) => {
       const form = new FormData();
       form.append("audio", audio, "dictado");

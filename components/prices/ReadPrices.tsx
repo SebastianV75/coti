@@ -24,6 +24,7 @@ export default function ReadPrices({
   existing,
   available,
   onImported,
+  active,
 }: {
   /** What is being reviewed. It lives in the screen: closing the panel does not lose it. */
   read: ReadList | null;
@@ -32,6 +33,8 @@ export default function ReadPrices({
   /** How many concepts fit before reaching the maximum. */
   available: number;
   onImported: (saved: Imported) => void;
+  /** Whether the panel is open and in sight. */
+  active: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [tools, setTools] = useState<RowTools | null>(null);
@@ -69,6 +72,7 @@ export default function ReadPrices({
       <PriceReader
         onRead={(r) => onChange(() => r)}
         alternative="Mientras, pega tu lista o agrega los conceptos uno por uno."
+        active={active}
       />
     );
   }

@@ -351,6 +351,21 @@ test.describe("Mis precios (/precios)", () => {
   });
 });
 
+/** Keeps every microphone the page opens, and answers whether each one is still on. */
+async function watchMicrophone(page: Page) {
+  await page.addInitScript(() => {
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    const tracks: MediaStreamTrack[] = [];
+    Object.assign(window, { micTracks: tracks });
+    navigator.mediaDevices.getUserMedia = async (wanted) => {
+      const stream = await real(wanted);
+      tracks.push(...stream.getTracks());
+      return stream;
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { micTracks: MediaStreamTrack[] }).micTracks.map((t) => t.readyState));
+}
+
 test.describe("Reading prices from a photo or a dictation", () => {
   test("a photo is reviewed before saving and a price that was not read is never made up", async ({ page }, info) => {
     const suffix = ` foto ${info.project.name}`;
@@ -401,17 +416,7 @@ test.describe("Reading prices from a photo or a dictation", () => {
   });
 
   test("closing while dictating turns the microphone off, also after a save", { tag: "@mobile" }, async ({ page }, info) => {
-    await page.addInitScript(() => {
-      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-      const tracks: MediaStreamTrack[] = [];
-      Object.assign(window, { micTracks: tracks });
-      navigator.mediaDevices.getUserMedia = async (wanted) => {
-        const stream = await real(wanted);
-        tracks.push(...stream.getTracks());
-        return stream;
-      };
-    });
-    const micTracks = () => page.evaluate(() => (window as unknown as { micTracks: MediaStreamTrack[] }).micTracks.map((t) => t.readyState));
+    const micTracks = await watchMicrophone(page);
     await mockReading(page, "", {
       rows: [{ concept: `Lavado de cisterna ${info.project.name}`, unit: "pieza", price: 640, category: "Plomería" }],
     });
@@ -437,6 +442,55 @@ test.describe("Reading prices from a photo or a dictation", () => {
     expect(await micTracks()).toEqual(["ended", "ended", "live"]);
     await close.click();
     await expect.poll(micTracks).toEqual(["ended", "ended", "ended"]);
+  });
+
+  // The section takes 150 ms to close: the panel is hidden before, during and near the end.
+  for (const pause of [0, 50, 100, 140]) {
+    test(`closing the section and, ${pause} ms later, the panel turns the microphone off and sends nothing`, { tag: "@mobile" }, async ({ page }) => {
+      const micTracks = await watchMicrophone(page);
+      let sent = 0;
+      await page.route("**/api/catalogo/leer", (route) => {
+        sent++;
+        return route.fulfill({ json: { rows: [] } });
+      });
+      await page.clock.install();
+      await page.goto("/precios");
+      await openAddPrices(page, /Foto, PDF o voz/);
+      await page.getByRole("button", { name: /Dictar precios/ }).click();
+      await expect(page.getByText(/^Grabando 0:0[1-9]/)).toBeVisible();
+      const section = page.getByRole("button", { name: /Foto, PDF o voz/ });
+      // Both taps inside the page: a trip to the browser for each would make the pause longer.
+      await section.evaluate(async (el: HTMLElement, ms) => {
+        const close = [...document.querySelectorAll("button")].find((b) => b.textContent === "Cerrar")!;
+        el.click();
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        close.click();
+      }, pause);
+      await expect(section).toBeHidden();
+      await expect.soft.poll(micTracks, { timeout: 2000 }).toEqual(["ended"]);
+      // A recording ends by itself, and is sent, at 120 s.
+      await page.clock.fastForward(121_000);
+      await page.waitForTimeout(500);
+      expect(sent).toBe(0);
+    });
+  }
+
+  test("a microphone allowed after closing the panel does not stay on", { tag: "@mobile" }, async ({ page }) => {
+    const micTracks = await watchMicrophone(page);
+    await page.addInitScript(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      const allowed = new Promise<void>((resolve) => Object.assign(window, { allowMicrophone: resolve }));
+      navigator.mediaDevices.getUserMedia = async (wanted) => {
+        await allowed;
+        return real(wanted);
+      };
+    });
+    await page.goto("/precios");
+    await openAddPrices(page, /Foto, PDF o voz/);
+    await page.getByRole("button", { name: /Dictar precios/ }).click();
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await page.evaluate(() => (window as unknown as { allowMicrophone: () => void }).allowMicrophone());
+    await expect.poll(micTracks).toEqual(["ended"]);
   });
 
   test("without an AI key or without a connection it says what to do, and nothing is lost", async ({ page, allowConsole }) => {
