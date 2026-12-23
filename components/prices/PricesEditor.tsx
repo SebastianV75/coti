@@ -401,10 +401,8 @@ function ConceptRow({ p, onPreload, onEdit }: { p: PriceEntry; onPreload: () => 
       onClick={onEdit}
       className="grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 px-4 py-3 text-left transition-colors duration-120 ease-out focus-visible:-outline-offset-3! active:bg-secondary [@media(hover:hover)]:hover:bg-muted sm:px-6"
     >
-      <span className="type-label min-w-0 break-words text-foreground">
-        <span className="sr-only">Editar </span>
-        {p.concept}
-      </span>{" "}
+      <span className="sr-only">Editar</span>{" "}
+      <span className="type-label min-w-0 break-words text-foreground">{p.concept}</span>{" "}
       <span className="type-heading tnum text-right text-foreground">{money(p.price)}</span>{" "}
       <span className={cn("type-caption tnum min-w-0", p.cost !== undefined && p.cost > p.price ? "text-warning" : "text-muted-foreground")}>
         {p.cost === undefined ? "Sin costo anotado" : profitShort(p.price, p.cost)}
