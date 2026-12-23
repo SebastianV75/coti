@@ -116,7 +116,7 @@ export const TEMPLATES: readonly Template[] = [
   {
     trade: "Pisos",
     concepts: [
-      c("Colocación de piso cerámico con loseta", "m²", 459, TABULATOR),
+      c("Colocación de piso cerámico con loseta", "m²", 463, TABULATOR),
       c("Colocación de zoclo", "ml", 70, TABULATOR),
     ],
     note: "Es para Ricardo Ortega, su celular es 33 1234 5678. Hay que hacer la colocación de piso cerámico en 24 metros. Para la próxima semana.",
