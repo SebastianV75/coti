@@ -421,6 +421,24 @@ test.describe("Nueva cotización: notices and limits", () => {
   });
 });
 
+/** What the browser keeps of a job that was left halfway. */
+const savedKeys = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const opening = indexedDB.open("coti");
+        opening.onerror = () => reject(opening.error);
+        opening.onsuccess = () => {
+          const request = opening.result.transaction("captures").objectStore("captures").getAllKeys();
+          request.onsuccess = () => {
+            opening.result.close();
+            resolve(request.result.map(String).filter((key) => key !== "erased"));
+          };
+          request.onerror = () => reject(request.error);
+        };
+      })
+  );
+
 test.describe("Nueva cotización: nothing is lost", () => {
   const generate = (page: Page) => page.getByRole("button", { name: "Generar cotización" });
   // Hidden too: while a dialog closes, the page behind it is hidden from getByRole and "none left" would pass too early.
@@ -456,6 +474,8 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Empezar de cero" }).click();
     await expect(page.getByText("0/6", { exact: true })).toBeVisible();
     await expect(page.getByLabel("O escríbelo")).toHaveValue("");
+    // The form empties before the browser has finished deleting what it kept.
+    await expect.poll(() => savedKeys(page)).toEqual([]);
     await page.reload();
     await expect(page.getByText("0/6", { exact: true })).toBeVisible();
     await page.waitForLoadState("networkidle");
