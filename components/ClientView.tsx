@@ -465,12 +465,11 @@ function AccountDetails({ account, business, folio }: { account: Account; busine
 
 function ToCopy({ label, value, copy }: { label: string; value: string; copy: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2 pb-3 not-first:pt-3">
-      <div className="min-w-0">
-        <dt className="type-caption text-muted-foreground">{label}</dt>
-        <dd className="type-body-sm tnum font-mono font-semibold text-foreground">{value}</dd>
-      </div>
-      {copy}
+    // The term and its two values are direct children of the group: with a box around them, the list is not read as one.
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 pb-3 not-first:pt-3">
+      <dt className="type-caption self-end text-muted-foreground">{label}</dt>
+      <dd className="type-body-sm tnum col-start-1 self-start font-mono font-semibold text-foreground">{value}</dd>
+      <dd className="col-start-2 row-span-2 row-start-1">{copy}</dd>
     </div>
   );
 }
