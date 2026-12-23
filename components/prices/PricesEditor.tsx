@@ -211,7 +211,15 @@ export default function PricesEditor({
       if (openId.current !== id) toast.error(error);
       return error;
     }
-    const { concept } = (await res.json()) as { concept: PriceEntry };
+    let concept: PriceEntry;
+    try {
+      ({ concept } = (await res.json()) as { concept: PriceEntry });
+    } catch {
+      // The server answered, but the answer did not arrive whole: it may have been saved.
+      const error = "No sabemos si se guardó. Recarga la página para revisarlo.";
+      if (openId.current !== id) toast.error(error);
+      return error;
+    }
     setConcepts((prev) => prev.map((p) => (p.id === id ? concept : p)));
     if (openId.current === id) setEditOpen(false);
     refresh();

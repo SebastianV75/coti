@@ -218,6 +218,26 @@ test.describe("Mis precios (/precios)", () => {
     await expect(form.getByLabel("Precio de venta")).toHaveValue(String(price + 150));
   });
 
+  test("if the answer to a save is cut off with the sheet closed, a notice says so", { tag: "@mobile" }, async ({ page }) => {
+    const { concept } = CATALOG[1];
+    let answer = () => {};
+    const signal = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/catalogo/*", async (route) => {
+      await signal;
+      await route.fulfill({ status: 200, contentType: "application/json", body: '{"concept":' });
+    });
+    await page.goto("/precios");
+    const row = page.getByRole("button", { name: `Editar ${concept}` });
+    const form = page.getByRole("form", { name: `Editar ${concept}` });
+    await row.click();
+    await form.getByRole("button", { name: "Guardar cambios" }).click();
+    await form.getByRole("button", { name: "Cerrar" }).click();
+    await expect(form).toHaveCount(0);
+    answer();
+    await expect(page.getByText("No sabemos si se guardó. Recarga la página para revisarlo.")).toBeVisible();
+    await expect(row).not.toContainText("Guardando…");
+  });
+
   test("canceling while the validator is still downloading drops the save", { tag: "@mobile" }, async ({ page, request }, info) => {
     const concept = `Sellado de juntas ${info.project.name}`;
     const made = await request.post("/api/catalogo", { data: { concept, category: "Pintura", unit: "m²", price: 40 } });
