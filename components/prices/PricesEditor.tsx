@@ -74,6 +74,8 @@ export default function PricesEditor({
   const [Dialog, setDialog] = useState<typeof ConfirmDialogContent | null>(null);
   // With bad signal the sheet can be closed while it saves: the result is then told in a notice.
   const openId = useRef<string | null>(null);
+  // Until it is known, that concept does not open again: it would show the old price and could save it on top.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     openId.current = editOpen && editing ? editing.id : null;
   }, [editOpen, editing]);
@@ -99,6 +101,7 @@ export default function PricesEditor({
   };
 
   async function edit(p: PriceEntry) {
+    if (saving.has(p.id)) return;
     try {
       const Comp = EditView ?? (await loadSheet());
       setEditView(() => Comp);
@@ -175,6 +178,15 @@ export default function PricesEditor({
   }
 
   async function save(id: string, details: ConceptInput): Promise<string | null> {
+    setSaving((prev) => new Set(prev).add(id));
+    try {
+      return await sendChange(id, details);
+    } finally {
+      setSaving((prev) => new Set([...prev].filter((x) => x !== id)));
+    }
+  }
+
+  async function sendChange(id: string, details: ConceptInput): Promise<string | null> {
     let res: Response;
     try {
       res = await fetch(`/api/catalogo/${encodeURIComponent(id)}`, {
@@ -345,7 +357,7 @@ export default function PricesEditor({
                   items={items}
                   getKey={(p) => p.id}
                   propsOf={(p) => ({ "data-testid": "concept", "data-concept-id": p.id })}
-                  row={(p) => <ConceptRow p={p} onPreload={preloadEdit} onEdit={() => void edit(p)} />}
+                  row={(p) => <ConceptRow p={p} saving={saving.has(p.id)} onPreload={preloadEdit} onEdit={() => void edit(p)} />}
                 />
               </Card>
             ))}
@@ -370,6 +382,7 @@ export default function PricesEditor({
           onClosed={(next) => (next === "erase" ? void askDelete(editing) : focusRow(editing.id))}
           concept={editing}
           categories={categories}
+          saving={saving.has(editing.id)}
           send={(details) => save(editing.id, details)}
         />
       )}
@@ -391,11 +404,12 @@ export default function PricesEditor({
 }
 
 /** The whole row is the button: it opens the concept to change its price, its details or delete it. */
-function ConceptRow({ p, onPreload, onEdit }: { p: PriceEntry; onPreload: () => void; onEdit: () => void }) {
+function ConceptRow({ p, saving, onPreload, onEdit }: { p: PriceEntry; saving: boolean; onPreload: () => void; onEdit: () => void }) {
   return (
     <button
       type="button"
       aria-haspopup="dialog"
+      aria-disabled={saving || undefined}
       onPointerEnter={onPreload}
       onFocus={onPreload}
       onClick={onEdit}
@@ -404,8 +418,8 @@ function ConceptRow({ p, onPreload, onEdit }: { p: PriceEntry; onPreload: () => 
       <span className="sr-only">Editar</span>{" "}
       <span className="type-label min-w-0 break-words text-foreground">{p.concept}</span>{" "}
       <span className="type-heading tnum text-right text-foreground">{money(p.price)}</span>{" "}
-      <span className={cn("type-caption tnum min-w-0", p.cost !== undefined && p.cost > p.price ? "text-warning" : "text-muted-foreground")}>
-        {p.cost === undefined ? "Sin costo anotado" : profitShort(p.price, p.cost)}
+      <span className={cn("type-caption tnum min-w-0", p.cost !== undefined && p.cost > p.price && !saving ? "text-warning" : "text-muted-foreground")}>
+        {saving ? "Guardando…" : p.cost === undefined ? "Sin costo anotado" : profitShort(p.price, p.cost)}
       </span>{" "}
       <span className="type-caption text-right text-muted-foreground">por {p.unit}</span>
     </button>

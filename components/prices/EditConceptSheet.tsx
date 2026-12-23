@@ -15,6 +15,7 @@ export default function EditConceptSheet({
   onClosed,
   concept,
   categories,
+  saving,
   send,
 }: {
   open: boolean;
@@ -23,6 +24,8 @@ export default function EditConceptSheet({
   onClosed: (next: "erase" | null) => void;
   concept: PriceEntry;
   categories: string[];
+  /** Its changes are on their way: deleting waits, so the two never cross. */
+  saving: boolean;
   send: (details: ConceptInput) => Promise<string | null>;
 }) {
   const next = useRef<"erase" | null>(null);
@@ -52,6 +55,7 @@ export default function EditConceptSheet({
           variant="destructive-ghost"
           className="-mt-2 h-11"
           aria-haspopup="dialog"
+          disabled={saving}
           onClick={() => {
             next.current = "erase";
             onOpenChange(false);

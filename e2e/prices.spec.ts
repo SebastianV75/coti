@@ -131,6 +131,36 @@ test.describe("Mis precios (/precios)", () => {
     await expect(page.getByRole("button", { name: `Editar ${concept}` })).toContainText(mx0(price));
   });
 
+  test("with bad signal, a concept being saved does not open again until it is known", { tag: "@mobile" }, async ({ page }) => {
+    const { concept, price } = CATALOG[0];
+    let answer = () => {};
+    const signal = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/catalogo/*", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await page.goto("/precios");
+    const row = page.getByRole("button", { name: `Editar ${concept}` });
+    const form = page.getByRole("form", { name: `Editar ${concept}` });
+    await row.click();
+    await form.getByLabel("Precio de venta").fill(String(price + 150));
+    await form.getByRole("button", { name: "Guardar cambios" }).click();
+    // Deleting waits for the answer; closing does not.
+    await expect(page.getByRole("button", { name: "Borrar concepto" })).toBeDisabled();
+    await form.getByRole("button", { name: "Cerrar" }).click();
+    await expect(form).toHaveCount(0);
+    await expect(row).toContainText("Guardando…");
+    await expect(row).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(form).toHaveCount(0);
+
+    answer();
+    await expect(page.getByText("Cambios guardados.")).toBeVisible();
+    await expect(row).toContainText(mx0(price + 150));
+    await row.click();
+    await expect(form.getByLabel("Precio de venta")).toHaveValue(String(price + 150));
+  });
+
   test("imports a pasted list with a preview of valid rows and rows with errors", async ({ page }, info) => {
     const category = `Refrigeración ${info.project.name}`;
     const a = `Carga de gas R410 ${info.project.name}`;
