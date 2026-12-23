@@ -1,6 +1,6 @@
 /**
  * Security configuration read from environment variables on every call
- * (so tests can change it). No Node dependencies: it also runs in the middleware.
+ * (so tests can change it). No Node dependencies: it also runs in the proxy.
  */
 
 export type Quota = { limit: number; windowMs: number };

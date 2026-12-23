@@ -124,7 +124,8 @@ test.describe("Immediate response", () => {
       const pages: string[] = [];
       page.on("request", (r) => {
         const url = new URL(r.url());
-        if (url.searchParams.has("_rsc")) pages.push(url.pathname);
+        // Next asks for the shape of each route (/_tree, ~200 bytes) before the page itself: it does not count.
+        if (url.searchParams.has("_rsc") && !r.headers()["next-router-segment-prefetch"]) pages.push(url.pathname);
       });
       return pages;
     };
@@ -135,6 +136,13 @@ test.describe("Immediate response", () => {
       await expect.poll(() => [...pages].sort()).toEqual(expect.arrayContaining(["/ayuda", "/negocio", "/nueva", "/precios"]));
       await page.waitForLoadState("networkidle");
       expect(new Set(pages).size).toBe(pages.length);
+
+      // What was brought is the whole page: opening it does not ask the server for it again.
+      pages.length = 0;
+      await page.getByRole("link", { name: "Mis precios" }).first().click();
+      await expect(page).toHaveURL(/\/precios$/);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(pages).not.toContain("/precios");
 
       pages.length = 0;
       await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));

@@ -22,9 +22,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/**": ["./assets/fonts/*.ttf"] },
   experimental: {
     serverActions: { bodySizeLimit: "25mb" },
-    // With middleware, Next trims the body to 10 MB by default: uploading several photos would fail.
+    // With a proxy, Next trims the body to 10 MB by default: uploading several photos would fail.
     // A bit more than MAX_BODY_BYTES (25 MB, lib/schemas.ts) so the route sees the excess and answers 413.
-    middlewareClientMaxBodySize: "26mb",
+    proxyClientMaxBodySize: "26mb",
     // `radix-ui` is a barrel: without this, the button's Slot drags in Dialog, Popover, Select…
     // into an ~80 KB chunk that every page loaded.
     optimizePackageImports: ["radix-ui"],
@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
     // accepts from their link.
     staleTimes: { static: PREFETCH_TTL_S, dynamic: PREFETCH_TTL_S },
   },
-  // PostHog through the same origin (instrumentation-client.ts). middleware.ts strips their cookie.
+  // PostHog through the same origin (instrumentation-client.ts). proxy.ts strips their cookie.
   async rewrites() {
     return [
       { source: "/ingest/static/:path*", destination: "https://us-assets.i.posthog.com/static/:path*" },

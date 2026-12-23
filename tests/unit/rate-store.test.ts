@@ -6,7 +6,7 @@ import { getDb, setDb, type Db } from "@/lib/db/client";
 import { rateLimits } from "@/lib/db/schema";
 import { FallbackRateStore, PostgresRateStore, purgeExpiredLimits } from "@/lib/security/postgres-rate-store";
 import { MemoryRateStore, type RateStore } from "@/lib/security/rate-limit";
-import { middleware } from "@/middleware";
+import { proxy } from "@/proxy";
 import { setupDb } from "./helpers";
 
 setupDb();
@@ -86,9 +86,9 @@ describe("PostgresRateStore", () => {
 
 describe("the limits of the app are counted in the database", () => {
   const visit = () =>
-    middleware(new NextRequest("http://localhost:3000/api/quotes", { method: "POST", headers: { "x-forwarded-for": "203.0.113.50" } }));
+    proxy(new NextRequest("http://localhost:3000/api/quotes", { method: "POST", headers: { "x-forwarded-for": "203.0.113.50" } }));
 
-  it("the middleware and the access codes still reject after a restart", async () => {
+  it("the proxy and the access codes still reject after a restart", async () => {
     vi.stubEnv("COTI_TRUST_PROXY", "true");
     vi.stubEnv("COTI_RATE_CREATE", "2/600");
     // Away from the edge of a window.
@@ -99,11 +99,11 @@ describe("the limits of the app are counted in the database", () => {
     // What a restart does: the modules, with whatever they keep in memory, are loaded again.
     const db = getDb();
     vi.resetModules();
-    const fresh = await import("@/middleware");
+    const fresh = await import("@/proxy");
     const access = await import("@/lib/access");
-    expect(fresh.middleware).not.toBe(middleware);
+    expect(fresh.proxy).not.toBe(proxy);
     expect(getDb()).toBe(db);
-    const again = await fresh.middleware(new NextRequest("http://localhost:3000/api/quotes", { method: "POST", headers: { "x-forwarded-for": "203.0.113.50" } }));
+    const again = await fresh.proxy(new NextRequest("http://localhost:3000/api/quotes", { method: "POST", headers: { "x-forwarded-for": "203.0.113.50" } }));
     expect(again.status).toBe(429);
     expect((await access.canSendAnotherCode("a@ejemplo.mx", "1.1.1.1")).ok).toBe(false);
   });
@@ -133,8 +133,8 @@ describe("when the database cannot count", () => {
     setDb(null);
     try {
       vi.resetModules();
-      const fresh = await import("@/middleware");
-      expect((await fresh.middleware(new NextRequest("http://localhost:3000/"))).status).toBe(200);
+      const fresh = await import("@/proxy");
+      expect((await fresh.proxy(new NextRequest("http://localhost:3000/"))).status).toBe(200);
     } finally {
       setDb(db);
     }

@@ -6,7 +6,7 @@ const COMPILED = path.join(process.cwd(), "node_modules/next/dist/compiled");
 const read = (file: string) => readFileSync(path.join(COMPILED, file), "utf8");
 
 // On a slow network the data of a page arrives after its HTML, and React waits for it inside an element it had already
-// taken. Without patches/next@*.patch it lost its place, gave error #418 and painted the page again. When it happens
+// taken. Before React 19.3 (Next 16.2) it lost its place, gave error #418 and painted the page again. When it happens
 // in the real app depends on milliseconds, so it is provoked here with the same React that Next sends to the browser.
 for (const build of ["production", "development"]) {
   test(`React keeps the painted page when its data arrives late (${build})`, { tag: "@smoke" }, async ({ page }) => {

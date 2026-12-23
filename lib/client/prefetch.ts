@@ -6,10 +6,11 @@ export const prefetch: { renew: (() => void) | null } = { renew: null };
 
 /**
  * Requests a page in advance. Without a network it is not attempted: Next remembers the failure and, when the
- * signal returns, that link would reload the whole app.
+ * signal returns, that link would reload the whole app. "full" brings the page with its data: since Next 16 the
+ * default brings only its title, and the tap would wait for the network.
  */
-export function request(router: { prefetch: (href: string) => void }, href: string): void {
-  if (navigator.onLine) router.prefetch(href);
+export function request(router: { prefetch: (href: string, options: { kind: "full" }) => void }, href: string): void {
+  if (navigator.onLine) router.prefetch(href, { kind: "full" });
 }
 
 /** Runs `fn` when the browser finishes painting (Safari has no requestIdleCallback). Returns how to cancel it. */
