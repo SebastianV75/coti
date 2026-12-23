@@ -40,7 +40,7 @@ export const TEMPLATES: readonly Template[] = [
   {
     trade: "Pintura",
     concepts: [
-      c("Pintura vinílica interior (2 manos)", "m²", 95, habitissimo("pintores")),
+      c("Pintura vinílica interior (2 manos)", "m²", 95, TABULATOR),
       c("Pintura vinílica exterior (2 manos)", "m²", 115, TABULATOR),
       c("Pintura de esmalte en herrería", "m²", 150, TABULATOR),
     ],
@@ -79,7 +79,7 @@ export const TEMPLATES: readonly Template[] = [
   {
     trade: "Climas",
     concepts: [
-      c("Instalación de minisplit de 1 tonelada", "servicio", 2800, "https://grupoaer.com/instalacion-de-minisplit-precio/"),
+      c("Instalación de minisplit de 1 tonelada", "servicio", 2500, "https://grupoaer.com/instalacion-de-minisplit-precio/"),
       c("Mantenimiento de minisplit", "servicio", 850, habitissimo("mantenimiento-aire-acondicionado")),
       c("Recarga de gas refrigerante", "servicio", 1300, soytutti("cuanto-cobra-tecnico-aires")),
       c("Tubería adicional de cobre", "ml", 380, "https://images.samsung.com/is/content/samsung/p5/mx/offer/20170401_nosotrosloinstalamos/tabla_precios_extras_03.pdf"),
@@ -116,7 +116,7 @@ export const TEMPLATES: readonly Template[] = [
   {
     trade: "Pisos",
     concepts: [
-      c("Colocación de piso cerámico o porcelanato", "m²", 280, habitissimo("instalar-piso-de-porcelanato")),
+      c("Colocación de piso cerámico con loseta", "m²", 459, TABULATOR),
       c("Colocación de zoclo", "ml", 70, TABULATOR),
     ],
     note: "Es para Ricardo Ortega, su celular es 33 1234 5678. Hay que hacer la colocación de piso cerámico en 24 metros. Para la próxima semana.",
@@ -126,7 +126,7 @@ export const TEMPLATES: readonly Template[] = [
     concepts: [
       c("Ventana corrediza de aluminio con vidrio", "m²", 2300, habitissimo("canceleria-aluminio")),
       c("Cancel de baño de vidrio templado", "pieza", 4000, "https://starhouse.mx/cuanto-cuesta-poner-un-cancel-de-bano/"),
-      c("Cambio de vidrio", "m²", 750, habitissimo("instalar-vidrios")),
+      c("Vidrio de 3 mm con colocación", "m²", 353, TABULATOR),
       c("Mosquitero corredizo", "m²", 550, "https://manoexperta.com/guias/cancelero/diferencia-mosquiteros-fijos-corredizos"),
     ],
     note: "Es para Ricardo Ortega, su celular es 33 1234 5678. Quiere un cancel de baño de vidrio templado y 3 metros cuadrados de mosquitero corredizo. Para el viernes.",

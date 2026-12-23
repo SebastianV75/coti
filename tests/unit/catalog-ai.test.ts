@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { analyzeJob, demoRead, inputSchemaFor, normalizeRead, systemPrompt, toolSchema } from "@/lib/ai";
 import { runAgent } from "@/lib/agent";
 import { CATALOG } from "@/lib/catalog";
+import { TEMPLATES } from "@/lib/templates";
 import { addConcept, listCatalog } from "@/lib/catalog-store";
 import { conceptInputSchema } from "@/lib/catalog-input";
 import { OUTSIDE_CATALOG, UNITS, priceConcepts } from "@/lib/pricing";
@@ -99,6 +100,15 @@ describe("schema and prompt built from the current catalog", () => {
     const list = TEST_CATALOG.filter((p) => p.category === "Impermeabilización");
     expect(systemPrompt(list)).toContain("lleva siempre limpieza y preparación de superficie");
     expect(systemPrompt([MINISPLIT, GAS])).not.toContain("lleva siempre limpieza");
+  });
+
+  it("a new account with the waterproofing template keeps the rules of the concepts it has", () => {
+    const { concepts, trade } = TEMPLATES.find((p) => p.trade === "Impermeabilización")!;
+    const prompt = systemPrompt(concepts.map((c, i) => ({ ...c, id: `concepto-${i}`, category: trade })));
+    expect(prompt).toContain("usa el acrílico de 5 años");
+    expect(prompt).toContain("llevan sellado");
+    expect(prompt).not.toContain("lleva siempre limpieza");
+    expect(prompt).not.toContain("lleva el refuerzo");
   });
 
   it("inputSchemaFor asks for the transcript only if there is no text", () => {
