@@ -147,7 +147,7 @@ test("4 both: no signal, a server failure, an expired link and a missing quote",
   allowConsole.push(/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload|Failed to load resource/);
   await page.goto("/nueva");
   await page.waitForLoadState("networkidle");
-  const note = page.getByLabel(/Nota escrita/);
+  const note = page.getByLabel("O escríbelo");
   await page.route("**/api/quotes", (route) => route.fulfill({ status: 500, json: { error: "Falla simulada." } }));
   await note.fill("Pintar la barda de Lucía, 31 metros");
   await page.getByRole("button", { name: "Generar cotización" }).click();

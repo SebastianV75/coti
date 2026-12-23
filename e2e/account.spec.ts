@@ -233,7 +233,7 @@ test.describe("Each business sees only its own", () => {
     };
     const signOut = () => page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
     const signedOut = () => expect(page.getByRole("link", { name: "Crear mi cuenta" }).first()).toBeVisible();
-    const field = page.getByLabel(/Nota escrita/);
+    const field = page.getByLabel("O escríbelo");
 
     await enter(mine, true);
     await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));

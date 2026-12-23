@@ -238,15 +238,15 @@ test.describe("What was entered in Nueva cotización", () => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await page.getByLabel(/Nota escrita/).fill("Reparar fuga en el baño principal");
+    await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
     await goAndReturn(page);
     await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("Reparar fuga en el baño principal");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("Reparar fuga en el baño principal");
 
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible({ timeout: 20_000 });
     await goAndReturn(page);
-    await expect(page.getByLabel(/Nota escrita/)).toHaveValue("");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue("");
     await expect(page.getByRole("img", { name: "Foto 1" })).toHaveCount(0);
   });
 

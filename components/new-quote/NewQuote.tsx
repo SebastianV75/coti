@@ -18,6 +18,7 @@ import type { NewQuoteExample } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { ButtonFaces } from "@/components/ui/button-faces";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -281,14 +282,19 @@ export default function NewQuote({ business, initialExample }: { business: strin
             <AlertDescription>No se pudo cargar el ejemplo. Revisa tu conexión y vuelve a tocar “Usar el ejemplo”.</AlertDescription>
           </Alert>
         )}
-        <PhotosStep
-          photos={photos}
-          notice={photoState.notice}
-          onAdd={(files) => void photoState.add(files)}
-          onRemove={photoState.remove}
-        />
+        {/* The voice says it all by itself; writing and photos are for whoever prefers them or wants to add something. */}
         <VoiceStep voice={voiceNote} example={example} ready={ready} />
-        <NoteStep note={note} onNote={setNote} />
+        <Card>
+          <CardContent className="flex flex-col gap-5">
+            <NoteStep note={note} onNote={setNote} />
+            <PhotosStep
+              photos={photos}
+              notice={photoState.notice}
+              onAdd={(files) => void photoState.add(files)}
+              onRemove={photoState.remove}
+            />
+          </CardContent>
+        </Card>
 
         <div
           className={cn(
@@ -344,7 +350,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
                   ? "Ya está lista. Cambia las fotos o las notas para armar otra."
                   : ready
                   ? "Tarda unos segundos."
-                  : "Agrega una foto, una nota de voz o una nota escrita."}
+                  : "Con tu voz, un texto o una foto basta."}
             </p>
           </div>
         </div>
