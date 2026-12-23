@@ -1,0 +1,357 @@
+#!/usr/bin/env bash
+# Verification helper for agents. How to use it: .claude/skills/verify-coti/SKILL.md
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+SCRATCH="${HOME}/.cache/agent-scratch"
+LOCK="${SCRATCH}/heavy-build.lock"
+LOCK_WAIT=1800
+DB_IMAGE="docker.io/library/postgres:18-alpine" # same version as compose.yml
+
+fail() {
+  printf 'error: %s\n' "$1" >&2
+  [[ -z "${2:-}" ]] || printf '  next: %s\n' "$2" >&2
+  exit 1
+}
+
+usage() {
+  cat <<'USAGE'
+verify.sh - check that a change in Coti works, with the real app
+
+Usage: scripts/verify.sh <command>
+
+  doctor             Check tools, dependencies and what is running
+  check              Typecheck and lint
+  test [file...]     Unit tests (all, or the given files)
+  up                 Build and start the app: own port, own Postgres, sample data, no real emails
+  walk [spec...]     Walk the main flows on a phone against `up` and save captures
+  e2e <args...>      Run Playwright specs from e2e/ with the build of `up` and another database
+  down               Stop everything `up` started; captures and logs stay
+  clean [--dry-run]  Delete this task's evidence folder
+
+COTI_VERIFY_TASK names the task (default: the branch).
+Evidence: ~/.cache/agent-scratch/coti-verify-<task>/ (captures, logs, failures)
+USAGE
+}
+
+TASK="${COTI_VERIFY_TASK:-$(git branch --show-current)}"
+TASK="$(printf '%s' "${TASK:-$(basename "$ROOT")}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9\n' '-' | sed 's/^-*//; s/-*$//')"
+[[ -n "$TASK" ]] || fail "the task name is empty" "set COTI_VERIFY_TASK=<short-name>"
+# One app per worktree (they share .next): the task that started it wins, even if the branch or the name changed.
+ACTIVE="$(git rev-parse --absolute-git-dir)/coti-verify-task"
+if [[ -f "$ACTIVE" ]]; then
+  active="$(cat "$ACTIVE")"
+  if [[ "$active" != "$TASK" && -f "${SCRATCH}/coti-verify-${active}/run/state" ]]; then
+    echo "note: the app of this worktree was started as task '${active}'; using it" >&2
+    TASK="$active"
+  fi
+fi
+DIR="${SCRATCH}/coti-verify-${TASK}"
+RUN="${DIR}/run" # only exists while the app is up
+STATE="${RUN}/state"
+CONTAINER="coti-verify-${TASK}"
+
+# --- helpers -------------------------------------------------------------------------------------
+
+# One heavy job at a time on the machine. The job runs in its own process group: if this script is
+# interrupted, the whole group is stopped before the lock is released.
+heavy() {
+  exec 9>>"$LOCK"
+  if ! flock -n 9; then
+    echo "waiting: another heavy job holds ${LOCK}"
+    flock -w "$LOCK_WAIT" 9 || fail "the lock is still taken after ${LOCK_WAIT}s" "see who has it: fuser -v ${LOCK}"
+  fi
+  local code=0
+  set -m
+  "$@" 9>&- </dev/null &
+  JOB=$!
+  set +m
+  trap 'stop_job; exit 130' INT
+  trap 'stop_job; exit 143' TERM HUP
+  wait "$JOB" || code=$?
+  trap - INT TERM HUP
+  exec 9>&-
+  return "$code"
+}
+
+# SIGINT first: with SIGTERM, Playwright leaves the servers it started running.
+stop_job() {
+  local signal
+  for signal in INT TERM KILL; do
+    kill -s "$signal" -- "-${JOB}" 2>/dev/null || return 0
+    for _ in {1..80}; do kill -0 -- "-${JOB}" 2>/dev/null || return 0; sleep 0.1; done
+  done
+}
+
+# logged <name> <command...>: one line if it works; the end of the log if it does not.
+logged() {
+  local name="$1" start=$SECONDS
+  shift
+  mkdir -p "${DIR}/logs"
+  local log="${DIR}/logs/${name}.log"
+  if "$@" >"$log" 2>&1; then
+    echo "ok: ${name} ($((SECONDS - start))s)"
+  else
+    tail -n 40 "$log" >&2
+    printf 'failed: %s (%ss)\n  log: %s\n' "$name" "$((SECONDS - start))" "$log" >&2
+    return 1
+  fi
+}
+
+need_dependencies() {
+  [[ -x node_modules/.bin/next ]] || fail "dependencies are not installed" "pnpm install --frozen-lockfile"
+}
+
+container_engine() {
+  if docker info >/dev/null 2>&1; then echo docker
+  elif podman info >/dev/null 2>&1; then echo podman
+  else return 1; fi
+}
+
+chromium_installed() {
+  node -e 'process.exit(require("fs").existsSync(require("@playwright/test").chromium.executablePath()) ? 0 : 1)' 2>/dev/null
+}
+
+port_free() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+# What ends up in the build. If it changes, what is running is no longer what is in the folder.
+fingerprint() {
+  local files
+  files="$(git ls-files -co --exclude-standard -- . ':!*.md' ':!.*' ':!docs' ':!e2e' ':!evals' ':!scripts' ':!tests' \
+    ':!playwright.config.ts' ':!vitest.config.mts' ':!eslint.config.mjs' ':!compose.yml' ':!Dockerfile' | LC_ALL=C sort)"
+  # A deleted file that is still tracked has no content to add.
+  { echo "$files"; tr '\n' '\0' <<<"$files" | xargs -0 sha1sum 2>/dev/null || true; } | sha1sum | cut -d' ' -f1
+}
+
+# The code and the build together: `pnpm dev` and `pnpm build` write to the same .next.
+stamp() { echo "$1 $(find .next -maxdepth 2 -name '*.json' -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0r sha1sum | sha1sum | cut -d' ' -f1)"; }
+built() { [[ -f .next/BUILD_ID && "$(cat .next/coti-verify-stamp 2>/dev/null)" == "$(stamp "$1")" ]]; }
+
+app_answers() { curl -fsS -m 5 "http://localhost:${PORT}/api/health" >/dev/null 2>&1; }
+
+# Reads PORT, DB_PORT, ENGINE and FINGERPRINT of the running app.
+load_state() {
+  [[ -f "$STATE" ]] || return 1
+  # shellcheck disable=SC1090
+  source "$STATE"
+}
+
+need_app() {
+  load_state || fail "the app is not up" "scripts/verify.sh up"
+  app_answers || fail "the app does not answer on port ${PORT}" "scripts/verify.sh down && scripts/verify.sh up (log: ${DIR}/logs/app.log)"
+  current || fail "the code or .next changed after \`up\`: this would not check your code" "scripts/verify.sh up"
+}
+
+# Is what runs built from what is in the folder?
+current() { [[ "$(fingerprint)" == "$FINGERPRINT" ]] && built "$FINGERPRINT"; }
+
+database_url() { echo "postgres://coti:coti@127.0.0.1:${DB_PORT}/coti_$1_e2e"; }
+
+# Playwright against the running app and its database.
+walkthrough() {
+  E2E_PORT="$PORT" E2E_DATABASE_URL="$(database_url "$PORT")" COTI_VERIFY_DIR="$DIR" \
+    pnpm exec playwright test --config e2e/verify/playwright.config.ts "$@"
+}
+
+# The app and the mail server carry our variable, and so do their children: nothing else is touched.
+owned() { grep -lzx "COTI_VERIFY_OWNER=${TASK}" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3 || true; }
+
+stop_owned() {
+  local pids
+  for signal in TERM KILL; do
+    for _ in {1..50}; do
+      pids="$(owned)"
+      [[ -n "$pids" ]] || return 0
+      # shellcheck disable=SC2086
+      kill -s "$signal" $pids 2>/dev/null || true
+      sleep 0.1
+    done
+  done
+}
+
+# --- commands ------------------------------------------------------------------------------------
+
+cmd_doctor() {
+  local bad=0 engine
+  report() { # <ok?> <what> <how to fix it>
+    if [[ "$1" -eq 0 ]]; then echo "ok: $2"; else printf 'missing: %s\n  next: %s\n' "$2" "$3" >&2; bad=1; fi
+  }
+  local code=0
+  node -e 'process.exit(+process.versions.node.split(".")[0] >= 22 ? 0 : 1)' 2>/dev/null || code=1
+  report $code "node 22+ ($(node --version 2>/dev/null || echo none))" "install Node 22 or newer"
+  for bin in pnpm flock curl setsid; do
+    code=0; command -v "$bin" >/dev/null || code=1
+    report $code "$bin" "install ${bin}"
+  done
+  code=0; [[ -x node_modules/.bin/next ]] || code=1
+  report $code "dependencies" "pnpm install --frozen-lockfile"
+  code=0; chromium_installed || code=1
+  report $code "Playwright's Chromium" "pnpm exec playwright install chromium"
+  code=0; engine="$(container_engine)" || code=1
+  report $code "container engine (${engine:-none})" "start Docker or install Podman (rootless, no daemon needed)"
+
+  if load_state; then
+    if ! app_answers; then echo "app: started but not answering on ${PORT} (scripts/verify.sh down)"
+    elif ! current; then echo "app: up with an old build (scripts/verify.sh up)"
+    else echo "app: up at http://localhost:${PORT}"; fi
+  else
+    echo "app: down"
+  fi
+  mkdir -p "$SCRATCH"
+  flock -n "$LOCK" true || echo "note: another heavy job is running; check, test, up, walk and e2e will wait"
+  [[ "$bad" -eq 0 ]] || { echo "status: failed" >&2; exit 1; }
+  echo "status: ok"
+}
+
+run_check() {
+  local code=0
+  logged typecheck pnpm typecheck || code=1
+  logged lint pnpm lint || code=1
+  return "$code"
+}
+
+cmd_check() { need_dependencies; heavy run_check; }
+
+cmd_test() {
+  need_dependencies
+  local files=("$@")
+  [[ $# -gt 0 ]] || files=(tests/unit)
+  heavy logged unit pnpm exec vitest run "${files[@]}"
+  grep -E '^ *(Test Files|Tests) ' "${DIR}/logs/unit.log" || true
+}
+
+run_build() {
+  # NEXT_PUBLIC_* is baked in at build time: empty, so a key in .env does not send analytics.
+  NEXT_PUBLIC_POSTHOG_KEY="" NEXT_TELEMETRY_DISABLED=1 pnpm build
+}
+
+print_app() {
+  cat <<INFO
+app: http://localhost:${PORT}
+owner: dueno-w0@ejemplo.mx (sample business and quotes)
+sign-in code: request it in the app, then: curl -s 'http://localhost:$((PORT + 1001))/last?to=dueno-w0@ejemplo.mx'
+evidence: ${DIR}
+INFO
+}
+
+cmd_up() {
+  need_dependencies
+  local print engine
+  print="$(fingerprint)"
+  if load_state; then
+    if app_answers && current; then echo "status: already up"; print_app; return; fi
+    cmd_down
+  fi
+  engine="$(container_engine)" || fail "there is no container engine for Postgres" "start Docker or install Podman"
+  chromium_installed || fail "Playwright's Chromium is missing" "pnpm exec playwright install chromium"
+  if ! built "$print"; then
+    heavy logged build run_build || exit 1
+    [[ "$(fingerprint)" == "$print" ]] || fail "the code changed during the build" "scripts/verify.sh up"
+    stamp "$print" >.next/coti-verify-stamp
+  fi
+
+  # App on PORT; mail on +1000 (SMTP) and +1001 (HTTP), as in e2e/env.ts; Postgres on +2000. `e2e` uses PORT+2.
+  local try
+  PORT=""
+  for try in {0..49}; do
+    local p=$((20000 + ($(cksum <<<"$ROOT" | cut -d' ' -f1) + try) % 200 * 5))
+    if port_free $p && port_free $((p + 1000)) && port_free $((p + 1001)) && port_free $((p + 2000)); then PORT=$p; break; fi
+  done
+  [[ -n "$PORT" ]] || fail "no free ports between 20000 and 22995" "stop what other tasks left up: scripts/verify.sh down in their worktree"
+  DB_PORT=$((PORT + 2000)) ENGINE="$engine" FINGERPRINT="$print"
+  mkdir -p "$RUN" "${DIR}/logs"
+  printf '%s=%q\n' PORT "$PORT" DB_PORT "$DB_PORT" ENGINE "$ENGINE" FINGERPRINT "$FINGERPRINT" >"$STATE"
+  echo "$TASK" >"$ACTIVE"
+  # Anything that fails from here on leaves nothing running.
+  # Silent: with a closed pipe, a message here would stop the cleanup.
+  trap 'trap "" PIPE; cmd_down >/dev/null 2>&1' EXIT
+
+  logged database "$engine" run -d --rm --name "$CONTAINER" -p "127.0.0.1:${DB_PORT}:5432" \
+    -e POSTGRES_USER=coti -e POSTGRES_PASSWORD=coti -e POSTGRES_DB=coti "$DB_IMAGE" -c fsync=off
+  local ready=0
+  for _ in {1..60}; do
+    if "$engine" exec "$CONTAINER" pg_isready -q -h 127.0.0.1 -U coti 2>/dev/null; then ready=1; break; fi
+    sleep 0.5
+  done
+  [[ $ready -eq 1 ]] || fail "Postgres did not start in 30s" "$engine logs ${CONTAINER}"
+  DATABASE_URL="$(database_url "$PORT")" logged create-db node e2e/create-db.mjs
+
+  COTI_VERIFY_OWNER="$TASK" setsid node e2e/mail-server.mjs $((PORT + 1000)) $((PORT + 1001)) >"${DIR}/logs/mail.log" 2>&1 </dev/null &
+  COTI_VERIFY_OWNER="$TASK" setsid node e2e/verify/serve.mjs "$PORT" $((PORT + 1000)) "$(database_url "$PORT")" >"${DIR}/logs/app.log" 2>&1 </dev/null &
+  local app=$!
+  ready=0
+  for _ in {1..120}; do
+    if app_answers; then ready=1; break; fi
+    kill -0 "$app" 2>/dev/null || break
+    sleep 0.5
+  done
+  [[ $ready -eq 1 ]] || { rm -f .next/coti-verify-stamp; tail -n 20 "${DIR}/logs/app.log" >&2; fail "the app did not start" "read ${DIR}/logs/app.log; the next \`up\` builds again"; }
+  logged seed walkthrough seed.spec.ts
+  trap - EXIT
+  echo "status: up"
+  print_app
+}
+
+cmd_walk() {
+  need_app
+  local specs=("$@")
+  if [[ $# -eq 0 ]]; then
+    specs=(walk.spec.ts)
+    rm -rf "${DIR}/captures" # captures of an earlier run must not pass for new ones
+  fi
+  mkdir -p "${DIR}/captures"
+  local code=0
+  heavy walkthrough "${specs[@]}" || code=$?
+  echo "captures: ${DIR}/captures ($(find "${DIR}/captures" -name '*.png' | wc -l))"
+  [[ $code -eq 0 ]] || fail "the walkthrough failed" "look at ${DIR}/failures and ${DIR}/logs/app.log"
+  echo "status: ok (now open the captures and look at them)"
+}
+
+cmd_e2e() {
+  [[ $# -gt 0 ]] || fail "say which spec to run" "scripts/verify.sh e2e e2e/client.spec.ts --project=mobile"
+  need_app
+  local port=$((PORT + 2)) code=0
+  COTI_VERIFY_OWNER="$TASK" E2E_PREBUILT=1 E2E_PORT="$port" E2E_DATABASE_URL="$(database_url "$port")" \
+    heavy pnpm exec playwright test --reporter=list --output "${DIR}/failures-e2e" "$@" || code=$?
+  [[ $code -eq 0 ]] || fail "e2e failed" "read the output above; traces, if any, are in ${DIR}/failures-e2e"
+  echo "status: ok"
+}
+
+cmd_down() {
+  if ! load_state; then echo "status: already down"; return; fi
+  stop_owned
+  "$ENGINE" rm -f -v "$CONTAINER" >/dev/null 2>&1 || true
+  if "$ENGINE" container inspect "$CONTAINER" >/dev/null 2>&1; then
+    fail "the container ${CONTAINER} is still there" "${ENGINE} rm -f ${CONTAINER}"
+  fi
+  local p
+  for p in "$PORT" $((PORT + 1000)) "$DB_PORT"; do
+    port_free "$p" || fail "port ${p} is still in use" "see who has it: ss -ltnp 'sport = :${p}'"
+  done
+  rm -rf "$RUN" "$ACTIVE"
+  echo "status: down (evidence stays in ${DIR})"
+}
+
+cmd_clean() {
+  case "${1:-}" in
+    "") ;;
+    --dry-run) if [[ -d "$DIR" ]]; then echo "would-remove: ${DIR}"; else echo "status: nothing to remove"; fi; return ;;
+    *) fail "unknown option '$1' for clean" "scripts/verify.sh clean [--dry-run]" ;;
+  esac
+  [[ ! -f "$STATE" ]] || fail "the app is still up" "scripts/verify.sh down"
+  [[ -d "$DIR" ]] || { echo "status: nothing to remove"; return; }
+  rm -rf "$DIR"
+  echo "removed: ${DIR}"
+}
+
+cmd="${1:-help}"
+shift || true
+case "$cmd" in
+  doctor | check | up | down) [[ $# -eq 0 ]] || fail "'$cmd' takes no arguments" "scripts/verify.sh help" ;;
+esac
+case "$cmd" in
+  -h | --help | help) usage ;;
+  doctor | check | test | up | walk | e2e | down | clean) mkdir -p "$SCRATCH"; "cmd_$cmd" "$@" ;;
+  *) fail "unknown command '$cmd'" "scripts/verify.sh help" ;;
+esac

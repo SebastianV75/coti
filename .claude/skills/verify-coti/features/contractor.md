@@ -1,0 +1,23 @@
+# Contractor
+
+Signed in, unless it says otherwise. "Walk" is the capture that `scripts/verify.sh walk` leaves.
+
+| Flow | How to get there | What must be seen | Walk | Tests |
+|---|---|---|---|---|
+| Create the account | `/` signed out → Crear mi cuenta → email and code → `/bienvenida` | Two steps (business, prices), then `/nueva` | 1-01 to 1-04 | `account`, `landing` |
+| Empty dashboard | `/` with a new account | "Manda tu primera cotización", 1 of 3 steps done | 1-05 | `account` |
+| Make a quote | Nueva → photo, voice or note (or Usar el ejemplo) → Generar cotización | The ticket with the prices of their list, and what is missing | 1-06 to 1-08 | `new-quote` |
+| Send it | Quote → Enviar por WhatsApp | WhatsApp opens with the message; the quote is now sent | 1-09 | `new-quote`, `quote` |
+| Edit it | Quote → Editar cotización | Amounts follow what is typed; the total and the PDF match on saving | 2-01 | `edit-quote` |
+| Negotiate | Quote → Ajustar total | The agreed figure with IVA, the discount and the new deposit | 2-02 | `negotiate` |
+| Duplicate | Quote → Duplicar | A new draft; another client can be chosen | – | `duplicate-quote` |
+| Deposit | Accepted quote → Ya recibí el anticipo | It asks first; then asks for the start date | 2-05 | `client`, `dashboard` |
+| Start date, end, balance | Quote with deposit → Poner fecha de inicio → Ya terminé el trabajo → Ya recibí el saldo | Each step tells what comes next; it can be corrected | 2-06, 2-08, 2-10 | `after-deposit` |
+| Dashboard | `/` | What comes next, Seguimiento de hoy, list and summary | 3-01 | `dashboard` |
+| Prices | `/precios` | List by category, search, photo, voice or pasted list | 3-02 | `prices` |
+| Business | `/negocio` | Details, conditions, account for the deposit, notices, sign out | 3-03 | `prices`, `owner-emails`, `pwa` |
+| Help | `/ayuda` | Topics that open one by one | 3-04 | `landing` |
+| Server failure | `/nueva` when `POST /api/quotes` fails | The reason next to the button; nothing typed is lost | 4-01 | `new-quote`, `fluidity` |
+| No signal | `/nueva` offline → Generar cotización | "Pendiente de mandar"; it goes out on its own when the signal returns | 4-02 | `new-quote`, `errors` |
+
+Tests are `e2e/<name>.spec.ts`. On desktop, `sidebar` covers the navigation; `a11y` and `console` go through every main page.
