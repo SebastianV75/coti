@@ -131,6 +131,32 @@ test.describe("Mis precios (/precios)", () => {
     await expect(page.getByRole("button", { name: `Editar ${concept}` })).toContainText(mx0(price));
   });
 
+  test("typing the first cost of a concept leaves its price alone", { tag: "@mobile" }, async ({ page, request }, info) => {
+    const concept = `Pintura vinílica ${info.project.name}`;
+    const made = await request.post("/api/catalogo", { data: { concept, category: "Pintura", unit: "m²", price: 35 } });
+    expect(made.ok()).toBe(true);
+    await page.goto("/precios");
+    await page.getByRole("button", { name: `Editar ${concept}` }).click();
+    const form = page.getByRole("form", { name: `Editar ${concept}` });
+    const price = form.getByLabel("Precio de venta");
+    const cost = form.getByLabel("Costo (opcional)");
+    const increase = form.getByLabel("Aumento %");
+    await expect(cost).toHaveValue("");
+    await expect(price).toHaveValue("35");
+    // Key by key: each digit on its own is already a cost.
+    await cost.pressSequentially("15");
+    await expect(price).toHaveValue("35");
+    await expect(increase).toHaveValue("133.3");
+
+    // Once the markup is theirs, the cost moves the price.
+    await increase.fill("");
+    await increase.pressSequentially("50");
+    await expect(price).toHaveValue("22.5");
+    await cost.fill("");
+    await cost.pressSequentially("20");
+    await expect(price).toHaveValue("30");
+  });
+
   test("with bad signal, a concept being saved does not open again until it is known", { tag: "@mobile" }, async ({ page }) => {
     const { concept, price } = CATALOG[0];
     let answer = () => {};

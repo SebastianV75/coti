@@ -29,7 +29,8 @@ const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 /**
  * Creating or editing a concept. The price is typed directly or comes from the cost plus a
- * markup: when the cost or markup changes the price is recalculated; when the price changes, the markup.
+ * markup, whichever is theirs: with a markup saved or typed, the cost moves the price; with the price typed, the
+ * cost only tells the markup.
  */
 export default function ConceptForm({
   name,
@@ -59,17 +60,21 @@ export default function ConceptForm({
     increase: initial?.cost !== undefined ? String(increaseOf(initial.cost, initial.price) ?? "") : "",
   };
   const [v, setV] = useState(emptyValue);
+  // Who rules: their markup, or the price as it is.
+  const [byIncrease, setByIncrease] = useState(emptyValue.increase !== "");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
 
   const set = (field: FieldKey, value: string) => {
+    if (field === "increase") setByIncrease(value.trim() !== "");
+    if (field === "price") setByIncrease(false);
     setV((prev) => {
       const next = { ...prev, [field]: value };
       const cost = num(next.cost);
       if (field === "cost" || field === "increase") {
         const increase = parseAmount(next.increase);
-        if (cost !== null && increase !== null && increase > -100) next.price = fmt(priceWithIncrease(cost, increase));
+        if ((field === "increase" || byIncrease) && cost !== null && increase !== null && increase > -100) next.price = fmt(priceWithIncrease(cost, increase));
         else if (field === "cost" && cost !== null && num(next.price) !== null) {
           next.increase = String(increaseOf(cost, num(next.price)!) ?? "");
         }
@@ -122,7 +127,10 @@ export default function ConceptForm({
     try {
       const error = await send(r.data);
       if (error) setErrors({ form: error });
-      else if (!initial) setV({ ...emptyValue, category: r.data.category, unit: r.data.unit });
+      else if (!initial) {
+        setV({ ...emptyValue, category: r.data.category, unit: r.data.unit });
+        setByIncrease(false);
+      }
     } catch {
       setErrors({ form: "Sin conexión. Revisa tu internet e inténtalo otra vez." });
     } finally {
