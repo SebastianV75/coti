@@ -226,10 +226,17 @@ const hasConcept = (catalog: readonly PriceEntry[], exampleId: string) => {
 /** Rules that only apply if the business keeps those example concepts. */
 function exampleRules(catalog: readonly PriceEntry[]): string {
   const rules: string[] = [];
-  if (hasConcept(catalog, "imp-limpieza") && hasConcept(catalog, "imp-acrilico-5")) {
-    rules.push(
-      "Una impermeabilización lleva siempre limpieza y preparación de superficie con la misma área. Si no dicen qué impermeabilizante, usa el acrílico de 5 años y anota en missing que se confirme el sistema. Grietas o fisuras visibles o mencionadas llevan sellado; filtración junto al tinaco o una bajada lleva el refuerzo."
-    );
+  if (hasConcept(catalog, "imp-limpieza")) {
+    rules.push("Una impermeabilización lleva siempre limpieza y preparación de superficie con la misma área.");
+  }
+  if (hasConcept(catalog, "imp-acrilico-5")) {
+    rules.push("En impermeabilización, si no dicen qué impermeabilizante, usa el acrílico de 5 años y anota en missing que se confirme el sistema.");
+  }
+  if (hasConcept(catalog, "imp-grietas")) {
+    rules.push("Grietas o fisuras visibles o mencionadas llevan sellado.");
+  }
+  if (hasConcept(catalog, "imp-refuerzo-tinaco")) {
+    rules.push("La filtración junto al tinaco o una bajada lleva el refuerzo.");
   }
   if (hasConcept(catalog, "pin-resane")) {
     rules.push("En pintura, el resane va solo si hay grietas, salitre, humedad o muros dañados.");

@@ -15,11 +15,9 @@ const PROFECO =
 
 /** The same note and sample prices a new business gets in the app. */
 const template = TEMPLATES.find((t) => t.trade === "Impermeabilización")!;
-/** 8 × 12 m from the note; the reinforcement is one service. The cracks have no length, so they are not priced. */
+/** 8 × 12 m from the note. The cracks have no length, so they are not priced. */
 const QUANTITIES: Record<string, number> = {
-  "Limpieza y preparación de superficie": 96,
   "Impermeabilizante acrílico 5 años (3 capas)": 96,
-  "Refuerzo en zona de tinaco o bajada": 1,
 };
 const items: SampleItem[] = template.concepts
   .filter((c) => c.concept in QUANTITIES)
@@ -160,7 +158,7 @@ const topics: Topic[] = [
           job="Impermeabilización de azotea de 8 × 12 m"
           items={items}
           depositPct={50}
-          toConfirm="Metros lineales de grieta por sellar."
+          toConfirm="Metros lineales de grieta por sellar y refuerzo junto al tinaco."
           terms={[
             ["No incluye", "pretiles, corrección de pendientes ni pintura interior."],
             ["Inicio", "la próxima semana, si no llueve."],
