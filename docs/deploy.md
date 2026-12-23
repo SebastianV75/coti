@@ -247,7 +247,8 @@ curl "https://<domain>/api/health?check=services"
 - `degraded` (only with `check=services`, HTTP 200) → sign-in or the AI do not work. It does not say which, on purpose:
   - Email: `RESEND_API_KEY` with `COTI_CORREO_DE`, or `SMTP_URL`, is missing: nobody can sign in.
   - AI: `ANTHROPIC_API_KEY` is missing, Anthropic does not accept it (replace it and redeploy) or there was no clear
-    answer from Anthropic (it is retried after a minute). The logs have the reason as `[coti] healthcheck: …`.
+    answer from Anthropic (it is retried after a minute). The last two leave a `[coti] healthcheck: …` line in the
+    logs; a missing key does not, so check the variables of the running app.
 
 A good key is rechecked every 10 minutes. Whether the account has a balance is not checked: that failure shows up in the logs
 as `[coti] Anthropic <code>: …` when generating a quote.
