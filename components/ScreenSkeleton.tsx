@@ -90,7 +90,21 @@ function Shape({ path }: { path: string }) {
       </>
     );
   if (path.startsWith("/cotizacion/")) return <QuoteShape />;
-  if (path === "/nueva" || path === "/negocio")
+  if (path === "/nueva")
+    return (
+      <>
+        <Title />
+        <div className="flex flex-col items-center gap-3 rounded-2xl bg-card p-7 shadow-md">
+          <Skeleton className="size-24 rounded-full" />
+          <Skeleton className="h-5 w-28" />
+        </div>
+        <div className="flex flex-col gap-5 rounded-2xl bg-card p-5 shadow-md sm:p-6">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      </>
+    );
+  if (path === "/negocio")
     return (
       <>
         <Title />

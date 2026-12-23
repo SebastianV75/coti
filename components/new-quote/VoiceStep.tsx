@@ -1,9 +1,9 @@
 import { MicIcon, RotateCcwIcon, SquareIcon, TriangleAlertIcon } from "lucide-react";
-import { StepTitle } from "@/components/new-quote/StepNumber";
 import type { useVoiceNote } from "@/components/new-quote/useVoiceNote";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 /** A note recorded in pieces does not say how long it is until its end is read: without this the player shows no length. */
 function findDuration(player: HTMLAudioElement) {
@@ -28,13 +28,9 @@ export default function VoiceStep({
   const { audio, audioUrl, seconds, recording, asking, error } = voice;
   return (
     <Card>
-      <CardHeader>
-        <StepTitle n={2} done={audio !== null}>
-          Nota de voz
-        </StepTitle>
-      </CardHeader>
       <CardContent>
-        <div className="flex items-center gap-4 rounded-xl bg-muted px-4 py-4 inset-shadow-well">
+        <h2 className="sr-only">Nota de voz</h2>
+        <div className="flex flex-col items-center gap-3 py-1 text-center sm:py-3">
           {/* A single button that changes function: with three, focus would be lost on tapping it. */}
           <Button
             type="button"
@@ -50,7 +46,11 @@ export default function VoiceStep({
                     }
                   : voice.record
             }
-            className="size-14 shrink-0 rounded-full"
+            className={cn(
+              "shrink-0 rounded-full transition-[width,height,background-color,border-color,color,box-shadow,scale,translate]",
+              // Large while it is what is left to do; with the note recorded, what counts is hearing it.
+              audio && !recording ? "size-14" : "size-24 [&_svg:not([class*='size-'])]:size-10"
+            )}
             aria-label={
               recording ? "Terminar grabación" : asking ? "Cancelar la grabación" : audio ? "Borrar y grabar otra vez" : "Grabar nota de voz"
             }
@@ -69,10 +69,10 @@ export default function VoiceStep({
             {recording ? "Grabando nota de voz" : asking ? "Esperando el micrófono" : audio ? "Nota de voz lista" : ""}
           </span>
 
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0">
             {recording ? (
               <div key="rec" className="animate-fade-in flex flex-col gap-0.5">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center gap-3">
                   <span aria-hidden className="flex h-6 items-center gap-[3px] text-primary-text">
                     {[0, 1, 2, 3, 4, 5, 6].map((i) => (
                       <span
@@ -94,7 +94,7 @@ export default function VoiceStep({
                 <p className="type-caption text-muted-foreground">Dale permiso, o toca otra vez para cancelar.</p>
               </div>
             ) : audio ? (
-              <div key="audio" className="animate-fade-in flex flex-col gap-1">
+              <div key="audio" className="animate-fade-in flex flex-col items-center gap-1">
                 <p className="type-body font-semibold text-foreground">
                   {example ? "Nota de ejemplo" : "Nota grabada"} · <span className="tnum">{Math.max(seconds, 1)} s</span>
                 </p>
@@ -106,13 +106,13 @@ export default function VoiceStep({
                 />
                 <p className="type-caption text-muted-foreground">
                   {example
-                    ? "Voz de muestra. Toca el botón de la izquierda para grabar la tuya."
-                    : "¿Salió mal? Toca el botón de la izquierda para grabar otra."}
+                    ? "Voz de muestra. Toca el botón para grabar la tuya."
+                    : "¿Salió mal? Toca el botón para grabar otra."}
                 </p>
               </div>
             ) : (
               <div className="flex flex-col gap-0.5">
-                <p className="type-body font-semibold text-foreground">Toca el micrófono y habla</p>
+                <p className="type-heading text-foreground">Toca y habla</p>
                 <p className="type-caption text-muted-foreground">Qué es, cuánto mide y para cuándo.</p>
               </div>
             )}

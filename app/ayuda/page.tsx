@@ -28,9 +28,9 @@ const topics = (notifications: boolean): Topic[] => [
       <>
         <ol>
           <li>
-            Toca <b>Nueva cotización</b> y sube fotos del trabajo, hasta 6.
+            Toca <b>Nueva cotización</b>, luego el micrófono, y cuenta el trabajo.
           </li>
-          <li>Graba una nota de voz o escribe los datos. Con una foto, una nota de voz o un texto es suficiente.</li>
+          <li>Si prefieres, escríbelo o agrega hasta 6 fotos. Con una nota de voz, un texto o una foto es suficiente.</li>
           <li>
             Toca <b>Generar cotización</b> y revisa el resultado antes de mandarla.
           </li>

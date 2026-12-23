@@ -26,8 +26,8 @@ export default async function NewQuotePage() {
           title="Cuéntale el trabajo a Coti."
           // On phones the ticket takes the whole screen; the title stays for screen readers.
           className="max-lg:[main:has([data-focused])_&]:sr-only"
-          // On phones without a subtitle: the photo and the microphone have to fit on the first screen.
-          description={<span className="max-sm:hidden">Fotos y una nota de voz, como se lo dirías a tu ayudante.</span>}
+          // On phones without a subtitle: the microphone, the note and the photos have to fit on the first screen.
+          description={<span className="max-sm:hidden">Con una nota de voz basta, como se lo dirías a tu ayudante.</span>}
         />
         {catalog.length === 0 ? (
           /* Without prices, the quote would come out in zeros: the price list comes first. */

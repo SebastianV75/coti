@@ -116,7 +116,7 @@ test.describe("Edit quote (/cotizacion/[id])", () => {
 
   test("from the just-made ticket, Editar cotización opens the editor", async ({ page }) => {
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
+    await page.getByLabel("O escríbelo").fill("Impermeabilizar la azotea de Laura, 78 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await page.getByRole("link", { name: "Editar cotización" }).click();
     const editor = page.getByRole("form", { name: "Editar cotización" });

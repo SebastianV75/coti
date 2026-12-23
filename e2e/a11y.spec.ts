@@ -136,7 +136,7 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
 
   test("nueva: agent console with the quote ready", async ({ page }, info) => {
     await page.goto("/nueva");
-    await page.getByLabel(/Nota escrita/).fill("Impermeabilizar la azotea de Laura, 78 metros");
+    await page.getByLabel("O escríbelo").fill("Impermeabilizar la azotea de Laura, 78 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
     check("new-quote-ready", info.project.name, await review(page), info);
@@ -156,7 +156,7 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
     allowConsole.push(/ERR_FAILED/);
     await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
     await page.goto("/nueva");
-    const note = page.getByLabel(/Nota escrita/);
+    const note = page.getByLabel("O escríbelo");
     await note.fill("Pintar la sala de Roberto, 40 metros");
     await page.getByRole("button", { name: "Generar cotización" }).click();
     await expect(page.getByText("Pendiente de mandar")).toBeVisible();
