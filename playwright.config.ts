@@ -64,7 +64,7 @@ export default defineConfig({
       },
     },
   ],
-  // Production build + next start: the build takes ~1 min once, but
+  // Production build + the server of the Docker image (e2e/serve.mjs): the build takes ~1 min once, but
   // the server answers without compiling routes on demand. In dev, the first
   // visit to each route compiles and makes the tests slow and unstable, and dev
   // also adds overlays and warnings to the console.
@@ -74,7 +74,7 @@ export default defineConfig({
     url: MAIL_URL,
     reuseExistingServer: false,
   }, {
-    command: `node e2e/create-db.mjs && ${process.env.E2E_PREBUILT ? "" : "pnpm build && "}pnpm exec next start -p ${PORT}`,
+    command: `node e2e/create-db.mjs && ${process.env.E2E_PREBUILT ? "" : "pnpm build && "}node e2e/serve.mjs`,
     // Answers 503 until the database is ready.
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: false,

@@ -37,13 +37,13 @@ jobs:
         env:
           NEXT_PUBLIC_POSTHOG_KEY: ""
           NEXT_TELEMETRY_DISABLED: "1"
+      # In a tar: the artifact would replace the links of pnpm in .next/standalone with copies, and Next would not start.
+      - run: tar --exclude=.next/cache -czf next-build.tgz .next
       - uses: actions/upload-artifact@v4
         with:
           name: next-build
-          path: |
-            .next
-            !.next/cache
-          include-hidden-files: true
+          path: next-build.tgz
+          compression-level: 0
           retention-days: 1
 
   shards:
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: next-build
-          path: .next
+      - run: tar -xzf next-build.tgz
       - run: pnpm exec playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ env.SHARDS }}
         env:
           E2E_PREBUILT: "1"
