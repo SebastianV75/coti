@@ -513,6 +513,24 @@ test.describe("Reading prices from a photo or a dictation", () => {
     await expect.poll(micTracks).toEqual(["ended"]);
   });
 
+  test("a microphone denied after closing the panel leaves no error for the next time", { tag: "@mobile" }, async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        new Promise((_, reject) => Object.assign(window, { denyMicrophone: () => reject(new DOMException("Permission denied", "NotAllowedError")) }));
+    });
+    await page.goto("/precios");
+    await openAddPrices(page, /Foto, PDF o voz/);
+    await page.getByRole("button", { name: /Dictar precios/ }).click();
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await page.evaluate(() => (window as unknown as { denyMicrophone: () => void }).denyMicrophone());
+    await openAddPrices(page, /Foto, PDF o voz/);
+    const reader = page.getByTestId("price-reader");
+    await expect(reader.getByRole("button", { name: /Dictar precios/ })).toBeVisible();
+    // The old panel finishes closing when it is shown again: the error must not come with it.
+    await page.waitForTimeout(400);
+    await expect(reader.getByRole("alert")).toHaveCount(0);
+  });
+
   test("closing the panel while a dictation is read cancels it, and the panel stays closed", { tag: "@mobile" }, async ({ page }) => {
     const micTracks = await watchMicrophone(page);
     let answer = () => {};

@@ -88,6 +88,8 @@ export function useRecorder({
       }, 500);
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
+      // Denied after closing: the error would be waiting the next time it opens.
+      if (!mounted.current || !activeNow.current) return;
       onError("No se pudo usar el micrófono. Dale permiso al navegador o manda una foto.");
     } finally {
       starting.current = false;
