@@ -24,6 +24,8 @@ scripts/verify.sh down     # always, also when something failed
 4. **Run the specs of the flow**: `scripts/verify.sh e2e e2e/client.spec.ts --project=mobile`. That project only runs the tests tagged `@mobile` or `@smoke`; without `--project` everything runs.
 5. **`down`**, and report what you walked, what you saw and what you did not check.
 
+`up` takes about a minute, and `check`, `test`, `up`, `walk` and `e2e` may first wait up to 30 for another heavy job: give them a long timeout or run them in the background.
+
 If the code changes after `up`, `walk` and `e2e` refuse to run: `up` again rebuilds and restarts with fresh data.
 
 ## Reproduce a report or check a fix
@@ -53,8 +55,9 @@ To drive it by hand with a browser tool, use the URL and the account that `up` p
 
 ## Good to know
 
-- `check`, `test`, `up`, `walk` and `e2e` take turns with other heavy jobs through `~/.cache/agent-scratch/heavy-build.lock`. "waiting" is normal; do not delete the lock.
-- Do not run `pnpm dev` or `pnpm build` in the same worktree while the app is up: they write to the same `.next`.
+- Heavy jobs take turns through `~/.cache/agent-scratch/heavy-build.lock`. "waiting" is normal; do not delete the lock.
+- Do not run `pnpm dev` or `pnpm build` in the same worktree while the app is up: they write to the same `.next`. If it happens, `up` builds again.
+- There is one app per worktree. If you change branch or `COTI_VERIFY_TASK` while it is up, the commands keep using the task that started it until `down`.
 - What this does not check: the real AI, transcription, email delivery, push notifications and WhatsApp itself. Say so if your change depends on them.
 - In full-page captures the bar pinned to the bottom appears in the middle of the page. It is an effect of the capture.
 - A bug in the app that is not yours is reported, not fixed on the way.

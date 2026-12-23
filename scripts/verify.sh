@@ -38,6 +38,15 @@ USAGE
 TASK="${COTI_VERIFY_TASK:-$(git branch --show-current)}"
 TASK="$(printf '%s' "${TASK:-$(basename "$ROOT")}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9\n' '-' | sed 's/^-*//; s/-*$//')"
 [[ -n "$TASK" ]] || fail "the task name is empty" "set COTI_VERIFY_TASK=<short-name>"
+# One app per worktree (they share .next): the task that started it wins, even if the branch or the name changed.
+ACTIVE="$(git rev-parse --absolute-git-dir)/coti-verify-task"
+if [[ -f "$ACTIVE" ]]; then
+  active="$(cat "$ACTIVE")"
+  if [[ "$active" != "$TASK" && -f "${SCRATCH}/coti-verify-${active}/run/state" ]]; then
+    echo "note: the app of this worktree was started as task '${active}'; using it" >&2
+    TASK="$active"
+  fi
+fi
 DIR="${SCRATCH}/coti-verify-${TASK}"
 RUN="${DIR}/run" # only exists while the app is up
 STATE="${RUN}/state"
@@ -45,7 +54,8 @@ CONTAINER="coti-verify-${TASK}"
 
 # --- helpers -------------------------------------------------------------------------------------
 
-# One heavy job at a time on the machine. Children do not inherit the lock.
+# One heavy job at a time on the machine. The job runs in its own process group: if this script is
+# interrupted, the whole group is stopped before the lock is released.
 heavy() {
   exec 9>>"$LOCK"
   if ! flock -n 9; then
@@ -53,9 +63,22 @@ heavy() {
     flock -w "$LOCK_WAIT" 9 || fail "the lock is still taken after ${LOCK_WAIT}s" "see who has it: fuser -v ${LOCK}"
   fi
   local code=0
-  "$@" 9>&- || code=$?
+  set -m
+  "$@" 9>&- </dev/null &
+  JOB=$!
+  set +m
+  trap 'stop_job; exit 130' INT
+  trap 'stop_job; exit 143' TERM HUP
+  wait "$JOB" || code=$?
+  trap - INT TERM HUP
   exec 9>&-
   return "$code"
+}
+
+stop_job() {
+  kill -- "-${JOB}" 2>/dev/null || true
+  for _ in {1..100}; do kill -0 -- "-${JOB}" 2>/dev/null || return 0; sleep 0.1; done
+  kill -9 -- "-${JOB}" 2>/dev/null || true
 }
 
 # logged <name> <command...>: one line if it works; the end of the log if it does not.
@@ -91,16 +114,20 @@ port_free() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
 # What ends up in the build. If it changes, what is running is no longer what is in the folder.
 fingerprint() {
-  git ls-files -co --exclude-standard -- . ':!*.md' ':!.*' ':!docs' ':!e2e' ':!evals' ':!scripts' ':!tests' \
-    ':!playwright.config.ts' ':!vitest.config.mts' ':!eslint.config.mjs' ':!compose.yml' ':!Dockerfile' |
-    LC_ALL=C sort | tr '\n' '\0' | xargs -0 sha1sum 2>/dev/null | sha1sum | cut -d' ' -f1
+  local files
+  files="$(git ls-files -co --exclude-standard -- . ':!*.md' ':!.*' ':!docs' ':!e2e' ':!evals' ':!scripts' ':!tests' \
+    ':!playwright.config.ts' ':!vitest.config.mts' ':!eslint.config.mjs' ':!compose.yml' ':!Dockerfile' | LC_ALL=C sort)"
+  # A deleted file that is still tracked has no content to add.
+  { echo "$files"; tr '\n' '\0' <<<"$files" | xargs -0 sha1sum 2>/dev/null || true; } | sha1sum | cut -d' ' -f1
 }
 
-built() { [[ -f .next/BUILD_ID && "$(cat .next/coti-verify-fingerprint 2>/dev/null)" == "$1" ]]; }
+# The code and the build together: `pnpm dev` and `pnpm build` write to the same .next.
+stamp() { echo "$1 $(find .next -maxdepth 2 -name '*.json' -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0r sha1sum | sha1sum | cut -d' ' -f1)"; }
+built() { [[ -f .next/BUILD_ID && "$(cat .next/coti-verify-stamp 2>/dev/null)" == "$(stamp "$1")" ]]; }
 
 app_answers() { curl -fsS -m 5 "http://localhost:${PORT}/api/health" >/dev/null 2>&1; }
 
-# Reads PORT, DB_PORT, ENGINE, APP_PID, MAIL_PID and FINGERPRINT of the running app.
+# Reads PORT, DB_PORT, ENGINE and FINGERPRINT of the running app.
 load_state() {
   [[ -f "$STATE" ]] || return 1
   # shellcheck disable=SC1090
@@ -110,8 +137,11 @@ load_state() {
 need_app() {
   load_state || fail "the app is not up" "scripts/verify.sh up"
   app_answers || fail "the app does not answer on port ${PORT}" "scripts/verify.sh down && scripts/verify.sh up (log: ${DIR}/logs/app.log)"
-  [[ "$(fingerprint)" == "$FINGERPRINT" ]] || fail "the code changed after \`up\`: this would check the old build" "scripts/verify.sh up"
+  current || fail "the code or .next changed after \`up\`: this would not check your code" "scripts/verify.sh up"
 }
+
+# Is what runs built from what is in the folder?
+current() { [[ "$(fingerprint)" == "$FINGERPRINT" ]] && built "$FINGERPRINT"; }
 
 database_url() { echo "postgres://coti:coti@127.0.0.1:${DB_PORT}/coti_$1_e2e"; }
 
@@ -121,14 +151,20 @@ walkthrough() {
     pnpm exec playwright test --config e2e/verify/playwright.config.ts "$@"
 }
 
-# Stops a process group of ours. A recycled PID does not carry our variable.
-stop_group() {
-  local pid="${1:-}"
-  [[ -n "$pid" ]] || return 0
-  grep -qzx "COTI_VERIFY_OWNER=${TASK}" "/proc/${pid}/environ" 2>/dev/null || return 0
-  kill -- "-${pid}" 2>/dev/null || true
-  for _ in {1..50}; do kill -0 -- "-${pid}" 2>/dev/null || return 0; sleep 0.1; done
-  kill -9 -- "-${pid}" 2>/dev/null || true
+# The app and the mail server carry our variable, and so do their children: nothing else is touched.
+owned() { grep -lzx "COTI_VERIFY_OWNER=${TASK}" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3 || true; }
+
+stop_owned() {
+  local pids
+  for signal in TERM KILL; do
+    for _ in {1..50}; do
+      pids="$(owned)"
+      [[ -n "$pids" ]] || return 0
+      # shellcheck disable=SC2086
+      kill -s "$signal" $pids 2>/dev/null || true
+      sleep 0.1
+    done
+  done
 }
 
 # --- commands ------------------------------------------------------------------------------------
@@ -154,13 +190,13 @@ cmd_doctor() {
 
   if load_state; then
     if ! app_answers; then echo "app: started but not answering on ${PORT} (scripts/verify.sh down)"
-    elif [[ "$(fingerprint)" != "$FINGERPRINT" ]]; then echo "app: up with an old build (scripts/verify.sh up)"
+    elif ! current; then echo "app: up with an old build (scripts/verify.sh up)"
     else echo "app: up at http://localhost:${PORT}"; fi
   else
     echo "app: down"
   fi
   mkdir -p "$SCRATCH"
-  flock -n "$LOCK" true || echo "note: another heavy job is running; check, test, up and e2e will wait"
+  flock -n "$LOCK" true || echo "note: another heavy job is running; check, test, up, walk and e2e will wait"
   [[ "$bad" -eq 0 ]] || { echo "status: failed" >&2; exit 1; }
   echo "status: ok"
 }
@@ -201,14 +237,15 @@ cmd_up() {
   local print engine
   print="$(fingerprint)"
   if load_state; then
-    if app_answers && [[ "$print" == "$FINGERPRINT" ]]; then echo "status: already up"; print_app; return; fi
+    if app_answers && current; then echo "status: already up"; print_app; return; fi
     cmd_down
   fi
   engine="$(container_engine)" || fail "there is no container engine for Postgres" "start Docker or install Podman"
   chromium_installed || fail "Playwright's Chromium is missing" "pnpm exec playwright install chromium"
   if ! built "$print"; then
     heavy logged build run_build || exit 1
-    echo "$print" >.next/coti-verify-fingerprint
+    [[ "$(fingerprint)" == "$print" ]] || fail "the code changed during the build" "scripts/verify.sh up"
+    stamp "$print" >.next/coti-verify-stamp
   fi
 
   # App on PORT; mail on +1000 (SMTP) and +1001 (HTTP), as in e2e/env.ts; Postgres on +2000. `e2e` uses PORT+2.
@@ -219,12 +256,13 @@ cmd_up() {
     if port_free $p && port_free $((p + 1000)) && port_free $((p + 1001)) && port_free $((p + 2000)); then PORT=$p; break; fi
   done
   [[ -n "$PORT" ]] || fail "no free ports between 20000 and 22995" "stop what other tasks left up: scripts/verify.sh down in their worktree"
-  DB_PORT=$((PORT + 2000)) ENGINE="$engine" APP_PID="" MAIL_PID="" FINGERPRINT="$print"
+  DB_PORT=$((PORT + 2000)) ENGINE="$engine" FINGERPRINT="$print"
   mkdir -p "$RUN" "${DIR}/logs"
-  save_state() { printf '%s=%q\n' PORT "$PORT" DB_PORT "$DB_PORT" ENGINE "$ENGINE" APP_PID "$APP_PID" MAIL_PID "$MAIL_PID" FINGERPRINT "$FINGERPRINT" >"$STATE"; }
-  save_state
+  printf '%s=%q\n' PORT "$PORT" DB_PORT "$DB_PORT" ENGINE "$ENGINE" FINGERPRINT "$FINGERPRINT" >"$STATE"
+  echo "$TASK" >"$ACTIVE"
   # Anything that fails from here on leaves nothing running.
-  trap 'echo "stopping what was started" >&2; cmd_down >&2' EXIT
+  # Silent: with a closed pipe, a message here would stop the cleanup.
+  trap 'trap "" PIPE; cmd_down >/dev/null 2>&1' EXIT
 
   logged database "$engine" run -d --rm --name "$CONTAINER" -p "127.0.0.1:${DB_PORT}:5432" \
     -e POSTGRES_USER=coti -e POSTGRES_PASSWORD=coti -e POSTGRES_DB=coti "$DB_IMAGE" -c fsync=off
@@ -237,17 +275,15 @@ cmd_up() {
   DATABASE_URL="$(database_url "$PORT")" logged create-db node e2e/create-db.mjs
 
   COTI_VERIFY_OWNER="$TASK" setsid node e2e/mail-server.mjs $((PORT + 1000)) $((PORT + 1001)) >"${DIR}/logs/mail.log" 2>&1 </dev/null &
-  MAIL_PID=$!
   COTI_VERIFY_OWNER="$TASK" setsid node e2e/verify/serve.mjs "$PORT" $((PORT + 1000)) "$(database_url "$PORT")" >"${DIR}/logs/app.log" 2>&1 </dev/null &
-  APP_PID=$!
-  save_state
+  local app=$!
   ready=0
   for _ in {1..120}; do
     if app_answers; then ready=1; break; fi
-    kill -0 "$APP_PID" 2>/dev/null || break
+    kill -0 "$app" 2>/dev/null || break
     sleep 0.5
   done
-  [[ $ready -eq 1 ]] || { tail -n 20 "${DIR}/logs/app.log" >&2; fail "the app did not start" "read ${DIR}/logs/app.log"; }
+  [[ $ready -eq 1 ]] || { rm -f .next/coti-verify-stamp; tail -n 20 "${DIR}/logs/app.log" >&2; fail "the app did not start" "read ${DIR}/logs/app.log; the next \`up\` builds again"; }
   logged seed walkthrough seed.spec.ts
   trap - EXIT
   echo "status: up"
@@ -275,14 +311,13 @@ cmd_e2e() {
   local port=$((PORT + 2)) code=0
   E2E_PREBUILT=1 E2E_PORT="$port" E2E_DATABASE_URL="$(database_url "$port")" \
     heavy pnpm exec playwright test --reporter=list --output "${DIR}/failures-e2e" "$@" || code=$?
-  [[ $code -eq 0 ]] || fail "e2e failed" "look at ${DIR}/failures-e2e"
+  [[ $code -eq 0 ]] || fail "e2e failed" "read the output above; traces, if any, are in ${DIR}/failures-e2e"
   echo "status: ok"
 }
 
 cmd_down() {
   if ! load_state; then echo "status: already down"; return; fi
-  stop_group "$APP_PID"
-  stop_group "$MAIL_PID"
+  stop_owned
   "$ENGINE" rm -f -v "$CONTAINER" >/dev/null 2>&1 || true
   if "$ENGINE" container inspect "$CONTAINER" >/dev/null 2>&1; then
     fail "the container ${CONTAINER} is still there" "${ENGINE} rm -f ${CONTAINER}"
@@ -291,7 +326,7 @@ cmd_down() {
   for p in "$PORT" $((PORT + 1000)) "$DB_PORT"; do
     port_free "$p" || fail "port ${p} is still in use" "see who has it: ss -ltnp 'sport = :${p}'"
   done
-  rm -rf "$RUN"
+  rm -rf "$RUN" "$ACTIVE"
   echo "status: down (evidence stays in ${DIR})"
 }
 
