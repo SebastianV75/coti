@@ -320,7 +320,7 @@ test.describe("Client link (/pagar/[id])", () => {
 
   test("follow-up says to call whoever keeps opening it and to resend it to whoever has not", { tag: "@mobile" }, async ({ page, request }) => {
     const [hot, cold] = [await sent(request), await sent(request)];
-    // Only what waits for an answer: the seed's accepted quote would take "Qué sigue".
+    // Only what waits for an answer: the seed's accepted quote would go first.
     await changeFromElsewhere(ID.aceptada, "lost");
     await expireFollowUp(cold.id);
     await expireFollowUp(hot.id);
@@ -328,16 +328,16 @@ test.describe("Client link (/pagar/[id])", () => {
     await setViews(cold.id, 0);
 
     await page.goto("/");
-    const section = page.getByTestId("follow-up-today");
+    const section = page.getByTestId("today");
     const first = section.getByRole("listitem").first();
-    await expect(first).toContainText(hot.folio);
     await expect(first).toContainText("La abrió 3 veces y no acepta: llámale.");
     await expect(first.getByRole("link", { name: /^Llamarle a / })).toHaveAttribute("href", /^tel:\+52\d{10}$/);
-    await expect(page.getByTestId("next-step").getByRole("link", { name: "Llamarle" })).toHaveAttribute("href", /^tel:\+52\d{10}$/);
+    await expect(first.getByRole("link", { name: new RegExp(`^Ver cotización ${hot.folio}`) })).toBeVisible();
 
     const second = section.getByRole("listitem").filter({ hasText: cold.folio });
+    await second.getByRole("button", { expanded: false }).click();
     await expect(second).toContainText("No la ha abierto: reenvíale el link.");
-    const resend = second.getByRole("link", { name: /^Reenviar el link a / });
+    const resend = second.getByRole("link", { name: /^Reenviar link a / });
     await expect(resend).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
     expect(new URL((await resend.getAttribute("href"))!).searchParams.get("text")).toContain("por si no le llegó");
     await expectNoHorizontalOverflow(page);

@@ -122,7 +122,7 @@ export default function ConceptForm({
     [extra, errors[c] ? `${id(c)}-error` : undefined].filter(Boolean).join(" ") || undefined;
 
   return (
-    <form data-own-cta="" onSubmit={submit} noValidate aria-label={name} className="flex flex-col gap-4">
+    <form onSubmit={submit} noValidate aria-label={name} className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Field data-invalid={errors.concept ? true : undefined}>
           <Label htmlFor={id("concept")}>Concepto</Label>

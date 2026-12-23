@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { STATUS_LABEL } from "../lib/types";
 import { waPhone } from "../lib/whatsapp";
 import { ID, SEED } from "./seed";
@@ -6,6 +7,12 @@ import { resetData } from "./data";
 
 const sent = SEED.find((q) => q.id === ID.enviada)!;
 const accepted = SEED.find((q) => q.id === ID.aceptada)!;
+
+/** The rows of "Hoy" open on tap; the first one already is. */
+async function openRow(row: Locator) {
+  const toggle = row.locator("button[aria-expanded]");
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+}
 
 test.describe("Dashboard (/)", () => {
   // The dashboard lists the 50 most recent: with everything the previous tests created
@@ -40,16 +47,18 @@ test.describe("Dashboard (/)", () => {
     const toCollect = quotes.reduce((s, q) => s + (q.status === "accepted" ? q.deposit : q.status === "finished" ? q.total - q.deposit : 0), 0);
     const decided = quotes.filter((q) => ["accepted", "deposit_paid", "finished", "closed", "lost"].includes(q.status));
     const won = quotes.filter((q) => ["accepted", "deposit_paid", "finished", "closed"].includes(q.status));
-    const closing = decided.length ? Math.round((won.length / decided.length) * 100) : 0;
 
     await page.goto("/");
     const summary = page.getByRole("region", { name: "Resumen" });
     await expect(summary).toContainText(together("Por cobrar", mx2(toCollect)));
     await expect(summary).toContainText(together("Cobrado", mx2(collected)));
-    await expect(summary).toContainText(together("Total cotizado", mx2(quoted)));
-    await expect(summary).toContainText(`${validValue.length} cotizaciones vigentes`);
-    await expect(summary).toContainText(together("Trabajos ganados", `${closing}%`));
-    await expect(summary).toContainText(`${won.length} de ${decided.length} que ya decidieron`);
+    // In sight and whole, not only in the page.
+    for (const amount of await summary.locator("dd").all()) {
+      expect(await amount.evaluate((a) => a.getBoundingClientRect().height > 20 && a.scrollWidth <= a.clientWidth && parseFloat(getComputedStyle(a).fontSize) >= 16)).toBe(true);
+    }
+    await expect(page.getByTestId("totals")).toHaveText(
+      `Total cotizado ${mx2(quoted)} en ${validValue.length} cotizaciones vigentes. Ganaste ${won.length} de ${decided.length} que ya decidieron.`
+    );
     await expect(page.getByText(`${quotes.length} en total`)).toBeVisible();
   });
 
@@ -118,30 +127,72 @@ test.describe("Dashboard (/)", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test.describe("Qué sigue", () => {
-    test("with an accepted quote it asks to confirm the deposit, and asks again before marking it", async ({ page, request }) => {
+  test.describe("Hoy", () => {
+    test("the next step goes first and open, once, and asks before marking the money", { tag: "@mobile" }, async ({ page, request }) => {
       await page.goto("/");
-      const card = page.getByTestId("next-step");
-      // It comes before the follow-up, the list and the numbers.
-      const order = await page.locator('[data-testid="next-step"], [data-testid="follow-up-today"], [data-testid="quotes"], [aria-label="Resumen"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid") ?? "resumen"));
-      expect(order).toEqual(["next-step", "follow-up-today", "quotes", "resumen"]);
+      const today = page.getByTestId("today");
+      // The money, what is pending, and then every quote.
+      const order = await page.locator('[aria-label="Resumen"], [data-testid="today"], [data-testid="quotes"], [data-testid="totals"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid") ?? "resumen"));
+      expect(order).toEqual(["resumen", "today", "quotes", "totals"]);
 
-      await expect(card.getByRole("heading", { level: 2 })).toHaveText(`Confirma el anticipo de ${accepted.client.name}`);
-      await expect(card).toContainText(mx2(accepted.deposit));
-      const wa = card.getByRole("link", { name: "Pedir el anticipo" });
+      const first = today.getByRole("listitem").first();
+      await expect(first).toContainText(accepted.client.name);
+      await expect(first).toContainText(`Aceptó. Falta el anticipo de ${mx2(accepted.deposit)}.`);
+      // Each quote once.
+      await expect(today.getByRole("listitem").filter({ hasText: accepted.folio })).toHaveCount(1);
+      const wa = first.getByRole("link", { name: "Pedir el anticipo" });
       await expect(wa).toHaveAttribute("href", new RegExp(`^https://wa\\.me/${waPhone(accepted.client.phone)}\\?text=`));
-      await expect(card.getByRole("link", { name: "Ver cotización" })).toHaveAttribute("href", `/cotizacion/${accepted.id}`);
+      await expect(first.getByRole("link", { name: "Ver cotización" })).toHaveAttribute("href", `/cotizacion/${accepted.id}`);
 
-      await card.getByRole("button", { name: "Ya recibí el anticipo" }).click();
+      const trigger = first.getByRole("button", { name: "Ya recibí el anticipo" });
+      await trigger.click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText(`¿Ya recibiste ${mx2(accepted.deposit)}?`);
       await dialog.getByRole("button", { name: "Todavía no" }).click();
       await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
       expect((await getQuote(request, accepted.id)).status).toBe("accepted");
       await expectNoHorizontalOverflow(page);
     });
 
-    test("the list has visible shortcuts: WhatsApp for whoever is waiting and the deposit with a confirmation", async ({ page, request }) => {
+    test("one row open at a time, and the closed ones are out of the keyboard's way", { tag: "@mobile" }, async ({ page }) => {
+      await page.goto("/");
+      const today = page.getByTestId("today");
+      const rows = today.locator("button[aria-expanded]");
+      expect(await rows.count()).toBeGreaterThan(1);
+      await expect(rows.nth(0)).toHaveAttribute("aria-expanded", "true");
+      await rows.nth(1).focus();
+      await page.keyboard.press("Enter");
+      await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "true");
+      await expect(rows.nth(0)).toHaveAttribute("aria-expanded", "false");
+      await expect(today.getByRole("link", { name: /^Ver cotización/ })).toHaveCount(1);
+      await page.keyboard.press("Shift+Tab");
+      await expect(rows.nth(0)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      await expect(today.locator('button[aria-expanded="true"]')).toHaveCount(0);
+    });
+
+    test("on a phone, Nueva goes in the center of the bar, with every name whole", { tag: "@mobile" }, async ({ page, isMobile }) => {
+      test.skip(!isMobile, "the bar is for phones");
+      await page.goto("/");
+      const links = page.getByRole("navigation", { name: "Principal" }).getByRole("link");
+      const size = page.viewportSize()!;
+      for (const width of [320, size.width]) {
+        await page.setViewportSize({ width, height: size.height });
+        await expect(links).toHaveText(["Inicio", "Precios", "Nueva", "Negocio", "Ayuda"]);
+        for (const link of await links.all()) {
+          await expect(link).toBeInViewport({ ratio: 1 });
+          expect(await link.evaluate((l) => l.scrollWidth <= l.clientWidth)).toBe(true);
+        }
+        await expectNoHorizontalOverflow(page);
+      }
+      await links.nth(2).click();
+      await expect(page).toHaveURL(/\/nueva$/);
+    });
+
+    test("on desktop the list has visible shortcuts: WhatsApp for whoever is waiting and the deposit with a confirmation", async ({ page, request, isMobile }) => {
+      test.skip(isMobile, "on phones they are in Hoy and inside each quote");
       await page.goto("/");
       const list = page.getByTestId("quotes");
       const wa = list.locator(`li[data-id="${sent.id}"]`).getByRole("link", { name: `Mandar recordatorio a ${sent.client.name} por WhatsApp` });
@@ -168,11 +219,11 @@ test.describe("Dashboard (/)", () => {
     });
   });
 
-  test.describe("Seguimiento de hoy", () => {
+  test.describe("Hoy: follow-ups", () => {
     test("lists the sent and accepted ones with overdue follow-up, with how long ago they were sent", async ({ page }) => {
       await page.goto("/");
-      const section = page.getByTestId("follow-up-today");
-      await expect(section.getByRole("heading", { name: "Seguimiento de hoy", level: 2 })).toBeVisible();
+      const section = page.getByTestId("today");
+      await expect(section.getByRole("heading", { name: "Hoy", level: 2 })).toBeVisible();
 
       const sentRow = section.getByRole("listitem").filter({ hasText: sent.folio });
       await expect(sentRow).toContainText("Roberto Salas");
@@ -181,7 +232,7 @@ test.describe("Dashboard (/)", () => {
 
       const acceptedRow = section.getByRole("listitem").filter({ hasText: accepted.folio });
       await expect(acceptedRow).toContainText("Casa Ferretera del Sur");
-      await expect(acceptedRow).toContainText("Aceptada, falta el anticipo");
+      await expect(acceptedRow).toContainText("Falta el anticipo");
 
       // Paid and lost ones wait for nothing from the client.
       for (const id of [ID.pagada, ID.perdida]) {
@@ -195,7 +246,7 @@ test.describe("Dashboard (/)", () => {
       const draft = SEED.find((x) => x.id === ID.borrador)!;
       const recent = await createQuote(request);
       await page.goto("/");
-      const section = page.getByTestId("follow-up-today");
+      const section = page.getByTestId("today");
       const row = section.getByRole("listitem").filter({ hasText: draft.folio });
       await expect(row).toContainText("Mario Pérez");
       await expect(row).toContainText("La hiciste ayer y no la mandaste");
@@ -204,6 +255,7 @@ test.describe("Dashboard (/)", () => {
       await expect(row.getByRole("button", { name: /Posponer/ })).toHaveCount(0);
       await expect(section.getByText(recent.folio)).toHaveCount(0);
 
+      await openRow(row);
       await row.getByRole("link", { name: "Terminar y mandar la cotización de Mario Pérez" }).click();
       await expect(page).toHaveURL(new RegExp(`/cotizacion/${draft.id}$`));
       await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toBeVisible();
@@ -218,8 +270,8 @@ test.describe("Dashboard (/)", () => {
       expect(new Date(sentToday.followUpAt).getTime() - new Date(sentToday.sentAt!).getTime()).toBe(3 * 86_400_000);
 
       await page.goto("/");
-      await expect(page.getByTestId("follow-up-today")).toBeVisible();
-      await expect(page.getByTestId("follow-up-today").getByText(q.folio)).toHaveCount(0);
+      await expect(page.getByTestId("today")).toBeVisible();
+      await expect(page.getByTestId("today").getByText(q.folio)).toHaveCount(0);
     });
 
     test("Mandar recordatorio opens WhatsApp with the phone and the message of the sent quote", async ({
@@ -227,7 +279,8 @@ test.describe("Dashboard (/)", () => {
       externalHits,
     }) => {
       await page.goto("/");
-      const row = page.getByTestId("follow-up-today").getByRole("listitem").filter({ hasText: sent.folio });
+      const row = page.getByTestId("today").getByRole("listitem").filter({ hasText: sent.folio });
+      await openRow(row);
       const wa = row.getByRole("link", { name: "Mandar recordatorio a Roberto Salas" });
       // The origin is filled in on mount: it waits for the link to carry the test host.
       await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
@@ -251,8 +304,8 @@ test.describe("Dashboard (/)", () => {
 
     test("the accepted quote gets a deposit reminder", async ({ page }) => {
       await page.goto("/");
-      const row = page.getByTestId("follow-up-today").getByRole("listitem").filter({ hasText: accepted.folio });
-      const wa = row.getByRole("link", { name: /Mandar recordatorio/ });
+      const row = page.getByTestId("today").getByRole("listitem").filter({ hasText: accepted.folio });
+      const wa = row.getByRole("link", { name: /^Pedir el anticipo/ });
       await expect(wa).toHaveAttribute("href", new RegExp(`localhost%3A${PORT}`));
       const url = new URL((await wa.getAttribute("href"))!);
       expect(url.pathname).toBe(`/${waPhone(accepted.client.phone)}`);
@@ -268,9 +321,10 @@ test.describe("Dashboard (/)", () => {
       await expireFollowUp(q.id, "sent");
 
       await page.goto("/");
-      const section = page.getByTestId("follow-up-today");
+      const section = page.getByTestId("today");
       const row = section.getByRole("listitem").filter({ hasText: q.folio });
       await expect(row).toBeVisible();
+      await openRow(row);
       await row.getByRole("button", { name: /Posponer 2 días/ }).click();
 
       await expect(page.getByText(/Seguimiento de .* pospuesto/)).toBeVisible();
@@ -284,7 +338,33 @@ test.describe("Dashboard (/)", () => {
 
       // It stays gone after reloading.
       await page.reload();
-      await expect(page.getByTestId("follow-up-today").getByText(q.folio)).toHaveCount(0);
+      await expect(page.getByTestId("today").getByText(q.folio)).toHaveCount(0);
+    });
+
+    test("a deposit is asked for or marked, never postponed, even with its reminder overdue", async ({ page }) => {
+      await expireFollowUp(accepted.id, "accepted");
+      await page.goto("/");
+      const row = page.getByTestId("today").getByRole("listitem").filter({ hasText: accepted.folio });
+      await openRow(row);
+      await expect(row.getByRole("button", { name: /Ya recibí el anticipo/ })).toBeVisible();
+      await expect(row.getByRole("link", { name: /^Pedir el anticipo/ })).toBeVisible();
+      await expect(row.getByRole("button", { name: /Posponer/ })).toHaveCount(0);
+    });
+
+    test("a postponed quote comes back to Hoy as soon as the client accepts it", async ({ page, request }) => {
+      const q = await createQuote(request);
+      await expireFollowUp(q.id, "sent");
+      await page.goto("/");
+      const row = page.getByTestId("today").getByRole("listitem").filter({ hasText: q.folio });
+      await openRow(row);
+      await row.getByRole("button", { name: /Posponer 2 días/ }).click();
+      await expect(row).toHaveCount(0);
+      await expireFollowUp(q.id, "accepted");
+      // Another postponed one refreshes the list without loading the page again.
+      const other = page.getByTestId("today").getByRole("listitem").filter({ hasText: sent.folio });
+      await openRow(other);
+      await other.getByRole("button", { name: /Posponer 2 días/ }).click();
+      await expect(row).toContainText("Falta el anticipo");
     });
 
     test("if the API rejects postponing, the row stays and the reason is explained", async ({ page, request, allowConsole }) => {
@@ -301,7 +381,8 @@ test.describe("Dashboard (/)", () => {
           : route.continue()
       );
       await page.goto("/");
-      const row = page.getByTestId("follow-up-today").getByRole("listitem").filter({ hasText: q.folio });
+      const row = page.getByTestId("today").getByRole("listitem").filter({ hasText: q.folio });
+      await openRow(row);
       await row.getByRole("button", { name: /Posponer 2 días/ }).click();
       await expect(page.getByText("No se pudo posponer")).toBeVisible();
       await expect(page.getByText("No pudimos guardar el cambio. Inténtalo otra vez.")).toBeVisible();

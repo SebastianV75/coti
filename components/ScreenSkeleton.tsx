@@ -44,14 +44,22 @@ function Shape({ path }: { path: string }) {
     return (
       <>
         <Skeleton className="-mb-2 hidden h-10 w-56 xl:block" />
-        {/* "Qué sigue" first, as the dashboard: label, title, one line and its button. */}
-        <div className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-lg sm:p-6">
+        {/* The money, then "Hoy" with its first row open, as the dashboard. */}
+        <div className="-mb-1 flex gap-12">
+          {["w-36", "w-24"].map((w) => (
+            <div key={w} className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className={cn("h-8", w)} />
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col gap-4 rounded-2xl bg-card p-4 shadow-lg sm:px-6">
+          <Skeleton className="h-5 w-12" />
           <div className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-7 w-3/4 max-w-md" />
-            <Skeleton className="h-4 w-full max-w-lg" />
+            <Skeleton className="h-5 w-1/2 max-w-56" />
+            <Skeleton className="h-4 w-4/5 max-w-80" />
           </div>
-          <Skeleton className="h-14 w-full rounded-xl sm:w-60" />
+          <Skeleton className="h-12 w-full rounded-xl sm:w-60" />
         </div>
         {/* What comes below is a list: its title, how many and the rows. */}
         <div className="rounded-2xl bg-card shadow-md">
@@ -59,7 +67,7 @@ function Shape({ path }: { path: string }) {
             <Skeleton className="h-5 w-32" />
             <Skeleton className="h-4 w-20" />
           </div>
-          <ul className="divide-y-[1.5px] divide-dashed divide-cut">
+          <ul className="divide-y">
             {times(6).map((i) => (
               <li key={i} className="flex items-start justify-between gap-4 px-4 py-4 sm:px-6">
                 <div className="flex min-w-0 flex-1 flex-col gap-2">

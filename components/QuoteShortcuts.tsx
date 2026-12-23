@@ -57,13 +57,14 @@ export function ReminderButton({
   );
 }
 
-/** "Ya recibí el anticipo" or, once the job is finished, "Ya recibí el saldo", with the same question the quote screen asks. Dialog loads on demand. */
+/** "Ya recibí el anticipo" or, once the job is finished, "Ya recibí el saldo", with the same question the quote screen asks. Dialog loads on demand. `label` is for an icon-only button; `name`, whose money it is, for one with text among several. */
 export function MarkPaidButton({
   quote,
   label,
+  name,
   children,
   ...button
-}: ButtonProps & { quote: { id: string; folio: string; status: QuoteStatus; total: number; deposit: number; client: { name: string } }; label?: string }) {
+}: ButtonProps & { quote: { id: string; folio: string; status: QuoteStatus; total: number; deposit: number; client: { name: string } }; label?: string; name?: string }) {
   const refresh = useRefresh();
   const isBalance = quote.status === "finished";
   const [open, setOpen] = useState(false);
@@ -111,7 +112,7 @@ export function MarkPaidButton({
       <Button
         ref={triggerRef}
         type="button"
-        aria-label={label}
+        aria-label={label ?? (name && `Ya recibí ${isBalance ? "el saldo" : "el anticipo"} de ${name}`)}
         title={label}
         aria-haspopup="dialog"
         onPointerEnter={preload}

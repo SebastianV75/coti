@@ -423,7 +423,8 @@ test.describe("Nueva cotización: notices and limits", () => {
 
 test.describe("Nueva cotización: nothing is lost", () => {
   const generate = (page: Page) => page.getByRole("button", { name: "Generar cotización" });
-  const pending = (page: Page) => page.getByRole("region", { name: "Cotizaciones por mandar" });
+  // Hidden too: while a dialog closes, the page behind it is hidden from getByRole and "none left" would pass too early.
+  const pending = (page: Page) => page.getByRole("region", { name: "Cotizaciones por mandar", includeHidden: true });
   /** Each test uses its own note: the demo copies it to the transcript and that is how its quotes are counted. */
   const countWith = async (page: Page, note: string) => {
     const quotes = await listQuotes(page.request);

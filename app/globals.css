@@ -449,14 +449,6 @@
   }
 }
 
-/* Without a layer so it beats the button utilities: the floating "Nueva cotización" would cover the save bar,
-   and next to an open form with its own blue button (`data-own-cta`) there would be two. */
-@media (width < 40rem) {
-  html:has([data-slot="sticky-bar"], [data-own-cta]) [data-floating] {
-    display: none;
-  }
-}
-
 /* Visible, thick focus: it is seen in full sun. Without a layer so it beats outline-none.
    Fields use their own ring. What only receives focus from code (tabindex="-1", like
    the title of a form that opens) gets no ring: nobody got there with the keyboard. */
@@ -621,25 +613,6 @@ html:has([data-pending]) [data-slot="topbar"]::after {
   }
   &::after {
     right: -8px;
-  }
-}
-
-/* Strip of metrics: cells of the same card separated by a line. Two columns on phones, four on desktop. */
-@utility stub-pad {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  & > :nth-child(even) {
-    border-left: 1px solid var(--border);
-  }
-  & > :nth-child(n + 3) {
-    border-top: 1px solid var(--border);
-  }
-  @media (min-width: 64rem) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    & > :nth-child(n + 2) {
-      border-left: 1px solid var(--border);
-      border-top: 0;
-    }
   }
 }
 

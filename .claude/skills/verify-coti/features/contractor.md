@@ -15,7 +15,7 @@ Signed in, unless it says otherwise. "Walk" is the capture that `scripts/verify.
 | Duplicate | Quote → Duplicar (Más) | A new draft; another client can be chosen | – | `duplicate-quote` |
 | Deposit | Accepted quote → Ya recibí el anticipo | It asks first; then asks for the start date | 2-05 | `client`, `dashboard` |
 | Start date, end, balance | Quote with deposit → Poner fecha de inicio → Ya terminé el trabajo (Más, until the job starts) → Ya recibí el saldo | Each step tells what comes next; it can be corrected | 2-06, 2-08, 2-10 | `after-deposit` |
-| Dashboard | `/` | What comes next, Seguimiento de hoy, list and summary | 3-01 | `dashboard` |
+| Dashboard | `/` | The money, Hoy with the next step open, the list and the totals | 3-01 | `dashboard` |
 | Prices | `/precios` | List by category, search, photo, voice or pasted list | 3-02 | `prices` |
 | Business | `/negocio` | Details, conditions, account for the deposit, notices, sign out | 3-03 | `prices`, `owner-emails`, `pwa` |
 | Help | `/ayuda` | Topics that open one by one | 3-04 | `landing` |

@@ -26,7 +26,16 @@ export default function NavTabs({
   vertical = false,
   className,
 }: {
-  items: { key: string; href: string; label: string; icon?: React.ReactNode }[];
+  items: {
+    key: string;
+    href: string;
+    label: string;
+    icon?: React.ReactNode;
+    /** Name in the phone's bar, where five fit; `label` is still what the screen reader says. */
+    short?: string;
+    /** Not a section but what is done most: a solid ink button among them. */
+    action?: boolean;
+  }[];
   active?: string;
   bar?: boolean;
   vertical?: boolean;
@@ -69,7 +78,8 @@ export default function NavTabs({
             href={n.href}
             data-tab={n.key}
             aria-current={n.key === active ? "page" : undefined}
-            onNavigate={() => setTouched(n.key)}
+            aria-label={bar && n.short ? n.label : undefined}
+            onNavigate={n.action ? undefined : () => setTouched(n.key)}
             className={cn(
               "relative flex items-center font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",
               bar
@@ -77,13 +87,13 @@ export default function NavTabs({
                 : vertical
                   ? "hit-44 h-10 gap-3 rounded-lg px-3 text-sm"
                   : "h-11 rounded-lg px-3 text-sm",
-              on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              on || n.action ? "text-foreground" : "text-muted-foreground hover:text-foreground",
               !bar && !on && (vertical ? "hover:bg-muted" : "hover:bg-card/60")
             )}
           >
             {bar ? (
               /* The background goes behind the icon, like a chip: it shows with the thumb over the name. */
-              <span className="relative isolate flex h-8 w-14 items-center justify-center">
+              <span className={cn("relative isolate flex h-8 w-14 items-center justify-center", n.action && "w-12 rounded-lg bg-inverse text-inverse-foreground")}>
                 {on && (
                   <span aria-hidden data-backdrop="" className="absolute inset-0 -z-10 rounded-full bg-primary-soft" />
                 )}
@@ -101,7 +111,7 @@ export default function NavTabs({
                 )}
               </>
             )}
-            {vertical ? <span data-rail-hidden="">{n.label}</span> : n.label}
+            {vertical ? <span data-rail-hidden="">{n.label}</span> : bar ? (n.short ?? n.label) : n.label}
           </AppLink>
         );
         return vertical ? (
