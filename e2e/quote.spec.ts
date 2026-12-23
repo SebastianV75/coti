@@ -178,8 +178,9 @@ test.describe("Quote (/cotizacion/[id])", () => {
 
     await page.getByRole("button", { name: "Borrar", exact: true }).click();
     await notice.getByRole("button", { name: "Sí, borrar" }).click();
-    await expect(page).toHaveURL(/\/$/);
+    // The notice shows as soon as the server deletes and lasts 4 s; reaching home can take longer, so look at it first.
     await expect(page.getByText(`Borraste la cotización ${q.folio}.`)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
     expect((await request.get(`/api/quotes/${q.id}`)).status()).toBe(404);
   });
 
