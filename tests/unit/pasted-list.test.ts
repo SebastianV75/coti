@@ -7,6 +7,7 @@ import {
   parseAmount,
   priceWithIncrease,
 } from "@/lib/catalog-input";
+import { typePrice, type PriceFields } from "@/lib/catalog-limits";
 import { parsePastedList } from "@/lib/pasted-list";
 
 describe("price with cost and markup", () => {
@@ -146,5 +147,39 @@ describe("parseListaPegada", () => {
 
   it("empty text produces no rows", () => {
     expect(parsePastedList("  \n\n").rows).toEqual([]);
+  });
+});
+
+describe("typing the cost, the markup and the price", () => {
+  /** Key by key from an empty field, as on a phone: every step is a value the form sees. */
+  const type = (from: PriceFields, field: "price" | "cost" | "increase", text: string) => {
+    const steps: PriceFields[] = [];
+    let now = typePrice(from, field, "");
+    for (let i = 1; i <= text.length; i++) steps.push((now = typePrice(now, field, text.slice(0, i))));
+    return { now, prices: steps.map((s) => s.price), increases: steps.map((s) => s.increase) };
+  };
+  const noCost: PriceFields = { price: "35", cost: "", increase: "", byIncrease: false };
+
+  it("the first cost never moves the price, on any digit", () => {
+    const r = type(noCost, "cost", "15");
+    expect(r.prices).toEqual(["35", "35"]);
+    expect(r.increases).toEqual(["3400", "133.3"]);
+    // Correcting it does not either.
+    expect(type(r.now, "cost", "20").now).toMatchObject({ price: "35", increase: "75" });
+  });
+
+  it("with a markup saved or typed, the cost moves the price", () => {
+    const saved: PriceFields = { price: "130", cost: "100", increase: "30", byIncrease: true };
+    expect(type(saved, "cost", "200").now).toMatchObject({ price: "260", increase: "30" });
+    const typed = type(type(noCost, "cost", "15").now, "increase", "50").now;
+    expect(typed.price).toBe("22.5");
+    expect(type(typed, "cost", "20").now.price).toBe("30");
+  });
+
+  it("a price typed by hand stays when the cost changes afterwards", () => {
+    const saved: PriceFields = { price: "130", cost: "100", increase: "30", byIncrease: true };
+    const byHand = type(saved, "price", "150").now;
+    expect(byHand.increase).toBe("50");
+    expect(type(byHand, "cost", "120").now).toMatchObject({ price: "150", increase: "25" });
   });
 });

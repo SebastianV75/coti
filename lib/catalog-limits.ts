@@ -54,3 +54,35 @@ export function increaseOf(cost: number | null | undefined, price: number): numb
   if (typeof cost !== "number" || !Number.isFinite(cost) || cost <= 0) return null;
   return Math.round(((price - cost) / cost) * 1000) / 10;
 }
+
+/** The amount typed in a field, or null while it is not one. */
+export const typedAmount = (s: string) => {
+  const n = parseAmount(s);
+  return n !== null && n >= 0 ? n : null;
+};
+
+/** An amount as it is written in a field. */
+export const amountText = (n: number) => String(Math.round(n * 100) / 100);
+
+/** Cost, markup and price of a concept as typed. `byIncrease`: the markup is theirs, so the price follows the cost. */
+export type PriceFields = { price: string; cost: string; increase: string; byIncrease: boolean };
+
+/**
+ * One key typed in one of the three. A markup saved or typed moves the price; with the price as theirs, the cost
+ * only tells the markup: the "1" of "15" is already a cost, and it must not become the price.
+ */
+export function typePrice<F extends PriceFields>(prev: F, field: "price" | "cost" | "increase", value: string): F {
+  const next = { ...prev, [field]: value };
+  if (field === "increase") next.byIncrease = value.trim() !== "";
+  if (field === "price") next.byIncrease = false;
+  const cost = typedAmount(next.cost);
+  const price = typedAmount(next.price);
+  const increase = parseAmount(next.increase);
+  if (cost === null) return next;
+  if (field !== "price" && next.byIncrease && increase !== null && increase > -100) {
+    next.price = amountText(priceWithIncrease(cost, increase));
+  } else if (field !== "increase" && price !== null) {
+    next.increase = String(increaseOf(cost, price) ?? "");
+  }
+  return next;
+}

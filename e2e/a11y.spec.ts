@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Result } from "axe-core";
 import type { Page, TestInfo } from "@playwright/test";
-import { expect, test, settled, openMoreActions } from "./base";
+import { expect, test, settled, openAddPrices, openMoreActions } from "./base";
 import { ID, label } from "./seed";
 import { A11Y_BASELINE } from "./a11y-baseline";
 import { GUIDES } from "../lib/guides";
@@ -120,11 +120,18 @@ test.describe("Accessibility (axe, serious and critical)", { tag: "@mobile" }, (
   test("precios: reading and reviewing a photo", async ({ page }, info) => {
     await mockReading(page);
     await page.goto("/precios");
-    await page.getByRole("button", { name: /Foto, PDF o voz/ }).click();
+    await openAddPrices(page, /Foto, PDF o voz/);
     check("prices-reader", info.project.name, await review(page), info);
     await page.getByTestId("price-reader").locator('input[type="file"][multiple]').setInputFiles("public/ejemplo/azotea-mini.jpg");
     await expect(page.getByTestId("read-review")).toBeVisible();
     check("prices-review", info.project.name, await review(page), info);
+  });
+
+  test("precios: changing a concept", async ({ page }, info) => {
+    await page.goto("/precios");
+    await page.getByTestId("concept").first().getByRole("button").click();
+    await page.getByRole("button", { name: "Nombre, categoría y unidad" }).click();
+    check("prices-edit", info.project.name, await review(page), info);
   });
 
   test("nueva: agent console with the quote ready", async ({ page }, info) => {
