@@ -83,8 +83,11 @@ describe("GET /api/health", () => {
     const db = getDb();
     setDb({ execute: () => Promise.reject(new Error("connect ECONNREFUSED 10.0.0.5:5432")) } as unknown as Db);
     const res = await get();
+    const checked = await services();
     setDb(db);
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ status: "error" });
+    expect(checked.status).toBe(503);
+    expect(await checked.json()).toEqual({ status: "error" });
   });
 });

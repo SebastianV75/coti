@@ -76,7 +76,9 @@ test.describe("Landing page (/ signed out)", { tag: "@mobile" }, () => {
     expect(await robots.text()).toContain("User-Agent: *");
     const sitemap = await page.request.get("/sitemap.xml");
     expect(sitemap.status()).toBe(200);
-    expect(await sitemap.text()).not.toMatch(/\/(pagar|cotizacion)\//);
+    const text = await sitemap.text();
+    expect(text).toContain("/ayuda</loc>");
+    expect(text).not.toMatch(/\/(pagar|cotizacion)\//);
     const health = await page.request.get("/api/health");
     expect(await health.json()).toEqual({ status: "ok" });
 
