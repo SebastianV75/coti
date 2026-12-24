@@ -374,6 +374,82 @@ test.describe("Each business sees only its own", () => {
     await expect(field).toHaveValue("");
   });
 
+  test("what is typed in the first steps and in a quote waits for its account, and another one does not see it", { tag: "@mobile" }, async ({ client: page }, info) => {
+    test.setTimeout(90_000);
+    const [mine, theirs] = [newEmail(info.project.name), newEmail(info.project.name)];
+    const enter = async (email: string) => {
+      await page.goto("/entrar");
+      await signIn(page, email);
+      await expect(page).not.toHaveURL(/entrar/);
+    };
+    const signOut = async (how?: string) => {
+      await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+      if (how) await page.getByRole("alertdialog").getByRole("button", { name: how }).click();
+      await expect(page.getByRole("link", { name: "Crear mi cuenta" }).first()).toBeVisible();
+    };
+    const name = page.getByLabel("Nombre del negocio");
+    const price = page.getByRole("textbox", { name: /Impermeabilizante acrílico 5 años/ });
+    const recovered = page.getByText("Recuperamos lo que llenaste.");
+
+    // The business: it survives a reload and signing out.
+    await enter(mine);
+    await hydrated(page.getByRole("button", { name: "Continuar" }));
+    await name.fill("Azoteas del Valle");
+    await page.reload();
+    await expect(recovered).toBeVisible();
+    await expect(name).toHaveValue("Azoteas del Valle");
+    await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("hay datos sin guardar");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Guardar y cerrar sesión" }).click();
+    await expect(page.getByRole("link", { name: "Crear mi cuenta" }).first()).toBeVisible();
+
+    // Another account: it sees nothing, and deletes its own.
+    await enter(theirs);
+    await page.waitForLoadState("networkidle");
+    await expect(name).toHaveValue("");
+    await expect(recovered).toHaveCount(0);
+    await name.fill("Pinturas Bravo");
+    await signOut("Borrar y cerrar sesión");
+    await enter(theirs);
+    await page.waitForLoadState("networkidle");
+    await expect(name).toHaveValue("");
+    await signOut();
+
+    // The prices, which come back until they are saved.
+    await enter(mine);
+    await expect(name).toHaveValue("Azoteas del Valle");
+    await page.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
+    await page.getByLabel("Ciudad").fill("Guadalajara");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByRole("button", { name: "Impermeabilización", exact: true }).click();
+    await price.fill("48");
+    await page.reload();
+    await expect(recovered).toBeVisible();
+    await expect(price).toHaveValue("48");
+    await page.getByRole("button", { name: "Guardar y cotizar" }).click();
+    await expect(page).toHaveURL(/\/nueva$/);
+    const { concepts } = (await (await page.request.get("/api/catalogo")).json()) as { concepts: { price: number }[] };
+    expect(concepts.some((c) => c.price === 48)).toBe(true);
+
+    // The editor of a quote, deleted on signing out.
+    const { quote } = (await (await page.request.post("/api/quotes", { multipart: { note: "Impermeabilizar la azotea" } })).json()) as { quote: { id: string } };
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await page.goto(`/cotizacion/${quote.id}`);
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    await editor.getByLabel("Nombre del cliente").fill("Beatriz");
+    await page.goto("/negocio");
+    await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("hay cambios sin guardar en 1 cotización.");
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole("alertdialog").getByRole("button", { name: "Borrar y cerrar sesión" }).click();
+    await expect(page.getByRole("link", { name: "Crear mi cuenta" }).first()).toBeVisible();
+    await enter(mine);
+    await page.goto(`/cotizacion/${quote.id}`);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("button", { name: "Editar cotización" })).toBeVisible();
+    await expect(editor).toHaveCount(0);
+  });
+
   for (const off of AUTOCOMPLETE_OFF) {
     test(`the note of an account does not reach the next one by going back, with autocomplete="off" ${off}`, { tag: "@mobile" }, async ({ client: page }, info) => {
       test.setTimeout(60_000);

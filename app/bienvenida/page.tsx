@@ -38,7 +38,7 @@ export default async function OnboardingPage() {
     <>
       <PublicHeader>
         <IdentifyUser userId={session.user.id} />
-        <SignOutButton variant="ghost-muted" />
+        <SignOutButton user={session.user.id} variant="ghost-muted" />
       </PublicHeader>
       <Offline />
       {/* On desktop, on the right goes the quote that is built while the steps are filled in. */}
@@ -46,7 +46,7 @@ export default async function OnboardingPage() {
         id="contenido"
         className="ph-mask mx-auto w-full max-w-[680px] px-4 pt-6 sm:px-6 sm:pb-24 sm:pt-10 lg:max-w-[1040px]"
       >
-        <Onboarding initial={profile} initialStep={n ? 1 : 0} />
+        <Onboarding user={session.user.id} initial={profile} initialStep={n ? 1 : 0} />
       </main>
     </>
   );

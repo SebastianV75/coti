@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { CheckIcon, XIcon } from "lucide-react";
+import { CheckIcon, HistoryIcon, XIcon } from "lucide-react";
 import {
   TERMS_FIELDS,
   ACCOUNT_FIELDS,
@@ -17,6 +17,7 @@ import EditablePriceRows from "@/components/prices/EditablePriceRows";
 import PriceReader, { type ReadList } from "@/components/prices/PriceReader";
 import AnimatedList from "@/components/AnimatedList";
 import { HeldSpinner, useEarlySubmit } from "@/components/EarlySubmit";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -24,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { track } from "@/lib/client/analytics";
 import { apiError } from "@/lib/client/api-error";
+import { useUnsaved } from "@/lib/client/unsaved";
 import type { DraftRow, reviewRows as ReviewRows } from "@/lib/price-rows";
 import { categoryKey } from "@/lib/catalog";
 import { TEMPLATES } from "@/lib/templates";
@@ -38,16 +40,40 @@ type StepNumber = 0 | 1;
 const REQUIRED: FieldKey[] = ["name", "phone", "city"];
 const FOLDED: FieldKey[] = [...TERMS_FIELDS, ...ACCOUNT_FIELDS];
 
+/** What is kept on the phone until each step is saved. */
+type Unsaved = { step: StepNumber; values: Partial<Values>; samples: DraftRow[]; own: DraftRow[] };
+
+/** The fields that say something else than what is saved. */
+const changedValues = (values: Values, saved: Values): Partial<Values> =>
+  Object.fromEntries(Object.entries(values).filter(([field, value]) => value !== saved[field as FieldKey]));
+
 /**
  * The two steps of a new account, up to the first quote. The first one is saved on continue: if the person
- * closes and comes back, the page leaves them on their prices.
+ * closes and comes back, the page leaves them on their prices. What is not saved yet stays on the phone.
  */
-export default function Onboarding({ initial, initialStep }: { initial: Values; initialStep: StepNumber }) {
+export default function Onboarding({ user, initial, initialStep }: { user: string; initial: Values; initialStep: StepNumber }) {
   const [step, setStep] = useState<StepNumber>(initialStep);
   const [values, setValues] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [recovered, setRecovered] = useState(false);
   // They live here and not in step 2: if the person goes back, what they chose waits for them.
   const [samples, setSamples] = useState<DraftRow[]>([]);
   const [own, setOwn] = useState<DraftRow[]>([]);
+
+  const changed = changedValues(values, saved);
+  const dirty = Object.keys(changed).length > 0 || samples.length > 0 || own.length > 0;
+  const forget = useUnsaved<Unsaved>(user, "onboarding", dirty ? { step, values: changed, samples, own } : undefined, (left) => {
+    // What was typed while the page loaded is newer.
+    const missing = Object.fromEntries(Object.entries(left.values).filter(([field]) => !(field in changed)));
+    const next = { ...values, ...missing };
+    setValues(next);
+    if (!samples.length) setSamples(left.samples);
+    if (!own.length) setOwn(left.own);
+    // They had gone back to correct their business and did not get to save it.
+    if (left.step === 0 && Object.keys(changedValues(next, saved)).length) setStep(0);
+    setRecovered(true);
+  });
+
   const title = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
 
@@ -96,8 +122,26 @@ export default function Onboarding({ initial, initialStep }: { initial: Values; 
           ))}
         </ol>
 
+        {recovered && (
+          <Alert role="status" className="flex animate-rise items-center gap-2.5">
+            <HistoryIcon className="shrink-0" />
+            <AlertDescription className="min-w-0 flex-1 text-foreground">
+              <b className="font-semibold">Recuperamos lo que llenaste.</b> Sigue donde te quedaste.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {step === 0 ? (
-          <BusinessStep titleRef={title} values={values} onChangeValue={applyChange} onReady={() => setStep(1)} />
+          <BusinessStep
+            titleRef={title}
+            values={values}
+            onChangeValue={applyChange}
+            onReady={() => {
+              setSaved(values);
+              setRecovered(false);
+              setStep(1);
+            }}
+          />
         ) : (
           <PricesStep
             titleRef={title}
@@ -105,7 +149,11 @@ export default function Onboarding({ initial, initialStep }: { initial: Values; 
             setSamples={setSamples}
             own={own}
             setOwn={setOwn}
-            onBack={() => setStep(0)}
+            onBack={() => {
+              setRecovered(false);
+              setStep(0);
+            }}
+            onSaved={forget}
           />
         )}
       </div>
@@ -270,6 +318,7 @@ function PricesStep({
   own,
   setOwn,
   onBack,
+  onSaved,
 }: {
   titleRef: React.Ref<HTMLHeadingElement>;
   /** Sample prices of the chosen trades. */
@@ -279,6 +328,8 @@ function PricesStep({
   own: DraftRow[];
   setOwn: React.Dispatch<React.SetStateAction<DraftRow[]>>;
   onBack: () => void;
+  /** Before leaving for the first quote. */
+  onSaved: () => Promise<void>;
 }) {
   const uid = useId();
   const [invalidKeys, setInvalidKeys] = useState<ReadonlySet<string>>(new Set());
@@ -372,6 +423,7 @@ function PricesStep({
       if (res.ok) {
         // sendBeacon: the page leaves right away and the request is not canceled.
         track("onboarding_completed", { prices_count: total }, { send_instantly: true, transport: "sendBeacon" });
+        await onSaved();
         // With prices the next thing is the first quote; without them, the dashboard says how to load them.
         return window.location.assign(total ? "/nueva" : "/");
       }
