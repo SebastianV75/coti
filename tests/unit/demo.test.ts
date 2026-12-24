@@ -31,6 +31,41 @@ describe("demo mode: simple rules over the note", () => {
     });
   });
 
+  describe("a client with a title", () => {
+    const read = (who: string) => {
+      const { client, message } = demoRead(`Impermeabilizar la azotea de 8 por 12 para ${who}`);
+      return { name: client.name, greeting: message.split(",")[0] };
+    };
+
+    it.each([
+      ["la", ["Sra.", "sra.", "Sra", "sra", "Señora", "señora"], "Sra."],
+      ["el", ["Sr.", "sr.", "Sr", "sr", "Señor", "señor"], "Sr."],
+      ["el", ["Ing.", "ing.", "Ing", "ing", "Ingeniero", "ingeniero"], "Ing."],
+      ["la", ["Lic.", "lic.", "Lic", "lic", "Licenciada", "licenciado"], "Lic."],
+      ["la", ["Arq.", "arq.", "Arq", "arq", "Arquitecta", "arquitecto"], "Arq."],
+      ["la", ["Dra.", "dra.", "Doctora"], "Dra."],
+    ])("%s %j: with one word it stays, with a full name it goes", (article, written, title) => {
+      for (const t of written) {
+        expect(read(`${article} ${t} Mendoza`), t).toEqual({ name: `${title} Mendoza`, greeting: `Hola ${title} Mendoza` });
+        expect(read(`${article} ${t} Carmen Ruiz`), t).toEqual({ name: "Carmen Ruiz", greeting: "Hola Carmen" });
+      }
+    });
+
+    it("\"don\" and \"doña\" go before a first name, which is enough", () => {
+      for (const t of ["don", "Don", "doña", "Doña", "dona"]) expect(read(`${t} Guadalupe`), t).toEqual({ name: "Guadalupe", greeting: "Hola Guadalupe" });
+    });
+
+    it("a title alone is not a name, and a name that starts like one is", () => {
+      expect(read("la Sra.").name).toBe("");
+      expect(read("Donato Ruiz").name).toBe("Donato Ruiz");
+      expect(read("Ingrid").name).toBe("Ingrid");
+    });
+
+    it("the sample client is still recognized", () => {
+      expect(read("la Sra. Laura")).toEqual({ name: "Laura Mendoza", greeting: "Hola Laura" });
+    });
+  });
+
   it("extracts the address if it has street and number", () => {
     expect(parseAddress("Es para Ricardo, Avenida Patria 1200, en Zapopan. Mide 8 por 12.")).toBe("Avenida Patria 1200, en Zapopan");
     expect(parseAddress("Pintar la sala de Roberto")).toBe("");
