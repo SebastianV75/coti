@@ -14,6 +14,7 @@ Signed in, unless it says otherwise. "Walk" is the capture that `scripts/verify.
 | Negotiate | Quote → Ajustar total (Más) | The agreed figure with IVA, the discount and the new deposit | 2-02 | `negotiate` |
 | Duplicate | Quote → Duplicar (Más) | A new draft; another client can be chosen | – | `duplicate-quote` |
 | Deposit | Accepted quote → Ya recibí el anticipo | It asks first; then asks for the start date | 2-05 | `client`, `dashboard` |
+| Tell the deposit was received | Quote with deposit and phone → Poner fecha de inicio → Avisarle la fecha por WhatsApp. Without a date, or once that day has passed, there is no such button: the text is only in Ver el mensaje de WhatsApp (Más) | "Ya recibí su anticipo" and the day the job starts | – | `after-deposit` |
 | Start date, end, balance | Quote with deposit → Poner fecha de inicio → Ya terminé el trabajo (Más, until the job starts) → Ya recibí el saldo | Each step tells what comes next; it can be corrected | 2-06, 2-08, 2-10 | `after-deposit` |
 | Dashboard | `/` | The money, Hoy with the next step open, the list and the totals | 3-01 | `dashboard` |
 | Prices | `/precios` | List by category and search; tapping a row opens its price, cost and profit; Agregar opens photo, voice or pasted list | 3-02 | `prices` |

@@ -47,6 +47,21 @@ test("the client sees the total", async ({ page, client, request }) => {
 
 See it fail before the fix, keep that capture (`mv captures before` in the evidence folder), apply the fix, `up`, and see it pass. Then turn it into a permanent test: a rule goes to `tests/unit`, a UI flow to `e2e/`. Helpers to reach other states (expired, visited, overdue) are in `e2e/data.ts`.
 
+To check what a WhatsApp message says, read it from its link with `whatsAppText`; nothing is opened or sent, and the quote keeps its status. This one is the message for a deposit received, whose button only appears once the job has a start date:
+
+```ts
+import { dayFromNow } from "../../lib/job-progress";
+import { createQuote, expect, test, whatsAppText } from "./base";
+
+test("the message for a deposit received", async ({ page, request }) => {
+  const { id } = await createQuote(request);
+  for (const data of [{ status: "sent" }, { status: "accepted" }, { status: "deposit_paid" }, { startsOn: dayFromNow(7) }])
+    expect((await request.patch(`/api/quotes/${id}`, { data })).ok()).toBe(true);
+  await page.goto(`/cotizacion/${id}`);
+  expect(await whatsAppText(page, "Avisarle la fecha por WhatsApp")).toMatch(/^Hola Laura\. Ya recibí su anticipo/);
+});
+```
+
 To drive it by hand with a browser tool, use the URL and the account that `up` prints. `walk` puts the sample data back, so do not run it halfway through.
 
 ## Evidence
