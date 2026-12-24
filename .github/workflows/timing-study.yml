@@ -1,0 +1,116 @@
+name: Timing study
+
+# Temporary, only on the chore/ci-timing-* branches. Nothing here publishes an image or notifies Coolify.
+on:
+  push:
+    branches: [chore/ci-timing-study]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: smoke ${{ matrix.variant }} ${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        # current: today's setup. shell: only the headless shell, no apt, no cache. The number is Playwright workers.
+        variant: [current-2, shell-2, shell-4]
+        rep: [1, 2, 3, 4]
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: coti
+          POSTGRES_PASSWORD: coti
+          POSTGRES_DB: coti
+        ports:
+          - 5433:5432
+        options: --health-cmd "pg_isready -U coti" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: setup current
+        if: startsWith(matrix.variant, 'current')
+        uses: ./.github/actions/setup
+        with:
+          next-cache: "true"
+          playwright: "true"
+      - name: setup shell
+        if: startsWith(matrix.variant, 'shell')
+        uses: ./.github/actions/setup
+        with:
+          next-cache: "true"
+      - name: browser shell
+        if: startsWith(matrix.variant, 'shell')
+        run: pnpm exec playwright install --only-shell chromium
+      - name: smoke
+        run: pnpm test:e2e:smoke --workers="${VARIANT##*-}"
+        env:
+          VARIANT: ${{ matrix.variant }}
+
+  build:
+    name: build ${{ matrix.cache }} ${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        cache: ["true", "false"]
+        rep: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          next-cache: ${{ matrix.cache }}
+      - name: next build
+        run: pnpm build
+
+  docker:
+    name: docker ${{ matrix.cache }} ${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        cache: [gha, none]
+        rep: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # Built and thrown away: no login, no push, no tags, and the cache is only read.
+      - name: docker build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          cache-from: ${{ matrix.cache == 'gha' && 'type=gha' || '' }}
+
+  unit:
+    name: unit only affected ${{ matrix.merge }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Merge commits of three real PRs: #111, #115 and #116.
+        merge: [5d9bf45, 3f548b5, 7b7703f]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: git checkout -q ${{ matrix.merge }}
+      - uses: ./.github/actions/setup
+      - name: full 1
+        run: pnpm test:unit
+      - name: affected 1
+        run: pnpm test:unit --changed HEAD^1 --passWithNoTests
+      - name: affected 2
+        run: pnpm test:unit --changed HEAD^1 --passWithNoTests
+      - name: affected 3
+        run: pnpm test:unit --changed HEAD^1 --passWithNoTests
