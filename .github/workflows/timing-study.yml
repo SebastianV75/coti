@@ -18,7 +18,7 @@ jobs:
       max-parallel: 7
       matrix:
         # current: today's setup. shell: only the headless shell, no apt, no cache. The number is Playwright workers.
-        variant: [current-2, shell-2, shell-4]
+        variant: [current-2]
         rep: [1, 2, 3, 4]
     services:
       db:
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: setup current
         if: startsWith(matrix.variant, 'current')
-        uses: ./.github/actions/setup
+        uses: ./.github/actions/setup-current
         with:
           next-cache: "true"
           playwright: "true"
@@ -51,66 +51,37 @@ jobs:
         env:
           VARIANT: ${{ matrix.variant }}
 
-  build:
-    name: build ${{ matrix.cache }} ${{ matrix.rep }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        cache: ["true", "false"]
-        rep: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-        with:
-          next-cache: ${{ matrix.cache }}
-      - name: next build
-        run: pnpm build
-
-  docker:
-    name: docker ${{ matrix.cache }} ${{ matrix.rep }}
+  docker-inline:
+    name: docker inline ${{ matrix.rep }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 3
       matrix:
-        cache: [gha, none]
         rep: [1, 2, 3]
+    services:
+      # A registry that only exists inside this runner.
+      registry:
+        image: registry:2
+        ports:
+          - 5000:5000
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
-      # Built and thrown away: no login, no push, no tags, and the cache is only read.
-      - name: docker build
-        uses: docker/build-push-action@v7
         with:
-          context: .
-          platforms: linux/amd64
-          push: false
-          cache-from: ${{ matrix.cache == 'gha' && 'type=gha' || '' }}
-
-  unit:
-    name: unit only affected ${{ matrix.merge }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        # Merge commits of three real PRs: #111, #115 and #116.
-        merge: [5d9bf45, 3f548b5, 7b7703f]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - run: git checkout -q ${{ matrix.merge }}
-      - uses: ./.github/actions/setup
-      - name: full 1
-        run: pnpm test:unit
-      - name: affected 1
-        run: pnpm test:unit --changed HEAD^1 --passWithNoTests
-      - name: affected 2
-        run: pnpm test:unit --changed HEAD^1 --passWithNoTests
-      - name: affected 3
-        run: pnpm test:unit --changed HEAD^1 --passWithNoTests
+          driver-opts: network=host
+      - name: first image
+        run: docker buildx build --push -t localhost:5000/coti:study --cache-to type=inline .
+      - name: forget everything and change the app
+        run: |
+          docker buildx prune -af >/dev/null
+          echo "// study" >> lib/format.ts
+      - name: next image, inline cache
+        run: docker buildx build --progress=plain --push -t localhost:5000/coti:study2 --cache-from type=registry,ref=localhost:5000/coti:study --cache-to type=inline . 2>&1 | tee out.txt
+      - name: layers shared with the previous image
+        run: |
+          for t in study study2; do docker buildx imagetools inspect --raw localhost:5000/coti:$t > $t.json; jq -r '.manifests[0].digest // empty' $t.json; done
+          for t in study study2; do d=$(jq -r '[.manifests[]?|select(.platform.os=="linux")][0].digest // empty' $t.json); [ -z "$d" ] || docker buildx imagetools inspect --raw localhost:5000/coti@$d > $t.json; jq -r '.layers[]|"\(.digest) \(.size)"' $t.json | sort > $t.txt; done
+          comm -13 study.txt study2.txt | awk '{s+=$2} END {print "NEW LAYERS MB", s/1e6}'
+          awk '{s+=$2} END {print "TOTAL MB", s/1e6}' study2.txt
+          grep -c CACHED out.txt || true

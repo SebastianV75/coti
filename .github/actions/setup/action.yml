@@ -5,7 +5,7 @@ inputs:
     description: Restore and save .next/cache so `next build` recompiles only what changed.
     default: "false"
   playwright:
-    description: Cache Chromium and install it with its system libraries.
+    description: Install the Chromium that Playwright runs headless.
     default: "false"
 runs:
   using: composite
@@ -24,12 +24,8 @@ runs:
         # A new key per source change; restore-keys picks the latest cache of the same lockfile.
         key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'public/**', 'assets/**', 'next.config.ts', 'proxy.ts') }}
         restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+    # Only the headless shell, the one the tests use. Not cached: downloading it takes a few seconds, and one copy per PR
+    # filled the 10 GB of cache of the repo. Its system libraries already come in ubuntu-latest.
     - if: inputs.playwright == 'true'
-      uses: actions/cache@v6
-      with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-    # With the cache hit the browser is not downloaded again; the system libraries are still installed.
-    - if: inputs.playwright == 'true'
-      run: pnpm exec playwright install --with-deps chromium
+      run: pnpm exec playwright install --only-shell chromium
       shell: bash

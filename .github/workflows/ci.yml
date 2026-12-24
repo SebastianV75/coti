@@ -1,7 +1,7 @@
 name: CI
 
-# Runs on every PR to dev or main, and from image.yml on every push to dev or main, before publishing.
-# No push trigger here: it would run the same checks twice.
+# Runs on every PR to dev or main. image.yml calls it on a push only when those exact files did not pass here already
+# (see the marker at the end). No push trigger here: it would run the same checks twice.
 on:
   workflow_call:
   pull_request:
@@ -59,3 +59,21 @@ jobs:
         run: |
           echo "results: $RESULTS"
           [ "$RESULTS" = "success success success" ]
+      # Marker for image.yml: these exact files (git tree) passed CI. In a PR the tree is the one of the merge
+      # result. Without the marker CI only runs again after merging, so a problem here must not fail the check.
+      - uses: actions/checkout@v7
+        continue-on-error: true
+      - name: Mark this tree as tested
+        continue-on-error: true
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "$tree" > ci-passed.txt
+          echo "tree=$tree" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        if: ${{ env.tree != '' }}
+        continue-on-error: true
+        with:
+          name: ci-passed-${{ env.tree }}
+          path: ci-passed.txt
+          retention-days: 14
+          overwrite: true

@@ -1,0 +1,131 @@
+name: Simulated image
+
+# STUDY COPY: no login, no push, no Coolify. The study branch plays dev (push) and the release PR (pull_request).
+
+# Builds Coti's image, publishes it to GitHub Container Registry (ghcr.io/sebastianv75/coti), tagged with the
+# environment and the commit, and notifies Coolify, which only pulls the image: it does not build Next.
+#
+# - Push to main: the production image.
+# - PR from dev to main: the testing image, so a release is tried in coti-pruebas before it is merged, and a
+#   Dockerfile that does not build is found before production.
+# - By hand on dev (Actions > Docker image > Run workflow): the testing image, whenever it is needed.
+# - Push to dev: no image. It only checks the merged files if they did not already pass CI in the PR.
+on:
+  push:
+    branches: [chore/ci-timing-study]
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Nothing is published or deployed unless the checks passed on this same content: CI always, E2E only on main.
+  # Keep these job names different from the required checks of main: a skipped job counts as passed.
+  # What the PR already ran is not repeated: ci.yml and e2e.yml leave a `<suite>-passed-<git tree>` artifact when
+  # they pass. The tree is the content of the commit, so a different merge result (the base moved since the PR)
+  # has another tree and runs the checks.
+  tested:
+    name: What already passed on this tree
+    # Of the PRs to main, only the release one, from dev in this same repository.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.head_ref == 'chore/ci-timing-study' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ci: ${{ steps.find.outputs.ci }}
+      e2e: ${{ steps.find.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # For production only markers from the trusted path count: a run on `dev` (the PR from dev to main) or on
+          # `main`. A marker from a feature branch does not: whoever edits the workflow there could forge it.
+          BRANCHES: ${{ github.ref_name == 'main' && '["dev","main"]' || '[]' }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          for suite in ci e2e; do
+            # Never from a fork, not expired. If the lookup fails, nothing is reused and the suite runs.
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$suite-passed-$tree&per_page=100" |
+              jq --argjson branches "$BRANCHES" '[.artifacts[]
+                | select(.expired == false and .workflow_run.repository_id == .workflow_run.head_repository_id)
+                | .workflow_run.head_branch as $b
+                | select($branches == [] or ($branches | index($b)))] | length') || found=0
+            echo "$suite, tree $tree: ${found:-0} marker(s)"
+            echo "$suite=$([ "${found:-0}" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          done
+
+  ci:
+    name: CI
+    needs: tested
+    if: needs.tested.outputs.ci != 'true'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  e2e:
+    name: E2E
+    needs: tested
+    if: github.ref_name == 'main' && needs.tested.outputs.e2e != 'true'
+    uses: ./.github/workflows/e2e.yml
+    permissions:
+      contents: read
+
+  image:
+    name: Build and publish
+    needs: [tested, ci, e2e]
+    # A status function is required: without it, a skipped suite would skip this job too.
+    if: >-
+      !cancelled() && needs.tested.result == 'success' &&
+      (github.event_name != 'push' || github.ref_name == 'main') &&
+      (needs.ci.result == 'success' || needs.tested.outputs.ci == 'true') &&
+      (github.ref_name != 'main' || needs.e2e.result == 'success' || needs.tested.outputs.e2e == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: docker/setup-buildx-action@v4
+      - id: meta
+        uses: docker/metadata-action@v6
+        env:
+          DOCKER_METADATA_PR_HEAD_SHA: "true"
+        with:
+          images: example.invalid/coti-study
+          tags: |
+            type=ref,event=branch
+            type=raw,value=study,enable=${{ github.event_name == 'pull_request' }}
+            type=sha,format=short
+      # Without cache on purpose: exporting and downloading the layers takes longer than building them (docs/ci.md).
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          # Analytics only in production: the dev image has no key and sends nothing to PostHog.
+          build-args: |
+            NEXT_PUBLIC_POSTHOG_KEY=${{ github.ref_name == 'main' && vars.POSTHOG_KEY || '' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  deploy:
+    name: Notify nobody
+    needs: image
+    if: >-
+      !cancelled() && needs.image.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "the notice would go out here"
