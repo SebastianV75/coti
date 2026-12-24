@@ -173,6 +173,24 @@ test.describe("Dashboard (/)", () => {
       await expect(today.locator('button[aria-expanded="true"]')).toHaveCount(0);
     });
 
+    test("a row leaves the keyboard's way as soon as it starts closing, not when the animation ends", { tag: "@mobile" }, async ({ page }) => {
+      await page.goto("/");
+      const today = page.getByTestId("today");
+      const rows = today.locator("button[aria-expanded]");
+      await expect(rows.nth(0)).toHaveAttribute("aria-expanded", "true");
+      // Longer than the test: everything below happens with the first row still closing.
+      await page.addStyleTag({ content: '[data-testid="today"] * { transition-duration: 60s !important; }' });
+      await rows.nth(1).focus();
+      await page.keyboard.press("Enter");
+      await expect(rows.nth(0)).toHaveAttribute("aria-expanded", "false");
+      await page.keyboard.press("Shift+Tab");
+      await expect(rows.nth(0)).toBeFocused();
+      // And the one that opens can be used at once.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(today.getByRole("link", { name: /^Ver cotización/ }).last()).toBeFocused();
+    });
+
     test("on a phone, Nueva goes in the center of the bar, with every name whole", { tag: "@mobile" }, async ({ page, isMobile }) => {
       test.skip(!isMobile, "the bar is for phones");
       await page.goto("/");
