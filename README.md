@@ -57,7 +57,7 @@ While it works, Coti shows you what it is doing at each moment: listening to the
 
 ## What Coti does for you
 
-- **🎙️ It listens to you.** It understands voice notes in Spanish, spoken the way you normally talk. The audio is transcribed with Groq (cloud Whisper) and is not stored: only the text is kept. If you run Coti on your own machine, it can also transcribe right there, offline.
+- **🎙️ It listens to you.** It understands voice notes in Spanish, spoken the way you normally talk. The audio is transcribed with Groq (cloud Whisper) and is not stored: only the text is kept.
 - **📸 It sees the job.** It reads the photos and spots what matters for quoting: cracks, moisture, surface type, access.
 - **💰 It quotes with your prices.** It never makes up figures. It uses your price list, and if a piece of data is missing it marks it “por confirmar en la visita”.
 - **❓ It asks for what is missing.** If the name or phone number is not there, it asks you for it. If a concept from your list has no quantity, you can answer right there or leave it for the site visit.

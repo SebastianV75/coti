@@ -261,7 +261,7 @@ Groq does it, with `GROQ_API_KEY`. There is no other engine and nothing to choos
 
 If Groq fails (no connection, too slow, usage limit, key rejected), no quote is made. The person sees the reason and can
 try again with the same recording, or go on without it if they also wrote something or added photos. That attempt does
-not count against the caps above. The cause is in the logs as `[coti] transcription failed: …`.
+not count against the caps on AI runs, but it does count for the per-IP limit (`COTI_RATE_CREATE`). The cause is in the logs as `[coti] transcription failed: …`.
 
 ## Running the image locally
 
