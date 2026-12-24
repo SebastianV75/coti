@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 SCRATCH="${HOME}/.cache/agent-scratch"
-LOCK="${SCRATCH}/heavy-build.lock"
+LOCK="${SCRATCH}/heavy-build-coti.lock"
 LOCK_WAIT=1800
 DB_IMAGE="docker.io/library/postgres:18-alpine" # same version as compose.yml
 

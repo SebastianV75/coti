@@ -71,7 +71,7 @@ To drive it by hand with a browser tool, use the URL and the account that `up` p
 ## Good to know
 
 - The app runs on the same server as production (the standalone build of the Dockerfile, `e2e/serve.mjs`), not `next start`. After a change to `proxy.ts`, uploads or the version of Next, run `scripts/verify.sh e2e e2e/errors.spec.ts -g "large photos" --project=mobile`: `walk` only uploads small files.
-- Heavy jobs take turns through `~/.cache/agent-scratch/heavy-build.lock`. "waiting" is normal; do not delete the lock.
+- Heavy jobs of Coti take turns through `~/.cache/agent-scratch/heavy-build-coti.lock`. "waiting" is normal; do not delete the lock. Other projects have their own, so check `free -g` first and wait if less than 3 GB are available.
 - Do not run `pnpm dev` or `pnpm build` in the same worktree while the app is up: they write to the same `.next`. If it happens, `up` builds again.
 - There is one app per worktree. If you change branch or `COTI_VERIFY_TASK` while it is up, the commands keep using the task that started it until `down`.
 - What this does not check: the real AI, transcription, email delivery, push notifications and WhatsApp itself. Say so if your change depends on them.
