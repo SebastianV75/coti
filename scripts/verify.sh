@@ -32,7 +32,91 @@ Usage: scripts/verify.sh <command>
 
 COTI_VERIFY_TASK names the task (default: the branch).
 Evidence: ~/.cache/agent-scratch/coti-verify-<task>/ (captures, logs, failures)
+Each command has its own --help, with examples.
 USAGE
+}
+
+# What one command does, with calls that can be copied.
+help_for() {
+  case "$1" in
+    doctor)
+      cat <<'USAGE'
+Usage: scripts/verify.sh doctor
+Checks tools, dependencies and what is running. Starts nothing.
+
+Examples:
+  scripts/verify.sh doctor
+USAGE
+      ;;
+    check)
+      cat <<'USAGE'
+Usage: scripts/verify.sh check
+Runs the typecheck and the lint.
+
+Examples:
+  scripts/verify.sh check
+USAGE
+      ;;
+    test)
+      cat <<'USAGE'
+Usage: scripts/verify.sh test [file...]
+Runs the unit tests: all of them, or only the given files.
+
+Examples:
+  scripts/verify.sh test
+  scripts/verify.sh test tests/unit/access-quotas.test.ts
+USAGE
+      ;;
+    up)
+      cat <<'USAGE'
+Usage: scripts/verify.sh up
+Builds and starts the app with its own port, its own Postgres and sample data. Sends no real emails.
+Stop it with: scripts/verify.sh down
+
+Examples:
+  scripts/verify.sh up
+  COTI_VERIFY_TASK=deposit-fix scripts/verify.sh up
+USAGE
+      ;;
+    walk)
+      cat <<'USAGE'
+Usage: scripts/verify.sh walk [spec...]
+Walks the main flows on a phone against the app of `up`, and saves captures. Specs live in e2e/verify/.
+
+Examples:
+  scripts/verify.sh walk
+  scripts/verify.sh walk walk.spec.ts
+USAGE
+      ;;
+    e2e)
+      cat <<'USAGE'
+Usage: scripts/verify.sh e2e <playwright args...>
+Runs Playwright specs from e2e/ with the build of `up` and another database.
+
+Examples:
+  scripts/verify.sh e2e e2e/client.spec.ts --project=mobile
+USAGE
+      ;;
+    down)
+      cat <<'USAGE'
+Usage: scripts/verify.sh down
+Stops everything `up` started. Captures and logs stay. Safe to repeat.
+
+Examples:
+  scripts/verify.sh down
+USAGE
+      ;;
+    clean)
+      cat <<'USAGE'
+Usage: scripts/verify.sh clean [--dry-run]
+Deletes this task's evidence folder. --dry-run only says what it would delete. Run `down` first.
+
+Examples:
+  scripts/verify.sh clean --dry-run
+  scripts/verify.sh clean
+USAGE
+      ;;
+  esac
 }
 
 TASK="${COTI_VERIFY_TASK:-$(git branch --show-current)}"
@@ -347,6 +431,13 @@ cmd_clean() {
 
 cmd="${1:-help}"
 shift || true
+case "$cmd" in
+  doctor | check | test | up | walk | e2e | down | clean)
+    case "${1:-}" in
+      -h | --help) help_for "$cmd"; exit 0 ;;
+    esac
+    ;;
+esac
 case "$cmd" in
   doctor | check | up | down) [[ $# -eq 0 ]] || fail "'$cmd' takes no arguments" "scripts/verify.sh help" ;;
 esac
