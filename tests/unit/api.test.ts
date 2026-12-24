@@ -492,6 +492,18 @@ describe("GET /api/quotes/[id]/pdf with ETag", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("etag")).not.toBe(etag);
   });
+
+  it("when it expires, a saved copy that still invited to accept it is not reused", async () => {
+    await getDb().update(quotes).set({ status: "sent" }).where(eq(quotes.id, "pagada"));
+    const etag = (await get()).headers.get("etag")!;
+    expect((await get({ "if-none-match": etag })).status).toBe(304);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 400 * 86_400_000 });
+    try {
+      expect((await get({ "if-none-match": etag })).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("private costs in the API", () => {

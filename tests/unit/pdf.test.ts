@@ -214,6 +214,37 @@ describe("buildQuotePdf", () => {
     });
   });
 
+  describe("quote the client can no longer accept", () => {
+    const NOTICE = "Esta cotizaci\xf3n ya no est\xe1 vigente.";
+    const old = new Date(Date.now() - (BUSINESS.validityDays + 2) * 86_400_000).toISOString();
+    const url = { business: BUSINESS, baseUrl: "https://coti.example.com" };
+
+    it.each([
+      ["lost", { status: "lost" }],
+      ["expired", { status: "sent", createdAt: old }],
+    ])("%s: says so and does not invite to accept it, with or without the app's address", async (_, over) => {
+      for (const options of [url, { business: BUSINESS, baseUrl: "" }]) {
+        const [p1] = await pagesContent(await buildQuotePdf(makeQuote(over), options));
+        // In the deposit box and in the terms.
+        expect(p1.text.split(NOTICE)).toHaveLength(3);
+        expect(p1.text).toContain("Ya no est\xe1 vigente");
+        expect(p1.text).not.toMatch(/Acepte la|\/pagar\/|link para aceptarla|V\xe1lida hasta|es v\xe1lida por/);
+      }
+    });
+
+    it.each([
+      ["sent and still valid", { status: "sent" }, "Acepte la cotizaci\xf3n aqu\xed:"],
+      // Accepting closes the deal: its validity no longer counts, same as in the client link.
+      ["accepted, past its validity", { status: "accepted", createdAt: old }, "Aceptada. C\xf3mo dar el anticipo:"],
+      ["deposit paid, past its validity", { status: "deposit_paid", createdAt: old }, "Anticipo pagado"],
+    ])("%s: stays the same", async (_, over, text) => {
+      const [p1] = await pagesContent(await buildQuotePdf(makeQuote(over), url));
+      expect(p1.text).toContain(text);
+      expect(p1.text).toContain("V\xe1lida hasta el");
+      expect(p1.text).not.toContain("vigente");
+    });
+  });
+
   describe("quote with the deposit paid", () => {
     const q = makeQuote({ id: "pagada-1", status: "deposit_paid", paidAt: new Date().toISOString() });
 

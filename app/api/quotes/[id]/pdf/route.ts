@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getPublicQuoteWithBusiness } from "@/lib/quote-store";
 import { errorResponse, toErrorResponse } from "@/lib/errors";
 import { parseId } from "@/lib/schemas";
-import { buildQuotePdf } from "@/lib/pdf";
+import { buildQuotePdf, noLongerValid } from "@/lib/pdf";
 import { publicUrl } from "@/lib/business";
 import { contentEtag, etagMatches } from "@/lib/etag";
 
@@ -26,8 +26,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // It is always revalidated (the quote may change), but if it did not change, building and sending the PDF is avoided.
     // The PDF's payment link uses the configured public URL or, if there is none, the origin of this request.
     const baseUrl = publicUrl() || req.nextUrl.origin;
-    // Without the visits: the client opening their link does not change the PDF.
-    const etag = contentEtag({ quote: { ...quote, views: undefined }, business, baseUrl });
+    // Without the visits: the client opening their link does not change the PDF. Expiring does, and nothing is saved when it happens.
+    const etag = contentEtag({ quote: { ...quote, views: undefined }, business, baseUrl, closed: noLongerValid(quote, business) });
     if (etagMatches(req.headers.get("if-none-match"), etag)) {
       return new NextResponse(null, {
         status: 304,
