@@ -111,17 +111,36 @@ const TITLES: Record<string, string> = {
 // Only the first letter of the title may be either case: the name is recognized by its capital letter.
 const TITLE = `(?:${Object.keys(TITLES).map((t) => `[${t[0].toUpperCase()}${t[0]}]${t.slice(1)}`).join("|")})`;
 const WORD = "[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+";
+const NOT_TITLE = `(?!${TITLE}(?![a-záéíóúñ]))`;
+/** Start of a surname like "de la Torre" or "De León". A title after it is someone else: "de la Sra. Ruiz". */
+const PARTICLE = String.raw`(?:[Dd]el|[Dd]e(?:\s+(?:[Ll]as?|[Ll]os))?)\s+${NOT_TITLE}`;
+/**
+ * After a whole "para", "de", "cliente" or "con" (not the end of "grande" or "lámpara"; `\b` takes "á" for a
+ * separator): title, first word or surname with "de", and then a second word or a "de" with its word. Without a
+ * title the surname needs its capital: "De León" is one, "el cliente de Zapopan" is not.
+ */
 const NAME = new RegExp(
-  String.raw`(?:para|de|cliente|con)\s+(?:(?:la|el)\s+)?(?:(${TITLE})(?:\.\s*|\s+))?(?!${TITLE}(?![a-záéíóúñ]))(${WORD}(?:\s+${WORD})?)`
+  String.raw`(?:^|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:para|de|cliente|con)\s+(?:(?:la|el)\s+)?(?:(${TITLE})(?:\.\s*|\s+)|(?!d))${NOT_TITLE}((?:${PARTICLE})?${WORD})(?:(\s+${WORD})|(\s+${PARTICLE}${WORD}))?`
 );
 
-export function parseClient(note: string): { name: string; phone: string } {
-  const [, title = "", found = ""] = note.match(NAME) ?? [];
-  // One word after "Sra." is usually a surname, and "Hola Mendoza" sounds curt: the title stays.
-  const prefix = /\s/.test(found) ? "" : TITLES[title.toLowerCase()];
-  const name = prefix ? `${prefix} ${found}` : found;
+function parsePhone(note: string): string {
   const tel = note.match(/(?:\+?52\s?)?(?:\d[\s-]?){10}/)?.[0]?.replace(/\D/g, "") ?? "";
-  return { name, phone: tel.length >= 10 ? tel : "" };
+  return tel.length >= 10 ? tel : "";
+}
+
+export function parseClient(note: string): { name: string; phone: string } {
+  const [, title = "", first = "", second = "", withDe = ""] = note.match(NAME) ?? [];
+  // "el ingeniero de Grupo Alfa" works there; it is not a surname.
+  const company = first.replace(/^del?\s+(?!l[ao]s?\s)/i, "") + second;
+  if (company !== first + second && second && greetingName(company) === company) return { name: company, phone: parsePhone(note) };
+  // "Torres del Valle" is one name; in "Roberto de la Colonia Americana" the "de" says something else.
+  const isPlace = withDe && !title && greetingName(first + withDe) === first + withDe;
+  const found = first + (isPlace ? withDe : second);
+  // After "Sra.", one word or a "de la Torre" is usually a surname, and "Hola Mendoza" sounds curt: the title stays.
+  const onlySurname = !second || /\s/.test(first);
+  const prefix = onlySurname ? TITLES[title.toLowerCase()] : "";
+  const name = prefix ? `${prefix} ${found}` : found;
+  return { name, phone: parsePhone(note) };
 }
 
 /** Address if the note has a street and number: "Avenida Patria 1200, en Zapopan". */
@@ -235,7 +254,7 @@ export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG
   }
 
   const parsed = parseClient(text);
-  const sameClient = greetingName(parsed.name).split(" ").at(-1) === greetingName(SAMPLE.client.name);
+  const sameClient = greetingName(parsed.name).replace(/^\S+\. /, "") === greetingName(SAMPLE.client.name);
   const client = sameClient ? { ...SAMPLE.client } : { ...parsed, address: parseAddress(text) };
   if (!client.name) missing.push("Falta el nombre del cliente.");
   if (!client.phone) missing.push("Falta el teléfono del cliente para mandarle la cotización.");

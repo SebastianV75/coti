@@ -61,6 +61,37 @@ describe("demo mode: simple rules over the note", () => {
       expect(read("Ingrid").name).toBe("Ingrid");
     });
 
+    it.each([
+      ["la Sra. de la Torre", "Sra. de la Torre", "Hola Sra. de la Torre"],
+      ["la señora De la Torre", "Sra. De la Torre", "Hola Sra. De la Torre"],
+      ["la Sra. De León", "Sra. De León", "Hola Sra. De León"],
+      ["el Ing. del Valle Ruiz", "Ing. del Valle Ruiz", "Hola Ing. del Valle"],
+      ["De León", "De León", "Hola De León"],
+      ["Torres del Valle", "Torres del Valle", "Hola Torres del Valle"],
+      ["Torres Mendoza", "Torres Mendoza", "Hola Torres"],
+      ["el Sr. Torres del Valle", "Sr. Torres", "Hola Sr. Torres"],
+      ["María de la Luz Pérez", "María", "Hola María"],
+      ["Roberto de la Colonia Americana", "Roberto", "Hola Roberto"],
+      ["Casa de Laura", "Casa de Laura", "Hola Casa de Laura"],
+    ])("a surname or a place with \"de\": %s", (who, name, greeting) => {
+      expect(read(who)).toEqual({ name, greeting });
+    });
+
+    it.each([
+      ["Pintar la sala grande de Laura Mendoza, 40 metros", "Laura Mendoza", "Hola Laura"],
+      ["Pintar la sala grande de la Sra. Carmen Ruiz, 40 metros", "Carmen Ruiz", "Hola Carmen"],
+      ["Pintar la sala grande de la Sra. de la Torre, 40 metros", "Sra. de la Torre", "Hola Sra. de la Torre"],
+      ["Pintar la barda grande del Sr. Roberto Salas", "", "Hola"],
+      ["Cambiar lámpara de Roberto Salas", "Roberto Salas", "Hola Roberto"],
+      ["Cambiar lámpara del Comedor para Roberto Salas", "Roberto Salas", "Hola Roberto"],
+      ["Pintar la sala del cliente de Zapopan", "Zapopan", "Hola Zapopan"],
+      ["Pintar la oficina para el ingeniero de Grupo Alfa", "Grupo Alfa", "Hola Grupo Alfa"],
+      ["Pintar la sala para Torres del Sr. Vega", "Torres", "Hola Torres"],
+    ])("a \"de\" that is not part of the surname: %s", (note, name, greeting) => {
+      const { client, message } = demoRead(note);
+      expect({ name: client.name, greeting: message.split(",")[0] }).toEqual({ name, greeting });
+    });
+
     it("the sample client is still recognized", () => {
       expect(read("la Sra. Laura")).toEqual({ name: "Laura Mendoza", greeting: "Hola Laura" });
     });
