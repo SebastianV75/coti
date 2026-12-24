@@ -92,6 +92,17 @@ export function joinNotes(saved: string, written: string): string {
   return words(written).startsWith(words(saved)) ? written : `${saved}\n${written}`;
 }
 
+/** Runs `then` when no word is half-written by a predictive keyboard (mark of app/layout.tsx). Returns how to cancel it. */
+export function afterWord(then: () => void): () => void {
+  const field = document.querySelector("[data-composing]");
+  if (!field) {
+    then();
+    return () => {};
+  }
+  field.addEventListener("compositionend", then, { once: true });
+  return () => field.removeEventListener("compositionend", then);
+}
+
 /** The key to send this input with. */
 export function keyOf({ photos, audio, note }: Pick<Draft, "photos" | "audio" | "note">): string {
   const text = note.trim();

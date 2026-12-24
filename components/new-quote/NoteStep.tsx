@@ -3,7 +3,7 @@ import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-/** Limit of the written note; the server trims whatever goes past this (lib/schemas.ts). */
+/** Limit of the written note; the server rejects whatever goes past this (lib/schemas.ts). */
 const NOTE_MAX = 2000;
 
 export default function NoteStep({ note, onNote }: { note: string; onNote: (note: string) => void }) {
@@ -16,6 +16,9 @@ export default function NoteStep({ note, onNote }: { note: string; onNote: (note
     if (element.dataset.earlyNote === "written") onNote(element.value);
     else if (element.value !== note) element.value = note;
     element.dataset.earlyNote = "off";
+    // With "off", Chrome on Android asks the keyboard for no word suggestions. The browser decides whether to put old
+    // text back with the attribute of the HTML, so that one stays "off".
+    element.autocomplete = "on";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (

@@ -81,6 +81,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `addEventListener("beforeinput",function(e){var t=e.target,d=t.dataset;if(d&&d.earlyNote===""){d.earlyNote="written";if(t.value)t.value=""}})`,
           }}
         />
+        {/* A predictive keyboard is in the middle of a word, maybe since before React was ready: replacing the text of
+            the field then repeats part of it. components/new-quote/capture.ts waits for the mark to go. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `addEventListener("compositionstart",function(e){e.target.dataset.composing=""});addEventListener("compositionend",function(e){delete e.target.dataset.composing})`,
+          }}
+        />
       </head>
       <body>
         {children}
