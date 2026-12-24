@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, expectInSight, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
+import { hydrated } from "./hydrated";
 
 const PHOTO = path.join(__dirname, "fixtures", "rooftop.jpg");
 
@@ -480,6 +481,60 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText("0/6", { exact: true })).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+  });
+
+  /** Bad signal: opens the page, writes in it before its scripts arrive and then lets them through. */
+  const writeBeforeReady = async (page: Page, open: () => Promise<unknown>, text: string) => {
+    let arrive = () => {};
+    const signal = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await open();
+    await page.getByLabel("O escríbelo").pressSequentially(text);
+    arrive();
+    await hydrated(page.getByLabel("O escríbelo"));
+  };
+
+  test("what is written before the page is ready is kept, saved and sent", { tag: "@mobile" }, async ({ page }) => {
+    const note = "Pintar la barda de Ofelia, 18 metros";
+    const field = page.getByLabel("O escríbelo");
+    await writeBeforeReady(page, () => page.goto("/nueva", { waitUntil: "commit" }), note);
+    await expect(generate(page)).toBeEnabled();
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(field).toHaveValue(note);
+
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(field).toHaveValue(note);
+    await generate(page).click();
+    await waitForQuote(page);
+    expect(await countWith(page, note)).toBe(1);
+
+    // The browser may put back what the field had: what is already a quote is not taken for a new job.
+    await page.reload();
+    await hydrated(field);
+    await page.waitForLoadState("networkidle");
+    await expect(field).toHaveValue("");
+    await expect(generate(page)).toBeDisabled();
+  });
+
+  test("what is written before the page is ready goes under the note of the draft: neither is lost", { tag: "@mobile" }, async ({ page }) => {
+    const field = page.getByLabel("O escríbelo");
+    await page.goto("/nueva");
+    await field.fill("Impermeabilizar la azotea de Ramiro");
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+
+    await writeBeforeReady(page, () => page.goto("/nueva", { waitUntil: "commit" }), "Son 62 metros");
+    const both = "Impermeabilizar la azotea de Ramiro\nSon 62 metros";
+    await expect(page.getByText("Borrador recuperado.")).toBeInViewport();
+    await expect(field).toHaveValue(both);
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(field).toHaveValue(both);
   });
 
   test("the recovered draft is sent whole, and once generated it does not come back", async ({ page }) => {

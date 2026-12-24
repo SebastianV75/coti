@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -6,10 +7,17 @@ import { Textarea } from "@/components/ui/textarea";
 const NOTE_MAX = 2000;
 
 export default function NoteStep({ note, onNote }: { note: string; onNote: (note: string) => void }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  // What was written before React was ready is in the field but not in the state: without this, the next render erases it.
+  useEffect(() => {
+    if (field.current?.value) onNote(field.current.value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <Field>
       <Label htmlFor="written-note">O escríbelo</Label>
       <Textarea
+        ref={field}
         id="written-note"
         value={note}
         onChange={(e) => onNote(e.target.value)}
