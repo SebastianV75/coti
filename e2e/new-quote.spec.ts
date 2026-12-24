@@ -483,6 +483,23 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
   });
 
+  test("the recovered draft is sent whole, and once generated it does not come back", async ({ page }) => {
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await generate(page).click();
+    await waitForQuote(page);
+    const id = (await page.getByRole("link", { name: /Ver la cotización completa/ }).getAttribute("href"))!.split("/").pop()!;
+    expect((await getQuote(page.request, id)).photos).toBe(1);
+    await page.reload();
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+    await expect(pending(page)).toHaveCount(0);
+  });
+
   /** Bad signal: opens the page, writes in it before its scripts arrive and then lets them through. */
   const writeBeforeReady = async (page: Page, open: () => Promise<unknown>, text: string) => {
     let arrive = () => {};
@@ -535,23 +552,6 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await page.reload();
     await expect(page.getByText("Borrador recuperado.")).toBeVisible();
     await expect(field).toHaveValue(both);
-  });
-
-  test("the recovered draft is sent whole, and once generated it does not come back", async ({ page }) => {
-    await page.goto("/nueva");
-    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
-    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
-    await page.reload();
-    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
-    await generate(page).click();
-    await waitForQuote(page);
-    const id = (await page.getByRole("link", { name: /Ver la cotización completa/ }).getAttribute("href"))!.split("/").pop()!;
-    expect((await getQuote(page.request, id)).photos).toBe(1);
-    await page.reload();
-    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
-    await expect(pending(page)).toHaveCount(0);
   });
 
   test("what is being recorded when the phone is pocketed is not lost either", async ({ page }) => {
