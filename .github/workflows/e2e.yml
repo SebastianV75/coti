@@ -4,7 +4,7 @@ name: E2E
 # on any branch (Actions > E2E > Run workflow).
 # It has its own file on purpose: as a ci.yml job skipped on dev, GitHub would count the skip
 # as passed and the PR could be merged without having run it.
-# image.yml also calls it on pushes to main, unless these same files already passed (see check-e2e there).
+# image.yml also calls it on pushes to main, unless these same files already passed (see the `tested` job there).
 #
 # Shape: one build, then the suite split in shards. Each shard is its own runner with its own Postgres,
 # so no two shards share data. The `e2e` job at the end is the one main requires.
