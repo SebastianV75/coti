@@ -88,7 +88,9 @@ export default function QuoteFilter({
       if (active) setBrand({ x: active.offsetLeft, w: active.offsetWidth });
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    // Older phones: it is measured again when the filter changes.
+    if (!window.ResizeObserver) return;
+    const ro = new window.ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, [filter]);

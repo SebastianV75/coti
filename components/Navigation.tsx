@@ -93,16 +93,16 @@ export default function Navigation() {
     if (!content) return;
     if (skeletonWasSeen(route)) {
       // On desktop the entrance is CSS (screen-enter in globals.css).
-      for (const animation of content.getAnimations()) animation.finish();
+      for (const animation of content.getAnimations?.() ?? []) animation.finish();
       return;
     }
     // Desktop: that same CSS entrance is enough; the two together moved the page diagonally.
     if (window.matchMedia("(width >= 80rem) and (prefers-reduced-motion: no-preference)").matches) return;
-    content.animate({ opacity: [0, 1] }, { duration: 160, easing: EASE_OUT });
+    content.animate?.({ opacity: [0, 1] }, { duration: 160, easing: EASE_OUT });
     if (reducedMotion()) return;
     // The blocks are moved and not <main>: they fit in their 16 px margin and the page does not widen on phones.
     for (const block of content.children) {
-      block.animate({ translate: [`${14 * direction(from, route)}px 0`, "0 0"] }, { duration: 200, easing: EASE_OUT });
+      block.animate?.({ translate: [`${14 * direction(from, route)}px 0`, "0 0"] }, { duration: 200, easing: EASE_OUT });
     }
   }, [route]);
 

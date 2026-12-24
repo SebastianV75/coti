@@ -28,6 +28,7 @@ export async function pdfPages(file: File, max: number, signal?: AbortSignal): P
   if (file.size > MAX_PDF_BYTES) throw new PdfError("El PDF pesa más de 20 MB. Manda una foto de las hojas con precios.");
   const pdfjs = await loadPdfjs();
   const task = pdfjs.getDocument({
+    // eslint-disable-next-line no-restricted-syntax -- a phone without it cannot run pdf.js either: it is asked for a photo.
     data: new Uint8Array(await file.arrayBuffer()),
     // Scanners save pages as JPEG 2000, fax or JBIG2. Without these decoders the page comes out blank and with
     // no error. The JS version, because the CSP does not allow WebAssembly. next.config.ts copies them.
