@@ -415,7 +415,7 @@ const audioSchema = z.instanceof(File).superRefine((f, ctx) => {
 });
 
 export const quoteFormSchema = z.object({
-  note: z.string().max(MAX_NOTE_CHARS, `La nota escrita no puede pasar de ${MAX_NOTE_CHARS} caracteres.`),
+  note: z.string().max(MAX_NOTE_CHARS, `La nota escrita no puede pasar de ${MAX_NOTE_CHARS} caracteres. Recórtala.`),
   photos: z.array(photoSchema).max(MAX_PHOTOS, `Máximo ${MAX_PHOTOS} fotos por cotización.`),
   audio: audioSchema.optional(),
 });
