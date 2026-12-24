@@ -1,7 +1,7 @@
 /**
  * What Coti uses and the older phones in `browserslist` do not have. Each function is added only if it is missing.
- * `instrumentation-client.ts` loads it before the page, so the rest of the code calls them as usual. The other
- * functions those phones lack are rejected by the "old phones" rule in `eslint.config.mjs`.
+ * `instrumentation-client.ts` loads it before the page, so the rest of the code calls them as usual. Other
+ * functions those phones lack are listed in `eslint.config.mjs`, which rejects them.
  */
 
 /** Safari 15.4, Chrome 92. Same format and same randomness: the server only accepts a version 4 UUID. */
