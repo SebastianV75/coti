@@ -11,7 +11,7 @@ import { detailsChanged, overwrites, recoverDraft, type EditDraft } from "@/comp
 import { conceptsText, saveChanges } from "@/components/edit-quote/save";
 import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/edit-quote/useLineItems";
 import Confirm from "@/components/quote-actions/Confirm";
-import { useRefresh } from "@/lib/client/refresh";
+import { hasServer, useRefresh } from "@/lib/client/refresh";
 import { useUnsaved } from "@/lib/client/unsaved";
 import { money2 } from "@/lib/format";
 import type { PreviousClient } from "@/lib/previous-clients";
@@ -96,7 +96,7 @@ export default function EditQuote({
     setRecovered(true);
     setOpen(true);
     // On going back the browser may show the page as it was: whether the quote changed is seen in the one of now.
-    refresh();
+    void hasServer().then((up) => up && refresh());
   });
 
   // Arrived with "Editar cotización" from the ticket in /nueva. The anchor is removed on open, so

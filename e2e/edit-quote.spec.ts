@@ -122,6 +122,28 @@ test.describe("Edit quote (/cotizacion/[id])", () => {
     await expect(editor()).toHaveCount(0);
   });
 
+  test("without signal, coming back to what was left halfway does not take the page away", { tag: "@mobile" }, async ({ page, context, request, allowConsole }) => {
+    allowConsole.push(/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/);
+    const quote = await createQuote(request);
+    await page.goto("/");
+    await page.getByTestId("quotes").locator(`a[href="/cotizacion/${quote.id}"]`).first().click();
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await editor.getByLabel("Nombre del cliente").fill("Lorena Díaz");
+    await page.goBack();
+    await expect(page.getByTestId("quotes")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    await context.setOffline(true);
+    const asked = page.waitForEvent("requestfailed");
+    await page.goForward();
+    await expect(editor.getByLabel("Nombre del cliente")).toHaveValue("Lorena Díaz");
+    await asked;
+    await page.waitForTimeout(1500); // A page taken away by the browser error would show by now.
+    await expect(editor.getByLabel("Nombre del cliente")).toHaveValue("Lorena Díaz");
+    await context.setOffline(false);
+  });
+
   test("what was left halfway does not replace what changed meanwhile", { tag: "@mobile" }, async ({ page, request }) => {
     const quote = await createQuote(request);
     await page.goto(`/cotizacion/${quote.id}`);
@@ -133,7 +155,10 @@ test.describe("Edit quote (/cotizacion/[id])", () => {
 
     await page.reload();
     await expect(editor.getByLabel("Nombre del cliente")).toHaveValue("Lorena Díaz");
-    await expectInSight(editor.getByText("La cotización cambió después de que escribiste esto."));
+    const warning = editor.getByRole("alert");
+    await expect(warning).toContainText("La cotización cambió después de que escribiste esto.");
+    // On a phone it is in the bar stuck to the bottom; on a computer, next to Guardar at the end of the form.
+    if (page.viewportSize()!.width < 640) await expectInSight(warning);
     await expect(editor.getByRole("button", { name: "Guardar" })).toBeDisabled();
     await editor.getByRole("button", { name: "Cancelar" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios" }).click();
