@@ -106,6 +106,8 @@ export function useUnsaved<T>(
 
   return async () => {
     finished.current = true;
-    if (ready) await keepUnsaved(user, form, undefined).catch(() => {});
+    const deleted = keepUnsaved(user, form, undefined).catch(() => {});
+    // If the phone has not answered yet, leaving does not wait for it.
+    if (ready) await deleted;
   };
 }
