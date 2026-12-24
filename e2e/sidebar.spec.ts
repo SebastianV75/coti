@@ -109,4 +109,28 @@ test.describe("Desktop sidebar", () => {
       await expectNoHorizontalOverflow(page);
     }
   });
+
+  test("on tablet, the top bar keeps every section on one line, with room for the button and the account", async ({ page }) => {
+    await page.goto("/");
+    const bar = page.locator('[data-slot="topbar"]');
+    for (const viewport of [640, 767, 768, 1024]) {
+      await page.setViewportSize({ width: viewport, height: 800 });
+      const links = await bar.locator("a[data-tab]:visible, a[href='/nueva']:visible, a.ph-mask:visible").evaluateAll((all) =>
+        all.map((a) => {
+          const text = document.createRange();
+          text.selectNodeContents(a.lastChild!); // the name, without the background of the marked one
+          const { left, right } = a.getBoundingClientRect();
+          return { name: a.textContent, left, right, lines: a.matches("[data-tab]") ? text.getClientRects().length : 1 };
+        })
+      );
+      expect(links.length).toBe(viewport < 768 ? 5 : 6);
+      expect(links.filter((l) => l.lines > 1).map((l) => l.name), `on two lines at ${viewport} px`).toEqual([]);
+      for (let i = 0; i < links.length; i++) {
+        expect(links[i].right - links[i].left, `${links[i].name} at ${viewport} px`).toBeGreaterThanOrEqual(44);
+        if (i) expect(links[i].left, `${links[i].name} at ${viewport} px`).toBeGreaterThanOrEqual(links[i - 1].right);
+      }
+      await expect(bar.getByRole("link", { name: "Nueva cotización" })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+    }
+  });
 });

@@ -96,7 +96,8 @@ export default async function TopBar({
         </a>
         {/* From xl this bar becomes the sidebar below. */}
         <Container className="flex h-14 items-center justify-between gap-3 sm:h-16 xl:hidden">
-          <div className="flex min-w-0 items-center gap-4 lg:gap-8">
+          {/* The sections keep their width; what gives way when space is short is the business name. */}
+          <div className="flex min-w-0 items-center gap-4 sm:shrink-0 lg:gap-8">
             {back && (
               <Button asChild variant="ghost" className="-ml-3 px-2 has-data-[icon=inline-start]:pl-2 sm:hidden">
                 <AppLink href={back.href} aria-label={back.label}>
@@ -124,7 +125,9 @@ export default async function TopBar({
               >
                 <AppLink href="/nueva">
                   <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
-                  Nueva cotización
+                  <span>
+                    Nueva<span className="max-md:sr-only"> cotización</span>
+                  </span>
                 </AppLink>
               </Button>
             )}
