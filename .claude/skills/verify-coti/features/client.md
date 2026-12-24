@@ -11,7 +11,7 @@ Opens the link without an account: `/pagar/<id>`. In a walkthrough, use the `cli
 | Pay the balance | Same link when the job is finished | The balance and the CLABE again | 2-09 | `after-deposit` |
 | All paid | Same link after the balance | Total paid, no CLABE | 2-11 | `after-deposit` |
 | Changed meanwhile | The contractor edits after the link was opened | It takes them to the new version before accepting | – | `client`, `negotiate` |
-| Expired or lost | Link of a quote past its validity (15 days unless the business changed it), or lost | It cannot be accepted; a way to write to the contractor | 4-03 | `client` |
+| Expired or lost | Link of a quote past its validity (15 days unless the business changed it), or lost | It cannot be accepted; a way to write to the contractor. The PDF says it is no longer valid and has no link | 4-03 | `client`, `pdf` (unit) |
 | Wrong link | `/pagar/no-existe` | It says so and what to do | 4-04 | `errors` |
 
 Tests are `e2e/<name>.spec.ts`, except those marked "unit" (`tests/unit/<name>.test.ts`).

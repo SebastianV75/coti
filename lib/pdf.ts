@@ -11,6 +11,7 @@ import type { Quote } from "./types";
 import { tradeLabel } from "./catalog";
 import { EMOJI, calculationText, dayText, longDate, money2, number, mxPhone, TEXT } from "./format";
 import { clientMissing } from "./client-details";
+import { alreadyExpired } from "./follow-up";
 import { depositIn } from "./job-progress";
 import { termsOf, publicUrl, type BusinessProfile } from "./business";
 import { totalInWords } from "./number-to-words";
@@ -47,6 +48,12 @@ export type PdfOptions = {
   /** Public URL of the app for the client link; by default the configured one. */
   baseUrl?: string;
 };
+
+/** Lost, or expired without being accepted: same rule as the client link (ClientView, acceptByClient). */
+export function noLongerValid(quote: Quote, business: BusinessProfile): boolean {
+  if (quote.status === "accepted" || depositIn(quote.status)) return false;
+  return quote.status === "lost" || alreadyExpired(quote.createdAt, termsOf(quote, business).validityDays);
+}
 
 function validDate(iso: string): Date {
   const d = new Date(iso);
@@ -159,6 +166,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   const created = validDate(quote.createdAt);
   const { validityDays, paymentTerms, warranty } = termsOf(quote, biz);
   const expires = new Date(created.getTime() + validityDays * 86_400_000);
+  const closed = noLongerValid(quote, biz);
   const clientName = sanitize(regular, quote.client?.name ?? "") || "Cliente";
   const trade = tradeLabel(quote.job?.trade ?? "") || "Trabajo";
   const base = (options.baseUrl ?? publicUrl()).replace(/\/+$/, "");
@@ -265,7 +273,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   putRight(bold, "COTIZACIÓN", R, y, 9, ACCENT);
   putRight(bold, quote.folio, R, y - 20, 17, INK);
   putRight(regular, `Emitida el ${longDate(created.toISOString())}`, R, y - 35, 9, MUTED);
-  putRight(regular, `Válida hasta el ${longDate(expires.toISOString())}`, R, y - 48, 9, MUTED);
+  putRight(regular, closed ? "Ya no está vigente" : `Válida hasta el ${longDate(expires.toISOString())}`, R, y - 48, 9, MUTED);
 
   y = Math.min(ly, y - 60) - 8;
   rule(y, 1, INK);
@@ -381,6 +389,11 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   } else if (depositIn(quote.status)) {
     // Already paid: the link would only confuse whoever opens it again.
     put(bold, quote.status === "closed" ? "Pagada por completo" : "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
+  } else if (closed) {
+    // No link: it would only tell them the same.
+    const lead = "Esta cotización ya no está vigente.";
+    put(bold, lead, M + 18, y - 60, 8.5, INK);
+    put(regular, "Si todavía quiere el trabajo, pídanos una nueva.", M + 18 + width(bold, 8.5, lead) + 5, y - 60, 8.5, MUTED);
   } else if (payUrl) {
     const lead = quote.status === "accepted" ? "Aceptada. Cómo dar el anticipo:" : "Acepte la cotización aquí:";
     put(regular, lead, M + 18, y - 60, 8.5, MUTED);
@@ -447,7 +460,12 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   // ── Terms ─────────────────────────────────────────────────────────────────
   const LABEL_W = 92;
   const terms: [string, string][] = [
-    ["Vigencia", `Esta cotización es válida por ${validityDays} días naturales, hasta el ${longDate(expires.toISOString())}.`],
+    [
+      "Vigencia",
+      closed
+        ? "Esta cotización ya no está vigente."
+        : `Esta cotización es válida por ${validityDays} días naturales, hasta el ${longDate(expires.toISOString())}.`,
+    ],
     ["Forma de pago", paymentTerms],
     ["Garantía", warranty],
     [
