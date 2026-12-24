@@ -1,6 +1,7 @@
 import { CATALOG, tradeLabel } from "./catalog";
 import type { AgentRead } from "./ai";
-import { canonUnit, conceptInText, OUTSIDE_CATALOG, matchByText, norm, roots, type ParsedConcept } from "./pricing";
+import { canonUnit, conceptInText, OUTSIDE_CATALOG, matchByText, norm, roots, standardMessage, type ParsedConcept } from "./pricing";
+import { greetingName } from "./follow-up";
 import type { PriceEntry } from "./types";
 import { DEMO_MARK } from "./client-details";
 
@@ -94,10 +95,31 @@ function countOf(note: string, word: RegExp): number | null {
   return m ? Number(m[1]) : null;
 }
 
-const NAME = /(?:para|de|cliente|con)\s+(?:la\s+|el\s+|don\s+|dona\s+|doña\s+)?(?:(?:señora|senora|señor|senor|sra\.?|sr\.?|ing\.?|ingeniero|licenciado|lic\.?|don|doña|dona)\s+)?([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)/;
+/** How each title is saved. "Don" and "doña" go before a first name, which is enough on its own. */
+const TITLES: Record<string, string> = {
+  sr: "Sr.", señor: "Sr.", senor: "Sr.",
+  sra: "Sra.", señora: "Sra.", senora: "Sra.",
+  srta: "Srta.", señorita: "Srta.", senorita: "Srta.",
+  ing: "Ing.", ingeniero: "Ing.", ingeniera: "Ing.",
+  lic: "Lic.", licenciado: "Lic.", licenciada: "Lic.",
+  arq: "Arq.", arquitecto: "Arq.", arquitecta: "Arq.",
+  dr: "Dr.", doctor: "Dr.", dra: "Dra.", doctora: "Dra.",
+  mtro: "Mtro.", mtra: "Mtra.",
+  don: "", doña: "", dona: "",
+};
+
+// Only the first letter of the title may be either case: the name is recognized by its capital letter.
+const TITLE = `(?:${Object.keys(TITLES).map((t) => `[${t[0].toUpperCase()}${t[0]}]${t.slice(1)}`).join("|")})`;
+const WORD = "[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+";
+const NAME = new RegExp(
+  String.raw`(?:para|de|cliente|con)\s+(?:(?:la|el)\s+)?(?:(${TITLE})(?:\.\s*|\s+))?(?!${TITLE}(?![a-záéíóúñ]))(${WORD}(?:\s+${WORD})?)`
+);
 
 export function parseClient(note: string): { name: string; phone: string } {
-  const name = note.match(NAME)?.[1] ?? "";
+  const [, title = "", found = ""] = note.match(NAME) ?? [];
+  // One word after "Sra." is usually a surname, and "Hola Mendoza" sounds curt: the title stays.
+  const prefix = /\s/.test(found) ? "" : TITLES[title.toLowerCase()];
+  const name = prefix ? `${prefix} ${found}` : found;
   const tel = note.match(/(?:\+?52\s?)?(?:\d[\s-]?){10}/)?.[0]?.replace(/\D/g, "") ?? "";
   return { name, phone: tel.length >= 10 ? tel : "" };
 }
@@ -213,7 +235,7 @@ export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG
   }
 
   const parsed = parseClient(text);
-  const sameClient = parsed.name && parsed.name.split(" ")[0] === SAMPLE.client.name.split(" ")[0];
+  const sameClient = greetingName(parsed.name).split(" ").at(-1) === greetingName(SAMPLE.client.name);
   const client = sameClient ? { ...SAMPLE.client } : { ...parsed, address: parseAddress(text) };
   if (!client.name) missing.push("Falta el nombre del cliente.");
   if (!client.phone) missing.push("Falta el teléfono del cliente para mandarle la cotización.");
@@ -231,7 +253,6 @@ export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG
   // What the rules already recognized is not repeated: the quantities would add up.
   const alreadyRead = new Set(rules.map((c) => c.id));
 
-  const name = client.name.split(" ")[0];
   return {
     transcript: text,
     client,
@@ -242,6 +263,6 @@ export function demoRead(note?: string, catalog: readonly PriceEntry[] = CATALOG
     ],
     missing,
     findings: [],
-    message: `Hola${name ? ` ${name}` : ""}, gracias por la confianza. Le comparto la cotización de ${description.charAt(0).toLowerCase()}${description.slice(1)}. Quedo pendiente de cualquier duda.`,
+    message: standardMessage(client.name, description),
   };
 }
