@@ -1,7 +1,7 @@
 /** Runs once when the server starts, before serving (not in the browser or at build time). */
 export async function register() {
   // The imports go inside the `if` so the edge bundle drops them:
-  // they use fs, network and child_process, which do not exist in that runtime.
+  // they use fs and network, which do not exist in that runtime.
   if (process.env.NEXT_RUNTIME === "nodejs") {
     // Routes catch their errors (lib/errors.ts) and onRequestError does not see them: they are reported here.
     // It goes through globalThis because lib/errors.ts also reaches the browser and cannot import posthog-node.
@@ -13,11 +13,6 @@ export async function register() {
       const { runMigrations } = await import("./lib/db/migrate");
       await runMigrations(url);
     }
-
-    // Without an AI key nothing is ever transcribed; COTI_PRELOAD=0 turns it off.
-    if (!process.env.ANTHROPIC_API_KEY || process.env.COTI_PRELOAD === "0") return;
-    const { warmUpTranscription } = await import("./lib/transcribe");
-    void warmUpTranscription();
   }
 }
 

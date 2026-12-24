@@ -1,6 +1,6 @@
 # Deployment
 
-Coti is a container (Next.js + ffmpeg) and a Postgres database. The image stores nothing on disk:
+Coti is a container (Next.js) and a Postgres database. The image stores nothing on disk:
 any hosting that runs containers and provides a Postgres will do, and moving from one to another is
 copying the database and the variables.
 
@@ -50,7 +50,7 @@ Optional:
 |---|---|
 | `COTI_CORREO_DE` | Sender: `Coti <hola@ejemplo.mx>`. Required with Resend. |
 | `COTI_RESPONSABLE`, `COTI_RESPONSABLE_DOMICILIO` and `COTI_RESPONSABLE_CORREO` | Who appears in the privacy notice and the terms. Required before opening Coti to others: if one is missing, both pages come out as a draft. |
-| `GROQ_API_KEY` and `COTI_STT=groq` | Cloud transcription of the voice note. Recommended: it answers in seconds and does not use server memory. |
+| `GROQ_API_KEY` | `gsk_…`. Transcribes the voice notes. Without it, quoting only works with text and photos. See [Voice note transcription](#voice-note-transcription). |
 | `ANTHROPIC_MODEL` | Defaults to `claude-haiku-5-5`. `claude-sonnet-5-5` also works, but costs about 20 times more per token. |
 | `COTI_MODO_DEMO=true` | Allows quoting without an Anthropic key, with simple rules. For testing only. |
 | `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` | Enable [push notifications](#push-notifications). |
@@ -256,13 +256,12 @@ as `[coti] Anthropic <code>: …` when generating a quote.
 
 ## Voice note transcription
 
-With `COTI_STT=auto` the order is: **Groq** (if there is a `GROQ_API_KEY`) → **Hex** (it only exists on the
-author's machine) → **local Whisper** → the notice “No pude transcribir la nota de voz”, and the quote carries on with photos and
-the written note.
+Groq does it, with `GROQ_API_KEY`. There is no other engine and nothing to choose: `COTI_STT`, `COTI_DATA_DIR` and
+`COTI_PRELOAD` are no longer read, and the `/data` volume is not used.
 
-The image ships no models. Without Groq and with an Anthropic key, Whisper downloads its own (about 80 MB) on
-startup and stores it in `/data/.cache`: a volume at `/data` and extra memory are advisable. `COTI_PRELOAD=0` leaves it
-for the first voice note. With `COTI_STT=groq` nothing else is used.
+If Groq fails (no connection, too slow, usage limit, key rejected), no quote is made. The person sees the reason and can
+try again with the same recording, or go on without it if they also wrote something or added photos. That attempt
+counts for the caps on AI runs and for the per-IP limit, like any other. The cause is in the logs as `[coti] transcription failed: …`.
 
 ## Running the image locally
 

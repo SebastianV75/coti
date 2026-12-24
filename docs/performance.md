@@ -97,7 +97,6 @@ These are the times when the page has already been prefetched. If that did not h
 | `GET /api/quotes` (median, 300 quotes) | 6.0 ms | 4.6 ms | `node scripts/perf/server-times.mjs http://localhost:3204 photo.jpg` |
 | `GET /api/quotes/[id]/pdf` repeated by the same client | 5.1–6.0 ms and 3 KB each time | `304` with no body and without building the PDF | same script, with `If-None-Match` |
 | Claude output per quote | repeats the full transcript in its response | no longer repeats it (fewer output tokens) | `tests/unit/ai.test.ts` |
-| First voice note if there is no Hex | Whisper download and load inside the request: 33 s the first time (download), 0.55 s with the model on disk | done at startup, in the background | `lib/transcribe.ts` (`warmUpTranscription`), `instrumentation.ts` |
 
 The first row is the one that matters: the original photo did not even fit under Anthropic's cap. The app already reduced photos on the new quote screen; the new module `lib/client/compress-image.ts` does it without losing the whole batch if one file fails, respects EXIF orientation (checked with a photo with orientation 6), does not recompress what is already small and processes two at a time so as not to run out of memory.
 
@@ -115,7 +114,7 @@ Mobile Lighthouse (default throttling) before and after the changes; the pages d
 
 To reproduce: `scripts/perf/serve.sh 3204 <data-folder>` and, in another terminal, `node scripts/perf/lighthouse.mjs http://localhost:3204 perf-0` (needs Chromium; `pnpm dlx` downloads Lighthouse).
 
-- Neither transformers, onnxruntime nor pdf-lib reach the browser. The JS of each page is in the December 19 section. The native packages stay in `serverExternalPackages`.
+- pdf-lib does not reach the browser. The JS of each page is in the December 19 section.
 - The fonts (Geist and Geist Mono, Latin subset, about 52 KB) are in the repo and served from the app itself with `font-display: swap`.
 - The static files under `/_next/static` already go out with `Cache-Control: public, max-age=31536000, immutable`.
 

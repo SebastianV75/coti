@@ -3,7 +3,7 @@ import { z } from "zod";
 import { callTool, imageBlocks, type ContentBlock } from "./ai";
 import { categoriesOf, categoryKey } from "./catalog";
 import { CATALOG_LIMITS, DEFAULT_CATEGORY, parseAmount } from "./catalog-input";
-import { AiError, AppError } from "./errors";
+import { AiError, AppError, VoiceError } from "./errors";
 import { integerToWords } from "./number-to-words";
 import { CATALOG_UNITS, catalogUnit } from "./pricing";
 import { promptText } from "./security/catalog-prompt";
@@ -211,12 +211,10 @@ export async function readPricesFromPhotos(images: Media[], ctx: Context): Promi
 }
 
 export async function readPricesFromAudio(audio: Media, ctx: Context): Promise<PriceRead> {
-  const { text, engine } = await transcribeAudio(audio);
-  if (!text) {
-    throw engine === "none"
-      ? new AppError("No pude escuchar el audio en este momento. Intenta con una foto.", 503)
-      : new AppError("No se escuchó voz en el audio. Grábalo otra vez, más cerca del micrófono.", 422);
-  }
+  const { text } = await transcribeAudio(audio).catch((err) => {
+    throw err instanceof VoiceError ? new VoiceError("No pude escuchar el audio en este momento. Intenta con una foto.", 503) : err;
+  });
+  if (!text) throw new AppError("No se escuchó voz en el audio. Grábalo otra vez, más cerca del micrófono.", 422);
   const heard = cleanText(text, 4000);
   const rows = await readRows(
     [{ type: "text", text: `<dictado>\n${heard.replace(/[<>]/g, " ")}\n</dictado>\n\nPasa a filas los precios del dictado con submit_prices.` }],

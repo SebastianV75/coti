@@ -25,18 +25,26 @@ export class AiError extends AppError {
   }
 }
 
+/** The voice note could not be heard. The screen offers to try again or, if there is something else, to go on without it. */
+export class VoiceError extends AppError {
+  constructor(message: string, status: 422 | 502 | 503) {
+    super(message, status);
+    this.name = "VoiceError";
+  }
+}
+
 export const INTERNAL_MESSAGE = "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento.";
 
 /**
- * Uniform error response: `{ error: string }`. With `Response` and not `NextResponse`: lib/schemas.ts
+ * Uniform error response: `{ error: string }`, plus `voice: true` if what failed was hearing the voice note. With `Response` and not `NextResponse`: lib/schemas.ts
  * reaches the browser, and `next/server` added 26 kB to the quote screen.
  *
  * 502 and 504 go out as 500: Cloudflare replaces the body of those two with its own page and the
  * person would not see the message.
  */
-export function errorResponse(message: string, status: number, headers?: Record<string, string>) {
+export function errorResponse(message: string, status: number, headers?: Record<string, string>, extra?: { voice: true }) {
   const visible = status === 502 || status === 504 ? 500 : status;
-  return Response.json({ error: message }, { status: visible, headers });
+  return Response.json({ error: message, ...extra }, { status: visible, headers });
 }
 
 declare global {
@@ -58,7 +66,7 @@ export function loggable(err: unknown): unknown {
 
 /** Converts any exception into a safe response (no stack or internal paths). */
 export function toErrorResponse(err: unknown, context = "api") {
-  if (err instanceof AppError) return errorResponse(err.message, err.status, err.headers);
+  if (err instanceof AppError) return errorResponse(err.message, err.status, err.headers, err instanceof VoiceError ? { voice: true } : undefined);
   console.error(`[coti] error in ${context}:`, loggable(err));
   globalThis.cotiReportError?.(err);
   return errorResponse(INTERNAL_MESSAGE, 500);

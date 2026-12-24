@@ -31,6 +31,13 @@ function extensionFor(mimeType: string): string {
   return EXTENSIONS.find(([key]) => mime.includes(key))?.[1] ?? "webm";
 }
 
+/** Groq answered, but not with a transcript. */
+export class GroqError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export function groqConfigured(): boolean {
   return Boolean(process.env.GROQ_API_KEY?.trim());
 }
@@ -89,10 +96,10 @@ export async function transcribeWithGroq(buffer: Buffer, mimeType: string): Prom
   }
 
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) throw new Error("Groq rejected the API key (invalid GROQ_API_KEY)");
-    if (res.status === 429) throw new Error("Groq reached its usage limit (429)");
+    if (res.status === 401 || res.status === 403) throw new GroqError("Groq rejected the API key (invalid GROQ_API_KEY)", res.status);
+    if (res.status === 429) throw new GroqError("Groq reached its usage limit (429)", 429);
     const detail = await errorDetail(res);
-    throw new Error(`Groq responded ${res.status}${detail ? `: ${detail}` : ""}`);
+    throw new GroqError(`Groq responded ${res.status}${detail ? `: ${detail}` : ""}`, res.status);
   }
 
   let data: { text?: unknown };

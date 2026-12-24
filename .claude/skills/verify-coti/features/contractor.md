@@ -22,6 +22,7 @@ Signed in, unless it says otherwise. "Walk" is the capture that `scripts/verify.
 | Business | `/negocio` | Details, conditions, account for the deposit, notices, sign out | 3-03 | `prices`, `owner-emails`, `pwa` |
 | Help | `/ayuda` | Topics that open one by one | 3-04 | `landing` |
 | Server failure | `/nueva` when `POST /api/quotes` fails | The reason next to the button; nothing typed is lost | 4-01 | `new-quote`, `fluidity` |
+| Voice note not heard | `/nueva` with a recording, when Groq fails | The reason next to the button and the recording still there; with text or photos, "Seguir sin la nota de voz" | – | `new-quote` |
 | No signal | `/nueva` offline → Generar cotización | "Pendiente de mandar"; it goes out on its own when the signal returns | 4-02 | `new-quote`, `errors` |
 
 Tests are `e2e/<name>.spec.ts`. On desktop, `sidebar` covers the navigation; `a11y` and `console` go through every main page.

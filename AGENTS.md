@@ -8,7 +8,7 @@ Guide for coding agents working on Coti (Next.js 16, Drizzle, Postgres). For wha
 - **Persistence**: `*-store.ts` (`quote-store`, `business-store`, `catalog-store`, `notifications-store`). Every function takes a `businessId` and a quote of another business behaves as if it did not exist. The only exception is `getPublicQuote` (the client link).
 - **Boundaries**: `schemas.ts` and `*-input.ts` validate what comes from the browser (zod, messages in Spanish). Routes in `app/api/**` parse, call a store or domain function and map the result to HTTP; they hold no business rules.
 - **Search engines**: `seo.ts`. A new public page needs `pageMetadata` and its path in `PUBLIC_PATHS` (sitemap).
-- **Infra**: `db/` (client and schema), `ai.ts`, `whisper.ts`, `stt/`, `transcribe.ts`, `email.ts`, `notifications.ts` (push), `owner-notices.ts` (push and email to the owner), `security/` (rate limits, agent guard, body limits, sanitizing).
+- **Infra**: `db/` (client and schema), `ai.ts`, `stt/groq.ts` and `transcribe.ts` (voice notes), `email.ts`, `notifications.ts` (push), `owner-notices.ts` (push and email to the owner), `security/` (rate limits, agent guard, body limits, sanitizing).
 
 ## Commands
 

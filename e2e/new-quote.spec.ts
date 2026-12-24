@@ -482,6 +482,124 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
   });
 
+  test("the voice note cannot be heard: the person tries again or goes on without it, and there is one quote", { tag: "@mobile" }, async ({ page, isMobile, allowConsole }) => {
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
+    allowConsole.push(/Failed to load resource/);
+    const sent: { key: string; voice: boolean }[] = [];
+    let heard = false;
+    // The server of the tests is in demo mode and does not transcribe: only its failure is simulated.
+    await page.route("**/api/quotes", (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.continue();
+      const voice = request.postDataBuffer()!.includes('name="audio"');
+      sent.push({ key: request.headers()["idempotency-key"], voice });
+      if (heard || !voice) return route.continue();
+      const error = "No pude escuchar tu nota de voz en este momento. Tu grabación sigue aquí.";
+      return route.fulfill({
+        contentType: "application/x-ndjson",
+        body: `${JSON.stringify({ progress: { doing: "listen" } })}\n${JSON.stringify({ error, voice: true, status: 500 })}\n`,
+      });
+    });
+    const record = async () => {
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+    };
+    const failed = page.getByRole("alert").filter({ hasText: "No pude escuchar tu nota de voz" });
+    const done = page.getByRole("complementary").getByText("Listo", { exact: true });
+    const skip = page.getByRole("button", { name: "Seguir sin la nota de voz" });
+
+    // Only the voice: there is nothing to go on with.
+    await page.goto("/nueva");
+    await record();
+    await generate(page).click();
+    await expect(failed).toBeVisible();
+    await expectInSight(failed);
+    await expect(skip).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    heard = true;
+    await generate(page).click();
+    await expect(done).toBeVisible();
+    expect(sent.map((s) => s.voice)).toEqual([true, true]);
+    expect(new Set(sent.map((s) => s.key)).size).toBe(1);
+
+    // With something written, going on without it is one tap.
+    heard = false;
+    await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+    const note = "Resanar la cochera de Martha, 12 metros";
+    await record();
+    await page.getByLabel("O escríbelo").fill(note);
+    await generate(page).click();
+    await expect(failed).toBeVisible();
+    await expectInSight(skip);
+    // On its own line, under the reason.
+    const [notice, button] = await Promise.all([failed.locator("[data-slot=alert-description]").boundingBox(), skip.boundingBox()]);
+    expect(button!.x).toBeCloseTo(notice!.x, 0);
+    await expectNoHorizontalOverflow(page);
+    await skip.click();
+    await expect(done).toBeVisible();
+    expect(sent.slice(2).map((s) => s.voice)).toEqual([true, false]);
+    expect(sent[2].key).toBe(sent[3].key);
+    expect(await countWith(page, note)).toBe(1);
+    // The recording leaves with its quote: it is not taken for the next one.
+    await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+    await expect(page.getByText(/Nota grabada/)).toHaveCount(0);
+    await expect(failed).toHaveCount(0);
+  });
+
+  test("going on without the voice note is remembered if it fails again, until what was captured changes", { tag: "@mobile" }, async ({ page, allowConsole }) => {
+    allowConsole.push(/Failed to load resource/);
+    const sent: { key: string; voice: boolean }[] = [];
+    let works = false;
+    await page.route("**/api/quotes", (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.continue();
+      const voice = request.postDataBuffer()!.includes('name="audio"');
+      sent.push({ key: request.headers()["idempotency-key"], voice });
+      if (works) return route.continue();
+      // With the voice, it cannot be heard. Without it, what fails is the AI.
+      const answer = voice ? { error: "No pude escuchar tu nota de voz.", voice: true } : { error: "La IA no respondió." };
+      return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify(answer) });
+    });
+    const skip = page.getByRole("button", { name: "Seguir sin la nota de voz" });
+    const said = page.getByText("Se arma sin esta nota de voz. Para usar tu voz, graba otra.");
+    const aiFailed = page.getByRole("alert").filter({ hasText: "La IA no respondió." });
+
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    const note = page.getByLabel("O escríbelo");
+    await note.fill("Resanar la cochera de Martha, 12 metros");
+    await generate(page).click();
+    await expect(said).toHaveCount(0);
+    await skip.click();
+    await expect(aiFailed).toBeVisible();
+    await expect(said).toBeVisible();
+    await generate(page).click();
+    await expect.poll(() => sent.length).toBe(3);
+    await expect(aiFailed).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(said).toBeVisible();
+    await generate(page).click();
+    await expect.poll(() => sent.length).toBe(4);
+    await expect(aiFailed).toBeVisible();
+    expect(sent.map((s) => s.voice)).toEqual([true, false, false, false]);
+    expect(new Set(sent.map((s) => s.key)).size).toBe(1);
+
+    // Something else captured is another decision: the voice counts again.
+    await note.fill("Resanar la cochera de Martha, 14 metros");
+    await expect(said).toHaveCount(0);
+    works = true;
+    await generate(page).click();
+    await expect(page.getByRole("complementary").getByText("Listo", { exact: true })).toBeVisible();
+    expect(sent[4].voice).toBe(true);
+    expect(sent[4].key).not.toBe(sent[0].key);
+  });
+
   test("the recovered draft is sent whole, and once generated it does not come back", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
