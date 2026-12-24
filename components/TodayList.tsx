@@ -136,7 +136,9 @@ export default function TodayList({ items }: { items: Item[] }) {
                   </h3>
                   <div
                     id={`${uid}-${q.id}`}
-                    // Closed it is also invisible: its buttons leave the keyboard and the screen reader.
+                    // `inert` takes its buttons from the keyboard and the screen reader as soon as it starts closing.
+                    // `invisible` arrives when the animation ends: it covers the browsers without `inert`.
+                    inert={!on}
                     className={cn(
                       "grid transition-[grid-template-rows,visibility] duration-200 ease-out",
                       on ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]"
