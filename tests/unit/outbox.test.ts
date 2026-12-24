@@ -273,6 +273,19 @@ describe("outbox", () => {
     expect(disk.size).toBe(0);
   });
 
+  it("if the phone does not save the choice to go on without the voice, it says so until it does", async () => {
+    disk.set("outbox/b1/k1", { ...shipment("k1"), audio: new Blob(["voz"], { type: "audio/webm" }) });
+    const outbox = await load();
+    nav.onLine = false;
+    await outbox.openOutbox("b1", vi.fn());
+    refuses = (k) => k.startsWith("outbox/");
+    await outbox.deliverWithoutVoice("k1");
+    expect(outbox.getPending()).toMatchObject([{ withoutVoice: true, unsaved: true }]);
+    refuses = () => false;
+    await outbox.deliverWithoutVoice("k1");
+    expect(outbox.getPending()).toMatchObject([{ withoutVoice: true, unsaved: false }]);
+  });
+
   it("a photo that weighs too much for the proxy is not resent on its own", async () => {
     disk.set("outbox/b1/k1", shipment("k1"));
     const outbox = await load();

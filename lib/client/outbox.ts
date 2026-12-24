@@ -170,8 +170,9 @@ export async function deliverWithoutVoice(key: string): Promise<Outcome> {
   change(key, { withoutVoice: true, sending: true });
   const { createdAt, photos, audio, seconds, note, example } = item;
   const shipment: Shipment = { key, createdAt, photos, audio, seconds, note, example, withoutVoice: true };
-  // If the phone does not save it, it is still sent.
-  await write([[recordKey(owner, key), shipment]]).catch(() => {});
+  // If the phone does not save it, it is still sent, and the notice says not to close Coti.
+  const unsaved = await write([[recordKey(owner, key), shipment]]).then(() => false, () => true);
+  change(key, { unsaved });
   return deliver(key);
 }
 
