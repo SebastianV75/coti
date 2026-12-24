@@ -16,7 +16,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: image-${{ github.ref }}
+  # On dev, a merge must not cancel an image asked for by hand: that merge does not build another one.
+  # On main all runs share the group, so an older commit never finishes last and replaces a newer production.
+  group: image-${{ github.ref }}-${{ github.ref_name == 'dev' && github.event_name || 'all' }}
   cancel-in-progress: true
 
 permissions:

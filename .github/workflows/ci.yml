@@ -9,7 +9,8 @@ on:
 
 concurrency:
   # github.workflow is the caller's name: in the PR to main, image.yml may call this one and must not cancel the required check.
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # The event keeps apart an image asked for by hand on dev and a merge into dev, for the same reason.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
