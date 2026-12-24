@@ -26,8 +26,8 @@ export async function readUnsaved(user: string): Promise<Map<string, string>> {
   const mine = new Map<string, string>();
   const old: string[] = [];
   for (const [key, value] of await readAll(PREFIX)) {
-    const { savedAt, shape, text } = value as Saved;
-    if (savedAt < limit || shape !== SHAPE) old.push(key);
+    const { savedAt, shape, text } = (value ?? {}) as Partial<Saved>;
+    if (!savedAt || savedAt < limit || shape !== SHAPE || typeof text !== "string") old.push(key);
     else if (key.startsWith(`${user}/`)) mine.set(key.slice(user.length + 1), text);
   }
   if (old.length) void write(old.map((key) => [PREFIX + key, undefined])).catch(() => {});
@@ -49,12 +49,28 @@ export async function eraseUnsaved(user: string): Promise<void> {
 /** The session did not close after all. */
 export const resumeUnsaved = () => void (paused = false);
 
+/** What was kept, or null if it cannot be read or something is missing: then it is as if there were nothing. */
+export function parseUnsaved<T>(text: string, valid: (saved: unknown) => saved is T): T | null {
+  try {
+    const saved: unknown = JSON.parse(text);
+    return valid(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Keeps `current` on the phone while it changes; `undefined` is nothing to save, and deletes it. `recover` gets what was
- * left the last time, once, when the page opens. If the phone does not let it be read or saved, the form works the same
- * without this. Returns how to delete it before leaving the page for good.
+ * left the last time, once, when the page opens, if it is still `valid`. If the phone does not let it be read or
+ * saved, the form works the same without this. Returns how to delete it before leaving the page for good.
  */
-export function useUnsaved<T>(user: string, form: string, current: T | undefined, recover: (saved: T) => void): () => Promise<void> {
+export function useUnsaved<T>(
+  user: string,
+  form: string,
+  current: T | undefined,
+  valid: (saved: unknown) => saved is T,
+  recover: (saved: T) => void
+): () => Promise<void> {
   const [ready, setReady] = useState(false);
   /** What the phone has. Null if it could not be saved: the next change tries again. */
   const kept = useRef<string | undefined | null>(undefined);
@@ -62,7 +78,8 @@ export function useUnsaved<T>(user: string, form: string, current: T | undefined
   const text = current === undefined ? undefined : JSON.stringify(current);
   const onRead = useEffectEvent((saved: string | undefined) => {
     kept.current = saved;
-    if (saved !== undefined) recover(JSON.parse(saved) as T);
+    const left = saved === undefined ? null : parseUnsaved(saved, valid);
+    if (left) recover(left);
     setReady(true);
   });
 

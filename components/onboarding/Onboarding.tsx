@@ -13,6 +13,7 @@ import {
   type Values,
 } from "@/components/business/fields";
 import QuoteInProgress from "@/components/onboarding/QuoteInProgress";
+import { isOnboardingDraft } from "@/components/onboarding/draft";
 import EditablePriceRows from "@/components/prices/EditablePriceRows";
 import PriceReader, { type ReadList } from "@/components/prices/PriceReader";
 import AnimatedList from "@/components/AnimatedList";
@@ -40,9 +41,6 @@ type StepNumber = 0 | 1;
 const REQUIRED: FieldKey[] = ["name", "phone", "city"];
 const FOLDED: FieldKey[] = [...TERMS_FIELDS, ...ACCOUNT_FIELDS];
 
-/** What is kept on the phone until each step is saved. */
-type Unsaved = { step: StepNumber; values: Partial<Values>; samples: DraftRow[]; own: DraftRow[] };
-
 /** The fields that say something else than what is saved. */
 const changedValues = (values: Values, saved: Values): Partial<Values> =>
   Object.fromEntries(Object.entries(values).filter(([field, value]) => value !== saved[field as FieldKey]));
@@ -62,7 +60,7 @@ export default function Onboarding({ user, initial, initialStep }: { user: strin
 
   const changed = changedValues(values, saved);
   const dirty = Object.keys(changed).length > 0 || samples.length > 0 || own.length > 0;
-  const forget = useUnsaved<Unsaved>(user, "onboarding", dirty ? { step, values: changed, samples, own } : undefined, (left) => {
+  const forget = useUnsaved(user, "onboarding", dirty ? { step, values: changed, samples, own } : undefined, isOnboardingDraft, (left) => {
     // What was typed while the page loaded is newer.
     const missing = Object.fromEntries(Object.entries(left.values).filter(([field]) => !(field in changed)));
     const next = { ...values, ...missing };

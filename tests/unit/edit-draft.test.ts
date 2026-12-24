@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { detailsOf } from "@/components/edit-quote/details";
-import { overwrites, recoverDraft, type CurrentQuote, type EditDraft } from "@/components/edit-quote/draft";
-import { rowsOf, type Row } from "@/components/edit-quote/useLineItems";
+import { isEditDraft, overwrites, recoverDraft, type CurrentQuote, type EditDraft } from "@/components/edit-quote/draft";
+import { bodyOf, rowsOf, type Row } from "@/components/edit-quote/useLineItems";
+import { isOnboardingDraft } from "@/components/onboarding/draft";
+import { parseUnsaved } from "@/lib/client/unsaved";
+import { applyLineItems } from "@/lib/edit-line-items";
+import { editQuoteBodySchema } from "@/lib/schemas";
 
 const items = [
   { description: "Limpieza", quantity: 78, unit: "m²", unitPrice: 20 },
@@ -94,5 +98,48 @@ describe("recovering what was left in the editor", () => {
     const draft = recoverDraft(left({ rows: [...rowsOf(items), added] }), now, [])!;
     expect(draft.rows[2]).toMatchObject({ custom: { save: false }, description: "Sellado", priceText: "180", quantity: "12" });
     expect(draft.rows[2].conceptId).toBeUndefined();
+  });
+});
+
+describe("what is sent on saving", () => {
+  it("an added concept is saved with the price on screen, even if it went up in Mis precios meanwhile", () => {
+    const { rows } = recoverDraft(left({ rows: [...rowsOf(items), added] }), now, catalog)!;
+    const quote = { items: items.map((it) => ({ ...it, total: it.quantity * it.unitPrice })), missing: [] };
+    const raised = [{ ...catalog[0], price: 230 }];
+    const { lineItems } = editQuoteBodySchema.parse({ lineItems: bodyOf(rows), version: "v1" });
+    expect(applyLineItems(quote, lineItems!, raised).items.at(-1)).toMatchObject({ description: "Sellado", unitPrice: 180, total: 2160 });
+  });
+
+  it("a line item that was already there only carries its price if the owner wrote another one", () => {
+    const [first, second] = rowsOf(items);
+    expect(bodyOf([first, { ...second, priceText: "190" }])).toEqual([
+      { lineItem: 0, quantity: 78 },
+      { lineItem: 1, quantity: 78, unitPrice: 190 },
+    ]);
+  });
+});
+
+describe("what the phone had and cannot be used", () => {
+  const custom: Row = { key: "n1", custom: { save: false }, description: "", unit: "servicio", price: null, priceText: "", quantity: "1" };
+  const edit = left({ rows: [...rows80, added, custom] });
+  const row = { key: "m1", concept: "Sellado", unit: "ml", price: "", category: "Impermeabilización" };
+  const onboarding = { step: 1, values: { name: "Azoteas" }, samples: [row], own: [] };
+
+  it("a whole form is read as it was, also with fields still empty", () => {
+    expect(parseUnsaved(JSON.stringify(edit), isEditDraft)).toEqual(edit);
+    expect(parseUnsaved(JSON.stringify(onboarding), isOnboardingDraft)).toEqual(onboarding);
+  });
+
+  it("cut, empty or without one of its parts, it is as if there were nothing", () => {
+    for (const text of ["", '{"version":', "null", "{}", "[]"]) {
+      expect(parseUnsaved(text, isEditDraft), text).toBeNull();
+      expect(parseUnsaved(text, isOnboardingDraft), text).toBeNull();
+    }
+    for (const part of ["version", "baseItems", "rows", "baseDetails", "details"])
+      expect(parseUnsaved(JSON.stringify({ ...edit, [part]: undefined }), isEditDraft), part).toBeNull();
+    for (const part of ["step", "values", "samples", "own"])
+      expect(parseUnsaved(JSON.stringify({ ...onboarding, [part]: undefined }), isOnboardingDraft), part).toBeNull();
+    expect(parseUnsaved(JSON.stringify({ ...edit, rows: [null] }), isEditDraft)).toBeNull();
+    expect(parseUnsaved(JSON.stringify({ ...onboarding, own: [{}] }), isOnboardingDraft)).toBeNull();
   });
 });

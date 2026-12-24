@@ -86,10 +86,23 @@ type LineItemBody = {
   unitPrice?: number | null;
 };
 
+/** What is sent on saving. */
+export const bodyOf = (rows: Row[]): LineItemBody[] =>
+  rows.map((f) => {
+    const quantity = positive(f.quantity);
+    const unitPrice = positive(f.priceText);
+    if (f.custom) {
+      return { custom: { concept: f.description.trim(), unit: f.unit, ...(f.custom.save ? { save: true as const } : {}) }, quantity, unitPrice };
+    }
+    // The page may have an old "Mis precios": without its price, the server would put today's instead of the one on screen.
+    if (f.lineItem === undefined) return { conceptId: f.conceptId, quantity, unitPrice };
+    return { lineItem: f.lineItem, quantity, ...(changedPrice(f) ? { unitPrice } : {}) };
+  });
+
 /**
  * The line items while they are corrected: change quantities and prices, remove line items, add concepts from "Mis
- * precios" or free-form ones. A price is only sent when the owner wrote another one. The amounts shown meanwhile come
- * from the same functions the server uses.
+ * precios" or free-form ones. A line item that was already there only sends its price when the owner wrote another
+ * one. The amounts shown meanwhile come from the same functions the server uses.
  */
 export function useLineItems(
   items: EditableLineItem[],
@@ -208,15 +221,6 @@ export function useLineItems(
       return fieldId(row, (["name", "quantity", "price"] as const).find((c) => rowErrors[c])!);
     },
 
-    body: (): LineItemBody[] =>
-      rows.map((f) => {
-        const quantity = positive(f.quantity);
-        const unitPrice = positive(f.priceText);
-        if (f.custom) {
-          return { custom: { concept: f.description.trim(), unit: f.unit, ...(f.custom.save ? { save: true as const } : {}) }, quantity, unitPrice };
-        }
-        const from = f.lineItem !== undefined ? { lineItem: f.lineItem } : { conceptId: f.conceptId };
-        return { ...from, quantity, ...(changedPrice(f) ? { unitPrice } : {}) };
-      }),
+    body: () => bodyOf(rows),
   };
 }

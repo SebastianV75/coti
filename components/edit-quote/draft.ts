@@ -19,6 +19,26 @@ export type EditDraft = {
   details: Details;
 };
 
+const isText = (v: unknown) => typeof v === "string";
+const isNumber = (v: unknown) => typeof v === "number";
+const areDetails = (d?: Partial<Details>) => FIELDS.every((f) => isText(d?.[f]));
+
+/** What the phone had is a whole form. */
+export function isEditDraft(saved: unknown): saved is EditDraft {
+  const d = saved as Partial<EditDraft> | null;
+  return (
+    isText(d?.version) &&
+    areDetails(d?.baseDetails) &&
+    areDetails(d?.details) &&
+    Array.isArray(d?.baseItems) &&
+    d.baseItems.every((it) => isText(it?.description) && isText(it.unit) && isNumber(it.quantity) && isNumber(it.unitPrice)) &&
+    Array.isArray(d.rows) &&
+    d.rows.every(
+      (r) => [r?.description, r?.unit, r?.quantity, r?.priceText].every(isText) && (r.price === null || isNumber(r.price))
+    )
+  );
+}
+
 const wrote = (d: Pick<EditDraft, "baseDetails" | "details">, field: FieldKey) => d.details[field].trim() !== d.baseDetails[field].trim();
 
 export const detailsChanged = (d: Pick<EditDraft, "baseDetails" | "details">) => FIELDS.some((f) => wrote(d, f));

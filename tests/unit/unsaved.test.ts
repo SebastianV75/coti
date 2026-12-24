@@ -87,6 +87,15 @@ describe("what was typed and not saved", () => {
     expect((await (await load()).readUnsaved("u1")).size).toBe(0);
   });
 
+  it("one that cannot be read is deleted, and the others still come back", async () => {
+    const { readUnsaved } = await load();
+    disk.set("unsaved/u1/quote/q1", null);
+    disk.set("unsaved/u1/quote/q2", { savedAt: Date.now(), shape: 1 });
+    disk.set("unsaved/u1/quote/q3", { savedAt: Date.now(), shape: 1, text: "Lorena" });
+    expect([...(await readUnsaved("u1"))]).toEqual([["quote/q3", "Lorena"]]);
+    await vi.waitFor(() => expect([...disk.keys()]).toEqual(["unsaved/u1/quote/q3"]));
+  });
+
   it("a full phone says so, and what it had stays", async () => {
     const { keepUnsaved, readUnsaved } = await load();
     await keepUnsaved("u1", "quote/q1", "Lore");

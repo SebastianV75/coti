@@ -7,7 +7,7 @@ import BusyLabel from "@/components/BusyLabel";
 import DetailsFields from "@/components/edit-quote/DetailsFields";
 import LineItemFields, { NO_CONCEPTS } from "@/components/edit-quote/LineItemFields";
 import { FIELDS, FROM_CLIENT, detailsOf, errorOf, type FieldKey } from "@/components/edit-quote/details";
-import { detailsChanged, overwrites, recoverDraft, type EditDraft } from "@/components/edit-quote/draft";
+import { detailsChanged, isEditDraft, overwrites, recoverDraft, type EditDraft } from "@/components/edit-quote/draft";
 import { conceptsText, saveChanges } from "@/components/edit-quote/save";
 import { useLineItems, type SelectableConcept, type EditableLineItem } from "@/components/edit-quote/useLineItems";
 import Confirm from "@/components/quote-actions/Confirm";
@@ -84,7 +84,7 @@ export default function EditQuote({
   const now = { items: quote.items, details: detailsOf(quote), version };
   const outdated = open && !busy && overwrites(draft, now);
 
-  useUnsaved<EditDraft>(user, `quote/${quote.id}`, open && dirty ? draft : undefined, (saved) => {
+  useUnsaved<EditDraft>(user, `quote/${quote.id}`, open && dirty ? draft : undefined, isEditDraft, (saved) => {
     // They were faster than the phone: what they are writing now stays.
     if (open && dirty) return;
     const left = recoverDraft(saved, now, catalog);
