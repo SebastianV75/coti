@@ -16,6 +16,7 @@ import QuoteInProgress from "@/components/onboarding/QuoteInProgress";
 import EditablePriceRows from "@/components/prices/EditablePriceRows";
 import PriceReader, { type ReadList } from "@/components/prices/PriceReader";
 import AnimatedList from "@/components/AnimatedList";
+import { HeldSpinner, useEarlySubmit } from "@/components/EarlySubmit";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -150,8 +151,7 @@ function BusinessStep({
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function submit() {
     const r = await validate(values, [...REQUIRED, ...FOLDED], uid);
     if ("errors" in r) {
       // An error inside what is folded cannot stay hidden.
@@ -165,8 +165,10 @@ function BusinessStep({
     onReady();
   }
 
+  const early = useEarlySubmit(submit);
+
   return (
-    <form onSubmit={submit} noValidate aria-label="Tu negocio" className="animate-fade-in flex flex-col gap-6">
+    <form {...early} noValidate aria-label="Tu negocio" className="animate-fade-in flex flex-col gap-6">
       <Header ref={titleRef} title="¿Quién cotiza?" text="Estos datos salen arriba de cada cotización." />
       <Card className="gap-0 py-0">
         <fieldset disabled={busy} className="p-(--card-spacing)">
@@ -214,7 +216,7 @@ function BusinessStep({
       <QuoteInProgress compact values={values} className="lg:hidden" />
       <Buttons busy={busy} error={errors.form}>
         <Button type="submit" size="lg" disabled={busy} aria-busy={busy} className="max-sm:flex-1">
-          {busy && <Spinner data-icon="inline-start" />}
+          {busy ? <Spinner data-icon="inline-start" /> : <HeldSpinner />}
           Continuar
         </Button>
       </Buttons>
@@ -284,7 +286,7 @@ function PricesStep({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [checkRows, setCheckRows] = useState<typeof ReviewRows | null>(null);
-  const form = useRef<HTMLFormElement>(null);
+  const ownPrices = useRef<HTMLElement>(null);
   const selected = new Set(chosen.map((l) => l.category));
   // The person's own price wins over the sample of the same concept.
   const samples = useMemo(() => {
@@ -334,7 +336,7 @@ function PricesStep({
     if (problems.size) {
       setError(`Completa o quita ${problems.size === 1 ? "la fila marcada" : `las ${problems.size} filas marcadas`}.`);
       const first = own.findIndex((r) => problems.has(r.key));
-      form.current?.querySelectorAll<HTMLInputElement>("[data-price]")[first]?.focus();
+      ownPrices.current?.querySelectorAll<HTMLInputElement>("[data-price]")[first]?.focus();
       return;
     }
     const allRows = [...own, ...samples];
@@ -380,24 +382,17 @@ function PricesStep({
     setBusy(false);
   }
 
+  const early = useEarlySubmit(finish);
+
   return (
-    <form
-      ref={form}
-      noValidate
-      aria-label="Tus precios"
-      className="animate-fade-in flex flex-col gap-8"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void finish();
-      }}
-    >
+    <form {...early} noValidate aria-label="Tus precios" className="animate-fade-in flex flex-col gap-8">
       <Header
         ref={titleRef}
         title="Pon tus precios"
         text="Tómale foto a tu libreta, tu lista o una cotización vieja. Coti la lee y tú revisas cada precio."
       />
 
-      <section aria-label="Tus propios precios" className="-mt-2 flex flex-col gap-3">
+      <section ref={ownPrices} aria-label="Tus propios precios" className="-mt-2 flex flex-col gap-3">
         {own.length > 0 && (
           <Card className="gap-0 px-(--card-spacing) py-0">
             <EditablePriceRows rows={own} problems={problems} onChange={setOwn} />
@@ -509,7 +504,7 @@ function PricesStep({
           aria-busy={busy}
           className="max-sm:flex-1"
         >
-          {busy && <Spinner data-icon="inline-start" />}
+          {busy ? <Spinner data-icon="inline-start" /> : <HeldSpinner />}
           {total === 0 ? "Entrar sin precios" : "Guardar y cotizar"}
         </Button>
       </Buttons>

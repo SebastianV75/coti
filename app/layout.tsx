@@ -65,6 +65,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `try{if(localStorage.getItem("coti:sidebar")==="rail")document.documentElement.dataset.sidebar="rail"}catch(e){}`,
           }}
         />
+        {/* A form sent before React is ready would reload the page and erase what was typed. React listens on the
+            document and always takes its own submits; what reaches the window untouched is held for
+            components/EarlySubmit.tsx. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `addEventListener("submit",function(e){var d=e.target.dataset;if(!e.defaultPrevented&&"earlySubmit" in d){e.preventDefault();d.earlySubmit="held"}})`,
+          }}
+        />
       </head>
       <body>
         {children}

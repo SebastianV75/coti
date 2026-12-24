@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import AppLink from "@/components/AppLink";
+import { HeldSpinner, useEarlySubmit } from "@/components/EarlySubmit";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -48,6 +49,12 @@ export default function SignInForm({ minutes }: { minutes: number }) {
 
   useEffect(() => field.current?.focus(), [sentItem]);
 
+  // What was typed (or autofilled) before React was ready is in the field but not in the state: without this, the
+  // next render erases it.
+  useEffect(() => {
+    if (field.current?.value) setEmail(field.current.value);
+  }, []);
+
   async function request() {
     let emailSchema: (typeof import("@/lib/access-input"))["emailSchema"];
     try {
@@ -93,15 +100,12 @@ export default function SignInForm({ minutes }: { minutes: number }) {
     requestAnimationFrame(() => field.current?.focus());
   }
 
+  const early = useEarlySubmit(async () => {
+    if (!busy) await (sentItem ? signIn(code) : request());
+  });
+
   return (
-    <form
-      noValidate
-      className="flex flex-col gap-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!busy) void (sentItem ? signIn(code) : request());
-      }}
-    >
+    <form {...early} noValidate className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <h1 className="type-title-lg text-foreground">{sentItem ? "Revisa tu correo" : "Entra o crea tu cuenta"}</h1>
         <p className="type-body text-muted-foreground">
@@ -164,7 +168,7 @@ export default function SignInForm({ minutes }: { minutes: number }) {
       )}
 
       <Button type="submit" size="lg" className="w-full" disabled={busy} aria-busy={busy}>
-        {busy && <Spinner data-icon="inline-start" />}
+        {busy ? <Spinner data-icon="inline-start" /> : <HeldSpinner />}
         {sentItem ? "Entrar" : "Mandarme el código"}
       </Button>
 

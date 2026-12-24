@@ -19,6 +19,27 @@ async function signIn(page: Page, email: string) {
   await page.getByLabel("Código").pressSequentially(await codeFor(email));
 }
 
+/** Bad signal: the page is visible but its scripts do not arrive until the returned function is called. */
+async function withoutScripts(page: Page, open: () => Promise<unknown>) {
+  let arrive = () => {};
+  const signal = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await signal;
+    await route.continue();
+  });
+  await open();
+  return arrive;
+}
+
+/** Pages loaded from here on: a form sent by the browser on its own loads the page again. */
+function pageLoads(page: Page) {
+  const urls: string[] = [];
+  page.on("request", (r) => {
+    if (r.isNavigationRequest()) urls.push(r.url());
+  });
+  return urls;
+}
+
 test.describe("New account", () => {
   test("from the landing page to the first sent quote, and signing back in", { tag: "@smoke" }, async ({ client: page, externalHits }, info) => {
     test.setTimeout(90_000);
@@ -105,14 +126,7 @@ test.describe("New account", () => {
     await signIn(page, newEmail(info.project.name));
     await expect(page).toHaveURL(/\/bienvenida$/);
 
-    // Bad signal: the page is visible but its scripts have not arrived.
-    let arrive = () => {};
-    const signal = new Promise<void>((resolve) => (arrive = resolve));
-    await page.route("**/_next/static/**/*.js", async (route) => {
-      await signal;
-      await route.continue();
-    });
-    await page.reload({ waitUntil: "commit" });
+    const arrive = await withoutScripts(page, () => page.reload({ waitUntil: "commit" }));
     await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
     arrive();
 
@@ -126,6 +140,75 @@ test.describe("New account", () => {
     await page.getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByLabel("WhatsApp del negocio")).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByLabel("Nombre del negocio")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  for (const how of ["tap", "Enter"] as const) {
+    test(`continuing before the page finishes loading keeps the data and goes on (${how})`, { tag: "@mobile" }, async ({ client: page }, info) => {
+      await page.goto("/entrar");
+      await signIn(page, newEmail(info.project.name));
+      await expect(page).toHaveURL(/\/bienvenida$/);
+
+      const arrive = await withoutScripts(page, () => page.reload({ waitUntil: "commit" }));
+      const loads = pageLoads(page);
+      await page.getByLabel("Nombre del negocio").fill("Azoteas del Valle");
+      await page.getByLabel("WhatsApp del negocio").fill("33 1111 2222");
+      await page.getByLabel("Ciudad").fill("Guadalajara");
+      const next = page.getByRole("button", { name: "Continuar" });
+      // noWaitAfter: with the defect, the tap starts a page load that never ends.
+      if (how === "tap") await next.click({ noWaitAfter: true });
+      else await page.getByLabel("Ciudad").press("Enter", { noWaitAfter: true });
+
+      // The tap counted, and the screen says so while the scripts arrive.
+      await expect(page.getByRole("status", { name: "Cargando" })).toBeVisible();
+      await expect(page.getByLabel("Ciudad")).toHaveValue("Guadalajara");
+      arrive();
+
+      await expect(page.getByRole("heading", { name: "Pon tus precios" })).toBeVisible();
+      await expect(page.getByRole("status", { name: "Cargando" })).toHaveCount(0);
+      expect(loads).toEqual([]);
+      await page.getByRole("button", { name: "Atrás" }).click();
+      await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Azoteas del Valle");
+      await expect(page.getByLabel("WhatsApp del negocio")).toHaveValue("33 1111 2222");
+      await expect(page.getByLabel("Ciudad")).toHaveValue("Guadalajara");
+    });
+  }
+
+  test("skipping the prices before the page finishes loading goes on to the dashboard", async ({ client: page }, info) => {
+    await page.goto("/entrar");
+    await signIn(page, newEmail(info.project.name));
+    await expect(page).toHaveURL(/\/bienvenida$/);
+    const business = { name: "Azoteas del Valle", phone: "33 1111 2222", city: "Tepic", validityDays: 15, depositPct: 50, paymentTerms: "50%", warranty: "Sin garantía", contactName: "", industry: "", rfc: "", email: "", bank: "", clabe: "", accountHolder: "" };
+    expect((await page.request.put("/api/negocio", { data: business })).ok()).toBe(true);
+
+    const arrive = await withoutScripts(page, () => page.reload({ waitUntil: "commit" }));
+    await page.getByRole("button", { name: "Entrar sin precios" }).click({ noWaitAfter: true });
+    await expect(page.getByRole("status", { name: "Cargando" })).toBeVisible();
+    arrive();
+    await expect(page.getByRole("heading", { name: "Manda tu primera cotización" })).toBeVisible();
+  });
+
+  test("asking for the code before the page finishes loading sends it to the email typed", { tag: "@mobile" }, async ({ client: page }, info) => {
+    const arrive = await withoutScripts(page, () => page.goto("/entrar", { waitUntil: "commit" }));
+    const loads = pageLoads(page);
+    const email = newEmail(info.project.name);
+    await page.getByLabel("Correo").fill(email);
+    await page.getByRole("button", { name: "Mandarme el código" }).click({ noWaitAfter: true });
+    await expect(page.getByRole("status", { name: "Cargando" })).toBeVisible();
+    arrive();
+    await expect(page.getByRole("heading", { name: "Revisa tu correo" })).toBeVisible();
+    await expect(page.getByText(email)).toBeVisible();
+    expect(loads).toEqual([]);
+  });
+
+  test("an email typed before the page finishes loading is the one used", async ({ client: page }, info) => {
+    const arrive = await withoutScripts(page, () => page.goto("/entrar", { waitUntil: "commit" }));
+    const email = newEmail(info.project.name);
+    await page.getByLabel("Correo").fill(email);
+    arrive();
+    const send = page.getByRole("button", { name: "Mandarme el código" });
+    await hydrated(send);
+    await send.click();
+    await expect(page.getByText(email)).toBeVisible();
   });
 
   test("in the onboarding, the prices read from a photo are saved with the sample ones", async ({ client: page, allowConsole }, info) => {
@@ -199,6 +282,18 @@ test.describe("New account", () => {
     await field.pressSequentially(code);
     await expect(page).toHaveURL(/\/bienvenida$/);
   });
+});
+
+test("saving the business details before the page finishes loading saves them", { tag: "@mobile" }, async ({ page }) => {
+  const arrive = await withoutScripts(page, () => page.goto("/negocio", { waitUntil: "commit" }));
+  const loads = pageLoads(page);
+  await page.getByLabel("Ciudad").fill("Tepic");
+  await page.getByRole("button", { name: "Guardar datos" }).click({ noWaitAfter: true });
+  await expect(page.getByRole("status", { name: "Cargando" })).toBeVisible();
+  arrive();
+  await expect(page.getByText("Datos del negocio guardados.")).toBeVisible();
+  await expect(page.getByLabel("Ciudad")).toHaveValue("Tepic");
+  expect(loads).toEqual([]);
 });
 
 test.describe("Each business sees only its own", () => {
