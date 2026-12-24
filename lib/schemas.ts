@@ -60,7 +60,7 @@ export const renewBodySchema = z.object(
 
 /** Undo a step marked by mistake: which one, so it only applies if it is still the current one. */
 export const undoBodySchema = z.strictObject(
-  { undo: z.enum(["deposit_paid", "finished", "closed"], "Ese paso no se puede corregir.") },
+  { undo: z.enum(["accepted", "deposit_paid", "finished", "closed"], "Ese paso no se puede corregir.") },
   messages("El cuerpo debe ser un objeto JSON con el campo undo.", undefined, "Solo se manda el paso que se corrige.")
 );
 
@@ -293,7 +293,7 @@ export const depositBodySchema = z.strictObject(
 );
 
 /**
- * Allowed transitions. Same status = idempotent (allowed). They only go forward: a step after the deposit is undone with
+ * Allowed transitions. Same status = idempotent (allowed). They only go forward: a step is undone with
  * its own action (undoBodySchema), so a screen left open on an old status cannot take the money back by mistake.
  * closed is final. A lost quote can be reopened as draft or sent.
  * The deposit can be marked from any open status: sometimes the client deposits without notice.

@@ -24,7 +24,7 @@ export function depositLabel(q: Pick<Quote, "depositRule">): string {
  * would read two different things. `pct` is null when the deposit is a fixed amount.
  */
 export function contradictsDeposit(paymentTerms: string, pct: number | null): boolean {
-  const stated = [...paymentTerms.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1].replace(",", ".")));
+  const stated = (paymentTerms.match(/\d+(?:[.,]\d+)?\s*%/g) ?? []).map((m) => parseFloat(m.replace(",", ".")));
   return stated.length > 0 && (pct === null || !stated.includes(pct));
 }
 

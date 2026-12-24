@@ -1,4 +1,5 @@
-/** Runs in the browser before hydrating. Analytics, session recording and errors. */
+/** Runs in the browser before hydrating. Functions missing on older phones, analytics, session recording and errors. */
+import "@/lib/client/old-phones";
 import { setPostHogClient } from "@/lib/client/analytics";
 import { cleanProperties, hideAttribute, noIds } from "@/lib/client/analytics-privacy";
 
