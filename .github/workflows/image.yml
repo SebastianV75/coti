@@ -113,6 +113,7 @@ jobs:
             type=ref,event=branch
             type=raw,value=dev,enable=${{ github.event_name == 'pull_request' }}
             type=sha,format=short
+      # Without cache on purpose: exporting and downloading the layers takes longer than building them (docs/ci.md).
       - uses: docker/build-push-action@v7
         with:
           context: .
@@ -123,8 +124,6 @@ jobs:
             NEXT_PUBLIC_POSTHOG_KEY=${{ github.ref_name == 'main' && vars.POSTHOG_KEY || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
 
   deploy:
     name: Notify Coolify
