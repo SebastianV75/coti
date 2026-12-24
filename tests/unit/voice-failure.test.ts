@@ -47,21 +47,49 @@ function post(key: string, parts: { audio?: File; note?: string }) {
   for (const [name, value] of Object.entries(parts)) body.append(name, value);
   return quotesRoute.POST(request("/api/quotes", { method: "POST", body, headers: { "Idempotency-Key": key, Accept: PROGRESS_TYPE } }));
 }
+function dictate() {
+  const body = new FormData();
+  body.append("audio", voice());
+  return readRoute.POST(request("/api/catalogo/leer", { method: "POST", body }));
+}
 const last = async (res: Response) => JSON.parse((await res.text()).trim().split("\n").at(-1)!);
 const countRuns = async () => (await getDb().select().from(runs)).length;
 const quotes = () => listSummaries(account().businessId);
 
 describe("when the voice note cannot be heard", () => {
-  it("no quote is made without it, even with a written note, and nothing is spent", async () => {
+  it("no quote is made without it, even with a written note, and Claude is not called", async () => {
     const answer = await last(await post(randomUUID(), { audio: voice(), note: "Pintar la sala" }));
     // 500 and not 502: Cloudflare would replace the message.
     expect(answer).toEqual({ error: expect.stringMatching(/No pude escuchar tu nota de voz/), voice: true, status: 500 });
     expect(await quotes()).toEqual([]);
     expect(claude).not.toHaveBeenCalled();
-    expect(await countRuns()).toBe(0);
   });
 
-  it("trying again with the same audio makes a single quote with what was said, paid once", async () => {
+  it.each([
+    ["an unreadable recording", async () => Response.json({ error: { message: "bad audio" } }, { status: 400 })],
+    ["a rejected key", async () => Response.json({ error: { message: "bad key" } }, { status: 401 })],
+    ["no connection", async () => { throw new TypeError("fetch failed"); }],
+  ])("%s counts for the caps: Groq was called", async (_, answer) => {
+    groq.mockImplementation(answer);
+    await last(await post(randomUUID(), { audio: voice() }));
+    expect(await countRuns()).toBe(1);
+  });
+
+  it.each([
+    ["quoting", async () => { const res = await post(randomUUID(), { audio: voice() }); const { status, error } = await last(res); return { status: status ?? res.status, error }; }],
+    ["dictating prices", async () => { const res = await dictate(); return { status: res.status, error: (await res.json()).error }; }],
+  ])("%s: bad recordings one after another reach the cap, and Groq is not called any more", async (_, attempt) => {
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_NEW_BUSINESS_DAY", "3");
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY", "3");
+    groq.mockImplementation(async () => Response.json({ error: { message: "bad audio" } }, { status: 400 }));
+    const answers = [];
+    for (let i = 0; i < 5; i++) answers.push(await attempt());
+    expect(answers.map((a) => a.status === 429)).toEqual([false, false, false, true, true]);
+    expect(answers[4].error).toMatch(/Llegaste al máximo de usos de la IA por día/);
+    expect(groq).toHaveBeenCalledTimes(3);
+  });
+
+  it("trying again with the same audio makes a single quote with what was said, and Claude is called once", async () => {
     const key = randomUUID();
     await last(await post(key, { audio: voice() }));
     groq.mockImplementation(async () => Response.json({ text: "Pintar la sala de Rosa, 40 metros" }));
@@ -69,7 +97,8 @@ describe("when the voice note cannot be heard", () => {
     expect(await quotes()).toHaveLength(1);
     expect((await getQuote(account().businessId, key))?.transcript).toBe("Pintar la sala de Rosa, 40 metros");
     expect(claude).toHaveBeenCalledOnce();
-    expect(await countRuns()).toBe(1);
+    // The one that failed and the one that made the quote; the repeated one finds it already made.
+    expect(await countRuns()).toBe(2);
   });
 
   it("going on without the voice, with the same key, also makes a single one", async () => {
@@ -79,13 +108,14 @@ describe("when the voice note cannot be heard", () => {
     // A late resend of the first attempt finds the quote already made.
     expect((await last(await post(key, { audio: voice(), note: "Pintar la sala" }))).quote.id).toBe(key);
     expect(await quotes()).toHaveLength(1);
-    expect(await countRuns()).toBe(1);
+    expect(claude).toHaveBeenCalledOnce();
   });
 
-  it("without a Groq key it says so, and text alone still makes a quote", async () => {
+  it("without a Groq key it says so without spending a run, and text alone still makes a quote", async () => {
     vi.stubEnv("GROQ_API_KEY", "");
     const answer = await last(await post(randomUUID(), { audio: voice(), note: "Pintar la sala" }));
     expect(answer).toEqual({ error: expect.stringMatching(/no tiene activada la nota de voz/), voice: true, status: 422 });
+    expect(await countRuns()).toBe(0);
     expect((await last(await post(randomUUID(), { note: "Pintar la sala" }))).quote.items).toHaveLength(1);
     expect(groq).not.toHaveBeenCalled();
   });
@@ -103,12 +133,13 @@ describe("when the voice note cannot be heard", () => {
     expect(await countRuns()).toBe(1);
   });
 
-  it("dictating prices fails with its own message and does not count either", async () => {
-    const body = new FormData();
-    body.append("audio", voice());
-    const res = await readRoute.POST(request("/api/catalogo/leer", { method: "POST", body }));
+  it("dictating prices fails with its own message, and counts if Groq was called", async () => {
+    const res = await dictate();
     expect(res.status).toBe(503);
     expect((await res.json()).error).toBe("No pude escuchar el audio en este momento. Intenta con una foto.");
-    expect(await countRuns()).toBe(0);
+    expect(await countRuns()).toBe(1);
+    vi.stubEnv("GROQ_API_KEY", "");
+    expect((await dictate()).status).toBe(503);
+    expect(await countRuns()).toBe(1);
   });
 });
