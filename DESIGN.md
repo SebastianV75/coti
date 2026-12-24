@@ -36,7 +36,7 @@ Once signed in, Coti is used like an app, not like a web page. Each screen is of
 | Section | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Only the logo at the top; at the bottom the bar with the sections and "Nueva" in the center | Fixed sidebar with the section marked; the section name above the content |
 | Detail or capture | A quote, Nueva cotización | "‹ Cotizaciones" at the top instead of the logo and no bottom bar: the screen is only for that task. A quote has "Editar" across from it | The same sidebar. A quote has "Todas las cotizaciones" above the title; on `/nueva` the "Nueva cotización" button is marked |
 
-- Between `sm` and `xl` (tablets, medium windows) the sections are tabs in the top bar, with "Nueva cotización" and the account.
+- Between `sm` and `xl` (tablets, medium windows) the sections are tabs in the top bar, with "Nueva cotización" and the account. Each section always fits on one line: below `md` the button only shows "Nueva", and a long business name is cut with an ellipsis.
 - `TopBar` builds all the bars: `active` marks the section and `back` turns the screen into a detail screen.
 - **Title = section name.** A section's `h1` says where you are ("Mis precios") and the line below says what it is for. Task screens may name the task ("Cuéntale el trabajo a Coti.").
 - **"Nueva" in the bar.** On phones it goes in the center of the section bar, solid ink (`inverse`), so it never covers an amount nor competes with the blue button. Five places fit because the names are shortened there: Inicio, Precios, Negocio. The screen reader still hears the full name, which starts with or contains what is seen.
