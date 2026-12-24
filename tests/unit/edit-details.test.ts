@@ -101,6 +101,12 @@ describe("aplicarDatos", () => {
     expect(r.message).toBe(standardMessage("Lorena Díaz", q.job.description));
   });
 
+  it("does not put the new name where the message only said \"de\"", () => {
+    const message = "Hola, de acuerdo a lo platicado le comparto la cotización.";
+    const r = applyDetails({ ...q, client: { ...q.client, name: "De León" }, message }, { client: { name: "Lorena Díaz" } });
+    expect(r.message).toBe(message);
+  });
+
   it("when the job changes, the message is rewritten with the current name", () => {
     const r = applyDetails(q, { client: { name: "Lorena Díaz" }, job: { description: "Pintura de fachada" } });
     expect(r.message).toBe(standardMessage("Lorena Díaz", "Pintura de fachada"));

@@ -245,16 +245,15 @@ export function completeGreeting(message: string, name: string): string {
   const whole = greetingName(name);
   const words = whole.split(" ");
   const start = message.match(GREETING)?.[0];
-  // After a title, only a surname cut at its "de" is completed: "Sra. Mendoza" is a good greeting for "Sra. Laura Mendoza".
-  const titled = startsWithTitle(whole);
-  if (!start || words.length < (titled ? 3 : 2)) return message;
+  // "Sra. Mendoza" is a good greeting for "Sra. Laura Mendoza": after a title only a surname with "de" is completed.
+  if (!start || (startsWithTitle(whole) && words.length < 3)) return message;
   const rest = message.slice(start.length);
-  for (let n = words.length; n > (titled ? 1 : 0); n--) {
+  const starts = (part: string) => rest.toLowerCase().startsWith(part.toLowerCase());
+  if (starts(whole)) return message;
+  for (let n = words.length - 1; n > 0; n--) {
     const part = words.slice(0, n).join(" ");
-    if (titled && /^\s+[\p{L}\p{N}]/u.test(rest.slice(part.length))) continue;
-    if (rest.toLowerCase().startsWith(part.toLowerCase()) && !/^[\p{L}\p{N}]/u.test(rest.slice(part.length))) {
-      return `${start}${whole}${rest.slice(part.length)}`;
-    }
+    // Only where the greeting ends there: in "Hola, de acuerdo a lo platicado" the "de" is not from "De León".
+    if (starts(part) && !/^[^\S\n]*[\p{L}\p{N}]/u.test(rest.slice(part.length))) return `${start}${whole}${rest.slice(part.length)}`;
   }
   return message;
 }

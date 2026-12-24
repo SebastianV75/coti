@@ -239,6 +239,16 @@ describe("recordatorioMensaje", () => {
     ["Sra. de la Torre", "Hola Sra. de, le comparto", "Hola Sra. de la Torre, le comparto"],
     ["Sra. de la Torre", "Hola Sra. de la Torre, le comparto", "Hola Sra. de la Torre, le comparto"],
     ["Sra. de la Torre", "Hola Sra. de Torre, le comparto", "Hola Sra. de Torre, le comparto"],
+    // Text that only starts like the name, or another name, is not a greeting cut short.
+    ["De León", "Hola, de acuerdo a lo platicado le comparto", "Hola, de acuerdo a lo platicado le comparto"],
+    ["De León", "Hola de nuevo, le comparto", "Hola de nuevo, le comparto"],
+    ["De León", "Hola De Leon, le comparto", "Hola De Leon, le comparto"],
+    ["De la Torre", "Hola, de la visita de ayer le comparto", "Hola, de la visita de ayer le comparto"],
+    ["Torres del Valle", "Hola Torres Mendoza, le comparto", "Hola Torres Mendoza, le comparto"],
+    ["El Roble", "Hola, el presupuesto", "Hola, el presupuesto"],
+    ["El Roble", "Hola El, le comparto", "Hola El Roble, le comparto"],
+    ["Condominio Las Torres", "Hola Condominio", "Hola Condominio Las Torres"],
+    ["SRA. DE LA TORRE", "Hola Sra. de la Torre, le comparto", "Hola Sra. de la Torre, le comparto"],
     ["María de la Luz Pérez", "Hola María, le comparto", "Hola María, le comparto"],
     ["", "Hola, le comparto", "Hola, le comparto"],
   ])("the first message to %s, saved as «%s»", (name, message, expected) => {
