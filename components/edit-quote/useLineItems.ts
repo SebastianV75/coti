@@ -30,7 +30,7 @@ export type Row = {
 /** What is wrong in each field of a row. */
 export type RowErrors = Partial<Record<"name" | "quantity" | "price", string>>;
 
-const rowsOf = (items: EditableLineItem[]): Row[] =>
+export const rowsOf = (items: EditableLineItem[]): Row[] =>
   items.map((it, i) => ({
     key: `p${i}`,
     lineItem: i,
@@ -42,12 +42,17 @@ const rowsOf = (items: EditableLineItem[]): Row[] =>
   }));
 
 /** "180.00" is still the 180 it came with. A saved figure with more decimals counts as itself. */
-const sameNumber = (text: string, saved: number) => text === String(saved) || positive(text) === saved;
+export const sameNumber = (text: string, saved: number) => text === String(saved) || positive(text) === saved;
 
 const positive = (s: string) => {
   const n = parseAmount(s);
   return n !== null && round2(n) > 0 ? round2(n) : null;
 };
+
+/** The rows say something else than the line items they came from. */
+export const itemsChanged = (rows: Row[], base: EditableLineItem[]) =>
+  rows.length !== base.length ||
+  rows.some((f, i) => f.lineItem !== i || !sameNumber(f.quantity, base[i].quantity) || !sameNumber(f.priceText, base[i].unitPrice));
 
 /** What the row adds to the quote: 0 while its quantity or its price is not valid. */
 const amountOf = (f: Row) => lineTotal(positive(f.quantity) ?? 0, positive(f.priceText) ?? 0);
@@ -106,9 +111,7 @@ export function useLineItems(
   const inputId = (f: Row) => `${uid}-${f.key}`;
   const fieldId = (f: Row, field: keyof RowErrors) => (field === "quantity" ? inputId(f) : `${inputId(f)}-${field}`);
 
-  const hasChanges =
-    rows.length !== base.length ||
-    rows.some((f, i) => f.lineItem !== i || !sameNumber(f.quantity, base[i].quantity) || !sameNumber(f.priceText, base[i].unitPrice));
+  const hasChanges = itemsChanged(rows, base);
   // As the server does (applyPrices): an agreed total was for these line items and does not survive changing them.
   const dropsAgreedTotal = hasChanges && discountRule?.type === "total";
   const amounts = rows.map((f) => ({ total: amountOf(f) }));
@@ -144,10 +147,11 @@ export function useLineItems(
     removesDiscount: hasChanges && removesDiscount,
     removeDiscount: () => setRemovesDiscount(true),
 
-    reset() {
-      setRemovesDiscount(false);
-      setBase(items);
-      setRows(rowsOf(items));
+    /** Starts over from the quote, or from what was left halfway. */
+    reset(from: { base: EditableLineItem[]; rows: Row[]; removesDiscount: boolean } = { base: items, rows: rowsOf(items), removesDiscount: false }) {
+      setRemovesDiscount(from.removesDiscount);
+      setBase(from.base);
+      setRows(from.rows);
       setErrors({});
       setConceptToAdd("");
     },

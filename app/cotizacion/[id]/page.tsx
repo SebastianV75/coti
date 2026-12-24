@@ -19,7 +19,7 @@ import { isCopy, withoutCurrentPrice } from "@/lib/duplicate-quote";
 import { getQuote, listPreviousClients, priceVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { isOverdue } from "@/lib/follow-up";
-import { requireBusiness } from "@/lib/session";
+import { currentSession, requireBusiness } from "@/lib/session";
 import QuoteHeader from "@/components/quote/QuoteHeader";
 import QuoteTicket from "@/components/quote/QuoteTicket";
 import QuoteReference from "@/components/quote/QuoteReference";
@@ -53,6 +53,7 @@ export default async function QuotePage({
   const quote = await loadQuote(id);
   if (!quote) notFound();
   const business = await requireBusiness();
+  const user = (await currentSession())!.user.id;
   const terms = termsOf(quote, business);
   const overdue = isOverdue(quote.status, quote.createdAt, terms.validityDays);
   // Without the discount: the notices take it off themselves, with the one being written.
@@ -163,7 +164,7 @@ export default async function QuotePage({
         </Button>
 
         {editable ? (
-          <EditQuote quote={noCosts(quote)} version={version} catalog={catalog} header={header} actions={duplicate} clients={clients}>
+          <EditQuote user={user} quote={noCosts(quote)} version={version} catalog={catalog} header={header} actions={duplicate} clients={clients}>
             {body}
           </EditQuote>
         ) : (
