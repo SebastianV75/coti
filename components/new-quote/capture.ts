@@ -82,6 +82,16 @@ const same = (field: Field) => {
   return field === "photos" ? sameFiles(filesOf(capture.photos), stored.photos as File[]) : capture[field] === stored[field];
 };
 
+/**
+ * The note of the draft and what was written before it came back: neither replaces the other. If what is written
+ * already starts with that note, spaces and line breaks aside, it is not repeated.
+ */
+export function joinNotes(saved: string, written: string): string {
+  if (!written.trim()) return saved;
+  const words = (text: string) => text.trim().replace(/\s+/g, " ");
+  return words(written).startsWith(words(saved)) ? written : `${saved}\n${written}`;
+}
+
 /** The key to send this input with. */
 export function keyOf({ photos, audio, note }: Pick<Draft, "photos" | "audio" | "note">): string {
   const text = note.trim();

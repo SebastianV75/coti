@@ -10,7 +10,7 @@ import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { draftRestored, dropUnfinished, EMPTY, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import { draftRestored, dropUnfinished, EMPTY, joinNotes, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
@@ -107,7 +107,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const applyDraft = (draft: Draft) => {
     photoState.restore(draft.photos);
     if (draft.audio) voiceNote.load(draft.audio, draft.seconds);
-    setNote((written) => written || draft.note);
+    setNote((written) => joinNotes(draft.note, written));
     setExample(draft.example);
   };
 
