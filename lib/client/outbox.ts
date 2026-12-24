@@ -225,8 +225,8 @@ async function attemptOf(key: string): Promise<Outcome> {
     // Without the voice note, writing it is a way out.
     const failure: Pending["failure"] = { message, fixable: isFixable(outcome.status) || Boolean(voice), voice };
     if (passing) failure.retryAt = Date.now() + RETRY_LATER_MS;
-    // On screen once it is saved: from there on, closing the app does not resend it.
-    if (!isAboutAccount(outcome.status)) await saveFailure(business, key, failure);
+    // The screen does not wait for a slow phone to save it.
+    if (!isAboutAccount(outcome.status)) void saveFailure(business, key, failure);
     change(key, { sending: false, failure });
     schedule();
   } else {
