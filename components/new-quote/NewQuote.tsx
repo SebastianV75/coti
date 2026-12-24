@@ -356,7 +356,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
                 : alreadyGenerated
                   ? "Ya está lista. Cambia las fotos o las notas para armar otra."
                   : voiceSkipped
-                  ? "Se arma sin la nota de voz. Para usarla, graba otra."
+                  ? "Se arma sin esta nota de voz. Para usar tu voz, graba otra."
                   : ready
                   ? "Tarda unos segundos."
                   : "Con tu voz, un texto o una foto basta."}

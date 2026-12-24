@@ -563,7 +563,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
       return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify(answer) });
     });
     const skip = page.getByRole("button", { name: "Seguir sin la nota de voz" });
-    const said = page.getByText("Se arma sin la nota de voz. Para usarla, graba otra.");
+    const said = page.getByText("Se arma sin esta nota de voz. Para usar tu voz, graba otra.");
     const aiFailed = page.getByRole("alert").filter({ hasText: "La IA no respondió." });
 
     await page.goto("/nueva");
