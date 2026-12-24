@@ -26,7 +26,7 @@ import AdjustTotal from "@/components/AdjustTotal";
 import ChangeDeposit from "@/components/ChangeDeposit";
 import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { mxDay, reminderMessage } from "@/lib/follow-up";
-import { balanceOf, canErase, depositIn } from "@/lib/job-progress";
+import { balanceOf, canErase, depositIn, statusBefore } from "@/lib/job-progress";
 import { fullTotal } from "@/lib/discount";
 import { lossText, type JobCosts } from "@/lib/profit";
 import { cn } from "@/lib/utils";
@@ -339,7 +339,7 @@ export default function QuoteActions({
 
   const footer = (
     <>
-      {paid && (
+      {statusBefore({ ...quote, status }) && (
         <>
           <Separator />
           <div className="flex justify-center px-3 py-1.5">

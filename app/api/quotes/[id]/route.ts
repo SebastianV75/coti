@@ -106,7 +106,7 @@ const ACTIONS: Action[] = [
     invalid: "Solo se renueva una cotización enviada que ya venció.",
   },
   {
-    // Undo a step marked by mistake: the deposit, the end of the job or the balance.
+    // Undo a step marked by mistake: the acceptance (not the client's own), the deposit, the end of the job or the balance.
     keys: ["undo"],
     schema: undoBodySchema,
     run: (b, id, body: { undo: Parameters<typeof undoLastStep>[2] }) => undoLastStep(b, id, body.undo),
