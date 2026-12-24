@@ -393,6 +393,7 @@ test.describe("Nueva cotización: notices and limits", () => {
         ? route.fulfill({ status: 502, contentType: "text/html", body: "<html><body>Bad Gateway</body></html>" })
         : route.continue()
     );
+    await page.clock.install();
     await page.goto("/nueva");
     await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
     await page.getByRole("button", { name: "Generar cotización" }).click();
@@ -402,8 +403,16 @@ test.describe("Nueva cotización: notices and limits", () => {
     // A Wi-Fi sign-in page answers the same way: it waits and is sent again, also after closing Coti.
     await expect(alert).toContainText("Reparar fuga en el baño principal");
     await page.unroute("**/api/quotes");
+    let sent = 0;
+    page.on("request", (r) => void (r.method() === "POST" && r.url().endsWith("/api/quotes") && sent++));
     await page.reload();
+    await expect(alert).toContainText("Se vuelve a mandar sola");
+    await page.waitForLoadState("networkidle");
+    // Opening Coti again does not bring it forward: it goes out when its two minutes are up.
+    expect(sent).toBe(0);
+    await page.clock.fastForward("02:00");
     await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    expect(sent).toBe(1);
   });
 
   test("without a connection it does say so", async ({ page, allowConsole }) => {
@@ -1184,8 +1193,10 @@ test.describe("Nueva cotización: nothing is lost", () => {
     allowConsole.push(/status of 500/);
     let answer: () => void = () => {};
     const wait = new Promise<void>((resolve) => (answer = resolve));
+    let sent = 0;
     await page.route("**/api/quotes", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
+      sent++;
       await wait;
       await route.fulfill({ status: 500, json: { error: "Algo salió mal de nuestro lado." } });
     });
@@ -1198,6 +1209,13 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(pending(page)).toContainText("No se pudo armar");
     await expect(pending(page)).toContainText("Poner azulejo en el baño de Irma");
     await expect(page.getByLabel("O escríbelo")).toHaveValue("Podar el jardín de Óscar");
+
+    // Opening the app again does not resend it: the server already answered, and each attempt may spend an AI use.
+    await page.reload();
+    await expect(pending(page)).toContainText("No se pudo armar");
+    await expect(pending(page)).toContainText("Algo salió mal de nuestro lado.");
+    await page.waitForLoadState("networkidle");
+    expect(sent).toBe(1);
   });
 
   test("without signal it stays waiting, frees the form and goes out on its own when it returns", async ({ page, context, allowConsole }) => {
