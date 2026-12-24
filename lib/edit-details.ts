@@ -1,7 +1,8 @@
 import { removeMissing, startsWithTitle } from "./client-details";
+import { mxPhone } from "./format";
 import { completeGreeting } from "./follow-up";
 import { standardMessage } from "./pricing";
-import type { EditedDetails } from "./schemas";
+import type { EditedDetails, EditQuoteBody } from "./schemas";
 import type { Quote } from "./types";
 
 /**
@@ -36,6 +37,27 @@ export function renameInMessage(message: string, before: string, after: string):
   const newNameTokens = new Set(tokens(after));
   const remaining = new Set(tokens(renamed));
   return previous.some((p) => !newNameTokens.has(p) && remaining.has(p)) ? null : renamed;
+}
+
+/**
+ * A detail about to be replaced is no longer the one the owner saw (`before`): it was corrected elsewhere. If it
+ * already says the new one, there is nothing to lose.
+ */
+export function detailsConflict(
+  quote: Pick<Quote, "client" | "job">,
+  details: EditedDetails,
+  before: NonNullable<EditQuoteBody["before"]>
+): boolean {
+  const { name, phone, address } = quote.client;
+  const { description, timing, notes } = quote.job;
+  const now = { name, phone, address, description, timing, notes };
+  const next = { ...details.client, ...details.job };
+  return (Object.keys(before) as (keyof typeof now)[]).some((field) => {
+    const current = now[field] ?? "";
+    // The form shows the phone with spaces.
+    const shown = field === "phone" && current ? mxPhone(current) : current;
+    return shown.trim() !== before[field]!.trim() && current !== next[field];
+  });
 }
 
 export function applyDetails(

@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
 import ScreenSkeleton from "@/components/ScreenSkeleton";
 import { direction, EASE_OUT, reducedMotion, TABS } from "@/lib/client/motion";
-import { useRefresh } from "@/lib/client/refresh";
+import { hasServer, useRefresh } from "@/lib/client/refresh";
 import { skeletonWasSeen } from "@/lib/client/pending";
 import { saveData, timingFree, request, prefetch, PREFETCH_TTL_S } from "@/lib/client/prefetch";
 
@@ -13,16 +13,6 @@ const SECTIONS = [...TABS, "/nueva"];
 /** Screens where something is being filled in: new server content can wait until they leave. */
 const CAPTURE = ["/nueva", "/precios", "/negocio"];
 let refreshOnLeave = false;
-
-/**
- * If `router.refresh()` cannot reach the server, Next reloads the whole page and, with no signal,
- * replaces it with the browser error. That is why it checks first.
- */
-const hasServer = () =>
-  fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then(
-    (r) => r.ok,
-    () => false
-  );
 
 /** Last page seen. It lives outside the component because each page mounts its own bar. */
 let prevValue: string | null = null;

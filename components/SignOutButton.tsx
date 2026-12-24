@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { LogOutIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -19,31 +20,44 @@ import { forgetUser } from "@/lib/client/analytics";
 import { OFFLINE_ERROR } from "@/lib/client/api";
 import { disableNotifications } from "@/lib/client/notifications";
 import { eraseLocalWork, localWork } from "@/lib/client/outbox";
+import { eraseUnsaved, keepUnsaved, readUnsaved, resumeUnsaved } from "@/lib/client/unsaved";
 
-type Work = Awaited<ReturnType<typeof localWork>>;
+type Work = Awaited<ReturnType<typeof localWork>> & {
+  /** Quotes with changes left halfway in the editor. */
+  edits: number;
+  /** What was typed in /bienvenida. */
+  onboarding: boolean;
+};
+const NO_WORK: Work = { pending: 0, unsaved: 0, draft: false, edits: 0, onboarding: false };
 
-/** "2 cotizaciones por mandar y un borrador" */
-function describe({ pending, draft }: Work): string {
+/** "2 cotizaciones por mandar, un borrador sin generar y cambios sin guardar en 1 cotización" */
+function describe({ pending, draft, edits, onboarding }: Work): string {
   const parts: string[] = [];
   if (pending) parts.push(pending === 1 ? "1 cotización por mandar" : `${pending} cotizaciones por mandar`);
   if (draft) parts.push("un borrador sin generar");
-  return parts.join(" y ");
+  if (edits) parts.push(`cambios sin guardar en ${edits === 1 ? "1 cotización" : `${edits} cotizaciones`}`);
+  if (onboarding) parts.push("datos sin guardar");
+  return parts.join(", ").replace(/, ([^,]*)$/, " y $1");
 }
 
 /**
  * Signs out. Full reload: that way no screen of the account is left in memory. If this phone keeps captures that are
- * not a quote yet, it asks what to do with them: they are the person's work, and also photos and voices of clients.
+ * not a quote yet, or changes not saved, it asks what to do with them: they are the person's work, and also photos and voices of clients.
  */
 export default function SignOutButton({
+  user,
   variant = "outline",
   className,
 }: {
+  /** Whose session it closes. */
+  user: string;
   variant?: React.ComponentProps<typeof Button>["variant"];
   className?: string;
 }) {
+  const onboardingOpen = usePathname() === "/bienvenida";
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [work, setWork] = useState<Work>({ pending: 0, unsaved: 0, draft: false });
+  const [work, setWork] = useState(NO_WORK);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   async function signOut({ erase = false } = {}) {
@@ -56,12 +70,14 @@ export default function SignOutButton({
       try {
         // A photo still being reduced must not be saved again after the deletion.
         dropUnfinished();
+        await eraseUnsaved(user);
         await eraseLocalWork();
         forgetCapture();
       } catch {
         setBusy(false);
+        resumeUnsaved();
         toast.error("No se pudo borrar lo guardado", {
-          description: "Tu sesión sigue abierta. Descártalo desde Nueva cotización e inténtalo otra vez.",
+          description: `Tu sesión sigue abierta. ${work.draft || work.pending ? "Descártalo desde Nueva cotización e inténtalo" : "Inténtalo"} otra vez.`,
         });
         return;
       }
@@ -75,6 +91,7 @@ export default function SignOutButton({
       window.location.assign("/");
     } catch {
       setBusy(false);
+      resumeUnsaved();
       toast.error("No se pudo cerrar la sesión", { description: OFFLINE_ERROR.detail });
     }
   }
@@ -83,8 +100,16 @@ export default function SignOutButton({
     const [found, live] = [await localWork(), liveDraft()];
     // A draft the phone refused to save is only in memory, and signing out reloads the page.
     const draft = found.draft || live.draft;
-    if (!found.pending && !draft) return signOut();
-    setWork({ pending: found.pending, unsaved: found.unsaved + (live.unsaved ? 1 : 0), draft });
+    const forms = [...(await readUnsaved(user).catch(() => new Map<string, string>())).keys()];
+    const edits = forms.filter((form) => form.startsWith("quote/")).length;
+    let onboarding = forms.includes("onboarding");
+    if (onboarding && !onboardingOpen) {
+      // It was finished on another device, or the answer got lost: there is no screen left where it can be seen.
+      void keepUnsaved(user, "onboarding", undefined).catch(() => {});
+      onboarding = false;
+    }
+    if (!found.pending && !draft && !edits && !onboarding) return signOut();
+    setWork({ pending: found.pending, unsaved: found.unsaved + (live.unsaved ? 1 : 0), draft, edits, onboarding });
     setAsking(true);
   }
 

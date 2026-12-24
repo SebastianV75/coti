@@ -122,6 +122,7 @@ Before creating something, check whether it already exists:
 | Field | `Field` + `FieldLabel` + `Input`, `Textarea` or `NativeSelect` |
 | Field error | `FieldError`, with `aria-invalid` on the field |
 | Hidden detail | `Collapsible`, not `<details>` |
+| Not losing what was typed in a form when the page closes | `useUnsaved` (`lib/client/unsaved.ts`), with an `Alert` that says it was recovered. It is kept per user, and signing out asks about it |
 | Confirming something that cannot be undone | `AlertDialog`, not `window.confirm` |
 | In-page notice / floating notice | `Alert` / `toast` |
 | Empty list | `Empty` |

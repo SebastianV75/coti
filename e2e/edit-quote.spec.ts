@@ -68,9 +68,119 @@ test.describe("Edit quote (/cotizacion/[id])", () => {
       .analyze();
     expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
     await editor.getByRole("button", { name: "Quitar Limpieza y preparación de superficie" }).click();
+    // With changes it asks first; without them it closes right away.
     await editor.getByRole("button", { name: "Cancelar" }).click();
+    const question = page.getByRole("alertdialog", { name: "¿Descartar tus cambios?" });
+    await question.getByRole("button", { name: "Seguir editando" }).click();
+    await expect(editor.getByLabel("Limpieza y preparación de superficie", { exact: true })).toHaveCount(0);
+    await editor.getByRole("button", { name: "Cancelar" }).click();
+    await question.getByRole("button", { name: "Descartar cambios" }).click();
     await expect(editor).toHaveCount(0);
     expect((await getQuote(request, quote.id)).total).toBe(quote.total);
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    await expect(editor.getByLabel("Limpieza y preparación de superficie", { exact: true })).toBeVisible();
+    await editor.getByRole("button", { name: "Cancelar" }).click();
+    await expect(editor).toHaveCount(0);
+    // What was discarded does not come back.
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(editor).toHaveCount(0);
+  });
+
+  test("what was left halfway is there on coming back, and once saved it does not return", { tag: "@mobile" }, async ({ page: first, context, request }) => {
+    const waterproofing = "Impermeabilizante acrílico 5 años (3 capas)";
+    const quote = await createQuote(request);
+    let page = first;
+    const editor = () => page.getByRole("form", { name: "Editar cotización" });
+    await page.goto("/");
+    await page.goto(`/cotizacion/${quote.id}`);
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    await editor().getByLabel(waterproofing, { exact: true }).fill("80");
+    await editor().getByLabel("Nombre del cliente").fill("Lorena Díaz");
+
+    await page.goBack();
+    await expect(page.getByTestId("quotes")).toBeVisible();
+    await page.goForward();
+    await expect(editor().getByText("Cambios recuperados.")).toBeVisible();
+    await expect(editor().getByLabel(waterproofing, { exact: true })).toHaveValue("80");
+    await expect(editor().getByLabel("Nombre del cliente")).toHaveValue("Lorena Díaz");
+    await editor().getByLabel("Dirección").fill("Calle Roble 12");
+
+    // The phone closes the page: another one, in the same browser.
+    await page.close();
+    page = await context.newPage();
+    await page.goto(`/cotizacion/${quote.id}`);
+    await expect(editor().getByLabel("Dirección")).toHaveValue("Calle Roble 12");
+    await expect(editor().getByLabel(waterproofing, { exact: true })).toHaveValue("80");
+    await expectNoHorizontalOverflow(page);
+    await editor().getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Lorena Díaz" })).toBeVisible();
+    expect((await getQuote(request, quote.id)).items[1].quantity).toBe(80);
+
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(editor()).toHaveCount(0);
+  });
+
+  test("without signal, coming back to what was left halfway does not take the page away", { tag: "@mobile" }, async ({ page, context, request, allowConsole }) => {
+    allowConsole.push(/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/);
+    const quote = await createQuote(request);
+    await page.goto("/");
+    await page.getByTestId("quotes").locator(`a[href="/cotizacion/${quote.id}"]`).first().click();
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await editor.getByLabel("Nombre del cliente").fill("Lorena Díaz");
+    await page.goBack();
+    await expect(page.getByTestId("quotes")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    await context.setOffline(true);
+    const asked = page.waitForEvent("requestfailed");
+    await page.goForward();
+    await expect(editor.getByLabel("Nombre del cliente")).toHaveValue("Lorena Díaz");
+    await asked;
+    await page.waitForTimeout(1500); // A page taken away by the browser error would show by now.
+    await expect(editor.getByLabel("Nombre del cliente")).toHaveValue("Lorena Díaz");
+    await context.setOffline(false);
+  });
+
+  test("what was left halfway does not replace what changed meanwhile", { tag: "@mobile" }, async ({ page, request }) => {
+    const quote = await createQuote(request);
+    await page.goto(`/cotizacion/${quote.id}`);
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await editor.getByLabel("Nombre del cliente").fill("Lorena Díaz");
+    // On another device.
+    expect((await request.patch(`/api/quotes/${quote.id}`, { data: { details: { client: { name: "Laura Ríos" } } } })).ok()).toBe(true);
+
+    await page.reload();
+    await expect(editor.getByLabel("Nombre del cliente")).toHaveValue("Lorena Díaz");
+    const warning = editor.getByRole("alert");
+    await expect(warning).toContainText("La cotización cambió después de que escribiste esto.");
+    // On a phone it is in the bar stuck to the bottom; on a computer, next to Guardar at the end of the form.
+    if (page.viewportSize()!.width < 640) await expectInSight(warning);
+    await expect(editor.getByRole("button", { name: "Guardar" })).toBeDisabled();
+    await editor.getByRole("button", { name: "Cancelar" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambios" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Laura Ríos" })).toBeVisible();
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    await expect(editor.getByLabel("Nombre del cliente")).toHaveValue("Laura Ríos");
+    expect((await getQuote(request, quote.id)).client.name).toBe("Laura Ríos");
+  });
+
+  test("on a phone that does not keep anything the editor works the same", async ({ page, request }) => {
+    await page.addInitScript(() => {
+      IDBFactory.prototype.open = () => {
+        throw new DOMException("Private mode", "InvalidStateError");
+      };
+    });
+    const quote = await createQuote(request);
+    await page.goto(`/cotizacion/${quote.id}`);
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await editor.getByLabel("Nombre del cliente").fill("Lorena Díaz");
+    await editor.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Lorena Díaz" })).toBeVisible();
   });
 
   test("fixes the client and job details, and the WhatsApp message is up to date", async ({ page, request }) => {

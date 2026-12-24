@@ -6,12 +6,12 @@ Signed in, unless it says otherwise. "Walk" is the capture that `scripts/verify.
 
 | Flow | How to get there | What must be seen | Walk | Tests |
 |---|---|---|---|---|
-| Create the account | `/` signed out → Crear mi cuenta → email and code → `/bienvenida` | Two steps (business, prices), then `/nueva` | 1-01 to 1-04 | `account`, `landing` |
+| Create the account | `/` signed out → Crear mi cuenta → email and code → `/bienvenida` | Two steps (business, prices), then `/nueva`. What is not saved is still there after a reload | 1-01 to 1-04 | `account`, `landing` |
 | Empty dashboard | `/` with a new account | "Manda tu primera cotización", 1 of 3 steps done | 1-05 | `account` |
 | Make a quote | Nueva → photo, voice or note (or Usar el ejemplo) → Generar cotización | The ticket with the prices of their list, and what is missing | 1-06 to 1-08 | `new-quote` |
 | Send it | Quote → Enviar por WhatsApp | WhatsApp opens with the message; the quote is now sent | 1-09 | `new-quote`, `quote` |
 | Correct a yes marked by mistake | Sent quote → Me dijo que sí → Todavía no me dice que sí (Más) | It is sent again, with Editar and the reminder it had; the history keeps both. Not offered if the client accepted from their link | – | `quote`, `after-deposit` (unit) |
-| Edit it | Quote → Editar, in the top bar | Amounts follow what is typed; the total and the PDF match on saving | 2-01 | `edit-quote` |
+| Edit it | Quote → Editar, in the top bar | Amounts follow what is typed; the total and the PDF match on saving. Leaving halfway loses nothing: the editor opens again with "Cambios recuperados." Cancelar asks if there are changes | 2-01 | `edit-quote` |
 | Negotiate | Quote → Ajustar total (Más) | The agreed figure with IVA, the discount and the new deposit | 2-02 | `negotiate` |
 | Duplicate | Quote → Duplicar (Más) | A new draft; another client can be chosen | – | `duplicate-quote` |
 | Deposit | Accepted quote → Ya recibí el anticipo | It asks first; then asks for the start date | 2-05 | `client`, `dashboard` |

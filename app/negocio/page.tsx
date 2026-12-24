@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function BusinessPage() {
   const business = await requireBusiness();
-  const email = (await currentSession())?.user.email;
+  const { id, email } = (await currentSession())!.user;
   const notifications = notificationsConfig();
 
   return (
@@ -24,7 +24,7 @@ export default async function BusinessPage() {
       <main id="contenido" className="ph-mask mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-6 sm:pt-10 xl:px-8 xl:pt-8">
         <PageHeader title="Mi negocio" description="Lo que ve tu cliente de ti." />
         <BusinessForm initial={business} />
-        <EmailNotices email={email ?? ""} initial={business.emailNotices} />
+        <EmailNotices email={email} initial={business.emailNotices} />
         {notifications && <PushNotifications publicKey={notifications.publicKey} />}
         <Card>
           <CardHeader>
@@ -32,7 +32,7 @@ export default async function BusinessPage() {
             <CardDescription className="break-words">Entraste con {email}, sin contraseña.</CardDescription>
           </CardHeader>
           <CardContent>
-            <SignOutButton />
+            <SignOutButton user={id} />
           </CardContent>
         </Card>
       </main>

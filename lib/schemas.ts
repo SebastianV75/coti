@@ -129,8 +129,9 @@ export type CompleteDetailsBody = z.infer<typeof completeDetailsBodySchema>;
 
 /**
  * The line items when editing a quote. The owner's screen sends which line item stays (by its position), which
- * concept from "Mis precios" is added (by its id) or a free-form one (`custom`), with its quantity. `unitPrice` only
- * comes when the owner wrote it; without it the server's stays. Totals and costs never come from here: the object is
+ * concept from "Mis precios" is added (by its id) or a free-form one (`custom`), with its quantity. `unitPrice` is
+ * the one the owner sees in what is added; in a line item that stays it only comes when the owner wrote another one.
+ * Without it, the server's stays. Totals and costs never come from here: the object is
  * strict and rejects any other field. The cap per unit and the existence of each line item or concept are checked on
  * the server (lib/edit-line-items.ts).
  */
@@ -243,11 +244,15 @@ export type EditedDetails = z.infer<typeof editedDetailsSchema>;
 /**
  * Edit the quote: the line items, the discount, the details or all in a single save. `discount: null` removes it.
  * `version` is the `priceVersion` the owner was looking at: if the prices changed meanwhile, nothing is saved.
+ * `before` is what each corrected detail said in their form: if it says something else now, nothing is saved either.
  */
 export const editQuoteBodySchema = z
   .strictObject(
     {
       details: editedDetailsSchema.optional(),
+      before: z
+        .partialRecord(z.enum(["name", "phone", "address", "description", "timing", "notes"]), z.string().max(TEXT_LIMITS.notes))
+        .optional(),
       lineItems: z
         .array(editedLineItemSchema, messages("Las partidas deben ser una lista."))
         .min(1, "La cotización necesita al menos una partida.")
