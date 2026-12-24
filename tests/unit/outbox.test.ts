@@ -273,6 +273,132 @@ describe("outbox", () => {
     expect(disk.size).toBe(0);
   });
 
+  describe("what the server answered is remembered on the phone", () => {
+    const audio = new Blob(["voz"], { type: "audio/webm" });
+    const unheard = { error: "No pude escuchar tu nota de voz.", voice: true };
+    /** Closes and opens the app. */
+    const reopen = async (announced = vi.fn()) => {
+      // What the closed page had scheduled dies with it. Clearing the timers also sets the clock back.
+      const now = Date.now();
+      vi.clearAllTimers();
+      vi.setSystemTime(now);
+      const outbox = await load();
+      await outbox.openOutbox("b1", announced);
+      return outbox;
+    };
+    /** One saved on the phone that the server turns down. */
+    async function turnedDown(status = 500, body: object = unheard) {
+      disk.set("outbox/b1/k1", { ...shipment("k1"), audio });
+      server.mockResolvedValueOnce(answer(status, body));
+      return reopen();
+    }
+
+    it("what it could not do waits for the person, however many times the app is opened", async () => {
+      const failure = (await turnedDown()).getPending()[0].failure;
+      expect(failure).toMatchObject({ message: "No pude escuchar tu nota de voz.", fixable: true, voice: true });
+      for (let i = 0; i < 3; i++) {
+        const outbox = await reopen();
+        await vi.advanceTimersByTimeAsync(outbox.RETRY_LATER_MS * 2);
+        window.dispatchEvent(new Event("online"));
+        expect(outbox.getPending()).toMatchObject([{ key: "k1", audio, note: "Trabajo k1", sending: false, failure }]);
+      }
+      expect(server).toHaveBeenCalledOnce();
+
+      const announced = vi.fn();
+      const outbox = await reopen(announced);
+      server.mockResolvedValueOnce(ready("k1"));
+      await outbox.deliver("k1");
+      expect(announced).toHaveBeenCalledOnce();
+      expect([keyOf(0), keyOf(1)]).toEqual(["k1", "k1"]);
+      expect(disk.size).toBe(0);
+    });
+
+    it("after reopening it can go on without the voice note or be discarded", async () => {
+      await turnedDown();
+      let outbox = await reopen();
+      server.mockResolvedValueOnce(answer(500, { error: "La IA no respondió." }));
+      await outbox.deliverWithoutVoice("k1");
+      expect((server.mock.calls[1][1].body as FormData).has("audio")).toBe(false);
+      outbox = await reopen();
+      expect(outbox.getPending()).toMatchObject([{ audio, withoutVoice: true, failure: { message: "La IA no respondió." } }]);
+      await outbox.discard("k1");
+      expect(disk.size).toBe(0);
+      expect((await reopen()).getPending()).toEqual([]);
+      expect(server).toHaveBeenCalledTimes(2);
+    });
+
+    it("what passes on its own goes out after reopening, but not before its time", async () => {
+      const first = await turnedDown(503, { error: "Coti está ocupado." });
+      await vi.advanceTimersByTimeAsync(first.RETRY_LATER_MS / 2);
+      const announced = vi.fn();
+      const outbox = await reopen(announced);
+      expect(outbox.getPending()[0].failure?.retryAt).toBeGreaterThan(Date.now());
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_LATER_MS / 2 - 1000);
+      expect(server).toHaveBeenCalledOnce();
+      server.mockResolvedValueOnce(ready("k1"));
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_MS);
+      expect(announced).toHaveBeenCalledOnce();
+      expect(disk.size).toBe(0);
+    });
+
+    it("a phone whose clock was set back does not leave it waiting for days", async () => {
+      await turnedDown(503, { error: "Coti está ocupado." });
+      vi.setSystemTime(Date.now() - 60 * 24 * 3600_000);
+      const outbox = await reopen();
+      server.mockResolvedValueOnce(ready("k1"));
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_LATER_MS - 1000);
+      expect(server).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(server).toHaveBeenCalledTimes(2);
+    });
+
+    it("if it is tried again and the answer is lost, it goes out on its own: the quote may already exist", async () => {
+      await turnedDown();
+      const outbox = await reopen();
+      // The app is closed while the server works.
+      server.mockReturnValueOnce(new Promise(() => {}));
+      void outbox.deliver("k1");
+      await vi.advanceTimersByTimeAsync(0);
+      const announced = vi.fn();
+      server.mockResolvedValueOnce(ready("k1"));
+      await reopen(announced);
+      expect(announced).toHaveBeenCalledOnce();
+      expect(new Set([0, 1, 2].map(keyOf))).toEqual(new Set(["k1"]));
+      expect(disk.size).toBe(0);
+    });
+
+    it("a tab that hears the failure late does not bring back what another one already sent", async () => {
+      disk.set("outbox/b1/k1", shipment("k1"));
+      let respond: (res: Response) => void = () => {};
+      server.mockReturnValueOnce(new Promise((r) => (respond = r)));
+      const slow = await load();
+      const opened = slow.openOutbox("b1", vi.fn());
+      await vi.advanceTimersByTimeAsync(0);
+      server.mockResolvedValueOnce(ready("k1"));
+      await reopen();
+      respond(answer(500, unheard));
+      await opened;
+      expect((await reopen()).getPending()).toEqual([]);
+      expect(server).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([401, 409])("a %i is about the account that is open: with the right one it goes out on its own, once", async (status) => {
+      await turnedDown(status, { error: "Vuelve a entrar para continuar." });
+      server.mockResolvedValueOnce(answer(500, unheard));
+      expect((await reopen()).getPending()).toMatchObject([{ failure: { voice: true } }]);
+      expect(server).toHaveBeenCalledTimes(2);
+      // That answer is about the quote: from here on it waits for the person.
+      await reopen();
+      expect(server).toHaveBeenCalledTimes(2);
+    });
+
+    it("signing out deletes it too", async () => {
+      const outbox = await turnedDown();
+      await outbox.eraseLocalWork();
+      expect(disk.size).toBe(0);
+    });
+  });
+
   it("if the phone does not save the choice to go on without the voice, it says so until it does", async () => {
     disk.set("outbox/b1/k1", { ...shipment("k1"), audio: new Blob(["voz"], { type: "audio/webm" }) });
     const outbox = await load();
