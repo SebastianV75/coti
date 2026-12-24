@@ -10,6 +10,7 @@ Signed in, unless it says otherwise. "Walk" is the capture that `scripts/verify.
 | Empty dashboard | `/` with a new account | "Manda tu primera cotización", 1 of 3 steps done | 1-05 | `account` |
 | Make a quote | Nueva → photo, voice or note (or Usar el ejemplo) → Generar cotización | The ticket with the prices of their list, and what is missing | 1-06 to 1-08 | `new-quote` |
 | Send it | Quote → Enviar por WhatsApp | WhatsApp opens with the message; the quote is now sent | 1-09 | `new-quote`, `quote` |
+| Correct a yes marked by mistake | Sent quote → Me dijo que sí → Todavía no me dice que sí (Más) | It is sent again, with Editar and the reminder it had; the history keeps both. Not offered if the client accepted from their link | – | `quote`, `after-deposit` (unit) |
 | Edit it | Quote → Editar, in the top bar | Amounts follow what is typed; the total and the PDF match on saving | 2-01 | `edit-quote` |
 | Negotiate | Quote → Ajustar total (Más) | The agreed figure with IVA, the discount and the new deposit | 2-02 | `negotiate` |
 | Duplicate | Quote → Duplicar (Más) | A new draft; another client can be chosen | – | `duplicate-quote` |

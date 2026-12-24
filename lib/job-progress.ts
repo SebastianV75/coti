@@ -1,10 +1,10 @@
 import { round2 } from "./format";
-import { addDays, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_DAYS_BALANCE, mxDay } from "./follow-up";
-import type { Quote, QuoteEvent, QuoteStatus } from "./types";
+import { addDays, FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_DAYS_BALANCE, mxDay, sentDate } from "./follow-up";
+import { statusOnReopen, type Quote, type QuoteEvent, type QuoteStatus } from "./types";
 
 /**
- * From the deposit to the last peso: when the job starts, that it is finished and that the balance arrived. The owner
- * marks each step; Coti does not collect. A step marked by mistake is undone, and the history keeps both.
+ * From the acceptance to the last peso: the deposit, when the job starts, that it is finished and that the balance
+ * arrived. The owner marks each step; Coti does not collect. A step marked by mistake is undone, and the history keeps both.
  */
 
 /** Statuses with the deposit in: the price is closed and only the job is left. */
@@ -46,9 +46,16 @@ export function addEvent(q: Omit<WithDates, "status">, event: QuoteEvent): Quote
   return [...historyOf(q), event].slice(-MAX_EVENTS);
 }
 
+/** The status it had when `step` was last marked; undefined if the history does not say. */
+function cameFrom(q: Omit<WithDates, "status">, step: QuoteStatus): QuoteStatus | undefined {
+  const event = [...historyOf(q)].reverse().find((e) => "status" in e && e.status === step && !e.undo);
+  return event && "from" in event ? event.from : undefined;
+}
+
 /**
- * Where undoing the current step goes back to: where it was before taking it. The deposit can be marked from any open
- * status, so it is read from the history. null if this status is not one of the steps that are undone.
+ * Where undoing the current step goes back to: where it was before taking it. The acceptance and the deposit can be
+ * marked from more than one status, so it is read from the history. null if this status is not one of the steps that
+ * are undone, or if it was the client who accepted: that is not the owner's to take back.
  */
 export function statusBefore(q: WithDates & Pick<Quote, "total" | "deposit">): QuoteStatus | null {
   switch (q.status) {
@@ -56,11 +63,10 @@ export function statusBefore(q: WithDates & Pick<Quote, "total" | "deposit">): Q
       return balanceOf(q) > 0 ? "finished" : "deposit_paid";
     case "finished":
       return "deposit_paid";
-    case "deposit_paid": {
-      const step = [...historyOf(q)].reverse().find((e) => "status" in e && e.status === "deposit_paid" && !e.undo);
-      if (step && "from" in step && step.from) return step.from;
-      return q.acceptedAt ? "accepted" : q.sentAt ? "sent" : "draft";
-    }
+    case "deposit_paid":
+      return cameFrom(q, "deposit_paid") ?? (q.acceptedAt ? "accepted" : statusOnReopen(q));
+    case "accepted":
+      return q.acceptedByClient ? null : (cameFrom(q, "accepted") ?? statusOnReopen(q));
     default:
       return null;
   }
@@ -70,9 +76,17 @@ export function statusBefore(q: WithDates & Pick<Quote, "total" | "deposit">): Q
  * What changes in the quote when the current step is undone; null if there is nothing to undo. Without the deposit
  * there is no date: it would come back to the client's link later without the owner having chosen it again.
  */
-export function undoStep(q: WithDates & Pick<Quote, "total" | "deposit">, now: Date): Partial<Quote> | null {
+export function undoStep(q: WithDates & Pick<Quote, "total" | "deposit" | "createdAt">, now: Date): Partial<Quote> | null {
   const before = statusBefore(q);
   if (!before) return null;
+  // It was never answered: the reminder is due when sending it left it.
+  if (q.status === "accepted") {
+    return {
+      status: before,
+      acceptedAt: undefined,
+      followUpAt: addDays(new Date(sentDate(q)), FOLLOW_UP_DAYS).toISOString(),
+    };
+  }
   return {
     status: before,
     ...(q.status === "deposit_paid" ? { paidAt: undefined, startsOn: undefined } : {}),
@@ -133,6 +147,7 @@ const DONE: Partial<Record<QuoteStatus, string>> = {
 };
 
 const UNDONE: Partial<Record<QuoteStatus, string>> = {
+  accepted: "Corregiste: todavía no te decía que sí",
   deposit_paid: "Corregiste: no habías recibido el anticipo",
   finished: "Corregiste: el trabajo no estaba terminado",
   closed: "Corregiste: no habías recibido el saldo",

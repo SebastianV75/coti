@@ -146,6 +146,50 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expectStatus(request, q.id, "deposit_paid");
   });
 
+  test("a yes marked by mistake is corrected, edited and accepted for real", { tag: "@mobile" }, async ({ page, client, context, request, allowConsole }) => {
+    allowConsole.push(/ERR_INTERNET_DISCONNECTED/);
+    const q = await createQuote(request);
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "sent" } })).ok()).toBe(true);
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.getByRole("button", { name: "Me dijo que sí" }).click();
+    await expect(page.getByRole("button", { name: "Editar cotización" })).toHaveCount(0);
+    await expectStatus(request, q.id, "accepted");
+
+    const correct = page.getByRole("button", { name: "Todavía no me dice que sí" });
+    const notice = page.getByRole("alertdialog");
+    await openMoreActions(page);
+    await expectNoHorizontalOverflow(page);
+    await correct.click();
+    await context.setOffline(true);
+    await notice.getByRole("button", { name: "Sí, corregir" }).click();
+    await expect(page.getByText(/Sin conexión/).first()).toBeVisible();
+    await expect(page.getByText("Pídele el anticipo y márcalo cuando llegue.")).toBeVisible();
+    await context.setOffline(false);
+    await openMoreActions(page);
+    await correct.click();
+    await notice.getByRole("button", { name: "Sí, corregir" }).click();
+    await expect(page.getByRole("button", { name: "Me dijo que sí" })).toBeVisible();
+    await expectStatus(request, q.id, "sent");
+
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await editor.getByLabel(/^Precio por m² de Impermeabilizante/).fill("180");
+    await editor.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    await page.getByRole("button", { name: "Historial" }).click();
+    await expect(page.getByText("Corregiste: todavía no te decía que sí", { exact: true })).toBeVisible();
+
+    // Now it is the client who says yes: that one is not the owner's to undo.
+    await client.goto(`/pagar/${q.id}`);
+    await client.getByRole("button", { name: "Acepto la cotización" }).click();
+    await expectStatus(request, q.id, "accepted");
+    await page.reload();
+    await expect(page.getByText(/Tu cliente la aceptó desde su link/).first()).toBeVisible();
+    await openMoreActions(page);
+    await expect(page.getByRole("button", { name: "Marcar perdida" })).toBeVisible();
+    await expect(correct).toHaveCount(0);
+  });
+
   test("sent by WhatsApp but not saved: it says so and is marked without opening WhatsApp again", async ({ page, request, allowConsole }) => {
     allowConsole.push(/Failed to load resource/);
     const q = await createQuote(request);

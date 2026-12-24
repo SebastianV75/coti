@@ -392,8 +392,8 @@ export async function transitionQuote(
 }
 
 /**
- * Undoes a step marked by mistake: the deposit, the end of the job or the balance. Only if `step` is still the current
- * status; asking again for one that was just undone changes nothing.
+ * Undoes a step marked by mistake: the acceptance (not the client's own), the deposit, the end of the job or the balance.
+ * Only if `step` is still the current status; asking again for one that was just undone changes nothing.
  */
 export async function undoLastStep(businessId: string, id: string, step: Quote["status"]): Promise<ChangedValue> {
   return withLock(
@@ -437,11 +437,16 @@ export function clientVersion(q: Quote): string {
  * see clientVersion) is accepted: a draft or a quote the business changed afterwards is not.
  * Once accepted, the business cannot change line items or deposit, so what is stored is what was accepted.
  *
- * `notifyTo` is the business that must be notified: it only comes when this call accepted it.
+ * `notifyTo` is the business that must be notified: it only comes when this call changed the status.
  */
 export async function acceptByClient(id: string, version: string): Promise<ChangedValue & { notifyTo?: string }> {
   let notifyTo: string | undefined;
   const change = await withLock(eq(quotes.id, id), (q, { validityDays }, businessId) => {
+    if (q.status === "accepted" && !q.acceptedByClient && version === clientVersion(q)) {
+      // The owner had marked it while this client had the link open: now it is the client's, and the owner cannot undo it.
+      const at = new Date().toISOString();
+      return { acceptedAt: at, acceptedByClient: true, history: addEvent(q, { at, status: "accepted", from: "accepted", byClient: true }) };
+    }
     if (q.status === "accepted" || depositIn(q.status)) return {};
     if (q.status === "lost" || alreadyExpired(q.createdAt, validityDays)) return null;
     // Draft or without concepts: the business is still preparing it.
