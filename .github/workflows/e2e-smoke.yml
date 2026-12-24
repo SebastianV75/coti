@@ -6,6 +6,9 @@ name: E2E smoke
 on:
   pull_request:
     branches: [dev]
+    # Files the app never loads. Only possible because this is not a required check: a workflow skipped by its
+    # paths leaves a required check waiting forever.
+    paths-ignore: ["**.md", ".agents/**", ".claude/**", "docs/**", "evals/**", "scripts/**", "tests/unit/**"]
   workflow_dispatch:
 
 concurrency:
