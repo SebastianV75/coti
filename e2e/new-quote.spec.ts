@@ -393,6 +393,7 @@ test.describe("Nueva cotización: notices and limits", () => {
         ? route.fulfill({ status: 502, contentType: "text/html", body: "<html><body>Bad Gateway</body></html>" })
         : route.continue()
     );
+    await page.clock.install();
     await page.goto("/nueva");
     await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
     await page.getByRole("button", { name: "Generar cotización" }).click();
@@ -402,8 +403,16 @@ test.describe("Nueva cotización: notices and limits", () => {
     // A Wi-Fi sign-in page answers the same way: it waits and is sent again, also after closing Coti.
     await expect(alert).toContainText("Reparar fuga en el baño principal");
     await page.unroute("**/api/quotes");
+    let sent = 0;
+    page.on("request", (r) => void (r.method() === "POST" && r.url().endsWith("/api/quotes") && sent++));
     await page.reload();
+    await expect(alert).toContainText("Se vuelve a mandar sola");
+    await page.waitForLoadState("networkidle");
+    // Opening Coti again does not bring it forward: it goes out when its two minutes are up.
+    expect(sent).toBe(0);
+    await page.clock.fastForward("02:00");
     await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    expect(sent).toBe(1);
   });
 
   test("without a connection it does say so", async ({ page, allowConsole }) => {
