@@ -2,6 +2,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, expectInSight, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
 import { hydrated } from "./hydrated";
+import { AUTOCOMPLETE_OFF, ignoreAutocompleteOff } from "./restored-field";
 
 const PHOTO = path.join(__dirname, "fixtures", "rooftop.jpg");
 
@@ -531,7 +532,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await waitForQuote(page);
     expect(await countWith(page, note)).toBe(1);
 
-    // The browser may put back what the field had: what is already a quote is not taken for a new job.
+    // What is already a quote is not taken for a new job.
     await page.reload();
     await hydrated(field);
     await page.waitForLoadState("networkidle");
@@ -553,6 +554,62 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText("Borrador recuperado.")).toBeVisible();
     await expect(field).toHaveValue(both);
   });
+
+  for (const off of AUTOCOMPLETE_OFF) {
+    test.describe(`going back to the page, with autocomplete="off" ${off}`, { tag: "@mobile" }, () => {
+      test.beforeEach(async ({ page }) => {
+        if (off === "ignored") await ignoreAutocompleteOff(page);
+      });
+
+      test("what is already a quote is not taken for a new job", async ({ page }) => {
+        const note = "Pintar el patio de Nora, 18 metros";
+        const field = page.getByLabel("O escríbelo");
+        await page.goto("/nueva");
+        await field.fill(note);
+        await generate(page).click();
+        await waitForQuote(page);
+        await page.goto("/precios");
+        await page.goBack();
+        await hydrated(field);
+        await page.waitForLoadState("networkidle");
+        await expect(field).toHaveValue("");
+        await expect(generate(page)).toBeDisabled();
+        expect(await savedKeys(page)).toEqual([]);
+        expect(await countWith(page, note)).toBe(1);
+      });
+
+      test("the draft comes back as it was left, without an older version of it", async ({ page }) => {
+        const field = page.getByLabel("O escríbelo");
+        await page.goto("/nueva");
+        await field.fill("Sala de Roberto, 40 metros");
+        await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+        await page.goto("/precios");
+        await page.goto("/nueva");
+        await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+        await field.fill("Sala de Roberto, 55 metros");
+        await page.waitForTimeout(300);
+        await page.goBack();
+        await page.goBack();
+        await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+        await expect(field).toHaveValue("Sala de Roberto, 55 metros");
+      });
+
+      test("only what is written on this visit counts, even before the page is ready", async ({ page }) => {
+        const field = page.getByLabel("O escríbelo");
+        await page.goto("/nueva");
+        await field.fill("Pintar la cochera de Tomasa");
+        await generate(page).click();
+        await waitForQuote(page);
+        await page.goto("/precios");
+        await writeBeforeReady(page, () => page.goBack({ waitUntil: "commit" }), "Barda de Ofelia");
+        await expect(generate(page)).toBeEnabled();
+        await expect(field).toHaveValue("Barda de Ofelia");
+        await field.press("End");
+        await field.pressSequentially(", 18 metros");
+        await expect(field).toHaveValue("Barda de Ofelia, 18 metros");
+      });
+    });
+  }
 
   test("what is being recorded when the phone is pocketed is not lost either", async ({ page }) => {
     await page.goto("/nueva");

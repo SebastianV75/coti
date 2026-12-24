@@ -73,6 +73,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `addEventListener("submit",function(e){var d=e.target.dataset;if(!e.defaultPrevented&&"earlySubmit" in d){e.preventDefault();d.earlySubmit="held"}})`,
           }}
         />
+        {/* What a person writes in the note before React is ready, told apart from the old text a browser may put back
+            when going back: only a person fires `beforeinput`. Whatever the field had by then was not written on this
+            visit. components/new-quote/NoteStep.tsx reads the mark and turns this off. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `addEventListener("beforeinput",function(e){var t=e.target,d=t.dataset;if(d&&d.earlyNote===""){d.earlyNote="written";if(t.value)t.value=""}})`,
+          }}
+        />
       </head>
       <body>
         {children}

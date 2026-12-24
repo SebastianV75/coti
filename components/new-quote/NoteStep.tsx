@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,8 +9,13 @@ const NOTE_MAX = 2000;
 export default function NoteStep({ note, onNote }: { note: string; onNote: (note: string) => void }) {
   const field = useRef<HTMLTextAreaElement>(null);
   // What was written before React was ready is in the field but not in the state: without this, the next render erases it.
-  useEffect(() => {
-    if (field.current?.value) onNote(field.current.value);
+  // Without the mark of the script in app/layout.tsx, the browser put it there from another visit: it may already be a
+  // quote, or belong to another account.
+  useLayoutEffect(() => {
+    const element = field.current!;
+    if (element.dataset.earlyNote === "written") onNote(element.value);
+    else if (element.value !== note) element.value = note;
+    element.dataset.earlyNote = "off";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
@@ -19,6 +24,9 @@ export default function NoteStep({ note, onNote }: { note: string; onNote: (note
       <Textarea
         ref={field}
         id="written-note"
+        data-early-note=""
+        suppressHydrationWarning
+        autoComplete="off"
         value={note}
         onChange={(e) => onNote(e.target.value)}
         rows={3}

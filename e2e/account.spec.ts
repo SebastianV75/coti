@@ -2,6 +2,7 @@ import { expect, expectNoHorizontalOverflow, expectStatus, getQuote, test } from
 import { ID } from "./seed";
 import { codeFor } from "./code";
 import { hydrated } from "./hydrated";
+import { AUTOCOMPLETE_OFF, ignoreAutocompleteOff } from "./restored-field";
 import { mockReading } from "./reading";
 import type { Page } from "@playwright/test";
 
@@ -372,6 +373,49 @@ test.describe("Each business sees only its own", () => {
     await page.waitForLoadState("networkidle");
     await expect(field).toHaveValue("");
   });
+
+  for (const off of AUTOCOMPLETE_OFF) {
+    test(`the note of an account does not reach the next one by going back, with autocomplete="off" ${off}`, { tag: "@mobile" }, async ({ client: page }, info) => {
+      test.setTimeout(60_000);
+      if (off === "ignored") await ignoreAutocompleteOff(page);
+      const business = { name: "Pinturas Bravo", phone: "33 1111 2222", city: "Tepic", validityDays: 15, depositPct: 50, paymentTerms: "50%", warranty: "Sin garantía", contactName: "", industry: "", rfc: "", email: "", bank: "", clabe: "", accountHolder: "" };
+      const concepts = [{ concept: "Pintura de portón", category: "Pintura", unit: "m²", price: 120 }];
+      const enter = async () => {
+        await page.goto("/entrar");
+        await signIn(page, newEmail(info.project.name));
+        await expect(page).toHaveURL(/\/bienvenida$/);
+        expect((await page.request.put("/api/negocio", { data: business })).ok()).toBe(true);
+        expect((await page.request.post("/api/bienvenida", { data: { concepts } })).ok()).toBe(true);
+      };
+      const field = page.getByLabel("O escríbelo");
+
+      await enter();
+      await page.goto("/nueva");
+      await field.fill("Reja de Celia, cel 33 9999 0000");
+      const visit = await page.evaluate(() => history.length);
+      await page.goto("/negocio");
+      await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Borrar y cerrar sesión" }).click();
+      await expect(page.getByRole("link", { name: "Crear mi cuenta" }).first()).toBeVisible();
+
+      await enter();
+      await page.goto("/precios");
+      // Straight to that visit, as with a long press on "back": the screens in between load and navigate on their own.
+      await page.evaluate((entry) => history.go(entry - history.length), visit);
+      await expect(page).toHaveURL(/\/nueva$/);
+      await hydrated(field);
+      await page.waitForLoadState("networkidle");
+      await expect(field).toHaveValue("");
+      // Nothing of the other account goes along with what this one writes, nor stays in its draft.
+      await field.pressSequentially("Lo mío");
+      await expect(field).toHaveValue("Lo mío");
+      await field.fill("");
+      await page.goto("/nueva");
+      await page.waitForLoadState("networkidle");
+      await expect(field).toHaveValue("");
+      await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+    });
+  }
 
   test("signed out, pages redirect to sign in and the API responds 401", { tag: "@smoke" }, async ({ client: page }) => {
     for (const route of ["/nueva", "/precios", "/negocio", `/cotizacion/${ID.enviada}`]) {
