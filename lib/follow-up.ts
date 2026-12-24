@@ -192,13 +192,55 @@ export function followUpStatus(status: QuoteStatus, daysSinceSent: number): stri
 
 /* ---------- reminder message ---------- */
 
-const BUSINESS = /^(casa|ferreter|grupo|constructora|despacho|taller|tienda|hotel|restaurante|cl[ií]nica|escuela|inmobiliaria|comercial|materiales|servicios)\b|\bs\.?a\.?\b|\bde c\.?v\.?\b/i;
+/**
+ * First words of a client that is not a person: a building, a company, an institution or a group. Without accents.
+ * Words that are also a name or surname ("Villa", "Torres") stay out: people must be greeted by their name.
+ */
+const NOT_A_PERSON = new RegExp(
+  `^(?:${[
+    // The article: "El Roble", "Los Arcos"
+    "el|la|los|las",
+    "condominios?|edificios?|residencial|residencias?|fraccionamiento|privada|coto|torre|conjunto|unidad|departamentos?|casas?|colonia|plaza|parque|centro",
+    "administracion|asociacion|comite|mesa directiva|colonos|vecinos|familia",
+    "empresas?|compania|corporativo|grupo|constructora|inmobiliaria|despacho|consultorios?|oficinas?|fabrica|bodegas?|locales|local|servicios|comercial|comercializadora|distribuidora|materiales|banco",
+    "tiendas?|taller|ferreteria|farmacias?|papeleria|abarrotes|refaccionaria|panaderia|tortilleria|carniceria|lavanderia|estetica|salon|gimnasio|club",
+    "hotel|motel|hostal|restaurante|cafeteria|cafe|bar|fonda|taqueria|cocina",
+    "clinica|hospital|laboratorios?|escuela|colegio|instituto|universidad|preparatoria|secundaria|primaria|kinder|jardin de ninos|guarderia",
+    "iglesia|parroquia|templo|capilla|ayuntamiento|municipio|gobierno|secretaria",
+  ].join("|")})\\b`
+);
+/** "S.A. de C.V.", "S. de R.L."; "S.C." and "A.C." only at the end, because they could be initials. */
+const COMPANY_TYPE = /\bs\.?a\.?\b|\bde c\.?v\.?\b|\bs\.? ?de ?r\.? ?l\b|\b[sa]\.? ?c\.?$/;
 
-/** "Roberto Salas" → "Roberto"; "Sr. Roberto Salas" → "Sr. Roberto"; a business ("Casa Ferretera del Sur") is left whole. */
+/** "Roberto Salas" → "Roberto"; "Sr. Roberto Salas" → "Sr. Roberto"; one that is not a person ("Condominio Las Torres") is left whole. */
 export function greetingName(name: string): string {
   const n = (name ?? "").trim().replace(/\s+/g, " ");
   if (!n) return "";
-  return BUSINESS.test(n) ? n : n.split(" ").slice(0, startsWithTitle(n) ? 2 : 1).join(" ");
+  const plain = n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (NOT_A_PERSON.test(plain) || COMPANY_TYPE.test(plain)) return n;
+  return n.split(" ").slice(0, startsWithTitle(n) ? 2 : 1).join(" ");
+}
+
+const GREETING = /^¡?(?:hola|buen(?:os|as)?\s+(?:d[ií]as?|tardes?|noches?)|estimad[oa]s?)[\s,]+/i;
+
+/**
+ * The saved message with the greeting of a client that is not a person completed: "Hola Condominio, …" →
+ * "Hola Condominio Las Torres, …". The AI writes that text, and quotes already saved carry it too, so it is
+ * corrected when it is sent. A message to a person is not touched.
+ */
+export function completeGreeting(message: string, name: string): string {
+  const whole = greetingName(name);
+  const words = whole.split(" ");
+  const start = message.match(GREETING)?.[0];
+  if (!start || words.length < 2 || startsWithTitle(whole)) return message;
+  const rest = message.slice(start.length);
+  for (let n = words.length; n > 0; n--) {
+    const part = words.slice(0, n).join(" ");
+    if (rest.toLowerCase().startsWith(part.toLowerCase()) && !/^[\p{L}\p{N}]/u.test(rest.slice(part.length))) {
+      return `${start}${whole}${rest.slice(part.length)}`;
+    }
+  }
+  return message;
 }
 
 function shortJob(description: string): string {
@@ -227,7 +269,7 @@ export function reminderMessage(q: ReminderQuote, payUrl: string, now: Date = ne
   const cot = job ? `la cotización ${q.folio} de ${job}` : `la cotización ${q.folio}`;
 
   const balance = round2(q.total - q.deposit);
-  const hello = name ? `Hola ${name}.` : "Hola.";
+  const hello = name ? `Hola ${name.replace(/\.$/, "")}.` : "Hola.";
   if (q.status === "deposit_paid") {
     return [
       `${hello} Ya recibí su anticipo de ${money2(q.deposit)} para ${cot}. Gracias.`,

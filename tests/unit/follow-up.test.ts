@@ -14,6 +14,7 @@ import {
   nextStep,
   todayList,
 } from "@/lib/follow-up";
+import { quoteMessage } from "@/lib/client/send";
 import { questionLink, waLink, waPhone } from "@/lib/whatsapp";
 import { makeQuote } from "./helpers";
 
@@ -160,6 +161,56 @@ describe("recordatorioMensaje", () => {
     expect(greetingName("  ")).toBe("");
     const m = reminderMessage({ ...base, status: "sent", client: { name: "" } }, url);
     expect(m.startsWith("Hola, ¿cómo está?")).toBe(true);
+  });
+
+  it.each([
+    "Condominio Las Torres",
+    "CONDOMINIO LAS TORRES",
+    "Edificio Reforma 20",
+    "Administración Coto Real",
+    "Clínica Santa Fe",
+    "Ferretería López",
+    "Colegio Benito Juárez",
+    "El Roble",
+    "Familia Mendoza",
+    "Vega y Asociados S.C.",
+    "Aceros Vega S. de R.L.",
+  ])("greeting: %s is not a person and is left whole", (name) => {
+    expect(greetingName(name)).toBe(name);
+  });
+
+  it.each([
+    ["Elena Ríos", "Elena"],
+    ["Torres Mendoza", "Torres"],
+    ["Rosa Casas", "Rosa"],
+    ["Bárbara Plaza", "Bárbara"],
+    ["Laura Clínica", "Laura"],
+    ["Ing. Marcos Vega", "Ing. Marcos"],
+    ["Sra. Mendoza", "Sra. Mendoza"],
+  ])("greeting: %s is still a person", (name, expected) => {
+    expect(greetingName(name)).toBe(expected);
+  });
+
+  it("every reminder greets a building by its whole name, and a company type does not leave two periods", () => {
+    for (const status of ["sent", "accepted", "deposit_paid", "finished", "closed"] as const) {
+      expect(reminderMessage({ ...base, status, client: { name: "Condominio Las Torres" } }, url)).toMatch(/^Hola Condominio Las Torres[.,] /);
+    }
+    const m = reminderMessage({ ...base, status: "closed", client: { name: "Constructora Vega S.A. de C.V." } }, url);
+    expect(m).toMatch(/^Hola Constructora Vega S\.A\. de C\.V\. Ya /);
+  });
+
+  it.each([
+    ["Condominio Las Torres", "Hola Condominio, le comparto", "Hola Condominio Las Torres, le comparto"],
+    ["Condominio Las Torres", "Buenas tardes, condominio Las: le comparto", "Buenas tardes, Condominio Las Torres: le comparto"],
+    ["Condominio Las Torres", "Hola Condominio Las Torres, le comparto", "Hola Condominio Las Torres, le comparto"],
+    ["Condominio Las Torres", "Hola, le comparto la del Condominio", "Hola, le comparto la del Condominio"],
+    ["Condominio Las Torres", "Hola Condominios, le comparto", "Hola Condominios, le comparto"],
+    ["Roberto Salas", "Hola Roberto, le comparto", "Hola Roberto, le comparto"],
+    ["Sra. Laura Mendoza", "Hola Sra. Mendoza, le comparto", "Hola Sra. Mendoza, le comparto"],
+    ["", "Hola, le comparto", "Hola, le comparto"],
+  ])("the first message to %s, saved as «%s»", (name, message, expected) => {
+    const sent = quoteMessage(makeQuote({ client: { name, phone: "", address: "" }, message }), url);
+    expect(sent.split("\n")[0]).toBe(expected);
   });
 
   it("trims a very long description", () => {
