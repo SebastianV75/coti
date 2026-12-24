@@ -45,6 +45,7 @@ Once signed in, Coti is used like an app, not like a web page. Each screen is of
 - **One quote, one way in.** On `/nueva` the microphone is the center of the screen; writing and photos go below, in one card, without step numbers: any of the three is enough. The example is a plain line above.
 - **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On a quote it is the height of its actions bar, and on the other screens without a section bar, 0.
 - **On phones the document goes before the actions.** A quote (`/cotizacion/[id]`) opens with the name, what comes next and the ticket. The actions go in a bar fixed to the bottom (`data-slot="action-bar"`): the blue one, at most one secondary, and "Más", with words and not dots, which opens a sheet with the rest. `Action` says which ones stay in the bar; the list is written once. A label that does not fit goes to a second line, it is never cut. From `lg` everything is in the card next to the ticket.
+- **"Atrás" closes what is open.** With a `Sheet` or an `AlertDialog` open, the phone's back button closes only the one on top, like Escape. Both already do it (`lib/client/back-closes.ts`); screens add nothing.
 - **Safe areas.** The top bar adds `env(safe-area-inset-top)` and the bottom one `env(safe-area-inset-bottom)`.
 
 ### Desktop
