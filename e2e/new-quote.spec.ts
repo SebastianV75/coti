@@ -506,6 +506,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await page.getByRole("button", { name: "Terminar grabación" }).click();
     };
     const failed = page.getByRole("alert").filter({ hasText: "No pude escuchar tu nota de voz" });
+    const done = page.getByRole("complementary").getByText("Listo", { exact: true });
     const skip = page.getByRole("button", { name: "Seguir sin la nota de voz" });
 
     // Only the voice: there is nothing to go on with.
@@ -519,7 +520,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText("Borrador recuperado.")).toBeVisible();
     heard = true;
     await generate(page).click();
-    await waitForQuote(page);
+    await expect(done).toBeVisible();
     expect(sent.map((s) => s.voice)).toEqual([true, true]);
     expect(new Set(sent.map((s) => s.key)).size).toBe(1);
 
@@ -537,7 +538,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     expect(button!.x).toBeCloseTo(notice!.x, 0);
     await expectNoHorizontalOverflow(page);
     await skip.click();
-    await waitForQuote(page);
+    await expect(done).toBeVisible();
     expect(sent.slice(2).map((s) => s.voice)).toEqual([true, false]);
     expect(sent[2].key).toBe(sent[3].key);
     expect(await countWith(page, note)).toBe(1);
