@@ -154,4 +154,4 @@ Before creating something, check whether it already exists:
 
 ## Before finishing
 
-`pnpm lint`, `pnpm typecheck` and `pnpm test`. If the interface changed, also `pnpm test:e2e`, which includes accessibility on desktop and phone.
+`pnpm lint`, `pnpm typecheck` and `pnpm test`. If the interface changed, also the E2E specs of that flow and `e2e/a11y.spec.ts`, on desktop and phone.

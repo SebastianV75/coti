@@ -5,7 +5,9 @@ inputs:
     description: Restore and save .next/cache so `next build` recompiles only what changed.
     default: "false"
   playwright:
-    description: Cache Chromium and install it with its system libraries.
+    description: >-
+      Chromium for Playwright: "shell" is the headless one, enough for the smoke tests; "full" adds the complete
+      browser that e2e/pwa.spec.ts needs for notifications.
     default: "false"
 runs:
   using: composite
@@ -24,12 +26,8 @@ runs:
         # A new key per source change; restore-keys picks the latest cache of the same lockfile.
         key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'public/**', 'assets/**', 'next.config.ts', 'proxy.ts') }}
         restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-    - if: inputs.playwright == 'true'
-      uses: actions/cache@v6
-      with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-    # With the cache hit the browser is not downloaded again; the system libraries are still installed.
-    - if: inputs.playwright == 'true'
-      run: pnpm exec playwright install --with-deps chromium
+    # Not cached: the download takes a few seconds, and one copy per PR filled the 10 GB of cache of the repo. Its system
+    # libraries already come in ubuntu-latest; installing them again took from seconds to minutes.
+    - if: inputs.playwright != 'false'
+      run: pnpm exec playwright install ${{ inputs.playwright == 'shell' && '--only-shell' || '' }} chromium
       shell: bash
