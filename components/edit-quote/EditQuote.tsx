@@ -150,7 +150,7 @@ export default function EditQuote({
     if (firstItem) return document.getElementById(firstItem)?.focus();
     if (!p.hasChanges && changedItems.length === 0) return close();
 
-    const pick = (fields: FieldKey[]) => (fields.length ? Object.fromEntries(fields.map((c) => [c, details[c]])) : undefined);
+    const pick = (fields: FieldKey[], from = details) => (fields.length ? Object.fromEntries(fields.map((c) => [c, from[c]])) : undefined);
     setBusy(true);
     setFailure(null);
     const r = await saveChanges(quote.id, {
@@ -162,6 +162,8 @@ export default function EditQuote({
             job: pick(changedItems.filter((c) => !FROM_CLIENT.includes(c))),
           }
         : undefined,
+      // The page may be an old one that the browser kept: the server is the one that knows if they changed.
+      before: pick(changedItems, base),
     });
     setBusy(false);
     if ("error" in r) {

@@ -244,11 +244,15 @@ export type EditedDetails = z.infer<typeof editedDetailsSchema>;
 /**
  * Edit the quote: the line items, the discount, the details or all in a single save. `discount: null` removes it.
  * `version` is the `priceVersion` the owner was looking at: if the prices changed meanwhile, nothing is saved.
+ * `before` is what each corrected detail said in their form: if it says something else now, nothing is saved either.
  */
 export const editQuoteBodySchema = z
   .strictObject(
     {
       details: editedDetailsSchema.optional(),
+      before: z
+        .partialRecord(z.enum(["name", "phone", "address", "description", "timing", "notes"]), z.string().max(TEXT_LIMITS.notes))
+        .optional(),
       lineItems: z
         .array(editedLineItemSchema, messages("Las partidas deben ser una lista."))
         .min(1, "La cotización necesita al menos una partida.")

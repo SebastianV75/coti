@@ -52,7 +52,7 @@ function respond(result: ActionResult, invalid: string | ((r: Failure) => string
     return NextResponse.json({ quote: noCosts(result.quote), ...(result.concepts ? { concepts: result.concepts } : {}) });
   }
   if (result.reason === "change") {
-    return errorResponse("Los precios de esta cotización cambiaron mientras la editabas. Recarga la página para ver los de ahora.", 409);
+    return errorResponse("Esta cotización cambió mientras la editabas. Recarga la página para ver la de ahora.", 409);
   }
   if (result.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
   return errorResponse(typeof invalid === "string" ? invalid : invalid(result), 400);

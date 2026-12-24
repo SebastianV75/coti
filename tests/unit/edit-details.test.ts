@@ -149,3 +149,33 @@ describe("PATCH /api/quotes/[id] · edit details", () => {
     expect(await readStored("ed")).toEqual(before);
   });
 });
+
+describe("PATCH /api/quotes/[id] · details changed elsewhere", () => {
+  const details = { client: { name: "Lorena Díaz" } };
+
+  it("does not replace a detail that is no longer the one it was written over", async () => {
+    const quote = await save(makeQuote());
+    expect((await patch(quote.id, { details: { client: { name: "Laura Ríos" }, job: { notes: "Tocar el timbre" } } })).status).toBe(200);
+    const r = await patch(quote.id, { details, before: { name: quote.client.name } });
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as { error: string }).error).toMatch(/cambió mientras la editabas/);
+    expect((await readStored(quote.id))!.client.name).toBe("Laura Ríos");
+  });
+
+  it("saves it if what changed is another detail, or if it already says that because the answer was lost", async () => {
+    const quote = await save(makeQuote());
+    await patch(quote.id, { details: { job: { notes: "Tocar el timbre" } } });
+    const body = { details, before: { name: quote.client.name } };
+    expect((await patch(quote.id, body)).status).toBe(200);
+    expect((await patch(quote.id, body)).status).toBe(200);
+    expect((await readStored(quote.id))!.client.name).toBe("Lorena Díaz");
+  });
+
+  it("the phone is compared as it is shown in the form", async () => {
+    const quote = await save(makeQuote());
+    await patch(quote.id, { details: { client: { phone: "33 1234 5678" } } });
+    const phone = (after: string, before: string) => patch(quote.id, { details: { client: { phone: after } }, before: { phone: before } });
+    expect((await phone("55 9876 5432", "33 1234 5678")).status).toBe(200);
+    expect((await phone("55 1111 2222", "33 1234 5678")).status).toBe(409);
+  });
+});

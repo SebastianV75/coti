@@ -9,7 +9,7 @@ import { MAX_PREVIOUS_QUOTES, previousClients, type PreviousClient } from "./pre
 import { standardMessage } from "./pricing";
 import { getDb, type Executor } from "./db/client";
 import { quotes, businesses } from "./db/schema";
-import { applyDetails } from "./edit-details";
+import { applyDetails, detailsConflict } from "./edit-details";
 import { applyPrices, editableLineItems } from "./edit-line-items";
 import { AppError } from "./errors";
 import { folioOf } from "./folio";
@@ -595,13 +595,14 @@ export async function completeClientDetails(
 export async function editQuote(
   businessId: string,
   id: string,
-  { lineItems, details, discount, version }: EditQuoteBody,
+  { lineItems, details, before, discount, version }: EditQuoteBody,
   catalog: readonly PriceEntry[]
 ): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q) => {
     if (!editableLineItems(q.status)) return null;
     // Line items go by position: with other ones underneath, a price would land on the wrong concept.
     if (version !== undefined && version !== priceVersion(q)) return "change";
+    if (details && before && detailsConflict(q, details, before)) return "change";
     const withDetails = details ? applyDetails(q, details) : {};
     const prices = lineItems || discount !== undefined ? applyPrices({ ...q, ...withDetails }, { lineItems, discount }, catalog) : {};
     return { ...withDetails, ...prices };
