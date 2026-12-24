@@ -1125,8 +1125,10 @@ test.describe("Nueva cotización: nothing is lost", () => {
     allowConsole.push(/status of 500/);
     let answer: () => void = () => {};
     const wait = new Promise<void>((resolve) => (answer = resolve));
+    let sent = 0;
     await page.route("**/api/quotes", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
+      sent++;
       await wait;
       await route.fulfill({ status: 500, json: { error: "Algo salió mal de nuestro lado." } });
     });
@@ -1139,6 +1141,13 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(pending(page)).toContainText("No se pudo armar");
     await expect(pending(page)).toContainText("Poner azulejo en el baño de Irma");
     await expect(page.getByLabel("O escríbelo")).toHaveValue("Podar el jardín de Óscar");
+
+    // Opening the app again does not resend it: the server already answered, and each attempt may spend an AI use.
+    await page.reload();
+    await expect(pending(page)).toContainText("No se pudo armar");
+    await expect(pending(page)).toContainText("Algo salió mal de nuestro lado.");
+    await page.waitForLoadState("networkidle");
+    expect(sent).toBe(1);
   });
 
   test("without signal it stays waiting, frees the form and goes out on its own when it returns", async ({ page, context, allowConsole }) => {
