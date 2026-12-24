@@ -16,7 +16,8 @@ vi.mock("@/lib/client/local-db", () => ({
     for (const [k, v] of entries) if (v === undefined) disk.delete(k);
     else disk.set(k, v);
   },
-  readAll: async (prefix: string) => [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]),
+  // A copy, like the browser's: changing what was read does not change what is saved.
+  readAll: async (prefix: string) => [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), { ...(v as object) }]),
 }));
 
 const nav = { onLine: true };
@@ -352,6 +353,17 @@ describe("outbox", () => {
       expect(server).toHaveBeenCalledTimes(2);
     });
 
+    it("opening the app again and again after that does not put it off either", async () => {
+      await turnedDown(503, { error: "Coti está ocupado." });
+      vi.setSystemTime(Date.now() - 60 * 24 * 3600_000);
+      const first = await reopen();
+      await vi.advanceTimersByTimeAsync(first.RETRY_LATER_MS - 10_000);
+      const again = await reopen();
+      server.mockResolvedValueOnce(ready("k1"));
+      await vi.advanceTimersByTimeAsync(again.RETRY_MS);
+      expect(server).toHaveBeenCalledTimes(2);
+    });
+
     it("if it is tried again and the answer is lost, it goes out on its own: the quote may already exist", async () => {
       await turnedDown();
       const outbox = await reopen();
@@ -380,6 +392,8 @@ describe("outbox", () => {
       await opened;
       expect((await reopen()).getPending()).toEqual([]);
       expect(server).toHaveBeenCalledTimes(2);
+      // Its key is the one of the client's link: it does not stay on the phone.
+      expect(disk.size).toBe(0);
     });
 
     it.each([401, 409])("a %i is about the account that is open: with the right one it goes out on its own, once", async (status) => {
@@ -392,9 +406,15 @@ describe("outbox", () => {
       expect(server).toHaveBeenCalledTimes(2);
     });
 
-    it("signing out deletes it too", async () => {
+    it("signing out deletes it too, also if the server answers afterwards", async () => {
       const outbox = await turnedDown();
+      let respond: (res: Response) => void = () => {};
+      server.mockReturnValueOnce(new Promise((r) => (respond = r)));
+      const sent = outbox.deliver("k1");
       await outbox.eraseLocalWork();
+      expect(disk.size).toBe(0);
+      respond(answer(500, unheard));
+      await sent;
       expect(disk.size).toBe(0);
     });
   });

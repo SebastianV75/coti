@@ -127,13 +127,20 @@ export async function openOutbox(business: string, ready: (quote: Quote) => void
   );
   if (owner !== business) return;
   const failures = new Map(failed as [string, Pending["failure"]][]);
+  const latest = Date.now() + RETRY_LATER_MS;
+  for (const [key, failure] of failures) {
+    // Another tab sent or deleted the shipment: its key, which is also the client's link, does not stay here.
+    if (!saved.some(([k]) => k === key)) void saveFailure(business, key, undefined);
+    // If the clock of the phone was set back meanwhile, the wait is still at most the usual one.
+    else if (failure?.retryAt && failure.retryAt > latest) {
+      failure.retryAt = latest;
+      void saveFailure(business, key, failure);
+    }
+  }
   const loaded = saved
     .map(([, value]): Pending => {
       const shipment = value as Shipment;
-      const failure = failures.get(shipment.key);
-      // If the clock of the phone was set back meanwhile, the wait is still at most the usual one.
-      if (failure?.retryAt) failure.retryAt = Math.min(failure.retryAt, Date.now() + RETRY_LATER_MS);
-      return { ...shipment, sending: false, failure };
+      return { ...shipment, sending: false, failure: failures.get(shipment.key) };
     })
     .filter((s) => !items.some((i) => i.key === s.key));
   update([...loaded, ...items].sort((a, b) => a.createdAt - b.createdAt));
@@ -225,8 +232,8 @@ async function attemptOf(key: string): Promise<Outcome> {
     // Without the voice note, writing it is a way out.
     const failure: Pending["failure"] = { message, fixable: isFixable(outcome.status) || Boolean(voice), voice };
     if (passing) failure.retryAt = Date.now() + RETRY_LATER_MS;
-    // The screen does not wait for a slow phone to save it.
-    if (!isAboutAccount(outcome.status)) void saveFailure(business, key, failure);
+    // The screen does not wait for a slow phone to save it. What was deleted meanwhile leaves nothing behind.
+    if (!isAboutAccount(outcome.status) && items.some((i) => i.key === key)) void saveFailure(business, key, failure);
     change(key, { sending: false, failure });
     schedule();
   } else {
