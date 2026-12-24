@@ -55,7 +55,7 @@ export default function NavTabs({
     const background = target?.querySelector("[data-backdrop]");
     // Width 0: it is the bar of the other screen size, which is hidden.
     if (!origin?.offsetWidth || !target?.offsetWidth || !background) return;
-    const animation = background.animate(
+    const animation = background.animate?.(
       {
         transform: [
           `translate(${origin.offsetLeft - target.offsetLeft}px, ${origin.offsetTop - target.offsetTop}px) scaleX(${origin.offsetWidth / target.offsetWidth})`,
@@ -64,6 +64,7 @@ export default function NavTabs({
       },
       { duration: DURATION, easing: EASE_OUT }
     );
+    if (!animation) return;
     animation.currentTime = elapsed;
     return () => animation.cancel();
   }, [marked]);
