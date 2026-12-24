@@ -548,6 +548,58 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(failed).toHaveCount(0);
   });
 
+  test("going on without the voice note is remembered if it fails again, until what was captured changes", { tag: "@mobile" }, async ({ page, allowConsole }) => {
+    allowConsole.push(/Failed to load resource/);
+    const sent: { key: string; voice: boolean }[] = [];
+    let works = false;
+    await page.route("**/api/quotes", (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.continue();
+      const voice = request.postDataBuffer()!.includes('name="audio"');
+      sent.push({ key: request.headers()["idempotency-key"], voice });
+      if (works) return route.continue();
+      // With the voice, it cannot be heard. Without it, what fails is the AI.
+      const answer = voice ? { error: "No pude escuchar tu nota de voz.", voice: true } : { error: "La IA no respondió." };
+      return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify(answer) });
+    });
+    const skip = page.getByRole("button", { name: "Seguir sin la nota de voz" });
+    const said = page.getByText("Se arma sin la nota de voz. Para usarla, graba otra.");
+    const aiFailed = page.getByRole("alert").filter({ hasText: "La IA no respondió." });
+
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    const note = page.getByLabel("O escríbelo");
+    await note.fill("Resanar la cochera de Martha, 12 metros");
+    await generate(page).click();
+    await expect(said).toHaveCount(0);
+    await skip.click();
+    await expect(aiFailed).toBeVisible();
+    await expect(said).toBeVisible();
+    await generate(page).click();
+    await expect.poll(() => sent.length).toBe(3);
+    await expect(aiFailed).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(said).toBeVisible();
+    await generate(page).click();
+    await expect.poll(() => sent.length).toBe(4);
+    await expect(aiFailed).toBeVisible();
+    expect(sent.map((s) => s.voice)).toEqual([true, false, false, false]);
+    expect(new Set(sent.map((s) => s.key)).size).toBe(1);
+
+    // Something else captured is another decision: the voice counts again.
+    await note.fill("Resanar la cochera de Martha, 14 metros");
+    await expect(said).toHaveCount(0);
+    works = true;
+    await generate(page).click();
+    await expect(page.getByRole("complementary").getByText("Listo", { exact: true })).toBeVisible();
+    expect(sent[4].voice).toBe(true);
+    expect(sent[4].key).not.toBe(sent[0].key);
+  });
+
   test("the recovered draft is sent whole, and once generated it does not come back", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);

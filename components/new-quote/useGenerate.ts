@@ -7,6 +7,27 @@ import { useRefresh } from "@/lib/client/refresh";
 import type { AgentProgress, AgentStep, Quote } from "@/lib/types";
 import { handOff, keyOf, retireKey, type Draft } from "@/components/new-quote/capture";
 
+const SKIPPED_KEY = "coti:sin-voz";
+/**
+ * The person chose to go on without the voice note of the input with this key. It lasts as long as that input does,
+ * also after leaving the screen or reloading: any change gives it another key, and the voice counts again.
+ */
+let skipped: string | null = null;
+export function skipVoiceOf(key: string) {
+  skipped = key;
+  try {
+    localStorage.setItem(SKIPPED_KEY, key);
+  } catch {
+    // Without storage it is remembered until the page is closed.
+  }
+}
+function skipsVoice(key: string): boolean {
+  try {
+    skipped ??= localStorage.getItem(SKIPPED_KEY);
+  } catch {}
+  return skipped === key;
+}
+
 export type Phase = "idle" | "working" | "done" | "error";
 
 /** What is happening right now. `send`: the photos and the voice are on their way and the server has not said anything yet. */
@@ -64,14 +85,29 @@ export function useGenerate({
     };
   }, []);
 
-  /** `skipVoice`: only because the person chose it. The voice note stays in what was captured until there is a quote. */
-  const generate = async (skipVoice = false) => {
+  // For the screen to say it: what is captured has a voice note that will not be sent.
+  const [voiceSkipped, setVoiceSkipped] = useState(false);
+  useEffect(() => {
+    // While it is on its way, the form may be mixing it with the next job: its key is not asked for.
+    if (phase === "working") return;
+    // Not while rendering: asking for the key gives one to what is captured.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setVoiceSkipped(draft.audio !== null && skipsVoice(keyOf(draft)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature, phase]);
+
+  /** `skip`: only because the person chose it. The voice note stays in what was captured until there is a quote. */
+  const generate = async (skip = false) => {
     if (submitting.current) return;
     if (getPending().length >= MAX_PENDING) {
       setError(`Ya tienes ${MAX_PENDING} cotizaciones por mandar. Espera a que salgan o descarta una.`);
       return;
     }
     submitting.current = true;
+    // The same input always goes with the same key: if the server did finish, it is not built twice.
+    const key = keyOf(draft);
+    if (skip) skipVoiceOf(key);
+    const skipVoice = skipsVoice(key);
     setPhase("working");
     setError(null);
     setVoiceFailed(false);
@@ -89,8 +125,6 @@ export function useGenerate({
       else setSteps((done) => [...done, progress.done]);
     };
 
-    // The same input always goes with the same key: if the server did finish, it is not built twice.
-    const key = keyOf(draft);
     const outcome = await send(business, { ...draft, key, createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice }, handOff(key), onProgress);
     // No signal, or an answer that passes on its own (Coti is full, a Wi-Fi sign-in page): it stays in the outbox.
     const waits = outcome.type === "offline" || (outcome.type === "rejected" && outcome.passing);
@@ -150,6 +184,7 @@ export function useGenerate({
     error,
     voiceFailed,
     withoutVoice,
+    voiceSkipped,
     /** What is on screen was already handed over: another tap would only create a duplicate. */
     handedOff: sentSignature === signature,
     /** What was handed over is still in the outbox. False as soon as it goes back to being the draft on screen. */

@@ -102,7 +102,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     },
     onOvertaken: clearHandedOver,
   });
-  const { phase, error, voiceFailed, handedOff, generate, clearError } = generation;
+  const { phase, error, voiceFailed, voiceSkipped, handedOff, generate, clearError } = generation;
 
   const applyDraft = (draft: Draft) => {
     photoState.restore(draft.photos);
@@ -355,6 +355,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
                       ? "Preparando las fotos…"
                 : alreadyGenerated
                   ? "Ya está lista. Cambia las fotos o las notas para armar otra."
+                  : voiceSkipped
+                  ? "Se arma sin la nota de voz. Para usarla, graba otra."
                   : ready
                   ? "Tarda unos segundos."
                   : "Con tu voz, un texto o una foto basta."}
