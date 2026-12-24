@@ -1,4 +1,5 @@
 import { removeMissing, startsWithTitle } from "./client-details";
+import { completeGreeting } from "./follow-up";
 import { standardMessage } from "./pricing";
 import type { EditedDetails } from "./schemas";
 import type { Quote } from "./types";
@@ -46,10 +47,12 @@ export function applyDetails(
   const standard = () => standardMessage(client.name, job.description);
 
   let message = quote.message;
+  // What the client would receive: a quote from before may have its greeting cut short.
+  const sent = completeGreeting(message, quote.client.name);
   // The usual message follows the details; one written by the AI is only corrected.
-  if (job.description !== quote.job.description || message === standardMessage(quote.client.name, quote.job.description)) message = standard();
+  if (job.description !== quote.job.description || sent === standardMessage(quote.client.name, quote.job.description)) message = standard();
   else if (client.name !== quote.client.name) {
-    message = renameInMessage(message, quote.client.name, client.name) ?? standard();
+    message = renameInMessage(sent, quote.client.name, client.name) ?? standard();
   }
 
   return {

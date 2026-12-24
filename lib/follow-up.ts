@@ -209,33 +209,49 @@ const NOT_A_PERSON = new RegExp(
     "iglesia|parroquia|templo|capilla|ayuntamiento|municipio|gobierno|secretaria",
   ].join("|")})\\b`
 );
+/**
+ * "Torres del Valle", "Lomas del Bosque": these words are also surnames, so they name a place only when "de" or
+ * "del" follows. Someone's first name never goes here: "Rosa del Valle" is a person.
+ */
+const PLACE_WITH_DE =
+  /^(?:torres|villas?|valles?|lomas?|bosques?|jardin(?:es)?|fuentes?|arcos|prados?|campos?|lagos?|montes?|colinas?|cumbres|puertas?|portal(?:es)?|rincon(?:es)?|rinconada|paseos?|mirador|hacienda|rancho|quintas?|real) del? /;
+/** Start of a surname like "de la Torre", "De León" or "del Valle": on its own it says nothing. */
+const SURNAME_PARTICLE = /^(?:del|de(?: (?:las?|los))?) (?=\S)/;
 /** "S.A. de C.V.", "S. de R.L."; "S.C." and "A.C." only at the end, because they could be initials. */
 const COMPANY_TYPE = /\bs\.?a\.?\b|\bde c\.?v\.?\b|\bs\.? ?de ?r\.? ?l\b|\b[sa]\.? ?c\.?$/;
 
-/** "Roberto Salas" → "Roberto"; "Sr. Roberto Salas" → "Sr. Roberto"; one that is not a person ("Condominio Las Torres") is left whole. */
+/**
+ * "Roberto Salas" → "Roberto"; "Sr. Roberto Salas" → "Sr. Roberto"; "Sra. de la Torre" keeps its whole surname;
+ * one that is not a person ("Condominio Las Torres") is left whole.
+ */
 export function greetingName(name: string): string {
   const n = (name ?? "").trim().replace(/\s+/g, " ");
   if (!n) return "";
   const plain = n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (NOT_A_PERSON.test(plain) || COMPANY_TYPE.test(plain)) return n;
-  return n.split(" ").slice(0, startsWithTitle(n) ? 2 : 1).join(" ");
+  if (NOT_A_PERSON.test(plain) || COMPANY_TYPE.test(plain) || PLACE_WITH_DE.test(plain)) return n;
+  const title = startsWithTitle(n) ? 1 : 0;
+  const particle = plain.split(" ").slice(title).join(" ").match(SURNAME_PARTICLE)?.[0].trim().split(" ").length ?? 0;
+  return n.split(" ").slice(0, title + particle + 1).join(" ");
 }
 
 const GREETING = /^¡?(?:hola|buen(?:os|as)?\s+(?:d[ií]as?|tardes?|noches?)|estimad[oa]s?)[\s,]+/i;
 
 /**
- * The saved message with the greeting of a client that is not a person completed: "Hola Condominio, …" →
- * "Hola Condominio Las Torres, …". The AI writes that text, and quotes already saved carry it too, so it is
- * corrected when it is sent. A message to a person is not touched.
+ * The saved message with a greeting that was cut short completed: "Hola Condominio, …" → "Hola Condominio Las
+ * Torres, …", "Hola Sra. de, …" → "Hola Sra. de la Torre, …". The AI writes that text, and quotes already saved carry
+ * it too, so it is corrected when it is sent. Any other message to a person is not touched.
  */
 export function completeGreeting(message: string, name: string): string {
   const whole = greetingName(name);
   const words = whole.split(" ");
   const start = message.match(GREETING)?.[0];
-  if (!start || words.length < 2 || startsWithTitle(whole)) return message;
+  // After a title, only a surname cut at its "de" is completed: "Sra. Mendoza" is a good greeting for "Sra. Laura Mendoza".
+  const titled = startsWithTitle(whole);
+  if (!start || words.length < (titled ? 3 : 2)) return message;
   const rest = message.slice(start.length);
-  for (let n = words.length; n > 0; n--) {
+  for (let n = words.length; n > (titled ? 1 : 0); n--) {
     const part = words.slice(0, n).join(" ");
+    if (titled && /^\s+[\p{L}\p{N}]/u.test(rest.slice(part.length))) continue;
     if (rest.toLowerCase().startsWith(part.toLowerCase()) && !/^[\p{L}\p{N}]/u.test(rest.slice(part.length))) {
       return `${start}${whole}${rest.slice(part.length)}`;
     }
