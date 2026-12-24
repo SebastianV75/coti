@@ -113,7 +113,8 @@ jobs:
             type=ref,event=branch
             type=raw,value=dev,enable=${{ github.event_name == 'pull_request' }}
             type=sha,format=short
-      # Without cache on purpose: exporting and downloading the layers takes longer than building them (docs/ci.md).
+      # The cache travels inside the published images (inline): only their last layers, such as ffmpeg, which the server
+      # then does not pull again. Exporting every layer to the Actions cache took longer than building them.
       - uses: docker/build-push-action@v7
         with:
           context: .
@@ -124,6 +125,10 @@ jobs:
             NEXT_PUBLIC_POSTHOG_KEY=${{ github.ref_name == 'main' && vars.POSTHOG_KEY || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: |
+            type=registry,ref=ghcr.io/sebastianv75/coti:main
+            type=registry,ref=ghcr.io/sebastianv75/coti:dev
+          cache-to: type=inline
 
   deploy:
     name: Notify Coolify
