@@ -92,6 +92,15 @@ describe("reloading while it is being sent", () => {
     expect(form.voice).toBeNull();
     expect(server.sent[1]).toEqual({ ...IRMA, key: server.sent[0].key });
   });
+
+  it("with only a photo of the next job added, the text and voice of the first one do not come back with it", async () => {
+    const page = await openPage();
+    await captureIrma(page);
+    serverWaits();
+    await page.tap(GENERATE);
+    await page.addPhotos("jardin.jpg");
+    expect(await (await openPage()).form()).toEqual({ ...EMPTY, photos: ["jardin.jpg"] });
+  });
 });
 
 describe("when the server rejects it", () => {
@@ -203,6 +212,18 @@ describe("when the server rejects it", () => {
     await page.tap(GENERATE);
     expect(await page.form()).toEqual(IRMA);
     expect(page.text()).toContain("Este teléfono no dejó guardar el borrador.");
+  });
+
+  it("if the phone had no space for the shipment, the draft is still there after a reload", async () => {
+    const page = await openPage();
+    await captureIrma(page);
+    phone.refuses = (key) => key.startsWith("outbox/");
+    server.reply = async () => REJECTED;
+    await page.tap(GENERATE);
+    expect(await page.form()).toEqual(IRMA);
+    const again = await openPage();
+    expect(await again.form()).toEqual(IRMA);
+    expect(again.waiting()).toEqual([]);
   });
 });
 
