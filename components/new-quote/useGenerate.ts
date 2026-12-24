@@ -39,6 +39,9 @@ export function useGenerate({
   const [quote, setQuote] = useState<Quote | null>(null);
   const [demo, setDemo] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** What failed was hearing the voice note: the person can go on without it. */
+  const [voiceFailed, setVoiceFailed] = useState(false);
+  const [withoutVoice, setWithoutVoice] = useState(false);
   // Which photos, audio and note were handed to the outbox: without changes they are not a draft nor are they sent again.
   const [sentSignature, setSentSignature] = useState<string | null>(null);
 
@@ -61,7 +64,8 @@ export function useGenerate({
     };
   }, []);
 
-  const generate = async () => {
+  /** `skipVoice`: only because the person chose it. The voice note stays in what was captured until there is a quote. */
+  const generate = async (skipVoice = false) => {
     if (submitting.current) return;
     if (getPending().length >= MAX_PENDING) {
       setError(`Ya tienes ${MAX_PENDING} cotizaciones por mandar. Espera a que salgan o descarta una.`);
@@ -70,6 +74,8 @@ export function useGenerate({
     submitting.current = true;
     setPhase("working");
     setError(null);
+    setVoiceFailed(false);
+    setWithoutVoice(skipVoice);
     setSteps([]);
     setQuote(null);
     setDoing("send");
@@ -85,7 +91,7 @@ export function useGenerate({
 
     // The same input always goes with the same key: if the server did finish, it is not built twice.
     const key = keyOf(draft);
-    const outcome = await send(business, { ...draft, key, createdAt: Date.now(), note: draft.note.trim() }, handOff(key), onProgress);
+    const outcome = await send(business, { ...draft, key, createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice }, handOff(key), onProgress);
     // No signal, or an answer that passes on its own (Coti is full, a Wi-Fi sign-in page): it stays in the outbox.
     const waits = outcome.type === "offline" || (outcome.type === "rejected" && outcome.passing);
     if (waits || outcome.type === "ready") retireKey(key);
@@ -127,7 +133,10 @@ export function useGenerate({
     await discard(key);
     if (!mounted.current) return;
     release();
-    setError(`${outcome.message} Toca “Generar cotización” otra vez.`);
+    const voice = outcome.type === "rejected" && Boolean(outcome.voice);
+    setVoiceFailed(voice);
+    // With the same recording it would fail again: the message already says what to do.
+    setError(voice && outcome.status === 422 ? outcome.message : `${outcome.message} Toca “Generar cotización” otra vez.`);
     setPhase("error");
   };
 
@@ -139,6 +148,8 @@ export function useGenerate({
     quote,
     demo,
     error,
+    voiceFailed,
+    withoutVoice,
     /** What is on screen was already handed over: another tap would only create a duplicate. */
     handedOff: sentSignature === signature,
     /** What was handed over is still in the outbox. False as soon as it goes back to being the draft on screen. */
@@ -151,6 +162,9 @@ export function useGenerate({
       setSteps([]);
       setSentSignature(null);
     },
-    clearError: () => setError(null),
+    clearError: () => {
+      setError(null);
+      setVoiceFailed(false);
+    },
   };
 }

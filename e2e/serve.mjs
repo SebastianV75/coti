@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const app = path.resolve(".next/standalone");
-// What the Dockerfile copies next to the server, except local Whisper: the tests do not transcribe. Each build starts from an empty folder, so what is already
+// What the Dockerfile copies next to the server. Each build starts from an empty folder, so what is already
 // there is of this build, and another server may be using it.
 for (const dir of [".next/static", "public", "drizzle"]) cpSync(dir, path.join(app, dir), { recursive: true, force: false });
 

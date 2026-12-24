@@ -1,7 +1,7 @@
 import { eq, lt, sql, type SQL } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { runs, businesses } from "../db/schema";
-import { AppError, loggable } from "../errors";
+import { AppError, VoiceError, loggable } from "../errors";
 import { securityConfig } from "./config";
 
 /**
@@ -11,7 +11,7 @@ import { securityConfig } from "./config";
  *   use a part of the app's cap: newly created accounts do not exhaust it for the others.
  *   It is counted in Postgres, so a restart or a deploy does not reset it to zero.
  * - Concurrency: few runs at once and a short queue with a maximum wait time,
- *   so transcription does not overload the machine, with a cap of slots per business so that
+ *   so a burst does not use up the AI services, with a cap of slots per business so that
  *   a single one does not hog the slots or the queue. It is per process on purpose.
  */
 
@@ -21,7 +21,7 @@ const DAY = 24 * HOUR;
 export const NEW_BUSINESS_MS = 7 * DAY;
 
 type Scope = "business" | "businessHour" | "hour" | "day";
-export type Reservation = { ok: true } | { ok: false; scope: Scope; retryAfter: number };
+export type Reservation = { ok: true; id: number } | { ok: false; scope: Scope; retryAfter: number };
 export type RunLimits = {
   perBusinessDay: number;
   perHour: number;
@@ -91,8 +91,8 @@ export async function reserveRun(businessId: string, limits: RunLimits, now = ne
       // shortcut: retryAfter uses the oldest run; if the cap was lowered below the current count it may be early.
       if (n >= max) return { ok: false as const, scope, retryAfter: Math.max(1, Math.ceil(((oldest ?? nowMs) + window - nowMs) / 1000)) };
     }
-    await tx.insert(runs).values({ businessId, createdAt: now });
-    return { ok: true as const };
+    const [run] = await tx.insert(runs).values({ businessId, createdAt: now }).returning({ id: runs.id });
+    return { ok: true as const, id: run.id };
   });
   if (Math.random() < PURGE_PROBABILITY) await purgeOldRuns(now).catch((e) => console.error("[coti] could not clean up runs:", loggable(e)));
   return result;
@@ -184,7 +184,8 @@ export function semaphore(): Semaphore {
 /**
  * Runs `fn` respecting the spending cap and concurrency.
  * Throws AppError 429 (cap) or 503 (busy) with Retry-After and a message in Spanish.
- * The run is counted when it gets a slot, even if it fails afterwards: the AI may have charged anyway.
+ * The run is counted when it gets a slot, even if it fails afterwards: the AI may have charged anyway. Except if the
+ * voice note could not be heard: Claude was not called, and trying again must not use up the person's day.
  */
 export async function guardAgentRun<T>(businessId: string, fn: () => Promise<T>): Promise<T> {
   const { agent } = securityConfig();
@@ -202,7 +203,12 @@ export async function guardAgentRun<T>(businessId: string, fn: () => Promise<T>)
       newBusinessShare: agent.newBusinessPct / 100,
     });
     if (!r.ok) throw new AppError(BUDGET_MESSAGE[r.scope], 429, { "Retry-After": String(r.retryAfter) });
-    return await fn();
+    return await fn().catch(async (err) => {
+      if (err instanceof VoiceError) {
+        await getDb().delete(runs).where(eq(runs.id, r.id)).catch((e) => console.error("[coti] could not give back a run:", loggable(e)));
+      }
+      throw err;
+    });
   } finally {
     release();
   }

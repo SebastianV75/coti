@@ -102,7 +102,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     },
     onOvertaken: clearHandedOver,
   });
-  const { phase, error, handedOff, generate, clearError } = generation;
+  const { phase, error, voiceFailed, handedOff, generate, clearError } = generation;
 
   const applyDraft = (draft: Draft) => {
     photoState.restore(draft.photos);
@@ -308,7 +308,14 @@ export default function NewQuote({ business, initialExample }: { business: strin
           {error && (
             <Alert variant="destructive" className="animate-rise">
               <TriangleAlertIcon />
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>
+                {error}
+                {voiceFailed && audio && (photos.length > 0 || note.trim() !== "") && (
+                  <Button type="button" variant="outline" size="sm" className="mt-2 h-11" disabled={recording || settling} onClick={() => void generate(true)}>
+                    Seguir sin la nota de voz
+                  </Button>
+                )}
+              </AlertDescription>
             </Alert>
           )}
           <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center", fixedBar && "max-sm:gap-1.5")}>
@@ -318,7 +325,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
               size="lg"
               // With the quote ready, the next step is the ticket: this one drops to secondary.
               variant={phase === "done" ? "outline" : "default"}
-              onClick={generate}
+              onClick={() => void generate()}
               disabled={!ready || busy || alreadyGenerated || recording || settling}
               aria-busy={busy}
               aria-describedby="generate-help"

@@ -245,6 +245,34 @@ describe("outbox", () => {
     expect(disk.size).toBe(0);
   });
 
+  it("a voice note that could not be heard waits for the person: again with it or, if they say so, without it", async () => {
+    let outbox = await load();
+    await outbox.openOutbox("b1", vi.fn());
+    const audio = new Blob(["voz"], { type: "audio/webm" });
+    const sentAudio = (call: number) => (server.mock.calls[call][1].body as FormData).has("audio");
+    server.mockImplementation(async () => answer(500, { error: "No pude escuchar tu nota de voz.", voice: true }));
+    expect(await outbox.send("b1", { ...shipment("k1"), audio })).toMatchObject({ type: "rejected", voice: true, passing: false });
+    outbox.release();
+    expect(outbox.getPending()[0].failure).toEqual({ message: "No pude escuchar tu nota de voz.", voice: true, fixable: true });
+    await vi.advanceTimersByTimeAsync(outbox.RETRY_LATER_MS * 2);
+    expect(server).toHaveBeenCalledOnce();
+    await outbox.deliver("k1");
+    expect([sentAudio(0), sentAudio(1)]).toEqual([true, true]);
+
+    // Without signal the choice is kept, also after a reload, and the recording is not deleted until there is a quote.
+    server.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect((await outbox.deliverWithoutVoice("k1")).type).toBe("offline");
+    expect(disk.get("outbox/b1/k1")).toMatchObject({ audio, withoutVoice: true });
+    expect(disk.get("outbox/b1/k1")).not.toHaveProperty("failure");
+    outbox = await load();
+    server.mockImplementation(async () => ready("k1"));
+    await outbox.openOutbox("b1", vi.fn());
+    expect(server).toHaveBeenCalledTimes(4);
+    expect([sentAudio(2), sentAudio(3)]).toEqual([false, false]);
+    expect(new Set([0, 1, 2, 3].map(keyOf))).toEqual(new Set(["k1"]));
+    expect(disk.size).toBe(0);
+  });
+
   it("a photo that weighs too much for the proxy is not resent on its own", async () => {
     disk.set("outbox/b1/k1", shipment("k1"));
     const outbox = await load();

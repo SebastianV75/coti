@@ -19,6 +19,8 @@ export type Shipment = {
   seconds: number;
   note: string;
   example: boolean;
+  /** The person chose to go on without the voice note after it could not be heard: it stays here but is not sent. */
+  withoutVoice?: boolean;
 };
 
 export type Pending = Shipment & {
@@ -26,15 +28,16 @@ export type Pending = Shipment & {
   /**
    * The server answered that it cannot. `fixable`: changing what was captured may help. `retryAt`: it is something that
    * passes (Coti is full, a Wi-Fi sign-in page answered instead), so it is resent on its own from then on.
+   * `voice`: what failed was hearing the voice note.
    */
-  failure?: { message: string; fixable: boolean; retryAt?: number };
+  failure?: { message: string; fixable: boolean; voice?: boolean; retryAt?: number };
   /** This phone did not let it be saved: it is lost if the app is closed. */
   unsaved?: boolean;
 };
 
 export type Outcome =
   | { type: "ready"; quote: Quote; demo: boolean }
-  | { type: "rejected"; message: string; status: number; passing: boolean }
+  | { type: "rejected"; message: string; status: number; passing: boolean; voice?: boolean }
   | { type: "offline" };
 
 /** Each one can weigh a few MB. */
@@ -160,6 +163,18 @@ export async function discard(key: string): Promise<void> {
   update(items.filter((i) => i.key !== key));
 }
 
+/** One attempt without the voice note, because the person said so. It is saved first: a resend after a reload does the same. */
+export async function deliverWithoutVoice(key: string): Promise<Outcome> {
+  const item = items.find((i) => i.key === key);
+  if (!item || !owner) return { type: "offline" };
+  change(key, { withoutVoice: true, sending: true });
+  const { createdAt, photos, audio, seconds, note, example } = item;
+  const shipment: Shipment = { key, createdAt, photos, audio, seconds, note, example, withoutVoice: true };
+  // If the phone does not save it, it is still sent.
+  await write([[recordKey(owner, key), shipment]]).catch(() => {});
+  return deliver(key);
+}
+
 /** One attempt. If there is already one under way, it is that one. */
 export function deliver(key: string): Promise<Outcome> {
   const current = inFlight.get(key);
@@ -181,8 +196,9 @@ async function attemptOf(key: string): Promise<Outcome> {
     await discard(key);
     if (key !== foreground) onReady?.(outcome.quote);
   } else if (outcome.type === "rejected") {
-    const { message, passing } = outcome;
-    const failure = { message, fixable: isFixable(outcome.status) };
+    const { message, passing, voice } = outcome;
+    // Without the voice note, writing it is a way out.
+    const failure = { message, fixable: isFixable(outcome.status) || Boolean(voice), voice };
     change(key, { sending: false, failure: passing ? { ...failure, retryAt: Date.now() + RETRY_LATER_MS } : failure });
     schedule();
   } else {
@@ -221,7 +237,7 @@ export async function flush(): Promise<void> {
   }
 }
 
-type Answer = { quote?: Quote; demo?: boolean; error?: string; status?: number };
+type Answer = { quote?: Quote; demo?: boolean; error?: string; status?: number; voice?: boolean };
 
 /** The body as it arrives. Each piece shows the connection is alive, however slow it is. */
 async function* pieces(body: ReadableStream<Uint8Array>, signal: AbortSignal, alive: () => void) {
@@ -260,8 +276,9 @@ async function whole(body: AsyncIterable<string>): Promise<string> {
   return text;
 }
 
-async function post(business: string, { key, photos, audio, note }: Shipment): Promise<Outcome> {
+async function post(business: string, { key, photos, audio: recorded, note, withoutVoice }: Shipment): Promise<Outcome> {
   if (!navigator.onLine) return { type: "offline" };
+  const audio = withoutVoice ? null : recorded;
   const form = new FormData();
   photos.forEach((photo) => form.append("photos", photo));
   if (audio) form.append("audio", audio, audio.type.includes("mp4") ? "nota.m4a" : "nota.webm");
@@ -315,6 +332,7 @@ async function post(business: string, { key, photos, audio, note }: Shipment): P
       status,
       message: message || "Coti no respondió bien. Inténtalo en un momento.",
       passing: !isFixable(status) && (!fromCoti || status === 429 || status === 503),
+      voice: data.voice || undefined,
     };
   }
   track("quote_generated", {

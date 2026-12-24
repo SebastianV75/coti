@@ -11,9 +11,6 @@ for (const file of ["openjpeg_nowasm_fallback.js", "jbig2_nowasm_fallback.js"]) 
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  // Whisper (onnxruntime + sharp) are native binaries: they load from node_modules on the server
-  // and never enter the route bundles or the browser bundle.
-  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "onnxruntime-web", "sharp"],
   poweredByHeader: false,
   // `next dev` would write its own instructions into AGENTS.md on every start.
   agentRules: false,

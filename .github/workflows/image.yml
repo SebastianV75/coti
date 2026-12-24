@@ -115,8 +115,8 @@ jobs:
             type=ref,event=branch
             type=raw,value=dev,enable=${{ github.event_name == 'pull_request' }}
             type=sha,format=short
-      # The cache travels inside the published images (inline): only their last layers, such as ffmpeg, which the server
-      # then does not pull again. Exporting every layer to the Actions cache took longer than building them.
+      # The cache travels inside the published images (inline): only their last layers, which the server then
+      # does not pull again if they did not change. Exporting every layer to the Actions cache took longer than building them.
       - uses: docker/build-push-action@v7
         with:
           context: .

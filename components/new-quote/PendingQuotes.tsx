@@ -2,23 +2,23 @@ import { useSyncExternalStore } from "react";
 import { CloudUploadIcon, TriangleAlertIcon } from "lucide-react";
 import type { Draft } from "@/components/new-quote/capture";
 import ConfirmDiscard from "@/components/new-quote/ConfirmDiscard";
-import { deliver, discard, flush, getNonePending, getPending, subscribePending, type Pending } from "@/lib/client/outbox";
+import { deliver, deliverWithoutVoice, discard, flush, getNonePending, getPending, subscribePending, type Pending } from "@/lib/client/outbox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
 /** "2 fotos · voz de 16 s · “Pintar la sala…”", to tell one from another. */
-function summary({ photos, audio, seconds, note }: Pending): string {
+function summary({ photos, audio, seconds, note, withoutVoice }: Pending): string {
   const parts: string[] = [];
   if (photos.length) parts.push(`${photos.length} ${photos.length === 1 ? "foto" : "fotos"}`);
-  if (audio) parts.push(`voz de ${Math.max(seconds, 1)} s`);
+  if (audio && !withoutVoice) parts.push(`voz de ${Math.max(seconds, 1)} s`);
   if (note) parts.push(`“${note.length > 60 ? `${note.slice(0, 60).trimEnd()}…` : note}”`);
   return parts.join(" · ");
 }
 
-async function retry(key: string) {
+async function retry(key: string, attempt = deliver) {
   // With signal for one, the others go out too.
-  if ((await deliver(key)).type === "ready") void flush();
+  if ((await attempt(key)).type === "ready") void flush();
 }
 
 /** The quotes that were left without signal: what happens to each one and how to send it now. */
@@ -79,6 +79,11 @@ export default function PendingQuotes({
                     "Reintentar ahora"
                   )}
                 </Button>
+                {failure?.voice && (item.photos.length > 0 || item.note) && (
+                  <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => void retry(key, deliverWithoutVoice)}>
+                    Seguir sin la nota de voz
+                  </Button>
+                )}
                 {failure?.fixable && canEdit && (
                   <Button
                     type="button"
