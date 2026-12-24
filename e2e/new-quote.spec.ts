@@ -673,6 +673,65 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(field).toHaveValue(both);
   });
 
+  test("the draft waits for the word a predictive keyboard is writing, and does not repeat it", { tag: "@mobile" }, async ({ page }) => {
+    const field = page.getByLabel("O escríbelo");
+    await page.goto("/nueva");
+    await field.fill("Azotea de Ramiro");
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+
+    const cdp = await page.context().newCDPSession(page);
+    const compose = (text: string) => cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+    let arrive = () => {};
+    const signal = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await page.goto("/nueva", { waitUntil: "commit" });
+    await field.focus();
+    await compose("impe");
+    arrive();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await compose("imperme");
+    await expect(field).toHaveValue("imperme");
+    await cdp.send("Input.insertText", { text: "impermeabilizar" });
+    await expect(field).toHaveValue("Azotea de Ramiro\nimpermeabilizar");
+    await page.keyboard.type(" 62 metros");
+    await expect(field).toHaveValue("Azotea de Ramiro\nimpermeabilizar 62 metros");
+
+    // Leaving in the middle of a word does not lose the draft either.
+    await page.goto("/nueva", { waitUntil: "commit" });
+    await field.focus();
+    await compose("bar");
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.reload();
+    await expect(field).toHaveValue(/^Azotea de Ramiro\nimpermeabilizar 62 metros\nbar/);
+  });
+
+  test("the keyboard can suggest words, and going back the browser does not show the old note even before the page is ready", { tag: "@mobile" }, async ({ page }) => {
+    const field = page.getByLabel("O escríbelo");
+    await page.goto("/nueva");
+    await field.fill("Reja de Celia, cel 33 9999 0000");
+    await expect(field).toHaveAttribute("autocomplete", "on");
+    await page.goto("/precios");
+    let arrive = () => {};
+    const signal = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await page.goBack({ waitUntil: "commit" });
+    await expect(field).toHaveAttribute("autocomplete", "off");
+    // The browser puts old text back when it finishes reading the page.
+    await page.waitForFunction(() => document.querySelector("#written-note") && document.body.innerText.includes("Generar cotización"));
+    await page.waitForTimeout(500);
+    await expect(field).toHaveValue("");
+    arrive();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(field).toHaveValue("Reja de Celia, cel 33 9999 0000");
+  });
+
   for (const off of AUTOCOMPLETE_OFF) {
     test.describe(`going back to the page, with autocomplete="off" ${off}`, { tag: "@mobile" }, () => {
       test.beforeEach(async ({ page }) => {
