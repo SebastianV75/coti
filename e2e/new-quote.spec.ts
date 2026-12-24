@@ -532,6 +532,9 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await generate(page).click();
     await expect(failed).toBeVisible();
     await expectInSight(skip);
+    // On its own line, under the reason.
+    const [notice, button] = await Promise.all([failed.locator("[data-slot=alert-description]").boundingBox(), skip.boundingBox()]);
+    expect(button!.x).toBeCloseTo(notice!.x, 0);
     await expectNoHorizontalOverflow(page);
     await skip.click();
     await waitForQuote(page);

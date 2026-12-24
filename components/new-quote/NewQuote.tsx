@@ -311,7 +311,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
               <AlertDescription>
                 {error}
                 {voiceFailed && audio && (photos.length > 0 || note.trim() !== "") && (
-                  <Button type="button" variant="outline" size="sm" className="mt-2 h-11" disabled={recording || settling} onClick={() => void generate(true)}>
+                  <Button type="button" variant="outline" size="sm" className="mt-2 flex h-11" disabled={recording || settling} onClick={() => void generate(true)}>
                     Seguir sin la nota de voz
                   </Button>
                 )}
