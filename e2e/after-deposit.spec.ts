@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, openMoreActions, settled, test, together } from "./base";
+import { createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, openMoreActions, settled, test, together, whatsAppText } from "./base";
 import { dayText } from "../lib/format";
 import { dayFromNow } from "../lib/job-progress";
 import { pdfText } from "./pdf-text";
@@ -23,8 +23,6 @@ async function reopen(client: Page, id: string) {
   await client.goto("about:blank");
   await client.goto(`/pagar/${id}`);
 }
-
-const message = async (page: Page, name: string) => new URL((await page.getByRole("link", { name }).getAttribute("href"))!).searchParams.get("text")!;
 
 async function confirm(page: Page, button: string, action: string) {
   await page.getByRole("button", { name: button }).click();
@@ -71,7 +69,7 @@ test.describe("After the deposit", () => {
     await expectNoHorizontalOverflow(page);
     await sheet.getByRole("button", { name: "Guardar" }).click();
     await expect(sheet).toHaveCount(0);
-    expect(await message(page, "Avisarle la fecha por WhatsApp")).toContain(`El trabajo empieza el ${dayText(start)}.`);
+    expect(await whatsAppText(page, "Avisarle la fecha por WhatsApp")).toContain(`El trabajo empieza el ${dayText(start)}.`);
     await reopen(client, quote.id);
     // It is what the client comes back for: seen without scrolling.
     await expect(client.getByText("Su trabajo empieza el")).toBeInViewport();
@@ -82,14 +80,14 @@ test.describe("After the deposit", () => {
     await confirm(page, "Ya terminé el trabajo", "Sí, ya terminé");
     await expect(page.getByText("Saldo por cobrar")).toBeVisible();
     await expect(page.getByText(`Cobra el saldo de ${mx2(7500)} y márcalo cuando llegue.`)).toBeVisible();
-    expect(await message(page, "Cobrar el saldo por WhatsApp")).toContain("Falta el saldo de $7,500.00: el total es $15,000.00 y ya recibí $7,500.00 de anticipo.");
+    expect(await whatsAppText(page, "Cobrar el saldo por WhatsApp")).toContain("Falta el saldo de $7,500.00: el total es $15,000.00 y ya recibí $7,500.00 de anticipo.");
     await noSeriousViolations(page, "main");
     await expectNoHorizontalOverflow(page);
     await reopen(client, quote.id);
     await expect(client.getByText("Su trabajo quedó terminado")).toBeInViewport();
     await expect(client.getByRole("main")).toContainText(together("Saldo por pagar", mx2(7500)));
     await expect(client.getByText("032 180 00011835971 9")).toBeVisible();
-    expect(await message(client, "Mandar mi comprobante")).toContain(`ya deposité el saldo de ${mx2(7500)}`);
+    expect(await whatsAppText(client, "Mandar mi comprobante")).toContain(`ya deposité el saldo de ${mx2(7500)}`);
     await noSeriousViolations(client, "main");
     await expectNoHorizontalOverflow(client);
     const owed = await pdfText(await (await request.get(`/api/quotes/${quote.id}/pdf`)).body());

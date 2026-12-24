@@ -177,6 +177,16 @@ export async function expectInSight(target: Locator) {
     .toBe(true);
 }
 
+/**
+ * The message a WhatsApp link carries, without opening WhatsApp. It waits for the link: until the page hydrates it has
+ * no address.
+ */
+export async function whatsAppText(page: Page, link: string | RegExp): Promise<string> {
+  const target = page.getByRole("link", { name: link });
+  await expect(target).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+\?text=/);
+  return new URL((await target.getAttribute("href"))!).searchParams.get("text")!;
+}
+
 /** On phones, whatever is not the next step of a quote is in the "Más acciones" sheet; on desktop it is all in view. */
 export async function openMoreActions(page: Page) {
   if (page.viewportSize()!.width >= 1024) return;
