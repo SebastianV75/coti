@@ -23,6 +23,9 @@ Add `{ tag: "@smoke" }` to a test (`test("title", { tag: "@smoke" }, async ...)`
 Keep them to the paths whose breakage blocks someone: sign-up, creating, sending and accepting a quote, prices, the client link,
 and the no-console-errors walk. The whole smoke run must stay under ~4 minutes in CI.
 
+A PR that only touches the `paths-ignore` of `e2e-smoke.yml` skips them. Before adding a path there, check that the app, its build and
+`e2e/` do not use it. The build still type-checks `evals/` and `tests/unit/`; the `Build` job of `ci.yml` covers that on every PR.
+
 ## Full E2E
 
 - `build` makes `.next` once (with the same `NEXT_PUBLIC_*` as the suite's `webServer`) and uploads it with `public/` in a tar; each shard downloads it
@@ -31,6 +34,16 @@ and the no-console-errors walk. The whole smoke run must stay under ~4 minutes i
   workers, each with its own account and business. More shards = more speed; change `shard: [...]` and `SHARDS` in `e2e.yml`.
 - In CI a failed test is retried once: if it passes the second time it is reported as flaky and the trace of the first attempt is
   kept in the shard's `playwright-<project>-<n>` artifact. Locally there are no retries.
+
+### Full E2E by hand
+
+[AGENTS.md](../AGENTS.md#tests) says which changes need it. Every change goes through the whole suite anyway, on the PR from `dev` to
+`main`. Between December 19 and 24, 2026 it was started by hand 80 times, 36% of all the machine minutes, and 26 of those runs were canceled.
+
+- Start it when the PR is finished and its checks are green: `gh workflow run e2e.yml --ref <branch>`. It takes about 4 minutes.
+- If it fails, fix it and run that spec on its own until it passes. Only then start the suite again.
+- "Build config" is what decides how the app is built: `next.config.ts`, `Dockerfile`, `package.json`, `pnpm-lock.yaml`,
+  `tsconfig.json`, `postcss.config.mjs`.
 
 ## What already passed is not repeated
 
