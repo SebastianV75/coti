@@ -1,7 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { businessContact, calculationText, hasEmoji, longDate, money, money2, number, relative, round2, shortDate, mxPhone, unitPlural } from "@/lib/format";
+import { businessContact, calculationText, hasEmoji, longDate, money, money2, moneyExact, number, relative, round2, shortDate, mxPhone, unitPlural } from "@/lib/format";
 
 const norm = (s: string) => s.replace(/ /g, " ");
+
+describe("moneyExact", () => {
+  it("shows the cents only when there are some", () => {
+    expect(norm(moneyExact(8.4))).toBe("$8.40");
+    expect(norm(moneyExact(12.5))).toBe("$12.50");
+    expect(norm(moneyExact(1234.05))).toBe("$1,234.05");
+    expect(norm(moneyExact(450))).toBe("$450");
+    expect(norm(moneyExact(26355))).toBe("$26,355");
+    expect(norm(moneyExact(7.999))).toBe("$8");
+    expect(moneyExact(NaN)).toBe("—");
+  });
+});
 
 describe("money", () => {
   it("formats Mexican pesos without cents", () => {
