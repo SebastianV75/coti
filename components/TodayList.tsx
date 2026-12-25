@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BanknoteIcon, ChevronDownIcon, ChevronRightIcon, CircleCheckBigIcon, PhoneIcon, SendIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
 import AppLink from "@/components/AppLink";
+import BusyLabel from "@/components/BusyLabel";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { MarkPaidButton, ReminderButton } from "@/components/QuoteShortcuts";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { apiError } from "@/lib/client/api-error";
 import { longDate, money2 } from "@/lib/format";
 import { followUpStatus, POSTPONE_DAYS, type TodayItem } from "@/lib/follow-up";
 import { balanceOf, jobTotal } from "@/lib/job-progress";
+import { derivePagedList, mergeUniqueById, type PagedBatch, type PagedError } from "@/lib/quote-filter-state";
 import { adviceFor, adviceText } from "@/lib/quote-views";
 import type { QuoteSummary } from "@/lib/quote-summary";
 import { cn } from "@/lib/utils";
@@ -21,17 +23,52 @@ import { telLink } from "@/lib/whatsapp";
 
 /** How long the postponed row takes to close. */
 const EXIT_MS = 220;
+/** Pending rows fetched per "Ver más" tap. */
+const TODAY_MORE = 20;
+/** Max rows requested per API call when refreshing an expanded list. */
+const MAX_CHUNK = 100;
 
 type Item = TodayItem<QuoteSummary>;
 
+const itemId = (item: Item) => item.quote.id;
+
 /** What was postponed: this wait, not the quote. With another date or status it waits for something else and shows again. */
 const waitKey = (q: QuoteSummary) => `${q.id} ${q.status} ${q.followUpAt}`;
+
+async function fetchTodayRange(
+  offset: number,
+  count: number,
+  signal?: AbortSignal
+): Promise<{ items: Item[]; total: number; hasMore: boolean; fetchedCount: number }> {
+  const out: Item[] = [];
+  let total = 0;
+  let hasMore = false;
+  let pos = offset;
+  let left = count;
+  while (left > 0) {
+    const limit = Math.min(left, MAX_CHUNK);
+    const res = await fetch(`/api/quotes?view=today&offset=${pos}&limit=${limit}`, { signal });
+    if (!res.ok) {
+      const err = new Error(await apiError(res, "Inténtalo otra vez."));
+      (err as { isHttp?: boolean }).isHttp = true;
+      throw err;
+    }
+    const data = (await res.json()) as { items: Item[]; total: number; hasMore: boolean };
+    total = data.total;
+    hasMore = data.hasMore;
+    out.push(...data.items);
+    if (!data.hasMore || data.items.length < limit) break;
+    pos += data.items.length;
+    left -= data.items.length;
+  }
+  return { items: out, total, hasMore, fetchedCount: out.length };
+}
 
 /**
  * "Hoy" on the dashboard: everything that waits for the contractor in a single list, with the next step first and
  * already open (lib/follow-up.ts → todayList). Only one row is open at a time, so there is a single blue button.
  */
-export default function TodayList({ items }: { items: Item[] }) {
+export default function TodayList({ items, totalCount }: { items: Item[]; totalCount?: number }) {
   const refresh = useRefresh();
   const uid = useId();
   const list = useRef<HTMLUListElement>(null);
@@ -40,11 +77,95 @@ export default function TodayList({ items }: { items: Item[] }) {
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   // undefined until one is tapped: the first one is open. null: they closed them all.
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  // Shared paginated state (same state machine as QuoteFilter).
+  const [wanted, setWanted] = useState(items.length);
+  const [expandOffset, setExpandOffset] = useState<number | undefined>(undefined);
+  const [batch, setBatch] = useState<PagedBatch<Item> | null>(null);
+  const [error, setError] = useState<PagedError | null>(null);
+  const [retry, setRetry] = useState(0);
 
-  const visible = items.filter((i) => !postponed.has(waitKey(i.quote)));
+  const serverTotal = totalCount ?? items.length;
+  const paged = useMemo(
+    () =>
+      derivePagedList<Item>({
+        key: "today",
+        isDefault: true,
+        initialItems: items,
+        initialTotal: serverTotal,
+        wanted,
+        retry,
+        batch,
+        error,
+        pageSize: TODAY_MORE,
+        idOf: itemId,
+        localOffset: expandOffset,
+      }),
+    [items, serverTotal, wanted, retry, batch, error, expandOffset]
+  );
+
+  const { plan } = paged;
+
+  useEffect(() => {
+    if (!plan) return;
+    const ctrl = new AbortController();
+
+    void fetchTodayRange(plan.offset, plan.count, ctrl.signal)
+      .then((data) => {
+        if (ctrl.signal.aborted) return;
+        const merged = mergeUniqueById(plan.prefix, data.items, itemId);
+        setBatch({
+          key: "today",
+          snapshot: items,
+          wanted: plan.wanted,
+          nextOffset: plan.offset + data.fetchedCount,
+          items: merged,
+          total: data.total,
+          hasMore: data.hasMore,
+          meta: undefined,
+        });
+        setError(null);
+        setExpandOffset(undefined);
+      })
+      .catch((err) => {
+        if (ctrl.signal.aborted || (err as { name?: string })?.name === "AbortError") return;
+        const isHttp = Boolean((err as { isHttp?: boolean })?.isHttp);
+        const message = isHttp && err instanceof Error ? err.message : "Revisa tu internet e inténtalo otra vez.";
+        setError({
+          key: "today",
+          snapshot: items,
+          wanted: plan.wanted,
+          retry,
+          offline: !isHttp,
+          message,
+        });
+        // Surface toast when expanding the current snapshot; silent fallback on background refresh keeps loaded rows.
+        if (paged.fresh || batch === null) {
+          toast.error("No se pudieron cargar más pendientes", { description: message });
+        }
+      });
+
+    return () => ctrl.abort();
+  }, [plan, items, retry, paged.fresh, batch]);
+
+  const allItems = paged.shownItems;
+  const visible = allItems.filter((i) => !postponed.has(waitKey(i.quote)));
   const staying = visible.filter((i) => !leaving.has(waitKey(i.quote)));
+  // Only count rows still present in the current snapshot so router.refresh() never double-subtracts.
+  const leavingHere = allItems.filter((i) => leaving.has(waitKey(i.quote))).length;
+  const totalStaying = Math.max(staying.length, paged.activeTotal - leavingHere);
+  const moreCount = paged.hasMore ? Math.max(1, totalStaying - staying.length) : 0;
   // If the open one was handled and left the list, the next step takes its place.
   const open = chosen === null || staying.some((i) => i.quote.id === chosen) ? chosen : staying[0]?.quote.id;
+
+  function requestMore() {
+    if (paged.isLoadingMore || !paged.hasMore) return;
+    const nextWanted = Math.max(wanted, batch?.wanted ?? 0, staying.length) + TODAY_MORE;
+    setError(null);
+    // Offset from staying rows (excluding locally postponed ones) so a pending refresh never skips a row.
+    setExpandOffset(staying.length);
+    setWanted(nextWanted);
+    setRetry((n) => n + 1);
+  }
 
   async function postpone(q: QuoteSummary) {
     const next = staying[staying.findIndex((i) => i.quote.id === q.id) + 1] ?? staying.find((i) => i.quote.id !== q.id);
@@ -87,9 +208,9 @@ export default function TodayList({ items }: { items: Item[] }) {
     <Card className="gap-0 py-0 shadow-lg" data-testid="today">
       <CardHeader className={cn("py-4", visible.length > 0 && "border-b [.border-b]:pb-4")}>
         <CardTitle as="h2">Hoy</CardTitle>
-        {staying.length > 0 && (
+        {totalStaying > 0 && (
           <CardAction className="type-caption tnum self-center text-muted-foreground">
-            {staying.length} {staying.length === 1 ? "pendiente" : "pendientes"}
+            {totalStaying} {totalStaying === 1 ? "pendiente" : "pendientes"}
           </CardAction>
         )}
       </CardHeader>
@@ -183,6 +304,23 @@ export default function TodayList({ items }: { items: Item[] }) {
             );
           })}
         </ul>
+      )}
+      {moreCount > 0 && (
+        <div className="flex justify-center border-t px-4 py-2 sm:px-6">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-11"
+            onClick={requestMore}
+            disabled={paged.isLoadingMore}
+            aria-busy={paged.isLoadingMore}
+          >
+            <BusyLabel busy={paged.isLoadingMore} busyText="Cargando…">
+              Ver más pendientes ({moreCount})
+            </BusyLabel>
+          </Button>
+        </div>
       )}
     </Card>
   );

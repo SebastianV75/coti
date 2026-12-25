@@ -1,4 +1,8 @@
+import { TRADE_LABEL } from "./catalog";
 import { normalizePhone } from "./client-details";
+import { jobTotal } from "./job-progress";
+import type { QuoteSummary } from "./quote-summary";
+import type { QuoteStatus } from "./types";
 
 /** Lowercase, without accents and with single spaces: "Plomería " and "plomeria" end up the same. */
 export function normalizeSearch(text: string): string {
@@ -37,4 +41,71 @@ export function matchesNumber(numbers: { phone: string; amount: string }, term: 
   if (national.length >= 4 && numbers.phone.includes(national)) return true;
   const amount = term.replace(/\.\d{0,2}\s*$/, "").replace(/\D/g, "");
   return amount.length >= 3 && numbers.amount.startsWith(amount);
+}
+
+/** Text fields a quote can be searched by on the dashboard. */
+export function quoteSearchText(q: Pick<QuoteSummary, "folio" | "client" | "job">): string {
+  return [q.client.name, q.folio, TRADE_LABEL[q.job.trade] || q.job.trade, q.job.description].join(" ");
+}
+
+/** Counts of quotes by status across a list. */
+export function statusCounts(quotes: readonly Pick<QuoteSummary, "status">[]): Partial<Record<QuoteStatus, number>> {
+  const counts: Partial<Record<QuoteStatus, number>> = {};
+  for (const q of quotes) counts[q.status] = (counts[q.status] ?? 0) + 1;
+  return counts;
+}
+
+export type QuotePage = {
+  quotes: QuoteSummary[];
+  /** Matches in the active status filter (and search term). */
+  total: number;
+  /** Matches across all statuses for the active search term (used for the "Todas" chip). */
+  matchTotal: number;
+  /** Per-status match counts for the active search term. */
+  counts: Partial<Record<QuoteStatus, number>>;
+  /** Per-status counts across the entire business (keeps the status chips stable while typing). */
+  allCounts: Partial<Record<QuoteStatus, number>>;
+  hasMore: boolean;
+};
+
+/**
+ * Filters, searches and paginates quote summaries using the exact same matching rules on the server and client.
+ */
+export function pageQuotes(
+  quotes: readonly QuoteSummary[],
+  opts: { status?: QuoteStatus | "all"; q?: string; offset?: number; limit?: number } = {}
+): QuotePage {
+  const status = opts.status ?? "all";
+  const term = (opts.q ?? "").trim();
+  const offset = Math.max(0, Math.floor(opts.offset ?? 0));
+  const limit = Math.max(1, Math.floor(opts.limit ?? 50));
+  const allCounts = statusCounts(quotes);
+
+  const words = term ? normalizeSearch(term).split(" ").filter(Boolean) : [];
+  let searched: readonly QuoteSummary[];
+  if (!words.length) {
+    searched = quotes;
+  } else {
+    const matched: QuoteSummary[] = [];
+    for (const q of quotes) {
+      const norm = normalizeSearch(quoteSearchText(q));
+      if (words.every((w) => norm.includes(w)) || matchesNumber(searchNumbers(q.client.phone, jobTotal(q)), term)) {
+        matched.push(q);
+      }
+    }
+    searched = matched;
+  }
+
+  const counts = words.length ? statusCounts(searched) : allCounts;
+  const filtered = status === "all" ? searched : searched.filter((q) => q.status === status);
+  const page = filtered.slice(offset, offset + limit);
+
+  return {
+    quotes: page,
+    total: filtered.length,
+    matchTotal: searched.length,
+    counts,
+    allCounts,
+    hasMore: offset + page.length < filtered.length,
+  };
 }
