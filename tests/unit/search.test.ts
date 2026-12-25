@@ -12,6 +12,7 @@ function summary(overrides: Partial<QuoteSummary> & { id: string }): QuoteSummar
     subtotal: 10000,
     iva: 1600,
     total: 11600,
+    extrasTotal: 0,
     deposit: 5800,
     followUpAt: "2026-02-04T12:00:00.000Z",
     ...overrides,
@@ -80,5 +81,13 @@ describe("buscar", () => {
       expect(found.matchTotal, q).toBe(1);
       expect(found.allCounts, q).toEqual({ finished: 20, closed: 60 });
     }
+  });
+
+  it("finds a quote with accepted extras by its total including extras", () => {
+    const withExtra = summary({ id: "con-extra", folio: "COT-2026-0200", status: "deposit_paid", total: 10000, extrasTotal: 2345 });
+    const other = summary({ id: "sin-extra", folio: "COT-2026-0201", status: "sent", total: 10000, extrasTotal: 0 });
+    const found = pageQuotes([withExtra, other], { q: "$12,345.00" });
+    expect(found.quotes.map((x) => x.id)).toEqual(["con-extra"]);
+    expect(found.quotes[0].extrasTotal).toBe(2345);
   });
 });

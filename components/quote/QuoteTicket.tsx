@@ -4,7 +4,7 @@ import Stamp from "@/components/Stamp";
 import { Separator } from "@/components/ui/separator";
 import { depositLabel } from "@/lib/deposit";
 import { businessContact, calculationText, dayText, money2, number, longDate, mxPhone, TEXT, unitPlural } from "@/lib/format";
-import { depositIn } from "@/lib/job-progress";
+import { balanceOf, depositIn } from "@/lib/job-progress";
 import { cn } from "@/lib/utils";
 import type { Business } from "@/lib/business-store";
 import type { Quote } from "@/lib/types";
@@ -141,7 +141,7 @@ export default function QuoteTicket({
             </p>
           </div>
           <p className="type-micro tnum text-muted-foreground">
-            {TEXT.balance} · {money2(Math.max(0, quote.total - quote.deposit))}
+            {TEXT.balance} · {money2(balanceOf(quote))}
           </p>
         </div>
 

@@ -286,9 +286,9 @@ describe("balance and follow-up", () => {
   const finished = paid({ status: "finished", finishedAt: "2026-12-20T18:00:00.000Z", followUpAt: "2026-12-22T18:00:00.000Z" });
 
   it("the balance and what was received match the total to the cent", () => {
-    expect(balanceOf({ total: 100.1, deposit: 33.37 })).toBe(66.73);
-    expect(balanceOf({ total: 100, deposit: 100 })).toBe(0);
-    const received = (status: QuoteStatus) => receivedOf({ status, total: 100.1, deposit: 33.37 });
+    expect(balanceOf({ total: 100.1, extrasTotal: 0, deposit: 33.37 })).toBe(66.73);
+    expect(balanceOf({ total: 100, extrasTotal: 0, deposit: 100 })).toBe(0);
+    const received = (status: QuoteStatus) => receivedOf({ status, total: 100.1, extrasTotal: 0, deposit: 33.37 });
     expect((["accepted", "deposit_paid", "finished", "closed"] as const).map(received)).toEqual([0, 33.37, 33.37, 100.1]);
   });
 

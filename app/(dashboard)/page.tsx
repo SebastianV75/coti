@@ -14,7 +14,7 @@ import { hasCatalogConcepts } from "@/lib/catalog-store";
 import { listSummaries } from "@/lib/quote-store";
 import { money2 } from "@/lib/format";
 import { nextStep, TODAY_INITIAL, todayList } from "@/lib/follow-up";
-import { balanceOf, depositIn, receivedOf } from "@/lib/job-progress";
+import { balanceOf, depositIn, jobTotal, receivedOf } from "@/lib/job-progress";
 import { requireBusiness, currentSession } from "@/lib/session";
 import { LANDING, pageMetadata } from "@/lib/seo";
 import type { QuoteStatus } from "@/lib/types";
@@ -65,7 +65,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     // Active: neither lost nor expired, which the client can no longer accept.
     if (q.status !== "lost" && !q.overdue) {
       validCount++;
-      quoted += q.total;
+      quoted += jobTotal(q);
     }
     if (depositIn(q.status)) {
       collected += receivedOf(q);

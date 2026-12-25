@@ -7,6 +7,7 @@ import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
 import { businessById } from "@/lib/business-store";
 import { getDb, setDb } from "@/lib/db/client";
 import { quotes } from "@/lib/db/schema";
+import { acceptExtraVerbally, createExtra } from "@/lib/extras-store";
 import { editQuote, getPublicQuote, transitionQuote, clientVersion } from "@/lib/quote-store";
 import { MAX_PHOTO_BYTES } from "@/lib/schemas";
 import { acceptAsClient, createAccount, ctxId, account, file, save, readStored, makeQuote, request, setupDb } from "./helpers";
@@ -90,6 +91,21 @@ describe("GET /api/quotes", () => {
     expect(today.total).toBeGreaterThanOrEqual(1);
   });
 
+  it("keeps extrasTotal in summaries and finds a quote by its total with accepted extras", async () => {
+    const base = makeQuote({ id: "con-extra", folio: "COT-2026-0200", status: "deposit_paid", total: 10000, deposit: 5000 });
+    await save(base);
+    expect((await createExtra(account().businessId, "con-extra", { id: "ex-1", concept: "Salida extra", total: 2345 })).ok).toBe(true);
+    expect((await acceptExtraVerbally(account().businessId, "con-extra", "ex-1")).ok).toBe(true);
+
+    const all = await (await quotesRoute.GET(request("/api/quotes"))).json();
+    const summary = all.quotes.find((x: { id: string }) => x.id === "con-extra");
+    expect(summary.extrasTotal).toBe(2345);
+
+    const byTotal = await (await quotesRoute.GET(request("/api/quotes?q=12345&limit=50"))).json();
+    expect(byTotal.quotes.map((x: { id: string }) => x.id)).toEqual(["con-extra"]);
+    expect(byTotal.quotes[0].extrasTotal).toBe(2345);
+  });
+
   it("returns only the summary: no address, transcript, line items or message", async () => {
     await save(
       makeQuote({
@@ -105,7 +121,7 @@ describe("GET /api/quotes", () => {
     const { quotes: listed } = await (await quotesRoute.GET(request("/api/quotes"))).json();
     const q = listed.find((x: { id: string }) => x.id === "listado-1");
     expect(Object.keys(q).sort()).toEqual(
-      ["deposit", "client", "createdAt", "sentAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "job", "views"].sort()
+      ["deposit", "client", "createdAt", "sentAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "extrasTotal", "job", "views"].sort()
     );
     expect(q.client).toEqual({ name: "Cliente Prueba", phone: "5213312345678" });
     expect(q.job).toEqual({ trade: "pintura", description: "Pintura interior" });

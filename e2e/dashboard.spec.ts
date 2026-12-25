@@ -3,7 +3,7 @@ import { STATUS_LABEL } from "../lib/types";
 import { waPhone } from "../lib/whatsapp";
 import { ID, SEED } from "./seed";
 import { PORT, createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, together, listQuotes, mx2, test, expireFollowUp } from "./base";
-import { resetData, seedManyQuotes } from "./data";
+import { addAcceptedExtra, resetData, seedManyQuotes } from "./data";
 
 const sent = SEED.find((q) => q.id === ID.enviada)!;
 const accepted = SEED.find((q) => q.id === ID.aceptada)!;
@@ -132,6 +132,33 @@ test.describe("Dashboard (/)", () => {
     expect(await rows.count()).toBeGreaterThan(5);
     expect(apiCalls).toBe(0);
     await expectNoHorizontalOverflow(page);
+  });
+
+  test("shows and finds a quote with an accepted extra by its total with extra", async ({ page, request }) => {
+    const q = await createQuote(request);
+    for (const status of ["sent", "accepted", "deposit_paid"]) {
+      expect((await request.patch(`/api/quotes/${q.id}`, { data: { status } })).ok()).toBe(true);
+    }
+    const extraAmount = 2345;
+    await addAcceptedExtra(q.id, `ex-${Date.now()}`, "Trabajo adicional", extraAmount);
+    const totalWithExtra = q.total + extraAmount;
+
+    await page.goto("/");
+    const list = page.getByTestId("quotes");
+    const row = list.locator(`li[data-id="${q.id}"]`);
+    await expect(row).toContainText(mx2(totalWithExtra));
+
+    // Found in the initial client-side list by total with extra.
+    const search = list.getByRole("searchbox", { name: "Buscar cotización" });
+    await search.fill(mx2(totalWithExtra));
+    await expect(list.locator("li[data-id]")).toHaveCount(1);
+    await expect(row).toBeVisible();
+
+    // And found via GET /api/quotes?q= with extrasTotal preserved.
+    const apiRes = await request.get(`/api/quotes?q=${encodeURIComponent(mx2(totalWithExtra))}&limit=50`);
+    expect(apiRes.ok()).toBe(true);
+    const apiBody = (await apiRes.json()) as { quotes: Array<{ id: string; extrasTotal: number }> };
+    expect(apiBody.quotes.find((x) => x.id === q.id)).toMatchObject({ id: q.id, extrasTotal: extraAmount });
   });
 
   test.describe("Hoy", () => {

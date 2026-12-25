@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { CATALOG } from "../lib/catalog";
 import { getDb } from "../lib/db/client";
 import { concepts, quotes, businesses, user } from "../lib/db/schema";
+import { acceptExtraVerbally, createExtra } from "../lib/extras-store";
 import type { Quote } from "../lib/types";
 import { DATABASE_URL, ownerEmail } from "./env";
 import { SEED } from "./seed";
@@ -94,6 +95,15 @@ export async function age(id: string, days: number): Promise<void> {
 export async function setViews(id: string, count: number, hoursAgo = 0): Promise<void> {
   const last = count ? new Date(Date.now() - hoursAgo * 3_600_000) : null;
   await applyChange(id, { viewCount: count, firstViewedAt: last, lastViewedAt: last });
+}
+
+/** Adds and accepts an extra directly on a quote so dashboard total and search tests can verify jobTotal(). */
+export async function addAcceptedExtra(quoteId: string, id: string, concept: string, total: number): Promise<void> {
+  const businessId = await ownerBusiness();
+  const created = await createExtra(businessId, quoteId, { id, concept, total });
+  if (!created.ok) throw new Error(`Could not create extra on ${quoteId}: ${created.reason}`);
+  const accepted = await acceptExtraVerbally(businessId, quoteId, id);
+  if (!accepted.ok) throw new Error(`Could not accept extra on ${quoteId}: ${accepted.reason}`);
 }
 
 /**
