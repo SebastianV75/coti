@@ -48,7 +48,7 @@ describe("on a phone without the newer functions", () => {
 });
 
 describe("the oldest browsers in browserslist", () => {
-  // Tried with the real versions. Up to Chromium 70 there is no `globalThis` and nothing loads. Up to 98 there is no
+  // Tried with the real versions. Up to Chromium 70 there is no `globalThis` and no script runs. Up to 98 there is no
   // `@layer`, which holds almost all the CSS, and pages have no styles. 99, 103 and 104 hang on the second page, when
   // the CSS comes from the cache. Opera 91 is Chromium 105. Before lowering these, open Coti in that version.
   it.each([["chrome", 105], ["edge", 105], ["opera", 91]])("%s is not promised before %i, where Coti does not work", (name, oldest) => {
