@@ -1,7 +1,7 @@
 import Folio from "@/components/Folio";
 import type { Values } from "@/components/business/fields";
 import { parseAmount } from "@/lib/catalog-limits";
-import { businessContact, money } from "@/lib/format";
+import { businessContact, moneyExact } from "@/lib/format";
 import type { DraftRow } from "@/lib/price-rows";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +65,7 @@ export default function QuoteInProgress({
                         <span className="leader" />
                         <span className="type-caption tnum flex shrink-0 items-baseline font-semibold text-foreground">
                           {/* A price still missing is a blank line, never $0. */}
-                          {parseAmount(l.price) ? money(parseAmount(l.price) ?? 0) : <RowLine className="w-10" />}
+                          {parseAmount(l.price) ? moneyExact(parseAmount(l.price) ?? 0) : <RowLine className="w-10" />}
                           <span className="type-code font-normal whitespace-pre text-muted-foreground"> /{l.unit}</span>
                         </span>
                       </li>

@@ -53,6 +53,7 @@ describe("save and read", () => {
       subtotal: q.subtotal,
       iva: q.iva,
       total: q.total,
+      extrasTotal: 0,
       deposit: q.deposit,
       followUpAt: q.followUpAt,
       ...(q.sentAt ? { sentAt: q.sentAt } : {}),

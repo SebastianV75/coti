@@ -78,6 +78,13 @@
       "when": 1798007880330,
       "tag": "0010_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798160768894,
+      "tag": "0011_quote_extras",
+      "breakpoints": true
     }
   ]
 }

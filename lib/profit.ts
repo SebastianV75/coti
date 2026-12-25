@@ -71,7 +71,7 @@ export function lossText({ cost, sale, noCost }: JobCosts, discount: number, sub
 }
 
 /** The only thing the client sees in their link: the whole page is serialized to their browser. */
-export type QuoteClient = Pick<Quote, "id" | "folio" | "status" | "subtotal" | "discount" | "iva" | "total" | "deposit" | "depositRule" | "startsOn"> & {
+export type QuoteClient = Pick<Quote, "id" | "folio" | "status" | "subtotal" | "discount" | "iva" | "total" | "extrasTotal" | "deposit" | "depositRule" | "startsOn"> & {
   job: Pick<Quote["job"], "description">;
   items: Pick<LineItem, "description" | "quantity" | "unit" | "total">[];
 };
@@ -92,6 +92,7 @@ export function forClient(q: Quote): QuoteClient {
     ...(q.discount ? { discount: q.discount } : {}),
     iva: q.iva,
     total: q.total,
+    extrasTotal: q.extrasTotal,
     deposit: q.deposit,
     depositRule: q.depositRule,
     // The day is set apart by the deposit: before it there is nothing to promise.

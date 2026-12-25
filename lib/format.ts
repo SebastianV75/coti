@@ -30,6 +30,11 @@ export function money2(n: number): string {
   return PESOS_CENTS.format(n);
 }
 
+/** A unit price for reading: whole pesos stay short and one with cents shows them. */
+export function moneyExact(n: number): string {
+  return Number.isInteger(round2(n)) ? money(n) : money2(n);
+}
+
 /** Quantity for reading: thousands with a comma and up to two decimals. */
 export function number(n: number): string {
   if (!Number.isFinite(n)) return DASH;
