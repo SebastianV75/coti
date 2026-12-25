@@ -47,6 +47,45 @@ describe("money2", () => {
   });
 });
 
+describe("thousands grouping", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it("keeps the comma on four-digit amounts even if es-MX only groups from five digits", async () => {
+    const RealNumberFormat = Intl.NumberFormat;
+    class OldEsMxNumberFormat extends RealNumberFormat {
+      format(value: number | bigint) {
+        const formatted = super.format(value);
+        const grouped = formatted.match(/\d[\d,]*/);
+        if (!grouped) return formatted;
+        const digits = grouped[0].replace(/,/g, "");
+        // Chromium 90's es-MX data leaves 1,000–9,999 without a thousands comma.
+        if (digits.length === 4) return formatted.replace(grouped[0], digits);
+        return formatted;
+      }
+    }
+    vi.stubGlobal("Intl", {
+      NumberFormat: OldEsMxNumberFormat,
+      DateTimeFormat: Intl.DateTimeFormat,
+    });
+    vi.resetModules();
+    const format = await import("@/lib/format");
+    expect(format.money2(8676.8)).toBe("$8,676.80");
+    expect(format.money2(5760)).toBe("$5,760.00");
+    expect(format.money2(-8676.8)).toBe("-$8,676.80");
+    expect(format.money(8676.8)).toBe("$8,677");
+    expect(format.money(5760)).toBe("$5,760");
+    expect(format.moneyExact(1234.05)).toBe("$1,234.05");
+    expect(format.number(8676.8)).toBe("8,676.8");
+    expect(format.money2(0)).toBe("$0.00");
+    expect(format.money2(26355.2)).toBe("$26,355.20");
+    expect(format.money2(1234567.89)).toBe("$1,234,567.89");
+    expect(format.money(1234567, true)).toBe("$1,234.6k");
+  });
+});
+
 describe("fechas", () => {
   const iso = "2026-12-12T18:00:00.000Z";
 
