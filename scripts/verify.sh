@@ -32,7 +32,7 @@ Usage: scripts/verify.sh <command>
 
 COTI_VERIFY_TASK names the task (default: the branch).
 Evidence: ~/.cache/agent-scratch/coti-verify-<task>/ (captures, logs, failures)
-Heavy jobs share the machine by load if `pesado` is installed; if not, they go one at a time.
+Heavy jobs share the machine by load if `heavy` is installed; if not, they go one at a time.
 Each command has its own --help, with examples.
 USAGE
 }
@@ -75,7 +75,7 @@ Builds and starts the app with its own port, its own Postgres and sample data. S
 Stop it with: scripts/verify.sh down
 
   --data <n>  Instead of the sample data, a copy of the database shaped like production, without personal
-              data, plus <n> made-up quotes (0 to 5000). Needs `coti-datos`. `down` deletes the copy.
+              data, plus <n> made-up quotes (0 to 5000). Needs `coti-data`. `down` deletes the copy.
 
 Examples:
   scripts/verify.sh up
@@ -145,8 +145,8 @@ CONTAINER="coti-verify-${TASK}"
 
 # --- helpers -------------------------------------------------------------------------------------
 
-# `pesado` starts each job when the machine has room for it. Without it (Instabox), one heavy job at a time.
-by_load() { command -v pesado >/dev/null; }
+# `heavy` starts each job when the machine has room for it. Without it (Instabox), one heavy job at a time.
+by_load() { command -v heavy >/dev/null; }
 
 # wait_for <fd> <file> <who has it>: takes the lock of that file, already open in that descriptor.
 wait_for() {
@@ -155,16 +155,16 @@ wait_for() {
   flock -w "$LOCK_WAIT" "$1" || fail "the lock is still taken after ${LOCK_WAIT}s" "see who has it: fuser -v $2"
 }
 
-# With `pesado`, two commands that use the same .next could run at once: the second one waits for the
-# first to end. Other worktrees have their own .next. Without `pesado`, the lock of `heavy` is enough.
+# With `heavy`, two commands that use the same .next could run at once: the second one waits for the
+# first to end. Other worktrees have their own .next. Without `heavy`, the lock of `run_heavy` is enough.
 take_turn() {
   by_load || return 0
   exec 8>>"$TURN"
   wait_for 8 "$TURN" "another command of this worktree"
 }
 
-# heavy <type> <command...>: the type names the job for `pesado`, which remembers how much each one uses.
-heavy() {
+# run_heavy <type> <command...>: the type names the job for `heavy`, which remembers how much each one uses.
+run_heavy() {
   local code=0
   if by_load; then run_job "$@"; return; fi
   exec 9>>"$LOCK"
@@ -182,11 +182,11 @@ run_job() {
   set -m
   {
     if by_load; then
-      # pesado runs a program, not a function: a new bash receives the ones the jobs use.
+      # heavy runs a program, not a function: a new bash receives the ones the jobs use.
       export DIR PORT DB_PORT DATA_URL
       export -f logged run_check run_build walkthrough database_url app_database
-      # PESADO_AQUI: never on another machine, the app, its database and .next are on this one.
-      PESADO_AQUI=1 exec pesado "coti:${type}" -- bash -euo pipefail -c '"$@"' "$type" "$@"
+      # HEAVY_LOCAL: never on another machine, the app, its database and .next are on this one.
+      HEAVY_LOCAL=1 exec heavy "coti:${type}" -- bash -euo pipefail -c '"$@"' "$type" "$@"
     fi
     "$@"
   } 8>&- 9>&- </dev/null &
@@ -199,8 +199,8 @@ run_job() {
   return "$code"
 }
 
-# The systemd scope where pesado puts the job, with everything it started, even in another process group.
-job_scope() { XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${UID}}" systemctl --user "$@" "pesado-${JOB}-*.scope" 2>/dev/null; }
+# The systemd scope where heavy puts the job, with everything it started, even in another process group.
+job_scope() { XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${UID}}" systemctl --user "$@" "heavy-${JOB}-*.scope" 2>/dev/null; }
 job_alive() {
   kill -0 -- "-${JOB}" 2>/dev/null || { by_load && [[ -n "$(job_scope list-units --plain --no-legend)" ]]; }
 }
@@ -210,7 +210,7 @@ stop_job() {
   local signal
   for signal in INT TERM KILL; do
     kill -s "$signal" -- "-${JOB}" 2>/dev/null || true
-    # pesado passes SIGINT on to the scope; the rest is sent here, in case pesado is already gone.
+    # heavy passes SIGINT on to the scope; the rest is sent here, in case heavy is already gone.
     if [[ "$signal" != INT ]] && by_load; then job_scope kill --signal="$signal" || true; fi
     for _ in {1..80}; do job_alive || return 0; sleep 0.1; done
   done
@@ -325,8 +325,8 @@ cmd_doctor() {
   code=0; engine="$(container_engine)" || code=1
   report $code "container engine (${engine:-none})" "start Docker or install Podman (rootless, no daemon needed)"
 
-  if command -v coti-datos >/dev/null; then echo "ok: coti-datos (up --data <n>)"
-  else echo "note: coti-datos is not installed; only \`up --data\` needs it"; fi
+  if command -v coti-data >/dev/null; then echo "ok: coti-data (up --data <n>)"
+  else echo "note: coti-data is not installed; only \`up --data\` needs it"; fi
 
   if load_state; then
     if ! app_answers; then echo "app: started but not answering on ${PORT} (scripts/verify.sh down)"
@@ -337,10 +337,10 @@ cmd_doctor() {
   fi
   mkdir -p "$SCRATCH"
   if by_load; then
-    echo "heavy jobs: shared by load with pesado (what is running: pesado --ver)"
+    echo "heavy jobs: shared by load with heavy (what is running: heavy --status)"
     flock -n "$TURN" true || echo "note: another command is using .next in this worktree; check, up, walk and e2e will wait"
   else
-    echo "heavy jobs: one at a time (pesado is not installed)"
+    echo "heavy jobs: one at a time (heavy is not installed)"
     flock -n "$LOCK" true || echo "note: another heavy job is running; check, test, up, walk and e2e will wait"
   fi
   [[ "$bad" -eq 0 ]] || { echo "status: failed" >&2; exit 1; }
@@ -354,13 +354,13 @@ run_check() {
   return "$code"
 }
 
-cmd_check() { need_dependencies; take_turn; heavy check run_check; }
+cmd_check() { need_dependencies; take_turn; run_heavy check run_check; }
 
 cmd_test() {
   need_dependencies
   local files=("$@") type=unit-files # own name: a few files need less memory than the whole suite
   [[ $# -gt 0 ]] || files=(tests/unit) type=unit
-  heavy "$type" logged unit pnpm exec vitest run "${files[@]}"
+  run_heavy "$type" logged unit pnpm exec vitest run "${files[@]}"
   grep -E '^ *(Test Files|Tests) ' "${DIR}/logs/unit.log" || true
 }
 
@@ -386,7 +386,7 @@ cmd_up() {
     [[ "$1" == --data ]] || fail "unknown option '$1' for up" "scripts/verify.sh up --data 300"
     [[ $# -eq 2 && "$2" =~ ^[0-9]{1,4}$ && $((10#$2)) -le 5000 ]] || fail "--data needs how many quotes to add, from 0 to 5000" "scripts/verify.sh up --data 300"
     data=$((10#$2))
-    command -v coti-datos >/dev/null || fail "--data needs \`coti-datos\`, which is not installed on this machine" "scripts/verify.sh up (sample data)"
+    command -v coti-data >/dev/null || fail "--data needs \`coti-data\`, which is not installed on this machine" "scripts/verify.sh up (sample data)"
   fi
   need_dependencies
   take_turn
@@ -399,7 +399,7 @@ cmd_up() {
   engine="$(container_engine)" || fail "there is no container engine for Postgres" "start Docker or install Podman"
   chromium_installed || fail "Playwright's Chromium is missing" "pnpm exec playwright install chromium"
   if ! built "$print"; then
-    heavy build logged build run_build || exit 1
+    run_heavy build logged build run_build || exit 1
     [[ "$(fingerprint)" == "$print" ]] || fail "the code changed during the build" "scripts/verify.sh up"
     stamp "$print" >.next/coti-verify-stamp
   fi
@@ -432,7 +432,7 @@ cmd_up() {
   done
   [[ $ready -eq 1 ]] || fail "Postgres did not start in 30s" "$engine logs ${CONTAINER}"
   if [[ -n "$DATA" ]]; then
-    DATA_URL="$(coti-datos nueva "$DATA_COPY" "$DATA" 8>&-)" || fail "coti-datos could not make the copy" "read its message above"
+    DATA_URL="$(coti-data new "$DATA_COPY" "$DATA" 8>&-)" || fail "coti-data could not make the copy" "read its message above"
     printf 'DATA_URL=%q\n' "$DATA_URL" >>"$STATE"
   else
     DATABASE_URL="$(database_url "$PORT")" logged create-db node e2e/create-db.mjs
@@ -464,7 +464,7 @@ cmd_walk() {
   fi
   mkdir -p "${DIR}/captures"
   local code=0
-  heavy e2e walkthrough "${specs[@]}" || code=$?
+  run_heavy e2e walkthrough "${specs[@]}" || code=$?
   echo "captures: ${DIR}/captures ($(find "${DIR}/captures" -name '*.png' | wc -l))"
   [[ $code -eq 0 ]] || fail "the walkthrough failed" "look at ${DIR}/failures and ${DIR}/logs/app.log"
   echo "status: ok (now open the captures and look at them)"
@@ -476,7 +476,7 @@ cmd_e2e() {
   need_app
   local port=$((PORT + 2)) code=0
   COTI_VERIFY_OWNER="$TASK" E2E_PREBUILT=1 E2E_PORT="$port" E2E_DATABASE_URL="$(database_url "$port")" \
-    heavy e2e pnpm exec playwright test --reporter=list --output "${DIR}/failures-e2e" "$@" || code=$?
+    run_heavy e2e pnpm exec playwright test --reporter=list --output "${DIR}/failures-e2e" "$@" || code=$?
   [[ $code -eq 0 ]] || fail "e2e failed" "read the output above; traces, if any, are in ${DIR}/failures-e2e"
   echo "status: ok"
 }
@@ -493,7 +493,7 @@ cmd_down() {
     port_free "$p" || fail "port ${p} is still in use" "see who has it: ss -ltnp 'sport = :${p}'"
   done
   if [[ -n "$DATA_COPY" ]]; then
-    coti-datos borrar "$DATA_COPY" || fail "the copy of --data is still there" "coti-datos borrar ${DATA_COPY}"
+    coti-data delete "$DATA_COPY" || fail "the copy of --data is still there" "coti-data delete ${DATA_COPY}"
   fi
   rm -rf "$RUN" "$ACTIVE"
   echo "status: down (evidence stays in ${DIR})"
