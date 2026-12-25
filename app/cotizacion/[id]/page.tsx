@@ -1,6 +1,6 @@
 import Container from "@/components/Container";
 import { ArrowLeftIcon, TriangleAlertIcon } from "lucide-react";
-import AppLink from "@/components/AppLink";
+import { BackToQuotesLink } from "@/components/QuotesListLinks";
 import { estimatedProfit, noCosts } from "@/lib/profit";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -152,15 +152,24 @@ export default async function QuotePage({
 
   return (
     <>
-      <TopBar active="quotes" cta="quiet" back={{ href: "/", text: "Cotizaciones", label: "Todas las cotizaciones" }} />
+      <TopBar
+        active="quotes"
+        cta="quiet"
+        back={{
+          href: "/",
+          text: "Cotizaciones",
+          label: "Todas las cotizaciones",
+          returnToList: { businessId: business.id, quoteId: quote.id },
+        }}
+      />
       {/* Clip: the stamp comes in larger than its place and on phones it stuck out past the page width. */}
       <Container as="main" id="contenido" data-action-bar="" className="ph-mask overflow-x-clip pb-10 pt-5 lg:pb-24 sm:pt-8 xl:pt-6">
         {/* On phones, back goes in the top bar. */}
         <Button variant="ghost-muted" size="sm" asChild className="-ml-2 h-11 max-sm:hidden">
-          <AppLink href="/">
+          <BackToQuotesLink businessId={business.id} quoteId={quote.id}>
             <ArrowLeftIcon data-icon="inline-start" />
             Todas las cotizaciones
-          </AppLink>
+          </BackToQuotesLink>
         </Button>
 
         {editable ? (

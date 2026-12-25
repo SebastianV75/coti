@@ -8,6 +8,7 @@ import NavTabs from "@/components/NavTabs";
 import SidebarToggle from "@/components/SidebarToggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { clearQuoteListPlace } from "@/lib/client/quote-list-place";
 
 /**
  * Desktop sidebar (from `xl`, part of `TopBar`): logo, "Nueva cotización", the sections and the
@@ -37,6 +38,7 @@ export default function Sidebar({
           href="/"
           aria-label="Coti, inicio"
           data-rail-hidden=""
+          onClick={() => clearQuoteListPlace({ reset: true })}
           className="flex h-11 min-w-0 items-center overflow-hidden rounded-lg"
         >
           {/* Margin and not padding on the link: it shrinks to zero and the button stays centered in the narrow bar. */}
@@ -52,7 +54,7 @@ export default function Sidebar({
           variant={cta === "primary" && active !== "newQuote" ? "default" : "outline"}
           className="hit-44 w-full justify-start"
         >
-          <AppLink href="/nueva" aria-current={active === "newQuote" ? "page" : undefined}>
+          <AppLink href="/nueva" aria-current={active === "newQuote" ? "page" : undefined} onClick={() => clearQuoteListPlace()}>
             <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
             <span data-rail-hidden="" className="min-w-0 overflow-hidden">
               Nueva cotización

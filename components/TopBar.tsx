@@ -9,6 +9,7 @@ import IdentifyUser from "@/components/IdentifyUser";
 import Navigation from "@/components/Navigation";
 import NavTabs from "@/components/NavTabs";
 import Offline from "@/components/Offline";
+import { BackToQuotesLink, ResetQuotesLink } from "@/components/QuotesListLinks";
 import Sidebar from "@/components/Sidebar";
 import CaptureInstallPrompt from "@/components/pwa/CaptureInstallPrompt";
 import { currentSession } from "@/lib/session";
@@ -63,7 +64,12 @@ export default async function TopBar({
 }: {
   active?: Section;
   cta?: "primary" | "quiet";
-  back?: { href: string; text: string; label: string };
+  back?: {
+    href: string;
+    text: string;
+    label: string;
+    returnToList?: { businessId: string; quoteId: string };
+  };
 }) {
   const session = await currentSession();
   const business = session?.business?.onboarding ? session.business : undefined;
@@ -104,19 +110,30 @@ export default async function TopBar({
               {back && (
                 /* With large text it grows until it meets "Editar", which sits across from it (EditQuote). */
                 <Button asChild variant="ghost" className="-ml-3 gap-[min(0.5rem,2.4vw)] px-2 text-[min(0.9375rem,4.7vw)] has-data-[icon=inline-start]:pl-2 sm:hidden">
-                  <AppLink href={back.href} aria-label={back.label}>
-                    <ChevronLeftIcon data-icon="inline-start" className="size-[min(1.5rem,7vw)]!" />
-                    {back.text}
-                  </AppLink>
+                  {back.returnToList ? (
+                    <BackToQuotesLink
+                      businessId={back.returnToList.businessId}
+                      quoteId={back.returnToList.quoteId}
+                      aria-label={back.label}
+                    >
+                      <ChevronLeftIcon data-icon="inline-start" className="size-[min(1.5rem,7vw)]!" />
+                      {back.text}
+                    </BackToQuotesLink>
+                  ) : (
+                    <ResetQuotesLink href={back.href} aria-label={back.label}>
+                      <ChevronLeftIcon data-icon="inline-start" className="size-[min(1.5rem,7vw)]!" />
+                      {back.text}
+                    </ResetQuotesLink>
+                  )}
                 </Button>
               )}
-              <AppLink
+              <ResetQuotesLink
                 href="/"
                 aria-label="Coti, inicio"
                 className={cn("h-11 items-center rounded-lg", back ? "hidden sm:flex" : "flex")}
               >
                 <Logo />
-              </AppLink>
+              </ResetQuotesLink>
               <NavTabs items={NAV} active={active} className="hidden items-center gap-1 sm:flex large-text:order-last large-text:w-full large-text:*:text-[min(var(--text-sm),3.1vw)]" />
             </div>
 
@@ -127,12 +144,12 @@ export default async function TopBar({
                   variant={cta === "primary" ? "default" : "outline"}
                   className="px-4 has-data-[icon=inline-start]:pl-3.5 max-sm:hidden"
                 >
-                  <AppLink href="/nueva">
+                  <ResetQuotesLink href="/nueva">
                     <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
                     <span>
                       Nueva<span className="max-md:sr-only"> cotización</span>
                     </span>
-                  </AppLink>
+                  </ResetQuotesLink>
                 </Button>
               )}
               {/* Account at the end: who issues the quotes. It leads to their details and to signing out. */}
