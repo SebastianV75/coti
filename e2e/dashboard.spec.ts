@@ -443,15 +443,11 @@ test.describe("Dashboard (/)", () => {
   });
 
   test.describe("Many quotes", () => {
-    test.describe.configure({ mode: "serial" });
     let stats: Awaited<ReturnType<typeof seedManyQuotes>>;
 
-    test.beforeAll(async () => {
+    // Runs after the auto `freshData` fixture (e2e/base.ts), which resets to the 5-quote seed before each test.
+    test.beforeEach(async () => {
       stats = await seedManyQuotes(115);
-    });
-
-    test.afterAll(async () => {
-      await resetData();
     });
 
     test("searches past the first 50 and restores real chip counts when clearing the search", { tag: "@mobile" }, async ({ page }) => {
