@@ -110,7 +110,11 @@ async function migratedDb(): Promise<PGlite> {
     writeFileSync(own, data);
     renameSync(own, file);
   } catch {
-    rmSync(own, { force: true });
+    try {
+      rmSync(own, { force: true });
+    } catch {
+      // Without access to the folder there is nothing to remove.
+    }
   }
   return client;
 }
