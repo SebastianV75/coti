@@ -4,39 +4,232 @@ import type { QuoteStatus } from "./types";
 
 export type QuoteListFilter = "all" | QuoteStatus;
 
-export type FetchedQuotes = {
-  /** Query key (`${filter}\0${term}`) this fetch belongs to. */
+export type PagedBatch<T, M = undefined> = {
+  /** View identifier (`"today"` in TodayList, `${filter}\0${term}` in QuoteFilter). */
   key: string;
-  /** Reference to the server `initialQuotes` snapshot this fetch was made against. */
-  snapshot: readonly QuoteSummary[];
-  /** Total rows requested for this view when the fetch started. */
-  requested: number;
-  quotes: QuoteSummary[];
+  /** Server page-1 snapshot reference (`initialQuotes` or `items`) this fetch was made against. */
+  snapshot: readonly T[];
+  /** Requested target count that produced this batch. */
+  wanted: number;
+  /** Server offset right after the last fetched chunk (avoids re-fetching shifted duplicates). */
+  nextOffset: number;
+  items: T[];
   total: number;
-  matchTotal: number;
-  counts: Partial<Record<QuoteStatus, number>>;
   hasMore: boolean;
+  meta: M;
 };
 
-export type QuoteFetchError = {
+export type PagedError = {
   key: string;
-  snapshot: readonly QuoteSummary[];
-  requested: number;
+  snapshot: readonly unknown[];
+  wanted: number;
+  retry: number;
   offline: boolean;
   message: string;
 };
 
-export type QuoteFetchPlan = {
+export type PagedPlan<T> = {
   key: string;
-  filter: QuoteListFilter;
-  term: string;
   offset: number;
   count: number;
   /** Fresh rows already on hand for this snapshot to keep before the fetched chunk. */
-  prefix: readonly QuoteSummary[];
-  requested: number;
-  /** True when appending more rows to an already-visible view instead of switching filter/search. */
+  prefix: readonly T[];
+  wanted: number;
+  /** True when appending to or refreshing the active view (never dims the list). */
   isLoadMore: boolean;
+  /** True only when switching to a view that has never been loaded yet (dims previous rows). */
+  isSwitching: boolean;
+};
+
+export type PagedView<T> = {
+  allLoaded: boolean;
+  sameKey: boolean;
+  fresh: boolean;
+  shownItems: readonly T[];
+  activeTotal: number;
+  hasMore: boolean;
+  activeError: PagedError | null;
+  /** True only when a non-default view failed before ever loading any rows. */
+  showOfflineFallback: boolean;
+  plan: PagedPlan<T> | null;
+  /** True while switching to a new filter/search (dims the list). */
+  isFetching: boolean;
+  /** True while loading more rows into the active view (spins the "Ver más" button). */
+  isLoadingMore: boolean;
+};
+
+export function mergeUniqueById<T>(first: readonly T[], extra: readonly T[], idOf: (item: T) => string): T[] {
+  const seen = new Set(first.map(idOf));
+  const merged = [...first];
+  for (const item of extra) {
+    const id = idOf(item);
+    if (!seen.has(id)) {
+      seen.add(id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+export function mergeUniqueQuotes(first: readonly QuoteSummary[], extra: readonly QuoteSummary[]): QuoteSummary[] {
+  return mergeUniqueById(first, extra, (q) => q.id);
+}
+
+/**
+ * Shared pure state machine for both paginated dashboard lists (`QuoteFilter` and `TodayList`).
+ *
+ * Invariants:
+ * - Small accounts (`initialItems.length >= initialTotal` with no more rows) never plan a fetch.
+ * - While reloading the same view (default or filtered), visible rows never shrink and never show another status:
+ *   default views show fresh page 1 merged with previous extra rows (deduplicated); filtered views keep their rows.
+ * - If reloading or "Ver más" fails on a view that already has rows, those rows stay visible (with fresh page 1
+ *   on default views) and retrying always works; the offline local-fallback banner only appears if the view never loaded.
+ * - The authoritative total is the latest API response's `total` for the current snapshot, never clipped to a stale
+ *   SSR total, so clicking a visible "Ver N más" button always schedules a request.
+ * - An error never retries on its own until `wanted`, `retry`, `key` or `initialItems` changes.
+ */
+export function derivePagedList<T, M = undefined>({
+  key,
+  isDefault,
+  initialItems,
+  initialTotal,
+  wanted,
+  retry,
+  batch,
+  error,
+  pageSize,
+  idOf,
+  localOffset,
+}: {
+  key: string;
+  isDefault: boolean;
+  initialItems: readonly T[];
+  initialTotal: number;
+  wanted: number;
+  retry: number;
+  batch: PagedBatch<T, M> | null;
+  error: PagedError | null;
+  pageSize: number;
+  idOf: (item: T) => string;
+  /** Optional offset clamp for TodayList when rows were postponed locally before refresh arrived. */
+  localOffset?: number;
+}): PagedView<T> {
+  const sameKey = batch !== null && batch.key === key;
+  const fresh = sameKey && batch!.snapshot === initialItems;
+  const allLoaded = initialItems.length >= initialTotal && !(fresh && batch!.hasMore);
+
+  const activeError =
+    !allLoaded &&
+    error !== null &&
+    error.key === key &&
+    error.snapshot === initialItems &&
+    error.wanted === wanted &&
+    error.retry === retry
+      ? error
+      : null;
+
+  let plan: PagedPlan<T> | null = null;
+  if (!allLoaded && !activeError) {
+    if (fresh) {
+      if (wanted > batch!.wanted && (batch!.hasMore || batch!.items.length < batch!.total)) {
+        const offset = localOffset !== undefined ? Math.min(localOffset, batch!.nextOffset) : batch!.nextOffset;
+        plan = {
+          key,
+          offset,
+          count: Math.max(pageSize, wanted - batch!.items.length),
+          prefix: batch!.items,
+          wanted,
+          isLoadMore: true,
+          isSwitching: false,
+        };
+      }
+    } else if (isDefault) {
+      if (wanted > initialItems.length) {
+        const offset = localOffset !== undefined && !sameKey ? Math.min(localOffset, initialItems.length) : initialItems.length;
+        plan = {
+          key,
+          offset,
+          count: Math.max(pageSize, wanted - offset),
+          prefix: initialItems,
+          wanted,
+          isLoadMore: true,
+          isSwitching: false,
+        };
+      }
+    } else {
+      plan = {
+        key,
+        offset: 0,
+        count: Math.max(pageSize, wanted),
+        prefix: [],
+        wanted,
+        isLoadMore: false,
+        isSwitching: !sameKey,
+      };
+    }
+  }
+
+  let shownItems: readonly T[];
+  let activeTotal: number;
+  let hasMore: boolean;
+  let showOfflineFallback = false;
+
+  if (isDefault) {
+    if (fresh) {
+      shownItems = batch!.items;
+      activeTotal = batch!.total;
+      hasMore = batch!.hasMore;
+    } else if (sameKey) {
+      shownItems = mergeUniqueById(initialItems, batch!.items, idOf);
+      activeTotal = initialTotal;
+      hasMore = shownItems.length < initialTotal;
+    } else {
+      shownItems = initialItems;
+      activeTotal = initialTotal;
+      hasMore = initialItems.length < initialTotal;
+    }
+  } else if (sameKey) {
+    shownItems = batch!.items;
+    activeTotal = batch!.total;
+    hasMore = batch!.hasMore;
+  } else if (activeError) {
+    shownItems = [];
+    activeTotal = 0;
+    hasMore = false;
+    showOfflineFallback = true;
+  } else {
+    // Switching to another filter/search: keep previous rows visible (dimmed) until the new response arrives.
+    const sameSnapshot = batch !== null && batch.snapshot === initialItems;
+    shownItems = sameSnapshot ? batch!.items : initialItems;
+    activeTotal = sameSnapshot ? batch!.total : initialTotal;
+    hasMore = false;
+  }
+
+  return {
+    allLoaded,
+    sameKey,
+    fresh,
+    shownItems,
+    activeTotal,
+    hasMore,
+    activeError,
+    showOfflineFallback,
+    plan,
+    isFetching: plan !== null && plan.isSwitching,
+    isLoadingMore: plan !== null && plan.isLoadMore,
+  };
+}
+
+export type QuoteBatchMeta = {
+  matchTotal: number;
+  counts: Partial<Record<QuoteStatus, number>>;
+};
+
+export type FetchedQuotes = PagedBatch<QuoteSummary, QuoteBatchMeta>;
+
+export type QuoteFetchPlan = PagedPlan<QuoteSummary> & {
+  filter: QuoteListFilter;
+  term: string;
 };
 
 export type QuoteFilterView = {
@@ -49,37 +242,15 @@ export type QuoteFilterView = {
   matchTotal: number;
   counts: Partial<Record<QuoteStatus, number>>;
   hasMore: boolean;
-  activeError: QuoteFetchError | null;
-  /** Non-null when the current view needs data from `GET /api/quotes`. */
+  /** Non-null only when a filter/search failed on its first load (shows local-fallback offline banner). */
+  activeError: PagedError | null;
   plan: QuoteFetchPlan | null;
-  /** True while switching to a new filter/search (dims the list). */
   isFetching: boolean;
-  /** True while loading more rows into the active view (spins the "Ver más" button). */
   isLoadingMore: boolean;
 };
 
-export function mergeUniqueQuotes(first: readonly QuoteSummary[], extra: readonly QuoteSummary[]): QuoteSummary[] {
-  const seen = new Set(first.map((q) => q.id));
-  const merged = [...first];
-  for (const q of extra) {
-    if (!seen.has(q.id)) {
-      seen.add(q.id);
-      merged.push(q);
-    }
-  }
-  return merged;
-}
-
 /**
- * Pure state derivation for the dashboard quote list (`components/QuoteFilter.tsx`).
- *
- * Every fetched result and error is tagged with `(key, snapshot, requested)` where `snapshot`
- * is the current server `initialQuotes` reference. That guarantees:
- * - small accounts (`initialQuotes.length >= total`) never plan a fetch;
- * - clearing a search or filter immediately restores fresh server counts;
- * - a `router.refresh()` while loading more or while filtered invalidates stale extra rows
- *   and re-fetches against the fresh snapshot without leaving any busy flag stuck;
- * - if reloading extra rows fails after a refresh, page 1 still shows the fresh `initialQuotes`.
+ * Dashboard quote list derivation built on `derivePagedList`.
  */
 export function deriveQuoteFilterView({
   initialQuotes,
@@ -88,6 +259,7 @@ export function deriveQuoteFilterView({
   filter,
   term,
   wanted,
+  retry = 0,
   fetched,
   error,
   pageSize,
@@ -98,87 +270,39 @@ export function deriveQuoteFilterView({
   filter: QuoteListFilter;
   term: string;
   wanted: Readonly<Record<string, number>>;
+  retry?: number;
   fetched: FetchedQuotes | null;
-  error: QuoteFetchError | null;
+  error: PagedError | null;
   pageSize: number;
 }): QuoteFilterView {
   const key = `${filter}\0${term}`;
   const isDefaultView = filter === "all" && !term;
-  const allLoaded = initialQuotes.length >= total;
+  const viewWanted = wanted[key] ?? (isDefaultView ? initialQuotes.length : pageSize);
 
-  const targetCount = isDefaultView
-    ? Math.min(total, Math.max(initialQuotes.length, wanted[key] ?? initialQuotes.length))
-    : (wanted[key] ?? pageSize);
-
-  const freshForKey = !allLoaded && fetched !== null && fetched.key === key && fetched.snapshot === initialQuotes;
-  const exactFetched = freshForKey && fetched!.requested === targetCount;
-  const activeError =
-    !allLoaded &&
-    error !== null &&
-    error.key === key &&
-    error.snapshot === initialQuotes &&
-    error.requested === targetCount
-      ? error
-      : null;
+  const paged = derivePagedList<QuoteSummary, QuoteBatchMeta>({
+    key,
+    isDefault: isDefaultView,
+    initialItems: initialQuotes,
+    initialTotal: total,
+    wanted: viewWanted,
+    retry,
+    batch: fetched,
+    error,
+    pageSize,
+    idOf: (q) => q.id,
+  });
 
   // Offline fallback pool: only includes extra rows loaded from the current server snapshot.
   const loadedPool =
-    fetched !== null && fetched.key === "all\0" && fetched.snapshot === initialQuotes ? fetched.quotes : initialQuotes;
+    fetched !== null && fetched.key === "all\0" && fetched.snapshot === initialQuotes ? fetched.items : initialQuotes;
 
-  let plan: QuoteFetchPlan | null = null;
-  if (!allLoaded && !activeError && !exactFetched) {
-    if (isDefaultView) {
-      if (targetCount > initialQuotes.length) {
-        const prefix = freshForKey && fetched!.quotes.length < targetCount ? fetched!.quotes : initialQuotes;
-        const count = targetCount - prefix.length;
-        if (count > 0) {
-          plan = {
-            key,
-            filter: "all",
-            term: "",
-            offset: prefix.length,
-            count,
-            prefix,
-            requested: targetCount,
-            isLoadMore: true,
-          };
-        }
-      }
-    } else if (freshForKey && fetched!.quotes.length < targetCount) {
-      plan = {
-        key,
-        filter,
-        term,
-        offset: fetched!.quotes.length,
-        count: targetCount - fetched!.quotes.length,
-        prefix: fetched!.quotes,
-        requested: targetCount,
-        isLoadMore: true,
-      };
-    } else {
-      plan = {
-        key,
-        filter,
-        term,
-        offset: 0,
-        count: targetCount,
-        prefix: [],
-        requested: targetCount,
-        isLoadMore: false,
-      };
-    }
-  }
-
-  const isLoadingMore = plan !== null && plan.isLoadMore;
-  const isFetching = plan !== null && !plan.isLoadMore;
-
-  let shownQuotes: readonly QuoteSummary[];
-  let activeTotal: number;
+  let shownQuotes = paged.shownItems;
+  let activeTotal = paged.activeTotal;
   let matchTotal: number;
   let counts: Partial<Record<QuoteStatus, number>>;
-  let hasMore: boolean;
+  let hasMore = paged.hasMore;
 
-  if (allLoaded) {
+  if (paged.allLoaded) {
     const local: QuotePage = pageQuotes(initialQuotes, {
       status: filter,
       q: term,
@@ -190,7 +314,7 @@ export function deriveQuoteFilterView({
     matchTotal = local.matchTotal;
     counts = local.counts;
     hasMore = false;
-  } else if (activeError && !isDefaultView) {
+  } else if (paged.showOfflineFallback) {
     const local: QuotePage = pageQuotes(loadedPool, {
       status: filter,
       q: term,
@@ -203,49 +327,30 @@ export function deriveQuoteFilterView({
     counts = term ? local.counts : initialCounts;
     hasMore = false;
   } else if (isDefaultView) {
-    if (freshForKey) {
-      shownQuotes = fetched!.quotes;
-      activeTotal = fetched!.total;
-      matchTotal = fetched!.matchTotal;
-      counts = fetched!.counts;
-      hasMore = shownQuotes.length < activeTotal;
-    } else {
-      // Fresh server page 1 is always shown (never stale rows from a previous snapshot), even if extra reload failed.
-      shownQuotes = initialQuotes;
-      activeTotal = total;
-      matchTotal = total;
-      counts = initialCounts;
-      hasMore = initialQuotes.length < total;
-    }
-  } else if (freshForKey) {
-    shownQuotes = fetched!.quotes;
-    activeTotal = fetched!.total;
-    matchTotal = fetched!.matchTotal;
-    counts = fetched!.counts;
-    hasMore = fetched!.hasMore;
+    matchTotal = paged.fresh ? fetched!.meta.matchTotal : total;
+    counts = paged.fresh ? fetched!.meta.counts : initialCounts;
+  } else if (paged.sameKey) {
+    matchTotal = fetched!.meta.matchTotal;
+    counts = fetched!.meta.counts;
   } else {
-    // Switching filter/search: keep current snapshot's rows visible (dimmed) until the new response arrives.
     const sameSnapshot = fetched !== null && fetched.snapshot === initialQuotes;
-    shownQuotes = sameSnapshot ? fetched!.quotes : initialQuotes;
-    activeTotal = sameSnapshot ? fetched!.total : total;
-    matchTotal = term ? (sameSnapshot ? fetched!.matchTotal : total) : total;
-    counts = term ? (sameSnapshot ? fetched!.counts : initialCounts) : initialCounts;
-    hasMore = false;
+    matchTotal = term ? (sameSnapshot ? fetched!.meta.matchTotal : total) : total;
+    counts = term ? (sameSnapshot ? fetched!.meta.counts : initialCounts) : initialCounts;
   }
 
   return {
     key,
     isDefaultView,
-    allLoaded,
+    allLoaded: paged.allLoaded,
     loadedPool,
     shownQuotes,
     activeTotal,
     matchTotal,
     counts,
     hasMore,
-    activeError: isDefaultView ? null : activeError,
-    plan,
-    isFetching,
-    isLoadingMore,
+    activeError: paged.showOfflineFallback ? paged.activeError : null,
+    plan: paged.plan ? { ...paged.plan, filter, term } : null,
+    isFetching: paged.isFetching,
+    isLoadingMore: paged.isLoadingMore,
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BanknoteIcon, ChevronDownIcon, ChevronRightIcon, CircleCheckBigIcon, PhoneIcon, SendIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
@@ -15,6 +15,7 @@ import { apiError } from "@/lib/client/api-error";
 import { longDate, money2 } from "@/lib/format";
 import { followUpStatus, POSTPONE_DAYS, type TodayItem } from "@/lib/follow-up";
 import { balanceOf, jobTotal } from "@/lib/job-progress";
+import { derivePagedList, mergeUniqueById, type PagedBatch, type PagedError } from "@/lib/quote-filter-state";
 import { adviceFor, adviceText } from "@/lib/quote-views";
 import type { QuoteSummary } from "@/lib/quote-summary";
 import { cn } from "@/lib/utils";
@@ -29,25 +30,19 @@ const MAX_CHUNK = 100;
 
 type Item = TodayItem<QuoteSummary>;
 
-type LoadedToday = {
-  /** Server `items` reference these extra rows were fetched against. */
-  snapshot: Item[];
-  requested: number;
-  extra: Item[];
-  total: number;
-};
-
-type TodayLoadError = {
-  snapshot: Item[];
-  requested: number;
-};
+const itemId = (item: Item) => item.quote.id;
 
 /** What was postponed: this wait, not the quote. With another date or status it waits for something else and shows again. */
 const waitKey = (q: QuoteSummary) => `${q.id} ${q.status} ${q.followUpAt}`;
 
-async function fetchTodayRange(offset: number, count: number, signal?: AbortSignal): Promise<{ items: Item[]; total: number }> {
+async function fetchTodayRange(
+  offset: number,
+  count: number,
+  signal?: AbortSignal
+): Promise<{ items: Item[]; total: number; hasMore: boolean; fetchedCount: number }> {
   const out: Item[] = [];
   let total = 0;
+  let hasMore = false;
   let pos = offset;
   let left = count;
   while (left > 0) {
@@ -60,12 +55,13 @@ async function fetchTodayRange(offset: number, count: number, signal?: AbortSign
     }
     const data = (await res.json()) as { items: Item[]; total: number; hasMore: boolean };
     total = data.total;
+    hasMore = data.hasMore;
     out.push(...data.items);
     if (!data.hasMore || data.items.length < limit) break;
     pos += data.items.length;
     left -= data.items.length;
   }
-  return { items: out, total };
+  return { items: out, total, hasMore, fetchedCount: out.length };
 }
 
 /**
@@ -81,77 +77,94 @@ export default function TodayList({ items, totalCount }: { items: Item[]; totalC
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   // undefined until one is tapped: the first one is open. null: they closed them all.
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
-  // Target row count the contractor expanded to; one effect fulfills it for each server `items` snapshot.
+  // Shared paginated state (same state machine as QuoteFilter).
   const [wanted, setWanted] = useState(items.length);
-  const [expandOffset, setExpandOffset] = useState(items.length);
-  const [loaded, setLoaded] = useState<LoadedToday | null>(null);
-  const [loadError, setLoadError] = useState<TodayLoadError | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
+  const [expandOffset, setExpandOffset] = useState<number | undefined>(undefined);
+  const [batch, setBatch] = useState<PagedBatch<Item> | null>(null);
+  const [error, setError] = useState<PagedError | null>(null);
+  const [retry, setRetry] = useState(0);
 
   const serverTotal = totalCount ?? items.length;
-  const target = Math.min(wanted, serverTotal);
-  const sameSnapshot = loaded !== null && loaded.snapshot === items;
-  const hasFreshLoaded = sameSnapshot && loaded.requested === target;
-  const hasFailed = loadError !== null && loadError.snapshot === items && loadError.requested === target;
-  const needsFetch = target > items.length && !hasFreshLoaded && !hasFailed;
+  const paged = useMemo(
+    () =>
+      derivePagedList<Item>({
+        key: "today",
+        isDefault: true,
+        initialItems: items,
+        initialTotal: serverTotal,
+        wanted,
+        retry,
+        batch,
+        error,
+        pageSize: TODAY_MORE,
+        idOf: itemId,
+        localOffset: expandOffset,
+      }),
+    [items, serverTotal, wanted, retry, batch, error, expandOffset]
+  );
 
-  // Deduplicate by id so an item promoted into the top 5 on refresh never appears twice while extra rows reload.
-  const activeExtra = serverTotal <= items.length ? [] : (loaded?.extra ?? []);
-  const baseIds = new Set(items.map((i) => i.quote.id));
-  const allItems = activeExtra.length ? [...items, ...activeExtra.filter((i) => !baseIds.has(i.quote.id))] : items;
-
-  const visible = allItems.filter((i) => !postponed.has(waitKey(i.quote)));
-  const staying = visible.filter((i) => !leaving.has(waitKey(i.quote)));
-  const baseTotal = serverTotal <= items.length ? serverTotal : sameSnapshot ? loaded.total : serverTotal;
-  // Only count rows still present in the current snapshot so router.refresh() never double-subtracts.
-  const leavingHere = allItems.filter((i) => leaving.has(waitKey(i.quote))).length;
-  const totalStaying = Math.max(staying.length, baseTotal - leavingHere);
-  const moreCount = Math.max(0, totalStaying - staying.length);
-  // If the open one was handled and left the list, the next step takes its place.
-  const open = chosen === null || staying.some((i) => i.quote.id === chosen) ? chosen : staying[0]?.quote.id;
+  const { plan } = paged;
 
   useEffect(() => {
-    if (!needsFetch) return;
+    if (!plan) return;
     const ctrl = new AbortController();
-    const isSame = loaded !== null && loaded.snapshot === items;
-    const offset = isSame ? expandOffset : items.length;
-    const count = Math.max(1, target - offset);
 
-    void fetchTodayRange(offset, count, ctrl.signal)
+    void fetchTodayRange(plan.offset, plan.count, ctrl.signal)
       .then((data) => {
         if (ctrl.signal.aborted) return;
-        const freshBaseIds = new Set(items.map((i) => i.quote.id));
-        const nextExtra = isSame
-          ? (() => {
-              const seen = new Set([...items, ...loaded.extra].map((i) => i.quote.id));
-              return [...loaded.extra, ...data.items.filter((i) => !seen.has(i.quote.id))];
-            })()
-          : data.items.filter((i) => !freshBaseIds.has(i.quote.id));
-        setLoaded({ snapshot: items, requested: target, extra: nextExtra, total: data.total });
-        setLoadError(null);
+        const merged = mergeUniqueById(plan.prefix, data.items, itemId);
+        setBatch({
+          key: "today",
+          snapshot: items,
+          wanted: plan.wanted,
+          nextOffset: plan.offset + data.fetchedCount,
+          items: merged,
+          total: data.total,
+          hasMore: data.hasMore,
+          meta: undefined,
+        });
+        setError(null);
+        setExpandOffset(undefined);
       })
       .catch((err) => {
         if (ctrl.signal.aborted || (err as { name?: string })?.name === "AbortError") return;
-        setLoadError({ snapshot: items, requested: target });
-        // Only surface a toast when expanding the current view; background refresh failures keep loaded rows intact.
-        if (isSame || loaded === null) {
-          const isHttp = Boolean((err as { isHttp?: boolean })?.isHttp);
-          toast.error("No se pudieron cargar más pendientes", {
-            description: isHttp && err instanceof Error ? err.message : "Revisa tu internet e inténtalo otra vez.",
-          });
+        const isHttp = Boolean((err as { isHttp?: boolean })?.isHttp);
+        const message = isHttp && err instanceof Error ? err.message : "Revisa tu internet e inténtalo otra vez.";
+        setError({
+          key: "today",
+          snapshot: items,
+          wanted: plan.wanted,
+          retry,
+          offline: !isHttp,
+          message,
+        });
+        // Surface toast when expanding the current snapshot; silent fallback on background refresh keeps loaded rows.
+        if (paged.fresh || batch === null) {
+          toast.error("No se pudieron cargar más pendientes", { description: message });
         }
       });
 
     return () => ctrl.abort();
-  }, [needsFetch, items, target, expandOffset, loaded, retryCount]);
+  }, [plan, items, retry, paged.fresh, batch]);
+
+  const allItems = paged.shownItems;
+  const visible = allItems.filter((i) => !postponed.has(waitKey(i.quote)));
+  const staying = visible.filter((i) => !leaving.has(waitKey(i.quote)));
+  // Only count rows still present in the current snapshot so router.refresh() never double-subtracts.
+  const leavingHere = allItems.filter((i) => leaving.has(waitKey(i.quote))).length;
+  const totalStaying = Math.max(staying.length, paged.activeTotal - leavingHere);
+  const moreCount = paged.hasMore ? Math.max(1, totalStaying - staying.length) : 0;
+  // If the open one was handled and left the list, the next step takes its place.
+  const open = chosen === null || staying.some((i) => i.quote.id === chosen) ? chosen : staying[0]?.quote.id;
 
   function requestMore() {
-    if (needsFetch) return;
-    setLoadError(null);
+    if (paged.isLoadingMore || !paged.hasMore) return;
+    const nextWanted = Math.max(wanted, batch?.wanted ?? 0, staying.length) + TODAY_MORE;
+    setError(null);
     // Offset from staying rows (excluding locally postponed ones) so a pending refresh never skips a row.
     setExpandOffset(staying.length);
-    setWanted(Math.max(wanted, staying.length) + TODAY_MORE);
-    setRetryCount((n) => n + 1);
+    setWanted(nextWanted);
+    setRetry((n) => n + 1);
   }
 
   async function postpone(q: QuoteSummary) {
@@ -300,10 +313,10 @@ export default function TodayList({ items, totalCount }: { items: Item[]; totalC
             size="sm"
             className="h-11"
             onClick={requestMore}
-            disabled={needsFetch}
-            aria-busy={needsFetch}
+            disabled={paged.isLoadingMore}
+            aria-busy={paged.isLoadingMore}
           >
-            <BusyLabel busy={needsFetch} busyText="Cargando…">
+            <BusyLabel busy={paged.isLoadingMore} busyText="Cargando…">
               Ver más pendientes ({moreCount})
             </BusyLabel>
           </Button>

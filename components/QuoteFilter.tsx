@@ -19,7 +19,7 @@ import {
   deriveQuoteFilterView,
   mergeUniqueQuotes,
   type FetchedQuotes,
-  type QuoteFetchError,
+  type PagedError,
   type QuoteListFilter,
 } from "@/lib/quote-filter-state";
 import type { QuoteSummary } from "@/lib/quote-summary";
@@ -50,7 +50,7 @@ const COLUMNS = "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_200px_80px_96px_20p
 async function fetchQuotesRange(
   opts: { filter: QuoteListFilter; term: string; offset: number; count: number },
   signal?: AbortSignal
-): Promise<QuotePage> {
+): Promise<QuotePage & { fetchedCount: number }> {
   const quotes: QuoteSummary[] = [];
   let last: QuotePage | null = null;
   let pos = opts.offset;
@@ -75,7 +75,9 @@ async function fetchQuotesRange(
     left -= data.quotes.length;
   }
 
-  return last ? { ...last, quotes } : { quotes: [], total: 0, matchTotal: 0, counts: {}, allCounts: {}, hasMore: false };
+  return last
+    ? { ...last, quotes, fetchedCount: quotes.length }
+    : { quotes: [], total: 0, matchTotal: 0, counts: {}, allCounts: {}, hasMore: false, fetchedCount: 0 };
 }
 
 /**
@@ -104,8 +106,8 @@ export default function QuoteFilter({
   const [query, setQuery] = React.useState("");
   const [wanted, setWanted] = React.useState<Record<string, number>>({});
   const [fetched, setFetched] = React.useState<FetchedQuotes | null>(null);
-  const [error, setError] = React.useState<QuoteFetchError | null>(null);
-  const [retryCount, setRetryCount] = React.useState(0);
+  const [error, setError] = React.useState<PagedError | null>(null);
+  const [retry, setRetry] = React.useState(0);
 
   const searchBox = total > SEARCH_FROM;
   const term = searchBox ? query.trim() : "";
@@ -119,11 +121,12 @@ export default function QuoteFilter({
         filter,
         term,
         wanted,
+        retry,
         fetched,
         error,
         pageSize: PAGE_SIZE,
       }),
-    [initialQuotes, total, initialCounts, filter, term, wanted, fetched, error]
+    [initialQuotes, total, initialCounts, filter, term, wanted, retry, fetched, error]
   );
 
   const { plan } = view;
@@ -141,16 +144,16 @@ export default function QuoteFilter({
           ctrl.signal
         );
         if (ctrl.signal.aborted) return;
-        const quotes = plan.prefix.length ? mergeUniqueQuotes(plan.prefix, data.quotes) : data.quotes;
+        const items = plan.prefix.length ? mergeUniqueQuotes(plan.prefix, data.quotes) : data.quotes;
         setFetched({
           key: plan.key,
           snapshot: initialQuotes,
-          requested: plan.requested,
-          quotes,
+          wanted: plan.wanted,
+          nextOffset: plan.offset + data.fetchedCount,
+          items,
           total: data.total,
-          matchTotal: data.matchTotal,
-          counts: data.counts,
-          hasMore: quotes.length < data.total,
+          hasMore: data.hasMore,
+          meta: { matchTotal: data.matchTotal, counts: data.counts },
         });
         setError(null);
       } catch (err) {
@@ -160,7 +163,8 @@ export default function QuoteFilter({
         setError({
           key: plan.key,
           snapshot: initialQuotes,
-          requested: plan.requested,
+          wanted: plan.wanted,
+          retry,
           offline: !isHttp,
           message: isHttp ? message : "Sin conexión.",
         });
@@ -170,13 +174,13 @@ export default function QuoteFilter({
       }
     };
 
-    const delay = plan.term && !plan.isLoadMore ? SEARCH_DEBOUNCE_MS : 0;
+    const delay = plan.term && plan.isSwitching ? SEARCH_DEBOUNCE_MS : 0;
     const timer = window.setTimeout(() => void run(), delay);
     return () => {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [plan, initialQuotes, retryCount]);
+  }, [plan, initialQuotes, retry]);
 
   // The buttons are those of all the rows, so they do not move while typing; the number does change.
   const options: { key: QuoteListFilter; label: string; n: number }[] = [
@@ -214,14 +218,16 @@ export default function QuoteFilter({
 
   const now = React.useMemo(() => new Date(nowMs), [nowMs]);
   const remaining = Math.max(0, view.activeTotal - view.shownQuotes.length);
-  const nextBatch = Math.min(PAGE_SIZE, remaining);
+  const nextBatch = Math.max(1, Math.min(PAGE_SIZE, remaining || PAGE_SIZE));
   const showSeeAllLink = !allMode && view.isDefaultView && view.shownQuotes.length === initialQuotes.length && view.hasMore;
 
   function requestMore() {
     if (view.isLoadingMore || !view.hasMore) return;
+    const currentBatchWanted = fetched && fetched.key === view.key ? fetched.wanted : 0;
+    const nextWanted = Math.max(wanted[view.key] ?? 0, currentBatchWanted, view.shownQuotes.length) + PAGE_SIZE;
     setError(null);
-    setWanted((prev) => ({ ...prev, [view.key]: view.shownQuotes.length + PAGE_SIZE }));
-    setRetryCount((n) => n + 1);
+    setWanted((prev) => ({ ...prev, [view.key]: nextWanted }));
+    setRetry((n) => n + 1);
   }
 
   return (
@@ -324,7 +330,7 @@ export default function QuoteFilter({
                 className="h-11"
                 onClick={() => {
                   setError(null);
-                  setRetryCount((n) => n + 1);
+                  setRetry((n) => n + 1);
                 }}
               >
                 Reintentar

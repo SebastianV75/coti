@@ -714,5 +714,66 @@ test.describe("Dashboard (/)", () => {
       await list.getByRole("button", { name: /^Ver 11 más$/ }).click();
       await expect(rows).toHaveCount(stats.total + 1);
     });
+
+    test("keeps already-loaded filtered rows when Ver más fails offline inside a filter", { tag: "@mobile" }, async ({ page, allowConsole }) => {
+      allowConsole.push(/ERR_FAILED|Failed to fetch/);
+      // Seed 50 newest drafts + 80 sent quotes (so filtered "Enviada" has > 50 rows and offers "Ver 30 más").
+      await page.goto("/");
+      const list = page.getByTestId("quotes");
+      const rows = list.locator("li[data-id]");
+      await expect(rows).toHaveCount(50);
+
+      // "Pagada" has > 50 rows in the 160-quote seed; load the first 50 of Pagada while online.
+      await list.getByRole("button", { name: /^Pagada/ }).click();
+      await expect(rows).toHaveCount(50);
+      const moreBtn = list.getByRole("button", { name: /^Ver \d+ más$/ });
+      await expect(moreBtn).toBeVisible();
+
+      // Lose signal and tap "Ver más": the 50 already-loaded Pagada rows must stay visible and no local-fallback notice appears.
+      await page.route("**/api/quotes?*", (route) => route.abort("failed"));
+      await moreBtn.click();
+      await expect(page.getByText("No se pudieron cargar más cotizaciones")).toBeVisible();
+      await expect(rows).toHaveCount(50);
+      await expect(list.getByText(/No hay coincidencias/)).toHaveCount(0);
+      await expect(moreBtn).toBeEnabled();
+
+      // Signal returns: tapping "Ver más" again loads the remaining Pagada rows.
+      await page.unroute("**/api/quotes?*");
+      await moreBtn.click();
+      await expect.poll(() => rows.count()).toBeGreaterThan(50);
+    });
+
+    test("Ver más stays alive when a new quote is created from another device before loading the end", { tag: "@mobile" }, async ({ page, request }) => {
+      // Seed 120 quotes so /?todas=1 starts at 100 and Ver 20 más reaches the end.
+      await seedManyQuotes(120);
+      await page.goto("/?todas=1");
+      const list = page.getByTestId("quotes");
+      const rows = list.locator("li[data-id]");
+      await expect(rows).toHaveCount(100);
+
+      // Simulate another device creating a 121st quote, and the first Ver más returning a 20-row chunk (119 unique + hasMore=true, total=121).
+      await createQuote(request);
+      let clippedFirst = false;
+      await page.route("**/api/quotes?*", async (route) => {
+        const url = new URL(route.request().url());
+        if (!clippedFirst && url.searchParams.get("offset") === "100") {
+          clippedFirst = true;
+          url.searchParams.set("limit", "20");
+          await route.continue({ url: url.toString() });
+          return;
+        }
+        await route.continue();
+      });
+
+      await list.getByRole("button", { name: /^Ver 20 más$/ }).click();
+      await expect(rows).toHaveCount(119);
+      const tailBtn = list.getByRole("button", { name: /^Ver 2 más$/ });
+      await expect(tailBtn).toBeVisible();
+
+      // Tapping "Ver 2 más" MUST fire a request and load the remaining quote (not stay dead at 119).
+      await tailBtn.click();
+      await expect(rows).toHaveCount(120);
+      await expect(tailBtn).toHaveCount(0);
+    });
   });
 });
