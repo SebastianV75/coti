@@ -113,17 +113,19 @@ export default function TodayList({ items }: { items: Item[] }) {
                 style={{ transitionDuration: `${EXIT_MS}ms` }}
               >
                 <div className="min-h-0 min-w-0 overflow-hidden">
-                  <h3>
+                  <h3 className="@container">
                     <button
                       type="button"
                       data-row={q.id}
                       aria-expanded={on}
                       aria-controls={`${uid}-${q.id}`}
                       onClick={() => setChosen(on ? null : q.id)}
-                      className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 text-left transition-colors duration-120 ease-out focus-visible:-outline-offset-3! active:bg-secondary [@media(hover:hover)]:hover:bg-muted sm:px-6"
+                      // With large text the client's name takes its own row, whole, and the amount the next, with the arrow.
+                      // Two columns then: a third empty one would keep its gap and cut a long amount.
+                      className="@max-[17.8rem]:grid-cols-[minmax(0,1fr)_auto] @max-[17.8rem]:gap-x-1 @max-[17.8rem]:*:first:col-span-full @max-[17.8rem]:*:first:break-words @max-[17.8rem]:*:first:whitespace-normal @max-[17.8rem]:*:[.type-heading]:text-[min(1.0625rem,7vw)] grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 text-left transition-colors duration-120 ease-out focus-visible:-outline-offset-3! active:bg-secondary [@media(hover:hover)]:hover:bg-muted sm:px-6"
                     >
                       <span className="type-heading truncate text-foreground">{clientName(q)}</span>
-                      <span className="type-heading tnum text-foreground">{money2(jobTotal(q))}</span>
+                      <span className="type-heading tnum whitespace-nowrap text-foreground">{money2(jobTotal(q))}</span>
                       <ChevronDownIcon
                         aria-hidden
                         className={cn("size-5 text-muted-foreground transition-[rotate] duration-200 ease-out", on && "rotate-180")}
