@@ -31,3 +31,5 @@ Edit `lib/db/schema.ts`, run `pnpm db:generate` and commit the migration in `dri
 ## Git and PRs
 
 Branch from `dev` and open PRs to `dev`. Commits are conventional (`feat:`, `fix:`, `refactor:`, `chore:`, `test:`, `docs:`), in English, one per logical change. PR titles and descriptions are in English: what changes, why, how it was tested, what is missing. User-facing text in the app stays in Spanish.
+
+A change to a business rule updates [human/](human/README.md), which the owner reads in Spanish, in the same PR: a phrase per visible PR in `estado.json`, product numbers in `numeros.ts`. Status page: `node scripts/human-status.mjs --out <file.html>`.

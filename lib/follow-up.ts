@@ -1,3 +1,11 @@
+import {
+  FOLLOW_UP_DAYS,
+  FOLLOW_UP_DAYS_ACCEPTED,
+  FOLLOW_UP_DAYS_BALANCE,
+  FORGOTTEN_DRAFT_HOURS,
+  MAX_POSTPONE_DAYS,
+  POSTPONE_DAYS,
+} from "../human/numeros";
 import { splitTitle, startsWithTitle } from "./client-details";
 import { dayText, money2 } from "./format";
 import { balanceOf, jobTotal } from "./job-progress";
@@ -12,16 +20,7 @@ import type { Quote, QuoteStatus, QuoteViews } from "./types";
 
 const TZ = "America/Mexico_City";
 
-/** Days after a quote is sent when it is due for follow-up. */
-export const FOLLOW_UP_DAYS = 3;
-/** Days after acceptance when the deposit should be reminded. */
-export const FOLLOW_UP_DAYS_ACCEPTED = 2;
-/** Days after the job is finished when the balance should be reminded. */
-export const FOLLOW_UP_DAYS_BALANCE = 2;
-/** How many days a reminder is postponed. */
-export const POSTPONE_DAYS = 2;
-/** Cap on days the API accepts when postponing. */
-export const MAX_POSTPONE_DAYS = 14;
+export { FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_DAYS_BALANCE, FORGOTTEN_DRAFT_HOURS, MAX_POSTPONE_DAYS, POSTPONE_DAYS };
 
 /** States that wait for something from the client: a reply (sent), a deposit (accepted) or the balance (finished). */
 export const FOLLOW_UP_STATUSES: readonly QuoteStatus[] = ["sent", "accepted", "finished"];
@@ -145,9 +144,6 @@ export function pendingFollowUps<Q extends ForFollowUp>(quotes: readonly Q[], no
   out.sort((a, b) => Number(b.call) - Number(a.call) || a.timing - b.timing);
   return out.map((o) => o.pending);
 }
-
-/** Hours a draft waits before Coti reminds about it. */
-export const FORGOTTEN_DRAFT_HOURS = 3;
 
 export type ForgottenDraft<Q extends ForFollowUp = Quote> = {
   quote: Q;

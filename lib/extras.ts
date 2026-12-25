@@ -1,3 +1,4 @@
+import { EXTRA_CONCEPT_MAX, EXTRA_TOTAL_MAX, MAX_EXTRAS } from "../human/numeros";
 import { splitIva } from "./discount";
 import { AppError } from "./errors";
 import { longDate, round2 } from "./format";
@@ -8,10 +9,7 @@ import type { QuoteExtra, QuoteStatus } from "./types";
  * its own price and is accepted on its own, by the client in their link or by the owner when they were told in person.
  */
 
-export const EXTRA_CONCEPT_MAX = 120;
-export const EXTRA_TOTAL_MAX = 1_000_000;
-/** Far more than a job needs; it only stops a script from growing the quote without end. */
-export const MAX_EXTRAS = 50;
+export { EXTRA_CONCEPT_MAX, EXTRA_TOTAL_MAX, MAX_EXTRAS };
 
 /** Statuses in which one can be added or accepted: the client said yes and the job is not fully paid. */
 const OPEN: readonly QuoteStatus[] = ["accepted", "deposit_paid", "finished"];
