@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { BanknoteIcon, ChevronDownIcon, ChevronRightIcon, CircleCheckBigIcon, PhoneIcon, SendIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
 import AppLink from "@/components/AppLink";
+import BusyLabel from "@/components/BusyLabel";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { MarkPaidButton, ReminderButton } from "@/components/QuoteShortcuts";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,8 @@ import { telLink } from "@/lib/whatsapp";
 
 /** How long the postponed row takes to close. */
 const EXIT_MS = 220;
+/** Pending rows fetched per "Ver más" tap. */
+const TODAY_MORE = 20;
 
 type Item = TodayItem<QuoteSummary>;
 
@@ -31,7 +34,7 @@ const waitKey = (q: QuoteSummary) => `${q.id} ${q.status} ${q.followUpAt}`;
  * "Hoy" on the dashboard: everything that waits for the contractor in a single list, with the next step first and
  * already open (lib/follow-up.ts → todayList). Only one row is open at a time, so there is a single blue button.
  */
-export default function TodayList({ items }: { items: Item[] }) {
+export default function TodayList({ items, totalCount }: { items: Item[]; totalCount?: number }) {
   const refresh = useRefresh();
   const uid = useId();
   const list = useRef<HTMLUListElement>(null);
@@ -40,11 +43,50 @@ export default function TodayList({ items }: { items: Item[] }) {
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   // undefined until one is tapped: the first one is open. null: they closed them all.
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  // Extra pending items loaded on demand, tied to the current server `items` snapshot so a refresh replaces them cleanly.
+  const [loaded, setLoaded] = useState<{ base: Item[]; extra: Item[]; total: number }>({
+    base: items,
+    extra: [],
+    total: totalCount ?? items.length,
+  });
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const visible = items.filter((i) => !postponed.has(waitKey(i.quote)));
+  const extra = loaded.base === items ? loaded.extra : [];
+  const baseTotal = loaded.base === items ? loaded.total : (totalCount ?? items.length);
+  const allItems = extra.length ? [...items, ...extra] : items;
+
+  const visible = allItems.filter((i) => !postponed.has(waitKey(i.quote)));
   const staying = visible.filter((i) => !leaving.has(waitKey(i.quote)));
+  // Only count rows still present in the current server snapshot so router.refresh() never double-subtracts.
+  const leavingHere = allItems.filter((i) => leaving.has(waitKey(i.quote))).length;
+  const totalStaying = Math.max(staying.length, baseTotal - leavingHere);
+  const moreCount = Math.max(0, totalStaying - staying.length);
   // If the open one was handled and left the list, the next step takes its place.
   const open = chosen === null || staying.some((i) => i.quote.id === chosen) ? chosen : staying[0]?.quote.id;
+
+  async function loadMore() {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const offset = allItems.length;
+      const res = await fetch(`/api/quotes?view=today&offset=${offset}&limit=${TODAY_MORE}`);
+      if (!res.ok) {
+        toast.error("No se pudieron cargar más pendientes", { description: await apiError(res, "Inténtalo otra vez.") });
+        return;
+      }
+      const data = (await res.json()) as { items: Item[]; total: number };
+      setLoaded((prev) => {
+        const currentExtra = prev.base === items ? prev.extra : [];
+        const seen = new Set([...items, ...currentExtra].map((i) => i.quote.id));
+        const added = data.items.filter((i) => !seen.has(i.quote.id));
+        return { base: items, extra: [...currentExtra, ...added], total: data.total };
+      });
+    } catch {
+      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function postpone(q: QuoteSummary) {
     const next = staying[staying.findIndex((i) => i.quote.id === q.id) + 1] ?? staying.find((i) => i.quote.id !== q.id);
@@ -87,9 +129,9 @@ export default function TodayList({ items }: { items: Item[] }) {
     <Card className="gap-0 py-0 shadow-lg" data-testid="today">
       <CardHeader className={cn("py-4", visible.length > 0 && "border-b [.border-b]:pb-4")}>
         <CardTitle as="h2">Hoy</CardTitle>
-        {staying.length > 0 && (
+        {totalStaying > 0 && (
           <CardAction className="type-caption tnum self-center text-muted-foreground">
-            {staying.length} {staying.length === 1 ? "pendiente" : "pendientes"}
+            {totalStaying} {totalStaying === 1 ? "pendiente" : "pendientes"}
           </CardAction>
         )}
       </CardHeader>
@@ -181,6 +223,21 @@ export default function TodayList({ items }: { items: Item[] }) {
             );
           })}
         </ul>
+      )}
+      {moreCount > 0 && (
+        <div className="flex justify-center border-t px-4 py-2 sm:px-6">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-11"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            aria-busy={loadingMore}
+          >
+            <BusyLabel busy={loadingMore}>Ver más pendientes ({moreCount})</BusyLabel>
+          </Button>
+        </div>
       )}
     </Card>
   );

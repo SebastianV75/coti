@@ -47,6 +47,49 @@ describe("GET /api/quotes", () => {
     expect(body.quotes).toHaveLength(2);
   });
 
+  it("supports paginated, filtered, searched and today views without breaking the default response", async () => {
+    await save(
+      makeQuote({
+        id: "vieja-buscada",
+        folio: "COT-2026-0050",
+        status: "closed",
+        createdAt: "2025-01-01T12:00:00.000Z",
+        client: { name: "Ana Prueba 50", phone: "525510000050", address: "Calle 50" },
+        total: 42000,
+      })
+    );
+    await save(
+      makeQuote({
+        id: "pendiente-hoy",
+        folio: "COT-2026-0051",
+        status: "sent",
+        createdAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+        sentAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+        followUpAt: new Date(Date.now() - 86_400_000).toISOString(),
+      })
+    );
+
+    const paged = await (await quotesRoute.GET(request("/api/quotes?limit=2&offset=0"))).json();
+    expect(paged.quotes).toHaveLength(2);
+    expect(paged.total).toBe(4);
+    expect(paged.hasMore).toBe(true);
+    expect(paged.allCounts).toEqual({ deposit_paid: 1, sent: 2, closed: 1 });
+
+    const byFolio = await (await quotesRoute.GET(request("/api/quotes?q=COT-2026-0050&limit=50"))).json();
+    expect(byFolio.quotes.map((x: { id: string }) => x.id)).toEqual(["vieja-buscada"]);
+    expect(byFolio.counts).toEqual({ closed: 1 });
+    expect(byFolio.matchTotal).toBe(1);
+
+    const byStatus = await (await quotesRoute.GET(request("/api/quotes?status=sent&limit=50"))).json();
+    expect(byStatus.quotes).toHaveLength(2);
+    expect(byStatus.total).toBe(2);
+
+    const today = await (await quotesRoute.GET(request("/api/quotes?view=today&offset=0&limit=1"))).json();
+    expect(today.items).toHaveLength(1);
+    expect(today.items[0].quote.id).toBe("pendiente-hoy");
+    expect(today.total).toBeGreaterThanOrEqual(1);
+  });
+
   it("returns only the summary: no address, transcript, line items or message", async () => {
     await save(
       makeQuote({

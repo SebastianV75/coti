@@ -33,8 +33,18 @@ const dayFmt = new Intl.DateTimeFormat("en-CA", {
 });
 
 /** Calendar day in Mexico as "AAAA-MM-DD", or null if the date is not valid. */
+let lastDateMs = Number.NaN;
+let lastDateDay: string | null = null;
+
 export function mxDay(value: string | number | Date): string | null {
-  const d = value instanceof Date ? value : new Date(value);
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    if (Number.isNaN(ms)) return null;
+    if (ms === lastDateMs) return lastDateDay;
+    lastDateMs = ms;
+    return (lastDateDay = dayFmt.format(value));
+  }
+  const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
   return dayFmt.format(d);
 }
@@ -345,9 +355,13 @@ export type NextStep<Q extends ForFollowUp = Quote> =
   | { kind: "paid"; quote: Q }
   | { kind: "new" };
 
-export function nextStep<Q extends ForFollowUp>(quotes: readonly Q[], now: Date = new Date()): NextStep<Q> {
+function nextStepFrom<Q extends ForFollowUp>(
+  quotes: readonly Q[],
+  pending: readonly Pending<Q>[],
+  forgotten: readonly ForgottenDraft<Q>[],
+  now: Date
+): NextStep<Q> {
   const today = mxDay(now) ?? "";
-  const pending = pendingFollowUps(quotes, now);
   // Accepted: the one whose reminder is most overdue, otherwise the most recent (the list comes newest first).
   const accepted = pending.find((p) => p.quote.status === "accepted")?.quote ?? quotes.find((q) => q.status === "accepted");
   if (accepted) return { kind: "deposit", quote: accepted };
@@ -355,8 +369,8 @@ export function nextStep<Q extends ForFollowUp>(quotes: readonly Q[], now: Date 
   if (finished) return { kind: "balance", quote: finished };
   const due = pending.find((p) => p.quote.status === "sent");
   if (due) return { kind: "follow-up", quote: due.quote, daysSinceSent: due.daysSinceSent };
-  const forgotten = forgottenDrafts(quotes, now)[0];
-  if (forgotten) return { kind: "draft", quote: forgotten.quote, detail: draftDetail(forgotten.days, forgotten.hours) };
+  const firstForgotten = forgotten[0];
+  if (firstForgotten) return { kind: "draft", quote: firstForgotten.quote, detail: draftDetail(firstForgotten.days, firstForgotten.hours) };
   const draft = quotes.find((q) => q.status === "draft");
   if (draft) return { kind: "draft", quote: draft, detail: "Está en borrador: tu cliente todavía no la ve" };
   const expired = quotes.find((q) => q.status === "sent" && q.overdue);
@@ -373,7 +387,14 @@ export function nextStep<Q extends ForFollowUp>(quotes: readonly Q[], now: Date 
   return { kind: "new" };
 }
 
+export function nextStep<Q extends ForFollowUp>(quotes: readonly Q[], now: Date = new Date()): NextStep<Q> {
+  return nextStepFrom(quotes, pendingFollowUps(quotes, now), forgottenDrafts(quotes, now), now);
+}
+
 /* ---------- "Hoy" on the dashboard ---------- */
+
+/** Initial pending rows rendered in "Hoy"; the rest load on demand so the quotes list stays reachable. */
+export const TODAY_INITIAL = 5;
 
 /** Something that waits for the contractor today. */
 export type TodayItem<Q extends ForFollowUp = Quote> = {
@@ -397,16 +418,18 @@ export function todayList<Q extends ForFollowUp>(quotes: readonly Q[], now: Date
     daysSinceSent,
     detail: followUpStatus(quote.status, daysSinceSent),
   });
+  const pending = pendingFollowUps(quotes, now);
+  const forgotten = forgottenDrafts(quotes, now);
   const items: TodayItem<Q>[] = [
-    ...pendingFollowUps(quotes, now).map((p) => waiting(p.quote, p.daysSinceSent)),
-    ...forgottenDrafts(quotes, now).map((d) => ({
+    ...pending.map((p) => waiting(p.quote, p.daysSinceSent)),
+    ...forgotten.map((d) => ({
       quote: d.quote,
       kind: "draft" as const,
       daysSinceSent: d.days,
       detail: draftDetail(d.days, d.hours),
     })),
   ];
-  const step = nextStep(quotes, now);
+  const step = nextStepFrom(quotes, pending, forgotten, now);
   if (step.kind === "new") return items;
   const lead = items.find((i) => i.quote === step.quote);
   if (lead) return [lead, ...items.filter((i) => i !== lead)];
