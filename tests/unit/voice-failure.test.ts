@@ -6,13 +6,14 @@ import { getDb } from "@/lib/db/client";
 import { runs } from "@/lib/db/schema";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import { getQuote, listSummaries } from "@/lib/quote-store";
+import { aiStatusResult } from "@/lib/ai-status";
 import { account, request, setupDb } from "./helpers";
 
 setupDb();
 
 /** Groq and Claude, told apart by address: what is counted here is how many times each one is paid. */
 const groq = vi.fn<() => Promise<Response>>();
-const claude = vi.fn<(body: string) => void>();
+const claude = vi.fn<(body: string) => Response | void>();
 const read = {
   client: { name: "Rosa", phone: "", address: "" },
   job: { trade: "pintura", description: "Pintar la sala", areaM2: 40, notes: "", timing: "" },
@@ -30,8 +31,13 @@ beforeEach(() => {
   claude.mockReset();
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (String(url).includes("groq.com")) return groq();
-    claude(String(init.body));
-    const tool = JSON.parse(String(init.body)).tools[0].name as string;
+    if (String(url).includes("/v1/models")) {
+      const refused = claude("health");
+      return refused ?? Response.json({ data: [] });
+    }
+    const refused = claude(String(init.body));
+    if (refused) return refused;
+    const tool = JSON.parse(String(init.body)).tools?.[0].name as string;
     return Response.json({ content: [{ type: "tool_use", name: tool, input: read }], stop_reason: "tool_use", usage: {} });
   });
 });
@@ -140,6 +146,137 @@ describe("when the voice note cannot be heard", () => {
     expect(await countRuns()).toBe(1);
     vi.stubEnv("GROQ_API_KEY", "");
     expect((await dictate()).status).toBe(503);
+    expect(await countRuns()).toBe(1);
+  });
+});
+
+describe("when Claude refuses the key of Coti", () => {
+  const TYPE: Record<number, string> = { 401: "authentication_error", 403: "permission_error", 400: "invalid_request_error" };
+  const refuse = (status: number) => () => Response.json({ error: { type: TYPE[status], message: "invalid x-api-key" } }, { status });
+  beforeEach(() => {
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_NEW_BUSINESS_DAY", "2");
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY", "2");
+    groq.mockImplementation(async () => Response.json({ text: "Pintar la sala de Rosa, 40 metros" }));
+  });
+
+  it.each([
+    [401, "a written note", { note: "Pintar la sala" }],
+    [403, "a voice note", { audio: voice() }],
+  ])("a %i with %s spends no uses, is not something that passes, and with a good key it makes the quote", async (status, _, parts) => {
+    const key = randomUUID();
+    claude.mockImplementation(refuse(status));
+    // More times than the uses of the day.
+    for (let i = 0; i < 3; i++) {
+      // The phone resends a 503 on its own, a 500 it does not.
+      expect(await last(await post(key, parts))).toEqual({ error: expect.stringMatching(/falla nuestra.*no te contó/), status: 500 });
+    }
+    expect(claude).toHaveBeenCalledTimes(3);
+    expect(await countRuns()).toBe(0);
+    expect(await quotes()).toEqual([]);
+
+    claude.mockImplementation(() => undefined);
+    expect((await last(await post(key, parts))).quote.id).toBe(key);
+    expect(await countRuns()).toBe(1);
+  });
+
+  it("the voice notes do not keep reaching Groq, one after another or at once, and they do when the key is good", async () => {
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_HOUR", "3");
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_DAY", "3");
+    vi.stubEnv("COTI_AGENT_QUEUE", "50");
+    vi.stubEnv("COTI_AGENT_PER_BUSINESS", "50");
+    // Another key than the one the tests before this one left refused.
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-voice");
+    claude.mockImplementation(refuse(401));
+    const send = async () => (await last(await post(randomUUID(), { audio: voice() }))).error;
+    const errors = await Promise.all(Array.from({ length: 12 }, send));
+    // The ones already under way when the first refusal arrives: as many as run at once.
+    expect(groq.mock.calls.length).toBeLessThanOrEqual(2);
+    const before = groq.mock.calls.length;
+    for (let i = 0; i < 12; i++) errors.push(await send());
+    await dictate();
+    expect(groq).toHaveBeenCalledTimes(before);
+    expect(errors).toEqual(Array(24).fill(expect.stringMatching(/no te contó/)));
+    expect(await countRuns()).toBe(0);
+
+    claude.mockImplementation(() => undefined);
+    expect((await last(await post(randomUUID(), { audio: voice() }))).quote).toBeTruthy();
+    expect(groq).toHaveBeenCalledTimes(before + 1);
+    expect(await countRuns()).toBe(1);
+  });
+
+  it("after a refused written note, 25 voice notes with the caps at 3 never reach Groq and spend no uses", async () => {
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_HOUR", "3");
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_DAY", "3");
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_NEW_BUSINESS_DAY", "3");
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY", "3");
+    vi.stubEnv("COTI_AGENT_QUEUE", "50");
+    vi.stubEnv("COTI_AGENT_PER_BUSINESS", "50");
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-voice-after-text");
+    claude.mockImplementation(refuse(401));
+    expect((await last(await post(randomUUID(), { note: "Pintar la sala" }))).error).toMatch(/no te contó/);
+    expect(groq).not.toHaveBeenCalled();
+
+    const send = async () => (await last(await post(randomUUID(), { audio: voice() }))).error;
+    const sequential = [];
+    for (let i = 0; i < 25; i++) sequential.push(await send());
+    const concurrent = await Promise.all(Array.from({ length: 12 }, send));
+    expect(groq).not.toHaveBeenCalled();
+    expect([...sequential, ...concurrent]).toEqual(Array(37).fill(expect.stringMatching(/no te contó/)));
+    expect(await countRuns()).toBe(0);
+  });
+
+  it.each([
+    ["a 500", "test-after-500", () => Response.json({ error: { type: "api_error", message: "overloaded" } }, { status: 500 })],
+    ["a timeout", "test-after-timeout", () => { throw Object.assign(new Error("timed out"), { name: "TimeoutError" }); }],
+  ])("after a refused key, %s does not send the next voice note to Groq", async (_, apiKey, interrupt) => {
+    vi.stubEnv("ANTHROPIC_API_KEY", apiKey);
+    claude.mockImplementation(refuse(401));
+    expect((await last(await post(randomUUID(), { note: "Pintar la sala" }))).error).toMatch(/no te contó/);
+    claude.mockImplementation(interrupt);
+    await last(await post(randomUUID(), { note: "Pintar la sala" }));
+    const spent = await countRuns();
+    claude.mockImplementation(refuse(401));
+    expect((await last(await post(randomUUID(), { audio: voice() }))).error).toMatch(/no te contó/);
+    expect(groq).not.toHaveBeenCalled();
+    expect(await countRuns()).toBe(spent);
+  });
+
+  it("if the probe after a refusal gets a timeout, Groq is not called", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-probe-timeout");
+    claude.mockImplementation(refuse(401));
+    expect((await last(await post(randomUUID(), { note: "Pintar la sala" }))).error).toMatch(/no te contó/);
+    claude.mockImplementation(() => {
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    });
+    const answer = await last(await post(randomUUID(), { audio: voice() }));
+    expect(answer.error).toMatch(/tardó demasiado/);
+    expect(groq).not.toHaveBeenCalled();
+  });
+
+  it("a healthcheck that finds the key refused keeps the next voice note off Groq", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-health");
+    claude.mockImplementation(refuse(401));
+    expect(await aiStatusResult()).toBe("key_rejected");
+    expect((await last(await post(randomUUID(), { audio: voice() }))).error).toMatch(/no te contó/);
+    expect(groq).not.toHaveBeenCalled();
+    expect(await countRuns()).toBe(0);
+  });
+
+  it("dictating prices spends no uses either", async () => {
+    claude.mockImplementation(refuse(401));
+    const res = await dictate();
+    expect([res.status, (await res.json()).error]).toEqual([500, expect.stringMatching(/falla nuestra/)]);
+    expect(await countRuns()).toBe(0);
+  });
+
+  it.each([
+    ["any other refusal", refuse(400)],
+    ["a 401 without Anthropic's type", () => Response.json({ error: { message: "invalid x-api-key" } }, { status: 401 })],
+    ["a 403 with another type", () => Response.json({ error: { type: "invalid_request_error", message: "no" } }, { status: 403 })],
+    ["a 403 from something in between", () => new Response("<html>Forbidden</html>", { status: 403 })],
+  ])("%s still counts: the AI may have charged", async (_, answer) => {
+    claude.mockImplementation(answer);
+    await last(await post(randomUUID(), { note: "Pintar la sala" }));
     expect(await countRuns()).toBe(1);
   });
 });
