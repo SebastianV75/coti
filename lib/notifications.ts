@@ -3,7 +3,8 @@ import { notificationsConfig } from "./notifications-config";
 import { deleteDeadSubscription, subscriptionsOf } from "./notifications-store";
 import { loggable } from "./errors";
 import { money2 } from "./format";
-import type { Quote } from "./types";
+import { balanceOf } from "./job-progress";
+import type { Quote, QuoteExtra } from "./types";
 
 /**
  * Push notifications to the owner about what their client does while they are not looking at Coti.
@@ -22,6 +23,19 @@ export function acceptedNotice(q: Pick<Quote, "id" | "folio" | "total" | "deposi
     body: `${q.folio} · Total ${money2(q.total)} · Anticipo ${money2(q.deposit)}`,
     url: `/cotizacion/${q.id}`,
     tag: `aceptada-${q.id}`,
+  };
+}
+
+export function extraAcceptedNotice(
+  q: Pick<Quote, "id" | "folio" | "total" | "extrasTotal" | "deposit" | "client">,
+  extra: Pick<QuoteExtra, "id" | "concept" | "total">
+): Notice {
+  return {
+    title: `${q.client.name.trim() || "Tu cliente"} aceptó un extra`,
+    body: `${q.folio} · ${extra.concept} · ${money2(extra.total)} · Saldo ${money2(balanceOf(q))}`,
+    url: `/cotizacion/${q.id}`,
+    // One for each extra: accepting two does not leave only the last notice.
+    tag: `extra-${q.id}-${extra.id}`,
   };
 }
 

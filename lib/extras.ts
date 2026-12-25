@@ -1,6 +1,6 @@
 import { splitIva } from "./discount";
 import { AppError } from "./errors";
-import { round2 } from "./format";
+import { longDate, round2 } from "./format";
 import type { QuoteExtra, QuoteStatus } from "./types";
 
 /**
@@ -34,9 +34,34 @@ export function extraState(e: Pick<QuoteExtra, "clientAcceptedAt" | "verballyAcc
 
 /** Accepted and not cancelled: the only ones the client pays. `acceptedExtras` in lib/quote-store.ts adds them up in SQL. */
 export function countsInBalance(e: Parameters<typeof extraState>[0]): boolean {
-  const state = extraState(e);
-  return state === "client" || state === "verbal";
+  return isAccepted(extraState(e));
 }
+
+const isAccepted = (state: ExtraState) => state === "client" || state === "verbal";
+
+/** What the client sees of an extra in their link and in the PDF. `date` is of its state, already written out. */
+export type ClientExtra = Pick<QuoteExtra, "id" | "number" | "concept" | "total"> & {
+  state: Exclude<ExtraState, "removed">;
+  date: string;
+};
+
+/**
+ * The extras for the client, with only what is shown to them. A removed one never comes out. The date is written here
+ * because in the browser it could come out in another time zone.
+ */
+export function extrasForClient(extras: readonly QuoteExtra[]): ClientExtra[] {
+  return extras.flatMap((e) => {
+    const state = extraState(e);
+    if (state === "removed") return [];
+    const at = { pending: e.createdAt, client: e.clientAcceptedAt, verbal: e.verballyAcceptedAt, cancelled: e.cancelledAt }[state];
+    return [{ id: e.id, number: e.number, concept: e.concept, total: e.total, state, date: longDate(at ?? "") }];
+  });
+}
+
+export const acceptedExtras = (extras: readonly ClientExtra[]) => extras.filter((e) => isAccepted(e.state));
+
+/** The `extrasTotal` of these extras: an account that lists them takes it from here, so it always adds up. */
+export const acceptedTotal = (extras: readonly ClientExtra[]) => round2(acceptedExtras(extras).reduce((sum, e) => sum + e.total, 0));
 
 /**
  * The extra as it is saved. The owner writes what the client pays, with IVA, as in a discount. Throws AppError 400 if

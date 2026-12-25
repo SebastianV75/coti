@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
 import { getDb } from "@/lib/db/client";
@@ -7,7 +7,8 @@ import { quoteExtras, quotes } from "@/lib/db/schema";
 import { calculateDeposit } from "@/lib/deposit";
 import { duplicateQuote } from "@/lib/duplicate-quote";
 import { countsInBalance, extraState, MAX_EXTRAS, newExtra } from "@/lib/extras";
-import { acceptExtraByClient, acceptExtraVerbally, cancelExtra, createExtra, listExtras, removeExtra, type ChangedExtra } from "@/lib/extras-store";
+import * as store from "@/lib/extras-store";
+import { acceptExtraVerbally, cancelExtra, createExtra, listExtras, removeExtra, type ChangedExtra } from "@/lib/extras-store";
 import { reminderMessage } from "@/lib/follow-up";
 import { round2 } from "@/lib/format";
 import { balanceOf, historyOf, jobTotal, receivedOf } from "@/lib/job-progress";
@@ -25,6 +26,11 @@ const me = () => account().businessId;
 const accepted = (over: Partial<Quote> = {}) =>
   makeQuote({ id: Q, status: "accepted", subtotal: 9000, iva: 1440, total: 10440, deposit: 5220, sentAt: "2026-12-01T10:00:00.000Z", acceptedAt: "2026-12-02T10:00:00.000Z", acceptedByClient: true, ...over });
 const create = (id: string, total = 1500, concept = `Trabajo ${id}`, business = me()) => createExtra(business, Q, { id, concept, total });
+/** The client accepts the amount that is saved. With another amount: tests/unit/extras-client.test.ts. */
+async function acceptExtraByClient(business: string, quote: string, id: string) {
+  const [row] = await getDb().select().from(quoteExtras).where(and(eq(quoteExtras.quoteId, quote), eq(quoteExtras.id, id)));
+  return store.acceptExtraByClient(business, quote, id, row?.total ?? 0);
+}
 const stored = async () => (await readStored(Q))!;
 
 function done(r: ChangedExtra) {

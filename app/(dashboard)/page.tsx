@@ -14,7 +14,7 @@ import { hasCatalogConcepts } from "@/lib/catalog-store";
 import { listSummaries } from "@/lib/quote-store";
 import { money2 } from "@/lib/format";
 import { nextStep, TODAY_INITIAL, todayList } from "@/lib/follow-up";
-import { balanceOf, depositIn, jobTotal, receivedOf } from "@/lib/job-progress";
+import { depositIn, jobTotal, owedNow, receivedOf } from "@/lib/job-progress";
 import { requireBusiness, currentSession } from "@/lib/session";
 import { LANDING, pageMetadata } from "@/lib/seo";
 import { quoteFilterBucket, type QuoteFilterCounts } from "@/lib/search";
@@ -68,13 +68,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       validCount++;
       quoted += jobTotal(q);
     }
+    toCollect += owedNow(q);
     if (depositIn(q.status)) {
       collected += receivedOf(q);
-      if (q.status === "finished") toCollect += balanceOf(q);
       decidedCount++;
       wonCount++;
     } else if (q.status === "accepted") {
-      toCollect += q.deposit;
       decidedCount++;
       wonCount++;
     } else if (q.status === "lost") {

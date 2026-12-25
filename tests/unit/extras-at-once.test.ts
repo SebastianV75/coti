@@ -41,7 +41,7 @@ type R = { ok: boolean; changed?: boolean; reason?: string; balance?: number };
 it("the client and the owner accept the same extra: it counts once and stays as the client's", async () => {
   await race(
     async (id) => { await save(quote(id)); await extra(id); },
-    (id) => acceptExtraByClient(me(), id, "a"),
+    (id) => acceptExtraByClient(me(), id, "a", 1500),
     (id) => acceptExtraVerbally(me(), id, "a"),
     async (id, client: R, owner: R) => {
       expect([client.ok, client.changed, owner.ok]).toEqual([true, true, true]);
@@ -55,7 +55,7 @@ it("the client and the owner accept the same extra: it counts once and stays as 
 }, 60_000);
 
 it("the client taps twice: only one of the two is told to the owner", async () => {
-  const accept = (id: string) => acceptExtraByClient(me(), id, "a");
+  const accept = (id: string) => acceptExtraByClient(me(), id, "a", 1500);
   await race(
     async (id) => { await save(quote(id)); await extra(id); },
     accept,
@@ -80,7 +80,7 @@ it("a double tap on create saves one, and different ones created at once get the
 it("the client accepts while the owner marks the balance: it never closes with a balance the owner did not see", async () => {
   await race(
     async (id) => { await save(quote(id)); await extra(id); },
-    (id) => acceptExtraByClient(me(), id, "a"),
+    (id) => acceptExtraByClient(me(), id, "a", 1500),
     (id) => transitionQuote(me(), id, "closed", canTransition, 5220),
     async (id, accept: R, close: R) => {
       const q = (await readStored(id))!;
@@ -103,7 +103,7 @@ it("the client accepts while the owner undoes the acceptance of the quote, or lo
   ]) {
     await race(
       async (id) => { await getDb().delete(quotes).where(eq(quotes.id, id)); await save(quote(id, { status: "accepted", paidAt: undefined })); await extra(id); },
-      (id) => acceptExtraByClient(me(), id, "a"),
+      (id) => acceptExtraByClient(me(), id, "a", 1500),
       step,
       async (id, accept: R, back: R) => {
         const q = (await readStored(id))!;
@@ -120,7 +120,7 @@ it("the client accepts while the owner undoes the acceptance of the quote, or lo
 it("the client accepts while the owner removes it: it is never both", async () => {
   await race(
     async (id) => { await save(quote(id)); await extra(id); },
-    (id) => acceptExtraByClient(me(), id, "a"),
+    (id) => acceptExtraByClient(me(), id, "a", 1500),
     (id) => removeExtra(me(), id, "a"),
     async (id, accept: R, remove: R) => {
       expect(accept.ok).toBe(!remove.ok);
@@ -137,9 +137,9 @@ it("the client accepts one extra while the only accepted one is cancelled: it on
       await save(quote(id, { deposit: 10440 }));
       await extra(id);
       await extra(id, "b");
-      await acceptExtraByClient(me(), id, "b");
+      await acceptExtraByClient(me(), id, "b", 1500);
     },
-    (id) => acceptExtraByClient(me(), id, "a"),
+    (id) => acceptExtraByClient(me(), id, "a", 1500),
     (id) => cancelExtra(me(), id, "b"),
     async (id, accept: R, cancel: R) => {
       const q = (await readStored(id))!;
