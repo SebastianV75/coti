@@ -32,6 +32,7 @@ function quote(
     subtotal,
     iva,
     total,
+    extrasTotal: 0,
     deposit: round2(total * 0.5),
     depositRule: { type: "percent", value: 50 },
     transcript: `Transcripción de ${id}.`,

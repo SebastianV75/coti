@@ -24,7 +24,7 @@ import { profitShort } from "@/lib/profit";
 import { useRefresh } from "@/lib/client/refresh";
 import { apiError } from "@/lib/client/api-error";
 import type { Imported } from "@/lib/client/import-prices";
-import { money } from "@/lib/format";
+import { moneyExact } from "@/lib/format";
 import type { PriceEntry } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -434,7 +434,7 @@ function ConceptRow({ p, saving, onPreload, onEdit }: { p: PriceEntry; saving: b
     >
       <span className="sr-only">Editar</span>{" "}
       <span className="type-label min-w-0 break-words text-foreground">{p.concept}</span>{" "}
-      <span className="type-heading tnum text-right text-foreground">{money(p.price)}</span>{" "}
+      <span className="type-heading tnum text-right text-foreground">{moneyExact(p.price)}</span>{" "}
       <span className={cn("type-caption tnum min-w-0", p.cost !== undefined && p.cost > p.price && !saving ? "text-warning" : "text-muted-foreground")}>
         {saving ? "Guardando…" : p.cost === undefined ? "Sin costo anotado" : profitShort(p.price, p.cost)}
       </span>{" "}

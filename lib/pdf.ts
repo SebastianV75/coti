@@ -12,7 +12,7 @@ import { tradeLabel } from "./catalog";
 import { EMOJI, calculationText, dayText, longDate, money2, number, mxPhone, TEXT } from "./format";
 import { clientMissing } from "./client-details";
 import { alreadyExpired } from "./follow-up";
-import { depositIn } from "./job-progress";
+import { balanceOf, depositIn } from "./job-progress";
 import { termsOf, publicUrl, type BusinessProfile } from "./business";
 import { totalInWords } from "./number-to-words";
 
@@ -254,7 +254,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
 
   const idLines = [
     [biz.contactName, biz.city].filter(Boolean).join(" · "),
-    [biz.phone && `Tel. ${biz.phone}`, biz.email].filter(Boolean).join(" · "),
+    [biz.phone && `Tel. ${mxPhone(biz.phone)}`, biz.email].filter(Boolean).join(" · "),
     biz.rfc && `RFC ${biz.rfc}`,
   ].filter(Boolean) as string[];
 
@@ -295,7 +295,10 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   for (const l of wrapText(regular, 9.5, quote.job?.description || "Trabajo descrito con el cliente", R - colB)) {
     right.push({ font: regular, text: l, size: 9.5, color: INK });
   }
-  right.push({ font: regular, text: `Inicio: ${quote.startsOn && depositIn(quote.status) ? dayText(quote.startsOn) : quote.job?.timing || TEXT.noDate}`, size: 9.5, color: MUTED });
+  const start = quote.startsOn && depositIn(quote.status) ? dayText(quote.startsOn) : quote.job?.timing || TEXT.noDate;
+  for (const l of wrapText(regular, 9.5, `Inicio: ${start}`, R - colB)) {
+    right.push({ font: regular, text: l, size: 9.5, color: MUTED });
+  }
 
   // The 12 pt lines (name, trade) go down 15; the 9.5 pt ones, 12.5.
   const lower = (l: Line, next: Line | undefined) => (l.size === 12 && next?.size === 12 ? 14 : l.size === 12 ? 15 : 12.5);
@@ -372,7 +375,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   y -= totalsH;
 
   // Highlighted deposit
-  const balance = Math.max(0, quote.total - quote.deposit);
+  const balance = balanceOf(quote);
   const boxH = 74;
   ensure(boxH + 8);
   y -= 6;

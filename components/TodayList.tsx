@@ -14,7 +14,7 @@ import { normalizePhone } from "@/lib/client-details";
 import { apiError } from "@/lib/client/api-error";
 import { longDate, money2 } from "@/lib/format";
 import { followUpStatus, POSTPONE_DAYS, type TodayItem } from "@/lib/follow-up";
-import { balanceOf } from "@/lib/job-progress";
+import { balanceOf, jobTotal } from "@/lib/job-progress";
 import { adviceFor, adviceText } from "@/lib/quote-views";
 import type { QuoteSummary } from "@/lib/quote-summary";
 import { cn } from "@/lib/utils";
@@ -165,7 +165,7 @@ export default function TodayList({ items, totalCount }: { items: Item[]; totalC
                       className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 text-left transition-colors duration-120 ease-out focus-visible:-outline-offset-3! active:bg-secondary [@media(hover:hover)]:hover:bg-muted sm:px-6"
                     >
                       <span className="type-heading truncate text-foreground">{clientName(q)}</span>
-                      <span className="type-heading tnum text-foreground">{money2(q.total)}</span>
+                      <span className="type-heading tnum text-foreground">{money2(jobTotal(q))}</span>
                       <ChevronDownIcon
                         aria-hidden
                         className={cn("size-5 text-muted-foreground transition-[rotate] duration-200 ease-out", on && "rotate-180")}

@@ -1,9 +1,12 @@
 import path from "path";
 import { PGlite } from "@electric-sql/pglite";
 import { eq, sql } from "drizzle-orm";
+import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
+import { migrate as migratePg } from "drizzle-orm/node-postgres/migrator";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { NextRequest } from "next/server";
+import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { getAuth } from "@/lib/auth";
 import type { BusinessProfile } from "@/lib/business";
@@ -70,15 +73,25 @@ export function account(): Account {
 /**
  * In-memory Postgres (PGlite) with the real migrations, and without an Anthropic key (demo mode).
  * Each test starts with a single account, with no quotes.
+ *
+ * PGlite has a single connection, so nothing really happens at once. With `UNIT_DATABASE_URL` it uses that Postgres
+ * instead. Every test empties it, so its name has to end in `_unit`; run one file at a time.
  */
 export function setupDb(opts: { prices?: boolean } = {}): void {
-  let client: PGlite;
+  let client: PGlite | Pool;
   const prevKey = process.env.ANTHROPIC_API_KEY;
 
   beforeAll(async () => {
-    client = new PGlite();
-    const db = drizzle(client, { schema });
-    await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    const migrations = { migrationsFolder: path.join(process.cwd(), "drizzle") };
+    const url = process.env.UNIT_DATABASE_URL;
+    if (url) {
+      if (!new URL(url).pathname.endsWith("_unit")) throw new Error("The name of the UNIT_DATABASE_URL database must end in _unit: the tests empty it.");
+      const db = drizzlePg((client = new Pool({ connectionString: url, max: 10 })), { schema });
+      await migratePg(db, migrations);
+      return setDb(db);
+    }
+    const db = drizzle((client = new PGlite()), { schema });
+    await migrate(db, migrations);
     setDb(db as unknown as Db);
   }, 60_000);
 
@@ -96,7 +109,7 @@ export function setupDb(opts: { prices?: boolean } = {}): void {
   afterAll(async () => {
     current = null;
     setDb(null);
-    await client?.close();
+    await (client instanceof Pool ? client.end() : client?.close());
   });
 }
 
@@ -153,6 +166,7 @@ export function makeQuote(over: Record<string, unknown> = {}) {
     subtotal: 3800,
     iva: 608,
     total: 4408,
+    extrasTotal: 0,
     deposit: 2204,
     depositRule: { type: "percent", value: 50 },
     transcript: "",

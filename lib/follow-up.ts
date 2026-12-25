@@ -1,5 +1,6 @@
 import { startsWithTitle } from "./client-details";
-import { dayText, money2, round2 } from "./format";
+import { dayText, money2 } from "./format";
+import { balanceOf, jobTotal } from "./job-progress";
 import { adviceFor } from "./quote-views";
 import type { Quote, QuoteStatus, QuoteViews } from "./types";
 
@@ -277,7 +278,7 @@ function shortJob(description: string): string {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 40))}…`;
 }
 
-export type ReminderQuote = Pick<Quote, "folio" | "status" | "total" | "deposit"> & {
+export type ReminderQuote = Pick<Quote, "folio" | "status" | "total" | "extrasTotal" | "deposit"> & {
   client: Pick<Quote["client"], "name">;
   job: Pick<Quote["job"], "description">;
 } & Pick<Quote, "sentAt" | "views" | "startsOn">;
@@ -293,7 +294,7 @@ export function reminderMessage(q: ReminderQuote, payUrl: string, now: Date = ne
   const job = shortJob(q.job.description);
   const cot = job ? `la cotización ${q.folio} de ${job}` : `la cotización ${q.folio}`;
 
-  const balance = round2(q.total - q.deposit);
+  const total = money2(jobTotal(q));
   const hello = name ? `Hola ${name.replace(/\.$/, "")}.` : "Hola.";
   if (q.status === "deposit_paid") {
     return [
@@ -305,13 +306,13 @@ export function reminderMessage(q: ReminderQuote, payUrl: string, now: Date = ne
   if (q.status === "finished") {
     return [
       `${greeting} Ya quedó terminado el trabajo de ${cot}.`,
-      `Falta el saldo de ${money2(balance)}: el total es ${money2(q.total)} y ya recibí ${money2(q.deposit)} de anticipo. Aquí puede ver la cuenta y cómo darlo: ${payUrl}`,
+      `Falta el saldo de ${money2(balanceOf(q))}: el total es ${total} y ya recibí ${money2(q.deposit)} de anticipo. Aquí puede ver la cuenta y cómo darlo: ${payUrl}`,
       "Gracias por su confianza. Cualquier detalle, me dice.",
     ].join("\n\n");
   }
   if (q.status === "closed") {
     return [
-      `${hello} Ya quedó pagado el total de ${money2(q.total)} de ${cot}.`,
+      `${hello} Ya quedó pagado el total de ${total} de ${cot}.`,
       `Aquí puede ver la cotización, ya pagada: ${payUrl}`,
       "Gracias por su confianza. Para el siguiente trabajo, con gusto le cotizo.",
     ].join("\n\n");
@@ -319,19 +320,19 @@ export function reminderMessage(q: ReminderQuote, payUrl: string, now: Date = ne
   if (q.status === "accepted") {
     return [
       `${greeting} Gracias por aceptar ${cot}.`,
-      `Para apartar la fecha del trabajo solo falta el anticipo de ${money2(q.deposit)} (el total es ${money2(q.total)}). Aquí puede ver la cotización y cómo darlo: ${payUrl}`,
+      `Para apartar la fecha del trabajo solo falta el anticipo de ${money2(q.deposit)} (el total es ${total}). Aquí puede ver la cotización y cómo darlo: ${payUrl}`,
       "Cualquier duda, con gusto le ayudo.",
     ].join("\n\n");
   }
   if (adviceFor(q, now) === "resend") {
     return [
-      `${greeting} Le mando otra vez ${cot}, por si no le llegó. El total es ${money2(q.total)}.`,
+      `${greeting} Le mando otra vez ${cot}, por si no le llegó. El total es ${total}.`,
       `Aquí la puede ver y aceptar: ${payUrl}`,
       "Si tiene alguna duda, con gusto le ayudo.",
     ].join("\n\n");
   }
   return [
-    `${greeting} Le escribo para saber si pudo revisar ${cot}. El total es ${money2(q.total)}.`,
+    `${greeting} Le escribo para saber si pudo revisar ${cot}. El total es ${total}.`,
     `Si tiene alguna duda o quiere ajustar algo, con gusto lo vemos. Y si ya está de acuerdo, la puede aceptar aquí: ${payUrl}\n\nPara apartar la fecha se da un anticipo de ${money2(q.deposit)}.`,
     "Quedo pendiente. Gracias.",
   ].join("\n\n");

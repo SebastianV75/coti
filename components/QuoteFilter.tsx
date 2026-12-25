@@ -14,7 +14,7 @@ import { TRADE_LABEL } from "@/lib/catalog";
 import { normalizePhone } from "@/lib/client-details";
 import { apiError } from "@/lib/client/api-error";
 import { money2, shortDate } from "@/lib/format";
-import { balanceOf } from "@/lib/job-progress";
+import { balanceOf, jobTotal } from "@/lib/job-progress";
 import type { QuoteSummary } from "@/lib/quote-summary";
 import { openedSinceSent, viewsText } from "@/lib/quote-views";
 import { pageQuotes, type QuotePage } from "@/lib/search";
@@ -450,7 +450,7 @@ const QuoteRow = React.memo(function QuoteRow({
               q.status === "lost" ? "text-muted-foreground line-through" : "text-foreground"
             )}
           >
-            {money2(q.total)}
+            {money2(jobTotal(q))}
           </span>
         </div>
 
@@ -462,7 +462,7 @@ const QuoteRow = React.memo(function QuoteRow({
               q.status === "lost" ? "text-muted-foreground line-through" : "text-foreground"
             )}
           >
-            {money2(q.total)}
+            {money2(jobTotal(q))}
           </p>
           <p className="type-caption tnum truncate text-muted-foreground">{money}</p>
         </div>

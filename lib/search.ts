@@ -1,5 +1,6 @@
 import { TRADE_LABEL } from "./catalog";
 import { normalizePhone } from "./client-details";
+import { jobTotal } from "./job-progress";
 import type { QuoteSummary } from "./quote-summary";
 import type { QuoteStatus } from "./types";
 
@@ -88,7 +89,7 @@ export function pageQuotes(
     const matched: QuoteSummary[] = [];
     for (const q of quotes) {
       const norm = normalizeSearch(quoteSearchText(q));
-      if (words.every((w) => norm.includes(w)) || matchesNumber(searchNumbers(q.client.phone, q.total), term)) {
+      if (words.every((w) => norm.includes(w)) || matchesNumber(searchNumbers(q.client.phone, jobTotal(q)), term)) {
         matched.push(q);
       }
     }

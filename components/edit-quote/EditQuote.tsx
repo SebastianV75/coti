@@ -196,7 +196,7 @@ export default function EditQuote({
           <Button
             ref={openRef}
             variant="outline"
-            className="h-11 max-sm:fixed max-sm:top-[calc(env(safe-area-inset-top,0px)+0.375rem)] max-sm:right-4 max-sm:z-30"
+            className="h-11 max-sm:fixed max-sm:top-[calc(env(safe-area-inset-top,0px)+0.375rem)] max-sm:right-4 max-sm:z-30 max-sm:gap-[min(0.5rem,2.4vw)] max-sm:px-[min(1.25rem,5.6vw)]! max-sm:pl-[min(1rem,4.6vw)]! max-sm:text-[min(0.9375rem,4.7vw)] max-sm:[&_svg]:size-[min(1.125rem,5.3vw)]!"
             onClick={openEditor}
           >
             <PencilIcon data-icon="inline-start" />
