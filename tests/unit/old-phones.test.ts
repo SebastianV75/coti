@@ -1,6 +1,7 @@
 import { ESLint } from "eslint";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { idempotencyKey } from "@/lib/schemas";
+import { browserslist } from "../../package.json";
 
 const REMOVED: [object, string][] = [
   [Crypto.prototype, "randomUUID"],
@@ -43,6 +44,17 @@ describe("on a phone without the newer functions", () => {
 
   it("zod finds the BigInt it calls while loading", () => {
     expect(() => BigInt("-9223372036854775808")).not.toThrow();
+  });
+});
+
+describe("the oldest browsers in browserslist", () => {
+  // Tried with the real versions. Up to Chromium 70 there is no `globalThis` and nothing loads. Up to 98 there is no
+  // `@layer`, which holds almost all the CSS, and pages have no styles. 99, 103 and 104 hang on the second page, when
+  // the CSS comes from the cache. Opera 91 is Chromium 105. Before lowering these, open Coti in that version.
+  it.each([["chrome", 105], ["edge", 105], ["opera", 91]])("%s is not promised before %i, where Coti does not work", (name, oldest) => {
+    const versions = browserslist.filter((entry) => entry.startsWith(`${name} `)).map((entry) => Number(entry.split(" ")[1]));
+    expect(versions).toHaveLength(1);
+    expect(versions[0]).toBeGreaterThanOrEqual(oldest);
   });
 });
 
