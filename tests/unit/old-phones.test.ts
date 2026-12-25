@@ -126,6 +126,26 @@ describe("the styles on old phones", () => {
     expect(css).not.toContain("@layer");
   });
 
+  // Sonner adds its styles to the page without layers: the reset must lose to them, or toasts have no padding or border.
+  it("the reset does not beat the styles that libraries add", async () => {
+    const { root } = await compileCss();
+    const weight = (selector: string) => selector.split(":not(#\\#)").length - 1;
+    const reset: string[] = [];
+    let utility = 0;
+    let base = -1;
+    root.walkRules((rule) => {
+      const props: string[] = [];
+      rule.walkDecls((decl) => props.push(decl.prop!));
+      if (props.includes("padding") && props.includes("margin") && props.includes("box-sizing")) reset.push(rule.selector!);
+      if (rule.selector!.startsWith(".pb-10")) utility = weight(rule.selector!);
+      if (/^h1\b/.test(rule.selector!)) base = Math.max(base, weight(rule.selector!));
+    });
+    expect(reset.length).toBeGreaterThan(0);
+    for (const selector of reset) expect(weight(selector), selector).toBe(0);
+    expect(base).toBe(0);
+    expect(utility).toBeGreaterThan(0);
+  });
+
   // Chrome < 104 ignores standalone translate/rotate/scale: dialogs, hit targets and rolling digits break without transform.
   it("provides transform fallbacks for translate, rotate and scale", async () => {
     const { root } = await compileCss();

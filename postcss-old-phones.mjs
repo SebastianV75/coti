@@ -5,6 +5,8 @@
  * - Chrome < 108, Safari < 15.4 and Firefox < 101 ignore `dvh`/`svh`/`lvh`: mirror them as `vh`
  *   inside `@supports not (height: 1<unit>)`.
  * Modern browsers skip every fallback block, so their styles stay unchanged.
+ *
+ * It also lowers the weight that `postcss-cascade-layers` adds, see `lowerLayerWeight`.
  */
 
 const TRANSFORM_PROPS = new Set(["translate", "rotate", "scale"]);
@@ -58,6 +60,32 @@ function insideSupports(node, test) {
   return false;
 }
 
+const LAYER_WEIGHT = ":not(#\\#)";
+
+/**
+ * `postcss-cascade-layers` replaces each layer with a number of `:not(#\#)`, and each one weighs as much as an id.
+ * Tailwind's reset gets some too, so it would beat the styles that libraries add at runtime (sonner's toasts lost their
+ * padding and border). Removing the reset's share from every rule keeps the order between layers and lets the reset
+ * lose to any other style, as it does with `@layer`. `!important` rules keep theirs: their order is the reverse one.
+ */
+function lowerLayerWeight(root) {
+  let reset = 0;
+  root.walkRules((rule) => {
+    for (const selector of rule.selectors) {
+      const weight = selector.split(LAYER_WEIGHT).length - 1;
+      if (weight && selector === `*${LAYER_WEIGHT.repeat(weight)}`) reset = Math.max(reset, weight);
+    }
+  });
+  if (!reset) return;
+  root.walkRules((rule) => {
+    if (!rule.selector.includes(LAYER_WEIGHT) || rule.nodes.some((node) => node.important)) return;
+    rule.selectors = rule.selectors.map((selector) => {
+      let left = reset;
+      return selector.replaceAll(LAYER_WEIGHT, (match) => (left-- > 0 ? "" : match));
+    });
+  });
+}
+
 function buildTransformValue(decls) {
   // CSS Transforms Level 2 order: translate -> rotate -> scale.
   const ordered = ["translate", "rotate", "scale"]
@@ -69,6 +97,8 @@ function buildTransformValue(decls) {
 const plugin = () => ({
   postcssPlugin: "coti-old-phones",
   OnceExit(root, { AtRule, Rule, Declaration }) {
+    lowerLayerWeight(root);
+
     const ruleInserts = [];
     const keyframeInserts = [];
 
