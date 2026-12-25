@@ -42,12 +42,16 @@ function decisions(model, repo) {
   const { total, days } = model.pending;
   if (total) {
     const release = model.release;
-    const detail = release
+    const waits = model.unfinished;
+    const state = release
       ? `${link(`${repo}/pull/${release.number}`, `La publicación ya está abierta (#${release.number})`)}: ${CHECKS[release.checks][1]}.`
-      : "Están terminados y ningún contratista los tiene todavía.";
+      : `${waits.length ? "Ningún contratista los" : "Están terminados y ningún contratista los"} tiene todavía.`;
+    const detail = [...waits.map((note) => `<strong>${esc(note.texto)}.</strong> ${esc(note.detalle ?? "")}`), state].join(" ");
     rows.push({
       main: true,
-      text: `¿Publicamos ${total === 1 ? "el cambio que está listo" : `los ${total} cambios que están listos`}?`,
+      text: waits.length
+        ? `¿Publicamos ya ${total === 1 ? "el cambio" : `los ${total} cambios`} o esperamos?`
+        : `¿Publicamos ${total === 1 ? "el cambio que está listo" : `los ${total} cambios que están listos`}?`,
       detail,
       age: days ? `el más viejo, ${howLongAgo(days)}` : "de hoy",
     });
@@ -97,7 +101,7 @@ function road(model, { repo, production }) {
   </div>
   <span class="arrow" aria-hidden="true"></span>
   <div class="stage ready">
-    <h3>Listo, sin publicar</h3>
+    <h3>Sin publicar</h3>
     <p class="big">${total ? link(`${repo}/compare/main...dev`, total, `${total} cambios sin publicar, verlos en GitHub`) : 0}</p>
     ${inDev}
     <small>${total ? '<span class="key"><i class="on"></i>se nota al usar Coti</span> <span class="key"><i class="in"></i>interno</span>' : "no hay nada esperando"}</small>

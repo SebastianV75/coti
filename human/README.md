@@ -18,6 +18,7 @@ Escribe una página que se abre en el navegador o se muestra en un hilo de T3 Co
 
 - `cambios`: por número de PR, `{ "grupo": "…", "frase": "qué cambia para el contratista o su cliente" }`. Un cambio interno (`test:`, `chore:`, `refactor:`) no necesita frase. Sin frase, la página lo enseña como «falta frase».
 - `decisiones`, `sin_probar`, `sigue`: `{ "texto", "detalle", "fecha": "AAAA-MM-DD", "prs": [], "issues": [] }`. Con `prs` o `issues`, el renglón se quita solo cuando todos llegan a producción o se cierran. Sin ellos, se borra a mano.
+- `antes_de_publicar`: igual que las de arriba, pero sale junto a la pregunta de publicar. El PR que termina ese trabajo borra el renglón.
 - `ramas`: frase de una rama subida que no tiene PR. Con `"sobra": "<commit de la rama>"` deja de contar como trabajo en curso, hasta que reciba un commit nuevo.
 
 ## Quitarlo

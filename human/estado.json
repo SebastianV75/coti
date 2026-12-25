@@ -45,13 +45,14 @@
     "test/e2e-worker-isolation": { "frase": "pruebas más rápidas (ya entraron con #63)", "sobra": "b529ce5" },
     "fix/large-text-actions": { "frase": "arreglo de letra grande (ya entró con #143)", "sobra": "0daacda" }
   },
-  "decisiones": [
+  "antes_de_publicar": [
     {
-      "texto": "Extras: publicar las 3 partes juntas",
-      "detalle": "Las partes 1 y 2 ya están en lo que falta publicar. Sin la 3, la del contratista, nadie puede crear un extra.",
-      "fecha": "2026-12-25",
-      "prs": [133, 154]
-    },
+      "texto": "Falta la parte 3 de los extras, la del contratista",
+      "detalle": "Las partes 1 y 2 ya van en estos cambios, y el plan es publicar las 3 juntas.",
+      "fecha": "2026-12-25"
+    }
+  ],
+  "decisiones": [
     {
       "texto": "Propuesta B: reglas de estado más claras",
       "detalle": "Juntar en un solo lugar qué pasa al marcar enviada, aceptada o pagada. No cambia lo que se ve en Coti y facilita cobrar en línea.",

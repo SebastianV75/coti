@@ -140,8 +140,8 @@ describe("work in progress", () => {
 });
 
 describe("the page", () => {
-  const render = (input: ReturnType<typeof facts>) =>
-    renderPage(buildStatus(input, estado(), NOW), {
+  const render = (input: ReturnType<typeof facts>, over = {}) =>
+    renderPage(buildStatus(input, estado(over), NOW), {
       repo: "https://github.com/o/r",
       now: NOW,
       production: { date: "2026-12-23", days: 2, url: "https://github.com/o/r/pull/9", deploy: "passing" },
@@ -151,6 +151,15 @@ describe("the page", () => {
     const html = render(facts({ commits: [commit("merge1", "")], prs: [pr(1, { title: "feat: <b>new</b>" })] }));
     expect(html).toContain("feat: &lt;b&gt;new&lt;/b&gt;");
     expect(html).toContain("falta frase");
+  });
+
+  it("does not call the changes finished while part of the work is missing", () => {
+    const input = facts({ commits: [commit("merge1", "")], prs: [pr(1)] });
+    expect(render(input)).toContain("Están terminados");
+    const html = render(input, { antes_de_publicar: [{ texto: "Falta la parte 3", detalle: "Van juntas.", fecha: "2026-12-25" }] });
+    expect(html).toContain("Falta la parte 3");
+    expect(html).toContain("o esperamos?");
+    expect(html).not.toMatch(/terminados|listo/i);
   });
 
   it("says so when there is nothing open, and names a failing PR in words", () => {

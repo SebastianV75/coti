@@ -15,7 +15,8 @@ const TZ = "America/Mexico_City";
  * @typedef {{ texto: string, detalle?: string, fecha: string, prs?: number[], issues?: number[] }} Note
  * @typedef {{ frase: string, grupo?: string }} Phrase
  * @typedef {{ prueba_hasta?: string, grupos: Record<string, string>, cambios: Record<string, Phrase>,
- *   ramas: Record<string, { frase: string, sobra?: string }>, decisiones: Note[], sin_probar: Note[], sigue: Note[] }} Estado
+ *   ramas: Record<string, { frase: string, sobra?: string }>, antes_de_publicar?: Note[],
+ *   decisiones: Note[], sin_probar: Note[], sigue: Note[] }} Estado
  * @typedef {{ commits: Commit[], prs: Pr[], inProduction: string[], openIssues: number[], knownIssues: number[],
  *   branches: Branch[] }} Facts
  */
@@ -186,6 +187,8 @@ export function buildStatus(facts, estado, now) {
     release: release ? { number: release.number, checks: checkState(release.statusCheckRollup), draft: Boolean(release.isDraft) } : null,
     work,
     leftover: loose.filter(isLeftover).map((b) => ({ branch: b.name, phrase: estado.ramas[b.name].frase || b.name })),
+    /** Unfinished work that is already in dev: the owner has to know before saying yes to a release. */
+    unfinished: notes(estado.antes_de_publicar ?? []),
     decisions: notes(estado.decisiones),
     untested: notes(estado.sin_probar),
     next: notes(estado.sigue),
@@ -204,7 +207,8 @@ export function estadoProblems(estado) {
   for (const [name, branch] of Object.entries(isObject(estado.ramas) ? estado.ramas : {})) {
     if (branch?.sobra !== undefined && !/^[0-9a-f]{7,40}$/.test(branch.sobra)) problems.push(`ramas["${name}"]: "sobra" es el commit de la rama`);
   }
-  for (const key of ["decisiones", "sin_probar", "sigue"]) {
+  for (const key of ["antes_de_publicar", "decisiones", "sin_probar", "sigue"]) {
+    if (key === "antes_de_publicar" && estado[key] === undefined) continue;
     if (!Array.isArray(estado[key])) {
       problems.push(`falta la lista "${key}"`);
       continue;
