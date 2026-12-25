@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
 import path from "path";
 import { PGlite } from "@electric-sql/pglite";
 import { eq, sql } from "drizzle-orm";
@@ -74,33 +74,44 @@ export function account(): Account {
 
 const MIGRATIONS = path.join(process.cwd(), "drizzle");
 
-/**
- * Empty in-memory Postgres with the migrations applied. Creating one takes about four times more processor than loading a
- * saved one, and each test file needs its own, so the first one is saved in node_modules/.cache. The name carries the
- * migrations and the PGlite version: if either changes, it is created again.
- */
-async function migratedDb(): Promise<PGlite> {
+/** Identifies a saved database: the migrations and the PGlite version. If either changes, it is created again. */
+function databaseKey(): string {
   const hash = createHash("sha256").update(readFileSync(path.join(process.cwd(), "node_modules/@electric-sql/pglite/package.json")));
   for (const f of readdirSync(MIGRATIONS, { recursive: true, encoding: "utf8" }).sort()) {
     if (/\.(sql|json)$/.test(f)) hash.update(f).update(readFileSync(path.join(MIGRATIONS, f)));
   }
+  return hash.digest("hex").slice(0, 16);
+}
+
+/**
+ * Empty in-memory Postgres with the migrations applied. Creating one takes about four times more processor than loading a
+ * saved one, and each test file needs its own, so the first one is saved in node_modules/.cache. If the saved one cannot
+ * be read or written, the tests go on with a new one.
+ */
+async function migratedDb(): Promise<PGlite> {
+  const key = databaseKey();
   const dir = path.join(process.cwd(), "node_modules/.cache/coti-unit-db");
-  const file = path.join(dir, `${hash.digest("hex").slice(0, 16)}.tar`);
-  let saved: Buffer<ArrayBuffer> | undefined;
+  const file = path.join(dir, `${key}.tar`);
   try {
-    saved = readFileSync(file);
+    return await PGlite.create({ loadDataDir: new Blob([readFileSync(file)]) });
   } catch {
-    // Not saved yet.
+    // Not saved yet, or damaged: the new one replaces it.
   }
-  if (saved) return PGlite.create({ loadDataDir: new Blob([saved]) });
 
   const client = await PGlite.create();
   await migrate(drizzle(client), { migrationsFolder: MIGRATIONS });
-  mkdirSync(dir, { recursive: true });
   // Several files may get here at once: each writes its own and the rename leaves a complete one.
   const own = `${file}.${randomUUID()}`;
-  writeFileSync(own, Buffer.from(await (await client.dumpDataDir("none")).arrayBuffer()));
-  renameSync(own, file);
+  try {
+    const data = Buffer.from(await (await client.dumpDataDir("none")).arrayBuffer());
+    // If a migration changed meanwhile, this database does not match its key.
+    if (databaseKey() !== key) return client;
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(own, data);
+    renameSync(own, file);
+  } catch {
+    rmSync(own, { force: true });
+  }
   return client;
 }
 
