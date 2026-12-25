@@ -14,7 +14,8 @@ async function unusable(root: Locator): Promise<string[]> {
   await settled(root.page());
   return root.evaluate((r) => {
     const out: string[] = [];
-    const controls = [...r.querySelectorAll<HTMLElement>("a, button")]
+    // "Saltar al contenido" is only seen with the keyboard.
+    const controls = [...r.querySelectorAll<HTMLElement>('a:not([href="#contenido"]), button')]
       .filter((e) => e.offsetWidth > 2 && e.offsetHeight > 2)
       .map((e) => ({ e, name: e.textContent, box: e.getBoundingClientRect() }));
     for (const { e, name, box } of controls) {
