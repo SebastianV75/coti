@@ -95,13 +95,15 @@ export default async function TopBar({
           Saltar al contenido
         </a>
         {/* From xl this bar becomes the sidebar below. */}
-        <Container className="flex h-14 items-center justify-between gap-3 sm:h-16 xl:hidden">
-          {/* The sections keep their width; what gives way when space is short is the business name. */}
-          <div className="flex min-w-0 items-center gap-4 sm:shrink-0 lg:gap-8">
+        <Container className="flex h-14 items-center justify-between gap-3 sm:h-auto sm:min-h-16 sm:py-2 sm:max-lg:flex-wrap sm:max-lg:gap-y-2 xl:hidden">
+          {/* The sections keep their width; what gives way when space is short is the business name. With large
+              text on a tablet there is no name to give way: what does not fit goes to another line. */}
+          <div className="flex min-w-0 items-center gap-4 sm:max-w-full sm:shrink-0 sm:max-lg:flex-wrap sm:max-lg:gap-y-2 lg:gap-8">
             {back && (
-              <Button asChild variant="ghost" className="-ml-3 px-2 has-data-[icon=inline-start]:pl-2 sm:hidden">
+              /* With large text it grows until it meets "Editar", which sits across from it (EditQuote). */
+              <Button asChild variant="ghost" className="-ml-3 gap-[min(0.5rem,2.4vw)] px-2 text-[min(0.9375rem,4.7vw)] has-data-[icon=inline-start]:pl-2 sm:hidden">
                 <AppLink href={back.href} aria-label={back.label}>
-                  <ChevronLeftIcon data-icon="inline-start" className="size-6!" />
+                  <ChevronLeftIcon data-icon="inline-start" className="size-[min(1.5rem,7vw)]!" />
                   {back.text}
                 </AppLink>
               </Button>
@@ -113,10 +115,10 @@ export default async function TopBar({
             >
               <Logo />
             </AppLink>
-            <NavTabs items={NAV} active={active} className="hidden items-center gap-1 sm:flex" />
+            <NavTabs items={NAV} active={active} className="hidden min-w-0 items-center gap-1 sm:flex sm:max-lg:flex-wrap" />
           </div>
 
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:ml-auto sm:gap-3">
             {active !== "newQuote" && (
               <Button
                 asChild

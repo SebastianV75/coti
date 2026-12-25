@@ -84,7 +84,8 @@ export default function NavTabs({
             className={cn(
               "relative flex items-center font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",
               bar
-                ? "group/tab min-h-14 flex-1 flex-col justify-center gap-0.5 text-xs [-webkit-touch-callout:none]"
+                ? // With large text the name grows until five fit: the width of the screen sets the limit.
+                  "group/tab min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 text-[min(var(--text-xs),4.6vw)] leading-[1.4] [-webkit-touch-callout:none]"
                 : vertical
                   ? "hit-44 h-10 gap-3 rounded-lg px-3 text-sm"
                   : "h-11 rounded-lg px-2 text-sm lg:px-3",
@@ -94,7 +95,7 @@ export default function NavTabs({
           >
             {bar ? (
               /* The background goes behind the icon, like a chip: it shows with the thumb over the name. */
-              <span className={cn("relative isolate flex h-8 w-14 items-center justify-center", n.action && "w-12 rounded-lg bg-inverse text-inverse-foreground")}>
+              <span className={cn("relative isolate flex h-8 w-full max-w-14 items-center justify-center", n.action && "max-w-12 rounded-lg bg-inverse text-inverse-foreground")}>
                 {on && (
                   <span aria-hidden data-backdrop="" className="absolute inset-0 -z-10 rounded-full bg-primary-soft" />
                 )}

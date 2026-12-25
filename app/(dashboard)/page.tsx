@@ -41,6 +41,16 @@ const MAX_ROWS = 50;
 /** Desktop columns of the list: client, total, status, date, shortcuts and the arrow. */
 const COLUMNS = "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_200px_80px_96px_20px]";
 
+/**
+ * Largest type with which a whole amount fits on one line of its `@container`, by its number of characters: with the
+ * tabular figures of `type-amount`, "$" and each digit take 0.63 em, and commas and the point 0.3 em. With 2% to spare.
+ */
+function wholeAmount(amount: number) {
+  const text = money2(amount);
+  const narrow = text.replace(/[^,.]/g, "").length;
+  return { "--whole": `${(98 / ((text.length - narrow) * 0.63 + narrow * 0.3)).toFixed(2)}cqi` } as React.CSSProperties;
+}
+
 export default async function Home({ searchParams }: { searchParams: Promise<{ todas?: string }> }) {
   // The root is the landing page for visitors who have not signed in and the dashboard for those who have.
   if (!(await currentSession())) return <Landing />;
@@ -117,16 +127,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         {/* The money goes first, once there is some: on the first visits, two zeros say nothing. */}
         {(toCollect > 0 || collected > 0) && (
           <section aria-label="Resumen">
-            <dl className="-mb-1 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,14rem))]">
-              <div className="@container min-w-0">
+            {/* On phones, side by side while each column keeps its minimum in rem; with large text, one below the other. */}
+            <dl className="-mb-1 flex flex-wrap gap-3 sm:grid sm:grid-cols-[repeat(2,minmax(0,14rem))]">
+              <div className="@container min-w-[min(9rem,100%)] flex-[1.35_1_0] sm:min-w-0">
                 <dt className="type-label text-muted-foreground">Por cobrar</dt>
-                <dd className={cn("type-amount mt-1 break-words text-[min(2rem,15cqi)] leading-9", toCollect > 0 ? "text-foreground" : "text-muted-foreground")}>
+                <dd style={wholeAmount(toCollect)} className={cn("type-amount mt-1 break-words text-[min(2rem,15cqi,var(--whole))] leading-9", toCollect > 0 ? "text-foreground" : "text-muted-foreground")}>
                   {money2(toCollect)}
                 </dd>
               </div>
-              <div className="@container min-w-0">
+              <div className="@container min-w-[min(7rem,100%)] flex-[1_1_0] sm:min-w-0">
                 <dt className="type-label text-muted-foreground">Cobrado</dt>
-                <dd className="type-amount mt-1 break-words text-[min(1.25rem,14cqi)] leading-9 text-success">{money2(collected)}</dd>
+                <dd style={wholeAmount(collected)} className="type-amount mt-1 break-words text-[min(1.25rem,14cqi,var(--whole))] leading-9 text-success">{money2(collected)}</dd>
               </div>
             </dl>
           </section>

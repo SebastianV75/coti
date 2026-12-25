@@ -351,7 +351,8 @@ export default function QuoteActions({
       {!paid && !lost && (
         <>
           <Separator />
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+          {/* With large text the two do not fit side by side: the second one goes below, whole. */}
+          <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-1.5 *:h-auto *:min-h-11 *:max-w-full *:whitespace-normal *:text-left">
             {/* On the phone, the system sheet (other apps, and copying is inside); on a computer, copying the link. */}
             {!noConcepts && canShare && (
               <Button variant="ghost" size="sm" className="h-11" onClick={() => void shareQuote()}>
