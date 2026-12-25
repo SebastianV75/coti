@@ -561,7 +561,7 @@ html:has([data-pending]) [data-slot="topbar"]::after {
   }
   @media (width < 64rem) {
     main[data-action-bar] {
-      --app-bar: calc(4.5rem + 1px + env(safe-area-inset-bottom, 0px));
+      --app-bar: var(--action-bar, calc(4.5rem + 1px + env(safe-area-inset-bottom, 0px)));
       padding-bottom: calc(2.5rem + var(--app-bar));
     }
   }
