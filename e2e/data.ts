@@ -65,6 +65,11 @@ async function applyChange(id: string, set: Partial<typeof quotes.$inferInsert>)
 
 const daysAgoText = (n: number) => new Date(Date.now() - n * 86_400_000);
 
+/** A quote with another deposit, for the totals of the dashboard. */
+export async function setDeposit(id: string, deposit: number): Promise<void> {
+  await applyChange(id, { deposit });
+}
+
 /** The status changes without this screen knowing, like when the client accepts from their link. */
 export async function changeFromElsewhere(id: string, status: Quote["status"]): Promise<void> {
   await applyChange(id, { status });
