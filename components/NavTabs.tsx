@@ -85,7 +85,7 @@ export default function NavTabs({
               "relative flex items-center font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",
               bar
                 ? // With large text the name grows until five fit: the width of the screen sets the limit.
-                  "group/tab min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 text-[min(var(--text-xs),4.6vw)] leading-[1.4] [-webkit-touch-callout:none]"
+                  "group/tab min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 text-[min(var(--text-xs),4.4vw)] leading-[1.4] [-webkit-touch-callout:none]"
                 : vertical
                   ? "hit-44 h-10 gap-3 rounded-lg px-3 text-sm"
                   : "h-11 rounded-lg px-2 text-sm lg:px-3",
