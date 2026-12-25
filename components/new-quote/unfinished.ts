@@ -61,6 +61,17 @@ export function noteUnfinished(business: string, values: Partial<Fields>): () =>
   return () => settle(business, mine);
 }
 
+/**
+ * What is noted now belongs to the draft that is being sent, also what another tab left halfway. Call the result once
+ * the shipment is saved: it forgets that, so it does not bring the draft back. What is noted from now on stays.
+ */
+export function notedSoFar(business: string): () => void {
+  const left = load();
+  return () => {
+    if (left?.business === business) settle(business, left.changes);
+  };
+}
+
 /** Whoever deletes their work from the phone deletes this too: it holds the words of the note. */
 export function forgetUnfinished(business: string) {
   if (load()?.business === business) store({ business, changes: {} });

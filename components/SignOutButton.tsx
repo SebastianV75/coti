@@ -29,7 +29,7 @@ type Work = Awaited<ReturnType<typeof localWork>> & {
   /** What was typed in /bienvenida. */
   onboarding: boolean;
 };
-const NO_WORK: Work = { pending: 0, unsaved: 0, draft: false, edits: 0, onboarding: false };
+const NO_WORK: Work = { pending: 0, unsaved: 0, draft: false, unread: false, edits: 0, onboarding: false };
 
 /** "2 cotizaciones por mandar, un borrador sin generar y cambios sin guardar en 1 cotización" */
 function describe({ pending, draft, edits, onboarding }: Work): string {
@@ -39,6 +39,14 @@ function describe({ pending, draft, edits, onboarding }: Work): string {
   if (edits) parts.push(`cambios sin guardar en ${edits === 1 ? "1 cotización" : `${edits} cotizaciones`}`);
   if (onboarding) parts.push("datos sin guardar");
   return parts.join(", ").replace(/, ([^,]*)$/, " y $1");
+}
+
+/** What this phone holds. If it did not let all of it be read, it never says or implies that there is nothing else. */
+function notice(work: Work): string {
+  const found = describe(work);
+  if (!work.unread) return `En este teléfono hay ${found}.`;
+  if (found) return `En este teléfono hay ${found}. No se pudo leer todo lo guardado: puede haber más.`;
+  return "Este teléfono no dejó leer lo que tienes guardado. Puede haber cotizaciones por mandar, un borrador o cambios sin guardar.";
 }
 
 /**
@@ -102,7 +110,9 @@ export default function SignOutButton({
     const [found, live] = [await localWork(), liveDraft()];
     // A draft the phone refused to save is only in memory, and signing out reloads the page.
     const draft = found.draft || live.draft;
-    const forms = [...(await readUnsaved(user).catch(() => new Map<string, string>())).keys()];
+    const saved = await readUnsaved(user).catch(() => null);
+    const unread = found.unread || !saved;
+    const forms = [...(saved?.keys() ?? [])];
     const edits = forms.filter((form) => form.startsWith("quote/")).length;
     let onboarding = forms.includes("onboarding");
     if (onboarding && !onboardingOpen) {
@@ -110,8 +120,8 @@ export default function SignOutButton({
       void keepUnsaved(user, "onboarding", undefined).catch(() => {});
       onboarding = false;
     }
-    if (!found.pending && !draft && !edits && !onboarding) return signOut();
-    setWork({ pending: found.pending, unsaved: found.unsaved + (live.unsaved ? 1 : 0), draft, edits, onboarding });
+    if (!found.pending && !draft && !edits && !onboarding && !unread) return signOut();
+    setWork({ pending: found.pending, unsaved: found.unsaved + (live.unsaved ? 1 : 0), draft, unread, edits, onboarding });
     setAsking(true);
   }
 
@@ -132,10 +142,10 @@ export default function SignOutButton({
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent onCloseAutoFocus={() => buttonRef.current?.focus()}>
           <AlertDialogHeader>
-            <AlertDialogTitle>Tienes trabajo sin terminar</AlertDialogTitle>
+            <AlertDialogTitle>{describe(work) ? "Tienes trabajo sin terminar" : "Puede haber trabajo sin terminar"}</AlertDialogTitle>
             <AlertDialogDescription>
-              En este teléfono hay {describe(work)}. Si lo guardas, aquí te espera hasta que vuelvas a entrar con tu cuenta.
-              Si el teléfono no es tuyo, bórralo.
+              {notice(work)} Si lo guardas, aquí te espera hasta que vuelvas a entrar con tu cuenta. Si el teléfono no es
+              tuyo, bórralo{work.unread && ": también se borra lo que no se pudo leer"}.
               {work.unsaved > 0 && " Lo que el teléfono no dejó guardar se pierde al cerrar sesión."}
             </AlertDialogDescription>
           </AlertDialogHeader>
