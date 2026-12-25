@@ -20,9 +20,9 @@
   "browserslist": [
     "chrome 90",
     "edge 90",
-    "firefox 67",
+    "firefox 91",
     "opera 76",
-    "safari 12"
+    "safari 15"
   ],
   "dependencies": {
     "better-auth": "^1.7.30",
