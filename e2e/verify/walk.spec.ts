@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { codeFor } from "../code";
-import { age } from "../data";
+import { addExtra, age } from "../data";
 import { ID } from "../seed";
 import { capture, createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, openMoreActions, test, together } from "./base";
 
@@ -109,13 +109,23 @@ test("2 both: negotiate, accept, deposit, start date and balance", async ({ page
   await expect(client.getByText("Su trabajo empieza el")).toBeVisible();
   await step(client, "2-07-client-start-date");
 
+  // The app does not create extras yet: the contractor's side comes in another change.
+  await addExtra(id, `extra-${id}`, "Muro del patio", 1500);
+  await client.reload();
+  await expect(client.getByRole("region", { name: "Muro del patio" })).toContainText(together("Saldo nuevo", mx2(9000)));
+  await step(client, "2-07c-client-extra");
+  await client.getByRole("button", { name: "Acepto este extra" }).click();
+  await expect(client.getByText(/^Usted aceptó este extra/)).toBeVisible();
+  await step(client, "2-07d-client-extra-accepted");
+  await page.reload();
+
   await openMoreActions(page);
   await step(page, "2-07b-more-actions");
   await confirm(page, "Ya terminé el trabajo", "Sí, ya terminé");
-  await expect(page.getByText(`Cobra el saldo de ${mx2(7500)} y márcalo cuando llegue.`)).toBeVisible();
+  await expect(page.getByText(`Cobra el saldo de ${mx2(9000)} y márcalo cuando llegue.`)).toBeVisible();
   await step(page, "2-08-owner-balance");
   await client.goto(`/pagar/${id}`);
-  await expect(client.getByRole("main")).toContainText(together("Saldo por pagar", mx2(7500)));
+  await expect(client.getByRole("main")).toContainText(together("Saldo por pagar", mx2(9000)));
   await step(client, "2-09-client-balance");
   await confirm(page, "Ya recibí el saldo", "Sí, ya lo recibí");
   await expect(page.getByText("Trabajo terminado y pagado.")).toBeVisible();
