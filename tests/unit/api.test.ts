@@ -7,6 +7,7 @@ import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
 import { businessById } from "@/lib/business-store";
 import { getDb, setDb } from "@/lib/db/client";
 import { quotes } from "@/lib/db/schema";
+import { acceptExtraVerbally, createExtra } from "@/lib/extras-store";
 import { editQuote, getPublicQuote, transitionQuote, clientVersion } from "@/lib/quote-store";
 import { MAX_PHOTO_BYTES } from "@/lib/schemas";
 import { acceptAsClient, createAccount, ctxId, account, file, save, readStored, makeQuote, request, setupDb } from "./helpers";
@@ -45,6 +46,64 @@ describe("GET /api/quotes", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.quotes).toHaveLength(2);
+  });
+
+  it("supports paginated, filtered, searched and today views without breaking the default response", async () => {
+    await save(
+      makeQuote({
+        id: "vieja-buscada",
+        folio: "COT-2026-0050",
+        status: "closed",
+        createdAt: "2025-01-01T12:00:00.000Z",
+        client: { name: "Ana Prueba 50", phone: "525510000050", address: "Calle 50" },
+        total: 42000,
+      })
+    );
+    await save(
+      makeQuote({
+        id: "pendiente-hoy",
+        folio: "COT-2026-0051",
+        status: "sent",
+        createdAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+        sentAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+        followUpAt: new Date(Date.now() - 86_400_000).toISOString(),
+      })
+    );
+
+    const paged = await (await quotesRoute.GET(request("/api/quotes?limit=2&offset=0"))).json();
+    expect(paged.quotes).toHaveLength(2);
+    expect(paged.total).toBe(4);
+    expect(paged.hasMore).toBe(true);
+    expect(paged.allCounts).toEqual({ deposit_paid: 1, sent: 2, closed: 1 });
+
+    const byFolio = await (await quotesRoute.GET(request("/api/quotes?q=COT-2026-0050&limit=50"))).json();
+    expect(byFolio.quotes.map((x: { id: string }) => x.id)).toEqual(["vieja-buscada"]);
+    expect(byFolio.counts).toEqual({ closed: 1 });
+    expect(byFolio.matchTotal).toBe(1);
+
+    const byStatus = await (await quotesRoute.GET(request("/api/quotes?status=sent&limit=50"))).json();
+    expect(byStatus.quotes).toHaveLength(2);
+    expect(byStatus.total).toBe(2);
+
+    const today = await (await quotesRoute.GET(request("/api/quotes?view=today&offset=0&limit=1"))).json();
+    expect(today.items).toHaveLength(1);
+    expect(today.items[0].quote.id).toBe("pendiente-hoy");
+    expect(today.total).toBeGreaterThanOrEqual(1);
+  });
+
+  it("keeps extrasTotal in summaries and finds a quote by its total with accepted extras", async () => {
+    const base = makeQuote({ id: "con-extra", folio: "COT-2026-0200", status: "deposit_paid", total: 10000, deposit: 5000 });
+    await save(base);
+    expect((await createExtra(account().businessId, "con-extra", { id: "ex-1", concept: "Salida extra", total: 8765 })).ok).toBe(true);
+    expect((await acceptExtraVerbally(account().businessId, "con-extra", "ex-1")).ok).toBe(true);
+
+    const all = await (await quotesRoute.GET(request("/api/quotes"))).json();
+    const summary = all.quotes.find((x: { id: string }) => x.id === "con-extra");
+    expect(summary.extrasTotal).toBe(8765);
+
+    const byTotal = await (await quotesRoute.GET(request("/api/quotes?q=18765&limit=50"))).json();
+    expect(byTotal.quotes.map((x: { id: string }) => x.id)).toEqual(["con-extra"]);
+    expect(byTotal.quotes[0].extrasTotal).toBe(8765);
   });
 
   it("returns only the summary: no address, transcript, line items or message", async () => {
