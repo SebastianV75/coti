@@ -185,7 +185,7 @@ export async function seedManyQuotes(count = 115): Promise<{
 
     rows.push({
       ...template,
-      id: `many-${String(num).padStart(4, "0")}`,
+      id: `many-${businessId.slice(0, 8)}-${String(num).padStart(4, "0")}`,
       businessId,
       folio,
       status,
