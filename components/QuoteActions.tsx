@@ -296,7 +296,7 @@ export default function QuoteActions({
   const lookups = !noConcepts && (
     <div className="flex flex-col gap-2.5">
       {/* Shortcuts: what is consulted from time to time, in a single row so buttons are not stacked. */}
-      <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
+      <div className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(min(4.5rem,100%),1fr))] gap-2">
         {sent && (expired || advice !== "resend") && (
           <Shortcut
             href={waUrl}
@@ -317,7 +317,7 @@ export default function QuoteActions({
 
       <Collapsible className="mt-1 rounded-xl bg-muted inset-shadow-well">
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="w-full justify-between rounded-xl px-4 font-medium">
+          <Button variant="ghost" className="h-auto min-h-12 w-full justify-between rounded-xl px-4 text-left font-medium whitespace-normal">
             Ver el mensaje de WhatsApp
             <ChevronDownIcon
               data-icon="inline-end"
@@ -352,7 +352,7 @@ export default function QuoteActions({
         <>
           <Separator />
           {/* With large text the two do not fit side by side: the second one goes below, whole. */}
-          <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-1.5 *:h-auto *:min-h-11 *:max-w-full *:whitespace-normal *:text-left">
+          <div className="flex flex-wrap items-center justify-between px-3 py-1.5 *:h-auto *:min-h-11 *:max-w-full *:whitespace-normal *:text-left">
             {/* On the phone, the system sheet (other apps, and copying is inside); on a computer, copying the link. */}
             {!noConcepts && canShare && (
               <Button variant="ghost" size="sm" className="h-11" onClick={() => void shareQuote()}>
@@ -539,10 +539,11 @@ export default function QuoteActions({
                 <div className="flex flex-col gap-2.5 empty:hidden">{steps}</div>
               </ActionPlace>
               {lookups}
-              <div className="grid grid-cols-2 gap-2 *:w-full">
+              {/* Two columns; one if with large text the labels do not fit in half. */}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(max(8rem,40%),100%),1fr))] gap-2 *:w-full">
                 {prices && (draft || sent) && <AdjustTotal quote={quote} {...prices} />}
                 {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} variant="outline" />}
-                <DuplicateQuote id={quote.id} className="col-span-2 sm:hidden" />
+                <DuplicateQuote id={quote.id} className="col-span-full sm:hidden" />
               </div>
               <div className="-mx-3 -mb-2">{footer}</div>
             </SheetContent>
