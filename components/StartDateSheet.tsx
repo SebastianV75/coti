@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import BusyLabel from "@/components/BusyLabel";
+import { CloseMoreSheet } from "@/components/quote-actions/Action";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,8 @@ export default function StartDateSheet({
   quote: Pick<Quote, "id" | "startsOn">;
 }) {
   const refresh = useRefresh();
+  const closeParent = useContext(CloseMoreSheet);
+  const closingParent = useRef(false);
   const uid = useId();
   const saved = quote.startsOn;
   const [day, setDay] = useState(saved ?? "");
@@ -38,6 +41,7 @@ export default function StartDateSheet({
 
   useEffect(() => {
     if (!open) return;
+    closingParent.current = false;
     setDay(saved ?? "");
     setError(null);
   }, [open, saved]);
@@ -75,7 +79,9 @@ export default function StartDateSheet({
     toast.success(startsOn ? `Empieza el ${dayText(startsOn)}` : "Quitaste la fecha de inicio", {
       description: startsOn ? "Tu cliente ya la ve en su link." : undefined,
     });
+    closingParent.current = Boolean(closeParent);
     onOpenChange(false);
+    closeParent?.();
     refresh();
   }
 
@@ -101,7 +107,7 @@ export default function StartDateSheet({
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          onCloseFocus();
+          if (!closingParent.current) onCloseFocus();
         }}
       >
         <SheetHeader>

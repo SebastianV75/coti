@@ -405,11 +405,11 @@
   }
   /*
    * The same for the actions of a quote (QuoteActions), which stay at the bottom until the desktop layout.
-   * With the editor open they are hidden and its save bar takes their place.
+   * With the editor open they are hidden and its save bar takes their place. --action-bar is the height measured there.
    */
   html:has([data-slot="action-bar"]:not([hidden] *)) {
     @media (width < 64rem) {
-      --app-bar: calc(4.5rem + 1px + env(safe-area-inset-bottom, 0px));
+      --app-bar: var(--action-bar, calc(4.5rem + 1px + env(safe-area-inset-bottom, 0px)));
       scroll-padding-bottom: calc(var(--app-bar) + 1rem);
       body {
         padding-bottom: var(--app-bar);

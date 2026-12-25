@@ -71,6 +71,16 @@ export async function setDeposit(id: string, deposit: number): Promise<void> {
   await applyChange(id, { deposit });
 }
 
+/** A quote with another total, for how it fits in the lists. */
+export async function setTotal(id: string, total: number): Promise<void> {
+  await applyChange(id, { total });
+}
+
+/** The day the job starts, past ones too; null when it has none. */
+export async function setStart(id: string, daysFromNow: number | null): Promise<void> {
+  await applyChange(id, { startsOn: daysFromNow === null ? null : daysAgoText(-daysFromNow).toISOString().slice(0, 10) });
+}
+
 /** The status changes without this screen knowing, like when the client accepts from their link. */
 export async function changeFromElsewhere(id: string, status: Quote["status"]): Promise<void> {
   await applyChange(id, { status });
