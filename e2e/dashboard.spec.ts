@@ -3,7 +3,7 @@ import { STATUS_LABEL } from "../lib/types";
 import { waPhone } from "../lib/whatsapp";
 import { ID, SEED } from "./seed";
 import { PORT, createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, together, listQuotes, mx2, test, expireFollowUp } from "./base";
-import { addAcceptedExtra, resetData, seedManyQuotes } from "./data";
+import { addAcceptedExtra, age, resetData, seedManyQuotes } from "./data";
 
 const sent = SEED.find((q) => q.id === ID.enviada)!;
 const accepted = SEED.find((q) => q.id === ID.aceptada)!;
@@ -229,6 +229,63 @@ test.describe("Dashboard (/)", () => {
     await expect(search).toHaveValue("");
     await expect(list.getByRole("button", { name: /^Todas/ })).toHaveAttribute("aria-pressed", "true");
     expect(apiCalls).toBe(0);
+  });
+
+  test("shows the Vencida chip only when overdue sent quotes exist, separates them from Enviada, and keeps it on return", { tag: "@mobile" }, async ({ page, request }) => {
+    await page.goto("/");
+    const list = page.getByTestId("quotes");
+    await expect(list.getByRole("button", { name: /^Vencida/ })).toHaveCount(0);
+
+    const overdueQuote = await createQuote(request);
+    expect((await request.patch(`/api/quotes/${overdueQuote.id}`, { data: { status: "sent" } })).ok()).toBe(true);
+    await age(overdueQuote.id, 40);
+
+    await page.goto("/");
+    const chips = list.getByRole("group", { name: "Filtrar por estado" }).getByRole("button");
+    const chipTexts = await chips.allInnerTexts();
+    const sentIdx = chipTexts.findIndex((t) => /^Enviada\b/.test(t));
+    const overdueIdx = chipTexts.findIndex((t) => /^Vencida\b/.test(t));
+    expect(sentIdx).toBeGreaterThan(0);
+    expect(overdueIdx).toBe(sentIdx + 1);
+
+    const chipCount = (text: string) => Number(text.match(/(\d+)\s*$/)?.[1] ?? 0);
+    const totalChip = chipCount(chipTexts[0]);
+    const partsSum = chipTexts.slice(1).reduce((sum, text) => sum + chipCount(text), 0);
+    expect(partsSum).toBe(totalChip);
+
+    // Enviada lists only valid sent quotes, never the overdue one.
+    await list.getByRole("button", { name: /^Enviada/ }).click();
+    await expect(list.locator(`li[data-id="${overdueQuote.id}"]`)).toHaveCount(0);
+    await expect(list.locator(`li[data-id="${ID.enviada}"]`)).toBeVisible();
+
+    // Vencida lists only overdue sent quotes, and every row carries the Vencida badge.
+    await list.getByRole("button", { name: /^Vencida/ }).click();
+    const rows = list.locator("li[data-id]");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toHaveAttribute("data-id", overdueQuote.id);
+    await expect(rows.first()).toContainText("Vencida");
+
+    // Open and return via in-app back link: Vencida stays active.
+    await rows.first().locator("a").first().click();
+    await expect(page).toHaveURL(new RegExp(`/cotizacion/${overdueQuote.id}$`));
+    await page.getByRole("link", { name: "Todas las cotizaciones" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(list.getByRole("button", { name: /^Vencida/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveCount(1);
+
+    // Renew validity inside the quote and return via phone Back: Vencida stays active at 0, then disappears on Ver todas.
+    await rows.first().locator("a").first().click();
+    await expect(page).toHaveURL(new RegExp(`/cotizacion/${overdueQuote.id}$`));
+    await page.getByRole("button", { name: "Renovar vigencia" }).click();
+    await expect(page.getByText("Mandar seguimiento")).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(list.getByRole("button", { name: /^Vencida/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveCount(0);
+    await expect(list.getByText("No quedan cotizaciones en «Vencida».")).toBeVisible();
+    await list.getByRole("button", { name: "Ver todas" }).click();
+    await expect(list.getByRole("button", { name: /^Vencida/ })).toHaveCount(0);
   });
 
   test.describe("Hoy", () => {
@@ -596,7 +653,7 @@ test.describe("Dashboard (/)", () => {
       await list.getByRole("searchbox", { name: "Buscar cotización" }).fill(`Cliente Lote ${stats.total}`);
       await expect(rows).toHaveCount(1);
       await expect(rows.first()).toContainText(`Cliente Lote ${stats.total}`);
-      await expect(list.getByText(/ya cargadas; puede haber más/)).toBeVisible();
+      await expect(list.getByText("Solo se muestra 1 coincidencia entre las 50 cotizaciones ya cargadas; puede haber más.")).toBeVisible();
 
       await page.unroute("**/api/quotes?*");
       await list.getByRole("button", { name: "Reintentar" }).click();

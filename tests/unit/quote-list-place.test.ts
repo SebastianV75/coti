@@ -307,4 +307,57 @@ describe("quote-list-place", () => {
     });
     expect(plainView.plan).toBeNull();
   });
+
+  it("persists and restores the overdue filter across both small and large accounts", () => {
+    const now = 1_700_000_000_000;
+    const place = createQuoteListPlace({
+      businessId: "biz-1",
+      quoteId: "q-ov",
+      allMode: false,
+      filter: "overdue",
+      query: "Carlos",
+      wanted: 100,
+      scrollY: 1450,
+      nowMs: now,
+    });
+
+    const parsed = parseQuoteListPlace(JSON.stringify(place), {
+      businessId: "biz-1",
+      quoteId: "q-ov",
+      nowMs: now + 5_000,
+    });
+    expect(parsed?.filter).toBe("overdue");
+    expect(parseQuoteListPlace(JSON.stringify(place), { businessId: "biz-2", nowMs: now })).toBeNull();
+
+    const restored = restoreFilterState(parsed!, { searchBox: true });
+    expect(restored).toEqual({
+      filter: "overdue",
+      query: "Carlos",
+      wanted: { "overdue\0Carlos": 100 },
+      scrollY: 1450,
+    });
+
+    const largeView = deriveQuoteFilterView({
+      initialQuotes: makeQuotes(50),
+      total: 300,
+      initialCounts: { accepted: 100, sent: 50, overdue: 50, closed: 100 },
+      filter: restored.filter,
+      term: restored.query.trim(),
+      wanted: restored.wanted,
+      fetched: null,
+      error: null,
+      pageSize: 50,
+    });
+    expect(largeView.plan).toEqual({
+      key: "overdue\0Carlos",
+      filter: "overdue",
+      term: "Carlos",
+      offset: 0,
+      count: 100,
+      prefix: [],
+      wanted: 100,
+      isLoadMore: false,
+      isSwitching: true,
+    });
+  });
 });

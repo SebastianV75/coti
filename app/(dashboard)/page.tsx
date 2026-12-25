@@ -17,7 +17,7 @@ import { nextStep, TODAY_INITIAL, todayList } from "@/lib/follow-up";
 import { balanceOf, depositIn, jobTotal, receivedOf } from "@/lib/job-progress";
 import { requireBusiness, currentSession } from "@/lib/session";
 import { LANDING, pageMetadata } from "@/lib/seo";
-import type { QuoteStatus } from "@/lib/types";
+import { quoteFilterBucket, type QuoteFilterCounts } from "@/lib/search";
 
 export const dynamic = "force-dynamic";
 
@@ -58,10 +58,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   let wonCount = 0;
   let pastFirstSteps = false;
   let hasSent = false;
-  const statusCounts: Partial<Record<QuoteStatus, number>> = {};
+  const statusCounts: QuoteFilterCounts = {};
 
   for (const q of quotes) {
-    statusCounts[q.status] = (statusCounts[q.status] ?? 0) + 1;
+    const bucket = quoteFilterBucket(q);
+    statusCounts[bucket] = (statusCounts[bucket] ?? 0) + 1;
     // Active: neither lost nor expired, which the client can no longer accept.
     if (q.status !== "lost" && !q.overdue) {
       validCount++;

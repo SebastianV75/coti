@@ -3,6 +3,7 @@ import {
   derivePagedList,
   deriveQuoteFilterView,
   mergeUniqueQuotes,
+  offlineFallbackDetail,
   type FetchedQuotes,
   type PagedBatch,
   type PagedError,
@@ -400,5 +401,56 @@ describe("deriveQuoteFilterView", () => {
     expect(view.activeTotal).toBe(5);
     expect(view.hasMore).toBe(false);
     expect(view.plan).toBeNull();
+  });
+
+  it("filters overdue quotes locally on small accounts and offline fallback on large accounts", () => {
+    const quotes: QuoteSummary[] = [
+      { ...makeQuotes(1, "v")[0], status: "sent" },
+      { ...makeQuotes(1, "o")[0], status: "sent", overdue: true },
+      { ...makeQuotes(1, "a")[0], status: "accepted" },
+    ];
+    const small = deriveQuoteFilterView({
+      initialQuotes: quotes,
+      total: 3,
+      initialCounts: { sent: 1, overdue: 1, accepted: 1 },
+      filter: "overdue",
+      term: "",
+      wanted: {},
+      fetched: null,
+      error: null,
+      pageSize: 50,
+    });
+    expect(small.plan).toBeNull();
+    expect(small.shownQuotes.map((q) => q.id)).toEqual(["o-1"]);
+    expect(small.counts).toEqual({ sent: 1, overdue: 1, accepted: 1 });
+
+    const offlineErr: PagedError = {
+      key: "overdue\0",
+      snapshot: quotes,
+      wanted: 50,
+      retry: 0,
+      offline: true,
+      message: "Sin conexión.",
+    };
+    const offline = deriveQuoteFilterView({
+      initialQuotes: quotes,
+      total: 120,
+      initialCounts: { sent: 40, overdue: 40, accepted: 40 },
+      filter: "overdue",
+      term: "",
+      wanted: {},
+      retry: 0,
+      fetched: null,
+      error: offlineErr,
+      pageSize: 50,
+    });
+    expect(offline.activeError).toBe(offlineErr);
+    expect(offline.shownQuotes.map((q) => q.id)).toEqual(["o-1"]);
+  });
+
+  it("uses singular Spanish phrasing when offline fallback finds 1 match", () => {
+    expect(offlineFallbackDetail(1, 50)).toBe("Solo se muestra 1 coincidencia entre las 50 cotizaciones ya cargadas; puede haber más.");
+    expect(offlineFallbackDetail(2, 50)).toBe("Solo se muestran 2 coincidencias entre las 50 cotizaciones ya cargadas; puede haber más.");
+    expect(offlineFallbackDetail(0, 50)).toBe("No hay coincidencias entre las 50 cotizaciones ya cargadas; puede haber más cuando vuelva la señal.");
   });
 });
