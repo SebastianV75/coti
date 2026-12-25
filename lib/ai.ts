@@ -21,9 +21,14 @@ const IMAGE_MEDIA: Record<string, string> = {
   "image/jpeg": "image/jpeg",
 };
 
+const aiKey = () => process.env.ANTHROPIC_API_KEY?.trim();
+
 export function hasAI(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+  return Boolean(aiKey());
 }
+
+/** What goes to the log and to PostHog. A key with a line break makes `fetch` fail with a message that repeats it. */
+export const withoutKey = (text: string, key: string) => text.replaceAll(key, "[key]");
 
 export type AgentRead = {
   transcript: string;
@@ -350,11 +355,12 @@ async function callAnthropic(key: string, body: string, obs?: AiObservation): Pr
     });
   } catch (err) {
     const name = (err as Error)?.name;
-    console.error("[coti] Anthropic did not respond:", err instanceof Error ? err.message : err);
+    const reason = withoutKey(err instanceof Error ? err.message : String(err), key);
+    console.error("[coti] Anthropic did not respond:", reason);
     captureGeneration(obs, {
       ...generation,
       latencyMs: performance.now() - started,
-      error: err instanceof Error ? err.message : String(err),
+      error: reason,
     });
     if (name === "TimeoutError" || name === "AbortError") {
       throw new AiError("La IA tardó demasiado en responder. Inténtalo de nuevo.", 504);
@@ -368,8 +374,7 @@ async function callAnthropic(key: string, body: string, obs?: AiObservation): Pr
   } catch {
     /* response without valid JSON */
   }
-  // It goes to the log and to PostHog: the key must not, even if the answer repeats it.
-  const detail = data?.error?.message?.replaceAll(key, "[key]");
+  const detail = data?.error?.message && withoutKey(data.error.message, key);
   captureGeneration(obs, {
     ...generation,
     latencyMs: performance.now() - started,
@@ -417,7 +422,7 @@ export async function callTool(call: {
   /** Turn and user for AI Observability; without it the call is not reported. */
   observe?: { traceId: string; distinctId: string; spanName?: string };
 }): Promise<{ input: unknown; stopReason?: string }> {
-  const key = process.env.ANTHROPIC_API_KEY;
+  const key = aiKey();
   if (!key) throw new Error("ANTHROPIC_API_KEY is missing");
   // For PostHog: the same prompt, with the photos (base64) replaced by a placeholder.
   const obs: AiObservation | undefined = call.observe && {
