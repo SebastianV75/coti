@@ -200,6 +200,43 @@ export const quotes = pgTable(
   ]
 );
 
+/**
+ * Work added once the quote was accepted (lib/extras.ts). Each one has its own price and its own acceptance: the quote
+ * the client accepted never changes. Concept and amounts are written once; a wrong one is cancelled and sent again.
+ */
+export const quoteExtras = pgTable(
+  "quote_extras",
+  {
+    quoteId: text("quote_id")
+      .notNull()
+      .references(() => quotes.id, { onDelete: "cascade" }),
+    /** Chosen by whoever creates it, so sending it twice saves one. Only unique within its quote. */
+    id: text("id").notNull(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    /** "Extra 1", "Extra 2"… A number is never used again, not even after removing its extra. */
+    number: integer("number").notNull(),
+    concept: text("concept").notNull(),
+    base: money("base").notNull(),
+    iva: money("iva").notNull(),
+    /** What the owner wrote and the client pays: IVA included. */
+    total: money("total").notNull(),
+    createdAt: date("created_at").notNull(),
+    /** The client accepted it in their link. */
+    clientAcceptedAt: date("client_accepted_at"),
+    /** The owner says the client accepted it in person. Kept apart: it is never shown as accepted by the client. */
+    verballyAcceptedAt: date("verbally_accepted_at"),
+    /** Cancelled or, if nobody had accepted it, removed. */
+    cancelledAt: date("cancelled_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.quoteId, t.id] }),
+    uniqueIndex("quote_extras_number_idx").on(t.quoteId, t.number),
+    index("quote_extras_business_idx").on(t.businessId),
+  ]
+);
+
 /** One row per quote built with AI: the per-business cap survives restarts. */
 export const runs = pgTable(
   "runs",

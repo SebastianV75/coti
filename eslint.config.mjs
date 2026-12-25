@@ -10,6 +10,7 @@ const DOMAIN = [
   "lib/owner-email.ts",
   "lib/deposit.ts",
   "lib/discount.ts",
+  "lib/extras.ts",
   "lib/edit-line-items.ts",
   "lib/edit-details.ts",
   "lib/duplicate-quote.ts",

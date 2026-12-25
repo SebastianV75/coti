@@ -11,6 +11,12 @@ export const IVA = 0.16;
 
 export const DISCOUNT_PCT_MAX = 99;
 
+/** The base and the IVA of a figure that already includes it. They add up to it: the IVA takes the odd cent. */
+export function splitIva(total: number): { base: number; iva: number } {
+  const base = round2(total / (1 + IVA));
+  return { base, iva: round2(total - base) };
+}
+
 /** What the line items cost with IVA and without a discount. */
 export function fullTotal(subtotal: number): number {
   return round2(subtotal + round2(subtotal * IVA));
@@ -31,7 +37,7 @@ export function discounted(subtotal: number, rule?: DiscountRule): { discount: n
   }
   const target = !rule ? full : rule.type === "total" ? rule.value : round2(full - rule.value);
   if (target >= full || target <= 0) return { discount: 0, iva: round2(subtotal * IVA), total: full };
-  const base = Math.min(round2(target / (1 + IVA)), subtotal);
+  const base = Math.min(splitIva(target).base, subtotal);
   return { discount: round2(subtotal - base), iva: round2(target - base), total: target };
 }
 

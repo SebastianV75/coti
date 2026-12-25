@@ -7,8 +7,9 @@ import { buzz } from "@/lib/client/motion";
 import { useRefresh } from "@/lib/client/refresh";
 import { deleteQuote, OFFLINE_ERROR, patchQuote } from "@/lib/client/api";
 import { changeStatus, notMarkedAsSent } from "@/lib/client/send";
-import { statusBefore, statusOnFinish } from "@/lib/job-progress";
+import { balanceOf, statusBefore, statusOnFinish } from "@/lib/job-progress";
 import type { Quote, QuoteStatus } from "@/lib/types";
+import { balanceReceived } from "./balance-received";
 
 /**
  * Status, what is being saved and the mutations of the quote actions card: change status (optimistic, with
@@ -58,7 +59,7 @@ export function useQuoteMutations(quote: Quote) {
     setPending("change");
     focusNext.current = hadFocus;
     setStatus(next === "finished" ? statusOnFinish(quote) : next);
-    const r = await changeStatus(quote.id, next);
+    const r = await (next === "closed" ? balanceReceived(quote.id, balanceOf(quote)) : changeStatus(quote.id, next));
     if (r.ok) {
       // The changes that move money: a buzz on top of "Qué sigue", which already says it.
       if (next === "accepted" || next === "deposit_paid" || next === "closed") buzz();
@@ -68,6 +69,8 @@ export function useQuoteMutations(quote: Quote) {
       setStatus(before);
       if (before === "draft" && next === "sent") notMarkedAsSent(r, () => void change("sent"));
       else toast.error(r.title, { description: r.detail });
+      // The balance may be another one: the next question has to ask about that.
+      if (next === "closed") refresh();
     }
     setPending(null);
   }

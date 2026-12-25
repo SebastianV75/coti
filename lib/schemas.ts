@@ -36,7 +36,11 @@ export const statusSchema = z.enum(STATUSES, {
 });
 
 export const patchBodySchema = z.object(
-  { status: statusSchema },
+  {
+    status: statusSchema,
+    /** With "closed": the balance the owner saw and says they received. */
+    balance: z.number(messages("El saldo debe ser un número.")).optional(),
+  },
   messages("El cuerpo debe ser un objeto JSON con el campo status.", "Falta el estado.")
 );
 

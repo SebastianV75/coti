@@ -62,7 +62,7 @@ describe("GET /api/quotes", () => {
     const { quotes: listed } = await (await quotesRoute.GET(request("/api/quotes"))).json();
     const q = listed.find((x: { id: string }) => x.id === "listado-1");
     expect(Object.keys(q).sort()).toEqual(
-      ["deposit", "client", "createdAt", "sentAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "job", "views"].sort()
+      ["deposit", "client", "createdAt", "sentAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "extrasTotal", "job", "views"].sort()
     );
     expect(q.client).toEqual({ name: "Cliente Prueba", phone: "5213312345678" });
     expect(q.job).toEqual({ trade: "pintura", description: "Pintura interior" });
