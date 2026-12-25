@@ -21,7 +21,7 @@ import { listSummaries } from "@/lib/quote-store";
 import { money2, shortDate } from "@/lib/format";
 import { TRADE_LABEL } from "@/lib/catalog";
 import { nextStep, todayList } from "@/lib/follow-up";
-import { balanceOf, depositIn, receivedOf } from "@/lib/job-progress";
+import { balanceOf, depositIn, jobTotal, receivedOf } from "@/lib/job-progress";
 import { openedSinceSent, viewsText } from "@/lib/quote-views";
 import { normalizePhone } from "@/lib/client-details";
 import { searchNumbers } from "@/lib/search";
@@ -63,7 +63,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     // Active: neither lost nor expired, which the client can no longer accept.
     if (q.status !== "lost" && !q.overdue) {
       validCount++;
-      quoted += q.total;
+      quoted += jobTotal(q);
     }
     if (depositIn(q.status)) {
       collected += receivedOf(q);
@@ -88,7 +88,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     id: q.id,
     status: q.status,
     text: [q.client.name, q.folio, TRADE_LABEL[q.job.trade] || q.job.trade, q.job.description].join(" "),
-    ...searchNumbers(q.client.phone, q.total),
+    ...searchNumbers(q.client.phone, jobTotal(q)),
   }));
   const today = todayList(quotes);
   const step = nextStep(quotes);
@@ -207,7 +207,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                                 q.status === "lost" ? "text-muted-foreground line-through" : "text-foreground"
                               )}
                             >
-                              {money2(q.total)}
+                              {money2(jobTotal(q))}
                             </span>
                           </div>
 
@@ -219,7 +219,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                                 q.status === "lost" ? "text-muted-foreground line-through" : "text-foreground"
                               )}
                             >
-                              {money2(q.total)}
+                              {money2(jobTotal(q))}
                             </p>
                             <p className="type-caption tnum truncate text-muted-foreground">
                               {money}

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import type { QuoteStatus } from "@/lib/types";
 import type { QuoteClient } from "@/lib/profit";
 import { mxDay } from "@/lib/follow-up";
-import { balanceOf, depositIn } from "@/lib/job-progress";
+import { balanceOf, depositIn, jobTotal } from "@/lib/job-progress";
 import { depositLabel } from "@/lib/deposit";
 import { savings } from "@/lib/discount";
 import { businessContact, dayText, money2, number, TEXT, unitPlural } from "@/lib/format";
@@ -88,6 +88,8 @@ export default function ClientView({
   // Lost: the business no longer follows it. Expired: the prices are no longer committed.
   const closed = status === "lost" || (overdue && !accepted && !paid);
   const balance = balanceOf(quote);
+  // The paper keeps the total they accepted; the account on the stub counts the accepted extras.
+  const total = jobTotal(quote);
   const question = questionLink(businessPhone, quote.folio);
   const receipt = finished
     ? receiptLink(businessPhone, quote.folio, money2(balance), "saldo")
@@ -250,10 +252,10 @@ export default function ClientView({
             ) : finished || settled ? (
               <>
                 <h2 className="type-caption text-console-muted">{finished ? "Saldo por pagar" : "Total pagado"}</h2>
-                <p className="type-amount-xl mt-1">{money2(finished ? balance : quote.total)}</p>
+                <p className="type-amount-xl mt-1">{money2(finished ? balance : total)}</p>
                 <p className="type-caption tnum text-console-muted">
                   {finished
-                    ? `de un total de ${money2(quote.total)} · Anticipo recibido: ${money2(quote.deposit)}`
+                    ? `de un total de ${money2(total)} · Anticipo recibido: ${money2(quote.deposit)}`
                     : balance > 0
                       ? `Anticipo ${money2(quote.deposit)} · Saldo ${money2(balance)}`
                       : "Con el anticipo pagó el total"}
@@ -264,7 +266,7 @@ export default function ClientView({
                 <h2 className="type-caption text-console-muted">{depositLabel(quote)} para apartar la fecha</h2>
                 <p className="type-amount-xl mt-1">{money2(quote.deposit)}</p>
                 <p className="type-caption tnum text-console-muted">
-                  de un total de {money2(quote.total)} · {TEXT.balance}: {money2(balance)}
+                  de un total de {money2(total)} · {TEXT.balance}: {money2(balance)}
                 </p>
               </>
             )}
