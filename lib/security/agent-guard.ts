@@ -1,7 +1,7 @@
 import { eq, lt, sql, type SQL } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { runs, businesses } from "../db/schema";
-import { AppError, VoiceError, loggable } from "../errors";
+import { AiKeyError, AppError, VoiceError, loggable } from "../errors";
 import { groqConfigured } from "../stt/groq";
 import { securityConfig } from "./config";
 
@@ -186,7 +186,8 @@ export function semaphore(): Semaphore {
  * Runs `fn` respecting the spending cap and concurrency.
  * Throws AppError 429 (cap) or 503 (busy) with Retry-After and a message in Spanish.
  * The run is counted when it gets a slot, even if it fails afterwards: the AI may have charged anyway.
- * Groq counts too, whatever it answers. It is only given back when there is no Groq key: then nobody was called.
+ * Groq counts too, whatever it answers. It is only given back when what failed is Coti's setup and not the job:
+ * there is no Groq key (nobody was called) or Claude refused the key (it does not charge for that).
  */
 export async function guardAgentRun<T>(businessId: string, fn: () => Promise<T>): Promise<T> {
   const { agent } = securityConfig();
@@ -205,7 +206,7 @@ export async function guardAgentRun<T>(businessId: string, fn: () => Promise<T>)
     });
     if (!r.ok) throw new AppError(BUDGET_MESSAGE[r.scope], 429, { "Retry-After": String(r.retryAfter) });
     return await fn().catch(async (err) => {
-      if (err instanceof VoiceError && !groqConfigured()) {
+      if (err instanceof AiKeyError || (err instanceof VoiceError && !groqConfigured())) {
         await getDb().delete(runs).where(eq(runs.id, r.id)).catch((e) => console.error("[coti] could not give back a run:", loggable(e)));
       }
       throw err;

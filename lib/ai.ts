@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { captureGeneration, type AiObservation } from "./ai-observability";
 import { CATALOG, TRADE_LABEL, categoryKey, categoriesOf } from "./catalog";
-import { AiError } from "./errors";
+import { AiError, AiKeyError } from "./errors";
 import { OUTSIDE_CATALOG, UNITS, type ParsedConcept } from "./pricing";
 import { promptText } from "./security/catalog-prompt";
 import type { PriceEntry } from "./types";
@@ -325,8 +325,8 @@ type AnthropicResponse = {
 
 function aiHttpError(status: number, apiMessage?: string): AiError {
   console.error(`[coti] Anthropic ${status}: ${apiMessage ?? "no detail"}`);
-  // Whoever is quoting cannot fix the key: the reason stays in the log. With 503 the screen asks to wait.
-  if (status === 401 || status === 403) return new AiError("La IA de Coti no está disponible en este momento. Inténtalo más tarde.", 503);
+  // Whoever is quoting cannot fix the key: the reason stays in the log.
+  if (status === 401 || status === 403) return new AiKeyError();
   if (status === 413) return new AiError("Las fotos pesan demasiado para la IA. Manda menos fotos o más ligeras.", 502);
   if (status === 429 || status === 529) return new AiError("La IA está saturada en este momento. Espera un minuto e inténtalo de nuevo.", 502, true);
   if (status >= 500) return new AiError("El servicio de IA no respondió bien. Inténtalo de nuevo en un momento.", 502, true);
@@ -368,6 +368,8 @@ async function callAnthropic(key: string, body: string, obs?: AiObservation): Pr
   } catch {
     /* response without valid JSON */
   }
+  // It goes to the log and to PostHog: the key must not, even if the answer repeats it.
+  const detail = data?.error?.message?.replaceAll(key, "[key]");
   captureGeneration(obs, {
     ...generation,
     latencyMs: performance.now() - started,
@@ -375,9 +377,9 @@ async function callAnthropic(key: string, body: string, obs?: AiObservation): Pr
     content: data?.content,
     usage: data?.usage,
     stopReason: data?.stop_reason,
-    ...(res.ok ? {} : { error: data?.error?.message ?? `HTTP ${res.status}` }),
+    ...(res.ok ? {} : { error: detail ?? `HTTP ${res.status}` }),
   });
-  if (!res.ok) throw aiHttpError(res.status, data?.error?.message);
+  if (!res.ok) throw aiHttpError(res.status, detail);
   if (!data) throw new AiError("La IA respondió con un formato inesperado. Inténtalo de nuevo.", 502);
   return data;
 }

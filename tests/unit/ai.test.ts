@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_TIMEOUT_MS, analyzeJob, demoRead, hasAI, normalizeRead, noteAsData } from "@/lib/ai";
-import { AiError } from "@/lib/errors";
+import { AiError, AiKeyError } from "@/lib/errors";
 
 const goodRead = {
   transcript: "t",
@@ -145,13 +145,17 @@ describe("analyzeJob", () => {
     expect(r.findings.at(-1)).toMatch(/1 foto no se analizó/);
   });
 
-  it("invalid key → AiError 503 without leaking details", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { message: "invalid x-api-key sk-secret" } }), { status: 401 })));
+  it.each([401, 403])("a rejected key (%i) is not something that passes: 502, logged without the key", async (status) => {
+    const fetchMock = vi.fn(async () => Response.json({ error: { message: `invalid x-api-key ${process.env.ANTHROPIC_API_KEY}` } }, { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-secret");
     const err = await analyzeJob(input).catch((e) => e);
-    expect(err).toBeInstanceOf(AiError);
-    expect(err.status).toBe(503);
-    expect(err.message).not.toMatch(/sk-secret|llave|Anthropic/);
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("Anthropic 401"));
+    expect(err).toBeInstanceOf(AiKeyError);
+    expect(err.status).toBe(502);
+    expect(err.message).not.toMatch(/sk-secret|llave|clave|Anthropic/);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining(`Anthropic ${status}: invalid x-api-key`));
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("sk-secret");
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("retries once on overload (429) and then succeeds", async () => {

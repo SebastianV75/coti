@@ -12,7 +12,7 @@ setupDb();
 
 /** Groq and Claude, told apart by address: what is counted here is how many times each one is paid. */
 const groq = vi.fn<() => Promise<Response>>();
-const claude = vi.fn<(body: string) => void>();
+const claude = vi.fn<(body: string) => Response | void>();
 const read = {
   client: { name: "Rosa", phone: "", address: "" },
   job: { trade: "pintura", description: "Pintar la sala", areaM2: 40, notes: "", timing: "" },
@@ -30,7 +30,8 @@ beforeEach(() => {
   claude.mockReset();
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (String(url).includes("groq.com")) return groq();
-    claude(String(init.body));
+    const refused = claude(String(init.body));
+    if (refused) return refused;
     const tool = JSON.parse(String(init.body)).tools[0].name as string;
     return Response.json({ content: [{ type: "tool_use", name: tool, input: read }], stop_reason: "tool_use", usage: {} });
   });
@@ -140,6 +141,48 @@ describe("when the voice note cannot be heard", () => {
     expect(await countRuns()).toBe(1);
     vi.stubEnv("GROQ_API_KEY", "");
     expect((await dictate()).status).toBe(503);
+    expect(await countRuns()).toBe(1);
+  });
+});
+
+describe("when Claude refuses the key of Coti", () => {
+  const refuse = (status: number) => () => Response.json({ error: { message: "invalid x-api-key" } }, { status });
+  beforeEach(() => {
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_NEW_BUSINESS_DAY", "2");
+    vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_BUSINESS_DAY", "2");
+    groq.mockImplementation(async () => Response.json({ text: "Pintar la sala de Rosa, 40 metros" }));
+  });
+
+  it.each([
+    [401, "a written note", { note: "Pintar la sala" }],
+    [403, "a voice note", { audio: voice() }],
+  ])("a %i with %s spends no uses, is not something that passes, and with a good key it makes the quote", async (status, _, parts) => {
+    const key = randomUUID();
+    claude.mockImplementation(refuse(status));
+    // More times than the uses of the day.
+    for (let i = 0; i < 3; i++) {
+      // The phone resends a 503 on its own, a 500 it does not.
+      expect(await last(await post(key, parts))).toEqual({ error: expect.stringMatching(/falla nuestra.*no te contó/), status: 500 });
+    }
+    expect(claude).toHaveBeenCalledTimes(3);
+    expect(await countRuns()).toBe(0);
+    expect(await quotes()).toEqual([]);
+
+    claude.mockImplementation(() => undefined);
+    expect((await last(await post(key, parts))).quote.id).toBe(key);
+    expect(await countRuns()).toBe(1);
+  });
+
+  it("dictating prices spends no uses either", async () => {
+    claude.mockImplementation(refuse(401));
+    const res = await dictate();
+    expect([res.status, (await res.json()).error]).toEqual([500, expect.stringMatching(/falla nuestra/)]);
+    expect(await countRuns()).toBe(0);
+  });
+
+  it("any other refusal still counts: the AI may have charged", async () => {
+    claude.mockImplementation(refuse(400));
+    await last(await post(randomUUID(), { note: "Pintar la sala" }));
     expect(await countRuns()).toBe(1);
   });
 });
