@@ -9,13 +9,23 @@ let refuses: (key: string) => boolean = () => false;
 let unreadable: (prefix: string) => boolean = () => false;
 /** A phone that takes its time to finish deleting. What is written meanwhile is saved after it. */
 let erased: Promise<void> = Promise.resolve();
+/** A phone that does not finish saving: what is written is never answered. */
+let stuck = false;
+/** The mark of the last deletion on the phone, and the one this load of the page started with. */
+let phoneMark: string | undefined;
+let started: { mark: string | undefined } | undefined;
 vi.mock("@/lib/client/local-db", () => ({
   whenErased: vi.fn(),
+  pageMark: () => started && (started.mark ?? null),
   erase: async (prefixes: string[]) => {
+    phoneMark = crypto.randomUUID();
+    started = { mark: phoneMark };
     for (const k of [...disk.keys()]) if (prefixes.some((p) => k.startsWith(p))) disk.delete(k);
     await erased;
   },
   write: async (entries: [string, unknown][]) => {
+    if (stuck) return new Promise<void>(() => {});
+    started ??= { mark: phoneMark };
     // Everything or nothing, like an IndexedDB transaction.
     if (entries.some(([k, v]) => v !== undefined && refuses(k))) throw new DOMException("No space", "QuotaExceededError");
     for (const [k, v] of entries) if (v === undefined) disk.delete(k);
@@ -24,10 +34,17 @@ vi.mock("@/lib/client/local-db", () => ({
   // A copy, like the browser's: changing what was read does not change what is saved.
   readAll: async (prefix: string) => {
     if (unreadable(prefix)) throw new Error("IndexedDB did not open");
+    started ??= { mark: phoneMark };
     return [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), { ...(v as object) }]);
   },
 }));
 
+const local = new Map<string, string>();
+const storage = {
+  getItem: (k: string) => local.get(k) ?? null,
+  setItem: (k: string, v: string) => local.set(k, v),
+  removeItem: (k: string) => local.delete(k),
+};
 const nav = { onLine: true };
 const server = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 const answer = (status: number, body: unknown) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
@@ -39,6 +56,7 @@ const shipment = (key: string, createdAt = 1) => ({ key, createdAt, photos: [], 
 /** Another load of the page: the module starts from scratch and only what was saved remains. */
 async function load() {
   vi.resetModules();
+  started = undefined;
   return import("@/lib/client/outbox");
 }
 
@@ -47,6 +65,11 @@ beforeEach(() => {
   refuses = () => false;
   unreadable = () => false;
   erased = Promise.resolve();
+  stuck = false;
+  phoneMark = undefined;
+  started = undefined;
+  local.clear();
+  vi.stubGlobal("localStorage", storage);
   nav.onLine = true;
   server.mockReset();
   vi.useFakeTimers();
@@ -632,6 +655,18 @@ describe("from the draft to the outbox", () => {
     nav.onLine = false;
     const { key } = await generate(modules, draft);
     expect([...disk.keys()]).toEqual([`outbox/b1/${key}`]);
+  });
+
+  it("deleting the work of the phone also deletes a note that was still being saved", async () => {
+    const { outbox, capture } = await loadBoth();
+    await capture.saveCapture(captured);
+    stuck = true;
+    void capture.saveCapture({ note: "Reja de Celia, cel 33 9999 0000" });
+    expect([...local.values()].join()).toContain("33 9999 0000");
+    stuck = false;
+    await outbox.eraseLocalWork();
+    expect([...local.values()]).toEqual([]);
+    expect([...disk.keys()]).toEqual([]);
   });
 
   it("if the shipment does not fit, the draft stays, and after a reload it goes with the same key", async () => {

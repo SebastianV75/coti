@@ -58,6 +58,11 @@ export function noteUnfinished(business: string, values: Partial<Fields>): () =>
   return () => settle(business, mine);
 }
 
+/** Whoever deletes their work from the phone deletes this too: it holds the words of the note. */
+export function forgetUnfinished(business: string) {
+  if (load()?.business === business) store({ business, changes: {} });
+}
+
 /** The value a field should have, given what IndexedDB has. */
 function finished(field: Field, { value }: Change, saved: unknown): unknown {
   if (field !== "photos") return value || undefined;

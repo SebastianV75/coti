@@ -1,4 +1,5 @@
 import { track } from "@/lib/client/analytics";
+import { forgetUnfinished } from "@/components/new-quote/unfinished";
 import { erase, readAll, whenErased, write } from "@/lib/client/local-db";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
@@ -402,7 +403,10 @@ export async function localWork(): Promise<{ pending: number; unsaved: number; d
 export async function eraseLocalWork(): Promise<void> {
   const business = owner;
   if (!business) return;
-  const mine = erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]).then(() => update(NONE));
+  const mine = erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]).then(() => {
+    forgetUnfinished(business);
+    update(NONE);
+  });
   erasing = mine;
   await mine.finally(() => {
     if (erasing === mine) erasing = null;
