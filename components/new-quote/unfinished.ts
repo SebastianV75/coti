@@ -84,7 +84,7 @@ export async function readFinished(business: string): Promise<[key: string, valu
     return saved;
   }
   const draft = new Map(saved);
-  const entries: [Field, DraftRecord | undefined][] = [];
+  const entries: [field: string, DraftRecord | undefined][] = [];
   for (const [field, change] of Object.entries(left.changes) as [Field, Change][]) {
     const key = `${business}/${field}`;
     const old = (draft.get(key) as DraftRecord | undefined)?.value;
@@ -97,7 +97,14 @@ export async function readFinished(business: string): Promise<[key: string, valu
   }
   // This page may have changed that field while the phone answered: its change is the latest.
   const now = load()?.changes ?? {};
-  const pending = entries.filter(([field]) => now[field]?.id === left.changes[field]?.id);
+  const pending = entries.filter(([field]) => now[field as Field]?.id === left.changes[field as Field]?.id);
+  // Without photos, voice or note there is no draft: the rest (its key, the seconds) goes too.
+  if (pending.length > 0 && pending.length === entries.length && !["photos", "audio", "note"].some((field) => draft.has(`${business}/${field}`))) {
+    for (const key of [...draft.keys()].filter((key) => key.startsWith(`${business}/`))) {
+      draft.delete(key);
+      pending.push([key.slice(business.length + 1), undefined]);
+    }
+  }
   if (pending.length === 0) settle(business, left.changes);
   else {
     void write(pending.map(([field, record]) => [`draft/${business}/${field}`, record])).then(

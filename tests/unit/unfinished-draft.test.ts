@@ -45,6 +45,14 @@ describe("What the page left halfway in the draft", () => {
     expect([kept("note"), kept("audio")]).toEqual(["Barda de Ofelia", undefined]);
   });
 
+  it("leaves nothing of a draft that was deleted whole", async () => {
+    for (const [field, value] of [["note", "Barda"], ["seconds", 4], ["key", { key: "k1" }]] as const) has(field, value);
+    has("note", "De otro negocio", "b2");
+    noteUnfinished("b1", { note: "" });
+    expect(Object.keys(await read())).toEqual(["b2/note"]);
+    await vi.waitFor(() => expect([...disk.keys()]).toEqual(["draft/b2/note"]));
+  });
+
   it("takes out only the removed photo, even if two are the same", async () => {
     const [a, b] = ["a.jpg", "b.jpg"].map((name) => new File([name], name, { lastModified: 1 }));
     has("photos", [a, a, b]);
