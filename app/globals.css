@@ -4,6 +4,29 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Tablet or medium window with larger text than usual. The media query measures `rem` with the browser's size and the
+ * container query with the page's, so they only disagree when the text was enlarged. It needs a full-width
+ * `@container` around it. The container limits are 1rem lower because of the desktop scrollbar.
+ */
+@custom-variant large-text {
+  @media (width >= 40rem) {
+    @container (width < 39rem) {
+      @slot;
+    }
+  }
+  @media (width >= 48rem) {
+    @container (39rem <= width < 47rem) {
+      @slot;
+    }
+  }
+  @media (width >= 64rem) {
+    @container (47rem <= width < 63rem) {
+      @slot;
+    }
+  }
+}
+
 /* Allows pinning hover, focus and pressed with data-preview in /sistema. */
 @custom-variant hover {
   @media (hover: hover) {
