@@ -157,10 +157,16 @@ describe("analyzeJob", () => {
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining(`Anthropic ${status}: invalid x-api-key`));
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("sk-secret");
     expect(fetchMock).toHaveBeenCalledOnce();
+    expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "x-api-key": "sk-secret" });
   });
 
-  it("a 403 that does not come from Anthropic says nothing about the key", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Forbidden</html>", { status: 403 })));
+  it.each([
+    ["a 401 without Anthropic's type", 401, undefined],
+    ["a 403 with another type", 403, "invalid_request_error"],
+    ["a 403 that does not come from Anthropic", 403, undefined],
+  ] as const)("%s says nothing about the key", async (_, status, type) => {
+    const body = type ? JSON.stringify({ error: { type, message: "no" } }) : "<html>Forbidden</html>";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status })));
     const err = await analyzeJob(input).catch((e) => e);
     expect(err).toBeInstanceOf(AiError);
     expect(err).not.toBeInstanceOf(AiKeyError);
@@ -178,6 +184,37 @@ describe("analyzeJob", () => {
     expect(lines.at(-1)).toContain("healthcheck");
     for (const line of lines) expect(line).toContain("[key]");
     expect(lines.join()).not.toContain("cret");
+  });
+
+  it("a key with a line break does not reach PostHog", async () => {
+    const captureAi = vi.fn();
+    vi.resetModules();
+    vi.doMock("@/lib/posthog-server", () => ({ getPostHogServer: () => ({ captureAi }) }));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-se\ncret");
+    const { analyzeJob: analyze } = await import("@/lib/ai");
+    await analyze({ ...input, observe: { traceId: "t", distinctId: "u" } }).catch(() => undefined);
+    expect(captureAi).toHaveBeenCalled();
+    const sent = JSON.stringify(captureAi.mock.calls);
+    expect(sent).toContain("[key]");
+    expect(sent).not.toContain("cret");
+    vi.doUnmock("@/lib/posthog-server");
+  });
+
+  it("a refused key that Anthropic repeats in the error does not reach PostHog", async () => {
+    const captureAi = vi.fn();
+    vi.resetModules();
+    vi.doMock("@/lib/posthog-server", () => ({ getPostHogServer: () => ({ captureAi }) }));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-secret\n");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: { type: "authentication_error", message: "invalid x-api-key sk-secret" } }, { status: 401 })));
+    const { analyzeJob: analyze } = await import("@/lib/ai");
+    await analyze({ ...input, observe: { traceId: "t", distinctId: "u" } }).catch(() => undefined);
+    expect(captureAi).toHaveBeenCalled();
+    const sent = JSON.stringify(captureAi.mock.calls);
+    expect(sent).toContain("[key]");
+    expect(sent).not.toContain("sk-secret");
+    vi.doUnmock("@/lib/posthog-server");
   });
 
   it("retries once on overload (429) and then succeeds", async () => {

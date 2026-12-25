@@ -342,21 +342,28 @@ function aiHttpError(status: number, apiMessage?: string, type?: string): AiErro
   return new AiError("La IA no pudo procesar esta solicitud. Revisa las fotos e inténtalo de nuevo.", 502);
 }
 
-/** The key Claude refused the last time it answered, if it did. */
+/** The key Claude refused the last time it answered, if it did. Kept until Claude accepts that same key. */
 let refusedKey: string | null = null;
+
+/** Healthcheck and Anthropic answers share this: a refused key must keep voice notes off Groq. */
+export function noteClaudeKey(key: string, accepted: boolean): void {
+  if (accepted) {
+    if (refusedKey === key) refusedKey = null;
+  } else {
+    refusedKey = key;
+  }
+}
 
 /**
  * Before paying for a transcription. A refused key spends no use, so no cap would stop the voice notes from reaching Groq:
- * after a refusal, a minimal call finds out first if Claude takes the key again. It throws AiKeyError if it does not.
+ * after a refusal, a minimal call finds out first if Claude takes the key again. Any failure of that call stops Groq:
+ * a 500 or a timeout says nothing that would make it safe to spend a transcription.
  */
 export async function checkRefusedKey(): Promise<void> {
   const key = aiKey();
   if (!key || key !== refusedKey) return;
   const body = JSON.stringify({ model: MODEL, max_tokens: 1, messages: [{ role: "user", content: "Hola" }] });
-  await callAnthropic(key, body).catch((err) => {
-    // Any other failure says nothing about the key, and it does count as a use.
-    if (err instanceof AiKeyError) throw err;
-  });
+  await callAnthropic(key, body);
 }
 
 async function callAnthropic(key: string, body: string, obs?: AiObservation): Promise<AnthropicResponse> {
@@ -405,9 +412,12 @@ async function callAnthropic(key: string, body: string, obs?: AiObservation): Pr
     stopReason: data?.stop_reason,
     ...(res.ok ? {} : { error: detail ?? `HTTP ${res.status}` }),
   });
-  const failure = res.ok ? null : aiHttpError(res.status, detail, data?.error?.type);
-  refusedKey = failure instanceof AiKeyError ? key : null;
-  if (failure) throw failure;
+  if (res.ok) noteClaudeKey(key, true);
+  else {
+    const failure = aiHttpError(res.status, detail, data?.error?.type);
+    if (failure instanceof AiKeyError) noteClaudeKey(key, false);
+    throw failure;
+  }
   if (!data) throw new AiError("La IA respondió con un formato inesperado. Inténtalo de nuevo.", 502);
   return data;
 }
