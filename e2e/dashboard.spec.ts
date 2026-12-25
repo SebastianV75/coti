@@ -161,6 +161,76 @@ test.describe("Dashboard (/)", () => {
     expect(apiBody.quotes.find((x) => x.id === q.id)).toMatchObject({ id: q.id, extrasTotal: extraAmount });
   });
 
+  test("small accounts keep search and filter on both ways back with zero API requests and fresh status", { tag: "@mobile" }, async ({ page, request }) => {
+    const q = await createQuote(request);
+    for (const status of ["sent", "accepted"]) {
+      expect((await request.patch(`/api/quotes/${q.id}`, { data: { status } })).ok()).toBe(true);
+    }
+
+    await page.goto("/");
+    const list = page.getByTestId("quotes");
+    const search = list.getByRole("searchbox", { name: "Buscar cotización" });
+    const rows = list.locator("li[data-id]");
+
+    let apiCalls = 0;
+    page.on("request", (req) => {
+      if (req.method() === "GET" && new URL(req.url()).pathname === "/api/quotes") apiCalls++;
+    });
+
+    // Filter by Aceptada and search by folio -> open quote -> return via link -> kept with 0 API calls.
+    await list.getByRole("button", { name: /^Aceptada/ }).click();
+    await search.fill(q.folio);
+    await expect(rows).toHaveCount(1);
+
+    await rows.first().locator("a").first().click();
+    await expect(page).toHaveURL(new RegExp(`/cotizacion/${q.id}$`));
+
+    await page.getByRole("link", { name: "Todas las cotizaciones" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(search).toHaveValue(q.folio);
+    await expect(list.getByRole("button", { name: /^Aceptada/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveCount(1);
+    expect(apiCalls).toBe(0);
+
+    // Open again, mark deposit paid inside the quote, return via phone Back: status is fresh and row leaves "Aceptada".
+    await rows.first().locator("a").first().click();
+    await expect(page).toHaveURL(new RegExp(`/cotizacion/${q.id}$`));
+    await page.getByRole("button", { name: "Ya recibí el anticipo" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Sí, ya lo recibí" }).click();
+    await expect(page.getByText("Anticipo confirmado", { exact: true }).first()).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(search).toHaveValue(q.folio);
+    await expect(list.getByRole("button", { name: /^Aceptada/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveCount(0);
+    await list.getByRole("button", { name: /^Todas/ }).click();
+    await expect(list.locator(`li[data-id="${q.id}"]`)).toHaveAttribute("data-status", "deposit_paid");
+    expect(apiCalls).toBe(0);
+
+    // Direct entry to a quote and clicking back goes to a clean dashboard.
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.getByRole("link", { name: "Todas las cotizaciones" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(search).toHaveValue("");
+    await expect(list.getByRole("button", { name: /^Todas/ })).toHaveAttribute("aria-pressed", "true");
+
+    // Clicking "Inicio" in the bar or going via "Nueva cotización" returns to a clean dashboard at the top.
+    await search.fill(q.folio);
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: /Cotizaciones/i }).click();
+    await expect(search).toHaveValue("");
+    await expect(list.getByRole("button", { name: /^Todas/ })).toHaveAttribute("aria-pressed", "true");
+
+    await search.fill(q.folio);
+    await page.getByRole("link", { name: "Nueva cotización" }).first().click();
+    await expect(page).toHaveURL(/\/nueva$/);
+    await page.getByRole("link", { name: "Coti, inicio" }).or(page.getByRole("link", { name: "Todas las cotizaciones" })).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(search).toHaveValue("");
+    await expect(list.getByRole("button", { name: /^Todas/ })).toHaveAttribute("aria-pressed", "true");
+    expect(apiCalls).toBe(0);
+  });
+
   test.describe("Hoy", () => {
     test("the next step goes first and open, once, and asks before marking the money", { tag: "@mobile" }, async ({ page, request }) => {
       await page.goto("/");
@@ -774,6 +844,111 @@ test.describe("Dashboard (/)", () => {
       await tailBtn.click();
       await expect(rows).toHaveCount(120);
       await expect(tailBtn).toHaveCount(0);
+    });
+
+    test("keeps search, filter, Ver más and scroll on both ways back, with fresh status after deposit", { tag: "@mobile" }, async ({ page }) => {
+      // 1. Search + filter on / -> both ways back keep filter, search, and fresh status after deposit.
+      await page.goto("/");
+      const list = page.getByTestId("quotes");
+      const search = list.getByRole("searchbox", { name: "Buscar cotización" });
+      const rows = list.locator("li[data-id]");
+
+      await search.fill("Cliente Lote");
+      await list.getByRole("button", { name: /^Aceptada/ }).click();
+      await expect(list.locator('[data-filter="accepted"]')).not.toHaveAttribute("aria-busy", "true");
+      const acceptedCount = await rows.count();
+      expect(acceptedCount).toBe(2);
+
+      // Return via in-app back link ("‹ Cotizaciones" / "Todas las cotizaciones") after marking deposit paid.
+      const firstId = await rows.first().getAttribute("data-id");
+      expect(firstId).toBeTruthy();
+      await rows.first().locator("a").first().click();
+      await expect(page).toHaveURL(`/cotizacion/${firstId}`);
+      await page.getByRole("button", { name: "Ya recibí el anticipo" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Sí, ya lo recibí" }).click();
+      await expect(page.getByText("Anticipo confirmado", { exact: true }).first()).toBeVisible();
+
+      await page.getByRole("link", { name: "Todas las cotizaciones" }).click();
+      await expect(page).toHaveURL(/\/$/);
+      await expect(search).toHaveValue("Cliente Lote");
+      await expect(list.getByRole("button", { name: /^Aceptada/ })).toHaveAttribute("aria-pressed", "true");
+      await expect(list.locator('[data-filter="accepted"]')).not.toHaveAttribute("aria-busy", "true");
+      await expect(list.locator(`li[data-id="${firstId}"]`)).toHaveCount(0);
+      await expect(rows).toHaveCount(1);
+
+      // Clear search, mark the last accepted quote paid and return via phone Back: filter stays selected at 0.
+      await search.fill("");
+      await expect(list.locator('[data-filter="accepted"]')).not.toHaveAttribute("aria-busy", "true");
+      const secondId = await rows.first().getAttribute("data-id");
+      expect(secondId).toBeTruthy();
+      await rows.first().locator("a").first().click();
+      await expect(page).toHaveURL(`/cotizacion/${secondId}`);
+      await page.getByRole("button", { name: "Ya recibí el anticipo" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Sí, ya lo recibí" }).click();
+      await expect(page.getByText("Anticipo confirmado", { exact: true }).first()).toBeVisible();
+
+      await page.goBack();
+      await expect(page).toHaveURL(/\/$/);
+      await expect(list.getByRole("button", { name: /^Aceptada/ })).toHaveAttribute("aria-pressed", "true");
+      await expect(list.locator('[data-filter="accepted"]')).not.toHaveAttribute("aria-busy", "true");
+      await expect(rows).toHaveCount(0);
+      await expect(list.getByText("No quedan cotizaciones en «Aceptada».")).toBeVisible();
+
+      // 2. Ver todas + Ver 50 más -> open quote deep in list -> return via link and via phone Back.
+      await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: /Cotizaciones/i }).click();
+      await expect(list.getByRole("button", { name: /^Todas/ })).toHaveAttribute("aria-pressed", "true");
+      await list.getByRole("link", { name: "Ver todas" }).click();
+      await expect(page).toHaveURL(/\/\?todas=1$/);
+      await expect(rows).toHaveCount(100);
+      await list.getByRole("button", { name: /^Ver 50 más$/ }).click();
+      await expect(rows).toHaveCount(150);
+
+      const deepRow = rows.nth(135);
+      await deepRow.scrollIntoViewIfNeeded();
+      const deepScroll = await page.evaluate(() => window.scrollY);
+      expect(deepScroll).toBeGreaterThan(3000);
+
+      await deepRow.locator("a").first().click();
+      await expect(page).toHaveURL(/\/cotizacion\//);
+      await page.getByRole("link", { name: "Todas las cotizaciones" }).click();
+      await expect(page).toHaveURL(/\/\?todas=1$/);
+      await expect(rows).toHaveCount(150);
+      await expect.poll(() => page.evaluate((y) => Math.abs(window.scrollY - y), deepScroll)).toBeLessThan(150);
+
+      await rows.nth(135).locator("a").first().click();
+      await expect(page).toHaveURL(/\/cotizacion\//);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/\?todas=1$/);
+      await expect(rows).toHaveCount(150);
+      await expect.poll(() => page.evaluate((y) => Math.abs(window.scrollY - y), deepScroll)).toBeLessThan(150);
+    });
+
+    test("keeps search and filter with local fallback when returning offline", { tag: "@mobile" }, async ({ page, allowConsole }) => {
+      allowConsole.push(/ERR_FAILED|Failed to fetch/);
+      await page.goto("/");
+      const list = page.getByTestId("quotes");
+      const search = list.getByRole("searchbox", { name: "Buscar cotización" });
+      const rows = list.locator("li[data-id]");
+
+      await search.fill("Cliente Lote");
+      await list.getByRole("button", { name: /^Falta el saldo/ }).click();
+      await expect(list.locator('[data-filter="finished"]')).not.toHaveAttribute("aria-busy", "true");
+      await expect(rows.first()).toBeVisible();
+
+      await rows.first().locator("a").first().click();
+      await expect(page).toHaveURL(/\/cotizacion\//);
+
+      await page.route("**/api/quotes?*", (route) => route.abort("failed"));
+      await page.goBack();
+      await expect(page).toHaveURL(/\/$/);
+      await expect(search).toHaveValue("Cliente Lote");
+      await expect(list.getByRole("button", { name: /^Falta el saldo/ })).toHaveAttribute("aria-pressed", "true");
+      await expect(list.getByRole("button", { name: "Reintentar" })).toBeVisible();
+
+      await page.unroute("**/api/quotes?*");
+      await list.getByRole("button", { name: "Reintentar" }).click();
+      await expect(list.getByText(/puede haber más/)).toHaveCount(0);
+      await expect(rows.first()).toBeVisible();
     });
   });
 });
