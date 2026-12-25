@@ -82,6 +82,7 @@ export default async function TopBar({
       {/* Solid background: translucent let the dark /nueva console show through on scroll and lowered the text contrast. */}
       <header
         data-slot="topbar"
+        data-has-sidebar=""
         className="sticky top-0 z-30 border-b bg-background pt-[env(safe-area-inset-top,0px)] xl:border-b-0"
       >
         <Navigation />

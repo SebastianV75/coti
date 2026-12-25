@@ -261,14 +261,15 @@ export default function QuoteFilter({
             aria-label="Filtrar por estado"
             className="relative inline-flex gap-0.5 rounded-xl bg-muted p-1 inset-shadow-well"
           >
+            {/* `transform`, not `translate`: an inline style gets no fallback for Chrome before 104. */}
             {brand && (
               <span
                 aria-hidden
                 className={cn(
                   "absolute top-1 bottom-1 left-0 rounded-lg bg-card key",
-                  ready && "transition-[translate,width] duration-200 ease-out motion-reduce:transition-none"
+                  ready && "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
                 )}
-                style={{ translate: `${brand.x}px 0`, width: brand.w }}
+                style={{ transform: `translateX(${brand.x}px)`, width: brand.w }}
               />
             )}
             {options.map((o) => {

@@ -2,6 +2,7 @@
  * What Coti uses and the older phones in `browserslist` do not have. Each function is added only if it is missing.
  * `instrumentation-client.ts` loads it before the page, so the rest of the code calls them as usual. Other
  * functions those phones lack are listed in `eslint.config.mjs`, which rejects them.
+ * It cannot fill what Next's own files need (`globalThis`): they run first.
  */
 
 /** Safari 15.4, Chrome 92. Same format and same randomness: the server only accepts a version 4 UUID. */
@@ -32,6 +33,6 @@ function fill(target: object, name: string, value: unknown) {
 fill(crypto, "randomUUID", randomUUID);
 fill(AbortSignal, "timeout", timeout);
 fill(AbortSignal.prototype, "throwIfAborted", throwIfAborted);
-// Safari 14, Chrome 67. zod calls it once while loading, to describe 64-bit integers that Coti does not use; without
+// Safari 14, Firefox 68. zod calls it once while loading, to describe 64-bit integers that Coti does not use; without
 // it no price can be saved.
 fill(globalThis, "BigInt", Number);
