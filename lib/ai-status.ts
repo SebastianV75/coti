@@ -1,3 +1,5 @@
+import { noteClaudeKey, withoutKey } from "./ai";
+
 /** Status of the Anthropic key for /api/health. */
 export type AiStatus = "ok" | "no_key" | "key_rejected" | "unchecked";
 
@@ -21,19 +23,24 @@ async function check(apiKey: string): Promise<AiStatus> {
       cache: "no-store",
       signal: AbortSignal.timeout(WAIT_MS),
     });
-    if (res.ok) status = "ok";
-    else if (res.status === 401 || res.status === 403) status = "key_rejected";
+    if (res.ok) {
+      status = "ok";
+      noteClaudeKey(apiKey, true);
+    } else if (res.status === 401 || res.status === 403) {
+      status = "key_rejected";
+      noteClaudeKey(apiKey, false);
+    }
     if (!res.ok) console.error(`[coti] healthcheck: Anthropic responded ${res.status} when checking the key`);
   } catch (err) {
     // With no network or Anthropic down, nothing is known about the key: the last known status is kept.
-    console.error("[coti] healthcheck: could not check the Anthropic key:", err instanceof Error ? err.message : err);
+    console.error("[coti] healthcheck: could not check the Anthropic key:", withoutKey(String(err), apiKey));
   }
   last = { apiKey, status, until: Date.now() + (status === "ok" ? OK_TTL_MS : FAILURE_TTL_MS) };
   return status;
 }
 
 export async function aiStatusResult(): Promise<AiStatus> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return "no_key";
   if (last?.apiKey === apiKey && Date.now() < last.until) return last.status;
   if (inProgress?.apiKey !== apiKey) {

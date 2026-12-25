@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { captureGeneration, type AiObservation } from "./ai-observability";
 import { CATALOG, TRADE_LABEL, categoryKey, categoriesOf } from "./catalog";
-import { AiError } from "./errors";
+import { AiError, AiKeyError } from "./errors";
 import { OUTSIDE_CATALOG, UNITS, type ParsedConcept } from "./pricing";
 import { promptText } from "./security/catalog-prompt";
 import type { PriceEntry } from "./types";
@@ -21,9 +21,14 @@ const IMAGE_MEDIA: Record<string, string> = {
   "image/jpeg": "image/jpeg",
 };
 
+const aiKey = () => process.env.ANTHROPIC_API_KEY?.trim();
+
 export function hasAI(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+  return Boolean(aiKey());
 }
+
+/** What goes to the log and to PostHog. A key with a line break makes `fetch` fail with a message that repeats it. */
+export const withoutKey = (text: string, key: string) => text.replaceAll(key, "[key]");
 
 export type AgentRead = {
   transcript: string;
@@ -320,17 +325,45 @@ type AnthropicResponse = {
     cache_read_input_tokens?: number;
     cache_creation_input_tokens?: number;
   };
-  error?: { message?: string };
+  error?: { type?: string; message?: string };
 };
 
-function aiHttpError(status: number, apiMessage?: string): AiError {
+function aiHttpError(status: number, apiMessage?: string, type?: string): AiError {
   console.error(`[coti] Anthropic ${status}: ${apiMessage ?? "no detail"}`);
-  // Whoever is quoting cannot fix the key: the reason stays in the log. With 503 the screen asks to wait.
-  if (status === 401 || status === 403) return new AiError("La IA de Coti no está disponible en este momento. Inténtalo más tarde.", 503);
+  // Whoever is quoting cannot fix the key: the reason stays in the log.
+  if (status === 401 || status === 403) {
+    // Only what Anthropic says about the key: a proxy in between can answer 403 too.
+    if (type === "authentication_error" || type === "permission_error") return new AiKeyError();
+    return new AiError("La IA de Coti no está disponible en este momento. Inténtalo más tarde.", 502);
+  }
   if (status === 413) return new AiError("Las fotos pesan demasiado para la IA. Manda menos fotos o más ligeras.", 502);
   if (status === 429 || status === 529) return new AiError("La IA está saturada en este momento. Espera un minuto e inténtalo de nuevo.", 502, true);
   if (status >= 500) return new AiError("El servicio de IA no respondió bien. Inténtalo de nuevo en un momento.", 502, true);
   return new AiError("La IA no pudo procesar esta solicitud. Revisa las fotos e inténtalo de nuevo.", 502);
+}
+
+/** The key Claude refused the last time it answered, if it did. Kept until Claude accepts that same key. */
+let refusedKey: string | null = null;
+
+/** Healthcheck and Anthropic answers share this: a refused key must keep voice notes off Groq. */
+export function noteClaudeKey(key: string, accepted: boolean): void {
+  if (accepted) {
+    if (refusedKey === key) refusedKey = null;
+  } else {
+    refusedKey = key;
+  }
+}
+
+/**
+ * Before paying for a transcription. A refused key spends no use, so no cap would stop the voice notes from reaching Groq:
+ * after a refusal, a minimal call finds out first if Claude takes the key again. Any failure of that call stops Groq:
+ * a 500 or a timeout says nothing that would make it safe to spend a transcription.
+ */
+export async function checkRefusedKey(): Promise<void> {
+  const key = aiKey();
+  if (!key || key !== refusedKey) return;
+  const body = JSON.stringify({ model: MODEL, max_tokens: 1, messages: [{ role: "user", content: "Hola" }] });
+  await callAnthropic(key, body);
 }
 
 async function callAnthropic(key: string, body: string, obs?: AiObservation): Promise<AnthropicResponse> {
@@ -350,11 +383,12 @@ async function callAnthropic(key: string, body: string, obs?: AiObservation): Pr
     });
   } catch (err) {
     const name = (err as Error)?.name;
-    console.error("[coti] Anthropic did not respond:", err instanceof Error ? err.message : err);
+    const reason = withoutKey(err instanceof Error ? err.message : String(err), key);
+    console.error("[coti] Anthropic did not respond:", reason);
     captureGeneration(obs, {
       ...generation,
       latencyMs: performance.now() - started,
-      error: err instanceof Error ? err.message : String(err),
+      error: reason,
     });
     if (name === "TimeoutError" || name === "AbortError") {
       throw new AiError("La IA tardó demasiado en responder. Inténtalo de nuevo.", 504);
@@ -368,6 +402,7 @@ async function callAnthropic(key: string, body: string, obs?: AiObservation): Pr
   } catch {
     /* response without valid JSON */
   }
+  const detail = data?.error?.message && withoutKey(data.error.message, key);
   captureGeneration(obs, {
     ...generation,
     latencyMs: performance.now() - started,
@@ -375,9 +410,14 @@ async function callAnthropic(key: string, body: string, obs?: AiObservation): Pr
     content: data?.content,
     usage: data?.usage,
     stopReason: data?.stop_reason,
-    ...(res.ok ? {} : { error: data?.error?.message ?? `HTTP ${res.status}` }),
+    ...(res.ok ? {} : { error: detail ?? `HTTP ${res.status}` }),
   });
-  if (!res.ok) throw aiHttpError(res.status, data?.error?.message);
+  if (res.ok) noteClaudeKey(key, true);
+  else {
+    const failure = aiHttpError(res.status, detail, data?.error?.type);
+    if (failure instanceof AiKeyError) noteClaudeKey(key, false);
+    throw failure;
+  }
   if (!data) throw new AiError("La IA respondió con un formato inesperado. Inténtalo de nuevo.", 502);
   return data;
 }
@@ -415,7 +455,7 @@ export async function callTool(call: {
   /** Turn and user for AI Observability; without it the call is not reported. */
   observe?: { traceId: string; distinctId: string; spanName?: string };
 }): Promise<{ input: unknown; stopReason?: string }> {
-  const key = process.env.ANTHROPIC_API_KEY;
+  const key = aiKey();
   if (!key) throw new Error("ANTHROPIC_API_KEY is missing");
   // For PostHog: the same prompt, with the photos (base64) replaced by a placeholder.
   const obs: AiObservation | undefined = call.observe && {
