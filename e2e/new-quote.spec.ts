@@ -798,18 +798,13 @@ test.describe("Nueva cotización: nothing is lost", () => {
   }
 
   test.describe("leaving before the phone finishes saving the draft", { tag: "@mobile" }, () => {
-    /** From here on this page's writes stay halfway, as on a phone that is slow to save. Leaving cancels them. */
+    /** From here on the phone does not answer this page's writes. Leaving cancels them, so nothing of them is saved. */
     const neverFinishSaving = (page: Page) =>
       page.evaluate(() => {
         const begin = IDBDatabase.prototype.transaction;
+        const waiting = { objectStore: () => ({ get: () => ({}) }) } as unknown as IDBTransaction;
         IDBDatabase.prototype.transaction = function (...args: Parameters<typeof begin>) {
-          const tx = begin.apply(this, args);
-          if (args[1] === "readwrite") {
-            const store = tx.objectStore("captures");
-            const more = () => void (store.get("nothing").onsuccess = more);
-            more();
-          }
-          return tx;
+          return args[1] === "readwrite" ? waiting : begin.apply(this, args);
         };
       });
     const field = (page: Page) => page.getByLabel("O escríbelo");
@@ -818,7 +813,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
     const open = async (page: Page) => {
       await page.goto("/nueva");
       await hydrated(field(page));
-      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(500); // the draft, if any, is already on screen
     };
     /** Twice: what was left halfway has to be in the phone from the first visit. */
     const comeBack = async (page: Page, check: () => Promise<void>) => {
