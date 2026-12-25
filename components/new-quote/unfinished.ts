@@ -10,9 +10,12 @@ const KEY = "coti:unfinished-draft";
 
 type Fields = { photos: File[]; audio: Blob | null; seconds: number; note: string; example: boolean };
 type Field = keyof Fields;
-type Change = { id: string; savedAt: number; value: unknown };
-/** `mark`: see `pageMark`. Whatever a page from before a deletion left here is deleted work too. */
-type Unfinished = { business: string; mark?: unknown; changes: Partial<Record<Field, Change>> };
+/**
+ * `mark`: see `pageMark`. Whatever a page from before a deletion noted here is deleted work too. It is missing when the
+ * phone had not answered that page yet: it could not hold anything from before the deletion.
+ */
+type Change = { id: string; savedAt: number; value: unknown; mark?: string | null };
+type Unfinished = { business: string; changes: Partial<Record<Field, Change>> };
 type DraftRecord = { savedAt: number; value: unknown; id?: string };
 
 function load(): Unfinished | null {
@@ -47,14 +50,14 @@ const nameOf = (file: File) => `${file.name}/${file.size}/${file.lastModified}`;
 export function noteUnfinished(business: string, values: Partial<Fields>): () => void {
   const before = load();
   const [mark, savedAt] = [pageMark(), Date.now()];
-  const changes = before?.business === business && before.mark === mark ? before.changes : {};
+  const changes = before?.business === business ? before.changes : {};
   const mine: Unfinished["changes"] = {};
   for (const [field, value] of Object.entries(values) as [Field, unknown][]) {
     // A new recording does not fit here, but it does cancel that the previous one was removed.
     if (field === "audio" && value !== null) delete changes.audio;
-    else mine[field] = { id: crypto.randomUUID(), savedAt, value: field === "photos" ? (value as File[]).map(nameOf) : value };
+    else mine[field] = { id: crypto.randomUUID(), savedAt, mark, value: field === "photos" ? (value as File[]).map(nameOf) : value };
   }
-  store({ business, mark, changes: { ...changes, ...mine } });
+  store({ business, changes: { ...changes, ...mine } });
   return () => settle(business, mine);
 }
 
@@ -84,13 +87,14 @@ export async function readFinished(business: string): Promise<[key: string, valu
   const left = load();
   const saved = await readAll("draft/");
   if (left?.business !== business) return saved;
-  if (left.mark !== pageMark()) {
-    settle(business, left.changes);
-    return saved;
-  }
+  const mark = pageMark();
+  const changes = Object.entries(left.changes) as [Field, Change][];
+  const deleted = changes.filter(([, change]) => change.mark !== undefined && change.mark !== mark);
+  if (deleted.length > 0) settle(business, Object.fromEntries(deleted));
   const draft = new Map(saved);
   const entries: [field: string, DraftRecord | undefined][] = [];
-  for (const [field, change] of Object.entries(left.changes) as [Field, Change][]) {
+  for (const [field, change] of changes) {
+    if (deleted.some(([name]) => name === field)) continue;
     const key = `${business}/${field}`;
     const old = (draft.get(key) as DraftRecord | undefined)?.value;
     const value = finished(field, change, old);

@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
 
-/** What IndexedDB has, and the mark of the last deletion this page knows about. */
+/** What IndexedDB has, with the mark of the last deletion, and whether this page has read that mark already. */
 const disk = new Map<string, unknown>();
-let mark: string | undefined;
+let mark: string | null;
+let answered: boolean;
 /** What happens between asking the phone and its answer. */
 let meanwhile = () => {};
 vi.mock("@/lib/client/local-db", () => ({
-  pageMark: () => mark,
+  pageMark: () => (answered ? mark : undefined),
   readAll: async (prefix: string) => {
+    answered = true;
     const found = [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]);
     meanwhile();
     return found;
@@ -32,6 +34,7 @@ beforeEach(() => {
   disk.clear();
   local.clear();
   mark = "m1";
+  answered = true;
   meanwhile = () => {};
 });
 
@@ -99,5 +102,36 @@ describe("What the page left halfway in the draft", () => {
     mark = "m2";
     expect(await read("b1")).toEqual({});
     expect([disk.size, local.size]).toEqual([0, 0]);
+  });
+
+  it("keeps what was changed before the phone answered for the first time", async () => {
+    answered = false;
+    noteUnfinished("b1", { note: "Reja de Celia" });
+    expect(await read()).toEqual({ "b1/note": "Reja de Celia" });
+  });
+
+  it("does not let a change made before that answer drop or bring back the ones already waiting", async () => {
+    const photo = new File(["foto"], "a.jpg", { lastModified: 1 });
+    has("photos", [photo]);
+    noteUnfinished("b1", { photos: [] });
+    answered = false;
+    noteUnfinished("b1", { note: "Barda" });
+    expect(await read()).toEqual({ "b1/note": "Barda" });
+
+    disk.clear();
+    local.clear();
+    noteUnfinished("b1", { note: "Lo borrado" });
+    mark = "m2";
+    answered = false;
+    noteUnfinished("b1", { seconds: 0 });
+    expect(await read()).toEqual({});
+  });
+
+  it("drops what was noted before the first deletion on the phone", async () => {
+    mark = null;
+    noteUnfinished("b1", { note: "Lo borrado" });
+    mark = "m1";
+    expect(await read()).toEqual({});
+    expect(local.size).toBe(0);
   });
 });
