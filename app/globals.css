@@ -554,14 +554,19 @@ html:has([data-pending]) [data-slot="topbar"]::after {
  * affecting browsers that support `:has()`.
  */
 @supports not selector(:has(*)) {
+  /* The notices (Toaster) come after `main` in the body: they need the height too, or they cover the bar. */
   @media (width < 40rem) {
-    [data-slot="app-bar"] ~ main {
+    [data-slot="app-bar"] ~ main,
+    [data-slot="app-bar"] ~ section {
       --app-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
     }
   }
   @media (width < 64rem) {
-    main[data-action-bar] {
+    main[data-action-bar],
+    main[data-action-bar] ~ section {
       --app-bar: var(--action-bar, calc(4.5rem + 1px + env(safe-area-inset-bottom, 0px)));
+    }
+    main[data-action-bar] {
       padding-bottom: calc(2.5rem + var(--app-bar));
     }
   }
