@@ -65,6 +65,8 @@ let visible: Pending[] = NONE;
 let onReady: ((quote: Quote) => void) | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
+/** The deletion of what this account has on the phone, while it lasts. */
+let erasing: Promise<void> | null = null;
 const inFlight = new Map<string, Promise<Outcome>>();
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
 const backups = new Map<string, string[]>();
@@ -122,11 +124,14 @@ export async function openOutbox(business: string, ready: (quote: Quote) => void
       if (data === owner) window.location.reload();
     };
   }
-  const [saved, failed] = await Promise.all(
-    [recordKey(business, ""), failureKey(business, "")].map((prefix) => readAll(prefix).catch(() => []))
-  );
+  const [read, failed] = await Promise.all([
+    readAll(recordKey(business, "")).catch(() => null),
+    readAll(failureKey(business, "")).catch(() => []),
+  ]);
   if (owner !== business) return;
-  const failures = new Map(failed as [string, Pending["failure"]][]);
+  // Without knowing which shipments there are, no failure can be told to be a leftover.
+  const saved = read ?? [];
+  const failures = new Map((read ? failed : []) as [string, Pending["failure"]][]);
   const latest = Date.now() + RETRY_LATER_MS;
   for (const [key, failure] of failures) {
     // Another tab sent or deleted the shipment: its key, which is also the client's link, does not stay here.
@@ -222,6 +227,8 @@ async function attemptOf(key: string): Promise<Outcome> {
   // If this answer is lost the quote may exist: the earlier failure must not keep it from being resent.
   void saveFailure(business, key, undefined);
   const outcome = await post(business, item);
+  // Signing out: what is being deleted must not get its failure back. If the phone could not delete it, it goes on as usual.
+  await erasing?.catch(() => {});
   // Another account came in meanwhile: it is not told about this client. Its owner gets the same quote on coming back.
   if (owner !== business) return { type: "offline" };
   if (outcome.type === "ready") {
@@ -394,7 +401,7 @@ export async function localWork(): Promise<{ pending: number; unsaved: number; d
 export async function eraseLocalWork(): Promise<void> {
   const business = owner;
   if (!business) return;
-  await erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]);
+  erasing = erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]).then(() => update(NONE));
+  await erasing.finally(() => (erasing = null));
   tabs?.postMessage(business);
-  update(NONE);
 }
