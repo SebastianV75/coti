@@ -87,6 +87,8 @@
   --primary-soft: var(--cobalt-100);
   --primary-soft-foreground: var(--cobalt-800);
   --inverse: var(--ink-900);
+  /* Behind sheets and dialogs: the ink at 40%, already mixed. `bg-foreground/40` is solid black without color-mix. */
+  --overlay: rgb(17 17 17 / 0.4);
   --inverse-hover: #2a2a2a;
   --highlight: var(--site-300);
   --highlight-foreground: var(--ink-900);
@@ -168,6 +170,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-inverse: var(--inverse);
+  --color-overlay: var(--overlay);
   --color-inverse-hover: var(--inverse-hover);
   --color-inverse-foreground: var(--inverse-foreground);
   --color-highlight: var(--highlight);
@@ -562,7 +565,8 @@ html:has([data-pending]) [data-slot="topbar"]::after {
   --hole: radial-gradient(circle 5px at 50% 0, transparent 4.5px, #000 5px);
   --hole-b: radial-gradient(circle 5px at 50% 100%, transparent 4.5px, #000 5px);
   -webkit-mask: var(--hole) top left / 18px 100% round no-repeat, var(--hole-b) bottom left / 18px 100% round no-repeat;
-  -webkit-mask-composite: source-in;
+  /* Before Safari 15.4 the last layer is combined too, with nothing: with `source-in` the whole ticket disappears. */
+  -webkit-mask-composite: source-in, source-over;
   mask: var(--hole) top left / 18px 100% round no-repeat, var(--hole-b) bottom left / 18px 100% round no-repeat;
   mask-composite: intersect;
 }
