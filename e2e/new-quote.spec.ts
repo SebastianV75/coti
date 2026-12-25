@@ -797,6 +797,117 @@ test.describe("Nueva cotización: nothing is lost", () => {
     });
   }
 
+  test.describe("leaving before the phone finishes saving the draft", { tag: "@mobile" }, () => {
+    /** From here on this page's writes stay halfway, as on a phone that is slow to save. Leaving cancels them. */
+    const neverFinishSaving = (page: Page) =>
+      page.evaluate(() => {
+        const begin = IDBDatabase.prototype.transaction;
+        IDBDatabase.prototype.transaction = function (...args: Parameters<typeof begin>) {
+          const tx = begin.apply(this, args);
+          if (args[1] === "readwrite") {
+            const store = tx.objectStore("captures");
+            const more = () => void (store.get("nothing").onsuccess = more);
+            more();
+          }
+          return tx;
+        };
+      });
+    const field = (page: Page) => page.getByLabel("O escríbelo");
+    const photos = (page: Page) => page.getByRole("img", { name: /^Foto \d$/ });
+    const saved = async (page: Page, name: string) => expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(new RegExp(`/${name}$`)));
+    const open = async (page: Page) => {
+      await page.goto("/nueva");
+      await hydrated(field(page));
+      await page.waitForLoadState("networkidle");
+    };
+    /** Twice: what was left halfway has to be in the phone from the first visit. */
+    const comeBack = async (page: Page, check: () => Promise<void>) => {
+      for (let visit = 0; visit < 2; visit++) {
+        await open(page);
+        await check();
+      }
+    };
+
+    test("a deleted note does not come back", async ({ page }) => {
+      await open(page);
+      await field(page).fill("Pintar la barda de Ofelia");
+      await saved(page, "note");
+      await neverFinishSaving(page);
+      await field(page).fill("");
+      await comeBack(page, async () => {
+        await expect(field(page)).toHaveValue("");
+        await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+        expect(await savedKeys(page)).toEqual([]);
+      });
+    });
+
+    test("the last thing written is there, with the photos of the draft", async ({ page }) => {
+      await open(page);
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await field(page).fill("Pintar la barda");
+      await saved(page, "note");
+      await saved(page, "photos");
+      await neverFinishSaving(page);
+      await field(page).press("End");
+      await field(page).pressSequentially(" de Ofelia");
+      await comeBack(page, async () => {
+        await expect(field(page)).toHaveValue("Pintar la barda de Ofelia");
+        await expect(photos(page)).toHaveCount(1);
+      });
+    });
+
+    test("a removed photo does not come back, and the other one stays", async ({ page }) => {
+      await open(page);
+      await page.getByLabel("Tomar o subir foto").setInputFiles([PHOTO, path.join(__dirname, "..", "public", "ejemplo", "azotea.jpg")]);
+      await expect(photos(page)).toHaveCount(2);
+      await saved(page, "photos");
+      await page.waitForTimeout(300);
+      await neverFinishSaving(page);
+      await page.getByRole("button", { name: "Quitar foto 1" }).click();
+      await comeBack(page, () => expect(photos(page)).toHaveCount(1));
+      await neverFinishSaving(page);
+      await page.getByRole("button", { name: "Quitar foto 1" }).click();
+      await comeBack(page, async () => {
+        await expect(photos(page)).toHaveCount(0);
+        expect(await savedKeys(page)).toEqual([]);
+      });
+    });
+
+    test("a deleted voice note does not come back", async ({ page }) => {
+      await open(page);
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+      await saved(page, "audio");
+      await page.waitForTimeout(700);
+      // The phone asks for the microphone again and nobody answers.
+      await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {})));
+      await neverFinishSaving(page);
+      await page.getByRole("button", { name: "Borrar y grabar otra vez" }).click();
+      await expect(page.getByText(/Nota grabada/)).toHaveCount(0);
+      await comeBack(page, async () => {
+        await expect(page.getByText(/Nota grabada/)).toHaveCount(0);
+        expect(await savedKeys(page)).toEqual([]);
+      });
+    });
+
+    test("signing out right after deleting the note does not ask about it", async ({ page }) => {
+      await open(page);
+      await field(page).fill("Pintar la barda de Ofelia");
+      await saved(page, "note");
+      await neverFinishSaving(page);
+      await field(page).fill("");
+      await page.route("**/api/acceso/salir", (route) => route.fulfill({ json: { ok: true } })); // the session is shared by other tests
+      await page.goto("/negocio");
+      await hydrated(page.getByRole("button", { name: "Cerrar sesión", exact: true }));
+      await expect.poll(() => savedKeys(page)).toEqual([]);
+      const signedOut = page.waitForRequest("**/api/acceso/salir");
+      await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+      await signedOut;
+    });
+  });
+
   test("what is being recorded when the phone is pocketed is not lost either", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByRole("button", { name: "Grabar nota de voz" }).click();

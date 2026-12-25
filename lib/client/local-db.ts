@@ -52,6 +52,8 @@ async function transaction<T>(mode: IDBTransactionMode, work: (store: IDBObjectS
 const ERASED = "erased";
 /** The mark this page started with. Undefined until something is read or saved. */
 let started: { mark: unknown } | undefined;
+/** The same mark, for what is kept elsewhere and must not outlive a deletion either. */
+export const pageMark = () => started?.mark;
 let onErased = () => {};
 /** What to do when another tab deleted the work and this page tried to save it again. */
 export const whenErased = (react: () => void) => void (onErased = react);
