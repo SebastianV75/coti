@@ -94,16 +94,16 @@ describe("GET /api/quotes", () => {
   it("keeps extrasTotal in summaries and finds a quote by its total with accepted extras", async () => {
     const base = makeQuote({ id: "con-extra", folio: "COT-2026-0200", status: "deposit_paid", total: 10000, deposit: 5000 });
     await save(base);
-    expect((await createExtra(account().businessId, "con-extra", { id: "ex-1", concept: "Salida extra", total: 2345 })).ok).toBe(true);
+    expect((await createExtra(account().businessId, "con-extra", { id: "ex-1", concept: "Salida extra", total: 8765 })).ok).toBe(true);
     expect((await acceptExtraVerbally(account().businessId, "con-extra", "ex-1")).ok).toBe(true);
 
     const all = await (await quotesRoute.GET(request("/api/quotes"))).json();
     const summary = all.quotes.find((x: { id: string }) => x.id === "con-extra");
-    expect(summary.extrasTotal).toBe(2345);
+    expect(summary.extrasTotal).toBe(8765);
 
-    const byTotal = await (await quotesRoute.GET(request("/api/quotes?q=12345&limit=50"))).json();
+    const byTotal = await (await quotesRoute.GET(request("/api/quotes?q=18765&limit=50"))).json();
     expect(byTotal.quotes.map((x: { id: string }) => x.id)).toEqual(["con-extra"]);
-    expect(byTotal.quotes[0].extrasTotal).toBe(2345);
+    expect(byTotal.quotes[0].extrasTotal).toBe(8765);
   });
 
   it("returns only the summary: no address, transcript, line items or message", async () => {

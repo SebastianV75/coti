@@ -139,7 +139,7 @@ test.describe("Dashboard (/)", () => {
     for (const status of ["sent", "accepted", "deposit_paid"]) {
       expect((await request.patch(`/api/quotes/${q.id}`, { data: { status } })).ok()).toBe(true);
     }
-    const extraAmount = 2345;
+    const extraAmount = 8765;
     await addAcceptedExtra(q.id, `ex-${Date.now()}`, "Trabajo adicional", extraAmount);
     const totalWithExtra = q.total + extraAmount;
 

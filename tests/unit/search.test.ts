@@ -84,10 +84,10 @@ describe("buscar", () => {
   });
 
   it("finds a quote with accepted extras by its total including extras", () => {
-    const withExtra = summary({ id: "con-extra", folio: "COT-2026-0200", status: "deposit_paid", total: 10000, extrasTotal: 2345 });
+    const withExtra = summary({ id: "con-extra", folio: "COT-2026-0200", status: "deposit_paid", total: 10000, extrasTotal: 8765 });
     const other = summary({ id: "sin-extra", folio: "COT-2026-0201", status: "sent", total: 10000, extrasTotal: 0 });
-    const found = pageQuotes([withExtra, other], { q: "$12,345.00" });
+    const found = pageQuotes([withExtra, other], { q: "$18,765.00" });
     expect(found.quotes.map((x) => x.id)).toEqual(["con-extra"]);
-    expect(found.quotes[0].extrasTotal).toBe(2345);
+    expect(found.quotes[0].extrasTotal).toBe(8765);
   });
 });
