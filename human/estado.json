@@ -1,0 +1,91 @@
+{
+  "prueba_hasta": "2027-01-08",
+  "grupos": {
+    "extras": "Cobrar extras a media obra",
+    "guardado": "No perder lo escrito",
+    "telefonos": "Teléfonos viejos y letra grande",
+    "cliente": "Lo que lee el cliente",
+    "lista": "Inicio y lista de cotizaciones",
+    "ia": "Voz e inteligencia artificial"
+  },
+  "cambios": {
+    "114": { "grupo": "cliente", "frase": "El saludo de WhatsApp usa el nombre completo de condominios y empresas" },
+    "115": { "grupo": "cliente", "frase": "En modo de prueba, sin IA, «Sra. Mendoza» ya no se guarda como «Sra»" },
+    "116": { "grupo": "guardado", "frase": "Ya no se borra lo escrito si se toca «Continuar» antes de que cargue la pantalla" },
+    "117": { "grupo": "cliente", "frase": "El saludo ya no corta apellidos como «de la Torre»" },
+    "119": { "grupo": "telefonos", "frase": "En tabletas, el menú de arriba cabe en una línea" },
+    "120": { "grupo": "cliente", "frase": "El PDF de una cotización vencida o perdida lo dice y ya no invita a aceptarla" },
+    "121": { "grupo": "telefonos", "frase": "En teléfonos viejos ya se puede hacer, mandar y duplicar una cotización" },
+    "122": { "grupo": "lista", "frase": "En «Hoy», el teclado ya no cae en un renglón que se está cerrando" },
+    "124": { "grupo": "ia", "frase": "Si no se entiende la nota de voz, Coti avisa y deja reintentar; ya no cotiza sin ella" },
+    "125": { "grupo": "cliente", "frase": "El contratista puede corregir un «Me dijo que sí» marcado por error" },
+    "126": { "grupo": "guardado", "frase": "La nota escrita antes de que cargue la pantalla ya no se pierde" },
+    "127": { "grupo": "ia", "frase": "Una cotización que falló ya no gasta usos cada vez que se abre Coti" },
+    "128": { "grupo": "guardado", "frase": "El teclado vuelve a sugerir palabras en la nota y no repite pedazos" },
+    "130": { "grupo": "guardado", "frase": "Salir a medio corregir una cotización o a medio alta ya no borra lo escrito" },
+    "131": { "grupo": "guardado", "frase": "«Atrás» cierra la ventana abierta sin salirse de la cotización" },
+    "133": { "grupo": "extras", "frase": "El saldo ya suma los extras que el cliente aceptó" },
+    "134": { "grupo": "telefonos", "frase": "Con letra grande ya no se cortan botones ni totales" },
+    "135": { "grupo": "lista", "frase": "Inicio abre rápido aunque haya cientos de cotizaciones" },
+    "136": { "grupo": "ia", "frase": "Si el servicio de IA rechaza la clave, Coti deja de reintentar y de gastar usos" },
+    "139": { "grupo": "cliente", "frase": "El PDF ya no corta el texto de «Inicio» y los precios muestran centavos" },
+    "142": { "grupo": "lista", "frase": "«Más acciones» ya no se cierra sola mientras se usa" },
+    "143": { "grupo": "telefonos", "frase": "Con letra grande se leen los botones de la cotización y los nombres en «Hoy»" },
+    "144": { "grupo": "telefonos", "frase": "En navegadores viejos ya no se descomponen las pantallas ni las ventanas" },
+    "146": { "grupo": "telefonos", "frase": "En teléfonos viejos, los montos llevan coma y el aviso de confirmar queda centrado" },
+    "147": { "grupo": "lista", "frase": "Al volver de una cotización, la lista conserva la búsqueda y el lugar" },
+    "148": { "grupo": "guardado", "frase": "Una nota borrada o cambiada ya no regresa" },
+    "149": { "grupo": "lista", "frase": "Filtro «Vencida» para las cotizaciones enviadas que ya caducaron" },
+    "150": { "grupo": "cliente", "frase": "Agregar «Sra.» al nombre ya no borra el mensaje que escribió la IA" },
+    "151": { "grupo": "guardado", "frase": "Lo guardado en el teléfono ya no se esconde y la nota enviada no vuelve" },
+    "154": { "grupo": "extras", "frase": "El cliente ve y acepta cada extra en su mismo link" }
+  },
+  "ramas": {
+    "refactor/capture-single-owner": { "frase": "Pruebas listas para juntar en un solo lugar lo que se captura en «Nueva cotización»" },
+    "test/e2e-worker-isolation": { "frase": "pruebas más rápidas (ya entraron con #63)", "sobra": "b529ce5" },
+    "fix/large-text-actions": { "frase": "arreglo de letra grande (ya entró con #143)", "sobra": "0daacda" }
+  },
+  "decisiones": [
+    {
+      "texto": "Extras: publicar las 3 partes juntas",
+      "detalle": "Las partes 1 y 2 ya están en lo que falta publicar. Sin la 3, la del contratista, nadie puede crear un extra.",
+      "fecha": "2026-12-25",
+      "prs": [133, 154]
+    },
+    {
+      "texto": "Propuesta B: reglas de estado más claras",
+      "detalle": "Juntar en un solo lugar qué pasa al marcar enviada, aceptada o pagada. No cambia lo que se ve en Coti y facilita cobrar en línea.",
+      "fecha": "2026-12-23"
+    },
+    {
+      "texto": "Propuesta C: guardar el mensaje de WhatsApp sin el saludo",
+      "detalle": "El saludo se armaría al mandar, así al corregir un nombre no queda mal escrito.",
+      "fecha": "2026-12-23"
+    }
+  ],
+  "sin_probar": [
+    { "texto": "Coti en un iPhone de verdad", "fecha": "2026-12-24" },
+    { "texto": "Coti en un Android de verdad", "fecha": "2026-12-24" },
+    { "texto": "Avisos y correos reales cuando un cliente acepta un extra", "fecha": "2026-12-25" },
+    { "texto": "Volver a la versión anterior cuando ya haya extras guardados", "fecha": "2026-12-25" },
+    {
+      "texto": "La nueva forma de publicar",
+      "detalle": "Al publicar hay que mirar que la versión nueva sí quede en línea.",
+      "fecha": "2026-12-24",
+      "prs": [123]
+    }
+  ],
+  "sigue": [
+    {
+      "texto": "Extras, parte 3: que el contratista pueda crear, mandar y cancelar un extra",
+      "detalle": "Incluye cuatro detalles de la revisión de la parte 2, que hay que corregir antes de publicar.",
+      "fecha": "2026-12-25"
+    },
+    {
+      "texto": "Un solo lugar para lo que se captura en «Nueva cotización»",
+      "detalle": "Junto con arreglar que un borrador que el teléfono no pudo leer se borre al mandar otro trabajo.",
+      "fecha": "2026-12-25",
+      "issues": [152]
+    }
+  ]
+}
