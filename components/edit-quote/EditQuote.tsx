@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ChevronDownIcon, HistoryIcon, MessageSquareQuoteIcon, PencilIcon } from "lucide-react";
 import BusyLabel from "@/components/BusyLabel";
@@ -66,6 +66,8 @@ export default function EditQuote({
   /** Why it was not saved: it stays next to Guardar until it is tried again. */
   const [failure, setFailure] = useState<{ error: string; detail?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Keep the editor open until the refreshed quote commits: before that, opening "Ajustar total" would read the old total and priceVersion.
+  const [refreshing, startRefresh] = useTransition();
   const [recovered, setRecovered] = useState(false);
   // The button that opens the editor and the title: focus goes back and forth between them on open and close.
   const openRef = useRef<HTMLButtonElement>(null);
@@ -80,11 +82,12 @@ export default function EditQuote({
     baseDetails: base,
     details,
   };
+  const saving = busy || refreshing;
   const dirty = p.hasChanges || detailsChanged(draft);
   const now = { items: quote.items, details: detailsOf(quote), version };
-  const outdated = open && !busy && overwrites(draft, now);
+  const outdated = open && !saving && overwrites(draft, now);
 
-  useUnsaved<EditDraft>(user, `quote/${quote.id}`, open && dirty ? draft : undefined, isEditDraft, (saved) => {
+  useUnsaved<EditDraft>(user, `quote/${quote.id}`, open && dirty && !refreshing ? draft : undefined, isEditDraft, (saved) => {
     // They were faster than the phone: what they are writing now stays.
     if (open && dirty) return;
     const left = recoverDraft(saved, now, catalog);
@@ -176,12 +179,14 @@ export default function EditQuote({
       quote.status === "sent" && "El cliente tiene la versión anterior: reenvíasela por WhatsApp.",
     ].filter(Boolean);
     toast.success("Cotización guardada", { description: notifications.join(" ") || undefined });
-    close();
-    refresh();
+    startRefresh(() => {
+      refresh();
+      close();
+    });
   }
 
   const cancelButton = (
-    <Button type="button" variant="outline" className="sm:min-w-36" disabled={busy} onClick={dirty ? undefined : close}>
+    <Button type="button" variant="outline" className="sm:min-w-36" disabled={saving} onClick={dirty ? undefined : close}>
       Cancelar
     </Button>
   );
@@ -300,8 +305,8 @@ export default function EditQuote({
               ) : (
                 cancelButton
               )}
-              <Button type="submit" className="flex-1 sm:min-w-36 sm:flex-none" disabled={busy || noLineItems || outdated} aria-busy={busy}>
-                <BusyLabel busy={busy}>Guardar</BusyLabel>
+              <Button type="submit" className="flex-1 sm:min-w-36 sm:flex-none" disabled={saving || noLineItems || outdated} aria-busy={saving}>
+                <BusyLabel busy={saving}>Guardar</BusyLabel>
               </Button>
             </div>
           </form>
