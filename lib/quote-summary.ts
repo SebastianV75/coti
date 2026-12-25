@@ -14,6 +14,7 @@ export type QuoteSummary = Pick<
   | "subtotal"
   | "iva"
   | "total"
+  | "extrasTotal"
   | "deposit"
   | "followUpAt"
   | "sentAt"
