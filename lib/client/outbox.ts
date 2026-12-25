@@ -126,12 +126,13 @@ export async function openOutbox(business: string, ready: (quote: Quote) => void
   }
   const [read, failed] = await Promise.all([
     readAll(recordKey(business, "")).catch(() => null),
-    readAll(failureKey(business, "")).catch(() => []),
+    readAll(failureKey(business, "")).catch(() => null),
   ]);
   if (owner !== business) return;
-  // Without knowing which shipments there are, no failure can be told to be a leftover.
-  const saved = read ?? [];
-  const failures = new Map((read ? failed : []) as [string, Pending["failure"]][]);
+  // Without the quotes or their failures, loading them would resend a refusal as if it had never happened.
+  if (!read || !failed) return;
+  const saved = read;
+  const failures = new Map(failed as [string, Pending["failure"]][]);
   const latest = Date.now() + RETRY_LATER_MS;
   for (const [key, failure] of failures) {
     // Another tab sent or deleted the shipment: its key, which is also the client's link, does not stay here.

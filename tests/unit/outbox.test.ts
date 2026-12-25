@@ -485,6 +485,15 @@ describe("outbox", () => {
       expect((await reopen()).getPending()).toMatchObject([{ key: "k1", failure: { voice: true } }]);
       expect(server).toHaveBeenCalledOnce();
     });
+
+    it("if the phone cannot read the failures once, a refused quote is not resent", async () => {
+      await turnedDown();
+      unreadable = (prefix) => prefix.startsWith("outbox-failure/");
+      expect((await reopen()).getPending()).toEqual([]);
+      unreadable = () => false;
+      expect((await reopen()).getPending()).toMatchObject([{ key: "k1", failure: { voice: true } }]);
+      expect(server).toHaveBeenCalledOnce();
+    });
   });
 
   it("if the phone does not save the choice to go on without the voice, it says so until it does", async () => {
