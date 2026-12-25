@@ -1,3 +1,5 @@
+import { createHash, randomUUID } from "crypto";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
 import path from "path";
 import { PGlite } from "@electric-sql/pglite";
 import { eq, sql } from "drizzle-orm";
@@ -70,6 +72,53 @@ export function account(): Account {
   return current;
 }
 
+const MIGRATIONS = path.join(process.cwd(), "drizzle");
+
+/** Identifies a saved database: the migrations and the PGlite version. If either changes, it is created again. */
+function databaseKey(): string {
+  const hash = createHash("sha256").update(readFileSync(path.join(process.cwd(), "node_modules/@electric-sql/pglite/package.json")));
+  for (const f of readdirSync(MIGRATIONS, { recursive: true, encoding: "utf8" }).sort()) {
+    if (/\.(sql|json)$/.test(f)) hash.update(f).update(readFileSync(path.join(MIGRATIONS, f)));
+  }
+  return hash.digest("hex").slice(0, 16);
+}
+
+/**
+ * Empty in-memory Postgres with the migrations applied. Creating one takes about four times more processor than loading a
+ * saved one, and each test file needs its own, so the first one is saved in node_modules/.cache. If the saved one cannot
+ * be read or written, the tests go on with a new one.
+ */
+async function migratedDb(): Promise<PGlite> {
+  const key = databaseKey();
+  const dir = path.join(process.cwd(), "node_modules/.cache/coti-unit-db");
+  const file = path.join(dir, `${key}.tar`);
+  try {
+    return await PGlite.create({ loadDataDir: new Blob([readFileSync(file)]) });
+  } catch {
+    // Not saved yet, or damaged: the new one replaces it.
+  }
+
+  const client = await PGlite.create();
+  await migrate(drizzle(client), { migrationsFolder: MIGRATIONS });
+  // Several files may get here at once: each writes its own and the rename leaves a complete one.
+  const own = `${file}.${randomUUID()}`;
+  try {
+    const data = Buffer.from(await (await client.dumpDataDir("none")).arrayBuffer());
+    // If a migration changed meanwhile, this database does not match its key.
+    if (databaseKey() !== key) return client;
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(own, data);
+    renameSync(own, file);
+  } catch {
+    try {
+      rmSync(own, { force: true });
+    } catch {
+      // Without access to the folder there is nothing to remove.
+    }
+  }
+  return client;
+}
+
 /**
  * In-memory Postgres (PGlite) with the real migrations, and without an Anthropic key (demo mode).
  * Each test starts with a single account, with no quotes.
@@ -82,16 +131,14 @@ export function setupDb(opts: { prices?: boolean } = {}): void {
   const prevKey = process.env.ANTHROPIC_API_KEY;
 
   beforeAll(async () => {
-    const migrations = { migrationsFolder: path.join(process.cwd(), "drizzle") };
     const url = process.env.UNIT_DATABASE_URL;
     if (url) {
       if (!new URL(url).pathname.endsWith("_unit")) throw new Error("The name of the UNIT_DATABASE_URL database must end in _unit: the tests empty it.");
       const db = drizzlePg((client = new Pool({ connectionString: url, max: 10 })), { schema });
-      await migratePg(db, migrations);
+      await migratePg(db, { migrationsFolder: MIGRATIONS });
       return setDb(db);
     }
-    const db = drizzle((client = new PGlite()), { schema });
-    await migrate(db, migrations);
+    const db = drizzle((client = await migratedDb()), { schema });
     setDb(db as unknown as Db);
   }, 60_000);
 
