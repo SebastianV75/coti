@@ -8,6 +8,5 @@ Decisiones de producto, de la más nueva a la más vieja. Cuando el motivo no qu
 - **2026-12-24. Sin botón «No acepto» en los extras, por ahora.** Igual que en la cotización: el cliente usa «Tengo una duda». No quedó escrito otro motivo.
 - **2026-12-24. Un extra ya aceptado se puede cancelar, sin borrarlo.** El cliente lo ve en su link. Solo baja lo que paga.
 - **2026-12-24. El cliente no tiene botón de «no me interesa» hasta que un contratista lo pida.** No quedó escrito otro motivo.
-- **2026-12-13 a 2026-12-16. Coti corre con Coolify en tu servidor, no en Railway, Vercel ni Supabase.** No querías pagar 5 dólares al mes y querías aprender Coolify.
-- **2026-12-11. La identidad visual es «Ticket».** Antes rechazaste el crema con terracota porque se veía genérico, luego un verde y luego unos azules apagados. Querías personalidad.
+- **2026-12-11. La identidad visual es «Ticket»: la cotización se ve como un recibo.** Descartaste antes otras propuestas porque se veían genéricas o apagadas.
 - **Sin fecha. No hay publicaciones por calendario.** Se prepara una cuando la pides. El motivo no quedó escrito.
