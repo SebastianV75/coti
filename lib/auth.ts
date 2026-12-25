@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { CODE_MINUTES, SESSION_DAYS } from "../human/numeros";
 import { publicUrl } from "./business";
 import { getDb, type Db } from "./db/client";
 import { account, session, user, verification } from "./db/schema";
@@ -13,9 +14,8 @@ import { account, session, user, verification } from "./db/schema";
  * Auth hides them) and no endpoints that Coti does not use are exposed.
  */
 
-export const CODE_MINUTES = 10;
+export { CODE_MINUTES };
 export const CODE_DIGITS = 6;
-const SESSION_DAYS = 60;
 
 function secret(): string {
   const s = process.env.BETTER_AUTH_SECRET?.trim();

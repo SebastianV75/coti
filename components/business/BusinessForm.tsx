@@ -15,6 +15,7 @@ import {
 } from "@/components/business/fields";
 import { useRefresh } from "@/lib/client/refresh";
 import { ChevronDownIcon } from "lucide-react";
+import { HeldSpinner, useEarlySubmit } from "@/components/EarlySubmit";
 import BusyLabel from "@/components/BusyLabel";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -55,8 +56,7 @@ export default function BusinessForm({ initial }: { initial: BusinessProfile }) 
   const [busy, setBusy] = useState(false);
   const [moreDetails, setMoreDetails] = useState(false);
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function submit() {
     const r = await validate(v, ALL, uid);
     if ("errors" in r) return setErrors(r.errors);
     setBusy(true);
@@ -68,8 +68,10 @@ export default function BusinessForm({ initial }: { initial: BusinessProfile }) 
     refresh();
   }
 
+  const early = useEarlySubmit(submit);
+
   return (
-    <form onSubmit={submit} noValidate aria-label="Datos del negocio" className="flex flex-col gap-6">
+    <form {...early} noValidate aria-label="Datos del negocio" className="flex flex-col gap-6">
       {SECTIONS.map((s) => (
         <Card key={s.id} id={s.id} className="scroll-mt-32">
           <CardHeader>
@@ -130,6 +132,7 @@ export default function BusinessForm({ initial }: { initial: BusinessProfile }) 
           </p>
         )}
         <Button type="submit" disabled={busy} aria-busy={busy} className="max-sm:w-full">
+          {!busy && <HeldSpinner />}
           <BusyLabel busy={busy}>Guardar datos</BusyLabel>
         </Button>
       </div>

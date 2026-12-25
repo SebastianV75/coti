@@ -1,10 +1,10 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { MAX_DEVICES } from "../human/numeros";
 import type { Subscription } from "./notifications-input";
 import { getDb } from "./db/client";
 import { pushSubscriptions } from "./db/schema";
 
-/** Devices a business can have with notifications; beyond that the oldest are dropped. */
-export const MAX_DEVICES = 10;
+export { MAX_DEVICES };
 
 export async function saveSubscription(businessId: string, { endpoint, keys }: Subscription): Promise<void> {
   const row = { businessId, p256dh: keys.p256dh, auth: keys.auth, createdAt: new Date() };

@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import AppLink from "@/components/AppLink";
 import { RailTooltip } from "@/components/HoverTip";
 import { EASE_OUT, reducedMotion } from "@/lib/client/motion";
+import { clearQuoteListPlace } from "@/lib/client/quote-list-place";
 import { cn } from "@/lib/utils";
 
 const DURATION = 220;
@@ -55,7 +56,7 @@ export default function NavTabs({
     const background = target?.querySelector("[data-backdrop]");
     // Width 0: it is the bar of the other screen size, which is hidden.
     if (!origin?.offsetWidth || !target?.offsetWidth || !background) return;
-    const animation = background.animate(
+    const animation = background.animate?.(
       {
         transform: [
           `translate(${origin.offsetLeft - target.offsetLeft}px, ${origin.offsetTop - target.offsetTop}px) scaleX(${origin.offsetWidth / target.offsetWidth})`,
@@ -64,6 +65,7 @@ export default function NavTabs({
       },
       { duration: DURATION, easing: EASE_OUT }
     );
+    if (!animation) return;
     animation.currentTime = elapsed;
     return () => animation.cancel();
   }, [marked]);
@@ -79,21 +81,23 @@ export default function NavTabs({
             data-tab={n.key}
             aria-current={n.key === active ? "page" : undefined}
             aria-label={bar && n.short ? n.label : undefined}
+            onClick={() => clearQuoteListPlace({ reset: n.href === "/" })}
             onNavigate={n.action ? undefined : () => setTouched(n.key)}
             className={cn(
               "relative flex items-center font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",
               bar
-                ? "group/tab min-h-14 flex-1 flex-col justify-center gap-0.5 text-xs [-webkit-touch-callout:none]"
+                ? // With large text the name grows until five fit: the width of the screen sets the limit.
+                  "group/tab min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 text-[min(var(--text-xs),4.4vw)] leading-[1.4] [-webkit-touch-callout:none]"
                 : vertical
                   ? "hit-44 h-10 gap-3 rounded-lg px-3 text-sm"
-                  : "h-11 rounded-lg px-3 text-sm",
+                  : "h-11 rounded-lg px-2 text-sm lg:px-3",
               on || n.action ? "text-foreground" : "text-muted-foreground hover:text-foreground",
               !bar && !on && (vertical ? "hover:bg-muted" : "hover:bg-card/60")
             )}
           >
             {bar ? (
               /* The background goes behind the icon, like a chip: it shows with the thumb over the name. */
-              <span className={cn("relative isolate flex h-8 w-14 items-center justify-center", n.action && "w-12 rounded-lg bg-inverse text-inverse-foreground")}>
+              <span className={cn("relative isolate flex h-8 w-full max-w-14 items-center justify-center", n.action && "max-w-12 rounded-lg bg-inverse text-inverse-foreground")}>
                 {on && (
                   <span aria-hidden data-backdrop="" className="absolute inset-0 -z-10 rounded-full bg-primary-soft" />
                 )}

@@ -14,6 +14,7 @@ import {
   nextStep,
   todayList,
 } from "@/lib/follow-up";
+import { quoteMessage } from "@/lib/client/send";
 import { questionLink, waLink, waPhone } from "@/lib/whatsapp";
 import { makeQuote } from "./helpers";
 
@@ -160,6 +161,99 @@ describe("recordatorioMensaje", () => {
     expect(greetingName("  ")).toBe("");
     const m = reminderMessage({ ...base, status: "sent", client: { name: "" } }, url);
     expect(m.startsWith("Hola, ¿cómo está?")).toBe(true);
+  });
+
+  it.each([
+    "Condominio Las Torres",
+    "CONDOMINIO LAS TORRES",
+    "Edificio Reforma 20",
+    "Administración Coto Real",
+    "Clínica Santa Fe",
+    "Ferretería López",
+    "Colegio Benito Juárez",
+    "El Roble",
+    "Familia Mendoza",
+    "Vega y Asociados S.C.",
+    "Aceros Vega S. de R.L.",
+  ])("greeting: %s is not a person and is left whole", (name) => {
+    expect(greetingName(name)).toBe(name);
+  });
+
+  it.each([
+    ["Elena Ríos", "Elena"],
+    ["Torres Mendoza", "Torres"],
+    ["Rosa Casas", "Rosa"],
+    ["Bárbara Plaza", "Bárbara"],
+    ["Laura Clínica", "Laura"],
+    ["Ing. Marcos Vega", "Ing. Marcos"],
+    ["Sra. Mendoza", "Sra. Mendoza"],
+  ])("greeting: %s is still a person", (name, expected) => {
+    expect(greetingName(name)).toBe(expected);
+  });
+
+  it.each([
+    // A surname that starts with "de" goes whole, with or without a title.
+    ["Sra. de la Torre", "Sra. de la Torre"],
+    ["Sra. De León", "Sra. De León"],
+    ["Sr. de los Santos Pérez", "Sr. de los Santos"],
+    ["Ing. Del Valle", "Ing. Del Valle"],
+    ["De León", "De León"],
+    ["De la Torre Ruiz", "De la Torre"],
+    // Names of a development that start with a word that is also a surname.
+    ["Torres del Valle", "Torres del Valle"],
+    ["TORRES DEL VALLE", "TORRES DEL VALLE"],
+    ["Villa de las Flores", "Villa de las Flores"],
+    ["Lomas del Bosque", "Lomas del Bosque"],
+    // People: "de" after a first name, or a surname alone, changes nothing.
+    ["María de la Luz Pérez", "María"],
+    ["Sra. María de la Luz", "Sra. María"],
+    ["Rosa del Valle", "Rosa"],
+    ["Laura de la Torre", "Laura"],
+    ["Denise Torres", "Denise"],
+    ["Delia Ríos", "Delia"],
+    ["Laura Mendoza", "Laura"],
+    ["Villa Ruiz", "Villa"],
+    ["Sr. Torres del Valle", "Sr. Torres"],
+  ])("greeting: %s, with a \"de\" or a place in the name", (name, expected) => {
+    expect(greetingName(name)).toBe(expected);
+  });
+
+  it("every reminder greets a building by its whole name, and a company type does not leave two periods", () => {
+    for (const status of ["sent", "accepted", "deposit_paid", "finished", "closed"] as const) {
+      expect(reminderMessage({ ...base, status, client: { name: "Condominio Las Torres" } }, url)).toMatch(/^Hola Condominio Las Torres[.,] /);
+    }
+    const m = reminderMessage({ ...base, status: "closed", client: { name: "Constructora Vega S.A. de C.V." } }, url);
+    expect(m).toMatch(/^Hola Constructora Vega S\.A\. de C\.V\. Ya /);
+  });
+
+  it.each([
+    ["Condominio Las Torres", "Hola Condominio, le comparto", "Hola Condominio Las Torres, le comparto"],
+    ["Condominio Las Torres", "Buenas tardes, condominio Las: le comparto", "Buenas tardes, Condominio Las Torres: le comparto"],
+    ["Condominio Las Torres", "Hola Condominio Las Torres, le comparto", "Hola Condominio Las Torres, le comparto"],
+    ["Condominio Las Torres", "Hola, le comparto la del Condominio", "Hola, le comparto la del Condominio"],
+    ["Condominio Las Torres", "Hola Condominios, le comparto", "Hola Condominios, le comparto"],
+    ["Roberto Salas", "Hola Roberto, le comparto", "Hola Roberto, le comparto"],
+    ["Sra. Laura Mendoza", "Hola Sra. Mendoza, le comparto", "Hola Sra. Mendoza, le comparto"],
+    ["Torres del Valle", "Hola Torres, le comparto", "Hola Torres del Valle, le comparto"],
+    ["De León", "Hola De, le comparto", "Hola De León, le comparto"],
+    ["Sra. de la Torre", "Hola Sra. de, le comparto", "Hola Sra. de la Torre, le comparto"],
+    ["Sra. de la Torre", "Hola Sra. de la Torre, le comparto", "Hola Sra. de la Torre, le comparto"],
+    ["Sra. de la Torre", "Hola Sra. de Torre, le comparto", "Hola Sra. de Torre, le comparto"],
+    // Text that only starts like the name, or another name, is not a greeting cut short.
+    ["De León", "Hola, de acuerdo a lo platicado le comparto", "Hola, de acuerdo a lo platicado le comparto"],
+    ["De León", "Hola de nuevo, le comparto", "Hola de nuevo, le comparto"],
+    ["De León", "Hola De Leon, le comparto", "Hola De Leon, le comparto"],
+    ["De la Torre", "Hola, de la visita de ayer le comparto", "Hola, de la visita de ayer le comparto"],
+    ["Torres del Valle", "Hola Torres Mendoza, le comparto", "Hola Torres Mendoza, le comparto"],
+    ["El Roble", "Hola, el presupuesto", "Hola, el presupuesto"],
+    ["El Roble", "Hola El, le comparto", "Hola El Roble, le comparto"],
+    ["Condominio Las Torres", "Hola Condominio", "Hola Condominio Las Torres"],
+    ["SRA. DE LA TORRE", "Hola Sra. de la Torre, le comparto", "Hola Sra. de la Torre, le comparto"],
+    ["María de la Luz Pérez", "Hola María, le comparto", "Hola María, le comparto"],
+    ["", "Hola, le comparto", "Hola, le comparto"],
+  ])("the first message to %s, saved as «%s»", (name, message, expected) => {
+    const sent = quoteMessage(makeQuote({ client: { name, phone: "", address: "" }, message }), url);
+    expect(sent.split("\n")[0]).toBe(expected);
   });
 
   it("trims a very long description", () => {

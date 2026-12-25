@@ -1,10 +1,10 @@
 import { round2 } from "./format";
-import { addDays, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_DAYS_BALANCE, mxDay } from "./follow-up";
-import type { Quote, QuoteEvent, QuoteStatus } from "./types";
+import { addDays, FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_DAYS_BALANCE, mxDay, sentDate } from "./follow-up";
+import { statusOnReopen, type Quote, type QuoteEvent, type QuoteStatus } from "./types";
 
 /**
- * From the deposit to the last peso: when the job starts, that it is finished and that the balance arrived. The owner
- * marks each step; Coti does not collect. A step marked by mistake is undone, and the history keeps both.
+ * From the acceptance to the last peso: the deposit, when the job starts, that it is finished and that the balance
+ * arrived. The owner marks each step; Coti does not collect. A step marked by mistake is undone, and the history keeps both.
  */
 
 /** Statuses with the deposit in: the price is closed and only the job is left. */
@@ -12,18 +12,31 @@ export const AFTER_DEPOSIT: readonly QuoteStatus[] = ["deposit_paid", "finished"
 
 export const depositIn = (status: QuoteStatus) => AFTER_DEPOSIT.includes(status);
 
-/** What is left to pay after the deposit. */
-export function balanceOf(q: Pick<Quote, "total" | "deposit">): number {
-  return Math.max(0, round2(q.total - q.deposit));
+/** The figures the balance comes from. */
+type Money = Pick<Quote, "total" | "extrasTotal" | "deposit">;
+
+/** What the whole job costs the client: what they accepted at first plus the accepted extras. */
+export function jobTotal(q: Pick<Quote, "total" | "extrasTotal">): number {
+  return round2(q.total + q.extrasTotal);
+}
+
+/** What is left to pay after the deposit, extras included. No other place subtracts it on its own. */
+export function balanceOf(q: Money): number {
+  return Math.max(0, round2(jobTotal(q) - q.deposit));
 }
 
 /** What the business has received so far. */
-export function receivedOf(q: Pick<Quote, "status" | "total" | "deposit">): number {
-  return q.status === "closed" ? q.total : depositIn(q.status) ? q.deposit : 0;
+export function receivedOf(q: Money & Pick<Quote, "status">): number {
+  return q.status === "closed" ? jobTotal(q) : depositIn(q.status) ? q.deposit : 0;
+}
+
+/** What the client owes now, for "Por cobrar": the deposit once they accepted and, with the job finished, the balance. */
+export function owedNow(q: Money & Pick<Quote, "status">): number {
+  return q.status === "accepted" ? q.deposit : q.status === "finished" ? balanceOf(q) : 0;
 }
 
 /** Finishing a job that was paid in full with the deposit closes it: there is no balance to wait for. */
-export function statusOnFinish(q: Pick<Quote, "total" | "deposit">): QuoteStatus {
+export function statusOnFinish(q: Money): QuoteStatus {
   return balanceOf(q) > 0 ? "finished" : "closed";
 }
 
@@ -46,21 +59,27 @@ export function addEvent(q: Omit<WithDates, "status">, event: QuoteEvent): Quote
   return [...historyOf(q), event].slice(-MAX_EVENTS);
 }
 
+/** The status it had when `step` was last marked; undefined if the history does not say. */
+function cameFrom(q: Omit<WithDates, "status">, step: QuoteStatus): QuoteStatus | undefined {
+  const event = [...historyOf(q)].reverse().find((e) => "status" in e && e.status === step && !e.undo);
+  return event && "from" in event ? event.from : undefined;
+}
+
 /**
- * Where undoing the current step goes back to: where it was before taking it. The deposit can be marked from any open
- * status, so it is read from the history. null if this status is not one of the steps that are undone.
+ * Where undoing the current step goes back to: where it was before taking it. The acceptance and the deposit can be
+ * marked from more than one status, so it is read from the history. null if this status is not one of the steps that
+ * are undone, or if it was the client who accepted: that is not the owner's to take back.
  */
-export function statusBefore(q: WithDates & Pick<Quote, "total" | "deposit">): QuoteStatus | null {
+export function statusBefore(q: WithDates & Money): QuoteStatus | null {
   switch (q.status) {
     case "closed":
       return balanceOf(q) > 0 ? "finished" : "deposit_paid";
     case "finished":
       return "deposit_paid";
-    case "deposit_paid": {
-      const step = [...historyOf(q)].reverse().find((e) => "status" in e && e.status === "deposit_paid" && !e.undo);
-      if (step && "from" in step && step.from) return step.from;
-      return q.acceptedAt ? "accepted" : q.sentAt ? "sent" : "draft";
-    }
+    case "deposit_paid":
+      return cameFrom(q, "deposit_paid") ?? (q.acceptedAt ? "accepted" : statusOnReopen(q));
+    case "accepted":
+      return q.acceptedByClient ? null : (cameFrom(q, "accepted") ?? statusOnReopen(q));
     default:
       return null;
   }
@@ -70,9 +89,17 @@ export function statusBefore(q: WithDates & Pick<Quote, "total" | "deposit">): Q
  * What changes in the quote when the current step is undone; null if there is nothing to undo. Without the deposit
  * there is no date: it would come back to the client's link later without the owner having chosen it again.
  */
-export function undoStep(q: WithDates & Pick<Quote, "total" | "deposit">, now: Date): Partial<Quote> | null {
+export function undoStep(q: WithDates & Money & Pick<Quote, "createdAt">, now: Date): Partial<Quote> | null {
   const before = statusBefore(q);
   if (!before) return null;
+  // It was never answered: the reminder is due when sending it left it.
+  if (q.status === "accepted") {
+    return {
+      status: before,
+      acceptedAt: undefined,
+      followUpAt: addDays(new Date(sentDate(q)), FOLLOW_UP_DAYS).toISOString(),
+    };
+  }
   return {
     status: before,
     ...(q.status === "deposit_paid" ? { paidAt: undefined, startsOn: undefined } : {}),
@@ -133,6 +160,7 @@ const DONE: Partial<Record<QuoteStatus, string>> = {
 };
 
 const UNDONE: Partial<Record<QuoteStatus, string>> = {
+  accepted: "Corregiste: todavía no te decía que sí",
   deposit_paid: "Corregiste: no habías recibido el anticipo",
   finished: "Corregiste: el trabajo no estaba terminado",
   closed: "Corregiste: no habías recibido el saldo",
@@ -144,6 +172,7 @@ export function eventText(e: QuoteEvent, startText: (day: string) => string): st
   if (e.undo && e.from) return e.from === "closed" && e.status === "deposit_paid" ? UNDONE.finished! : (UNDONE[e.from] ?? "Corregiste el estado");
   if (e.from === "lost") return "La reabriste";
   if (e.byClient) return "Tu cliente la aceptó desde su link";
+  if (e.extraCancelled) return "Cancelaste un extra y ya no falta saldo";
   // Paid in full with the deposit: it closes on finishing.
   if (e.status === "closed" && e.from === "deposit_paid") return "Terminaste el trabajo, ya pagado";
   return DONE[e.status] ?? "";

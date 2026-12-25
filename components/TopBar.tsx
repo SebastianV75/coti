@@ -9,6 +9,7 @@ import IdentifyUser from "@/components/IdentifyUser";
 import Navigation from "@/components/Navigation";
 import NavTabs from "@/components/NavTabs";
 import Offline from "@/components/Offline";
+import { BackToQuotesLink, ResetQuotesLink } from "@/components/QuotesListLinks";
 import Sidebar from "@/components/Sidebar";
 import CaptureInstallPrompt from "@/components/pwa/CaptureInstallPrompt";
 import { currentSession } from "@/lib/session";
@@ -63,7 +64,12 @@ export default async function TopBar({
 }: {
   active?: Section;
   cta?: "primary" | "quiet";
-  back?: { href: string; text: string; label: string };
+  back?: {
+    href: string;
+    text: string;
+    label: string;
+    returnToList?: { businessId: string; quoteId: string };
+  };
 }) {
   const session = await currentSession();
   const business = session?.business?.onboarding ? session.business : undefined;
@@ -82,6 +88,7 @@ export default async function TopBar({
       {/* Solid background: translucent let the dark /nueva console show through on scroll and lowered the text contrast. */}
       <header
         data-slot="topbar"
+        data-has-sidebar=""
         className="sticky top-0 z-30 border-b bg-background pt-[env(safe-area-inset-top,0px)] xl:border-b-0"
       >
         <Navigation />
@@ -95,61 +102,79 @@ export default async function TopBar({
           Saltar al contenido
         </a>
         {/* From xl this bar becomes the sidebar below. */}
-        <Container className="flex h-14 items-center justify-between gap-3 sm:h-16 xl:hidden">
-          <div className="flex min-w-0 items-center gap-4 lg:gap-8">
-            {back && (
-              <Button asChild variant="ghost" className="-ml-3 px-2 has-data-[icon=inline-start]:pl-2 sm:hidden">
-                <AppLink href={back.href} aria-label={back.label}>
-                  <ChevronLeftIcon data-icon="inline-start" className="size-6!" />
-                  {back.text}
-                </AppLink>
-              </Button>
-            )}
-            <AppLink
-              href="/"
-              aria-label="Coti, inicio"
-              className={cn("h-11 items-center rounded-lg", back ? "hidden sm:flex" : "flex")}
-            >
-              <Logo />
-            </AppLink>
-            <NavTabs items={NAV} active={active} className="hidden items-center gap-1 sm:flex" />
-          </div>
-
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            {active !== "newQuote" && (
-              <Button
-                asChild
-                variant={cta === "primary" ? "default" : "outline"}
-                className="px-4 has-data-[icon=inline-start]:pl-3.5 max-sm:hidden"
+        <div className="@container xl:hidden">
+          <Container className="flex h-14 items-center justify-between gap-3 sm:h-16 large-text:h-auto large-text:flex-wrap large-text:gap-y-1 large-text:py-2">
+            {/* The sections keep their width; what gives way when space is short is the business name. With large
+                text on a tablet there is no name to give way: the sections go to their own line, below. */}
+            <div className="flex min-w-0 items-center gap-4 sm:shrink-0 lg:gap-8 large-text:contents">
+              {back && (
+                /* With large text it grows until it meets "Editar", which sits across from it (EditQuote). */
+                <Button asChild variant="ghost" className="-ml-3 gap-[min(0.5rem,2.4vw)] px-2 text-[min(0.9375rem,4.7vw)] has-data-[icon=inline-start]:pl-2 sm:hidden">
+                  {back.returnToList ? (
+                    <BackToQuotesLink
+                      businessId={back.returnToList.businessId}
+                      quoteId={back.returnToList.quoteId}
+                      aria-label={back.label}
+                    >
+                      <ChevronLeftIcon data-icon="inline-start" className="size-[min(1.5rem,7vw)]!" />
+                      {back.text}
+                    </BackToQuotesLink>
+                  ) : (
+                    <ResetQuotesLink href={back.href} aria-label={back.label}>
+                      <ChevronLeftIcon data-icon="inline-start" className="size-[min(1.5rem,7vw)]!" />
+                      {back.text}
+                    </ResetQuotesLink>
+                  )}
+                </Button>
+              )}
+              <ResetQuotesLink
+                href="/"
+                aria-label="Coti, inicio"
+                className={cn("h-11 items-center rounded-lg", back ? "hidden sm:flex" : "flex")}
               >
-                <AppLink href="/nueva">
-                  <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
-                  Nueva cotización
-                </AppLink>
-              </Button>
-            )}
-            {/* Account at the end: who issues the quotes. It leads to their details and to signing out. */}
-            <AppLink
-              href="/negocio"
-              className="ph-mask hidden h-11 min-w-0 items-center gap-2.5 rounded-lg px-1.5 transition-colors duration-150 hover:bg-muted md:flex"
-            >
-              <span className="sr-only">Mi negocio</span>
-              <Avatar aria-hidden>
-                <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
-                  {initials(business.contactName || business.name)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="hidden min-w-0 flex-col leading-tight lg:flex">
-                <span className="max-w-[200px] truncate type-micro font-semibold text-foreground">
-                  {business.name}
-                </span>
-                {business.contactName && (
-                  <span className="max-w-[260px] truncate type-micro text-muted-foreground">{business.contactName}</span>
-                )}
-              </div>
-            </AppLink>
-          </div>
-        </Container>
+                <Logo />
+              </ResetQuotesLink>
+              <NavTabs items={NAV} active={active} className="hidden items-center gap-1 sm:flex large-text:order-last large-text:w-full large-text:*:text-[min(var(--text-sm),3.1vw)]" />
+            </div>
+
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              {active !== "newQuote" && (
+                <Button
+                  asChild
+                  variant={cta === "primary" ? "default" : "outline"}
+                  className="px-4 has-data-[icon=inline-start]:pl-3.5 max-sm:hidden"
+                >
+                  <ResetQuotesLink href="/nueva">
+                    <PlusIcon data-icon="inline-start" strokeWidth={2.5} />
+                    <span>
+                      Nueva<span className="max-md:sr-only"> cotización</span>
+                    </span>
+                  </ResetQuotesLink>
+                </Button>
+              )}
+              {/* Account at the end: who issues the quotes. It leads to their details and to signing out. */}
+              <AppLink
+                href="/negocio"
+                className="ph-mask hidden h-11 min-w-0 items-center gap-2.5 rounded-lg px-1.5 transition-colors duration-150 hover:bg-muted md:flex"
+              >
+                <span className="sr-only">Mi negocio</span>
+                <Avatar aria-hidden>
+                  <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
+                    {initials(business.contactName || business.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="hidden min-w-0 flex-col leading-tight lg:flex">
+                  <span className="max-w-[200px] truncate type-micro font-semibold text-foreground">
+                    {business.name}
+                  </span>
+                  {business.contactName && (
+                    <span className="max-w-[260px] truncate type-micro text-muted-foreground">{business.contactName}</span>
+                  )}
+                </div>
+              </AppLink>
+            </div>
+          </Container>
+        </div>
 
         {/* Desktop: fixed full-height sidebar, wide or narrow (icons only). */}
         <Sidebar

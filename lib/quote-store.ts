@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { calculateDeposit } from "./deposit";
 import { termsOf } from "./business";
@@ -8,10 +8,11 @@ import { INCOMPLETE_STATUSES, removeMissing } from "./client-details";
 import { MAX_PREVIOUS_QUOTES, previousClients, type PreviousClient } from "./previous-clients";
 import { standardMessage } from "./pricing";
 import { getDb, type Executor } from "./db/client";
-import { quotes, businesses } from "./db/schema";
-import { applyDetails } from "./edit-details";
+import { quotes, quoteExtras, businesses } from "./db/schema";
+import { applyDetails, detailsConflict } from "./edit-details";
 import { applyPrices, editableLineItems } from "./edit-line-items";
 import { AppError } from "./errors";
+import { keepsExtras } from "./extras";
 import { folioOf } from "./folio";
 import { forClient } from "./profit";
 import { money2, round2 } from "./format";
@@ -19,7 +20,7 @@ import { VISIT_WINDOW_MS } from "./quote-views";
 import type { QuoteSummary } from "./quote-summary";
 import type { EditQuoteBody } from "./schemas";
 import { FOLLOW_UP_DAYS, FOLLOW_UP_DAYS_ACCEPTED, FOLLOW_UP_DAYS_BALANCE, FOLLOW_UP_STATUSES, isOverdue, addDays, alreadyExpired } from "./follow-up";
-import { addEvent, depositIn, statusOnFinish, undoStep } from "./job-progress";
+import { addEvent, balanceOf, depositIn, statusOnFinish, undoStep } from "./job-progress";
 import { statusOnReopen, type DepositRule, type Terms, type PriceEntry, type Quote, type NewQuoteInput } from "./types";
 
 /**
@@ -34,7 +35,9 @@ export type { NewQuoteInput };
 
 export type ChangedValue =
   | { ok: true; quote: Quote }
-  | { ok: false; reason: "not_found" | "invalid" | "no_concepts" | "change"; from?: Quote["status"] };
+  /** `extras`: it has accepted extras, which are cancelled first. `balance`: it is no longer the one the owner saw; `balance` is today's. */
+  | { ok: false; reason: "not_found" | "invalid" | "no_concepts" | "change" | "extras"; from?: Quote["status"] }
+  | { ok: false; reason: "balance"; balance: number; from?: Quote["status"] };
 
 /** A draft has no visits to show, and a null count means nobody was counting when it was sent. */
 function viewsOf(f: Pick<Row, "status" | "viewCount" | "firstViewedAt" | "lastViewedAt">): Pick<Quote, "views"> {
@@ -57,7 +60,23 @@ function discountOf(f: Pick<Row, "subtotal" | "discount" | "discountRule" | "iva
   return { discount: f.discount, discountRule: f.discountRule };
 }
 
-function aQuote(f: Row): Quote {
+/**
+ * Sum of the accepted extras of the quote in the outer query: the same rule as `countsInBalance` (lib/extras.ts). The
+ * outer column goes written out because Drizzle drops the table from the columns of a query with a single table.
+ */
+const acceptedExtras = sql<number>`(select coalesce(sum(e.total), 0) from ${quoteExtras} e where e.quote_id = "quotes"."id" and e.cancelled_at is null and (e.client_accepted_at is not null or e.verbally_accepted_at is not null))`.mapWith(Number);
+
+/**
+ * The same sum in its own query. With the quote locked it has to be this one: a `for update` that waited for its turn
+ * reads the new quote, but its subqueries still see the extras from before the wait.
+ */
+async function extrasTotalOf(db: Executor, quoteId: string): Promise<number> {
+  const [row] = await db.select({ extrasTotal: acceptedExtras }).from(quotes).where(eq(quotes.id, quoteId));
+  return row?.extrasTotal ?? 0;
+}
+
+/** `extrasTotal` is asked for apart from the row: no reading of a quote can forget it. */
+function aQuote(f: Row, extrasTotal: number): Quote {
   return {
     id: f.id,
     folio: f.folio,
@@ -70,6 +89,7 @@ function aQuote(f: Row): Quote {
     ...discountOf(f),
     iva: f.iva,
     total: f.total,
+    extrasTotal,
     deposit: f.deposit,
     depositRule: f.depositRule,
     ...(f.terms ? { terms: f.terms } : {}),
@@ -148,7 +168,7 @@ function toRow(q: Quote, businessId: string): typeof quotes.$inferInsert {
   };
 }
 
-const belongsTo = (businessId: string, id: string) => and(eq(quotes.businessId, businessId), eq(quotes.id, id));
+export const belongsTo = (businessId: string, id: string) => and(eq(quotes.businessId, businessId), eq(quotes.id, id));
 
 /** Text of a key of a jsonb; empty if missing. */
 const textOf = (column: AnyPgColumn, key: string) => sql<string>`coalesce(${column}->>${key}, '')`;
@@ -176,6 +196,7 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       subtotal: quotes.subtotal,
       iva: quotes.iva,
       total: quotes.total,
+      extrasTotal: acceptedExtras,
       deposit: quotes.deposit,
       followUpAt: quotes.followUpAt,
       sentAt: quotes.sentAt,
@@ -205,6 +226,7 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       subtotal: f.subtotal,
       iva: f.iva,
       total: f.total,
+      extrasTotal: f.extrasTotal,
       deposit: f.deposit,
       followUpAt: f.followUpAt.toISOString(),
       ...(f.sentAt ? { sentAt: f.sentAt.toISOString() } : {}),
@@ -232,25 +254,25 @@ export async function listPreviousClients(businessId: string): Promise<PreviousC
 }
 
 export async function getQuote(businessId: string, id: string): Promise<Quote | undefined> {
-  const [f] = await getDb().select().from(quotes).where(belongsTo(businessId, id)).limit(1);
-  return f && aQuote(f);
+  const [r] = await getDb().select({ row: quotes, extrasTotal: acceptedExtras }).from(quotes).where(belongsTo(businessId, id)).limit(1);
+  return r && aQuote(r.row, r.extrasTotal);
 }
 
 /** For the client link, the PDF and its images: the id is enough. It also returns which business it belongs to. */
 export async function getPublicQuote(id: string): Promise<{ quote: Quote; businessId: string } | undefined> {
-  const [f] = await getDb().select().from(quotes).where(eq(quotes.id, id)).limit(1);
-  return f && { quote: aQuote(f), businessId: f.businessId };
+  const [r] = await getDb().select({ row: quotes, extrasTotal: acceptedExtras }).from(quotes).where(eq(quotes.id, id)).limit(1);
+  return r && { quote: aQuote(r.row, r.extrasTotal), businessId: r.row.businessId };
 }
 
 /** Public quote and its business in a single join (client page and PDF). */
 export async function getPublicQuoteWithBusiness(id: string): Promise<{ quote: Quote; business: Business } | undefined> {
   const [row] = await getDb()
-    .select({ quote: quotes, business: businesses })
+    .select({ quote: quotes, extrasTotal: acceptedExtras, business: businesses })
     .from(quotes)
     .innerJoin(businesses, eq(businesses.id, quotes.businessId))
     .where(eq(quotes.id, id))
     .limit(1);
-  return row && { quote: aQuote(row.quote), business: toBusiness(row.business) };
+  return row && { quote: aQuote(row.quote, row.extrasTotal), business: toBusiness(row.business) };
 }
 
 /** Minimal fields needed for Open Graph images, without reading line items, steps or transcript. */
@@ -283,10 +305,19 @@ export async function insertQuote(businessId: string, newQuote: NewQuoteInput): 
     if (!n) throw new Error(`Business ${businessId} does not exist`);
     const [f] = await tx
       .insert(quotes)
-      .values({ ...toRow({ ...newQuote, folio: folioOf(n.folio) }, businessId), viewCount: newQuote.sentAt ? 0 : null })
+      .values({ ...toRow({ ...newQuote, folio: folioOf(n.folio), extrasTotal: 0 }, businessId), viewCount: newQuote.sentAt ? 0 : null })
       .returning();
-    return aQuote(f);
+    return aQuote(f, 0);
   });
+}
+
+/**
+ * The quote, locked until the transaction ends, with the extras it has once locked. Everything that changes a quote or
+ * its extras starts here, so none of those changes crosses with another.
+ */
+export async function lockQuote(tx: Executor, where: SQL | undefined): Promise<{ quote: Quote; businessId: string } | undefined> {
+  const [f] = await tx.select().from(quotes).where(where).limit(1).for("update");
+  return f && { quote: aQuote(f, await extrasTotalOf(tx, f.id)), businessId: f.businessId };
 }
 
 /**
@@ -300,13 +331,13 @@ export async function insertQuote(businessId: string, newQuote: NewQuoteInput): 
  */
 async function withLock(
   where: ReturnType<typeof belongsTo>,
-  applyChange: (q: Quote, terms: Terms, businessId: string) => Partial<Quote> | "no_concepts" | "change" | null,
+  applyChange: (q: Quote, terms: Terms, businessId: string) => Partial<Quote> | "no_concepts" | "change" | "balance" | null,
   { undo = false }: { undo?: boolean } = {}
 ): Promise<ChangedValue> {
   return getDb().transaction(async (tx: Executor) => {
-    const [f] = await tx.select().from(quotes).where(where).limit(1).for("update");
-    if (!f) return { ok: false as const, reason: "not_found" as const };
-    const current = aQuote(f);
+    const locked = await lockQuote(tx, where);
+    if (!locked) return { ok: false as const, reason: "not_found" as const };
+    const { quote: current, businessId } = locked;
     // Non-draft quotes already have frozen terms; only drafts need the business's current terms.
     const terms = current.terms
       ? current.terms
@@ -316,13 +347,18 @@ async function withLock(
             await tx
               .select({ validityDays: businesses.validityDays, paymentTerms: businesses.paymentTerms, warranty: businesses.warranty })
               .from(businesses)
-              .where(eq(businesses.id, f.businessId))
+              .where(eq(businesses.id, businessId))
           )[0]
         );
-    const changes = applyChange(current, terms, f.businessId);
+    const changes = applyChange(current, terms, businessId);
     if (!changes) return { ok: false as const, reason: "invalid" as const, from: current.status };
     if (changes === "no_concepts" || changes === "change") return { ok: false as const, reason: changes, from: current.status };
+    if (changes === "balance") return { ok: false as const, reason: changes, balance: balanceOf(current), from: current.status };
     if (!Object.keys(changes).length) return { ok: true as const, quote: current };
+    // An extra is accepted on top of an accepted quote: it does not stay on one that nobody accepted, or that was lost.
+    if (changes.status && !keepsExtras(changes.status) && current.extrasTotal > 0) {
+      return { ok: false as const, reason: "extras" as const, from: current.status };
+    }
     const newQuote: Quote = { ...current, ...changes };
     newQuote.terms = newQuote.status === "draft" ? undefined : terms;
     if (newQuote.status !== current.status) {
@@ -337,15 +373,15 @@ async function withLock(
     const [g] = await tx
       .update(quotes)
       .set({
-        ...toRow(newQuote, f.businessId),
+        ...toRow(newQuote, businessId),
         // Sending it, or renewing it, starts the count of visits.
         ...(newQuote.sentAt !== current.sentAt ? { viewCount: 0 } : {}),
         // Another acceptance, none, or a deposit that had not arrived: the one reported before no longer counts.
         ...(newQuote.acceptedAt !== current.acceptedAt || (current.paidAt && !newQuote.paidAt) ? { depositReportedAt: null } : {}),
       })
-      .where(eq(quotes.id, f.id))
+      .where(eq(quotes.id, current.id))
       .returning();
-    return { ok: true as const, quote: aQuote(g) };
+    return { ok: true as const, quote: aQuote(g, current.extrasTotal) };
   });
 }
 
@@ -355,17 +391,22 @@ const ASK_CONCEPTS: readonly Quote["status"][] = ["sent", "accepted", "deposit_p
 /**
  * Changes the status if `allow` permits it. The same status is idempotent. Finishing a job without a balance left
  * closes it (see statusOnFinish).
+ *
+ * `seenBalance` is the balance the owner had on screen when they said it arrived. If an extra was accepted or cancelled
+ * meanwhile it is another one, and it does not close. A page from before extras does not send it, which is fine without them.
  */
 export async function transitionQuote(
   businessId: string,
   id: string,
   asked: Quote["status"],
-  allow: (from: Quote["status"], to: Quote["status"]) => boolean
+  allow: (from: Quote["status"], to: Quote["status"]) => boolean,
+  seenBalance?: number
 ): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q, { validityDays }) => {
     const next = asked === "finished" ? statusOnFinish(q) : asked;
     if (q.status === next) return {};
     if (!allow(q.status, asked)) return null;
+    if (asked === "closed" && (seenBalance === undefined ? q.extrasTotal > 0 : seenBalance !== balanceOf(q))) return "balance";
     const reopens = q.status === "lost";
     if (reopens && next !== statusOnReopen(q)) return null;
     if (ASK_CONCEPTS.includes(next) && !(q.total > 0)) return "no_concepts";
@@ -392,8 +433,8 @@ export async function transitionQuote(
 }
 
 /**
- * Undoes a step marked by mistake: the deposit, the end of the job or the balance. Only if `step` is still the current
- * status; asking again for one that was just undone changes nothing.
+ * Undoes a step marked by mistake: the acceptance (not the client's own), the deposit, the end of the job or the balance.
+ * Only if `step` is still the current status; asking again for one that was just undone changes nothing.
  */
 export async function undoLastStep(businessId: string, id: string, step: Quote["status"]): Promise<ChangedValue> {
   return withLock(
@@ -428,7 +469,9 @@ export function priceVersion(q: Pick<Quote, "items" | "discountRule">): string {
  * sends it when accepting: if the business changed the quote in the meantime, it no longer matches.
  */
 export function clientVersion(q: Quote): string {
-  return createHash("sha256").update(JSON.stringify({ ...forClient(q), status: undefined })).digest("base64url");
+  // Without extras they stay out: a link opened before they existed keeps its version.
+  const seen = { ...forClient(q), status: undefined, extrasTotal: q.extrasTotal || undefined };
+  return createHash("sha256").update(JSON.stringify(seen)).digest("base64url");
 }
 
 /**
@@ -437,16 +480,23 @@ export function clientVersion(q: Quote): string {
  * see clientVersion) is accepted: a draft or a quote the business changed afterwards is not.
  * Once accepted, the business cannot change line items or deposit, so what is stored is what was accepted.
  *
- * `notifyTo` is the business that must be notified: it only comes when this call accepted it.
+ * `notifyTo` is the business that must be notified: it only comes when this call changed the status.
  */
 export async function acceptByClient(id: string, version: string): Promise<ChangedValue & { notifyTo?: string }> {
   let notifyTo: string | undefined;
   const change = await withLock(eq(quotes.id, id), (q, { validityDays }, businessId) => {
+    // Their page is from before the acceptance, so from before any extra: one added since does not change what they accept.
+    const sameQuote = version === clientVersion({ ...q, extrasTotal: 0 });
+    if (q.status === "accepted" && !q.acceptedByClient && sameQuote) {
+      // The owner had marked it while this client had the link open: now it is the client's, and the owner cannot undo it.
+      const at = new Date().toISOString();
+      return { acceptedAt: at, acceptedByClient: true, history: addEvent(q, { at, status: "accepted", from: "accepted", byClient: true }) };
+    }
     if (q.status === "accepted" || depositIn(q.status)) return {};
     if (q.status === "lost" || alreadyExpired(q.createdAt, validityDays)) return null;
     // Draft or without concepts: the business is still preparing it.
     if (q.status !== "sent" || !q.items.length) return "no_concepts";
-    if (version !== clientVersion(q)) return "change";
+    if (!sameQuote) return "change";
     notifyTo = businessId;
     const now = new Date();
     return {
@@ -480,7 +530,7 @@ export async function reportDeposit(id: string, viewer?: string): Promise<{ busi
       )
     )
     .returning();
-  return f && { businessId: f.businessId, quote: aQuote(f) };
+  return f && { businessId: f.businessId, quote: aQuote(f, await extrasTotalOf(getDb(), f.id)) };
 }
 
 /**
@@ -512,7 +562,7 @@ export async function recordVisit(
       lastViewedAt: now.getTime() > last ? now : f.lastViewedAt,
     };
     await tx.update(quotes).set(views).where(eq(quotes.id, id));
-    return { first: !f.firstViewedAt, businessId: f.businessId, quote: aQuote({ ...f, ...views }) };
+    return { first: !f.firstViewedAt, businessId: f.businessId, quote: aQuote({ ...f, ...views }, await extrasTotalOf(tx, f.id)) };
   });
 }
 
@@ -590,13 +640,14 @@ export async function completeClientDetails(
 export async function editQuote(
   businessId: string,
   id: string,
-  { lineItems, details, discount, version }: EditQuoteBody,
+  { lineItems, details, before, discount, version }: EditQuoteBody,
   catalog: readonly PriceEntry[]
 ): Promise<ChangedValue> {
   return withLock(belongsTo(businessId, id), (q) => {
     if (!editableLineItems(q.status)) return null;
     // Line items go by position: with other ones underneath, a price would land on the wrong concept.
     if (version !== undefined && version !== priceVersion(q)) return "change";
+    if (details && before && detailsConflict(q, details, before)) return "change";
     const withDetails = details ? applyDetails(q, details) : {};
     const prices = lineItems || discount !== undefined ? applyPrices({ ...q, ...withDetails }, { lineItems, discount }, catalog) : {};
     return { ...withDetails, ...prices };

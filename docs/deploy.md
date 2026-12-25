@@ -1,6 +1,6 @@
 # Deployment
 
-Coti is a container (Next.js + ffmpeg) and a Postgres database. The image stores nothing on disk:
+Coti is a container (Next.js) and a Postgres database. The image stores nothing on disk:
 any hosting that runs containers and provides a Postgres will do, and moving from one to another is
 copying the database and the variables.
 
@@ -14,7 +14,7 @@ automatically on startup) and the `GET /api/health` endpoint.
 | Testing | `dev` | `ghcr.io/sebastianv75/coti:dev` | its own |
 | Production | `main` | `ghcr.io/sebastianv75/coti:main` | its own |
 
-GitHub Actions builds the image on every push to those branches
+GitHub Actions builds the production image on every push to `main`, and the testing one on the PR from `dev` to `main` or by hand
 ([`image.yml`](../.github/workflows/image.yml)). The server only pulls it.
 
 ### From a branch to production
@@ -22,10 +22,10 @@ GitHub Actions builds the image on every push to those branches
 | Moment | What is checked |
 |---|---|
 | On the branch, before merging it into `dev` | `pnpm typecheck`, `pnpm lint`, `pnpm test` and the E2E tests for what changed: `E2E_PORT=<free port> pnpm test:e2e e2e/<file>.spec.ts` |
-| PR to `dev` | Automatic, ~3 min: [`ci.yml`](../.github/workflows/ci.yml) (types, lint, unit tests and build) and [`e2e-smoke.yml`](../.github/workflows/e2e-smoke.yml) (the `@smoke` E2E tests, phone project). No need to start E2E by hand |
-| Push to `dev` | `ci.yml` again on the merged commit. If it fails, nothing is published or deployed |
-| PR from `dev` to `main` | The same CI, plus all the E2E tests ([`e2e.yml`](../.github/workflows/e2e.yml), in shards) |
-| Push to `main` | CI is repeated on the merged commit. E2E is repeated only if that exact tree did not already pass the whole suite in the PR. If either fails, nothing is published or deployed |
+| PR to `dev` | Automatic, ~3 min: [`ci.yml`](../.github/workflows/ci.yml) (types, lint, unit tests and build) and [`e2e-smoke.yml`](../.github/workflows/e2e-smoke.yml) (the `@smoke` E2E tests, phone project). The full E2E is started by hand only in the cases of [AGENTS.md](../AGENTS.md#tests) |
+| Push to `dev` | `ci.yml` again only if the merged files are not the ones the PR tested, because something else was merged in between. No image is built |
+| PR from `dev` to `main` | The same CI, plus all the E2E tests ([`e2e.yml`](../.github/workflows/e2e.yml), in shards) and the testing image, deployed to `coti-pruebas` |
+| Push to `main` | CI and E2E are repeated only if that exact tree did not already pass them in the PR. If either fails, nothing is published or deployed |
 
 `main` is protected on GitHub: it only accepts PRs, with both checks green, and the rule also applies to the
 repo owner. The PR is merged with "Create a merge commit": with squash, `dev` and `main` would stop sharing history.
@@ -50,7 +50,7 @@ Optional:
 |---|---|
 | `COTI_CORREO_DE` | Sender: `Coti <hola@ejemplo.mx>`. Required with Resend. |
 | `COTI_RESPONSABLE`, `COTI_RESPONSABLE_DOMICILIO` and `COTI_RESPONSABLE_CORREO` | Who appears in the privacy notice and the terms. Required before opening Coti to others: if one is missing, both pages come out as a draft. |
-| `GROQ_API_KEY` and `COTI_STT=groq` | Cloud transcription of the voice note. Recommended: it answers in seconds and does not use server memory. |
+| `GROQ_API_KEY` | `gsk_…`. Transcribes the voice notes. Without it, quoting only works with text and photos. See [Voice note transcription](#voice-note-transcription). |
 | `ANTHROPIC_MODEL` | Defaults to `claude-haiku-5-5`. `claude-sonnet-5-5` also works, but costs about 20 times more per token. |
 | `COTI_MODO_DEMO=true` | Allows quoting without an Anthropic key, with simple rules. For testing only. |
 | `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` | Enable [push notifications](#push-notifications). |
@@ -164,10 +164,11 @@ to Cloudflare: no ports are opened and the IP is not exposed. Cloudflare provide
 
 ### Automatic deployment
 
-Every push to `dev` or `main` runs [`image.yml`](../.github/workflows/image.yml):
+[`image.yml`](../.github/workflows/image.yml) runs on a push to `main` (production) and on the PR from `dev` to `main` (testing).
+To update testing at any other time: `gh workflow run image.yml --ref dev`.
 
-1. GitHub runs the checks (on `dev`, [`ci.yml`](../.github/workflows/ci.yml); on `main`, also
-   [`e2e.yml`](../.github/workflows/e2e.yml), unless the PR already passed it on the same tree). If they pass, it builds the image and publishes it to GHCR with the tag of the
+1. GitHub runs the checks that did not already pass on the same files ([`ci.yml`](../.github/workflows/ci.yml), and for `main` also
+   [`e2e.yml`](../.github/workflows/e2e.yml)). If they pass, it builds the image and publishes it to GHCR with the tag of the
    branch.
 2. Once it is published, GitHub notifies Coolify: `POST https://coolify.sebasval.dev/api/v1/deploy`, with a token
    and the uuid of that branch's application.
@@ -255,13 +256,12 @@ as `[coti] Anthropic <code>: …` when generating a quote.
 
 ## Voice note transcription
 
-With `COTI_STT=auto` the order is: **Groq** (if there is a `GROQ_API_KEY`) → **Hex** (it only exists on the
-author's machine) → **local Whisper** → the notice “No pude transcribir la nota de voz”, and the quote carries on with photos and
-the written note.
+Groq does it, with `GROQ_API_KEY`. There is no other engine and nothing to choose: `COTI_STT`, `COTI_DATA_DIR` and
+`COTI_PRELOAD` are no longer read, and the `/data` volume is not used.
 
-The image ships no models. Without Groq and with an Anthropic key, Whisper downloads its own (about 80 MB) on
-startup and stores it in `/data/.cache`: a volume at `/data` and extra memory are advisable. `COTI_PRELOAD=0` leaves it
-for the first voice note. With `COTI_STT=groq` nothing else is used.
+If Groq fails (no connection, too slow, usage limit, key rejected), no quote is made. The person sees the reason and can
+try again with the same recording, or go on without it if they also wrote something or added photos. That attempt
+counts for the caps on AI runs and for the per-IP limit, like any other. The cause is in the logs as `[coti] transcription failed: …`.
 
 ## Running the image locally
 

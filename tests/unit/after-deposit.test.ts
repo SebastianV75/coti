@@ -187,13 +187,108 @@ describe("from the deposit to the balance", () => {
   });
 });
 
+describe("an acceptance marked by mistake", () => {
+  const SENT = "2026-12-20T10:00:00.000Z";
+  const sent = (over: Partial<Quote> = {}) => makeQuote({ id: "t-1", status: "sent", createdAt: new Date().toISOString(), sentAt: SENT, followUpAt: "2026-12-23T10:00:00.000Z", ...over });
+
+  it("goes back to sent with its dates, can be edited again and stays in the history", async () => {
+    await save(sent());
+    expect((await patch({ status: "accepted" })).status).toBe(200);
+    expect((await patch({ deposit: { type: "percent", value: 30 } })).status).toBe(400);
+    expect((await patch({ undo: "accepted" })).body.quote.status).toBe("sent");
+    const q = (await readStored("t-1"))!;
+    // It was never answered: the reminder is due when it was before the mistake, not later.
+    expect(q).toMatchObject({ status: "sent", sentAt: SENT, followUpAt: "2026-12-23T10:00:00.000Z" });
+    expect([q.acceptedAt, q.acceptedByClient]).toEqual([undefined, undefined]);
+    expect(statuses(q)).toEqual(["sent", "accepted", "sent (undo)"]);
+    // Another tab, or a second tap, that still shows it accepted.
+    expect((await patch({ undo: "accepted" })).body.quote.status).toBe("sent");
+    expect(await readStored("t-1")).toEqual(q);
+    expect((await patch({ deposit: { type: "percent", value: 30 } })).status).toBe(200);
+    // The real yes comes later, from the client.
+    expect((await acceptAsClient("t-1")).status).toBe(200);
+    expect(await readStored("t-1")).toMatchObject({ status: "accepted", acceptedByClient: true });
+  });
+
+  it("a draft marked as accepted goes back to draft, with the terms of the business again", async () => {
+    await save(makeQuote({ id: "t-1", status: "draft" }));
+    await patch({ status: "accepted" });
+    expect((await patch({ undo: "accepted" })).body.quote.status).toBe("draft");
+    expect((await readStored("t-1"))?.terms).toBeUndefined();
+  });
+
+  it("the owner cannot undo what the client accepted from their link", async () => {
+    await save(sent());
+    await acceptAsClient("t-1");
+    const accepted = await readStored("t-1");
+    expect((await patch({ undo: "accepted" })).status).toBe(400);
+    // Nor with a plain status change, nor by going through the deposit.
+    for (const status of ["sent", "draft"]) expect((await patch({ status })).status).toBe(400);
+    expect(await readStored("t-1")).toEqual(accepted);
+    await patch({ status: "deposit_paid" });
+    expect((await patch({ undo: "accepted" })).status).toBe(400);
+    await patch({ undo: "deposit_paid" });
+    expect((await patch({ undo: "accepted" })).status).toBe(400);
+    expect(await readStored("t-1")).toMatchObject({ status: "accepted", acceptedByClient: true, acceptedAt: accepted!.acceptedAt });
+  });
+
+  it("a screen that is out of date cannot undo a later acceptance by the client", async () => {
+    await save(sent());
+    await patch({ status: "accepted" });
+    await patch({ undo: "accepted" });
+    await acceptAsClient("t-1");
+    expect((await patch({ undo: "accepted" })).status).toBe(400);
+    expect((await readStored("t-1"))?.status).toBe("accepted");
+  });
+
+  it("the client who accepts from a link opened before the owner marked it is kept too, once", async () => {
+    await save(sent());
+    const seen = clientVersion((await readStored("t-1"))!);
+    await patch({ status: "accepted" });
+    // With other prices on their screen they are taken to the new ones: that is not accepting these.
+    await acceptAsClient("t-1", { version: "otra" });
+    expect((await readStored("t-1"))?.acceptedByClient).toBeUndefined();
+    expect(await (await acceptAsClient("t-1", { version: seen })).json()).toEqual({ status: "accepted", version: seen });
+    const q = (await readStored("t-1"))!;
+    expect(q.acceptedByClient).toBe(true);
+    expect(q.history?.at(-1)).toMatchObject({ status: "accepted", byClient: true });
+    expect((await patch({ undo: "accepted" })).status).toBe(400);
+    await acceptAsClient("t-1", { version: seen });
+    expect(await readStored("t-1")).toEqual(q);
+  });
+
+  it("with the deposit in, the deposit is corrected first", async () => {
+    await save(sent());
+    await patch({ status: "accepted" });
+    await patch({ status: "deposit_paid" });
+    expect((await patch({ undo: "accepted" })).status).toBe(400);
+    expect((await patch({ undo: "deposit_paid" })).body.quote.status).toBe("accepted");
+    expect((await patch({ undo: "accepted" })).body.quote.status).toBe("sent");
+  });
+
+  it("another business cannot undo it", async () => {
+    await save(sent());
+    await patch({ status: "accepted" });
+    const { cookie } = await createAccount("otro@ejemplo.mx");
+    expect((await patch({ undo: "accepted" }, { cookie })).status).toBe(404);
+    expect((await readStored("t-1"))?.status).toBe("accepted");
+  });
+
+  it("an acceptance from before the history goes back to where its dates say", () => {
+    const accepted = { status: "accepted", acceptedByClient: undefined, paidAt: undefined } as const;
+    expect(statusBefore(paid(accepted))).toBe("sent");
+    expect(statusBefore(paid({ ...accepted, sentAt: undefined }))).toBe("draft");
+    expect(statusBefore(paid({ ...accepted, acceptedByClient: true }))).toBeNull();
+  });
+});
+
 describe("balance and follow-up", () => {
   const finished = paid({ status: "finished", finishedAt: "2026-12-20T18:00:00.000Z", followUpAt: "2026-12-22T18:00:00.000Z" });
 
   it("the balance and what was received match the total to the cent", () => {
-    expect(balanceOf({ total: 100.1, deposit: 33.37 })).toBe(66.73);
-    expect(balanceOf({ total: 100, deposit: 100 })).toBe(0);
-    const received = (status: QuoteStatus) => receivedOf({ status, total: 100.1, deposit: 33.37 });
+    expect(balanceOf({ total: 100.1, extrasTotal: 0, deposit: 33.37 })).toBe(66.73);
+    expect(balanceOf({ total: 100, extrasTotal: 0, deposit: 100 })).toBe(0);
+    const received = (status: QuoteStatus) => receivedOf({ status, total: 100.1, extrasTotal: 0, deposit: 33.37 });
     expect((["accepted", "deposit_paid", "finished", "closed"] as const).map(received)).toEqual([0, 33.37, 33.37, 100.1]);
   });
 
@@ -251,6 +346,7 @@ describe("dates and history in words", () => {
     expect(say({ status: "closed", from: "deposit_paid" })).toBe("Terminaste el trabajo, ya pagado");
     expect(say({ status: "finished", from: "closed", undo: true })).toBe("Corregiste: no habías recibido el saldo");
     expect(say({ status: "deposit_paid", from: "closed", undo: true })).toBe("Corregiste: el trabajo no estaba terminado");
+    expect(say({ status: "sent", from: "accepted", undo: true })).toBe("Corregiste: todavía no te decía que sí");
     expect(say({ status: "sent", from: "lost" })).toBe("La reabriste");
     expect(say({ startsOn: null })).toBe("Quitaste la fecha de inicio");
   });

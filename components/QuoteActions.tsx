@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   BanknoteIcon,
@@ -26,7 +26,7 @@ import AdjustTotal from "@/components/AdjustTotal";
 import ChangeDeposit from "@/components/ChangeDeposit";
 import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { mxDay, reminderMessage } from "@/lib/follow-up";
-import { balanceOf, canErase, depositIn } from "@/lib/job-progress";
+import { balanceOf, canErase, depositIn, statusBefore } from "@/lib/job-progress";
 import { fullTotal } from "@/lib/discount";
 import { lossText, type JobCosts } from "@/lib/profit";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import DuplicateQuote from "@/components/DuplicateQuote";
-import Action, { ActionPlace } from "@/components/quote-actions/Action";
+import Action, { ActionPlace, CloseMoreSheet } from "@/components/quote-actions/Action";
 import AfterDeposit, { UndoStep } from "@/components/quote-actions/AfterDeposit";
 import Confirm from "@/components/quote-actions/Confirm";
 import Shortcut from "@/components/quote-actions/Shortcut";
@@ -79,13 +79,40 @@ export default function QuoteActions({
   // Sending changes the button for the follow-up one, in the same place: a double tap must not open both.
   const waState = useOpening();
   const [moreOpen, setMoreOpen] = useState(false);
-  // Whatever was changed from the sheet shows on the page behind it.
-  const shown = `${status}|${quote.total}|${quote.deposit}|${quote.startsOn ?? ""}`;
-  const [before, setBefore] = useState(shown);
-  if (shown !== before) {
-    setBefore(shown);
+  // Identifies each open of the sheet so a save started from a previous open does not close a new one.
+  const moreSessionRef = useRef(0);
+  const [moreSession, setMoreSession] = useState(0);
+  function onMoreOpenChange(next: boolean) {
+    if (next) {
+      moreSessionRef.current += 1;
+      setMoreSession(moreSessionRef.current);
+    }
+    setMoreOpen(next);
+  }
+  const closeMore = useMemo(
+    () => () => {
+      if (moreSessionRef.current === moreSession) setMoreOpen(false);
+    },
+    [moreSession]
+  );
+  // A status change alters what the sheet offers (or comes from an action inside it): close it so the next step is in view.
+  const [beforeStatus, setBeforeStatus] = useState(status);
+  if (status !== beforeStatus) {
+    setBeforeStatus(status);
     setMoreOpen(false);
   }
+  // The bar grows with large text or with the notice of the missing phone: the page reserves what it really takes.
+  useEffect(() => {
+    const bar = actionsRef.current;
+    if (!bar || !window.ResizeObserver) return;
+    const root = document.documentElement;
+    const ro = new window.ResizeObserver(() => root.style.setProperty("--action-bar", `${bar.getBoundingClientRect().height}px`));
+    ro.observe(bar, { box: "border-box" });
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--action-bar");
+    };
+  }, [actionsRef]);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -296,7 +323,7 @@ export default function QuoteActions({
   const lookups = !noConcepts && (
     <div className="flex flex-col gap-2.5">
       {/* Shortcuts: what is consulted from time to time, in a single row so buttons are not stacked. */}
-      <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
+      <div className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(min(4.5rem,100%),1fr))] gap-2">
         {sent && (expired || advice !== "resend") && (
           <Shortcut
             href={waUrl}
@@ -317,7 +344,7 @@ export default function QuoteActions({
 
       <Collapsible className="mt-1 rounded-xl bg-muted inset-shadow-well">
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="w-full justify-between rounded-xl px-4 font-medium">
+          <Button variant="ghost" className="h-auto min-h-12 w-full justify-between rounded-xl px-4 text-left font-medium whitespace-normal">
             Ver el mensaje de WhatsApp
             <ChevronDownIcon
               data-icon="inline-end"
@@ -339,10 +366,10 @@ export default function QuoteActions({
 
   const footer = (
     <>
-      {paid && (
+      {statusBefore({ ...quote, status }) && (
         <>
           <Separator />
-          <div className="flex justify-center px-3 py-1.5">
+          <div className="flex justify-center px-3 py-1.5 *:h-auto *:min-h-11 *:max-w-full *:whitespace-normal">
             <UndoStep key={status} quote={quote} status={status} busy={busy} onUndo={() => void undo()} />
           </div>
         </>
@@ -351,7 +378,9 @@ export default function QuoteActions({
       {!paid && !lost && (
         <>
           <Separator />
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+          {/* With large text the two do not fit side by side: the second one goes below, whole. At 360 px with
+              normal text they fit because the second one uses the margin of the sheet. */}
+          <div className="flex flex-wrap items-center justify-between px-3 py-1.5 *:h-auto *:min-h-11 *:max-w-full *:whitespace-normal *:text-left">
             {/* On the phone, the system sheet (other apps, and copying is inside); on a computer, copying the link. */}
             {!noConcepts && canShare && (
               <Button variant="ghost" size="sm" className="h-11" onClick={() => void shareQuote()}>
@@ -387,7 +416,7 @@ export default function QuoteActions({
                 destructive
                 onConfirm={() => void erase()}
               >
-                <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy} aria-busy={erasing}>
+                <Button variant="destructive-ghost" size="sm" className="h-11 max-[372px]:-mr-[0.875rem]" disabled={busy} aria-busy={erasing}>
                   <BusyLabel busy={erasing} busyText="Borrando…">
                     Borrar
                   </BusyLabel>
@@ -402,7 +431,7 @@ export default function QuoteActions({
                 destructive
                 onConfirm={() => void change("lost")}
               >
-                <Button variant="destructive-ghost" size="sm" className="h-11" disabled={busy}>
+                <Button variant="destructive-ghost" size="sm" className="h-11 max-[372px]:-mr-[1.1875rem]" disabled={busy}>
                   Marcar perdida
                 </Button>
               </Confirm>
@@ -502,11 +531,12 @@ export default function QuoteActions({
         )}
       </div>
 
-      {/* On phones, fixed to the bottom. --app-bar (globals.css) reserves its height and raises the notices. */}
+      {/* On phones, fixed to the bottom. --app-bar (globals.css) reserves its height and raises the notices. Its margins
+          stay the same with large text: the width is for the words. */}
       <div
         ref={actionsRef}
         data-slot="action-bar"
-        className="flex flex-col gap-2.5 p-5 pb-2.5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:gap-2 max-lg:border-t max-lg:bg-card/95 max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-lg:backdrop-blur-sm"
+        className="flex flex-col gap-2.5 p-5 pb-2.5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:gap-2 max-lg:@container max-lg:border-t max-lg:bg-card/95 max-lg:px-[16px] max-lg:pt-[12px] max-lg:pb-[calc(12px+env(safe-area-inset-bottom))] max-lg:shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.25)] max-lg:backdrop-blur-sm"
       >
         {needsPhone && (
           <p id="wa-no-phone" className="type-caption w-full text-center text-muted-foreground">
@@ -517,33 +547,39 @@ export default function QuoteActions({
           className={cn(
             "flex flex-col gap-2.5 max-lg:flex-row max-lg:gap-2",
             // A label that does not fit goes to a second line: it is never cut.
-            "max-lg:*:data-[slot=button]:h-auto max-lg:*:data-[slot=button]:min-h-12 max-lg:*:data-[slot=button]:w-auto max-lg:*:data-[slot=button]:min-w-0 max-lg:*:data-[slot=button]:shrink max-lg:*:data-[slot=button]:grow max-lg:*:data-[slot=button]:px-2.5 max-lg:*:data-[slot=button]:text-sm max-lg:*:data-[slot=button]:leading-tight max-lg:*:data-[slot=button]:whitespace-normal max-lg:*:data-[slot=button]:text-center max-lg:*:data-[slot=button]:text-balance",
-            // On phones the width is for the words: the secondary goes without an icon and, on the smallest ones, both.
-            "max-sm:[&>[data-variant=outline]>svg]:hidden max-[359px]:[&>[data-slot=button]>:has(svg):not([data-slot=button-faces])]:hidden max-[359px]:[&>[data-slot=button]_svg]:hidden"
+            "max-lg:*:data-[slot=button]:h-auto max-lg:*:data-[slot=button]:min-h-[min(3rem,60px)] max-lg:*:data-[slot=button]:w-auto max-lg:*:data-[slot=button]:min-w-0 max-lg:*:data-[slot=button]:shrink max-lg:*:data-[slot=button]:grow max-lg:*:data-[slot=button]:px-2.5 max-lg:*:data-[slot=button]:py-1 max-lg:*:data-[slot=button]:text-sm max-lg:*:data-[slot=button]:leading-tight max-lg:*:data-[slot=button]:whitespace-normal max-lg:*:data-[slot=button]:text-center max-lg:*:data-[slot=button]:text-balance",
+            // On phones the width is for the words: the secondary goes without an icon and, on the smallest ones
+            // or with large text, both.
+            "max-sm:[&>[data-variant=outline]>svg]:hidden max-lg:@max-[20.5rem]:[&>[data-slot=button]>:has(svg):not([data-slot=button-faces])]:hidden max-lg:@max-[20.5rem]:[&>[data-slot=button]_svg]:hidden",
+            // With the largest text they do not fit side by side: the next step takes the whole first row.
+            "max-lg:@max-[15rem]:flex-wrap max-lg:@max-[15rem]:*:data-[slot=button]:basis-0 max-lg:@max-[15rem]:[&>:first-child:nth-last-child(n+3)]:basis-full"
           )}
         >
           {steps}
-          <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+          <Sheet open={moreOpen} onOpenChange={onMoreOpenChange}>
             <SheetTrigger asChild>
               {/* The notices sit where the sheet has its buttons. */}
-              <Button variant="outline" aria-label="Más acciones" className="h-auto min-h-12 shrink-0 px-3 text-sm lg:hidden" onClick={() => toast.dismiss()}>
+              <Button variant="outline" aria-label="Más acciones" className="h-auto min-h-[min(3rem,60px)] shrink-0 px-3 text-sm lg:hidden" onClick={() => toast.dismiss()}>
                 Más
               </Button>
             </SheetTrigger>
             <SheetContent aria-describedby={undefined} className="gap-4">
-              <SheetHeader>
-                <SheetTitle>Más acciones</SheetTitle>
-              </SheetHeader>
-              <ActionPlace value="sheet">
-                <div className="flex flex-col gap-2.5 empty:hidden">{steps}</div>
-              </ActionPlace>
-              {lookups}
-              <div className="grid grid-cols-2 gap-2 *:w-full">
-                {prices && (draft || sent) && <AdjustTotal quote={quote} {...prices} />}
-                {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} variant="outline" />}
-                <DuplicateQuote id={quote.id} className="col-span-2 sm:hidden" />
-              </div>
-              <div className="-mx-3 -mb-2">{footer}</div>
+              <CloseMoreSheet value={closeMore}>
+                <SheetHeader>
+                  <SheetTitle>Más acciones</SheetTitle>
+                </SheetHeader>
+                <ActionPlace value="sheet">
+                  <div className="flex flex-col gap-2.5 empty:hidden *:data-[slot=button]:h-auto *:data-[slot=button]:min-h-14 *:data-[slot=button]:whitespace-normal">{steps}</div>
+                </ActionPlace>
+                {lookups}
+                {/* Two columns; one if with large text the labels do not fit in half. */}
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(max(8.25rem,40%),100%),1fr))] gap-2 *:w-full">
+                  {prices && (draft || sent) && <AdjustTotal quote={quote} {...prices} />}
+                  {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} variant="outline" />}
+                  <DuplicateQuote id={quote.id} className="col-span-full sm:hidden" />
+                </div>
+                <div className="-mx-3 -mb-2">{footer}</div>
+              </CloseMoreSheet>
             </SheetContent>
           </Sheet>
         </div>

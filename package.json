@@ -18,14 +18,13 @@
     "db:generate": "drizzle-kit generate"
   },
   "browserslist": [
-    "chrome 64",
-    "edge 79",
-    "firefox 67",
-    "opera 51",
-    "safari 12"
+    "chrome 90",
+    "edge 90",
+    "firefox 91",
+    "opera 76",
+    "safari 15"
   ],
   "dependencies": {
-    "@huggingface/transformers": "^4.3.2",
     "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -48,6 +47,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@csstools/postcss-cascade-layers": "^6.0.2",
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.1.13",

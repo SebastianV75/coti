@@ -5,16 +5,20 @@ import { CheckIcon, FileTextIcon, MessageCircleQuestionMarkIcon, RefreshCwIcon, 
 import { toast } from "sonner";
 import type { QuoteStatus } from "@/lib/types";
 import type { QuoteClient } from "@/lib/profit";
+import type { ClientExtra } from "@/lib/extras";
 import { mxDay } from "@/lib/follow-up";
-import { balanceOf, depositIn } from "@/lib/job-progress";
+import { balanceOf, depositIn, jobTotal } from "@/lib/job-progress";
 import { depositLabel } from "@/lib/deposit";
 import { savings } from "@/lib/discount";
 import { businessContact, dayText, money2, number, TEXT, unitPlural } from "@/lib/format";
 import { apiError } from "@/lib/client/api-error";
 import { isOwnerPreview } from "@/lib/client/owner-preview";
+import { reloadFromTop } from "@/lib/client/reload";
 import { paymentLink, share, useCanShare } from "@/lib/client/send";
 import AcceptBar from "@/components/client-ticket/AcceptBar";
 import ClientTerms from "@/components/client-ticket/ClientTerms";
+import { AnsweredExtras, PendingExtras, useExtras } from "@/components/client-ticket/ClientExtras";
+import Row from "@/components/client-ticket/Row";
 import CopyButton from "@/components/CopyButton";
 import Logo from "@/components/Logo";
 import Folio from "@/components/Folio";
@@ -37,7 +41,8 @@ export type Account = { clabe: string; bank: string; accountHolder: string };
  * accepted, where to deposit the deposit. Coti does not charge or store card data.
  */
 export default function ClientView({
-  quote,
+  quote: loaded,
+  extras: initialExtras,
   version,
   businessName,
   businessPhone,
@@ -49,6 +54,8 @@ export default function ClientView({
   toConfirm,
 }: {
   quote: QuoteClient;
+  /** Work added after the quote was accepted (extrasForClient). */
+  extras: ClientExtra[];
   /** Fingerprint of this version (clientVersion): if the business changed it, the server does not accept it. */
   version: string;
   businessName: string;
@@ -64,16 +71,20 @@ export default function ClientView({
   /** What is confirmed at the site visit, without the client's details. */
   toConfirm: string[];
 }) {
-  const [status, setStatus] = useState<QuoteStatus>(quote.status);
+  const [status, setStatus] = useState<QuoteStatus>(loaded.status);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The business changed the quote after this page was opened: only the new version can be accepted.
   const [outdated, setOutdated] = useState(false);
 
+  const extras = useExtras(loaded.id, status, initialExtras);
+  // As it is now on screen: accepting the quote, or an extra, changes it without loading the page again.
+  const quote: QuoteClient = { ...loaded, status, extrasTotal: extras.total };
+
   // On accept, the button disappears: focus moves to the notice so it is not lost.
   const acceptRef = useRef<HTMLButtonElement>(null);
   const readyRef = useRef<HTMLParagraphElement>(null);
-  const justAccepted = status === "accepted" && quote.status !== "accepted";
+  const justAccepted = status === "accepted" && loaded.status !== "accepted";
   useEffect(() => {
     if (!justAccepted) return;
     // What to pay is now at the top, and the client was at the foot of the paper.
@@ -87,11 +98,17 @@ export default function ClientView({
   const settled = status === "closed";
   // Lost: the business no longer follows it. Expired: the prices are no longer committed.
   const closed = status === "lost" || (overdue && !accepted && !paid);
+  // Not sent yet: the server refuses to accept it, so the button is not offered. The owner sees this when previewing.
+  const preparing = status === "draft" || quote.items.length === 0;
   const balance = balanceOf(quote);
+  // The paper keeps the total they accepted; the account on the stub counts the accepted extras.
+  const total = jobTotal(quote);
   const question = questionLink(businessPhone, quote.folio);
   const receipt = finished
     ? receiptLink(businessPhone, quote.folio, money2(balance), "saldo")
     : receiptLink(businessPhone, quote.folio, money2(quote.deposit));
+  // An extra without an answer is what comes next, and there is a single blue button.
+  const payIsNext = account !== null && !extras.pending.length;
   const contact = businessContact({ city: businessCity, phone: businessPhone });
   const job = quote.job.description.trim();
   // To pass it to whoever decides with them (partner, building manager). Only where the phone has the sheet.
@@ -118,11 +135,7 @@ export default function ClientView({
         const saved = (await res.json()) as { status: QuoteStatus; version: string };
         // Accepted before from another tab or by the business, which could have changed the amounts since: these are not used.
         if (saved.version === version) setStatus(saved.status);
-        else {
-          // What changed is at the top, and the reload would keep them at the accept button.
-          window.history.scrollRestoration = "manual";
-          window.location.reload();
-        }
+        else reloadFromTop();
       } else {
         setOutdated(res.status === 409);
         setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));
@@ -250,10 +263,10 @@ export default function ClientView({
             ) : finished || settled ? (
               <>
                 <h2 className="type-caption text-console-muted">{finished ? "Saldo por pagar" : "Total pagado"}</h2>
-                <p className="type-amount-xl mt-1">{money2(finished ? balance : quote.total)}</p>
+                <p className="type-amount-xl mt-1">{money2(finished ? balance : total)}</p>
                 <p className="type-caption tnum text-console-muted">
                   {finished
-                    ? `de un total de ${money2(quote.total)} · Anticipo recibido: ${money2(quote.deposit)}`
+                    ? `de un total de ${money2(total)} · Anticipo recibido: ${money2(quote.deposit)}`
                     : balance > 0
                       ? `Anticipo ${money2(quote.deposit)} · Saldo ${money2(balance)}`
                       : "Con el anticipo pagó el total"}
@@ -264,7 +277,7 @@ export default function ClientView({
                 <h2 className="type-caption text-console-muted">{depositLabel(quote)} para apartar la fecha</h2>
                 <p className="type-amount-xl mt-1">{money2(quote.deposit)}</p>
                 <p className="type-caption tnum text-console-muted">
-                  de un total de {money2(quote.total)} · {TEXT.balance}: {money2(balance)}
+                  de un total de {money2(total)} · {TEXT.balance}: {money2(balance)}
                 </p>
               </>
             )}
@@ -303,7 +316,7 @@ export default function ClientView({
                 </div>
                 {account && <AccountDetails account={account} business={businessName} folio={quote.folio} />}
                 {receipt && (
-                  <Button asChild size="lg" variant={account ? "default" : "outline"} className="w-full">
+                  <Button asChild size="lg" variant={payIsNext ? "default" : "outline"} className="w-full">
                     <a href={account ? receipt : (question ?? receipt)} target="_blank" rel="noreferrer">
                       <WhatsAppIcon data-icon="inline-start" />
                       {account ? "Mandar mi comprobante" : "Escribirle por WhatsApp"}
@@ -348,7 +361,7 @@ export default function ClientView({
                 )}
                 {account && <AccountDetails account={account} business={businessName} folio={quote.folio} />}
                 {receipt && (
-                  <Button asChild size="lg" variant={account ? "default" : "outline"} className="w-full">
+                  <Button asChild size="lg" variant={payIsNext ? "default" : "outline"} className="w-full">
                     <a
                       href={account ? receipt : (question ?? receipt)}
                       target="_blank"
@@ -375,15 +388,15 @@ export default function ClientView({
                     <RefreshCwIcon data-icon="inline-start" />
                     Ver la versión nueva
                   </Button>
-                ) : (
-                  <Button ref={acceptRef} type="button" size="lg" className="w-full" disabled={busy || quote.items.length === 0} aria-busy={busy} onClick={accept}>
+                ) : preparing ? null : (
+                  <Button ref={acceptRef} type="button" size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={accept}>
                     {busy ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
                     Acepto la cotización
                   </Button>
                 )}
                 <p className="type-caption text-center text-muted-foreground">
-                  {quote.items.length === 0
-                    ? `${businessName} todavía está preparando esta cotización.`
+                  {preparing
+                    ? `${businessName} todavía está preparando esta cotización. Ábrala otra vez cuando le avise.`
                     : `Todavía no paga nada. Después le decimos cómo dar el anticipo a ${businessName}.`}
                 </p>
               </>
@@ -405,10 +418,20 @@ export default function ClientView({
           </p>
         </div>
       )}
+      {paid && extras.pending.length > 0 && (
+        <div className="flex flex-col gap-0.5 text-center">
+          <p className="type-heading text-balance text-foreground">{businessName}</p>
+          <p className="type-body text-muted-foreground">
+            Cotización <span className="whitespace-nowrap">{quote.folio}</span>
+          </p>
+        </div>
+      )}
+      {(accepted || paid) && <PendingExtras extras={extras} quote={quote} businessPhone={businessPhone} />}
       {accepted || paid ? stub : paper}
+      {(accepted || paid) && <AnsweredExtras extras={extras} quote={quote} businessName={businessName} businessPhone={businessPhone} />}
       {accepted || paid ? paper : stub}
 
-      {!closed && !accepted && !paid && !outdated && !busy && quote.items.length > 0 && (
+      {!closed && !accepted && !paid && !outdated && !busy && !preparing && (
         <AcceptBar total={quote.total} target={acceptRef} />
       )}
 
@@ -421,19 +444,6 @@ export default function ClientView({
           Cómo se usan sus datos
         </a>
       </p>
-    </div>
-  );
-}
-
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className={cn("flex items-baseline gap-2", strong && "mt-1 border-t-[1.5px] border-dashed border-cut pt-2.5")}>
-      <dt className={cn(strong ? "type-heading text-foreground" : "type-caption text-muted-foreground", "leader-after")}>
-        {label}
-      </dt>
-      <dd className={cn("tnum break-all text-right", strong ? "type-amount text-foreground" : "type-caption text-foreground")}>
-        {value}
-      </dd>
     </div>
   );
 }

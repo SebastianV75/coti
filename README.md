@@ -57,7 +57,7 @@ While it works, Coti shows you what it is doing at each moment: listening to the
 
 ## What Coti does for you
 
-- **🎙️ It listens to you.** It understands voice notes in Spanish, spoken the way you normally talk. The audio is transcribed with Groq (cloud Whisper) and is not stored: only the text is kept. If you run Coti on your own machine, it can also transcribe right there, offline.
+- **🎙️ It listens to you.** It understands voice notes in Spanish, spoken the way you normally talk. The audio is transcribed with Groq (cloud Whisper) and is not stored: only the text is kept.
 - **📸 It sees the job.** It reads the photos and spots what matters for quoting: cracks, moisture, surface type, access.
 - **💰 It quotes with your prices.** It never makes up figures. It uses your price list, and if a piece of data is missing it marks it “por confirmar en la visita”.
 - **❓ It asks for what is missing.** If the name or phone number is not there, it asks you for it. If a concept from your list has no quantity, you can answer right there or leave it for the site visit.
@@ -83,7 +83,7 @@ If you enter your cost, Coti suggests the price with the markup over cost that y
 
 | Part | Status |
 |---|---|
-| Understanding the audio | ✅ Works: in the cloud with Groq, or on your machine with Whisper |
+| Understanding the audio | ✅ Works, with Groq |
 | Reading the photos and understanding the job | ✅ Works, with AI |
 | Quoting with your prices | ✅ Works |
 | Quote PDF | ✅ Works |
@@ -104,7 +104,7 @@ The full list is on the [roadmap](docs/roadmap.md).
 
 ## Try it on your machine
 
-You need [Node.js](https://nodejs.org) 22 or newer, [pnpm](https://pnpm.io/installation), Docker (for the database) and `ffmpeg`.
+You need [Node.js](https://nodejs.org) 22 or newer, [pnpm](https://pnpm.io/installation) and Docker (for the database).
 
 ```bash
 git clone https://github.com/SebastianV75/coti.git
@@ -119,14 +119,14 @@ Open <http://localhost:3000> and create your account with any email: on your mac
 
 Without an Anthropic key, Coti runs in demo mode: it reads the written note with simple rules and does not analyze the photos. In **Nueva cotización**, the **Usar el ejemplo** button loads a sample job.
 
-**To use it with your own photos and audio**, add your Anthropic key to `.env`. The Groq key is optional and is used to transcribe in the cloud:
+**To use it with your own photos and audio**, add your Anthropic and Groq keys to `.env`. Groq transcribes the voice notes:
 
 ```bash
 ANTHROPIC_API_KEY=sk-ant-...
 GROQ_API_KEY=gsk_...
 ```
 
-Without the Groq key, the audio is transcribed on your machine; the first time, the Whisper model is downloaded (about 80 MB). The rest of the variables are in [`.env.example`](.env.example) and the steps to publish it are in [`docs/deploy.md`](docs/deploy.md).
+Without the Groq key, Coti quotes with text and photos, and says it cannot hear the voice notes. The rest of the variables are in [`.env.example`](.env.example) and the steps to publish it are in [`docs/deploy.md`](docs/deploy.md).
 
 The preview image for GitHub is at [`docs/social-preview.png`](docs/social-preview.png) (1280 × 640).
 
@@ -149,7 +149,7 @@ pnpm test:e2e       # browser flows with Playwright
 
 - **App:** Next.js and React, designed phone-first.
 - **AI:** Claude reads the photos, understands the job and writes the message.
-- **Audio:** Groq (cloud Whisper) if there is a key; otherwise, Whisper on the machine.
+- **Audio:** Groq (cloud Whisper).
 - **PDF:** generated on the server with `pdf-lib`.
 - **Data:** Postgres with Drizzle. To change the tables: edit `lib/db/schema.ts` and `pnpm db:generate` writes the migration, which is applied automatically on startup.
 - **Accounts:** Better Auth with an email code, in the same database.

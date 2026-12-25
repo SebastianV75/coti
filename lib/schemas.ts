@@ -36,7 +36,11 @@ export const statusSchema = z.enum(STATUSES, {
 });
 
 export const patchBodySchema = z.object(
-  { status: statusSchema },
+  {
+    status: statusSchema,
+    /** With "closed": the balance the owner saw and says they received. */
+    balance: z.number(messages("El saldo debe ser un número.")).optional(),
+  },
   messages("El cuerpo debe ser un objeto JSON con el campo status.", "Falta el estado.")
 );
 
@@ -60,7 +64,7 @@ export const renewBodySchema = z.object(
 
 /** Undo a step marked by mistake: which one, so it only applies if it is still the current one. */
 export const undoBodySchema = z.strictObject(
-  { undo: z.enum(["deposit_paid", "finished", "closed"], "Ese paso no se puede corregir.") },
+  { undo: z.enum(["accepted", "deposit_paid", "finished", "closed"], "Ese paso no se puede corregir.") },
   messages("El cuerpo debe ser un objeto JSON con el campo undo.", undefined, "Solo se manda el paso que se corrige.")
 );
 
@@ -129,8 +133,9 @@ export type CompleteDetailsBody = z.infer<typeof completeDetailsBodySchema>;
 
 /**
  * The line items when editing a quote. The owner's screen sends which line item stays (by its position), which
- * concept from "Mis precios" is added (by its id) or a free-form one (`custom`), with its quantity. `unitPrice` only
- * comes when the owner wrote it; without it the server's stays. Totals and costs never come from here: the object is
+ * concept from "Mis precios" is added (by its id) or a free-form one (`custom`), with its quantity. `unitPrice` is
+ * the one the owner sees in what is added; in a line item that stays it only comes when the owner wrote another one.
+ * Without it, the server's stays. Totals and costs never come from here: the object is
  * strict and rejects any other field. The cap per unit and the existence of each line item or concept are checked on
  * the server (lib/edit-line-items.ts).
  */
@@ -243,11 +248,15 @@ export type EditedDetails = z.infer<typeof editedDetailsSchema>;
 /**
  * Edit the quote: the line items, the discount, the details or all in a single save. `discount: null` removes it.
  * `version` is the `priceVersion` the owner was looking at: if the prices changed meanwhile, nothing is saved.
+ * `before` is what each corrected detail said in their form: if it says something else now, nothing is saved either.
  */
 export const editQuoteBodySchema = z
   .strictObject(
     {
       details: editedDetailsSchema.optional(),
+      before: z
+        .partialRecord(z.enum(["name", "phone", "address", "description", "timing", "notes"]), z.string().max(TEXT_LIMITS.notes))
+        .optional(),
       lineItems: z
         .array(editedLineItemSchema, messages("Las partidas deben ser una lista."))
         .min(1, "La cotización necesita al menos una partida.")
@@ -293,7 +302,7 @@ export const depositBodySchema = z.strictObject(
 );
 
 /**
- * Allowed transitions. Same status = idempotent (allowed). They only go forward: a step after the deposit is undone with
+ * Allowed transitions. Same status = idempotent (allowed). They only go forward: a step is undone with
  * its own action (undoBodySchema), so a screen left open on an old status cannot take the money back by mistake.
  * closed is final. A lost quote can be reopened as draft or sent.
  * The deposit can be marked from any open status: sometimes the client deposits without notice.
@@ -415,7 +424,7 @@ const audioSchema = z.instanceof(File).superRefine((f, ctx) => {
 });
 
 export const quoteFormSchema = z.object({
-  note: z.string().max(MAX_NOTE_CHARS, `La nota escrita no puede pasar de ${MAX_NOTE_CHARS} caracteres.`),
+  note: z.string().max(MAX_NOTE_CHARS, `La nota escrita no puede pasar de ${MAX_NOTE_CHARS} caracteres. Recórtala.`),
   photos: z.array(photoSchema).max(MAX_PHOTOS, `Máximo ${MAX_PHOTOS} fotos por cotización.`),
   audio: audioSchema.optional(),
 });

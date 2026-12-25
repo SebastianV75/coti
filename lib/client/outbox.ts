@@ -1,4 +1,5 @@
 import { track } from "@/lib/client/analytics";
+import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
 import { erase, readAll, whenErased, write } from "@/lib/client/local-db";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
@@ -7,6 +8,8 @@ import type { AgentProgress, Quote } from "@/lib/types";
  * Quotes on their way to the server. Each one is saved on the phone before it is sent and deleted when its quote
  * arrives, so closing the app or losing signal halfway loses nothing. It is resent when signal returns, when coming
  * back to the app and every RETRY_MS. The `key` travels on every attempt and the server builds a single quote per key.
+ * What the server answered that it cannot do is remembered too: each attempt may spend one of the business's AI uses, so
+ * opening the app again does not resend it.
  *
  * It lives outside the components because it keeps sending while the person is on another screen.
  */
@@ -19,6 +22,8 @@ export type Shipment = {
   seconds: number;
   note: string;
   example: boolean;
+  /** The person chose to go on without the voice note after it could not be heard: it stays here but is not sent. */
+  withoutVoice?: boolean;
 };
 
 export type Pending = Shipment & {
@@ -26,15 +31,16 @@ export type Pending = Shipment & {
   /**
    * The server answered that it cannot. `fixable`: changing what was captured may help. `retryAt`: it is something that
    * passes (Coti is full, a Wi-Fi sign-in page answered instead), so it is resent on its own from then on.
+   * `voice`: what failed was hearing the voice note.
    */
-  failure?: { message: string; fixable: boolean; retryAt?: number };
+  failure?: { message: string; fixable: boolean; voice?: boolean; retryAt?: number };
   /** This phone did not let it be saved: it is lost if the app is closed. */
   unsaved?: boolean;
 };
 
 export type Outcome =
   | { type: "ready"; quote: Quote; demo: boolean }
-  | { type: "rejected"; message: string; status: number; passing: boolean }
+  | { type: "rejected"; message: string; status: number; passing: boolean; voice?: boolean }
   | { type: "offline" };
 
 /** Each one can weigh a few MB. */
@@ -48,6 +54,8 @@ export const RETRY_LATER_MS = 2 * 60_000;
 export const ANSWER_MS = 5 * 60_000;
 /** Once it answers, the server gives a sign every few seconds (`PULSE_MS`): this long without one is a dead connection. */
 export const SILENCE_MS = 45_000;
+/** Whoever signs out waits this long for the phone to read what is saved. Safari sometimes never answers. */
+export const READ_MS = 3000;
 
 const NONE: Pending[] = [];
 let owner: string | null = null;
@@ -60,15 +68,25 @@ let visible: Pending[] = NONE;
 let onReady: ((quote: Quote) => void) | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
+/** The deletion of what this account has on the phone, while it lasts. */
+let erasing: Promise<void> | null = null;
 const inFlight = new Map<string, Promise<Outcome>>();
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
 const backups = new Map<string, string[]>();
 const listeners = new Set<() => void>();
+/** The phone has not given back what this business left saved. */
+let unread = false;
+/** The read of it that is under way. */
+let reading: Promise<boolean> | null = null;
+/** The ones that left the outbox: a read that started before must not bring them back. */
+const gone = new Set<string>();
 
 /** Tells the other tabs of this browser which business deleted its work. Without it they find out when they save. */
 let tabs: BroadcastChannel | null = null;
 
 const isFixable = (status: number) => [400, 413, 422].includes(status);
+/** No session, or another account is open: it is solved by signing in, and the app opens again with the right one. */
+const isAboutAccount = (status: number) => [401, 409].includes(status);
 
 function update(next: Pending[]) {
   items = next;
@@ -87,10 +105,29 @@ export const getPending = () => visible;
 export const getNonePending = () => NONE;
 
 const recordKey = (business: string, key: string) => `outbox/${business}/${key}`;
+/**
+ * Why the last attempt failed. Apart from the shipment: its photos are not written again, and a failure that arrives
+ * after another tab sent or deleted the shipment does not bring it back.
+ */
+const failureKey = (business: string, key: string) => `outbox-failure/${business}/${key}`;
+const saveFailure = (business: string, key: string, failure: Pending["failure"]) =>
+  write([[failureKey(business, key), failure]]).catch(() => {});
+
+/** Sends the waiting ones and wakes up for those whose time has not come yet. */
+const sendWaiting = () => flush().finally(schedule);
 
 const onReturn = () => {
-  if (document.visibilityState === "visible") void flush();
+  if (document.visibilityState !== "visible") return;
+  if (unread) void readAgain();
+  else void flush();
 };
+
+/** A phone that failed to read once may answer now: what appears is sent. False if it still cannot be read. */
+async function readAgain(): Promise<boolean> {
+  const read = await readSaved();
+  void sendWaiting();
+  return read;
+}
 
 /** Loads what was left waiting by this business and starts sending it. `ready` tells about the quotes nobody is looking at. */
 export async function openOutbox(business: string, ready: (quote: Quote) => void): Promise<void> {
@@ -108,13 +145,56 @@ export async function openOutbox(business: string, ready: (quote: Quote) => void
       if (data === owner) window.location.reload();
     };
   }
-  const saved = await readAll(recordKey(business, "")).catch(() => []);
-  if (owner !== business) return;
+  unread = true;
+  reading = null;
+  await readSaved();
+  await sendWaiting();
+}
+
+/**
+ * Loads what was left saved, if it has not been possible yet: the phone does not always answer the first time. False
+ * if it still cannot be read.
+ */
+function readSaved(): Promise<boolean> {
+  const business = owner;
+  if (!business || !unread) return Promise.resolve(true);
+  if (reading) return reading;
+  const attempt: Promise<boolean> = load(business).finally(() => {
+    if (reading === attempt) reading = null;
+  });
+  return (reading = attempt);
+}
+
+async function load(business: string): Promise<boolean> {
+  const [saved, failed] = await Promise.all([
+    readAll(recordKey(business, "")).catch(() => null),
+    readAll(failureKey(business, "")).catch(() => null),
+  ]);
+  // Without the quotes or their failures, loading them would resend a refusal as if it had never happened.
+  if (!saved || !failed) return false;
+  // Signing out meanwhile: what got deleted is not brought back.
+  await erasing?.catch(() => {});
+  if (owner !== business || !unread) return true;
+  unread = false;
+  const failures = new Map(failed as [string, Pending["failure"]][]);
+  const latest = Date.now() + RETRY_LATER_MS;
+  for (const [key, failure] of failures) {
+    // Another tab sent or deleted the shipment: its key, which is also the client's link, does not stay here.
+    if (!saved.some(([k]) => k === key)) void saveFailure(business, key, undefined);
+    // If the clock of the phone was set back meanwhile, the wait is still at most the usual one.
+    else if (failure?.retryAt && failure.retryAt > latest) {
+      failure.retryAt = latest;
+      void saveFailure(business, key, failure);
+    }
+  }
   const loaded = saved
-    .map(([, value]) => ({ ...(value as Shipment), sending: false }))
-    .filter((s) => !items.some((i) => i.key === s.key));
+    .map(([, value]): Pending => {
+      const shipment = value as Shipment;
+      return { ...shipment, sending: false, failure: failures.get(shipment.key) };
+    })
+    .filter((s) => !gone.has(s.key) && !items.some((i) => i.key === s.key));
   update([...loaded, ...items].sort((a, b) => a.createdAt - b.createdAt));
-  await flush();
+  return true;
 }
 
 /** Something else is going to be saved over that draft: deleting the shipment must not delete the new one. */
@@ -135,8 +215,14 @@ export function send(
   onProgress = follow;
   update([...items.filter((i) => i.key !== shipment.key), { ...shipment, sending: true }]);
   backups.set(shipment.key, draftKeys);
+  // A refused one that is generated again keeps its key.
+  gone.delete(shipment.key);
+  const forgetSent = draftKeys.length > 0 ? notedSoFar(business) : null;
   write([[recordKey(business, shipment.key), shipment], ...draftKeys.map((k): [string, undefined] => [k, undefined])]).then(
-    () => forgetBackup(shipment.key),
+    () => {
+      forgetBackup(shipment.key);
+      forgetSent?.();
+    },
     () => change(shipment.key, { unsaved: true })
   );
   return deliver(shipment.key);
@@ -154,10 +240,24 @@ export function release() {
  * closes or reloads, the quote would come back.
  */
 export async function discard(key: string): Promise<void> {
-  const keys = [...(owner ? [recordKey(owner, key)] : []), ...(backups.get(key) ?? [])];
+  const keys = [...(owner ? [recordKey(owner, key), failureKey(owner, key)] : []), ...(backups.get(key) ?? [])];
   backups.delete(key);
+  gone.add(key);
   await write(keys.map((k) => [k, undefined])).catch(() => {});
   update(items.filter((i) => i.key !== key));
+}
+
+/** One attempt without the voice note, because the person said so. It is saved first: a resend after a reload does the same. */
+export async function deliverWithoutVoice(key: string): Promise<Outcome> {
+  const item = items.find((i) => i.key === key);
+  if (!item || !owner) return { type: "offline" };
+  change(key, { withoutVoice: true, sending: true });
+  const { createdAt, photos, audio, seconds, note, example } = item;
+  const shipment: Shipment = { key, createdAt, photos, audio, seconds, note, example, withoutVoice: true };
+  // If the phone does not save it, it is still sent, and the notice says not to close Coti.
+  const unsaved = await write([[recordKey(owner, key), shipment]]).then(() => false, () => true);
+  change(key, { unsaved });
+  return deliver(key);
 }
 
 /** One attempt. If there is already one under way, it is that one. */
@@ -174,16 +274,24 @@ async function attemptOf(key: string): Promise<Outcome> {
   const business = owner;
   if (!item || !business) return { type: "offline" };
   change(key, { sending: true, failure: undefined });
+  // If this answer is lost the quote may exist: the earlier failure must not keep it from being resent.
+  void saveFailure(business, key, undefined);
   const outcome = await post(business, item);
+  // Signing out: what is being deleted must not get its failure back. If the phone could not delete it, it goes on as usual.
+  await erasing?.catch(() => {});
   // Another account came in meanwhile: it is not told about this client. Its owner gets the same quote on coming back.
   if (owner !== business) return { type: "offline" };
   if (outcome.type === "ready") {
     await discard(key);
     if (key !== foreground) onReady?.(outcome.quote);
   } else if (outcome.type === "rejected") {
-    const { message, passing } = outcome;
-    const failure = { message, fixable: isFixable(outcome.status) };
-    change(key, { sending: false, failure: passing ? { ...failure, retryAt: Date.now() + RETRY_LATER_MS } : failure });
+    const { message, passing, voice } = outcome;
+    // Without the voice note, writing it is a way out.
+    const failure: Pending["failure"] = { message, fixable: isFixable(outcome.status) || Boolean(voice), voice };
+    if (passing) failure.retryAt = Date.now() + RETRY_LATER_MS;
+    // The screen does not wait for a slow phone to save it. What was deleted meanwhile leaves nothing behind.
+    if (!isAboutAccount(outcome.status) && items.some((i) => i.key === key)) void saveFailure(business, key, failure);
+    change(key, { sending: false, failure });
     schedule();
   } else {
     change(key, { sending: false });
@@ -221,7 +329,7 @@ export async function flush(): Promise<void> {
   }
 }
 
-type Answer = { quote?: Quote; demo?: boolean; error?: string; status?: number };
+type Answer = { quote?: Quote; demo?: boolean; error?: string; status?: number; voice?: boolean };
 
 /** The body as it arrives. Each piece shows the connection is alive, however slow it is. */
 async function* pieces(body: ReadableStream<Uint8Array>, signal: AbortSignal, alive: () => void) {
@@ -260,8 +368,9 @@ async function whole(body: AsyncIterable<string>): Promise<string> {
   return text;
 }
 
-async function post(business: string, { key, photos, audio, note }: Shipment): Promise<Outcome> {
+async function post(business: string, { key, photos, audio: recorded, note, withoutVoice }: Shipment): Promise<Outcome> {
   if (!navigator.onLine) return { type: "offline" };
+  const audio = withoutVoice ? null : recorded;
   const form = new FormData();
   photos.forEach((photo) => form.append("photos", photo));
   if (audio) form.append("audio", audio, audio.type.includes("mp4") ? "nota.m4a" : "nota.webm");
@@ -315,6 +424,7 @@ async function post(business: string, { key, photos, audio, note }: Shipment): P
       status,
       message: message || "Coti no respondió bien. Inténtalo en un momento.",
       passing: !isFixable(status) && (!fromCoti || status === 429 || status === 503),
+      voice: data.voice || undefined,
     };
   }
   track("quote_generated", {
@@ -327,13 +437,19 @@ async function post(business: string, { key, photos, audio, note }: Shipment): P
   return { type: "ready", quote: data.quote, demo: Boolean(data.demo) };
 }
 
-/** What the open account has on this phone and has not become a quote. */
-export async function localWork(): Promise<{ pending: number; unsaved: number; draft: boolean }> {
-  const draft = owner ? await readAll(`draft/${owner}/`).catch(() => []) : [];
+/**
+ * What the open account has on this phone and has not become a quote. `unread`: the phone did not let all of it be
+ * read, so there may be more than what is counted.
+ */
+export async function localWork(): Promise<{ pending: number; unsaved: number; draft: boolean; unread: boolean }> {
+  const tooLong = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), READ_MS));
+  const read = !unread || (await Promise.race([readAgain(), tooLong]));
+  const draft = owner ? await readAll(`draft/${owner}/`).catch(() => null) : [];
   return {
     pending: items.length,
     unsaved: items.filter((i) => i.unsaved).length,
-    draft: draft.some(([field]) => ["photos", "audio", "note"].includes(field)),
+    draft: Boolean(draft?.some(([field]) => ["photos", "audio", "note"].includes(field))),
+    unread: !read || !draft,
   };
 }
 
@@ -341,7 +457,14 @@ export async function localWork(): Promise<{ pending: number; unsaved: number; d
 export async function eraseLocalWork(): Promise<void> {
   const business = owner;
   if (!business) return;
-  await erase([`draft/${business}/`, recordKey(business, "")]);
+  const mine = erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]).then(() => {
+    unread = false;
+    forgetUnfinished(business);
+    update(NONE);
+  });
+  erasing = mine;
+  await mine.finally(() => {
+    if (erasing === mine) erasing = null;
+  });
   tabs?.postMessage(business);
-  update(NONE);
 }

@@ -95,6 +95,11 @@ export default function AfterDeposit({
 }
 
 const UNDO: Partial<Record<QuoteStatus, { button: string; title: string; text: string }>> = {
+  accepted: {
+    button: "Todavía no me dice que sí",
+    title: "¿Todavía no te dice que sí?",
+    text: "La cotización vuelve a quedar enviada: la puedes editar y tu cliente ya no la ve como aceptada en su link.",
+  },
   deposit_paid: {
     button: "No he recibido el anticipo",
     title: "¿Quitar el anticipo?",
@@ -118,12 +123,13 @@ const BACK_TO: Partial<Record<QuoteStatus, string>> = {
   draft: "La cotización vuelve a ser un borrador.",
 };
 
-/** Corrects a step marked by mistake. The history keeps both. */
+/** Corrects a step marked by mistake. The history keeps both. Nothing if there is no step the owner can correct. */
 export function UndoStep({ quote, status, busy, onUndo }: { quote: Quote; status: QuoteStatus; busy: boolean; onUndo: () => void }) {
   // Paid in full with the deposit: closing it was finishing the job.
   const undo = UNDO[status === "closed" && balanceOf(quote) === 0 ? "finished" : status];
-  if (!undo) return null;
-  const back = status === "deposit_paid" ? BACK_TO[statusBefore({ ...quote, status }) ?? "accepted"] : undefined;
+  const before = statusBefore({ ...quote, status });
+  if (!undo || !before) return null;
+  const back = status === "deposit_paid" || before === "draft" ? BACK_TO[before] : undefined;
   const text = `${back ?? undo.text}${status === "deposit_paid" && quote.startsOn ? " Se quita la fecha de inicio." : ""}`;
   return (
     <Confirm title={undo.title} text={`${text} Queda en el historial.`} cancel="No, dejarlo así" action="Sí, corregir" onConfirm={onUndo}>

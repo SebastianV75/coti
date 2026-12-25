@@ -1,6 +1,8 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, expectInSight, expectNoHorizontalOverflow, getQuote, listQuotes, mx2, test } from "./base";
+import { hydrated } from "./hydrated";
+import { AUTOCOMPLETE_OFF, ignoreAutocompleteOff } from "./restored-field";
 
 const PHOTO = path.join(__dirname, "fixtures", "rooftop.jpg");
 
@@ -391,6 +393,7 @@ test.describe("Nueva cotización: notices and limits", () => {
         ? route.fulfill({ status: 502, contentType: "text/html", body: "<html><body>Bad Gateway</body></html>" })
         : route.continue()
     );
+    await page.clock.install();
     await page.goto("/nueva");
     await page.getByLabel("O escríbelo").fill("Reparar fuga en el baño principal");
     await page.getByRole("button", { name: "Generar cotización" }).click();
@@ -400,8 +403,16 @@ test.describe("Nueva cotización: notices and limits", () => {
     // A Wi-Fi sign-in page answers the same way: it waits and is sent again, also after closing Coti.
     await expect(alert).toContainText("Reparar fuga en el baño principal");
     await page.unroute("**/api/quotes");
+    let sent = 0;
+    page.on("request", (r) => void (r.method() === "POST" && r.url().endsWith("/api/quotes") && sent++));
     await page.reload();
+    await expect(alert).toContainText("Se vuelve a mandar sola");
+    await page.waitForLoadState("networkidle");
+    // Opening Coti again does not bring it forward: it goes out when its two minutes are up.
+    expect(sent).toBe(0);
+    await page.clock.fastForward("02:00");
     await expect(page.getByText("Tu cotización está lista")).toBeVisible();
+    expect(sent).toBe(1);
   });
 
   test("without a connection it does say so", async ({ page, allowConsole }) => {
@@ -482,6 +493,124 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
   });
 
+  test("the voice note cannot be heard: the person tries again or goes on without it, and there is one quote", { tag: "@mobile" }, async ({ page, isMobile, allowConsole }) => {
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
+    allowConsole.push(/Failed to load resource/);
+    const sent: { key: string; voice: boolean }[] = [];
+    let heard = false;
+    // The server of the tests is in demo mode and does not transcribe: only its failure is simulated.
+    await page.route("**/api/quotes", (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.continue();
+      const voice = request.postDataBuffer()!.includes('name="audio"');
+      sent.push({ key: request.headers()["idempotency-key"], voice });
+      if (heard || !voice) return route.continue();
+      const error = "No pude escuchar tu nota de voz en este momento. Tu grabación sigue aquí.";
+      return route.fulfill({
+        contentType: "application/x-ndjson",
+        body: `${JSON.stringify({ progress: { doing: "listen" } })}\n${JSON.stringify({ error, voice: true, status: 500 })}\n`,
+      });
+    });
+    const record = async () => {
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+    };
+    const failed = page.getByRole("alert").filter({ hasText: "No pude escuchar tu nota de voz" });
+    const done = page.getByRole("complementary").getByText("Listo", { exact: true });
+    const skip = page.getByRole("button", { name: "Seguir sin la nota de voz" });
+
+    // Only the voice: there is nothing to go on with.
+    await page.goto("/nueva");
+    await record();
+    await generate(page).click();
+    await expect(failed).toBeVisible();
+    await expectInSight(failed);
+    await expect(skip).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    heard = true;
+    await generate(page).click();
+    await expect(done).toBeVisible();
+    expect(sent.map((s) => s.voice)).toEqual([true, true]);
+    expect(new Set(sent.map((s) => s.key)).size).toBe(1);
+
+    // With something written, going on without it is one tap.
+    heard = false;
+    await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+    const note = "Resanar la cochera de Martha, 12 metros";
+    await record();
+    await page.getByLabel("O escríbelo").fill(note);
+    await generate(page).click();
+    await expect(failed).toBeVisible();
+    await expectInSight(skip);
+    // On its own line, under the reason.
+    const [notice, button] = await Promise.all([failed.locator("[data-slot=alert-description]").boundingBox(), skip.boundingBox()]);
+    expect(button!.x).toBeCloseTo(notice!.x, 0);
+    await expectNoHorizontalOverflow(page);
+    await skip.click();
+    await expect(done).toBeVisible();
+    expect(sent.slice(2).map((s) => s.voice)).toEqual([true, false]);
+    expect(sent[2].key).toBe(sent[3].key);
+    expect(await countWith(page, note)).toBe(1);
+    // The recording leaves with its quote: it is not taken for the next one.
+    await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+    await expect(page.getByText(/Nota grabada/)).toHaveCount(0);
+    await expect(failed).toHaveCount(0);
+  });
+
+  test("going on without the voice note is remembered if it fails again, until what was captured changes", { tag: "@mobile" }, async ({ page, allowConsole }) => {
+    allowConsole.push(/Failed to load resource/);
+    const sent: { key: string; voice: boolean }[] = [];
+    let works = false;
+    await page.route("**/api/quotes", (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.continue();
+      const voice = request.postDataBuffer()!.includes('name="audio"');
+      sent.push({ key: request.headers()["idempotency-key"], voice });
+      if (works) return route.continue();
+      // With the voice, it cannot be heard. Without it, what fails is the AI.
+      const answer = voice ? { error: "No pude escuchar tu nota de voz.", voice: true } : { error: "La IA no respondió." };
+      return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify(answer) });
+    });
+    const skip = page.getByRole("button", { name: "Seguir sin la nota de voz" });
+    const said = page.getByText("Se arma sin esta nota de voz. Para usar tu voz, graba otra.");
+    const aiFailed = page.getByRole("alert").filter({ hasText: "La IA no respondió." });
+
+    await page.goto("/nueva");
+    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+    await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+    await page.getByRole("button", { name: "Terminar grabación" }).click();
+    const note = page.getByLabel("O escríbelo");
+    await note.fill("Resanar la cochera de Martha, 12 metros");
+    await generate(page).click();
+    await expect(said).toHaveCount(0);
+    await skip.click();
+    await expect(aiFailed).toBeVisible();
+    await expect(said).toBeVisible();
+    await generate(page).click();
+    await expect.poll(() => sent.length).toBe(3);
+    await expect(aiFailed).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(said).toBeVisible();
+    await generate(page).click();
+    await expect.poll(() => sent.length).toBe(4);
+    await expect(aiFailed).toBeVisible();
+    expect(sent.map((s) => s.voice)).toEqual([true, false, false, false]);
+    expect(new Set(sent.map((s) => s.key)).size).toBe(1);
+
+    // Something else captured is another decision: the voice counts again.
+    await note.fill("Resanar la cochera de Martha, 14 metros");
+    await expect(said).toHaveCount(0);
+    works = true;
+    await generate(page).click();
+    await expect(page.getByRole("complementary").getByText("Listo", { exact: true })).toBeVisible();
+    expect(sent[4].voice).toBe(true);
+    expect(sent[4].key).not.toBe(sent[0].key);
+  });
+
   test("the recovered draft is sent whole, and once generated it does not come back", async ({ page }) => {
     await page.goto("/nueva");
     await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
@@ -497,6 +626,281 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await page.waitForLoadState("networkidle");
     await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
     await expect(pending(page)).toHaveCount(0);
+  });
+
+  /** Bad signal: opens the page, writes in it before its scripts arrive and then lets them through. */
+  const writeBeforeReady = async (page: Page, open: () => Promise<unknown>, text: string) => {
+    let arrive = () => {};
+    const signal = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await open();
+    await page.getByLabel("O escríbelo").pressSequentially(text);
+    arrive();
+    await hydrated(page.getByLabel("O escríbelo"));
+  };
+
+  test("what is written before the page is ready is kept, saved and sent", { tag: "@mobile" }, async ({ page }) => {
+    const note = "Pintar la barda de Ofelia, 18 metros";
+    const field = page.getByLabel("O escríbelo");
+    await writeBeforeReady(page, () => page.goto("/nueva", { waitUntil: "commit" }), note);
+    await expect(generate(page)).toBeEnabled();
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(field).toHaveValue(note);
+
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(field).toHaveValue(note);
+    await generate(page).click();
+    await waitForQuote(page);
+    expect(await countWith(page, note)).toBe(1);
+
+    // What is already a quote is not taken for a new job.
+    await page.reload();
+    await hydrated(field);
+    await page.waitForLoadState("networkidle");
+    await expect(field).toHaveValue("");
+    await expect(generate(page)).toBeDisabled();
+  });
+
+  test("what is written before the page is ready goes under the note of the draft: neither is lost", { tag: "@mobile" }, async ({ page }) => {
+    const field = page.getByLabel("O escríbelo");
+    await page.goto("/nueva");
+    await field.fill("Impermeabilizar la azotea de Ramiro");
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+
+    await writeBeforeReady(page, () => page.goto("/nueva", { waitUntil: "commit" }), "Son 62 metros");
+    const both = "Impermeabilizar la azotea de Ramiro\nSon 62 metros";
+    await expect(page.getByText("Borrador recuperado.")).toBeInViewport();
+    await expect(field).toHaveValue(both);
+    await page.reload();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(field).toHaveValue(both);
+  });
+
+  test("the draft waits for the word a predictive keyboard is writing, and does not repeat it", { tag: "@mobile" }, async ({ page }) => {
+    const field = page.getByLabel("O escríbelo");
+    await page.goto("/nueva");
+    await field.fill("Azotea de Ramiro");
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+
+    const cdp = await page.context().newCDPSession(page);
+    const compose = (text: string) => cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+    let arrive = () => {};
+    const signal = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await page.goto("/nueva", { waitUntil: "commit" });
+    await field.focus();
+    await compose("impe");
+    arrive();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await compose("imperme");
+    await expect(field).toHaveValue("imperme");
+    await cdp.send("Input.insertText", { text: "impermeabilizar" });
+    await expect(field).toHaveValue("Azotea de Ramiro\nimpermeabilizar");
+    await page.keyboard.type(" 62 metros");
+    await expect(field).toHaveValue("Azotea de Ramiro\nimpermeabilizar 62 metros");
+
+    // Leaving in the middle of a word does not lose the draft either.
+    await page.goto("/nueva", { waitUntil: "commit" });
+    await field.focus();
+    await compose("bar");
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.reload();
+    await expect(field).toHaveValue(/^Azotea de Ramiro\nimpermeabilizar 62 metros\nbar/);
+  });
+
+  test("the keyboard can suggest words, and going back the browser does not show the old note even before the page is ready", { tag: "@mobile" }, async ({ page }) => {
+    const field = page.getByLabel("O escríbelo");
+    await page.goto("/nueva");
+    await field.fill("Reja de Celia, cel 33 9999 0000");
+    await expect(field).toHaveAttribute("autocomplete", "on");
+    await page.goto("/precios");
+    let arrive = () => {};
+    const signal = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await signal;
+      await route.continue();
+    });
+    await page.goBack({ waitUntil: "commit" });
+    await expect(field).toHaveAttribute("autocomplete", "off");
+    // The browser puts old text back when it finishes reading the page.
+    await page.waitForFunction(() => document.querySelector("#written-note") && document.body.innerText.includes("Generar cotización"));
+    await page.waitForTimeout(500);
+    await expect(field).toHaveValue("");
+    arrive();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(field).toHaveValue("Reja de Celia, cel 33 9999 0000");
+  });
+
+  for (const off of AUTOCOMPLETE_OFF) {
+    test.describe(`going back to the page, with autocomplete="off" ${off}`, { tag: "@mobile" }, () => {
+      test.beforeEach(async ({ page }) => {
+        if (off === "ignored") await ignoreAutocompleteOff(page);
+      });
+
+      test("what is already a quote is not taken for a new job", async ({ page }) => {
+        const note = "Pintar el patio de Nora, 18 metros";
+        const field = page.getByLabel("O escríbelo");
+        await page.goto("/nueva");
+        await field.fill(note);
+        await generate(page).click();
+        await waitForQuote(page);
+        await page.goto("/precios");
+        await page.goBack();
+        await hydrated(field);
+        await page.waitForLoadState("networkidle");
+        await expect(field).toHaveValue("");
+        await expect(generate(page)).toBeDisabled();
+        expect(await savedKeys(page)).toEqual([]);
+        expect(await countWith(page, note)).toBe(1);
+      });
+
+      test("the draft comes back as it was left, without an older version of it", async ({ page }) => {
+        const field = page.getByLabel("O escríbelo");
+        await page.goto("/nueva");
+        await field.fill("Sala de Roberto, 40 metros");
+        await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+        await page.goto("/precios");
+        await page.goto("/nueva");
+        await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+        await field.fill("Sala de Roberto, 55 metros");
+        await page.waitForTimeout(300);
+        await page.goBack();
+        await page.goBack();
+        await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+        await expect(field).toHaveValue("Sala de Roberto, 55 metros");
+      });
+
+      test("only what is written on this visit counts, even before the page is ready", async ({ page }) => {
+        const field = page.getByLabel("O escríbelo");
+        await page.goto("/nueva");
+        await field.fill("Pintar la cochera de Tomasa");
+        await generate(page).click();
+        await waitForQuote(page);
+        await page.goto("/precios");
+        await writeBeforeReady(page, () => page.goBack({ waitUntil: "commit" }), "Barda de Ofelia");
+        await expect(generate(page)).toBeEnabled();
+        await expect(field).toHaveValue("Barda de Ofelia");
+        await field.press("End");
+        await field.pressSequentially(", 18 metros");
+        await expect(field).toHaveValue("Barda de Ofelia, 18 metros");
+      });
+    });
+  }
+
+  test.describe("leaving before the phone finishes saving the draft", { tag: "@mobile" }, () => {
+    /** From here on the phone does not answer this page's writes. Leaving cancels them, so nothing of them is saved. */
+    const neverFinishSaving = (page: Page) =>
+      page.evaluate(() => {
+        const begin = IDBDatabase.prototype.transaction;
+        const waiting = { objectStore: () => ({ get: () => ({}) }) } as unknown as IDBTransaction;
+        IDBDatabase.prototype.transaction = function (...args: Parameters<typeof begin>) {
+          return args[1] === "readwrite" ? waiting : begin.apply(this, args);
+        };
+      });
+    const field = (page: Page) => page.getByLabel("O escríbelo");
+    const photos = (page: Page) => page.getByRole("img", { name: /^Foto \d$/ });
+    const saved = async (page: Page, name: string) => expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(new RegExp(`/${name}$`)));
+    const open = async (page: Page) => {
+      await page.goto("/nueva");
+      await hydrated(field(page));
+      await page.waitForTimeout(500); // the draft, if any, is already on screen
+    };
+    /** Twice: what was left halfway has to be in the phone from the first visit. */
+    const comeBack = async (page: Page, check: () => Promise<void>) => {
+      for (let visit = 0; visit < 2; visit++) {
+        await open(page);
+        await check();
+      }
+    };
+
+    test("a deleted note does not come back", async ({ page }) => {
+      await open(page);
+      await field(page).fill("Pintar la barda de Ofelia");
+      await saved(page, "note");
+      await neverFinishSaving(page);
+      await field(page).fill("");
+      await comeBack(page, async () => {
+        await expect(field(page)).toHaveValue("");
+        await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+        expect(await savedKeys(page)).toEqual([]);
+      });
+    });
+
+    test("the last thing written is there, with the photos of the draft", async ({ page }) => {
+      await open(page);
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await field(page).fill("Pintar la barda");
+      await saved(page, "note");
+      await saved(page, "photos");
+      await neverFinishSaving(page);
+      await field(page).press("End");
+      await field(page).pressSequentially(" de Ofelia");
+      await comeBack(page, async () => {
+        await expect(field(page)).toHaveValue("Pintar la barda de Ofelia");
+        await expect(photos(page)).toHaveCount(1);
+      });
+    });
+
+    test("a removed photo does not come back, and the other one stays", async ({ page }) => {
+      await open(page);
+      await page.getByLabel("Tomar o subir foto").setInputFiles([PHOTO, path.join(__dirname, "..", "public", "ejemplo", "azotea.jpg")]);
+      await expect(photos(page)).toHaveCount(2);
+      await saved(page, "photos");
+      await page.waitForTimeout(300);
+      await neverFinishSaving(page);
+      await page.getByRole("button", { name: "Quitar foto 1" }).click();
+      await comeBack(page, () => expect(photos(page)).toHaveCount(1));
+      await neverFinishSaving(page);
+      await page.getByRole("button", { name: "Quitar foto 1" }).click();
+      await comeBack(page, async () => {
+        await expect(photos(page)).toHaveCount(0);
+        expect(await savedKeys(page)).toEqual([]);
+      });
+    });
+
+    test("a deleted voice note does not come back", async ({ page }) => {
+      await open(page);
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+      await saved(page, "audio");
+      await page.waitForTimeout(700);
+      // The phone asks for the microphone again and nobody answers.
+      await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {})));
+      await neverFinishSaving(page);
+      await page.getByRole("button", { name: "Borrar y grabar otra vez" }).click();
+      await expect(page.getByText(/Nota grabada/)).toHaveCount(0);
+      await comeBack(page, async () => {
+        await expect(page.getByText(/Nota grabada/)).toHaveCount(0);
+        expect(await savedKeys(page)).toEqual([]);
+      });
+    });
+
+    test("signing out right after deleting the note does not ask about it", async ({ page }) => {
+      await open(page);
+      await field(page).fill("Pintar la barda de Ofelia");
+      await saved(page, "note");
+      await neverFinishSaving(page);
+      await field(page).fill("");
+      await page.route("**/api/acceso/salir", (route) => route.fulfill({ json: { ok: true } })); // the session is shared by other tests
+      await page.goto("/negocio");
+      await hydrated(page.getByRole("button", { name: "Cerrar sesión", exact: true }));
+      await expect.poll(() => savedKeys(page)).toEqual([]);
+      const signedOut = page.waitForRequest("**/api/acceso/salir");
+      await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+      await signedOut;
+    });
   });
 
   test("what is being recorded when the phone is pocketed is not lost either", async ({ page }) => {
@@ -895,8 +1299,10 @@ test.describe("Nueva cotización: nothing is lost", () => {
     allowConsole.push(/status of 500/);
     let answer: () => void = () => {};
     const wait = new Promise<void>((resolve) => (answer = resolve));
+    let sent = 0;
     await page.route("**/api/quotes", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
+      sent++;
       await wait;
       await route.fulfill({ status: 500, json: { error: "Algo salió mal de nuestro lado." } });
     });
@@ -909,6 +1315,13 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(pending(page)).toContainText("No se pudo armar");
     await expect(pending(page)).toContainText("Poner azulejo en el baño de Irma");
     await expect(page.getByLabel("O escríbelo")).toHaveValue("Podar el jardín de Óscar");
+
+    // Opening the app again does not resend it: the server already answered, and each attempt may spend an AI use.
+    await page.reload();
+    await expect(pending(page)).toContainText("No se pudo armar");
+    await expect(pending(page)).toContainText("Algo salió mal de nuestro lado.");
+    await page.waitForLoadState("networkidle");
+    expect(sent).toBe(1);
   });
 
   test("without signal it stays waiting, frees the form and goes out on its own when it returns", async ({ page, context, allowConsole }) => {
@@ -983,6 +1396,42 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await page.reload();
     await page.waitForLoadState("networkidle");
     await expect(pending(page)).toHaveCount(0);
+  });
+
+  test("a saved quote the phone did not read appears on coming back, and signing out never says there is nothing", async ({ page, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    await page.addInitScript(() => {
+      const real = IDBObjectStore.prototype.getAllKeys;
+      IDBObjectStore.prototype.getAllKeys = function (query, count) {
+        if (localStorage.getItem("test:unreadable") && String((query as IDBKeyRange).lower).startsWith("outbox"))
+          throw new DOMException("Not now", "UnknownError");
+        return real.call(this, query, count);
+      };
+    });
+    const readable = (yes: boolean) =>
+      page.evaluate((yes) => (yes ? localStorage.removeItem("test:unreadable") : localStorage.setItem("test:unreadable", "1")), yes);
+    await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+    await page.goto("/nueva");
+    await page.getByLabel("O escríbelo").fill("Cambiar la chapa del portón de Jacinta");
+    await generate(page).click();
+    await expect(pending(page)).toBeVisible();
+
+    await readable(false);
+    await page.goto("/negocio");
+    const signOut = page.getByRole("button", { name: "Cerrar sesión", exact: true });
+    const dialog = page.getByRole("alertdialog");
+    await hydrated(signOut);
+    await signOut.click();
+    await expect(dialog).toContainText("Puede haber trabajo sin terminar");
+    await expect(dialog).toContainText("no dejó leer lo que tienes guardado");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+    await readable(true);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByRole("status").filter({ hasText: "1 cotización" })).toBeVisible();
+    await signOut.click();
+    await expect(dialog).toContainText("hay 1 cotización por mandar.");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
   });
 
   test("if the phone does not let anything be saved, it says so and still generates", async ({ page }) => {

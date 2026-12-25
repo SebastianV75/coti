@@ -28,7 +28,7 @@ export default function AgentConsole({
   ref: React.Ref<HTMLElement>;
   onAnother: () => void;
 }) {
-  const { phase, doing, captured, steps, quote, demo } = generation;
+  const { phase, doing, captured, steps, quote, demo, withoutVoice } = generation;
   const busy = phase === "working";
   const statusLabel =
     phase === "done"
@@ -86,7 +86,7 @@ export default function AgentConsole({
             {phase === "done" && demo && <Badge variant="console">Demo</Badge>}
           </div>
 
-          {busy && captured && <TicketInProgress captured={captured} doing={doing} steps={steps} />}
+          {busy && captured && <TicketInProgress captured={withoutVoice ? { ...captured, audio: null } : captured} doing={doing} steps={steps} />}
           {/* The ticket comes out printed through the slot, above the step log. */}
           {phase === "done" && quote && <PrintedTicket quote={quote} />}
 

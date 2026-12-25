@@ -65,6 +65,29 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `try{if(localStorage.getItem("coti:sidebar")==="rail")document.documentElement.dataset.sidebar="rail"}catch(e){}`,
           }}
         />
+        {/* A form sent before React is ready would reload the page and erase what was typed. React listens on the
+            document and always takes its own submits; what reaches the window untouched is held for
+            components/EarlySubmit.tsx. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `addEventListener("submit",function(e){var d=e.target.dataset;if(!e.defaultPrevented&&"earlySubmit" in d){e.preventDefault();d.earlySubmit="held"}})`,
+          }}
+        />
+        {/* What a person writes in the note before React is ready, told apart from the old text a browser may put back
+            when going back: only a person fires `beforeinput`. Whatever the field had by then was not written on this
+            visit. components/new-quote/NoteStep.tsx reads the mark and turns this off. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `addEventListener("beforeinput",function(e){var t=e.target,d=t.dataset;if(d&&d.earlyNote===""){d.earlyNote="written";if(t.value)t.value=""}})`,
+          }}
+        />
+        {/* A predictive keyboard is in the middle of a word, maybe since before React was ready: replacing the text of
+            the field then repeats part of it. components/new-quote/capture.ts waits for the mark to go. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `addEventListener("compositionstart",function(e){e.target.dataset.composing=""});addEventListener("compositionend",function(e){delete e.target.dataset.composing})`,
+          }}
+        />
       </head>
       <body>
         {children}

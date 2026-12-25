@@ -30,7 +30,7 @@ export type Row = {
 /** What is wrong in each field of a row. */
 export type RowErrors = Partial<Record<"name" | "quantity" | "price", string>>;
 
-const rowsOf = (items: EditableLineItem[]): Row[] =>
+export const rowsOf = (items: EditableLineItem[]): Row[] =>
   items.map((it, i) => ({
     key: `p${i}`,
     lineItem: i,
@@ -42,12 +42,17 @@ const rowsOf = (items: EditableLineItem[]): Row[] =>
   }));
 
 /** "180.00" is still the 180 it came with. A saved figure with more decimals counts as itself. */
-const sameNumber = (text: string, saved: number) => text === String(saved) || positive(text) === saved;
+export const sameNumber = (text: string, saved: number) => text === String(saved) || positive(text) === saved;
 
 const positive = (s: string) => {
   const n = parseAmount(s);
   return n !== null && round2(n) > 0 ? round2(n) : null;
 };
+
+/** The rows say something else than the line items they came from. */
+export const itemsChanged = (rows: Row[], base: EditableLineItem[]) =>
+  rows.length !== base.length ||
+  rows.some((f, i) => f.lineItem !== i || !sameNumber(f.quantity, base[i].quantity) || !sameNumber(f.priceText, base[i].unitPrice));
 
 /** What the row adds to the quote: 0 while its quantity or its price is not valid. */
 const amountOf = (f: Row) => lineTotal(positive(f.quantity) ?? 0, positive(f.priceText) ?? 0);
@@ -81,10 +86,23 @@ type LineItemBody = {
   unitPrice?: number | null;
 };
 
+/** What is sent on saving. */
+export const bodyOf = (rows: Row[]): LineItemBody[] =>
+  rows.map((f) => {
+    const quantity = positive(f.quantity);
+    const unitPrice = positive(f.priceText);
+    if (f.custom) {
+      return { custom: { concept: f.description.trim(), unit: f.unit, ...(f.custom.save ? { save: true as const } : {}) }, quantity, unitPrice };
+    }
+    // The page may have an old "Mis precios": without its price, the server would put today's instead of the one on screen.
+    if (f.lineItem === undefined) return { conceptId: f.conceptId, quantity, unitPrice };
+    return { lineItem: f.lineItem, quantity, ...(changedPrice(f) ? { unitPrice } : {}) };
+  });
+
 /**
  * The line items while they are corrected: change quantities and prices, remove line items, add concepts from "Mis
- * precios" or free-form ones. A price is only sent when the owner wrote another one. The amounts shown meanwhile come
- * from the same functions the server uses.
+ * precios" or free-form ones. A line item that was already there only sends its price when the owner wrote another
+ * one. The amounts shown meanwhile come from the same functions the server uses.
  */
 export function useLineItems(
   items: EditableLineItem[],
@@ -106,9 +124,7 @@ export function useLineItems(
   const inputId = (f: Row) => `${uid}-${f.key}`;
   const fieldId = (f: Row, field: keyof RowErrors) => (field === "quantity" ? inputId(f) : `${inputId(f)}-${field}`);
 
-  const hasChanges =
-    rows.length !== base.length ||
-    rows.some((f, i) => f.lineItem !== i || !sameNumber(f.quantity, base[i].quantity) || !sameNumber(f.priceText, base[i].unitPrice));
+  const hasChanges = itemsChanged(rows, base);
   // As the server does (applyPrices): an agreed total was for these line items and does not survive changing them.
   const dropsAgreedTotal = hasChanges && discountRule?.type === "total";
   const amounts = rows.map((f) => ({ total: amountOf(f) }));
@@ -144,10 +160,11 @@ export function useLineItems(
     removesDiscount: hasChanges && removesDiscount,
     removeDiscount: () => setRemovesDiscount(true),
 
-    reset() {
-      setRemovesDiscount(false);
-      setBase(items);
-      setRows(rowsOf(items));
+    /** Starts over from the quote, or from what was left halfway. */
+    reset(from: { base: EditableLineItem[]; rows: Row[]; removesDiscount: boolean } = { base: items, rows: rowsOf(items), removesDiscount: false }) {
+      setRemovesDiscount(from.removesDiscount);
+      setBase(from.base);
+      setRows(from.rows);
       setErrors({});
       setConceptToAdd("");
     },
@@ -204,15 +221,6 @@ export function useLineItems(
       return fieldId(row, (["name", "quantity", "price"] as const).find((c) => rowErrors[c])!);
     },
 
-    body: (): LineItemBody[] =>
-      rows.map((f) => {
-        const quantity = positive(f.quantity);
-        const unitPrice = positive(f.priceText);
-        if (f.custom) {
-          return { custom: { concept: f.description.trim(), unit: f.unit, ...(f.custom.save ? { save: true as const } : {}) }, quantity, unitPrice };
-        }
-        const from = f.lineItem !== undefined ? { lineItem: f.lineItem } : { conceptId: f.conceptId };
-        return { ...from, quantity, ...(changedPrice(f) ? { unitPrice } : {}) };
-      }),
+    body: () => bodyOf(rows),
   };
 }

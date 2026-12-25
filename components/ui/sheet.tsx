@@ -1,18 +1,19 @@
 "use client"
 
 import * as React from "react"
+import { useBackCloses } from "@/lib/client/back-closes"
 import { cn } from "@/lib/utils"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 /*
  * Bottom sheet on the phone, centered dialog from `sm`: a short task on top of the screen
  * (change the deposit) that is reached with the thumb. Radix traps focus, closes with Escape
- * or a tap on the backdrop and returns focus to the trigger. Confirmations stay in AlertDialog.
+ * or a tap on the backdrop and returns focus to the trigger; "Atrás" closes it too. Confirmations stay in AlertDialog.
  * shortcut: no drag to dismiss; add it with a gesture library if people try to swipe it down.
  */
 
 function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+  return <SheetPrimitive.Root data-slot="sheet" {...props} {...useBackCloses(props)} />
 }
 
 function SheetTrigger(props: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
@@ -28,7 +29,7 @@ function SheetContent({ className, ...props }: React.ComponentProps<typeof Sheet
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
         data-slot="sheet-overlay"
-        className="fixed inset-0 z-50 bg-foreground/40 duration-200 ease-out supports-backdrop-filter:backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
+        className="fixed inset-0 z-50 bg-overlay duration-200 ease-out supports-backdrop-filter:backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
       />
       <SheetPrimitive.Content
         data-slot="sheet-content"

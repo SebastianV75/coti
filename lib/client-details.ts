@@ -33,9 +33,21 @@ export function missingName(client: Quote["client"]): boolean {
 
 const TITLES = new Set(["sr", "sra", "srta", "senor", "senora", "senorita", "don", "dona", "ing", "lic", "arq", "dr", "dra", "mtro", "mtra"]);
 
+/** Regex source matching any leading title word (longest first), with an optional trailing period. */
+export const TITLE_PATTERN =
+  "(?:srta|sra|sr|se[ñn]orita|se[ñn]ora|se[ñn]or|do[ñn]a|don|ing|lic|arq|dra|dr|mtra|mtro)\\.?";
+
 /** "Sr. Pérez", "Doña Lupe": the first word is not the name. */
 export function startsWithTitle(name: string): boolean {
   return TITLES.has(plan(name.match(/[\p{L}\p{N}]+/u)?.[0] ?? ""));
+}
+
+/** Splits a leading title ("Sra. Laura Mendoza" → title "Sra.", rest "Laura Mendoza"). */
+export function splitTitle(name: string): { title: string; rest: string } {
+  const n = normalizeName(name);
+  const space = n.indexOf(" ");
+  if (space === -1 || !startsWithTitle(n)) return { title: "", rest: n };
+  return { title: n.slice(0, space), rest: n.slice(space + 1) };
 }
 
 /** Missing if there is no usable phone for wa.me (10 digits or more). */

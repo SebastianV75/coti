@@ -1,13 +1,9 @@
 # Dependency install scripts: pnpm blocks them unless they are approved here.
 # esbuild: it only checks its binary, which already ships with each platform's package.
-# onnxruntime-node: its postinstall downloads the CUDA/TensorRT libraries (~250 MB), which Coti does not use.
-# protobufjs: its postinstall only warns about versions.
 # core-js (brought by posthog-js): its postinstall only prints a donation request.
 allowBuilds:
   core-js: false
   esbuild: false
-  onnxruntime-node: false
-  protobufjs: false
 
 # posthog-js ships instructions for AI agents; they are not installed in the repo.
 permissions:

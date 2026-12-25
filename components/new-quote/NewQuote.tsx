@@ -10,7 +10,7 @@ import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { draftRestored, dropUnfinished, EMPTY, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import { afterWord, draftRestored, dropUnfinished, EMPTY, joinNotes, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
@@ -30,7 +30,10 @@ const scroll = (): ScrollBehavior =>
 
 /** `initialExample`: a job of the business's trade, so the test comes out with its prices. */
 export default function NewQuote({ business, initialExample }: { business: string; initialExample: NewQuoteExample | null }) {
-  const [note, setNote] = useState(() => readCapture(business).note);
+  const [written, setNote] = useState(() => readCapture(business).note);
+  /** Note of the draft that is not in the field yet: it waits for the word being written. It already counts as captured. */
+  const [draftNote, setDraftNote] = useState("");
+  const note = joinNotes(draftNote, written);
   const [example, setExample] = useState(() => readCapture(business).example);
   const [recovered, setRecovered] = useState(false);
   // This phone does not let the draft be saved (private mode, no space left).
@@ -64,6 +67,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     photoState.clear();
     voiceNote.erase();
     setNote("");
+    setDraftNote("");
     setExample(false);
     photoState.removeNotice();
     setRecovered(false);
@@ -102,14 +106,22 @@ export default function NewQuote({ business, initialExample }: { business: strin
     },
     onOvertaken: clearHandedOver,
   });
-  const { phase, error, handedOff, generate, clearError } = generation;
+  const { phase, error, voiceFailed, voiceSkipped, handedOff, generate, clearError } = generation;
 
   const applyDraft = (draft: Draft) => {
     photoState.restore(draft.photos);
     if (draft.audio) voiceNote.load(draft.audio, draft.seconds);
-    setNote((written) => written || draft.note);
+    setDraftNote(draft.note);
     setExample(draft.example);
   };
+
+  useEffect(() => {
+    if (!draftNote) return;
+    return afterWord(() => {
+      setNote((written) => joinNotes(draftNote, written));
+      setDraftNote("");
+    });
+  }, [draftNote]);
 
   // What was left half-done when the page was closed or reloaded.
   useEffect(() => {
@@ -163,6 +175,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
       }
       photoState.removeNotice();
       setNote(initialExample.note);
+      setDraftNote("");
       setExample(true);
       // Show what was loaded and keep the generate button at hand (especially on phones).
       focusGenerate();
@@ -286,7 +299,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         <VoiceStep voice={voiceNote} example={example} ready={ready} />
         <Card>
           <CardContent className="flex flex-col gap-5">
-            <NoteStep note={note} onNote={setNote} />
+            <NoteStep note={written} onNote={setNote} />
             <PhotosStep
               photos={photos}
               notice={photoState.notice}
@@ -308,7 +321,14 @@ export default function NewQuote({ business, initialExample }: { business: strin
           {error && (
             <Alert variant="destructive" className="animate-rise">
               <TriangleAlertIcon />
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>
+                {error}
+                {voiceFailed && audio && (photos.length > 0 || note.trim() !== "") && (
+                  <Button type="button" variant="outline" size="sm" className="mt-2 flex h-11" disabled={recording || settling} onClick={() => void generate(true)}>
+                    Seguir sin la nota de voz
+                  </Button>
+                )}
+              </AlertDescription>
             </Alert>
           )}
           <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center", fixedBar && "max-sm:gap-1.5")}>
@@ -318,7 +338,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
               size="lg"
               // With the quote ready, the next step is the ticket: this one drops to secondary.
               variant={phase === "done" ? "outline" : "default"}
-              onClick={generate}
+              onClick={() => void generate()}
               disabled={!ready || busy || alreadyGenerated || recording || settling}
               aria-busy={busy}
               aria-describedby="generate-help"
@@ -348,6 +368,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
                       ? "Preparando las fotos…"
                 : alreadyGenerated
                   ? "Ya está lista. Cambia las fotos o las notas para armar otra."
+                  : voiceSkipped
+                  ? "Se arma sin esta nota de voz. Para usar tu voz, graba otra."
                   : ready
                   ? "Tarda unos segundos."
                   : "Con tu voz, un texto o una foto basta."}

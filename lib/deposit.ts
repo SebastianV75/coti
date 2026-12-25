@@ -1,3 +1,4 @@
+import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "../human/numeros";
 import { round2 } from "./format";
 import type { DepositRule, Quote } from "./types";
 
@@ -6,8 +7,7 @@ import type { DepositRule, Quote } from "./types";
  * corrected, a percentage is recalculated and a fixed amount stays the same.
  */
 
-export const DEPOSIT_PCT_MIN = 1;
-export const DEPOSIT_PCT_MAX = 100;
+export { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN };
 
 /** Deposit amount. A fixed amount never exceeds the total. */
 export function calculateDeposit(total: number, rule: DepositRule): number {
@@ -24,7 +24,7 @@ export function depositLabel(q: Pick<Quote, "depositRule">): string {
  * would read two different things. `pct` is null when the deposit is a fixed amount.
  */
 export function contradictsDeposit(paymentTerms: string, pct: number | null): boolean {
-  const stated = [...paymentTerms.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1].replace(",", ".")));
+  const stated = (paymentTerms.match(/\d+(?:[.,]\d+)?\s*%/g) ?? []).map((m) => parseFloat(m.replace(",", ".")));
   return stated.length > 0 && (pct === null || !stated.includes(pct));
 }
 

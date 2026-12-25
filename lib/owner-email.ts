@@ -1,7 +1,9 @@
 import type { Email } from "./email";
 import { money2 } from "./format";
+import { balanceOf } from "./job-progress";
 import { cleanText } from "./security/sanitize-read";
-import type { Quote } from "./types";
+import { EXTRA_CONCEPT_MAX } from "./extras";
+import type { Quote, QuoteExtra } from "./types";
 
 /**
  * Emails to the owner about what their client did. Pure: `origin` is the public address of the app, without a
@@ -27,6 +29,24 @@ export function acceptedEmail(q: Quoted, origin: string): OwnerEmail {
   });
 }
 
+/** The deposit does not change with an extra: what it moves is the balance. */
+export function extraAcceptedEmail(
+  q: Quoted & Pick<Quote, "extrasTotal">,
+  extra: Pick<QuoteExtra, "concept" | "total">,
+  origin: string
+): OwnerEmail {
+  return build(q, origin, {
+    title: `${clientName(q) || "Tu cliente"} aceptó un extra`,
+    detail: "Lo aceptó desde su link. Ya está sumado al saldo.",
+    action: "Ver la cotización",
+    amounts: [
+      ["Extra", cleanText(extra.concept, EXTRA_CONCEPT_MAX)],
+      ["Monto con IVA", money2(extra.total)],
+      ["Saldo", money2(balanceOf(q))],
+    ],
+  });
+}
+
 /** Coti only knows that they tapped "Mandar mi comprobante": not that the message went out, nor that the money arrived. */
 export function depositReportedEmail(q: Quoted, origin: string): OwnerEmail {
   const name = clientName(q);
@@ -38,12 +58,23 @@ export function depositReportedEmail(q: Quoted, origin: string): OwnerEmail {
   });
 }
 
-function build(q: Quoted, origin: string, { title, detail, action }: { title: string; detail: string; action: string }): OwnerEmail {
+function build(
+  q: Quoted,
+  origin: string,
+  {
+    title,
+    detail,
+    action,
+    amounts = [
+      ["Total", money2(q.total)],
+      ["Anticipo", money2(q.deposit)],
+    ],
+  }: { title: string; detail: string; action: string; amounts?: [string, string][] }
+): OwnerEmail {
   const rows: [string, string][] = [
     ["Cliente", clientName(q) || "Sin nombre"],
     ["Folio", q.folio],
-    ["Total", money2(q.total)],
-    ["Anticipo", money2(q.deposit)],
+    ...amounts,
   ];
   const quoteUrl = origin && `${origin}/cotizacion/${encodeURIComponent(q.id)}`;
   const settingsUrl = origin && `${origin}/negocio#correos`;

@@ -24,7 +24,8 @@ export function receiptLink(businessPhone: string, folio: string, amount: string
 }
 
 /** Link for the client to write to the business with the folio already filled in; null if the business has no phone. */
-export function questionLink(businessPhone: string, folio: string): string | null {
+export function questionLink(businessPhone: string, folio: string, extra?: { number: number; concept: string }): string | null {
   if (!normalizePhone(businessPhone)) return null;
-  return waLink(businessPhone, `Hola, tengo una duda sobre la cotización ${folio}.`);
+  const about = extra ? `el extra ${extra.number} (${extra.concept}) de la cotización` : "la cotización";
+  return waLink(businessPhone, `Hola, tengo una duda sobre ${about} ${folio}.`);
 }

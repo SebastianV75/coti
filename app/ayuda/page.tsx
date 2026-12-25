@@ -162,8 +162,8 @@ const topics = (notifications: boolean): Topic[] => [
           escribes con <b>Cobrar el saldo</b>. Cuando el dinero llegue, toca <b>Ya recibí el saldo</b>.
         </p>
         <p>
-          Si marcaste algo por error, lo corriges abajo de los botones o, en el celular, en <b>Más</b>: <b>No he recibido el anticipo</b>,{" "}
-          <b>Todavía no termino</b> o <b>No he recibido el saldo</b>. El <b>Historial</b> de la cotización guarda cada paso y
+          Si marcaste algo por error, lo corriges abajo de los botones o, en el celular, en <b>Más</b>: <b>Todavía no me dice que sí</b>,{" "}
+          <b>No he recibido el anticipo</b>, <b>Todavía no termino</b> o <b>No he recibido el saldo</b>. El <b>Historial</b> de la cotización guarda cada paso y
           cada corrección.
         </p>
       </>

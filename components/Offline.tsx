@@ -6,6 +6,7 @@ import { CloudUploadIcon, WifiOffIcon } from "lucide-react";
 import { toast } from "sonner";
 import AppLink from "@/components/AppLink";
 import Container from "@/components/Container";
+import { readFinished } from "@/components/new-quote/unfinished";
 import { getNonePending, getPending, openOutbox, subscribePending } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
 import { money2 } from "@/lib/format";
@@ -38,6 +39,8 @@ export default function Offline({ business }: { business?: string }) {
 
   useEffect(() => {
     if (!business) return;
+    // Whatever page is opened next: signing out from it asks about the draft, and has to see it as it was left.
+    void readFinished(business).catch(() => {});
     void openOutbox(business, (quote) => {
       refresh();
       const client = quote.client.name || "Cliente sin nombre";

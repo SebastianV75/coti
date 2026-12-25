@@ -1,29 +1,20 @@
-import { hexInstalled, transcribeWithHex } from "./hex";
-import { sttMode } from "./stt/config";
-import { groqConfigured, transcribeWithGroq } from "./stt/groq";
-import { preloadWhisper, transcribeBuffer } from "./whisper";
+import { checkRefusedKey } from "./ai";
+import { VoiceError } from "./errors";
+import { GroqError, groqConfigured, transcribeWithGroq } from "./stt/groq";
 
 export type Transcription = {
   text: string;
-  /** Engine that responded; "none" if all failed. */
-  engine: "groq" | "hex" | "whisper" | "none";
-  /** Message for the user when something did not go as expected. */
+  /** Message for the user when the audio was heard and there was no voice in it. */
   warning?: string;
 };
 
-type Audio = { buffer: Buffer; mimeType: string };
-type Engine = "groq" | "hex" | "whisper";
-
 const NO_VOICE = "No se escuchó voz en la nota. Seguí sin ella.";
-const NO_ENGINE = "No pude transcribir la nota de voz. Seguí sin ella.";
+const NO_KEY = "Coti no tiene activada la nota de voz. Escribe el trabajo o agrega fotos para seguir sin ella.";
+const UNREADABLE = "No pude abrir tu grabación. Grábala otra vez, o escribe el trabajo para seguir sin ella.";
+const FAILED = "No pude escuchar tu nota de voz en este momento. Tu grabación sigue aquí.";
 
-/** Engine chain according to COTI_STT. In "auto": Groq (if there is a key), Hex and local Whisper. */
-function chain(): Engine[] {
-  const mode = sttMode();
-  if (mode === "none") return [];
-  if (mode !== "auto") return [mode];
-  return [...(groqConfigured() ? (["groq"] as const) : []), "hex", "whisper"];
-}
+/** What Groq answers when the problem is the audio and not the service: sending it again would give the same. */
+const BAD_AUDIO = [400, 413, 422];
 
 /**
  * Whisper dictates phone numbers in groups and sometimes separates them with commas or periods
@@ -52,51 +43,20 @@ export function mergePhones(text: string): string {
   });
 }
 
-/** Returns the text, or null if the engine is not available (Hex not installed). */
-async function run(engine: Engine, audio: Audio): Promise<string | null> {
-  if (engine === "groq") return transcribeWithGroq(audio.buffer, audio.mimeType);
-  if (engine === "hex") return transcribeWithHex(audio.buffer, audio.mimeType);
-  return transcribeBuffer(audio.buffer);
-}
-
 /**
- * Transcribes with the first engine that works (see `chain`). Never throws: if
- * there is no way to transcribe it returns empty text and a notice, so the
- * flow continues with the written note and the photos.
+ * Transcribes with Groq. Throws VoiceError if the note could not be heard, so nobody gets a quote that is missing
+ * what they said without knowing it: carrying on without the voice is their decision. An audio without voice is not a
+ * failure: it returns empty text and a notice.
  */
-export async function transcribeAudio(audio: Audio): Promise<Transcription> {
-  const failures: string[] = [];
-  for (const engine of chain()) {
-    try {
-      const raw = await run(engine, audio);
-      if (raw === null) continue;
-      const text = mergePhones(raw);
-      return text ? { text, engine } : { text: "", engine, warning: NO_VOICE };
-    } catch (err) {
-      failures.push(`${engine}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-  if (failures.length) console.error("[coti] transcription failed:", failures.join("; "));
-  return { text: "", engine: "none", warning: NO_ENGINE };
-}
-
-/**
- * Called once when the server starts. If Hex is not installed, the first
- * voice note would fall to Whisper and pay for downloading and loading the model (tens
- * of seconds the first time); here it is done beforehand, in the background. With Hex
- * installed nothing is done: loading Whisper would be wasted memory. Never throws.
- */
-export async function warmUpTranscription(): Promise<"groq" | "hex" | "whisper" | "none" | "error"> {
+export async function transcribeAudio(audio: { buffer: Buffer; mimeType: string }): Promise<Transcription> {
+  if (!groqConfigured()) throw new VoiceError(NO_KEY, 422);
+  await checkRefusedKey();
   try {
-    const engines = chain();
-    // Whisper is only preloaded if it is the engine that will actually answer first.
-    if (engines[0] === "groq") return "groq";
-    if (!engines.includes("whisper")) return engines.length ? "hex" : "none";
-    if (engines.includes("hex") && (await hexInstalled())) return "hex";
-    await preloadWhisper();
-    return "whisper";
+    const text = mergePhones(await transcribeWithGroq(audio.buffer, audio.mimeType));
+    return text ? { text } : { text: "", warning: NO_VOICE };
   } catch (err) {
-    console.error("[coti] could not preload Whisper:", err instanceof Error ? err.message : err);
-    return "error";
+    console.error("[coti] transcription failed:", err instanceof Error ? err.message : String(err));
+    if (err instanceof GroqError && BAD_AUDIO.includes(err.status)) throw new VoiceError(UNREADABLE, 422);
+    throw new VoiceError(FAILED, 502);
   }
 }

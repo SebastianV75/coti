@@ -83,7 +83,7 @@ export async function runAgent(input: AgentInput, { business, catalog, userId, o
     if (input.audio) {
       const start = t();
       onProgress?.({ doing: "listen" });
-      // Hex and then Whisper; if neither works we continue with the written note and the photos.
+      // If it cannot be heard it throws, and there is no quote: going on without the voice is the person's decision.
       const heard = await transcribeAudio(input.audio);
       transcript = heard.text || input.note || "";
       finish({

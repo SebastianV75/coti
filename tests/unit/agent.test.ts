@@ -106,7 +106,7 @@ describe("agent with simulated AI", () => {
     vi.resetModules();
     const real = await vi.importActual<typeof import("@/lib/ai")>("@/lib/ai");
     vi.doMock("@/lib/ai", () => ({ ...real, hasAI: () => true, analyzeJob: vi.fn(async () => opts.read) }));
-    const transcribe = vi.fn(opts.transcribe ?? (async () => ({ text: "azotea de 33.333 metros", engine: "hex" })));
+    const transcribe = vi.fn(opts.transcribe ?? (async () => ({ text: "azotea de 33.333 metros" })));
     vi.doMock("@/lib/transcribe", () => ({ transcribeAudio: transcribe }));
     const agent = await import("@/lib/agent");
     return { runAgent: agent.runAgent, transcribe };
@@ -167,10 +167,10 @@ describe("agent with simulated AI", () => {
     expect(q.steps.find((s) => s.id === "prices")?.status).toBe("warn");
   });
 
-  it("if the transcription fails it continues with the written note and says so in the step", async () => {
+  it("a note without voice continues with the written note and says so in the step", async () => {
     const { runAgent } = await loadWith({
       read: baseRead,
-      transcribe: async () => ({ text: "", engine: "none", warning: "No pude transcribir la nota de voz." }),
+      transcribe: async () => ({ text: "", warning: "No se escuchó voz en la nota." }),
     });
     const q = await runAgent({
       images: [IMG],
@@ -179,7 +179,7 @@ describe("agent with simulated AI", () => {
     }, CONTEXT);
     const step = q.steps.find((s) => s.id === "listen")!;
     expect(step.status).toBe("warn");
-    expect(step.detail).toContain("No pude transcribir");
+    expect(step.detail).toContain("No se escuchó voz");
     expect(q.transcript).toBe("pintar la sala");
     expect(q.items.length).toBeGreaterThan(0);
   });
@@ -187,7 +187,7 @@ describe("agent with simulated AI", () => {
   it("with only an audio it could not hear, it does not say it used what was told", async () => {
     const { runAgent } = await loadWith({
       read: baseRead,
-      transcribe: async () => ({ text: "", engine: "none", warning: "No pude transcribir la nota de voz." }),
+      transcribe: async () => ({ text: "", warning: "No se escuchó voz en la nota." }),
     });
     const q = await runAgent({ images: [], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" }, CONTEXT);
     expect(q.steps.find((s) => s.id === "look")).toMatchObject({ label: "Sin fotos ni nota que leer", status: "warn" });
@@ -201,7 +201,7 @@ describe("agent with simulated AI", () => {
     const run = runAgent({ images: [IMG], audio: { buffer: Buffer.from("a"), mimeType: "audio/webm" }, note: "" }, { ...CONTEXT, onProgress });
     await vi.waitFor(() => expect(hear).toBeDefined());
     expect(told).toEqual(["doing listen"]);
-    hear({ text: "azotea de 33 metros", engine: "hex" });
+    hear({ text: "azotea de 33 metros" });
     await run;
     expect(told.slice(0, 4)).toEqual(["doing listen", "done listen", "doing look", "done look"]);
   });

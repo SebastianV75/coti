@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import AppLink from "@/components/AppLink";
 import LegalPage, { legalLink } from "@/components/LegalPage";
 import type { Topic } from "@/components/Topics";
+import { SESSION_DAYS } from "@/human/numeros";
 import { contactName } from "@/lib/legal";
 import { pageMetadata } from "@/lib/seo";
 
@@ -217,7 +218,7 @@ export default function PrivacyPage() {
       title: "Cookies",
       content: (
         <p>
-          Coti usa una cookie para mantener tu sesión abierta, hasta 60 días. PostHog guarda en tu navegador una cookie y
+          Coti usa una cookie para mantener tu sesión abierta, hasta {SESSION_DAYS} días. PostHog guarda en tu navegador una cookie y
           datos locales, hasta un año, para medir el uso y unir las visitas. No usamos cookies de publicidad. Si cierras la
           invitación para instalar Coti, tu navegador lo recuerda.
         </p>

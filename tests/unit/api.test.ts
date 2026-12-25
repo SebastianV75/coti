@@ -7,6 +7,7 @@ import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
 import { businessById } from "@/lib/business-store";
 import { getDb, setDb } from "@/lib/db/client";
 import { quotes } from "@/lib/db/schema";
+import { acceptExtraVerbally, createExtra } from "@/lib/extras-store";
 import { editQuote, getPublicQuote, transitionQuote, clientVersion } from "@/lib/quote-store";
 import { MAX_PHOTO_BYTES } from "@/lib/schemas";
 import { acceptAsClient, createAccount, ctxId, account, file, save, readStored, makeQuote, request, setupDb } from "./helpers";
@@ -47,6 +48,172 @@ describe("GET /api/quotes", () => {
     expect(body.quotes).toHaveLength(2);
   });
 
+  it("supports paginated, filtered, searched and today views without breaking the default response", async () => {
+    await save(
+      makeQuote({
+        id: "vieja-buscada",
+        folio: "COT-2026-0050",
+        status: "closed",
+        createdAt: "2025-01-01T12:00:00.000Z",
+        client: { name: "Ana Prueba 50", phone: "525510000050", address: "Calle 50" },
+        total: 42000,
+      })
+    );
+    await save(
+      makeQuote({
+        id: "pendiente-hoy",
+        folio: "COT-2026-0051",
+        status: "sent",
+        createdAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+        sentAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+        followUpAt: new Date(Date.now() - 86_400_000).toISOString(),
+      })
+    );
+
+    const paged = await (await quotesRoute.GET(request("/api/quotes?limit=2&offset=0"))).json();
+    expect(paged.quotes).toHaveLength(2);
+    expect(paged.total).toBe(4);
+    expect(paged.hasMore).toBe(true);
+    expect(paged.allCounts).toEqual({ deposit_paid: 1, sent: 2, closed: 1 });
+
+    const byFolio = await (await quotesRoute.GET(request("/api/quotes?q=COT-2026-0050&limit=50"))).json();
+    expect(byFolio.quotes.map((x: { id: string }) => x.id)).toEqual(["vieja-buscada"]);
+    expect(byFolio.counts).toEqual({ closed: 1 });
+    expect(byFolio.matchTotal).toBe(1);
+
+    const byStatus = await (await quotesRoute.GET(request("/api/quotes?status=sent&limit=50"))).json();
+    expect(byStatus.quotes).toHaveLength(2);
+    expect(byStatus.total).toBe(2);
+
+    const today = await (await quotesRoute.GET(request("/api/quotes?view=today&offset=0&limit=1"))).json();
+    expect(today.items).toHaveLength(1);
+    expect(today.items[0].quote.id).toBe("pendiente-hoy");
+    expect(today.total).toBeGreaterThanOrEqual(1);
+  });
+
+  it("filters overdue sent quotes via ?status=overdue, keeps non-sent old quotes out, isolates businesses, and handles unknown status safely", async () => {
+    const oldDate = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    const recentDate = new Date(Date.now() - 2 * 86_400_000).toISOString();
+
+    await save(
+      makeQuote({
+        id: "ov-1",
+        folio: "COT-2026-0501",
+        status: "sent",
+        createdAt: oldDate,
+        sentAt: oldDate,
+        client: { name: "Carlos Vencido Uno", phone: "525511110001", address: "Calle 1" },
+      })
+    );
+    await save(
+      makeQuote({
+        id: "ov-2",
+        folio: "COT-2026-0502",
+        status: "sent",
+        createdAt: new Date(Date.now() - 35 * 86_400_000).toISOString(),
+        sentAt: oldDate,
+        client: { name: "Elena Vencida Dos", phone: "525511110002", address: "Calle 2" },
+      })
+    );
+    // Old quotes in every non-sent status must never count as overdue.
+    for (const [idx, status] of (["draft", "accepted", "deposit_paid", "finished", "closed", "lost"] as const).entries()) {
+      await save(
+        makeQuote({
+          id: `old-${status}`,
+          folio: `COT-2026-060${idx + 1}`,
+          status,
+          createdAt: oldDate,
+          ...(status !== "draft" ? { sentAt: oldDate } : {}),
+          ...(status === "deposit_paid" ? { paidAt: oldDate } : {}),
+          ...(status === "finished" ? { paidAt: oldDate, finishedAt: oldDate } : {}),
+          ...(status === "closed" ? { paidAt: oldDate, finishedAt: oldDate, closedAt: oldDate } : {}),
+        })
+      );
+    }
+    // Frozen terms validityDays=5 makes a 6-day-old sent quote overdue even though business validity is 15.
+    await save(
+      makeQuote({
+        id: "ov-frozen",
+        folio: "COT-2026-0503",
+        status: "sent",
+        createdAt: new Date(Date.now() - 6 * 86_400_000).toISOString(),
+        sentAt: recentDate,
+        terms: { validityDays: 5, paymentTerms: "50%", warranty: "1 año" },
+        client: { name: "Marco Corto", phone: "525511110003", address: "Calle 3" },
+      })
+    );
+
+    // Another business's overdue quote must never leak into this account.
+    const other = await createAccount("otro-vencido@ejemplo.mx", { prices: false });
+    await save(
+      makeQuote({
+        id: "ajena-vencida",
+        folio: "COT-2026-0999",
+        status: "sent",
+        createdAt: oldDate,
+        sentAt: oldDate,
+        client: { name: "Cliente Ajeno", phone: "525599990000", address: "Calle Ajena" },
+      }),
+      other.businessId
+    );
+
+    // ?status=overdue returns only the 3 overdue sent quotes of this business.
+    const overdueRes = await quotesRoute.GET(request("/api/quotes?status=overdue&limit=2&offset=0"));
+    expect(overdueRes.status).toBe(200);
+    const overduePage1 = await overdueRes.json();
+    expect(overduePage1.total).toBe(3);
+    expect(overduePage1.quotes).toHaveLength(2);
+    expect(overduePage1.hasMore).toBe(true);
+    expect(overduePage1.quotes.every((q: { status: string; overdue?: boolean }) => q.status === "sent" && q.overdue === true)).toBe(true);
+    expect(overduePage1.quotes.some((q: { id: string }) => q.id === "ajena-vencida")).toBe(false);
+    // All chip counts add up to matchTotal (base 2 + 2 ov + 6 old non-sent + 1 ov-frozen = 11).
+    expect(overduePage1.matchTotal).toBe(11);
+    const sumCounts = Object.values(overduePage1.allCounts as Record<string, number>).reduce((a, b) => a + b, 0);
+    expect(sumCounts).toBe(11);
+    expect(overduePage1.allCounts.overdue).toBe(3);
+    // Only the base "sent" quote is still valid.
+    expect(overduePage1.allCounts.sent).toBe(1);
+
+    // Page 2 of overdue.
+    const overduePage2 = await (await quotesRoute.GET(request("/api/quotes?status=overdue&limit=2&offset=2"))).json();
+    expect(overduePage2.quotes).toHaveLength(1);
+    expect(overduePage2.hasMore).toBe(false);
+
+    // ?status=sent excludes overdue quotes.
+    const sentOnly = await (await quotesRoute.GET(request("/api/quotes?status=sent&limit=50"))).json();
+    expect(sentOnly.quotes.map((q: { id: string }) => q.id)).toEqual(["sent"]);
+    expect(sentOnly.total).toBe(1);
+
+    // Search + overdue filter.
+    const searched = await (await quotesRoute.GET(request("/api/quotes?status=overdue&q=Carlos&limit=50"))).json();
+    expect(searched.quotes.map((q: { id: string }) => q.id)).toEqual(["ov-1"]);
+    expect(searched.total).toBe(1);
+    expect(searched.counts).toEqual({ overdue: 1 });
+
+    // Unknown status values still answer 200 safely by falling back to "all".
+    for (const bad of ["unknown", "vencida", "__proto__", "constructor"]) {
+      const res = await quotesRoute.GET(request(`/api/quotes?status=${encodeURIComponent(bad)}&limit=50`));
+      expect(res.status, bad).toBe(200);
+      const body = await res.json();
+      expect(body.total, bad).toBe(11);
+    }
+  });
+
+  it("keeps extrasTotal in summaries and finds a quote by its total with accepted extras", async () => {
+    const base = makeQuote({ id: "con-extra", folio: "COT-2026-0200", status: "deposit_paid", total: 10000, deposit: 5000 });
+    await save(base);
+    expect((await createExtra(account().businessId, "con-extra", { id: "ex-1", concept: "Salida extra", total: 8765 })).ok).toBe(true);
+    expect((await acceptExtraVerbally(account().businessId, "con-extra", "ex-1")).ok).toBe(true);
+
+    const all = await (await quotesRoute.GET(request("/api/quotes"))).json();
+    const summary = all.quotes.find((x: { id: string }) => x.id === "con-extra");
+    expect(summary.extrasTotal).toBe(8765);
+
+    const byTotal = await (await quotesRoute.GET(request("/api/quotes?q=18765&limit=50"))).json();
+    expect(byTotal.quotes.map((x: { id: string }) => x.id)).toEqual(["con-extra"]);
+    expect(byTotal.quotes[0].extrasTotal).toBe(8765);
+  });
+
   it("returns only the summary: no address, transcript, line items or message", async () => {
     await save(
       makeQuote({
@@ -62,7 +229,7 @@ describe("GET /api/quotes", () => {
     const { quotes: listed } = await (await quotesRoute.GET(request("/api/quotes"))).json();
     const q = listed.find((x: { id: string }) => x.id === "listado-1");
     expect(Object.keys(q).sort()).toEqual(
-      ["deposit", "client", "createdAt", "sentAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "job", "views"].sort()
+      ["deposit", "client", "createdAt", "sentAt", "folio", "followUpAt", "id", "iva", "status", "subtotal", "total", "extrasTotal", "job", "views"].sort()
     );
     expect(q.client).toEqual({ name: "Cliente Prueba", phone: "5213312345678" });
     expect(q.job).toEqual({ trade: "pintura", description: "Pintura interior" });
@@ -491,6 +658,18 @@ describe("GET /api/quotes/[id]/pdf with ETag", () => {
     const res = await get({ "if-none-match": etag });
     expect(res.status).toBe(200);
     expect(res.headers.get("etag")).not.toBe(etag);
+  });
+
+  it("when it expires, a saved copy that still invited to accept it is not reused", async () => {
+    await getDb().update(quotes).set({ status: "sent" }).where(eq(quotes.id, "pagada"));
+    const etag = (await get()).headers.get("etag")!;
+    expect((await get({ "if-none-match": etag })).status).toBe(304);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 400 * 86_400_000 });
+    try {
+      expect((await get({ "if-none-match": etag })).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

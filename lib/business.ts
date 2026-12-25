@@ -1,3 +1,4 @@
+import { DEFAULT_VALIDITY_DAYS } from "../human/numeros";
 import type { Terms, Quote } from "./types";
 
 /** Profile of the business that issues the quotes. Saved in Postgres (lib/business-store.ts). */
@@ -26,7 +27,7 @@ export type BusinessProfile = {
 
 /** What a new business starts with. The owner reviews it in /bienvenida before quoting. */
 export const INITIAL_TERMS = {
-  validityDays: 15,
+  validityDays: DEFAULT_VALIDITY_DAYS,
   depositPct: 50,
   paymentTerms:
     "Con el anticipo se programa y arranca la obra; el resto se liquida al terminar el trabajo.",

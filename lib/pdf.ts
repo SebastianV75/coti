@@ -11,7 +11,9 @@ import type { Quote } from "./types";
 import { tradeLabel } from "./catalog";
 import { EMOJI, calculationText, dayText, longDate, money2, number, mxPhone, TEXT } from "./format";
 import { clientMissing } from "./client-details";
-import { depositIn } from "./job-progress";
+import { alreadyExpired } from "./follow-up";
+import { acceptedExtras, acceptedTotal, type ClientExtra } from "./extras";
+import { balanceOf, depositIn, jobTotal } from "./job-progress";
 import { termsOf, publicUrl, type BusinessProfile } from "./business";
 import { totalInWords } from "./number-to-words";
 
@@ -46,7 +48,15 @@ export type PdfOptions = {
   business: BusinessProfile;
   /** Public URL of the app for the client link; by default the configured one. */
   baseUrl?: string;
+  /** The extras of the quote (getClientQuote). Only the accepted ones are printed. */
+  extras?: readonly ClientExtra[];
 };
+
+/** Lost, or expired without being accepted: same rule as the client link (ClientView, acceptByClient). */
+export function noLongerValid(quote: Quote, business: BusinessProfile): boolean {
+  if (quote.status === "accepted" || depositIn(quote.status)) return false;
+  return quote.status === "lost" || alreadyExpired(quote.createdAt, termsOf(quote, business).validityDays);
+}
 
 function validDate(iso: string): Date {
   const d = new Date(iso);
@@ -148,6 +158,9 @@ type Fonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont };
 
 export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<Uint8Array> {
   const biz = options.business;
+  const extras = acceptedExtras(options.extras ?? []);
+  // The balance counts them: without listing them the sums on the paper would not add up.
+  if (acceptedTotal(extras) !== quote.extrasTotal) throw new Error(`The extras given do not add up to those of ${quote.id}`);
   const doc = await PDFDocument.create();
   const fonts: Fonts = {
     regular: await doc.embedFont(StandardFonts.Helvetica),
@@ -159,6 +172,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   const created = validDate(quote.createdAt);
   const { validityDays, paymentTerms, warranty } = termsOf(quote, biz);
   const expires = new Date(created.getTime() + validityDays * 86_400_000);
+  const closed = noLongerValid(quote, biz);
   const clientName = sanitize(regular, quote.client?.name ?? "") || "Cliente";
   const trade = tradeLabel(quote.job?.trade ?? "") || "Trabajo";
   const base = (options.baseUrl ?? publicUrl()).replace(/\/+$/, "");
@@ -246,7 +260,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
 
   const idLines = [
     [biz.contactName, biz.city].filter(Boolean).join(" · "),
-    [biz.phone && `Tel. ${biz.phone}`, biz.email].filter(Boolean).join(" · "),
+    [biz.phone && `Tel. ${mxPhone(biz.phone)}`, biz.email].filter(Boolean).join(" · "),
     biz.rfc && `RFC ${biz.rfc}`,
   ].filter(Boolean) as string[];
 
@@ -265,7 +279,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   putRight(bold, "COTIZACIÓN", R, y, 9, ACCENT);
   putRight(bold, quote.folio, R, y - 20, 17, INK);
   putRight(regular, `Emitida el ${longDate(created.toISOString())}`, R, y - 35, 9, MUTED);
-  putRight(regular, `Válida hasta el ${longDate(expires.toISOString())}`, R, y - 48, 9, MUTED);
+  putRight(regular, closed ? "Ya no está vigente" : `Válida hasta el ${longDate(expires.toISOString())}`, R, y - 48, 9, MUTED);
 
   y = Math.min(ly, y - 60) - 8;
   rule(y, 1, INK);
@@ -287,7 +301,10 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   for (const l of wrapText(regular, 9.5, quote.job?.description || "Trabajo descrito con el cliente", R - colB)) {
     right.push({ font: regular, text: l, size: 9.5, color: INK });
   }
-  right.push({ font: regular, text: `Inicio: ${quote.startsOn && depositIn(quote.status) ? dayText(quote.startsOn) : quote.job?.timing || TEXT.noDate}`, size: 9.5, color: MUTED });
+  const start = quote.startsOn && depositIn(quote.status) ? dayText(quote.startsOn) : quote.job?.timing || TEXT.noDate;
+  for (const l of wrapText(regular, 9.5, `Inicio: ${start}`, R - colB)) {
+    right.push({ font: regular, text: l, size: 9.5, color: MUTED });
+  }
 
   // The 12 pt lines (name, trade) go down 15; the 9.5 pt ones, 12.5.
   const lower = (l: Line, next: Line | undefined) => (l.size === 12 && next?.size === 12 ? 14 : l.size === 12 ? 15 : 12.5);
@@ -363,8 +380,46 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   }
   y -= totalsH;
 
+  // ── Accepted extras ───────────────────────────────────────────────────────
+  // After the original totals, which stay as they were accepted, and before the balance, which counts them.
+  if (extras.length) {
+    const HEAD_H = 21;
+    const SUM_H = 32;
+    const AMOUNT_W = 100;
+    const heading = (text: string) => {
+      put(bold, text, M, y - 9, 7.5, MUTED);
+      putRight(regular, "Montos con IVA incluido", R, y - 9, 7.5, MUTED);
+      rule(y - 16, 0.8, INK);
+      y -= HEAD_H - 5;
+    };
+    const rows = extras.map((e) => {
+      const lines = wrapText(regular, 9, `Extra ${e.number}. ${e.concept}`, CW - AMOUNT_W);
+      const who = e.state === "client" ? `Lo aceptó el cliente el ${e.date}` : `Aceptado de palabra el ${e.date}, lo marcó ${biz.name}`;
+      const whoLines = wrapText(regular, 7.5, who, CW - AMOUNT_W);
+      return { total: e.total, lines, whoLines, h: lines.length * LINE_H + whoLines.length * 9.5 + 11 };
+    });
+    // The title is not left alone at the foot of a page, nor the sum on top of the next one.
+    ensure(HEAD_H + rows[0].h + (rows.length === 1 ? SUM_H : 0));
+    heading("EXTRAS ACEPTADOS");
+    rows.forEach((row, i) => {
+      if (y - row.h - (i === rows.length - 1 ? SUM_H : 0) < BOTTOM) {
+        newPage();
+        heading("EXTRAS ACEPTADOS (CONTINÚA)");
+      }
+      const base1 = y - 15;
+      row.lines.forEach((l, j) => put(regular, l, M, base1 - j * LINE_H, 9, INK));
+      row.whoLines.forEach((l, j) => put(regular, l, M, base1 - row.lines.length * LINE_H - j * 9.5, 7.5, MUTED));
+      putRight(bold, money2(row.total), R, base1, 9, INK);
+      y -= row.h;
+      rule(y, 0.5);
+    });
+    put(bold, "Total con extras", tLeft, y - 20, 12, INK);
+    putRight(bold, money2(jobTotal(quote)), R, y - 20, 15, INK);
+    y -= SUM_H;
+  }
+
   // Highlighted deposit
-  const balance = Math.max(0, quote.total - quote.deposit);
+  const balance = balanceOf(quote);
   const boxH = 74;
   ensure(boxH + 8);
   y -= 6;
@@ -381,6 +436,11 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   } else if (depositIn(quote.status)) {
     // Already paid: the link would only confuse whoever opens it again.
     put(bold, quote.status === "closed" ? "Pagada por completo" : "Anticipo pagado", M + 18, y - 60, 8.5, ACCENT);
+  } else if (closed) {
+    // No link: it would only tell them the same.
+    const lead = "Esta cotización ya no está vigente.";
+    put(bold, lead, M + 18, y - 60, 8.5, INK);
+    put(regular, "Si todavía quiere el trabajo, pídanos una nueva.", M + 18 + width(bold, 8.5, lead) + 5, y - 60, 8.5, MUTED);
   } else if (payUrl) {
     const lead = quote.status === "accepted" ? "Aceptada. Cómo dar el anticipo:" : "Acepte la cotización aquí:";
     put(regular, lead, M + 18, y - 60, 8.5, MUTED);
@@ -447,7 +507,12 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   // ── Terms ─────────────────────────────────────────────────────────────────
   const LABEL_W = 92;
   const terms: [string, string][] = [
-    ["Vigencia", `Esta cotización es válida por ${validityDays} días naturales, hasta el ${longDate(expires.toISOString())}.`],
+    [
+      "Vigencia",
+      closed
+        ? "Esta cotización ya no está vigente."
+        : `Esta cotización es válida por ${validityDays} días naturales, hasta el ${longDate(expires.toISOString())}.`,
+    ],
     ["Forma de pago", paymentTerms],
     ["Garantía", warranty],
     [

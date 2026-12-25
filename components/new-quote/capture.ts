@@ -1,4 +1,5 @@
-import { readAll, write } from "@/lib/client/local-db";
+import { noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
+import { write } from "@/lib/client/local-db";
 import { forgetBackup } from "@/lib/client/outbox";
 
 /** A photo ready to send, with its preview. */
@@ -82,6 +83,27 @@ const same = (field: Field) => {
   return field === "photos" ? sameFiles(filesOf(capture.photos), stored.photos as File[]) : capture[field] === stored[field];
 };
 
+/**
+ * The note of the draft and what was written before it came back: neither replaces the other. If what is written
+ * already starts with that note, spaces and line breaks aside, it is not repeated.
+ */
+export function joinNotes(saved: string, written: string): string {
+  if (!written.trim()) return saved;
+  const words = (text: string) => text.trim().replace(/\s+/g, " ");
+  return words(written).startsWith(words(saved)) ? written : `${saved}\n${written}`;
+}
+
+/** Runs `then` when no word is half-written by a predictive keyboard (mark of app/layout.tsx). Returns how to cancel it. */
+export function afterWord(then: () => void): () => void {
+  const field = document.querySelector("[data-composing]");
+  if (!field) {
+    then();
+    return () => {};
+  }
+  field.addEventListener("compositionend", then, { once: true });
+  return () => field.removeEventListener("compositionend", then);
+}
+
 /** The key to send this input with. */
 export function keyOf({ photos, audio, note }: Pick<Draft, "photos" | "audio" | "note">): string {
   const text = note.trim();
@@ -113,8 +135,8 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   const changed = FIELDS.filter((f) => !same(f));
   if (changed.length === 0) return true;
   const savedAt = Date.now();
-  const values: Partial<Record<Field, unknown>> = {};
-  for (const f of changed) values[f] = f === "photos" ? filesOf(capture.photos) : capture[f];
+  const values: Partial<Draft> = {};
+  for (const f of changed) Object.assign(values, { [f]: f === "photos" ? filesOf(capture.photos) : capture[f] });
   stored = { ...stored, ...values };
 
   const record = (value: unknown, id?: string) =>
@@ -122,6 +144,7 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   versions = { ...versions };
   for (const f of changed) versions[f] = record(values[f]) && crypto.randomUUID();
   const saved = versions;
+  const answered = noteUnfinished(owner, values);
   const key = isEmpty(capture) ? undefined : keyOf({ ...capture, photos: filesOf(capture.photos) });
   try {
     await write([...changed.map((f): [string, unknown] => [`draft/${owner}/${f}`, record(values[f], saved[f])]), [`draft/${owner}/key`, record(key && { key, of: saved })]]);
@@ -132,6 +155,8 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
     for (const f of changed) if (missing[f] === values[f]) delete missing[f];
     stored = missing;
     return false;
+  } finally {
+    answered();
   }
 }
 
@@ -148,7 +173,7 @@ export function handOff(key: string): string[] {
 export async function readDraft(): Promise<Draft | null> {
   if (restored || !owner) return null;
   const business = owner;
-  const saved = await readAll("draft/").catch(() => []);
+  const saved = await readFinished(business).catch(() => []);
   const limit = Date.now() - DRAFT_DAYS * 24 * 3600 * 1000;
   const current: Record<string, unknown> = {};
   const ids: Record<string, string | undefined> = {};

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { CheckIcon, XIcon } from "lucide-react";
+import { CheckIcon, HistoryIcon, XIcon } from "lucide-react";
 import {
   TERMS_FIELDS,
   ACCOUNT_FIELDS,
@@ -13,9 +13,12 @@ import {
   type Values,
 } from "@/components/business/fields";
 import QuoteInProgress from "@/components/onboarding/QuoteInProgress";
+import { isOnboardingDraft } from "@/components/onboarding/draft";
 import EditablePriceRows from "@/components/prices/EditablePriceRows";
 import PriceReader, { type ReadList } from "@/components/prices/PriceReader";
 import AnimatedList from "@/components/AnimatedList";
+import { HeldSpinner, useEarlySubmit } from "@/components/EarlySubmit";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -23,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { track } from "@/lib/client/analytics";
 import { apiError } from "@/lib/client/api-error";
+import { useUnsaved } from "@/lib/client/unsaved";
 import type { DraftRow, reviewRows as ReviewRows } from "@/lib/price-rows";
 import { categoryKey } from "@/lib/catalog";
 import { TEMPLATES } from "@/lib/templates";
@@ -37,16 +41,37 @@ type StepNumber = 0 | 1;
 const REQUIRED: FieldKey[] = ["name", "phone", "city"];
 const FOLDED: FieldKey[] = [...TERMS_FIELDS, ...ACCOUNT_FIELDS];
 
+/** The fields that say something else than what is saved. */
+const changedValues = (values: Values, saved: Values): Partial<Values> =>
+  Object.fromEntries(Object.entries(values).filter(([field, value]) => value !== saved[field as FieldKey]));
+
 /**
  * The two steps of a new account, up to the first quote. The first one is saved on continue: if the person
- * closes and comes back, the page leaves them on their prices.
+ * closes and comes back, the page leaves them on their prices. What is not saved yet stays on the phone.
  */
-export default function Onboarding({ initial, initialStep }: { initial: Values; initialStep: StepNumber }) {
+export default function Onboarding({ user, initial, initialStep }: { user: string; initial: Values; initialStep: StepNumber }) {
   const [step, setStep] = useState<StepNumber>(initialStep);
   const [values, setValues] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [recovered, setRecovered] = useState(false);
   // They live here and not in step 2: if the person goes back, what they chose waits for them.
   const [samples, setSamples] = useState<DraftRow[]>([]);
   const [own, setOwn] = useState<DraftRow[]>([]);
+
+  const changed = changedValues(values, saved);
+  const dirty = Object.keys(changed).length > 0 || samples.length > 0 || own.length > 0;
+  const forget = useUnsaved(user, "onboarding", dirty ? { step, values: changed, samples, own } : undefined, isOnboardingDraft, (left) => {
+    // What was typed while the page loaded is newer.
+    const missing = Object.fromEntries(Object.entries(left.values).filter(([field]) => !(field in changed)));
+    const next = { ...values, ...missing };
+    setValues(next);
+    if (!samples.length) setSamples(left.samples);
+    if (!own.length) setOwn(left.own);
+    // They had gone back to correct their business and did not get to save it.
+    if (left.step === 0 && Object.keys(changedValues(next, saved)).length) setStep(0);
+    setRecovered(true);
+  });
+
   const title = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
 
@@ -95,8 +120,26 @@ export default function Onboarding({ initial, initialStep }: { initial: Values; 
           ))}
         </ol>
 
+        {recovered && (
+          <Alert role="status" className="flex animate-rise items-center gap-2.5">
+            <HistoryIcon className="shrink-0" />
+            <AlertDescription className="min-w-0 flex-1 text-foreground">
+              <b className="font-semibold">Recuperamos lo que llenaste.</b> Sigue donde te quedaste.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {step === 0 ? (
-          <BusinessStep titleRef={title} values={values} onChangeValue={applyChange} onReady={() => setStep(1)} />
+          <BusinessStep
+            titleRef={title}
+            values={values}
+            onChangeValue={applyChange}
+            onReady={() => {
+              setSaved(values);
+              setRecovered(false);
+              setStep(1);
+            }}
+          />
         ) : (
           <PricesStep
             titleRef={title}
@@ -104,7 +147,11 @@ export default function Onboarding({ initial, initialStep }: { initial: Values; 
             setSamples={setSamples}
             own={own}
             setOwn={setOwn}
-            onBack={() => setStep(0)}
+            onBack={() => {
+              setRecovered(false);
+              setStep(0);
+            }}
+            onSaved={forget}
           />
         )}
       </div>
@@ -150,8 +197,7 @@ function BusinessStep({
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function submit() {
     const r = await validate(values, [...REQUIRED, ...FOLDED], uid);
     if ("errors" in r) {
       // An error inside what is folded cannot stay hidden.
@@ -165,8 +211,10 @@ function BusinessStep({
     onReady();
   }
 
+  const early = useEarlySubmit(submit);
+
   return (
-    <form onSubmit={submit} noValidate aria-label="Tu negocio" className="animate-fade-in flex flex-col gap-6">
+    <form {...early} noValidate aria-label="Tu negocio" className="animate-fade-in flex flex-col gap-6">
       <Header ref={titleRef} title="¿Quién cotiza?" text="Estos datos salen arriba de cada cotización." />
       <Card className="gap-0 py-0">
         <fieldset disabled={busy} className="p-(--card-spacing)">
@@ -214,7 +262,7 @@ function BusinessStep({
       <QuoteInProgress compact values={values} className="lg:hidden" />
       <Buttons busy={busy} error={errors.form}>
         <Button type="submit" size="lg" disabled={busy} aria-busy={busy} className="max-sm:flex-1">
-          {busy && <Spinner data-icon="inline-start" />}
+          {busy ? <Spinner data-icon="inline-start" /> : <HeldSpinner />}
           Continuar
         </Button>
       </Buttons>
@@ -268,6 +316,7 @@ function PricesStep({
   own,
   setOwn,
   onBack,
+  onSaved,
 }: {
   titleRef: React.Ref<HTMLHeadingElement>;
   /** Sample prices of the chosen trades. */
@@ -277,6 +326,8 @@ function PricesStep({
   own: DraftRow[];
   setOwn: React.Dispatch<React.SetStateAction<DraftRow[]>>;
   onBack: () => void;
+  /** Before leaving for the first quote. */
+  onSaved: () => Promise<void>;
 }) {
   const uid = useId();
   const [invalidKeys, setInvalidKeys] = useState<ReadonlySet<string>>(new Set());
@@ -284,7 +335,7 @@ function PricesStep({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [checkRows, setCheckRows] = useState<typeof ReviewRows | null>(null);
-  const form = useRef<HTMLFormElement>(null);
+  const ownPrices = useRef<HTMLElement>(null);
   const selected = new Set(chosen.map((l) => l.category));
   // The person's own price wins over the sample of the same concept.
   const samples = useMemo(() => {
@@ -334,7 +385,7 @@ function PricesStep({
     if (problems.size) {
       setError(`Completa o quita ${problems.size === 1 ? "la fila marcada" : `las ${problems.size} filas marcadas`}.`);
       const first = own.findIndex((r) => problems.has(r.key));
-      form.current?.querySelectorAll<HTMLInputElement>("[data-price]")[first]?.focus();
+      ownPrices.current?.querySelectorAll<HTMLInputElement>("[data-price]")[first]?.focus();
       return;
     }
     const allRows = [...own, ...samples];
@@ -370,6 +421,7 @@ function PricesStep({
       if (res.ok) {
         // sendBeacon: the page leaves right away and the request is not canceled.
         track("onboarding_completed", { prices_count: total }, { send_instantly: true, transport: "sendBeacon" });
+        await onSaved();
         // With prices the next thing is the first quote; without them, the dashboard says how to load them.
         return window.location.assign(total ? "/nueva" : "/");
       }
@@ -380,24 +432,17 @@ function PricesStep({
     setBusy(false);
   }
 
+  const early = useEarlySubmit(finish);
+
   return (
-    <form
-      ref={form}
-      noValidate
-      aria-label="Tus precios"
-      className="animate-fade-in flex flex-col gap-8"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void finish();
-      }}
-    >
+    <form {...early} noValidate aria-label="Tus precios" className="animate-fade-in flex flex-col gap-8">
       <Header
         ref={titleRef}
         title="Pon tus precios"
         text="Tómale foto a tu libreta, tu lista o una cotización vieja. Coti la lee y tú revisas cada precio."
       />
 
-      <section aria-label="Tus propios precios" className="-mt-2 flex flex-col gap-3">
+      <section ref={ownPrices} aria-label="Tus propios precios" className="-mt-2 flex flex-col gap-3">
         {own.length > 0 && (
           <Card className="gap-0 px-(--card-spacing) py-0">
             <EditablePriceRows rows={own} problems={problems} onChange={setOwn} />
@@ -509,7 +554,7 @@ function PricesStep({
           aria-busy={busy}
           className="max-sm:flex-1"
         >
-          {busy && <Spinner data-icon="inline-start" />}
+          {busy ? <Spinner data-icon="inline-start" /> : <HeldSpinner />}
           {total === 0 ? "Entrar sin precios" : "Guardar y cotizar"}
         </Button>
       </Buttons>

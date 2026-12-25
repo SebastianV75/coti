@@ -224,6 +224,22 @@ test.describe("Client link (/pagar/[id])", () => {
     await expect(client.getByRole("status").filter({ hasText: "Usted aceptó la cotización" })).toBeVisible();
   });
 
+  test("a draft shows everything but the accept button, until it is sent", { tag: "@mobile" }, async ({ client, request }) => {
+    const q = await createQuote(request);
+    const accept = client.getByRole("button", { name: /^(Acepto la cotización|Revisar y aceptar)$/ });
+    await client.goto(`/pagar/${q.id}`);
+    await expect(client.getByText("todavía está preparando esta cotización. Ábrala otra vez cuando le avise.")).toBeVisible();
+    await expect(client.getByRole("heading", { name: "Anticipo del 50% para apartar la fecha" })).toBeVisible();
+    await expect(client.getByRole("link", { name: "Descargar PDF" })).toBeVisible();
+    await expect(client.getByRole("link", { name: "Tengo una duda" })).toBeVisible();
+    await expect(accept).toHaveCount(0);
+    await expectNoHorizontalOverflow(client);
+
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "sent" } })).ok()).toBe(true);
+    await client.reload();
+    await expect(accept.first()).toBeVisible();
+  });
+
   test("a lost or expired quote can no longer be accepted", async ({ client, request, allowConsole }) => {
     allowConsole.push(/status of 400/);
     const overdue = await sent(request);

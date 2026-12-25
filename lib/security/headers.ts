@@ -15,7 +15,7 @@ export function frameAncestors(env: Record<string, string | undefined> = process
  * CSP compatible with the Next App Router without nonces: Next injects inline scripts to
  * hydrate, which is why script-src has 'unsafe-inline'. React escapes all the text
  * that comes from the user or the AI, and dangerouslySetInnerHTML only carries our own constants
- * (the sidebar script in app/layout.tsx and the JSON-LD of lib/seo.ts), so the
+ * (the scripts in app/layout.tsx and the JSON-LD of lib/seo.ts), so the
  * XSS risk is left in what the CSP does close: scripts and connections to other domains,
  * plugins, <base> and form submission to other sites.
  */

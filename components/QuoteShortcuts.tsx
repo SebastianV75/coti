@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { money2 } from "@/lib/format";
 import { balanceOf } from "@/lib/job-progress";
-import type { QuoteStatus } from "@/lib/types";
+import type { Quote } from "@/lib/types";
 import { reminderMessage, type ReminderQuote } from "@/lib/follow-up";
 import { useRefresh } from "@/lib/client/refresh";
 import { changeStatus, paymentLink, useOrigin } from "@/lib/client/send";
+import { balanceReceived } from "@/components/quote-actions/balance-received";
 import { waLink } from "@/lib/whatsapp";
 
 /**
@@ -64,7 +65,7 @@ export function MarkPaidButton({
   name,
   children,
   ...button
-}: ButtonProps & { quote: { id: string; folio: string; status: QuoteStatus; total: number; deposit: number; client: { name: string } }; label?: string; name?: string }) {
+}: ButtonProps & { quote: Pick<Quote, "id" | "folio" | "status" | "total" | "extrasTotal" | "deposit"> & { client: { name: string } }; label?: string; name?: string }) {
   const refresh = useRefresh();
   const isBalance = quote.status === "finished";
   const [open, setOpen] = useState(false);
@@ -95,7 +96,7 @@ export function MarkPaidButton({
 
   async function confirm() {
     setSaving(true);
-    const r = await changeStatus(quote.id, isBalance ? "closed" : "deposit_paid");
+    const r = await (isBalance ? balanceReceived(quote.id, balanceOf(quote)) : changeStatus(quote.id, "deposit_paid"));
     setSaving(false);
     if (r.ok) {
       toast.success(isBalance ? "Saldo confirmado" : "Anticipo confirmado", {
@@ -104,6 +105,8 @@ export function MarkPaidButton({
       startRefresh(refresh);
     } else {
       toast.error(r.title, { description: r.detail });
+      // The balance may be another one: the next question has to ask about that.
+      if (isBalance) startRefresh(refresh);
     }
   }
 

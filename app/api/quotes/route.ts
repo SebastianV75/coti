@@ -6,9 +6,11 @@ import { businessFromApi, userAndBusinessFromApi } from "@/lib/session";
 import { runAgent } from "@/lib/agent";
 import { hasAI } from "@/lib/ai";
 import { AppError, toErrorResponse } from "@/lib/errors";
+import { todayList } from "@/lib/follow-up";
 import { PROGRESS_TYPE, streamProgress } from "@/lib/progress-stream";
 import { readMediaForm } from "@/lib/media-form";
 import { idempotencyKey } from "@/lib/schemas";
+import { isQuoteListFilter, pageQuotes, type QuoteListFilter } from "@/lib/search";
 import { guardAgentRun } from "@/lib/security/agent-guard";
 import type { AgentProgress, Quote } from "@/lib/types";
 
@@ -22,11 +24,47 @@ const running = new Map<string, Promise<Quote>>();
 const result = (quote: Quote) => ({ quote: { ...noCosts(quote), transcript: undefined }, demo: !hasAI() });
 const created = (quote: Quote) => NextResponse.json(result(quote));
 
+const MAX_PAGE_LIMIT = 100;
+const MAX_QUERY_LEN = 200;
+
+function parseBoundedInt(raw: string | null, fallback: number, min: number, max: number): number {
+  if (!raw) return fallback;
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
 export async function GET(req: NextRequest) {
   try {
     const business = await businessFromApi(req.headers);
-    // Only the summary; the detail is in /api/quotes/[id].
-    return NextResponse.json({ quotes: await listSummaries(business.id, business.validityDays) });
+    const all = await listSummaries(business.id, business.validityDays);
+    const params = req.nextUrl.searchParams;
+
+    if (params.get("view") === "today") {
+      const offset = parseBoundedInt(params.get("offset"), 0, 0, all.length);
+      const limit = parseBoundedInt(params.get("limit"), 20, 1, MAX_PAGE_LIMIT);
+      const today = todayList(all);
+      const items = today.slice(offset, offset + limit);
+      return NextResponse.json({
+        items,
+        total: today.length,
+        hasMore: offset + items.length < today.length,
+      });
+    }
+
+    const paged = params.has("limit") || params.has("offset") || params.has("status") || params.has("q");
+    if (!paged) {
+      // Only the summary; the detail is in /api/quotes/[id].
+      return NextResponse.json({ quotes: all });
+    }
+
+    const rawStatus = params.get("status");
+    const status: QuoteListFilter = isQuoteListFilter(rawStatus) ? rawStatus : "all";
+    const q = (params.get("q") ?? "").slice(0, MAX_QUERY_LEN);
+    const offset = parseBoundedInt(params.get("offset"), 0, 0, all.length);
+    const limit = parseBoundedInt(params.get("limit"), 50, 1, MAX_PAGE_LIMIT);
+
+    return NextResponse.json(pageQuotes(all, { status, q, offset, limit }));
   } catch (err) {
     return toErrorResponse(err, "GET /api/quotes");
   }

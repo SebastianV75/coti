@@ -4,6 +4,7 @@ import { listCatalog } from "@/lib/catalog-store";
 import { reviewRows, rowsAsList, type DraftRow } from "@/lib/price-rows";
 import { parsePastedList } from "@/lib/pasted-list";
 import { readPrice, spokenAmounts } from "@/lib/read-prices";
+import { VoiceError } from "@/lib/errors";
 import { transcribeAudio } from "@/lib/transcribe";
 import { account, request, setupDb } from "./helpers";
 
@@ -118,7 +119,7 @@ describe("POST /api/catalogo/leer", () => {
   });
 
   it("drops a price that was not said in the dictation", async () => {
-    vi.mocked(transcribeAudio).mockResolvedValue({ text: "Pintura interior, metro, noventa y cinco. Resane no sé cuánto.", engine: "groq" });
+    vi.mocked(transcribeAudio).mockResolvedValue({ text: "Pintura interior, metro, noventa y cinco. Resane no sé cuánto." });
     answer([
       { concept: "Pintura interior", unit: "m²", price: "95", category: "Pintura" },
       { concept: "Resane", unit: "m²", price: "120", category: "Pintura" },
@@ -142,9 +143,9 @@ describe("POST /api/catalogo/leer", () => {
     await status(await send({ photos: photo() }), 422, /No encontré precios en la foto/);
     answer([{ concept: "Pin" }], "max_tokens");
     await status(await send({ photos: photo() }), 500, /por partes/);
-    vi.mocked(transcribeAudio).mockResolvedValueOnce({ text: "", engine: "groq" });
+    vi.mocked(transcribeAudio).mockResolvedValueOnce({ text: "" });
     await status(await send({ audio: audio() }), 422, /No se escuchó voz/);
-    vi.mocked(transcribeAudio).mockResolvedValueOnce({ text: "", engine: "none" });
+    vi.mocked(transcribeAudio).mockRejectedValueOnce(new VoiceError("Tu nota de voz.", 502));
     await status(await send({ audio: audio() }), 503, /Intenta con una foto/);
 
     vi.stubEnv("COTI_MAX_AGENT_RUNS_PER_HOUR", "0");

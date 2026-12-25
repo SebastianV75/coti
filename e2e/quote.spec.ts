@@ -1,6 +1,6 @@
 import { waPhone } from "../lib/whatsapp";
 import { ID, SEED } from "./seed";
-import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, mx2, openMoreActions, test } from "./base";
+import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, mx2, openMoreActions, test, together } from "./base";
 
 const sent = SEED.find((q) => q.id === ID.enviada)!;
 const draft = SEED.find((q) => q.id === ID.borrador)!;
@@ -144,6 +144,50 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await expect(page.getByText("Anticipo cobrado")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await expectStatus(request, q.id, "deposit_paid");
+  });
+
+  test("a yes marked by mistake is corrected, edited and accepted for real", { tag: "@mobile" }, async ({ page, client, context, request, allowConsole }) => {
+    allowConsole.push(/ERR_INTERNET_DISCONNECTED/);
+    const q = await createQuote(request);
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { status: "sent" } })).ok()).toBe(true);
+    await page.goto(`/cotizacion/${q.id}`);
+    await page.getByRole("button", { name: "Me dijo que sí" }).click();
+    await expect(page.getByRole("button", { name: "Editar cotización" })).toHaveCount(0);
+    await expectStatus(request, q.id, "accepted");
+
+    const correct = page.getByRole("button", { name: "Todavía no me dice que sí" });
+    const notice = page.getByRole("alertdialog");
+    await openMoreActions(page);
+    await expectNoHorizontalOverflow(page);
+    await correct.click();
+    await context.setOffline(true);
+    await notice.getByRole("button", { name: "Sí, corregir" }).click();
+    await expect(page.getByText(/Sin conexión/).first()).toBeVisible();
+    await expect(page.getByText("Pídele el anticipo y márcalo cuando llegue.")).toBeVisible();
+    await context.setOffline(false);
+    await openMoreActions(page);
+    await correct.click();
+    await notice.getByRole("button", { name: "Sí, corregir" }).click();
+    await expect(page.getByRole("button", { name: "Me dijo que sí" })).toBeVisible();
+    await expectStatus(request, q.id, "sent");
+
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await editor.getByLabel(/^Precio por m² de Impermeabilizante/).fill("180");
+    await editor.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    await page.getByRole("button", { name: "Historial" }).click();
+    await expect(page.getByText("Corregiste: todavía no te decía que sí", { exact: true })).toBeVisible();
+
+    // Now it is the client who says yes: that one is not the owner's to undo.
+    await client.goto(`/pagar/${q.id}`);
+    await client.getByRole("button", { name: "Acepto la cotización" }).click();
+    await expectStatus(request, q.id, "accepted");
+    await page.reload();
+    await expect(page.getByText(/Tu cliente la aceptó desde su link/).first()).toBeVisible();
+    await openMoreActions(page);
+    await expect(page.getByRole("button", { name: "Marcar perdida" })).toBeVisible();
+    await expect(correct).toHaveCount(0);
   });
 
   test("sent by WhatsApp but not saved: it says so and is marked without opening WhatsApp again", async ({ page, request, allowConsole }) => {
@@ -362,6 +406,60 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const end = await page.getByRole("main").evaluate((m) => m.getBoundingClientRect().bottom);
     expect(end).toBeLessThanOrEqual((await bar.evaluate((b) => b.getBoundingClientRect().top)) + 1);
+  });
+
+  test("Más acciones stays open when a new total arrives, and editing refreshes before closing", { tag: "@mobile" }, async ({ page, request, isMobile }) => {
+    test.skip(!isMobile, "“Más acciones” only exists on phones");
+    const q = await createQuote(request);
+    await page.goto(`/cotizacion/${q.id}`);
+
+    // A refresh bringing a new total must not close "Más acciones" while the person is using it.
+    await openMoreActions(page);
+    const more = page.getByRole("dialog", { name: "Más acciones" });
+    await expect(more.getByRole("button", { name: "Ajustar total" })).toBeVisible();
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { discount: { type: "total", value: 18000 } } })).ok()).toBe(true);
+    const refreshed = page.waitForResponse(
+      (r) => r.url().includes(`/cotizacion/${q.id}`) && (Boolean(r.request().headers()["rsc"]) || r.url().includes("_rsc="))
+    );
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await refreshed;
+    // The new total committed inside the sheet without closing it.
+    await expect(more.getByRole("button", { name: "Cambiar descuento" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(more).toHaveCount(0);
+
+    // Saving from the editor waits for the refreshed quote, so opening "Más acciones" → "Ajustar total" right away uses the new total and version.
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await editor.getByLabel(/^Precio por m² de Impermeabilizante/).fill("180");
+
+    let releaseRsc = () => {};
+    const holdRsc = new Promise<void>((r) => (releaseRsc = r));
+    let rscRequested = () => {};
+    const gotRsc = new Promise<void>((r) => (rscRequested = r));
+    await page.route(`**/cotizacion/${q.id}*`, async (route) => {
+      const req = route.request();
+      if (!req.headers()["rsc"] && !req.url().includes("_rsc=")) return route.continue();
+      rscRequested();
+      await holdRsc;
+      await route.continue();
+    });
+
+    await editor.getByRole("button", { name: "Guardar", exact: true }).click();
+    await gotRsc;
+    await expect(editor).toBeVisible();
+    releaseRsc();
+    await expect(editor).toHaveCount(0);
+    await page.unroute(`**/cotizacion/${q.id}*`);
+
+    await openMoreActions(page);
+    await page.getByRole("button", { name: "Ajustar total" }).click();
+    const adjust = page.getByRole("dialog", { name: "Ajustar total" });
+    await adjust.getByLabel("Lo que paga tu cliente, con IVA").fill("15000");
+    await adjust.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Documento de la cotización" })).toContainText(together("Total", mx2(15000)));
+    expect((await getQuote(request, q.id)).total).toBe(15000);
   });
 
   test("go back to the dashboard from the quote", async ({ page }) => {

@@ -1,4 +1,9 @@
-/** Runs in the browser before hydrating. Analytics, session recording and errors. */
+/**
+ * Runs in the browser before hydrating. Functions missing on older phones, "Atrás" on open sheets, analytics,
+ * session recording and errors.
+ */
+import "@/lib/client/old-phones";
+import "@/lib/client/back-closes";
 import { setPostHogClient } from "@/lib/client/analytics";
 import { cleanProperties, hideAttribute, noIds } from "@/lib/client/analytics-privacy";
 

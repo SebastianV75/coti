@@ -14,6 +14,7 @@ The person using it quotes with a phone in hand, in full sun and sometimes weari
 - **Plain Spanish.** "Mándasela por WhatsApp", not "Compartir recurso". Errors say what to do.
 - **Little text.** At most one help line per card or field, and only if it prevents an error, explains a state or is legal. Whatever is rarely used (the account conditions, the transcript, the WhatsApp message) goes closed inside a `Collapsible`.
 - **The frequent thing first.** If a screen already has its list, the form to add is closed (open only when the list is empty). A list that does not fit on one phone screen gets a search box.
+- **Large text is common.** With the phone's text at 200 %, buttons and bars are read whole: a label goes to another line or its box stacks, and in the bars, where there is no other line, it grows only as far as the width allows (`min(…, Nvw)`). In the bar of a quote the icons go first and then the next step takes its own row; the page reserves the height the bar really has (`--action-bar`). In "Hoy" the client's name takes its own row and the amount the next, whole. On tablets the sections go below the logo (`large-text:`). A total is never split: its size comes from its length (`wholeAmount`). `e2e/large-text.spec.ts` checks it.
 - **Bad signal is the norm.** Without a connection, `Offline` announces it under the bar and what was typed is not lost.
 
 There is only light mode.
@@ -25,6 +26,7 @@ What the client receives (`/pagar/[id]` and the preview image of the link) belon
 - **Their name is the largest at the top**, with their city and phone. Coti signs at the foot of the page, small: "Hecha con Coti". The preview image only carries the business. The copies the contractor sees (`QuoteTicket`, `QuoteInProgress`) start the same way.
 - **The way to accept is always in sight.** While the accept button is further down, `AcceptBar` shows the total and takes the client to it. It never accepts by itself: the deposit and the conditions are read first.
 - **Once accepted, first what is paid.** The deposit, the CLABE and the reference to copy and the button for the receipt go before the paper; later, the start date or the balance. The paper with the breakdown stays below.
+- **An extra to accept goes before everything else**, each on its own ticket with its amount with IVA and how the account ends up. Only the first has the blue button; meanwhile the receipt button is `outline`. Extras with an answer go together in "Extras de su trabajo", and the original quote stays below as it was accepted.
 - **Warranty and payment terms** are on the paper, closed in a `Collapsible` before the accept button.
 
 ## App navigation
@@ -36,7 +38,7 @@ Once signed in, Coti is used like an app, not like a web page. Each screen is of
 | Section | Cotizaciones (`/`), Mis precios, Mi negocio, Ayuda | Only the logo at the top; at the bottom the bar with the sections and "Nueva" in the center | Fixed sidebar with the section marked; the section name above the content |
 | Detail or capture | A quote, Nueva cotización | "‹ Cotizaciones" at the top instead of the logo and no bottom bar: the screen is only for that task. A quote has "Editar" across from it | The same sidebar. A quote has "Todas las cotizaciones" above the title; on `/nueva` the "Nueva cotización" button is marked |
 
-- Between `sm` and `xl` (tablets, medium windows) the sections are tabs in the top bar, with "Nueva cotización" and the account.
+- Between `sm` and `xl` (tablets, medium windows) the sections are tabs in the top bar, with "Nueva cotización" and the account. Each section always fits on one line: below `md` the button only shows "Nueva", and a long business name is cut with an ellipsis.
 - `TopBar` builds all the bars: `active` marks the section and `back` turns the screen into a detail screen.
 - **Title = section name.** A section's `h1` says where you are ("Mis precios") and the line below says what it is for. Task screens may name the task ("Cuéntale el trabajo a Coti.").
 - **"Nueva" in the bar.** On phones it goes in the center of the section bar, solid ink (`inverse`), so it never covers an amount nor competes with the blue button. Five places fit because the names are shortened there: Inicio, Precios, Negocio. The screen reader still hears the full name, which starts with or contains what is seen.
@@ -45,6 +47,7 @@ Once signed in, Coti is used like an app, not like a web page. Each screen is of
 - **One quote, one way in.** On `/nueva` the microphone is the center of the screen; writing and photos go below, in one card, without step numbers: any of the three is enough. The example is a plain line above.
 - **Anything pinned to the bottom** is raised by `--app-bar` (the height of the section bar plus the safe area): the save bar (`max-sm:bottom-(--app-bar)`), the notices and the page's final padding. On a quote it is the height of its actions bar, and on the other screens without a section bar, 0.
 - **On phones the document goes before the actions.** A quote (`/cotizacion/[id]`) opens with the name, what comes next and the ticket. The actions go in a bar fixed to the bottom (`data-slot="action-bar"`): the blue one, at most one secondary, and "Más", with words and not dots, which opens a sheet with the rest. `Action` says which ones stay in the bar; the list is written once. A label that does not fit goes to a second line, it is never cut. From `lg` everything is in the card next to the ticket.
+- **"Atrás" closes what is open.** With a `Sheet` or an `AlertDialog` open, the phone's back button closes only the one on top, like Escape. Both already do it (`lib/client/back-closes.ts`); screens add nothing.
 - **Safe areas.** The top bar adds `env(safe-area-inset-top)` and the bottom one `env(safe-area-inset-bottom)`.
 
 ### Desktop
@@ -121,6 +124,7 @@ Before creating something, check whether it already exists:
 | Field | `Field` + `FieldLabel` + `Input`, `Textarea` or `NativeSelect` |
 | Field error | `FieldError`, with `aria-invalid` on the field |
 | Hidden detail | `Collapsible`, not `<details>` |
+| Not losing what was typed in a form when the page closes | `useUnsaved` (`lib/client/unsaved.ts`), with an `Alert` that says it was recovered. It is kept per user, and signing out asks about it |
 | Confirming something that cannot be undone | `AlertDialog`, not `window.confirm` |
 | In-page notice / floating notice | `Alert` / `toast` |
 | Empty list | `Empty` |
@@ -154,4 +158,4 @@ Before creating something, check whether it already exists:
 
 ## Before finishing
 
-`pnpm lint`, `pnpm typecheck` and `pnpm test`. If the interface changed, also `pnpm test:e2e`, which includes accessibility on desktop and phone.
+`pnpm lint`, `pnpm typecheck` and `pnpm test`. If the interface changed, also the E2E specs of that flow and `e2e/a11y.spec.ts`, on desktop and phone.

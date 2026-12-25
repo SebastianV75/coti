@@ -1,32 +1,8 @@
-import { PDFArray, PDFDocument, PDFRawStream, StandardFonts, decodePDFRawStream, type PDFRef } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildQuotePdf } from "@/lib/pdf";
 import { BUSINESS, makeQuote } from "./helpers";
-
-type PageContent = { text: string; positions: { x: number; y: number }[] };
-
-/** Content of each page: the drawn text and the (x, y) position of each fragment. */
-async function pagesContent(bytes: Uint8Array): Promise<PageContent[]> {
-  const doc = await PDFDocument.load(bytes);
-  return doc.getPages().map((page) => {
-    const contents = page.node.Contents();
-    const refs = contents instanceof PDFArray ? contents.asArray() : [contents];
-    const raw = refs
-      .map((ref) => {
-        const stream = doc.context.lookup(ref as PDFRef);
-        return stream instanceof PDFRawStream
-          ? Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1")
-          : "";
-      })
-      .join("\n");
-    const positions = [...raw.matchAll(/1 0 0 1 (-?[\d.]+) (-?[\d.]+) Tm/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
-    // pdf-lib writes each text as <hex> Tj: it is decoded to latin1 so it can be searched.
-    const text = [...raw.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)]
-      .map((m) => Buffer.from(m[1], "hex").toString("latin1"))
-      .join("\n");
-    return { text, positions };
-  });
-}
+import { pagesContent } from "./pdf-content";
 
 const item = (description: string, quantity: number, unitPrice: number) => ({
   description,
@@ -214,6 +190,37 @@ describe("buildQuotePdf", () => {
     });
   });
 
+  describe("quote the client can no longer accept", () => {
+    const NOTICE = "Esta cotizaci\xf3n ya no est\xe1 vigente.";
+    const old = new Date(Date.now() - (BUSINESS.validityDays + 2) * 86_400_000).toISOString();
+    const url = { business: BUSINESS, baseUrl: "https://coti.example.com" };
+
+    it.each([
+      ["lost", { status: "lost" }],
+      ["expired", { status: "sent", createdAt: old }],
+    ])("%s: says so and does not invite to accept it, with or without the app's address", async (_, over) => {
+      for (const options of [url, { business: BUSINESS, baseUrl: "" }]) {
+        const [p1] = await pagesContent(await buildQuotePdf(makeQuote(over), options));
+        // In the deposit box and in the terms.
+        expect(p1.text.split(NOTICE)).toHaveLength(3);
+        expect(p1.text).toContain("Ya no est\xe1 vigente");
+        expect(p1.text).not.toMatch(/Acepte la|\/pagar\/|link para aceptarla|V\xe1lida hasta|es v\xe1lida por/);
+      }
+    });
+
+    it.each([
+      ["sent and still valid", { status: "sent" }, "Acepte la cotizaci\xf3n aqu\xed:"],
+      // Accepting closes the deal: its validity no longer counts, same as in the client link.
+      ["accepted, past its validity", { status: "accepted", createdAt: old }, "Aceptada. C\xf3mo dar el anticipo:"],
+      ["deposit paid, past its validity", { status: "deposit_paid", createdAt: old }, "Anticipo pagado"],
+    ])("%s: stays the same", async (_, over, text) => {
+      const [p1] = await pagesContent(await buildQuotePdf(makeQuote(over), url));
+      expect(p1.text).toContain(text);
+      expect(p1.text).toContain("V\xe1lida hasta el");
+      expect(p1.text).not.toContain("vigente");
+    });
+  });
+
   describe("quote with the deposit paid", () => {
     const q = makeQuote({ id: "pagada-1", status: "deposit_paid", paidAt: new Date().toISOString() });
 
@@ -314,6 +321,33 @@ describe("buildQuotePdf", () => {
       const pages = await pagesContent(await buildQuotePdf(q, { business: BUSINESS }));
       for (const p of pages) for (const { x } of p.positions) expect(x).toBeLessThan(595.28);
     });
+  });
+
+  it("a long start text stays inside the «Trabajo» column", async () => {
+    const start = async (timing: string) => {
+      const q = makeQuote();
+      const [p1] = await pagesContent(await buildQuotePdf({ ...q, job: { ...q.job, timing } }, { business: BUSINESS }));
+      const lines = p1.text.split("\n");
+      const from = lines.findIndex((l) => l.startsWith("Inicio:"));
+      return lines.slice(from, lines.indexOf("CONCEPTO"));
+    };
+    const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    const sentence = "Cuando el cliente entregue el local vacio, con la luz y el agua conectadas, y ya este en la obra todo el material pedido";
+    expect(sentence).toHaveLength(120);
+    for (const timing of [sentence, "x".repeat(120)]) {
+      const lines = await start(timing);
+      expect(lines.length).toBeGreaterThan(1);
+      expect(lines.join("").replace(/\s/g, "")).toBe(`Inicio:${timing}`.replace(/\s/g, ""));
+      // The column goes from 324 to the right margin, 551.28.
+      for (const l of lines) expect(font.widthOfTextAtSize(l, 9.5)).toBeLessThanOrEqual(227.28);
+    }
+    expect(await start("La próxima semana")).toEqual(["Inicio: La pr\xf3xima semana"]);
+  });
+
+  it("writes the business phone like the client's", async () => {
+    const [p1] = await pagesContent(await buildQuotePdf(makeQuote(), { business: { ...BUSINESS, phone: "5500000001" } }));
+    expect(p1.text).toContain("Tel. 55 0000 0001");
+    expect(p1.text).toContain("Tel. 33 1234 5678");
   });
 
   it("works without concepts or notes", async () => {

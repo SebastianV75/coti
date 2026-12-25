@@ -183,7 +183,7 @@ describe("parseQuoteForm", () => {
   });
 
   it("rejects notes that are too long (400)", () => {
-    expectError(() => parseQuoteForm(form([["note", "x".repeat(MAX_NOTE_CHARS + 1)]])), 400, /caracteres/);
+    expectError(() => parseQuoteForm(form([["note", "x".repeat(MAX_NOTE_CHARS + 1)]])), 400, /2000 caracteres\. Recórtala\.$/);
   });
 
   it("rejects fields with the wrong type (400)", () => {

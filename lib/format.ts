@@ -8,32 +8,52 @@ function toDate(iso: string): Date | null {
 /**
  * Formatters are created only once: creating one costs about 50 times more than using it
  * (22–48 µs versus 0.4–0.8 µs), and the dashboard and the PDF format hundreds of amounts and dates.
+ *
+ * Grouping is off. Chromium 90's `es-MX` data only inserts the thousands comma from five digits,
+ * so `$8676.80` reached old phones. `useGrouping: "always"` is ignored there. We add the comma
+ * ourselves so Node and every browser print the same text.
  */
 const PESOS = new Intl.NumberFormat("es-MX", {
   style: "currency",
   currency: "MXN",
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
+  useGrouping: false,
 });
-const PESOS_CENTS = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 });
-const THOUSANDS = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 });
-const QUANTITY = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 });
+const PESOS_CENTS = new Intl.NumberFormat("es-MX", {
+  style: "currency",
+  currency: "MXN",
+  minimumFractionDigits: 2,
+  useGrouping: false,
+});
+const THOUSANDS = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1, useGrouping: false });
+const QUANTITY = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2, useGrouping: false });
+
+/** Inserts the thousands comma in the first integer run (`8676.80` → `8,676.80`). */
+function withThousands(formatted: string): string {
+  return formatted.replace(/\d+/, (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ","));
+}
 
 export function money(n: number, compact = false): string {
   if (!Number.isFinite(n)) return DASH;
-  if (compact && Math.abs(n) >= 1000) return `$${THOUSANDS.format(n / 1000)}k`;
-  return PESOS.format(n);
+  if (compact && Math.abs(n) >= 1000) return `$${withThousands(THOUSANDS.format(n / 1000))}k`;
+  return withThousands(PESOS.format(n));
 }
 
 export function money2(n: number): string {
   if (!Number.isFinite(n)) return DASH;
-  return PESOS_CENTS.format(n);
+  return withThousands(PESOS_CENTS.format(n));
+}
+
+/** A unit price for reading: whole pesos stay short and one with cents shows them. */
+export function moneyExact(n: number): string {
+  return Number.isInteger(round2(n)) ? money(n) : money2(n);
 }
 
 /** Quantity for reading: thousands with a comma and up to two decimals. */
 export function number(n: number): string {
   if (!Number.isFinite(n)) return DASH;
-  return QUANTITY.format(n);
+  return withThousands(QUANTITY.format(n));
 }
 
 /**
