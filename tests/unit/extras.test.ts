@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as quoteRoute from "@/app/api/quotes/[id]/route";
@@ -10,6 +11,7 @@ import { acceptExtraByClient, acceptExtraVerbally, cancelExtra, createExtra, lis
 import { reminderMessage } from "@/lib/follow-up";
 import { round2 } from "@/lib/format";
 import { balanceOf, historyOf, jobTotal, receivedOf } from "@/lib/job-progress";
+import { forClient } from "@/lib/profit";
 import { clientVersion, getPublicQuote, getPublicQuoteWithBusiness, insertQuote, listSummaries, recordVisit } from "@/lib/quote-store";
 import type { Quote } from "@/lib/types";
 import { account, createAccount, ctxId, makeQuote, readStored, request, save, setupDb } from "./helpers";
@@ -304,8 +306,10 @@ describe("marking the balance", () => {
 
 it("a link opened before the extras existed keeps its version", async () => {
   const q = accepted();
-  const { extrasTotal: _, ...old } = q;
-  expect(clientVersion(q)).toBe(clientVersion(old as Quote));
+  // How the version was worked out before.
+  const { extrasTotal, ...seen } = forClient(q);
+  expect(extrasTotal).toBe(0);
+  expect(clientVersion(q)).toBe(createHash("sha256").update(JSON.stringify({ ...seen, status: undefined })).digest("base64url"));
   expect(clientVersion({ ...q, extrasTotal: 1 })).not.toBe(clientVersion(q));
 });
 
