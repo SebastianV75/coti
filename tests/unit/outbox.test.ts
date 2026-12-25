@@ -443,12 +443,36 @@ describe("outbox", () => {
       expect(disk.size).toBe(0);
     });
 
+    it("a second deletion under way still holds the answer if the first one fails", async () => {
+      const outbox = await turnedDown();
+      let respond: (res: Response) => void = () => {};
+      server.mockReturnValueOnce(new Promise((r) => (respond = r)));
+      const sent = outbox.deliver("k1");
+      erased = Promise.reject(new Error("Not saved"));
+      const first = outbox.eraseLocalWork();
+      let finish = () => {};
+      erased = new Promise((r) => (finish = r));
+      const second = outbox.eraseLocalWork();
+      await expect(first).rejects.toThrow("Not saved");
+      respond(answer(500, unheard));
+      await vi.advanceTimersByTimeAsync(0);
+      finish();
+      await Promise.all([second, sent]);
+      expect(disk.size).toBe(0);
+    });
+
     it("if the phone could not delete it, the failure that arrived meanwhile is remembered", async () => {
       const outbox = await turnedDown();
-      server.mockResolvedValueOnce(answer(500, { error: "La IA no respondió." }));
-      erased = Promise.reject(new Error("Not saved"));
+      let respond: (res: Response) => void = () => {};
+      server.mockReturnValueOnce(new Promise((r) => (respond = r)));
       const sent = outbox.deliver("k1");
-      await expect(outbox.eraseLocalWork()).rejects.toThrow("Not saved");
+      let fail: (err: Error) => void = () => {};
+      erased = new Promise((_, r) => (fail = r));
+      const erasing = outbox.eraseLocalWork();
+      respond(answer(500, { error: "La IA no respondió." }));
+      await vi.advanceTimersByTimeAsync(0);
+      fail(new Error("Not saved"));
+      await expect(erasing).rejects.toThrow("Not saved");
       await sent;
       expect(disk.get("outbox-failure/b1/k1")).toMatchObject({ message: "La IA no respondió." });
     });

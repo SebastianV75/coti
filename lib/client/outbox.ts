@@ -401,7 +401,10 @@ export async function localWork(): Promise<{ pending: number; unsaved: number; d
 export async function eraseLocalWork(): Promise<void> {
   const business = owner;
   if (!business) return;
-  erasing = erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]).then(() => update(NONE));
-  await erasing.finally(() => (erasing = null));
+  const mine = erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]).then(() => update(NONE));
+  erasing = mine;
+  await mine.finally(() => {
+    if (erasing === mine) erasing = null;
+  });
   tabs?.postMessage(business);
 }
