@@ -1,5 +1,5 @@
 import { track } from "@/lib/client/analytics";
-import { forgetUnfinished } from "@/components/new-quote/unfinished";
+import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
 import { erase, readAll, whenErased, write } from "@/lib/client/local-db";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
@@ -213,8 +213,12 @@ export function send(
   onProgress = follow;
   update([...items.filter((i) => i.key !== shipment.key), { ...shipment, sending: true }]);
   backups.set(shipment.key, draftKeys);
+  const forgetSent = draftKeys.length > 0 ? notedSoFar(business) : null;
   write([[recordKey(business, shipment.key), shipment], ...draftKeys.map((k): [string, undefined] => [k, undefined])]).then(
-    () => forgetBackup(shipment.key),
+    () => {
+      forgetBackup(shipment.key);
+      forgetSent?.();
+    },
     () => change(shipment.key, { unsaved: true })
   );
   return deliver(shipment.key);

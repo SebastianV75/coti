@@ -770,6 +770,57 @@ describe("from the draft to the outbox", () => {
   }
   const draft = { photos: [photo], audio: null, note: captured.note };
 
+  describe("with /nueva open in two tabs, on a phone that is slow to save", () => {
+    const added = "Impermeabilizar azotea y la bardita";
+    /** The other tab noted a change to the note and was closed before the phone saved it. */
+    async function closedTab(note: string) {
+      const { noteUnfinished } = await import("@/components/new-quote/unfinished");
+      noteUnfinished("b1", { note });
+    }
+    const reopened = async () => (await loadBoth()).capture.readDraft();
+
+    it("what was noted before the draft was sent does not bring it back", async () => {
+      const modules = await loadBoth();
+      await modules.capture.saveCapture(captured);
+      await closedTab(added);
+      nav.onLine = false;
+      await generate(modules, draft);
+      expect(await reopened()).toBeNull();
+      expect([...local.values()]).toEqual([]);
+    });
+
+    it("a note written after sending is kept", async () => {
+      const modules = await loadBoth();
+      await modules.capture.saveCapture(captured);
+      await closedTab(added);
+      nav.onLine = false;
+      await generate(modules, draft);
+      await closedTab("Pintar la barda");
+      expect(await reopened()).toMatchObject({ note: "Pintar la barda" });
+    });
+
+    it("also if it was written while the shipment was still being saved", async () => {
+      const modules = await loadBoth();
+      await modules.capture.saveCapture(captured);
+      await closedTab(added);
+      nav.onLine = false;
+      const sent = generate(modules, draft);
+      await closedTab("Pintar la barda");
+      await sent;
+      expect(await reopened()).toMatchObject({ note: "Pintar la barda" });
+    });
+
+    it("if the shipment does not fit, what was noted stays", async () => {
+      const modules = await loadBoth();
+      await modules.capture.saveCapture(captured);
+      await closedTab(added);
+      refuses = (k) => k.startsWith("outbox/");
+      nav.onLine = false;
+      await generate(modules, draft);
+      expect(await reopened()).toMatchObject({ note: added });
+    });
+  });
+
   it("the draft leaves the phone in the same write that saves the shipment", async () => {
     const modules = await loadBoth();
     await modules.capture.saveCapture(captured);
