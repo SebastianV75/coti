@@ -18,10 +18,10 @@
     "db:generate": "drizzle-kit generate"
   },
   "browserslist": [
-    "chrome 64",
-    "edge 79",
+    "chrome 90",
+    "edge 90",
     "firefox 67",
-    "opera 51",
+    "opera 76",
     "safari 12"
   ],
   "dependencies": {

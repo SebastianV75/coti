@@ -4,6 +4,7 @@ import { ESLint } from "eslint";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { idempotencyKey } from "@/lib/schemas";
 import postcssConfig from "@/postcss.config.mjs";
+import { browserslist } from "../../package.json";
 
 const REMOVED: [object, string][] = [
   [Crypto.prototype, "randomUUID"],
@@ -46,6 +47,16 @@ describe("on a phone without the newer functions", () => {
 
   it("zod finds the BigInt it calls while loading", () => {
     expect(() => BigInt("-9223372036854775808")).not.toThrow();
+  });
+});
+
+describe("the oldest browsers in browserslist", () => {
+  // Tried with the real versions. Up to Chromium 70 there is no `globalThis` and no script runs. In 84 and 88 the quote
+  // is never generated. 90 completes every step. Opera 76 is Chromium 90. Before lowering these, open Coti in that version.
+  it.each([["chrome", 90], ["edge", 90], ["opera", 76]])("%s is not promised before %i, where Coti does not work", (name, oldest) => {
+    const versions = browserslist.filter((entry) => entry.startsWith(`${name} `)).map((entry) => Number(entry.split(" ")[1]));
+    expect(versions).toHaveLength(1);
+    expect(versions[0]).toBeGreaterThanOrEqual(oldest);
   });
 });
 
