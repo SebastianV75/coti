@@ -347,6 +347,33 @@ describe("buildQuotePdf", () => {
     });
   });
 
+  it("a long start text stays inside the «Trabajo» column", async () => {
+    const start = async (timing: string) => {
+      const q = makeQuote();
+      const [p1] = await pagesContent(await buildQuotePdf({ ...q, job: { ...q.job, timing } }, { business: BUSINESS }));
+      const lines = p1.text.split("\n");
+      const from = lines.findIndex((l) => l.startsWith("Inicio:"));
+      return lines.slice(from, lines.indexOf("CONCEPTO"));
+    };
+    const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    const sentence = "Cuando el cliente entregue el local vacio, con la luz y el agua conectadas, y ya este en la obra todo el material pedido";
+    expect(sentence).toHaveLength(120);
+    for (const timing of [sentence, "x".repeat(120)]) {
+      const lines = await start(timing);
+      expect(lines.length).toBeGreaterThan(1);
+      expect(lines.join("").replace(/\s/g, "")).toBe(`Inicio:${timing}`.replace(/\s/g, ""));
+      // The column goes from 324 to the right margin, 551.28.
+      for (const l of lines) expect(font.widthOfTextAtSize(l, 9.5)).toBeLessThanOrEqual(227.28);
+    }
+    expect(await start("La próxima semana")).toEqual(["Inicio: La pr\xf3xima semana"]);
+  });
+
+  it("writes the business phone like the client's", async () => {
+    const [p1] = await pagesContent(await buildQuotePdf(makeQuote(), { business: { ...BUSINESS, phone: "5500000001" } }));
+    expect(p1.text).toContain("Tel. 55 0000 0001");
+    expect(p1.text).toContain("Tel. 33 1234 5678");
+  });
+
   it("works without concepts or notes", async () => {
     const bytes = await buildQuotePdf(makeQuote({ items: [], subtotal: 0, iva: 0, total: 0, deposit: 0 }), { business: BUSINESS });
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
