@@ -12,7 +12,7 @@ import { suggestClients, type PreviousClient } from "@/lib/previous-clients";
 import { TEXT_LIMITS } from "@/lib/security/sanitize-read";
 import { parseAmount } from "@/lib/catalog-limits";
 import { patchQuote } from "@/lib/client/api";
-import { mxPhone, unitPlural } from "@/lib/format";
+import { mxPhone, number, unitPlural } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup } from "@/components/ui/field";
@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { ButtonFaces } from "@/components/ui/button-faces";
 
-const fmt = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
+const fmt = (n: number) => number(n);
 
 /** "ml" reads as milliliters; when asking it is written in full (in the catalog they are linear meters). */
 const clearUnit = (quantity: number, unit: string) =>

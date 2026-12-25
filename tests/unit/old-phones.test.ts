@@ -178,6 +178,13 @@ describe("the styles on old phones", () => {
     expect([...hasFallback].some((s) => s.includes(".roll-digit"))).toBe(true);
   });
 
+  // The enter animation sets transform and would wipe the dialog's centering transform on Chrome < 104.
+  it("keeps the confirm dialog centered while it enters on browsers without translate", async () => {
+    const { css } = await compileCss();
+    expect(css).toMatch(/@keyframes alert-dialog-enter\s*\{[\s\S]*?translate\(-50%,\s*-50%\)/);
+    expect(css).toMatch(/animation-name:\s*alert-dialog-enter/);
+  });
+
   // Chrome < 108 and Safari < 15.4 ignore dvh/svh/lvh: tall sheets grow past the top of the screen and cannot scroll.
   it("provides vh fallbacks for dvh, svh and lvh", async () => {
     const { root } = await compileCss();
