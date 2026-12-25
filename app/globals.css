@@ -292,8 +292,11 @@
 /* Goes inside a @container: it grows with the width of its column, not with the screen's. */
 @utility type-hero {
   font-family: var(--font-display);
-  font-size: 2.5rem; /* Safari before 16 and Firefox before 110 do not know `cqi`. */
-  font-size: clamp(2.5rem, 10.5cqi, 5rem);
+  font-size: 2.5rem;
+  /* Safari before 16 and Firefox before 110 do not know `cqi`. In one block the build drops the plain size. */
+  @supports (width: 1cqi) {
+    font-size: clamp(2.5rem, 10.5cqi, 5rem);
+  }
   font-weight: 800;
   line-height: 0.92;
   letter-spacing: -0.055em;
