@@ -1,4 +1,4 @@
-import { startsWithTitle } from "./client-details";
+import { splitTitle, startsWithTitle } from "./client-details";
 import { dayText, money2 } from "./format";
 import { balanceOf, jobTotal } from "./job-progress";
 import { adviceFor } from "./quote-views";
@@ -231,18 +231,33 @@ const SURNAME_PARTICLE = /^(?:del|de(?: (?:las?|los))?) (?=\S)/;
 /** "S.A. de C.V.", "S. de R.L."; "S.C." and "A.C." only at the end, because they could be initials. */
 const COMPANY_TYPE = /\bs\.?a\.?\b|\bde c\.?v\.?\b|\bs\.? ?de ?r\.? ?l\b|\b[sa]\.? ?c\.?$/;
 
+/** Whether the client is a building, company, institution, group or development rather than a person. */
+export function isNotPerson(name: string): boolean {
+  const n = (name ?? "").trim().replace(/\s+/g, " ");
+  if (!n) return false;
+  const plain = n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return NOT_A_PERSON.test(plain) || COMPANY_TYPE.test(plain) || PLACE_WITH_DE.test(plain);
+}
+
+/** First name or compound surname ("de la Torre Ruiz" → "de la Torre", "Laura Mendoza" → "Laura"). */
+export function leadingNameUnit(text: string): string {
+  const n = text.trim().replace(/\s+/g, " ");
+  if (!n) return "";
+  const plain = n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const particle = plain.match(SURNAME_PARTICLE)?.[0].trim().split(" ").length ?? 0;
+  return n.split(" ").slice(0, particle + 1).join(" ");
+}
+
 /**
  * "Roberto Salas" → "Roberto"; "Sr. Roberto Salas" → "Sr. Roberto"; "Sra. de la Torre" keeps its whole surname;
  * one that is not a person ("Condominio Las Torres") is left whole.
  */
 export function greetingName(name: string): string {
   const n = (name ?? "").trim().replace(/\s+/g, " ");
-  if (!n) return "";
-  const plain = n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (NOT_A_PERSON.test(plain) || COMPANY_TYPE.test(plain) || PLACE_WITH_DE.test(plain)) return n;
-  const title = startsWithTitle(n) ? 1 : 0;
-  const particle = plain.split(" ").slice(title).join(" ").match(SURNAME_PARTICLE)?.[0].trim().split(" ").length ?? 0;
-  return n.split(" ").slice(0, title + particle + 1).join(" ");
+  if (!n || isNotPerson(n)) return n;
+  const { title, rest } = splitTitle(n);
+  const unit = leadingNameUnit(rest);
+  return title ? `${title} ${unit}` : unit;
 }
 
 const GREETING = /^¡?(?:hola|buen(?:os|as)?\s+(?:d[ií]as?|tardes?|noches?)|estimad[oa]s?)[\s,]+/i;

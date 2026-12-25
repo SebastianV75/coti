@@ -77,6 +77,188 @@ describe("cambiarNombreEnMensaje", () => {
   it("warns with null if something of the previous name would remain", () => {
     expect(renameInMessage("Hola Sra. Mendoza, gracias.", "Sra. Laura Mendoza", "Lorena Díaz")).toBeNull();
     expect(renameInMessage("Hola Laura, familia Mendoza.", "Laura Mendoza", "Lorena Díaz")).toBeNull();
+    expect(renameInMessage("Hola Laura, familia Mendoza.", "Laura Mendoza", "Sra. Lorena Díaz")).toBeNull();
+    expect(renameInMessage("Hola Sra. Mendoza, gracias.", "Sra. Laura Mendoza", "Ing. Lorena Díaz")).toBeNull();
+    expect(renameInMessage("Hola Sr. Salas, gracias.", "Sr. Roberto Salas", "Ing. Carlos Vega")).toBeNull();
+  });
+
+  it.each([
+    // Add a title
+    [
+      "Hola Laura, le comparto lo de la azotea con refuerzo junto al tinaco.",
+      "Laura Mendoza",
+      "Sra. Laura Mendoza",
+      "Hola Sra. Laura, le comparto lo de la azotea con refuerzo junto al tinaco.",
+    ],
+    // Remove a title (first name, title + surname, and already without title)
+    [
+      "Hola Sra. Laura, le comparto lo de la azotea.",
+      "Sra. Laura Mendoza",
+      "Laura Mendoza",
+      "Hola Laura, le comparto lo de la azotea.",
+    ],
+    [
+      "Hola Sra. Mendoza, le comparto lo de la azotea.",
+      "Sra. Laura Mendoza",
+      "Laura Mendoza",
+      "Hola Laura, le comparto lo de la azotea.",
+    ],
+    [
+      "Hola Laura, le comparto lo de la azotea.",
+      "Sra. Laura Mendoza",
+      "Laura Mendoza",
+      "Hola Laura, le comparto lo de la azotea.",
+    ],
+    // Change title "Sr." to "Ing."
+    [
+      "Hola Sr. Roberto, le mando la pintura de la sala.",
+      "Sr. Roberto Salas",
+      "Ing. Roberto Salas",
+      "Hola Ing. Roberto, le mando la pintura de la sala.",
+    ],
+    [
+      "Hola Sr. Salas, le mando la pintura de la sala.",
+      "Sr. Roberto Salas",
+      "Ing. Roberto Salas",
+      "Hola Ing. Salas, le mando la pintura de la sala.",
+    ],
+    // Title plus surname correction
+    [
+      "Hola Laura, le mando lo de la barda.",
+      "Laura Mendosa",
+      "Sra. Laura Mendoza",
+      "Hola Sra. Laura, le mando lo de la barda.",
+    ],
+    [
+      "Hola Sra. Mendosa, le mando lo de la barda.",
+      "Sra. Laura Mendosa",
+      "Ing. Laura Mendoza",
+      "Hola Ing. Mendoza, le mando lo de la barda.",
+    ],
+    [
+      "Hola Sra. Laura, le mando lo de la barda.",
+      "Sra. Laura Mendosa",
+      "Sra. Laura Mendoza",
+      "Hola Sra. Laura, le mando lo de la barda.",
+    ],
+    // Names with "de la"
+    [
+      "Hola De la Torre, le paso el presupuesto del portón.",
+      "De la Torre",
+      "Sra. de la Torre",
+      "Hola Sra. de la Torre, le paso el presupuesto del portón.",
+    ],
+    [
+      "Hola Sra. de la Torre, le paso el presupuesto del portón.",
+      "Sra. de la Torre",
+      "De la Torre",
+      "Hola De la Torre, le paso el presupuesto del portón.",
+    ],
+    [
+      "Hola Sra. de la Torre, le paso el presupuesto del portón.",
+      "Sra. de la Torre Ruiz",
+      "Ing. de la Torre Ruiz",
+      "Hola Ing. de la Torre, le paso el presupuesto del portón.",
+    ],
+    [
+      "Hola Sra. de la Torre, le paso el presupuesto del portón.",
+      "Sra. Laura de la Torre",
+      "Laura de la Torre",
+      "Hola Laura, le paso el presupuesto del portón.",
+    ],
+    [
+      "Hola Laura, le paso el presupuesto del portón.",
+      "Laura de la Torre",
+      "Sra. Laura de la Torre",
+      "Hola Sra. Laura, le paso el presupuesto del portón.",
+    ],
+    // Full name in the message
+    [
+      "Hola Laura Mendoza, aquí va el presupuesto del baño.",
+      "Laura Mendoza",
+      "Sra. Laura Mendoza",
+      "Hola Sra. Laura Mendoza, aquí va el presupuesto del baño.",
+    ],
+    [
+      "Hola Sra. Laura Mendoza, aquí va el presupuesto del baño.",
+      "Sra. Laura Mendoza",
+      "Laura Mendoza",
+      "Hola Laura Mendoza, aquí va el presupuesto del baño.",
+    ],
+    // First name only
+    [
+      "Hola Laura, aquí va el presupuesto del baño.",
+      "Laura",
+      "Sra. Laura",
+      "Hola Sra. Laura, aquí va el presupuesto del baño.",
+    ],
+    [
+      "Hola Sra. Laura, aquí va el presupuesto del baño.",
+      "Sra. Laura",
+      "Laura",
+      "Hola Laura, aquí va el presupuesto del baño.",
+    ],
+    // Name mentioned twice (and full + short in the same message)
+    [
+      "Hola Laura, aquí va lo de la azotea. Cualquier duda me avisa, Laura.",
+      "Laura Mendoza",
+      "Sra. Laura Mendoza",
+      "Hola Sra. Laura, aquí va lo de la azotea. Cualquier duda me avisa, Sra. Laura.",
+    ],
+    [
+      "Hola Laura Mendoza, aquí va lo de la azotea. Quedo a sus órdenes, Laura.",
+      "Laura Mendoza",
+      "Sra. Laura Mendoza",
+      "Hola Sra. Laura Mendoza, aquí va lo de la azotea. Quedo a sus órdenes, Sra. Laura.",
+    ],
+    // Company name
+    [
+      "Hola Condominio Las Torres, les comparto lo de la fachada.",
+      "Condominio Las Torres",
+      "Condominio Las Palmas",
+      "Hola Condominio Las Palmas, les comparto lo de la fachada.",
+    ],
+    [
+      "Hola Laura, le comparto lo de la fachada.",
+      "Laura Mendoza",
+      "Condominio Las Torres",
+      "Hola Condominio Las Torres, le comparto lo de la fachada.",
+    ],
+    [
+      "Hola Sra. Laura, le comparto lo de la fachada.",
+      "Sra. Laura Mendoza",
+      "Condominio Las Torres",
+      "Hola Condominio Las Torres, le comparto lo de la fachada.",
+    ],
+    [
+      "Hola Condominio Las Torres, les comparto lo de la fachada.",
+      "Condominio Las Torres",
+      "Ing. Roberto Salas",
+      "Hola Ing. Roberto Salas, les comparto lo de la fachada.",
+    ],
+    // Title already in the message, or title word in prose when only the title changes
+    [
+      "Hola Sra. Laura, aquí va lo de la azotea.",
+      "Laura Mendoza",
+      "Sra. Laura Mendoza",
+      "Hola Sra. Laura, aquí va lo de la azotea.",
+    ],
+    [
+      "Hola Sra. Laura, ya le avisé a la sra. de la entrada.",
+      "Sra. Laura Mendoza",
+      "Laura Mendoza",
+      "Hola Laura, ya le avisé a la sra. de la entrada.",
+    ],
+  ])("handles titles, compound surnames and companies: %s (%s → %s)", (message, before, after, expected) => {
+    expect(renameInMessage(message, before, after)).toBe(expected);
+  });
+
+  it("does not take a word of the job for the name of the client", () => {
+    expect(renameInMessage("Hola Luz, va la instalación de luz.", "Luz Pérez", "Sra. Luz Pérez")).toBe("Hola Sra. Luz, va la instalación de luz.");
+    expect(renameInMessage("Hola Sra. Rosa, la pintura rosa lleva dos manos.", "Sra. Rosa López", "Rosa López")).toBe("Hola Rosa, la pintura rosa lleva dos manos.");
+    // Another person: with the old word still there, the usual message is safer.
+    expect(renameInMessage("Hola Luz, va la instalación de luz.", "Luz Pérez", "Ana Gil")).toBeNull();
+    expect(renameInMessage("Hola laura, va lo suyo.", "laura mendoza", "Ana Gil")).toBe("Hola Ana, va lo suyo.");
   });
 });
 
@@ -93,6 +275,25 @@ describe("aplicarDatos", () => {
     expect(r.job).toEqual(q.job);
     expect(r.message).toBe(q.message);
     expect(r.missing).toEqual(["Confirmar el color."]);
+  });
+
+  it("keeps the AI message when adding, removing or changing a title", () => {
+    const withTitle = applyDetails(q, { client: { name: "Sra. Laura Mendoza" } });
+    expect(withTitle.message).toBe("Hola Sra. Laura, aquí va lo de tu azotea.");
+
+    const changedTitle = applyDetails({ ...q, client: withTitle.client, message: withTitle.message }, { client: { name: "Ing. Laura Mendoza" } });
+    expect(changedTitle.message).toBe("Hola Ing. Laura, aquí va lo de tu azotea.");
+
+    const withoutTitle = applyDetails({ ...q, client: changedTitle.client, message: changedTitle.message }, { client: { name: "Laura Mendoza" } });
+    expect(withoutTitle.message).toBe("Hola Laura, aquí va lo de tu azotea.");
+  });
+
+  it("falls back to the standard message when a different client would keep the previous name", () => {
+    const r = applyDetails(
+      { ...q, client: { ...q.client, name: "Sra. Laura Mendoza" }, message: "Hola Sra. Mendoza, aquí va lo de tu azotea." },
+      { client: { name: "Lorena Díaz" } }
+    );
+    expect(r.message).toBe(standardMessage("Lorena Díaz", q.job.description));
   });
 
   it("a greeting saved cut short does not stay with the previous name", () => {
