@@ -54,6 +54,8 @@ export const RETRY_LATER_MS = 2 * 60_000;
 export const ANSWER_MS = 5 * 60_000;
 /** Once it answers, the server gives a sign every few seconds (`PULSE_MS`): this long without one is a dead connection. */
 export const SILENCE_MS = 45_000;
+/** Whoever signs out waits this long for the phone to read what is saved. Safari sometimes never answers. */
+export const READ_MS = 3000;
 
 const NONE: Pending[] = [];
 let owner: string | null = null;
@@ -213,6 +215,8 @@ export function send(
   onProgress = follow;
   update([...items.filter((i) => i.key !== shipment.key), { ...shipment, sending: true }]);
   backups.set(shipment.key, draftKeys);
+  // A refused one that is generated again keeps its key.
+  gone.delete(shipment.key);
   const forgetSent = draftKeys.length > 0 ? notedSoFar(business) : null;
   write([[recordKey(business, shipment.key), shipment], ...draftKeys.map((k): [string, undefined] => [k, undefined])]).then(
     () => {
@@ -438,7 +442,8 @@ async function post(business: string, { key, photos, audio: recorded, note, with
  * read, so there may be more than what is counted.
  */
 export async function localWork(): Promise<{ pending: number; unsaved: number; draft: boolean; unread: boolean }> {
-  const read = !unread || (await readAgain());
+  const tooLong = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), READ_MS));
+  const read = !unread || (await Promise.race([readAgain(), tooLong]));
   const draft = owner ? await readAll(`draft/${owner}/`).catch(() => null) : [];
   return {
     pending: items.length,

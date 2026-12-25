@@ -626,6 +626,33 @@ describe("outbox", () => {
       expect(outbox.getPending()).toEqual([]);
     });
 
+    it("one that was refused and sent again with the same key is shown on returning to its account", async () => {
+      const { outbox } = await unread();
+      unreadable = () => false;
+      disk.clear();
+      nav.onLine = false;
+      await outbox.send("b1", shipment("k1"));
+      await outbox.discard("k1");
+      await outbox.send("b1", shipment("k1"));
+      outbox.release();
+      await outbox.openOutbox("b2", vi.fn());
+      expect(outbox.getPending()).toEqual([]);
+      await outbox.openOutbox("b1", vi.fn());
+      expect(outbox.getPending()).toMatchObject([{ key: "k1" }]);
+    });
+
+    it("if the first read never answers, signing out says it could not be read instead of waiting forever", async () => {
+      disk.set("outbox/b1/k1", shipment("k1"));
+      held = new Promise(() => {});
+      const outbox = await load();
+      void outbox.openOutbox("b1", vi.fn());
+      held = Promise.resolve();
+      const work = vi.fn();
+      void outbox.localWork().then(work);
+      await vi.advanceTimersByTimeAsync(outbox.READ_MS);
+      expect(work).toHaveBeenCalledWith({ pending: 0, unsaved: 0, draft: false, unread: true });
+    });
+
     it("does not bring back what was deleted while it was being read", async () => {
       const { outbox } = await unread();
       unreadable = () => false;
