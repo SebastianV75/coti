@@ -1,3 +1,4 @@
+import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "../human/numeros";
 import { round2 } from "./format";
 import type { DepositRule, Quote } from "./types";
 
@@ -6,8 +7,7 @@ import type { DepositRule, Quote } from "./types";
  * corrected, a percentage is recalculated and a fixed amount stays the same.
  */
 
-export const DEPOSIT_PCT_MIN = 1;
-export const DEPOSIT_PCT_MAX = 100;
+export { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN };
 
 /** Deposit amount. A fixed amount never exceeds the total. */
 export function calculateDeposit(total: number, rule: DepositRule): number {
