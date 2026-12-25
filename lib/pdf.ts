@@ -12,7 +12,7 @@ import { tradeLabel } from "./catalog";
 import { EMOJI, calculationText, dayText, longDate, money2, number, mxPhone, TEXT } from "./format";
 import { clientMissing } from "./client-details";
 import { alreadyExpired } from "./follow-up";
-import { depositIn } from "./job-progress";
+import { balanceOf, depositIn } from "./job-progress";
 import { termsOf, publicUrl, type BusinessProfile } from "./business";
 import { totalInWords } from "./number-to-words";
 
@@ -372,7 +372,7 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
   y -= totalsH;
 
   // Highlighted deposit
-  const balance = Math.max(0, quote.total - quote.deposit);
+  const balance = balanceOf(quote);
   const boxH = 74;
   ensure(boxH + 8);
   y -= 6;

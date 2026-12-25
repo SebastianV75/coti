@@ -56,10 +56,32 @@ export type Terms = { validityDays: number; paymentTerms: string; warranty: stri
 /** The client's visits to their link. `count` is 0 and there are no dates until they open it. */
 export type QuoteViews = { count: number; firstAt?: string; lastAt?: string };
 
-/** A status change, with where it came from, or a change of the start date. `undo`: the owner corrected a step. */
+/**
+ * A status change, with where it came from, or a change of the start date. `undo`: the owner corrected a step.
+ * `extraCancelled`: it closed because cancelling an extra left nothing to pay.
+ */
 export type QuoteEvent =
-  | { at: string; status: QuoteStatus; from?: QuoteStatus; undo?: true; byClient?: true }
+  | { at: string; status: QuoteStatus; from?: QuoteStatus; undo?: true; byClient?: true; extraCancelled?: true }
   | { at: string; startsOn: string | null };
+
+/** Work charged on top of an accepted quote (lib/extras.ts). Once created only its dates change. */
+export type QuoteExtra = {
+  id: string;
+  /** "Extra 1", "Extra 2"… in the order they were created. */
+  number: number;
+  concept: string;
+  base: number;
+  iva: number;
+  /** What the client pays for it: base + iva. */
+  total: number;
+  createdAt: string;
+  /** The client accepted it in their link. */
+  clientAcceptedAt?: string;
+  /** The owner marked that the client accepted it in person: only the owner's word. */
+  verballyAcceptedAt?: string;
+  /** Cancelled or, if nobody had accepted it, removed. */
+  cancelledAt?: string;
+};
 
 export type Quote = {
   id: string;
@@ -85,8 +107,10 @@ export type Quote = {
   discount?: number;
   discountRule?: DiscountRule;
   iva: number;
-  /** What the client pays: subtotal - discount + iva. */
+  /** What the client accepted to pay: subtotal - discount + iva. Without the extras (see jobTotal). */
   total: number;
+  /** Sum of the accepted extras, with IVA. Never optional: a balance worked out without it does not compile. */
+  extrasTotal: number;
   deposit: number;
   depositRule: DepositRule;
   /**
@@ -120,8 +144,8 @@ export type Quote = {
   origin: "agent" | "manual";
 };
 
-/** Freshly built quote: the folio is assigned by the database when saving it. */
-export type NewQuoteInput = Omit<Quote, "folio">;
+/** Freshly built quote: the folio is assigned by the database when saving it, and it has no extras yet. */
+export type NewQuoteInput = Omit<Quote, "folio" | "extrasTotal">;
 
 export type PriceEntry = {
   /** Stable key of the concept; the AI chooses concepts by this key, never by free text. */
