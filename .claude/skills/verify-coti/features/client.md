@@ -8,6 +8,7 @@ Opens the link without an account: `/pagar/<id>`. In a walkthrough, use the `cli
 | Accept | Acepto la cotización | Accepted, and only now the deposit to pay and the CLABE, above the breakdown and without scrolling | 2-04 | `client` |
 | Send the receipt | Accepted → Mandar mi comprobante | WhatsApp to the contractor; the owner gets one email | – | `owner-emails` |
 | Follow the job | Same link after the deposit | Deposit received and the start date, without scrolling | 2-07 | `after-deposit` |
+| Accept an extra | Same link once accepted, with an extra from `addExtra` in `e2e/data.ts` (the app does not create them yet) | On top, its amount with IVA and the new balance. Then "Usted aceptó este extra", and the original quote unchanged. The owner gets one notice; the PDF lists it | 2-07c | `extras`, `extras-client` (unit) |
 | Pay the balance | Same link when the job is finished | The balance and the CLABE again | 2-09 | `after-deposit` |
 | All paid | Same link after the balance | Total paid, no CLABE | 2-11 | `after-deposit` |
 | Changed meanwhile | The contractor edits after the link was opened | It takes them to the new version before accepting | – | `client`, `negotiate` |

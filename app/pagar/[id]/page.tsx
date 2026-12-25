@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import ClientView from "@/components/ClientView";
 import VisitBeacon from "@/components/VisitBeacon";
 import { cache } from "react";
-import { getPublicQuoteWithBusiness, clientVersion } from "@/lib/quote-store";
+import { getClientQuote } from "@/lib/extras-store";
+import { clientVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { forClient } from "@/lib/profit";
 import { longDate, money2 } from "@/lib/format";
@@ -11,7 +12,7 @@ import { clientMissing } from "@/lib/client-details";
 import { expiresAt, alreadyExpired } from "@/lib/follow-up";
 
 // A single read per request for the metadata and the page.
-const loadQuote = cache(async (id: string) => getPublicQuoteWithBusiness(id));
+const loadQuote = cache(async (id: string) => getClientQuote(id));
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function PayPage({
   const { id } = await params;
   const r = await loadQuote(id);
   if (!r) notFound();
-  const { quote, business } = r;
+  const { quote, business, extras } = r;
   // The dates are written here: in the browser they could come out in another time zone and not match on hydration.
   const { validityDays, warranty, paymentTerms } = termsOf(quote, business);
   const expires = expiresAt(quote.createdAt, validityDays);
@@ -53,6 +54,7 @@ export default async function PayPage({
       {/* Without costs: this component is serialized to the client's browser. */}
       <ClientView
         quote={forClient(quote)}
+        extras={extras}
         version={clientVersion(quote)}
         businessName={business.name}
         businessPhone={business.phone}

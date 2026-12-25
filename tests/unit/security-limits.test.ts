@@ -116,6 +116,7 @@ describe("classify", () => {
     expect(classify("POST", "/api/acceso/entrar")).toBe("access");
     expect(classify("POST", "/api/acceso/salir")).toBe("write");
     expect(classify("POST", "/api/pagar/abc/aceptar")).toBe("write");
+    expect(classify("POST", "/api/pagar/abc/extras/x/aceptar")).toBe("write");
     expect(classify("PATCH", "/api/quotes/abc")).toBe("write");
     expect(classify("PUT", "/api/quotes/abc")).toBe("write");
     expect(classify("GET", "/api/quotes")).toBe("read");

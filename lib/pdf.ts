@@ -12,7 +12,8 @@ import { tradeLabel } from "./catalog";
 import { EMOJI, calculationText, dayText, longDate, money2, number, mxPhone, TEXT } from "./format";
 import { clientMissing } from "./client-details";
 import { alreadyExpired } from "./follow-up";
-import { balanceOf, depositIn } from "./job-progress";
+import { acceptedExtras, acceptedTotal, type ClientExtra } from "./extras";
+import { balanceOf, depositIn, jobTotal } from "./job-progress";
 import { termsOf, publicUrl, type BusinessProfile } from "./business";
 import { totalInWords } from "./number-to-words";
 
@@ -47,6 +48,8 @@ export type PdfOptions = {
   business: BusinessProfile;
   /** Public URL of the app for the client link; by default the configured one. */
   baseUrl?: string;
+  /** The extras of the quote (getClientQuote). Only the accepted ones are printed. */
+  extras?: readonly ClientExtra[];
 };
 
 /** Lost, or expired without being accepted: same rule as the client link (ClientView, acceptByClient). */
@@ -155,6 +158,9 @@ type Fonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont };
 
 export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<Uint8Array> {
   const biz = options.business;
+  const extras = acceptedExtras(options.extras ?? []);
+  // The balance counts them: without listing them the sums on the paper would not add up.
+  if (acceptedTotal(extras) !== quote.extrasTotal) throw new Error(`The extras given do not add up to those of ${quote.id}`);
   const doc = await PDFDocument.create();
   const fonts: Fonts = {
     regular: await doc.embedFont(StandardFonts.Helvetica),
@@ -373,6 +379,44 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
     wordsLines.forEach((l, i) => put(italic, l, M, y - 24 - i * 12.5, 9, INK));
   }
   y -= totalsH;
+
+  // ── Accepted extras ───────────────────────────────────────────────────────
+  // After the original totals, which stay as they were accepted, and before the balance, which counts them.
+  if (extras.length) {
+    const HEAD_H = 21;
+    const SUM_H = 32;
+    const AMOUNT_W = 100;
+    const heading = (text: string) => {
+      put(bold, text, M, y - 9, 7.5, MUTED);
+      putRight(regular, "Montos con IVA incluido", R, y - 9, 7.5, MUTED);
+      rule(y - 16, 0.8, INK);
+      y -= HEAD_H - 5;
+    };
+    const rows = extras.map((e) => {
+      const lines = wrapText(regular, 9, `Extra ${e.number}. ${e.concept}`, CW - AMOUNT_W);
+      const who = e.state === "client" ? `Lo aceptó el cliente el ${e.date}` : `Aceptado de palabra el ${e.date}, lo marcó ${biz.name}`;
+      const whoLines = wrapText(regular, 7.5, who, CW - AMOUNT_W);
+      return { total: e.total, lines, whoLines, h: lines.length * LINE_H + whoLines.length * 9.5 + 11 };
+    });
+    // The title is not left alone at the foot of a page, nor the sum on top of the next one.
+    ensure(HEAD_H + rows[0].h + (rows.length === 1 ? SUM_H : 0));
+    heading("EXTRAS ACEPTADOS");
+    rows.forEach((row, i) => {
+      if (y - row.h - (i === rows.length - 1 ? SUM_H : 0) < BOTTOM) {
+        newPage();
+        heading("EXTRAS ACEPTADOS (CONTINÚA)");
+      }
+      const base1 = y - 15;
+      row.lines.forEach((l, j) => put(regular, l, M, base1 - j * LINE_H, 9, INK));
+      row.whoLines.forEach((l, j) => put(regular, l, M, base1 - row.lines.length * LINE_H - j * 9.5, 7.5, MUTED));
+      putRight(bold, money2(row.total), R, base1, 9, INK);
+      y -= row.h;
+      rule(y, 0.5);
+    });
+    put(bold, "Total con extras", tLeft, y - 20, 12, INK);
+    putRight(bold, money2(jobTotal(quote)), R, y - 20, 15, INK);
+    y -= SUM_H;
+  }
 
   // Highlighted deposit
   const balance = balanceOf(quote);

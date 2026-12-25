@@ -2,9 +2,10 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, type Executor } from "./db/client";
 import { quoteExtras, quotes } from "./db/schema";
 import { AppError } from "./errors";
-import { extrasOpen, extraState, MAX_EXTRAS, newExtra } from "./extras";
+import { acceptedTotal, extrasForClient, extrasOpen, extraState, MAX_EXTRAS, newExtra, type ClientExtra } from "./extras";
 import { addEvent, balanceOf } from "./job-progress";
-import { belongsTo, lockQuote, savableText } from "./quote-store";
+import type { Business } from "./business-store";
+import { belongsTo, getPublicQuoteWithBusiness, lockQuote, savableText } from "./quote-store";
 import type { Quote, QuoteExtra } from "./types";
 
 /**
@@ -53,6 +54,17 @@ export async function listExtras(businessId: string, quoteId: string): Promise<Q
     .where(and(eq(quoteExtras.businessId, businessId), eq(quoteExtras.quoteId, quoteId)))
     .orderBy(asc(quoteExtras.number));
   return rows.map(anExtra).filter((e) => extraState(e) !== "removed");
+}
+
+/**
+ * What the client's link and the PDF show: the quote, its business and its extras. They are read one after the other,
+ * so the sum comes from the extras that are listed: if one is accepted in between, the account still adds up.
+ */
+export async function getClientQuote(id: string): Promise<{ quote: Quote; business: Business; extras: ClientExtra[] } | undefined> {
+  const found = await getPublicQuoteWithBusiness(id);
+  if (!found) return undefined;
+  const extras = extrasForClient(await listExtras(found.business.id, id));
+  return { ...found, quote: { ...found.quote, extrasTotal: acceptedTotal(extras) }, extras };
 }
 
 const thisOne = (quoteId: string, id: string) => and(eq(quoteExtras.quoteId, quoteId), eq(quoteExtras.id, id));
@@ -116,10 +128,14 @@ async function changeExtra(
 /**
  * The client accepts it in their link. If the owner had marked it, it becomes the client's: both dates stay and it is
  * counted once. One that was removed or cancelled is not accepted: that page is old.
+ *
+ * `seenTotal` is the amount the client had on screen. The amount of an extra never changes, a wrong one is replaced by
+ * another with its own id, so it always matches; it is compared with the quote locked so that nothing is ever accepted
+ * for another amount, whatever changes in this file later.
  */
-export function acceptExtraByClient(businessId: string, quoteId: string, id: string): Promise<ChangedExtra> {
+export function acceptExtraByClient(businessId: string, quoteId: string, id: string, seenTotal: number): Promise<ChangedExtra> {
   return changeExtra(businessId, quoteId, id, (extra, quote, now) => {
-    if (extra.cancelledAt) return "change";
+    if (extra.cancelledAt || extra.total !== seenTotal) return "change";
     if (extra.clientAcceptedAt) return {};
     return extrasOpen(quote.status) ? { clientAcceptedAt: now } : "invalid";
   });

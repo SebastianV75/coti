@@ -30,6 +30,11 @@ export function receivedOf(q: Money & Pick<Quote, "status">): number {
   return q.status === "closed" ? jobTotal(q) : depositIn(q.status) ? q.deposit : 0;
 }
 
+/** What the client owes now, for "Por cobrar": the deposit once they accepted and, with the job finished, the balance. */
+export function owedNow(q: Money & Pick<Quote, "status">): number {
+  return q.status === "accepted" ? q.deposit : q.status === "finished" ? balanceOf(q) : 0;
+}
+
 /** Finishing a job that was paid in full with the deposit closes it: there is no balance to wait for. */
 export function statusOnFinish(q: Money): QuoteStatus {
   return balanceOf(q) > 0 ? "finished" : "closed";

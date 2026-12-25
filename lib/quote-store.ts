@@ -485,7 +485,9 @@ export function clientVersion(q: Quote): string {
 export async function acceptByClient(id: string, version: string): Promise<ChangedValue & { notifyTo?: string }> {
   let notifyTo: string | undefined;
   const change = await withLock(eq(quotes.id, id), (q, { validityDays }, businessId) => {
-    if (q.status === "accepted" && !q.acceptedByClient && version === clientVersion(q)) {
+    // Their page is from before the acceptance, so from before any extra: one added since does not change what they accept.
+    const sameQuote = version === clientVersion({ ...q, extrasTotal: 0 });
+    if (q.status === "accepted" && !q.acceptedByClient && sameQuote) {
       // The owner had marked it while this client had the link open: now it is the client's, and the owner cannot undo it.
       const at = new Date().toISOString();
       return { acceptedAt: at, acceptedByClient: true, history: addEvent(q, { at, status: "accepted", from: "accepted", byClient: true }) };
@@ -494,7 +496,7 @@ export async function acceptByClient(id: string, version: string): Promise<Chang
     if (q.status === "lost" || alreadyExpired(q.createdAt, validityDays)) return null;
     // Draft or without concepts: the business is still preparing it.
     if (q.status !== "sent" || !q.items.length) return "no_concepts";
-    if (version !== clientVersion(q)) return "change";
+    if (!sameQuote) return "change";
     notifyTo = businessId;
     const now = new Date();
     return {

@@ -107,11 +107,17 @@ export async function setViews(id: string, count: number, hoursAgo = 0): Promise
   await applyChange(id, { viewCount: count, firstViewedAt: last, lastViewedAt: last });
 }
 
-/** Adds and accepts an extra directly on a quote so dashboard total and search tests can verify jobTotal(). */
-export async function addAcceptedExtra(quoteId: string, id: string, concept: string, total: number): Promise<void> {
+/** Adds an extra that waits for the client: the app does not create them yet. */
+export async function addExtra(quoteId: string, id: string, concept: string, total: number): Promise<string> {
   const businessId = await ownerBusiness();
   const created = await createExtra(businessId, quoteId, { id, concept, total });
   if (!created.ok) throw new Error(`Could not create extra on ${quoteId}: ${created.reason}`);
+  return businessId;
+}
+
+/** Adds and accepts an extra directly on a quote so dashboard total and search tests can verify jobTotal(). */
+export async function addAcceptedExtra(quoteId: string, id: string, concept: string, total: number): Promise<void> {
+  const businessId = await addExtra(quoteId, id, concept, total);
   const accepted = await acceptExtraVerbally(businessId, quoteId, id);
   if (!accepted.ok) throw new Error(`Could not accept extra on ${quoteId}: ${accepted.reason}`);
 }
