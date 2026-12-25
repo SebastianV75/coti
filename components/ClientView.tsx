@@ -87,6 +87,8 @@ export default function ClientView({
   const settled = status === "closed";
   // Lost: the business no longer follows it. Expired: the prices are no longer committed.
   const closed = status === "lost" || (overdue && !accepted && !paid);
+  // Not sent yet: the server refuses to accept it, so the button is not offered. The owner sees this when previewing.
+  const preparing = status === "draft" || quote.items.length === 0;
   const balance = balanceOf(quote);
   const question = questionLink(businessPhone, quote.folio);
   const receipt = finished
@@ -375,15 +377,15 @@ export default function ClientView({
                     <RefreshCwIcon data-icon="inline-start" />
                     Ver la versión nueva
                   </Button>
-                ) : (
-                  <Button ref={acceptRef} type="button" size="lg" className="w-full" disabled={busy || quote.items.length === 0} aria-busy={busy} onClick={accept}>
+                ) : preparing ? null : (
+                  <Button ref={acceptRef} type="button" size="lg" className="w-full" disabled={busy} aria-busy={busy} onClick={accept}>
                     {busy ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" strokeWidth={2.5} />}
                     Acepto la cotización
                   </Button>
                 )}
                 <p className="type-caption text-center text-muted-foreground">
-                  {quote.items.length === 0
-                    ? `${businessName} todavía está preparando esta cotización.`
+                  {preparing
+                    ? `${businessName} todavía está preparando esta cotización. Ábrala otra vez cuando le avise.`
                     : `Todavía no paga nada. Después le decimos cómo dar el anticipo a ${businessName}.`}
                 </p>
               </>
@@ -408,7 +410,7 @@ export default function ClientView({
       {accepted || paid ? stub : paper}
       {accepted || paid ? paper : stub}
 
-      {!closed && !accepted && !paid && !outdated && !busy && quote.items.length > 0 && (
+      {!closed && !accepted && !paid && !outdated && !busy && !preparing && (
         <AcceptBar total={quote.total} target={acceptRef} />
       )}
 
