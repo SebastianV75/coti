@@ -126,7 +126,10 @@ export function renameInMessage(message: string, before: string, after: string):
     `(?<![\\p{L}\\p{N}])(?:${entries.map((e) => `(${e.pattern})`).join("|")})(?![\\p{L}\\p{N}])`,
     "giu"
   );
+  // "Luz", "Rosa" and "Cruz" are also words of the job: "la instalación de luz" is not the client.
+  const capitalized = /\p{Lu}/u;
   const renamed = message.replace(combined, (...args) => {
+    if (capitalized.test(b.full) && !capitalized.test(args[0])) return args[0];
     for (let i = 0; i < entries.length; i++) {
       if (args[i + 1] !== undefined) return entries[i].replacement;
     }

@@ -252,6 +252,14 @@ describe("cambiarNombreEnMensaje", () => {
   ])("handles titles, compound surnames and companies: %s (%s → %s)", (message, before, after, expected) => {
     expect(renameInMessage(message, before, after)).toBe(expected);
   });
+
+  it("does not take a word of the job for the name of the client", () => {
+    expect(renameInMessage("Hola Luz, va la instalación de luz.", "Luz Pérez", "Sra. Luz Pérez")).toBe("Hola Sra. Luz, va la instalación de luz.");
+    expect(renameInMessage("Hola Sra. Rosa, la pintura rosa lleva dos manos.", "Sra. Rosa López", "Rosa López")).toBe("Hola Rosa, la pintura rosa lleva dos manos.");
+    // Another person: with the old word still there, the usual message is safer.
+    expect(renameInMessage("Hola Luz, va la instalación de luz.", "Luz Pérez", "Ana Gil")).toBeNull();
+    expect(renameInMessage("Hola laura, va lo suyo.", "laura mendoza", "Ana Gil")).toBe("Hola Ana, va lo suyo.");
+  });
 });
 
 describe("aplicarDatos", () => {
