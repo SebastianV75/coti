@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { ESLint } from "eslint";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { idempotencyKey } from "@/lib/schemas";
+import postcssConfig from "@/postcss.config.mjs";
 
 const REMOVED: [object, string][] = [
   [Crypto.prototype, "randomUUID"],
@@ -58,5 +61,21 @@ describe("the lint rule for old phones", () => {
     expect(await lint(bad, "lib/client/new.ts")).toBe(3);
     expect(await lint(bad, "app/api/new/route.ts")).toBe(0);
     expect(await lint("export const a = (e: Element) => e.animate?.([]);\nexport const b = () => crypto.randomUUID();", "components/New.tsx")).toBe(0);
+  });
+});
+
+describe("the styles on old phones", () => {
+  // A browser that does not know `@layer` skips what is inside: the page would open without styles.
+  it("leaves nothing inside @layer", async () => {
+    const load = createRequire(import.meta.url);
+    const postcss = createRequire(load.resolve("@tailwindcss/postcss"))("postcss");
+    const from = `${process.cwd()}/app/globals.css`;
+    const plugins = Object.entries(postcssConfig.plugins).map(([name, options]) => {
+      const plugin = load(name);
+      return (plugin.default ?? plugin)(options);
+    });
+    const { css } = await postcss(plugins).process(readFileSync(from, "utf8"), { from });
+    expect(css).toContain(".edge-perforated");
+    expect(css).not.toContain("@layer");
   });
 });

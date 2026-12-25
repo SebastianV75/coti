@@ -292,6 +292,7 @@
 /* Goes inside a @container: it grows with the width of its column, not with the screen's. */
 @utility type-hero {
   font-family: var(--font-display);
+  font-size: 2.5rem; /* Safari before 16 and Firefox before 110 do not know `cqi`. */
   font-size: clamp(2.5rem, 10.5cqi, 5rem);
   font-weight: 800;
   line-height: 0.92;
@@ -588,10 +589,15 @@ html:has([data-pending]) [data-slot="topbar"]::after {
   --hole: radial-gradient(circle 5px at 50% 0, transparent 4.5px, #000 5px);
   --hole-b: radial-gradient(circle 5px at 50% 100%, transparent 4.5px, #000 5px);
   -webkit-mask: var(--hole) top left / 18px 100% round no-repeat, var(--hole-b) bottom left / 18px 100% round no-repeat;
-  /* Before Safari 15.4 the last layer is combined too, with nothing: with `source-in` the whole ticket disappears. */
+  /*
+   * Before Safari 15.4 the last layer is combined too, with nothing: with `source-in` the whole ticket disappears.
+   * The standard properties go apart because the build adds a prefixed copy after them, which would win.
+   */
   -webkit-mask-composite: source-in, source-over;
-  mask: var(--hole) top left / 18px 100% round no-repeat, var(--hole-b) bottom left / 18px 100% round no-repeat;
-  mask-composite: intersect;
+  @supports (mask-composite: intersect) {
+    mask: var(--hole) top left / 18px 100% round no-repeat, var(--hole-b) bottom left / 18px 100% round no-repeat;
+    mask-composite: intersect;
+  }
 }
 
 /* Grid notebook sheet: where quotes used to be made. Only the landing page hero. */
