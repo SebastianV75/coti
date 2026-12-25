@@ -10,10 +10,9 @@ import { todayList } from "@/lib/follow-up";
 import { PROGRESS_TYPE, streamProgress } from "@/lib/progress-stream";
 import { readMediaForm } from "@/lib/media-form";
 import { idempotencyKey } from "@/lib/schemas";
-import { pageQuotes } from "@/lib/search";
+import { isQuoteListFilter, pageQuotes, type QuoteListFilter } from "@/lib/search";
 import { guardAgentRun } from "@/lib/security/agent-guard";
-import type { AgentProgress, Quote, QuoteStatus } from "@/lib/types";
-import { STATUS_LABEL } from "@/lib/types";
+import type { AgentProgress, Quote } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -60,10 +59,7 @@ export async function GET(req: NextRequest) {
     }
 
     const rawStatus = params.get("status");
-    const status: QuoteStatus | "all" =
-      rawStatus && rawStatus !== "all" && Object.prototype.hasOwnProperty.call(STATUS_LABEL, rawStatus)
-        ? (rawStatus as QuoteStatus)
-        : "all";
+    const status: QuoteListFilter = isQuoteListFilter(rawStatus) ? rawStatus : "all";
     const q = (params.get("q") ?? "").slice(0, MAX_QUERY_LEN);
     const offset = parseBoundedInt(params.get("offset"), 0, 0, all.length);
     const limit = parseBoundedInt(params.get("limit"), 50, 1, MAX_PAGE_LIMIT);

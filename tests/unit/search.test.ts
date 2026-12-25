@@ -90,4 +90,65 @@ describe("buscar", () => {
     expect(found.quotes.map((x) => x.id)).toEqual(["con-extra"]);
     expect(found.quotes[0].extrasTotal).toBe(8765);
   });
+
+  it("separates overdue sent quotes from valid sent quotes, counts them disjointly, paginates and searches them", () => {
+    const overdueList: QuoteSummary[] = Array.from({ length: 55 }, (_, i) =>
+      summary({
+        id: `ov-${i + 1}`,
+        folio: `COT-2026-${String(500 + i).padStart(4, "0")}`,
+        status: "sent",
+        overdue: true,
+        client: { name: i === 52 ? "Lucía Vencida" : `Vencido ${i + 1}`, phone: `52552000${String(i + 1).padStart(4, "0")}` },
+      })
+    );
+    const validSent = summary({ id: "sent-ok", folio: "COT-2026-0700", status: "sent", client: { name: "Lucía Vigente", phone: "525530000001" } });
+    // Even if another status ever carried overdue: true, it must never be classified as overdue.
+    const nonSent = (["draft", "accepted", "deposit_paid", "finished", "closed", "lost"] as const).map((status, idx) =>
+      summary({
+        id: `other-${status}`,
+        folio: `COT-2026-080${idx}`,
+        status,
+        overdue: true,
+        client: { name: `Otro ${status}`, phone: `52554000000${idx}` },
+      })
+    );
+    const all = [...overdueList, validSent, ...nonSent];
+
+    const counts = statusCounts(all);
+    expect(counts).toEqual({
+      overdue: 55,
+      sent: 1,
+      draft: 1,
+      accepted: 1,
+      deposit_paid: 1,
+      finished: 1,
+      closed: 1,
+      lost: 1,
+    });
+    expect(Object.values(counts).reduce((a, b) => a + (b ?? 0), 0)).toBe(all.length);
+
+    // Paging through > 50 overdue quotes.
+    const page1 = pageQuotes(all, { status: "overdue", offset: 0, limit: 50 });
+    expect(page1.quotes).toHaveLength(50);
+    expect(page1.total).toBe(55);
+    expect(page1.matchTotal).toBe(all.length);
+    expect(page1.hasMore).toBe(true);
+    expect(page1.quotes.every((q) => q.status === "sent" && q.overdue === true)).toBe(true);
+
+    const page2 = pageQuotes(all, { status: "overdue", offset: 50, limit: 50 });
+    expect(page2.quotes).toHaveLength(5);
+    expect(page2.hasMore).toBe(false);
+
+    // "sent" returns only valid sent quotes, never overdue ones.
+    const sentOnly = pageQuotes(all, { status: "sent", offset: 0, limit: 50 });
+    expect(sentOnly.quotes.map((q) => q.id)).toEqual(["sent-ok"]);
+    expect(sentOnly.total).toBe(1);
+
+    // Search + overdue filter narrows to matching overdue quotes while chip counts stay disjoint.
+    const searched = pageQuotes(all, { status: "overdue", q: "lucia", offset: 0, limit: 50 });
+    expect(searched.quotes.map((q) => q.id)).toEqual(["ov-53"]);
+    expect(searched.total).toBe(1);
+    expect(searched.matchTotal).toBe(2);
+    expect(searched.counts).toEqual({ overdue: 1, sent: 1 });
+  });
 });

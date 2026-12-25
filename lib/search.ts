@@ -2,7 +2,27 @@ import { TRADE_LABEL } from "./catalog";
 import { normalizePhone } from "./client-details";
 import { jobTotal } from "./job-progress";
 import type { QuoteSummary } from "./quote-summary";
-import type { QuoteStatus } from "./types";
+import { STATUS_LABEL, type QuoteStatus } from "./types";
+
+/** Dashboard filter buckets: every stored status plus computed "overdue" (sent past validity). */
+export type QuoteFilterBucket = QuoteStatus | "overdue";
+export type QuoteListFilter = "all" | QuoteFilterBucket;
+export type QuoteFilterCounts = Partial<Record<QuoteFilterBucket, number>>;
+
+export const FILTER_LABEL: Record<QuoteFilterBucket, string> = {
+  ...STATUS_LABEL,
+  overdue: "Vencida",
+};
+
+/** Valid dashboard filter value: `"all"`, any stored status, or `"overdue"`. */
+export function isQuoteListFilter(value: unknown): value is QuoteListFilter {
+  return value === "all" || (typeof value === "string" && Object.prototype.hasOwnProperty.call(FILTER_LABEL, value));
+}
+
+/** Which chip a quote belongs to: sent quotes past validity belong to `"overdue"`, never `"sent"`. */
+export function quoteFilterBucket(q: Pick<QuoteSummary, "status" | "overdue">): QuoteFilterBucket {
+  return q.status === "sent" && q.overdue ? "overdue" : q.status;
+}
 
 /** Lowercase, without accents and with single spaces: "Plomería " and "plomeria" end up the same. */
 export function normalizeSearch(text: string): string {
@@ -48,23 +68,26 @@ export function quoteSearchText(q: Pick<QuoteSummary, "folio" | "client" | "job"
   return [q.client.name, q.folio, TRADE_LABEL[q.job.trade] || q.job.trade, q.job.description].join(" ");
 }
 
-/** Counts of quotes by status across a list. */
-export function statusCounts(quotes: readonly Pick<QuoteSummary, "status">[]): Partial<Record<QuoteStatus, number>> {
-  const counts: Partial<Record<QuoteStatus, number>> = {};
-  for (const q of quotes) counts[q.status] = (counts[q.status] ?? 0) + 1;
+/** Counts of quotes by dashboard filter bucket (`overdue` for sent quotes past validity, otherwise `status`). */
+export function statusCounts(quotes: readonly Pick<QuoteSummary, "status" | "overdue">[]): QuoteFilterCounts {
+  const counts: QuoteFilterCounts = {};
+  for (const q of quotes) {
+    const bucket = quoteFilterBucket(q);
+    counts[bucket] = (counts[bucket] ?? 0) + 1;
+  }
   return counts;
 }
 
 export type QuotePage = {
   quotes: QuoteSummary[];
-  /** Matches in the active status filter (and search term). */
+  /** Matches in the active filter (and search term). */
   total: number;
-  /** Matches across all statuses for the active search term (used for the "Todas" chip). */
+  /** Matches across all filters for the active search term (used for the "Todas" chip). */
   matchTotal: number;
-  /** Per-status match counts for the active search term. */
-  counts: Partial<Record<QuoteStatus, number>>;
-  /** Per-status counts across the entire business (keeps the status chips stable while typing). */
-  allCounts: Partial<Record<QuoteStatus, number>>;
+  /** Per-filter match counts for the active search term. */
+  counts: QuoteFilterCounts;
+  /** Per-filter counts across the entire business (keeps the filter chips stable while typing). */
+  allCounts: QuoteFilterCounts;
   hasMore: boolean;
 };
 
@@ -73,7 +96,7 @@ export type QuotePage = {
  */
 export function pageQuotes(
   quotes: readonly QuoteSummary[],
-  opts: { status?: QuoteStatus | "all"; q?: string; offset?: number; limit?: number } = {}
+  opts: { status?: QuoteListFilter; q?: string; offset?: number; limit?: number } = {}
 ): QuotePage {
   const status = opts.status ?? "all";
   const term = (opts.q ?? "").trim();
@@ -97,7 +120,7 @@ export function pageQuotes(
   }
 
   const counts = words.length ? statusCounts(searched) : allCounts;
-  const filtered = status === "all" ? searched : searched.filter((q) => q.status === status);
+  const filtered = status === "all" ? searched : searched.filter((q) => quoteFilterBucket(q) === status);
   const page = filtered.slice(offset, offset + limit);
 
   return {

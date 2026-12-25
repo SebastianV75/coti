@@ -1,8 +1,18 @@
 import type { QuoteSummary } from "./quote-summary";
-import { pageQuotes, type QuotePage } from "./search";
-import type { QuoteStatus } from "./types";
+import { pageQuotes, type QuoteFilterBucket, type QuoteFilterCounts, type QuoteListFilter, type QuotePage } from "./search";
 
-export type QuoteListFilter = "all" | QuoteStatus;
+export type { QuoteFilterBucket, QuoteFilterCounts, QuoteListFilter };
+
+/** Singular/plural summary shown in the offline local-fallback banner. */
+export function offlineFallbackDetail(shownCount: number, poolCount: number): string {
+  if (shownCount === 1) {
+    return `Solo se muestra 1 coincidencia entre las ${poolCount} cotizaciones ya cargadas; puede haber más.`;
+  }
+  if (shownCount > 1) {
+    return `Solo se muestran ${shownCount} coincidencias entre las ${poolCount} cotizaciones ya cargadas; puede haber más.`;
+  }
+  return `No hay coincidencias entre las ${poolCount} cotizaciones ya cargadas; puede haber más cuando vuelva la señal.`;
+}
 
 export type PagedBatch<T, M = undefined> = {
   /** View identifier (`"today"` in TodayList, `${filter}\0${term}` in QuoteFilter). */
@@ -222,7 +232,7 @@ export function derivePagedList<T, M = undefined>({
 
 export type QuoteBatchMeta = {
   matchTotal: number;
-  counts: Partial<Record<QuoteStatus, number>>;
+  counts: QuoteFilterCounts;
 };
 
 export type FetchedQuotes = PagedBatch<QuoteSummary, QuoteBatchMeta>;
@@ -240,7 +250,7 @@ export type QuoteFilterView = {
   shownQuotes: readonly QuoteSummary[];
   activeTotal: number;
   matchTotal: number;
-  counts: Partial<Record<QuoteStatus, number>>;
+  counts: QuoteFilterCounts;
   hasMore: boolean;
   /** Non-null only when a filter/search failed on its first load (shows local-fallback offline banner). */
   activeError: PagedError | null;
@@ -266,7 +276,7 @@ export function deriveQuoteFilterView({
 }: {
   initialQuotes: readonly QuoteSummary[];
   total: number;
-  initialCounts: Partial<Record<QuoteStatus, number>>;
+  initialCounts: QuoteFilterCounts;
   filter: QuoteListFilter;
   term: string;
   wanted: Readonly<Record<string, number>>;
@@ -299,7 +309,7 @@ export function deriveQuoteFilterView({
   let shownQuotes = paged.shownItems;
   let activeTotal = paged.activeTotal;
   let matchTotal: number;
-  let counts: Partial<Record<QuoteStatus, number>>;
+  let counts: QuoteFilterCounts;
   let hasMore = paged.hasMore;
 
   if (paged.allLoaded) {

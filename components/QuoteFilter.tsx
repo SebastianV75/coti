@@ -25,19 +25,19 @@ import { quoteIdFromHref, restoreFilterState } from "@/lib/quote-list-place";
 import {
   deriveQuoteFilterView,
   mergeUniqueQuotes,
+  offlineFallbackDetail,
   type FetchedQuotes,
   type PagedError,
+  type QuoteFilterCounts,
   type QuoteListFilter,
 } from "@/lib/quote-filter-state";
 import type { QuoteSummary } from "@/lib/quote-summary";
 import { openedSinceSent, viewsText } from "@/lib/quote-views";
-import type { QuotePage } from "@/lib/search";
-import type { QuoteStatus } from "@/lib/types";
-import { STATUS_LABEL } from "@/lib/types";
+import { FILTER_LABEL, type QuoteFilterBucket, type QuotePage } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
-/* Filter order: the path of a quote, with "Perdida" at the end. */
-const ORDER: QuoteStatus[] = ["draft", "sent", "accepted", "deposit_paid", "finished", "closed", "lost"];
+/* Filter order: the path of a quote, with "Vencida" right after "Enviada" and "Perdida" at the end. */
+const ORDER: QuoteFilterBucket[] = ["draft", "sent", "overdue", "accepted", "deposit_paid", "finished", "closed", "lost"];
 
 /** With more rows than this, the list no longer fits on a phone screen and the search box appears. */
 export const SEARCH_FROM = 5;
@@ -105,7 +105,7 @@ export default function QuoteFilter({
   businessId: string;
   initialQuotes: QuoteSummary[];
   total: number;
-  initialCounts: Partial<Record<QuoteStatus, number>>;
+  initialCounts: QuoteFilterCounts;
   /** True on /?todas=1: offers "Ver más" directly instead of linking back to /?todas=1. */
   allMode?: boolean;
   /** Server render timestamp so relative "abrió" dates hydrate without mismatch. */
@@ -299,7 +299,7 @@ export default function QuoteFilter({
     { key: "all", label: "Todas", n: view.matchTotal },
     ...ORDER.filter((s) => (initialCounts[s] ?? 0) > 0 || s === filter).map((s) => ({
       key: s,
-      label: STATUS_LABEL[s],
+      label: FILTER_LABEL[s],
       n: view.counts[s] ?? 0,
     })),
   ];
@@ -442,9 +442,7 @@ export default function QuoteFilter({
           <div role="status" className="flex flex-col items-start gap-2 border-t bg-muted/40 px-4 py-4 sm:px-6">
             <p className="type-body-sm text-foreground">
               {view.activeError.offline ? "Sin conexión. " : `${view.activeError.message} `}
-              {view.shownQuotes.length > 0
-                ? `Solo se muestran ${view.shownQuotes.length} ${view.shownQuotes.length === 1 ? "coincidencia" : "coincidencias"} entre las ${view.loadedPool.length} cotizaciones ya cargadas; puede haber más.`
-                : `No hay coincidencias entre las ${view.loadedPool.length} cotizaciones ya cargadas; puede haber más cuando vuelva la señal.`}
+              {offlineFallbackDetail(view.shownQuotes.length, view.loadedPool.length)}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -506,7 +504,7 @@ export default function QuoteFilter({
           {term ? (
             <>
               <p className="type-body-sm text-foreground">
-                Ninguna cotización {filter === "all" ? "" : `${STATUS_LABEL[filter].toLowerCase()} `}coincide con «{term}».
+                Ninguna cotización {filter === "all" ? "" : `${FILTER_LABEL[filter].toLowerCase()} `}coincide con «{term}».
               </p>
               <Button
                 type="button"
@@ -525,7 +523,7 @@ export default function QuoteFilter({
           ) : (
             <>
               <p className="type-body-sm text-foreground">
-                No quedan cotizaciones en «{STATUS_LABEL[filter as QuoteStatus]}».
+                No quedan cotizaciones en «{FILTER_LABEL[filter as QuoteFilterBucket]}».
               </p>
               <Button
                 type="button"

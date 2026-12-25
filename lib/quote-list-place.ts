@@ -1,5 +1,5 @@
 import type { QuoteListFilter } from "./quote-filter-state";
-import { STATUS_LABEL } from "./types";
+import { isQuoteListFilter } from "./search";
 
 /** Bump when the stored shape changes so older entries are ignored cleanly. */
 export const QUOTE_LIST_PLACE_VERSION = 1;
@@ -15,7 +15,7 @@ export type QuoteListPlace = {
   quoteId: string;
   /** Whether the contractor was viewing `/?todas=1`. */
   allMode: boolean;
-  /** Active status filter (`"all"` or a `QuoteStatus`). */
+  /** Active list filter (`"all"`, a `QuoteStatus`, or `"overdue"`). */
   filter: QuoteListFilter;
   /** Raw search box text (kept client-side only; never placed in URLs, logs, or analytics). */
   query: string;
@@ -28,7 +28,7 @@ export type QuoteListPlace = {
 };
 
 export function isValidFilter(value: unknown): value is QuoteListFilter {
-  return value === "all" || (typeof value === "string" && Object.prototype.hasOwnProperty.call(STATUS_LABEL, value));
+  return isQuoteListFilter(value);
 }
 
 export function createQuoteListPlace(input: {
