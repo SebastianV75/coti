@@ -159,6 +159,14 @@ describe("analyzeJob", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("a 403 that does not come from Anthropic says nothing about the key", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Forbidden</html>", { status: 403 })));
+    const err = await analyzeJob(input).catch((e) => e);
+    expect(err).toBeInstanceOf(AiError);
+    expect(err).not.toBeInstanceOf(AiKeyError);
+    expect(err.status).toBe(502);
+  });
+
   it("a key with a line break in the middle does not reach the log", async () => {
     // The real fetch: it refuses the header before going out to the network.
     vi.unstubAllGlobals();

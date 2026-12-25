@@ -187,7 +187,8 @@ export function semaphore(): Semaphore {
  * Throws AppError 429 (cap) or 503 (busy) with Retry-After and a message in Spanish.
  * The run is counted when it gets a slot, even if it fails afterwards: the AI may have charged anyway.
  * Groq counts too, whatever it answers. It is only given back when what failed is Coti's setup and not the job:
- * there is no Groq key (nobody was called) or Claude refused the key (it does not charge for that).
+ * there is no Groq key (nobody was called) or Claude refused the key (it does not charge for that, and
+ * `checkRefusedKey` keeps the next voice notes from reaching Groq).
  */
 export async function guardAgentRun<T>(businessId: string, fn: () => Promise<T>): Promise<T> {
   const { agent } = securityConfig();

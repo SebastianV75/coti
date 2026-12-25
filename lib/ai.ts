@@ -325,17 +325,38 @@ type AnthropicResponse = {
     cache_read_input_tokens?: number;
     cache_creation_input_tokens?: number;
   };
-  error?: { message?: string };
+  error?: { type?: string; message?: string };
 };
 
-function aiHttpError(status: number, apiMessage?: string): AiError {
+function aiHttpError(status: number, apiMessage?: string, type?: string): AiError {
   console.error(`[coti] Anthropic ${status}: ${apiMessage ?? "no detail"}`);
   // Whoever is quoting cannot fix the key: the reason stays in the log.
-  if (status === 401 || status === 403) return new AiKeyError();
+  if (status === 401 || status === 403) {
+    // Only what Anthropic says about the key: a proxy in between can answer 403 too.
+    if (type === "authentication_error" || type === "permission_error") return new AiKeyError();
+    return new AiError("La IA de Coti no está disponible en este momento. Inténtalo más tarde.", 502);
+  }
   if (status === 413) return new AiError("Las fotos pesan demasiado para la IA. Manda menos fotos o más ligeras.", 502);
   if (status === 429 || status === 529) return new AiError("La IA está saturada en este momento. Espera un minuto e inténtalo de nuevo.", 502, true);
   if (status >= 500) return new AiError("El servicio de IA no respondió bien. Inténtalo de nuevo en un momento.", 502, true);
   return new AiError("La IA no pudo procesar esta solicitud. Revisa las fotos e inténtalo de nuevo.", 502);
+}
+
+/** The key Claude refused the last time it answered, if it did. */
+let refusedKey: string | null = null;
+
+/**
+ * Before paying for a transcription. A refused key spends no use, so no cap would stop the voice notes from reaching Groq:
+ * after a refusal, a minimal call finds out first if Claude takes the key again. It throws AiKeyError if it does not.
+ */
+export async function checkRefusedKey(): Promise<void> {
+  const key = aiKey();
+  if (!key || key !== refusedKey) return;
+  const body = JSON.stringify({ model: MODEL, max_tokens: 1, messages: [{ role: "user", content: "Hola" }] });
+  await callAnthropic(key, body).catch((err) => {
+    // Any other failure says nothing about the key, and it does count as a use.
+    if (err instanceof AiKeyError) throw err;
+  });
 }
 
 async function callAnthropic(key: string, body: string, obs?: AiObservation): Promise<AnthropicResponse> {
@@ -384,7 +405,9 @@ async function callAnthropic(key: string, body: string, obs?: AiObservation): Pr
     stopReason: data?.stop_reason,
     ...(res.ok ? {} : { error: detail ?? `HTTP ${res.status}` }),
   });
-  if (!res.ok) throw aiHttpError(res.status, detail);
+  const failure = res.ok ? null : aiHttpError(res.status, detail, data?.error?.type);
+  refusedKey = failure instanceof AiKeyError ? key : null;
+  if (failure) throw failure;
   if (!data) throw new AiError("La IA respondió con un formato inesperado. Inténtalo de nuevo.", 502);
   return data;
 }
