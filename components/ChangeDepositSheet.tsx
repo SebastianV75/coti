@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRefresh } from "@/lib/client/refresh";
 import { depositFromCost, contradictsDeposit } from "@/lib/deposit";
@@ -9,6 +9,7 @@ import { patchQuote } from "@/lib/client/api";
 import { money2 } from "@/lib/format";
 import type { DepositRule, Quote } from "@/lib/types";
 import BusyLabel from "@/components/BusyLabel";
+import { CloseMoreSheet } from "@/components/quote-actions/Action";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,8 @@ export default function ChangeDepositSheet({
   paymentTerms,
 }: ChangeDepositSheetProps) {
   const refresh = useRefresh();
+  const closeParent = useContext(CloseMoreSheet);
+  const closingParent = useRef(false);
   const uid = useId();
   const [type, setType] = useState<DepositRule["type"]>(quote.depositRule.type);
   const [value, setValue] = useState(String(quote.depositRule.value));
@@ -44,6 +47,7 @@ export default function ChangeDepositSheet({
 
   useEffect(() => {
     if (!open) return;
+    closingParent.current = false;
     setType(quote.depositRule.type);
     setValue(String(quote.depositRule.value));
     setError(null);
@@ -93,7 +97,9 @@ export default function ChangeDepositSheet({
           description:
             quote.status === "sent" ? "El cliente tiene el anticipo anterior: reenvíasela por WhatsApp." : undefined,
         });
+        closingParent.current = Boolean(closeParent);
         onOpenChange(false);
+        closeParent?.();
         refresh();
       } else {
         saveFailed(r.offline ? "Sin conexión. Revisa tu internet e inténtalo otra vez." : r.error);
@@ -116,7 +122,7 @@ export default function ChangeDepositSheet({
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          onCloseFocus();
+          if (!closingParent.current) onCloseFocus();
         }}
       >
         <SheetHeader>

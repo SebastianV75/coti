@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   BanknoteIcon,
@@ -39,7 +39,7 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import DuplicateQuote from "@/components/DuplicateQuote";
-import Action, { ActionPlace } from "@/components/quote-actions/Action";
+import Action, { ActionPlace, CloseMoreSheet } from "@/components/quote-actions/Action";
 import AfterDeposit, { UndoStep } from "@/components/quote-actions/AfterDeposit";
 import Confirm from "@/components/quote-actions/Confirm";
 import Shortcut from "@/components/quote-actions/Shortcut";
@@ -79,11 +79,26 @@ export default function QuoteActions({
   // Sending changes the button for the follow-up one, in the same place: a double tap must not open both.
   const waState = useOpening();
   const [moreOpen, setMoreOpen] = useState(false);
-  // Whatever was changed from the sheet shows on the page behind it.
-  const shown = `${status}|${quote.total}|${quote.deposit}|${quote.startsOn ?? ""}`;
-  const [before, setBefore] = useState(shown);
-  if (shown !== before) {
-    setBefore(shown);
+  // Identifies each open of the sheet so a save started from a previous open does not close a new one.
+  const moreSessionRef = useRef(0);
+  const [moreSession, setMoreSession] = useState(0);
+  function onMoreOpenChange(next: boolean) {
+    if (next) {
+      moreSessionRef.current += 1;
+      setMoreSession(moreSessionRef.current);
+    }
+    setMoreOpen(next);
+  }
+  const closeMore = useMemo(
+    () => () => {
+      if (moreSessionRef.current === moreSession) setMoreOpen(false);
+    },
+    [moreSession]
+  );
+  // A status change alters what the sheet offers (or comes from an action inside it): close it so the next step is in view.
+  const [beforeStatus, setBeforeStatus] = useState(status);
+  if (status !== beforeStatus) {
+    setBeforeStatus(status);
     setMoreOpen(false);
   }
   const [copied, setCopied] = useState(false);
@@ -525,7 +540,7 @@ export default function QuoteActions({
           )}
         >
           {steps}
-          <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+          <Sheet open={moreOpen} onOpenChange={onMoreOpenChange}>
             <SheetTrigger asChild>
               {/* The notices sit where the sheet has its buttons. */}
               <Button variant="outline" aria-label="Más acciones" className="h-auto min-h-12 shrink-0 px-3 text-sm lg:hidden" onClick={() => toast.dismiss()}>
@@ -533,20 +548,22 @@ export default function QuoteActions({
               </Button>
             </SheetTrigger>
             <SheetContent aria-describedby={undefined} className="gap-4">
-              <SheetHeader>
-                <SheetTitle>Más acciones</SheetTitle>
-              </SheetHeader>
-              <ActionPlace value="sheet">
-                <div className="flex flex-col gap-2.5 empty:hidden *:data-[slot=button]:h-auto *:data-[slot=button]:min-h-14 *:data-[slot=button]:whitespace-normal">{steps}</div>
-              </ActionPlace>
-              {lookups}
-              {/* Two columns; one if with large text the labels do not fit in half. */}
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(max(8.25rem,40%),100%),1fr))] gap-2 *:w-full">
-                {prices && (draft || sent) && <AdjustTotal quote={quote} {...prices} />}
-                {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} variant="outline" />}
-                <DuplicateQuote id={quote.id} className="col-span-full sm:hidden" />
-              </div>
-              <div className="-mx-3 -mb-2">{footer}</div>
+              <CloseMoreSheet value={closeMore}>
+                <SheetHeader>
+                  <SheetTitle>Más acciones</SheetTitle>
+                </SheetHeader>
+                <ActionPlace value="sheet">
+                  <div className="flex flex-col gap-2.5 empty:hidden *:data-[slot=button]:h-auto *:data-[slot=button]:min-h-14 *:data-[slot=button]:whitespace-normal">{steps}</div>
+                </ActionPlace>
+                {lookups}
+                {/* Two columns; one if with large text the labels do not fit in half. */}
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(max(8.25rem,40%),100%),1fr))] gap-2 *:w-full">
+                  {prices && (draft || sent) && <AdjustTotal quote={quote} {...prices} />}
+                  {deposit && (draft || sent) && <ChangeDeposit quote={quote} {...deposit} variant="outline" />}
+                  <DuplicateQuote id={quote.id} className="col-span-full sm:hidden" />
+                </div>
+                <div className="-mx-3 -mb-2">{footer}</div>
+              </CloseMoreSheet>
             </SheetContent>
           </Sheet>
         </div>
