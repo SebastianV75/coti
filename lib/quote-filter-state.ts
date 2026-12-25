@@ -179,7 +179,7 @@ export function derivePagedList<T, M = undefined>({
       shownItems = batch!.items;
       activeTotal = batch!.total;
       hasMore = batch!.hasMore;
-    } else if (sameKey) {
+    } else if (sameKey && !allLoaded) {
       shownItems = mergeUniqueById(initialItems, batch!.items, idOf);
       activeTotal = initialTotal;
       hasMore = shownItems.length < initialTotal;

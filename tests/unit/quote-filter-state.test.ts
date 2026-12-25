@@ -379,4 +379,26 @@ describe("deriveQuoteFilterView", () => {
     expect(view.plan?.offset).toBe(30);
     expect(view.isLoadingMore).toBe(true);
   });
+
+  it("drops a handled row in Hoy when every pending item left fits in the first page", () => {
+    const before = makeQuotes(6, "t");
+    const left = before.slice(1);
+    const view = derivePagedList({
+      key: "today",
+      isDefault: true,
+      initialItems: left,
+      initialTotal: 5,
+      wanted: 25,
+      retry: 1,
+      batch: { key: "today", snapshot: before.slice(0, 5), wanted: 25, nextOffset: 6, items: before, total: 6, hasMore: false, meta: undefined },
+      error: null,
+      pageSize: 20,
+      idOf: (q) => q.id,
+    });
+
+    expect(view.shownItems).toEqual(left);
+    expect(view.activeTotal).toBe(5);
+    expect(view.hasMore).toBe(false);
+    expect(view.plan).toBeNull();
+  });
 });
