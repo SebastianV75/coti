@@ -185,7 +185,8 @@ run_job() {
       # pesado runs a program, not a function: a new bash receives the ones the jobs use.
       export DIR PORT DB_PORT DATA_URL
       export -f logged run_check run_build walkthrough database_url app_database
-      exec pesado "coti:${type}" -- bash -euo pipefail -c '"$@"' "$type" "$@"
+      # PESADO_AQUI: never on another machine, the app, its database and .next are on this one.
+      PESADO_AQUI=1 exec pesado "coti:${type}" -- bash -euo pipefail -c '"$@"' "$type" "$@"
     fi
     "$@"
   } 8>&- 9>&- </dev/null &
@@ -357,9 +358,9 @@ cmd_check() { need_dependencies; take_turn; heavy check run_check; }
 
 cmd_test() {
   need_dependencies
-  local files=("$@")
-  [[ $# -gt 0 ]] || files=(tests/unit)
-  heavy unit logged unit pnpm exec vitest run "${files[@]}"
+  local files=("$@") type=unit-files # own name: a few files need less memory than the whole suite
+  [[ $# -gt 0 ]] || files=(tests/unit) type=unit
+  heavy "$type" logged unit pnpm exec vitest run "${files[@]}"
   grep -E '^ *(Test Files|Tests) ' "${DIR}/logs/unit.log" || true
 }
 
