@@ -20,6 +20,11 @@ import { Spinner } from "@/components/ui/spinner";
 /** What went wrong with one extra. `outdated`: it is not what the page shows, so it has to be loaded again. */
 type Failure = { id: string; text: string; outdated: boolean };
 
+/** With large text an amount that does not fit goes to its own line, instead of being cut in the middle. */
+const ACCOUNT = "flex flex-col gap-1.5 [&>div]:flex-wrap [&_dd]:ml-auto [&_dt]:after:basis-0 [&>div:last-child>dd]:text-[length:min(1.75rem,8vw)]";
+/** The buttons grow with large text instead of leaving the ticket. */
+const WRAPS = "h-auto w-full whitespace-normal py-2 has-data-[icon=inline-start]:px-3";
+
 export type Extras = ReturnType<typeof useExtras>;
 
 /** The extras of the link and how one is accepted. `status` is the one of the quote on screen. */
@@ -54,6 +59,8 @@ export function useExtras(quoteId: string, status: QuoteStatus, initial: ClientE
       if (saved.status !== status) return reloadFromTop();
       setList(saved.extras);
       setJustAccepted(extra);
+      // The next extra moves up to where this one was: a second tap meant for this one must not accept it.
+      await new Promise((done) => setTimeout(done, 1000));
     } catch {
       setFailure({ id: extra.id, text: "Revise su conexión e inténtelo otra vez.", outdated: false });
     } finally {
@@ -113,31 +120,31 @@ function PendingExtra({
   const after = { ...quote, extrasTotal: round2(quote.extrasTotal + extra.total) };
   return (
     <section aria-labelledby={title} className="ticket-shadow">
-      <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-6 pb-6 pt-7">
+      <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-[min(1.5rem,7vw)] pb-6 pt-7">
         <div className="flex flex-col gap-2">
           <p className="type-eyebrow text-primary-text">Extra {extra.number} por aceptar</p>
-          <h2 id={title} className="type-title text-foreground">
+          <h2 id={title} className="type-title break-words text-foreground">
             {extra.concept}
           </h2>
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="type-amount-xl text-foreground">{money2(extra.total)}</span>
+            <span className="type-amount-xl min-w-0 break-all text-foreground" style={{ fontSize: "min(clamp(2.25rem, 1.8rem + 1.6vw, 3rem), 10vw)" }}>{money2(extra.total)}</span>
             <span className="type-caption text-muted-foreground">con IVA</span>
           </p>
         </div>
-        <dl aria-label="Cómo queda su cuenta" className="flex flex-col gap-1.5 border-t-[1.5px] border-dashed border-cut pt-4">
+        <dl aria-label="Cómo queda su cuenta" className={cn(ACCOUNT, "border-t-[1.5px] border-dashed border-cut pt-4")}>
           <Row label="Ya aceptado" value={money2(jobTotal(quote))} />
           <Row label="Este extra" value={`+${money2(extra.total)}`} />
           <Row label={depositIn(quote.status) ? "Anticipo recibido" : "Anticipo"} value={`−${money2(quote.deposit)}`} />
           <Row label="Saldo nuevo" value={money2(balanceOf(after))} strong />
         </dl>
-        <Answer extra={extra} extras={extras} quote={quote} businessPhone={businessPhone} title={title} variant={first ? "default" : "outline"} />
-        <p className="type-caption text-center text-muted-foreground">
+        <p className="type-caption text-muted-foreground">
           {quote.status === "finished"
             ? "Al aceptarlo se suma al saldo que falta pagar."
             : depositIn(quote.status)
               ? "Al aceptarlo se suma al saldo, que se paga al terminar el trabajo."
               : "Al aceptarlo se suma al saldo. Su anticipo no cambia."}
         </p>
+        <Answer extra={extra} extras={extras} quote={quote} businessPhone={businessPhone} title={title} variant={first ? "default" : "outline"} />
       </div>
     </section>
   );
@@ -173,7 +180,7 @@ function Answer({
         </Alert>
       )}
       {failure?.outdated ? (
-        <Button type="button" size="lg" variant={variant} className="w-full" onClick={reloadFromTop}>
+        <Button type="button" size="lg" variant={variant} className={cn(WRAPS, "min-h-14")} onClick={reloadFromTop}>
           <RefreshCwIcon data-icon="inline-start" />
           Recargar la página
         </Button>
@@ -182,7 +189,7 @@ function Answer({
           type="button"
           size="lg"
           variant={variant}
-          className="w-full"
+          className={cn(WRAPS, "min-h-14")}
           aria-describedby={title}
           disabled={extras.busy !== null}
           aria-busy={busy}
@@ -193,7 +200,7 @@ function Answer({
         </Button>
       )}
       {question && (
-        <Button asChild variant="ghost-muted" className="h-11 w-full">
+        <Button asChild variant="ghost-muted" className={cn(WRAPS, "min-h-11")}>
           <a href={question} target="_blank" rel="noreferrer" aria-describedby={title}>
             <MessageCircleQuestionMarkIcon data-icon="inline-start" />
             Tengo una duda
@@ -220,7 +227,7 @@ export function AnsweredExtras({
   if (!answered.length) return null;
   return (
     <section aria-labelledby="extras-title" className="ticket-shadow">
-      <div className="edge-perforated flex flex-col gap-4 rounded-md bg-card px-6 pb-6 pt-7">
+      <div className="edge-perforated flex flex-col gap-4 rounded-md bg-card px-[min(1.5rem,7vw)] pb-6 pt-7">
         <h2 id="extras-title" className="type-heading text-foreground">
           Extras de su trabajo
         </h2>
@@ -231,8 +238,8 @@ export function AnsweredExtras({
             const done = justAccepted?.id === e.id && justAccepted.state !== "pending";
             return (
               <li key={e.id} className="flex flex-col gap-3 py-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                  <div className="flex min-w-0 flex-1 basis-36 flex-col gap-0.5 break-words">
                     <span id={title} className={cn("type-body-sm", cancelled ? "text-muted-foreground" : "text-foreground")}>
                       {e.number}. {e.concept}
                     </span>
@@ -245,7 +252,7 @@ export function AnsweredExtras({
                     </div>
                   </div>
                   <span
-                    className={cn("type-body-sm tnum shrink-0 text-right font-semibold", cancelled ? "text-muted-foreground line-through" : "text-foreground")}
+                    className={cn("type-body-sm tnum ml-auto text-right font-semibold", cancelled ? "text-muted-foreground line-through" : "text-foreground")}
                   >
                     {money2(e.total)}
                   </span>
@@ -258,7 +265,7 @@ export function AnsweredExtras({
           })}
         </ul>
         {quote.extrasTotal > 0 && (
-          <dl className="flex flex-col gap-1.5">
+          <dl className={ACCOUNT}>
             <Row label="Cotización original" value={money2(quote.total)} />
             <Row label="Extras aceptados" value={money2(quote.extrasTotal)} />
             <Row label="Total con extras" value={money2(jobTotal(quote))} strong />
