@@ -1398,6 +1398,42 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await expect(pending(page)).toHaveCount(0);
   });
 
+  test("a saved quote the phone did not read appears on coming back, and signing out never says there is nothing", async ({ page, allowConsole }) => {
+    allowConsole.push(/ERR_FAILED/);
+    await page.addInitScript(() => {
+      const real = IDBObjectStore.prototype.getAllKeys;
+      IDBObjectStore.prototype.getAllKeys = function (query, count) {
+        if (localStorage.getItem("test:unreadable") && String((query as IDBKeyRange).lower).startsWith("outbox"))
+          throw new DOMException("Not now", "UnknownError");
+        return real.call(this, query, count);
+      };
+    });
+    const readable = (yes: boolean) =>
+      page.evaluate((yes) => (yes ? localStorage.removeItem("test:unreadable") : localStorage.setItem("test:unreadable", "1")), yes);
+    await page.route("**/api/quotes", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+    await page.goto("/nueva");
+    await page.getByLabel("O escríbelo").fill("Cambiar la chapa del portón de Jacinta");
+    await generate(page).click();
+    await expect(pending(page)).toBeVisible();
+
+    await readable(false);
+    await page.goto("/negocio");
+    const signOut = page.getByRole("button", { name: "Cerrar sesión", exact: true });
+    const dialog = page.getByRole("alertdialog");
+    await hydrated(signOut);
+    await signOut.click();
+    await expect(dialog).toContainText("Puede haber trabajo sin terminar");
+    await expect(dialog).toContainText("no dejó leer lo que tienes guardado");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+    await readable(true);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByRole("status").filter({ hasText: "1 cotización" })).toBeVisible();
+    await signOut.click();
+    await expect(dialog).toContainText("hay 1 cotización por mandar.");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+  });
+
   test("if the phone does not let anything be saved, it says so and still generates", async ({ page }) => {
     await page.addInitScript(() => {
       IDBObjectStore.prototype.put = () => {
