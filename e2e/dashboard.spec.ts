@@ -447,7 +447,7 @@ test.describe("Dashboard (/)", () => {
 
     // Runs after the auto `freshData` fixture (e2e/base.ts), which resets to the 5-quote seed before each test.
     test.beforeEach(async () => {
-      stats = await seedManyQuotes(115);
+      stats = await seedManyQuotes(160);
     });
 
     test("searches past the first 50 and restores real chip counts when clearing the search", { tag: "@mobile" }, async ({ page }) => {
@@ -523,9 +523,9 @@ test.describe("Dashboard (/)", () => {
       await expect(list.getByRole("button", { name: "Reintentar" })).toBeVisible();
 
       await list.getByRole("button", { name: /^Todas/ }).click();
-      await list.getByRole("searchbox", { name: "Buscar cotización" }).fill("Cliente Lote 115");
+      await list.getByRole("searchbox", { name: "Buscar cotización" }).fill(`Cliente Lote ${stats.total}`);
       await expect(rows).toHaveCount(1);
-      await expect(rows.first()).toContainText("Cliente Lote 115");
+      await expect(rows.first()).toContainText(`Cliente Lote ${stats.total}`);
       await expect(list.getByText(/ya cargadas; puede haber más/)).toBeVisible();
 
       await page.unroute("**/api/quotes?*");
@@ -543,7 +543,6 @@ test.describe("Dashboard (/)", () => {
       await today.getByRole("button", { name: /^Ver más pendientes/ }).click();
       await expect(rows).toHaveCount(Math.min(stats.pendingToday, 25));
 
-      const before = await rows.count();
       // Open a row that was loaded on demand (past the initial 5) and postpone it.
       const loadedRow = rows.nth(6);
       const loadedText = await loadedRow.innerText();
@@ -554,7 +553,8 @@ test.describe("Dashboard (/)", () => {
       await expect(page.getByText(/Seguimiento de .* pospuesto/)).toBeVisible();
       // Wait for router.refresh() and reload: must stay expanded, not collapse back to 5.
       await page.waitForTimeout(500);
-      await expect(rows).toHaveCount(before - 1);
+      await expect(rows).toHaveCount(Math.min(stats.pendingToday - 1, 25));
+      await expect(today.locator("[data-slot=card-action]")).toContainText(`${stats.pendingToday - 1} pendientes`);
       if (folio) await expect(today.getByText(folio)).toHaveCount(0);
     });
 
@@ -566,7 +566,8 @@ test.describe("Dashboard (/)", () => {
       await expect(rows).toHaveCount(100);
 
       await list.getByRole("button", { name: /^Ver \d+ más$/ }).click();
-      await expect(rows).toHaveCount(stats.total);
+      const expectedExpanded = Math.min(stats.total, 150);
+      await expect(rows).toHaveCount(expectedExpanded);
 
       // Mark the accepted quote past row 100 (loaded via "Ver más") as deposit paid.
       const acceptedRow = list.locator('li[data-status="accepted"]').last();
@@ -576,9 +577,142 @@ test.describe("Dashboard (/)", () => {
 
       await expect(page.getByText("Anticipo confirmado", { exact: true }).first()).toBeVisible();
       await expect(list.locator(`li[data-id="${acceptedId}"]`)).toContainText("Anticipo confirmado");
-      // Must keep all 115 expanded rows after router.refresh(), not collapse back to 100.
+      // Must keep all expanded rows after router.refresh(), not collapse back to 100.
       await page.waitForTimeout(400);
-      await expect(rows).toHaveCount(stats.total);
+      await expect(rows).toHaveCount(expectedExpanded);
+    });
+
+    test("Ver más in Inicio recovers if the page refreshes while it is loading", { tag: "@mobile" }, async ({ page }) => {
+      let releaseFirst!: () => void;
+      const firstGate = new Promise<void>((r) => {
+        releaseFirst = r;
+      });
+      let slowHits = 0;
+      await page.route("**/api/quotes?*", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get("offset") === "100" && !url.searchParams.get("status") && slowHits === 0) {
+          slowHits++;
+          const res = await route.fetch();
+          await firstGate;
+          await route.fulfill({ response: res }).catch(() => {});
+          return;
+        }
+        await route.continue();
+      });
+
+      await page.goto("/?todas=1");
+      const list = page.getByTestId("quotes");
+      const rows = list.locator("li[data-id]");
+      await expect(rows).toHaveCount(100);
+
+      await list.getByRole("button", { name: /^Ver 50 más$/ }).click();
+      await expect.poll(() => slowHits).toBe(1);
+
+      // Returning from WhatsApp triggers router.refresh() while the first Ver más call is still in flight.
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForTimeout(300);
+      releaseFirst();
+
+      await expect(rows).toHaveCount(150);
+      const moreBtn = list.getByRole("button", { name: /^Ver 10 más$/ });
+      await expect(moreBtn).toBeEnabled();
+      await expect(moreBtn).not.toHaveAttribute("aria-busy", "true");
+    });
+
+    test("Ver más pendientes in Hoy recovers if the page refreshes while it is loading", { tag: "@mobile" }, async ({ page }) => {
+      let releaseFirst!: () => void;
+      const firstGate = new Promise<void>((r) => {
+        releaseFirst = r;
+      });
+      let slowHits = 0;
+      await page.route("**/api/quotes?*", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get("view") === "today" && slowHits === 0) {
+          slowHits++;
+          const res = await route.fetch();
+          await firstGate;
+          await route.fulfill({ response: res }).catch(() => {});
+          return;
+        }
+        await route.continue();
+      });
+
+      await page.goto("/");
+      const today = page.getByTestId("today");
+      const rows = today.getByRole("listitem");
+      await expect(rows).toHaveCount(5);
+
+      await today.getByRole("button", { name: /^Ver más pendientes/ }).click();
+      await expect.poll(() => slowHits).toBe(1);
+
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForTimeout(300);
+      releaseFirst();
+
+      await expect(rows).toHaveCount(25);
+      const moreBtn = today.getByRole("button", { name: /^Ver más pendientes/ });
+      await expect(moreBtn).toBeEnabled();
+      await expect(moreBtn).not.toHaveAttribute("aria-busy", "true");
+      await expect(moreBtn).not.toContainText("Guardando");
+    });
+
+    test("extra rows stay fresh when a payment is marked under a filter and returning to Todas", async ({ page, isMobile }) => {
+      test.skip(isMobile, "desktop list has the mark-paid shortcut");
+      await page.goto("/?todas=1");
+      const list = page.getByTestId("quotes");
+      const rows = list.locator("li[data-id]");
+      await expect(rows).toHaveCount(100);
+
+      await list.getByRole("button", { name: /^Ver 50 más$/ }).click();
+      await expect(rows).toHaveCount(150);
+
+      // Remember the accepted quote past row 100 (loaded via Ver 50 más).
+      const targetId = await list.locator('li[data-status="accepted"]').last().getAttribute("data-id");
+      expect(targetId).toBeTruthy();
+
+      await list.getByRole("button", { name: /^Aceptada/ }).click();
+      const filteredRow = list.locator(`li[data-id="${targetId}"]`);
+      await expect(filteredRow).toBeVisible();
+      await filteredRow.getByRole("button", { name: /^Ya recibí el anticipo de / }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Sí, ya lo recibí" }).click();
+      await expect(page.getByText("Anticipo confirmado", { exact: true }).first()).toBeVisible();
+
+      // Return to Todas: the extra row past #100 must show deposit_paid with no mark-paid button.
+      await list.getByRole("button", { name: /^Todas/ }).click();
+      const backRow = list.locator(`li[data-id="${targetId}"]`);
+      await expect(backRow).toHaveAttribute("data-status", "deposit_paid");
+      await expect(backRow.getByRole("button", { name: /Ya recibí el anticipo/ })).toHaveCount(0);
+    });
+
+    test("no row is lost when a new quote arrives and refreshes while searching", { tag: "@mobile" }, async ({ page, request }) => {
+      await page.goto("/?todas=1");
+      const list = page.getByTestId("quotes");
+      const rows = list.locator("li[data-id]");
+      await expect(rows).toHaveCount(100);
+
+      // The 100th row (boundary between initialQuotes and extra rows) shifts to #101 when a new quote is added.
+      const boundaryId = await rows.nth(99).getAttribute("data-id");
+      expect(boundaryId).toBeTruthy();
+
+      await list.getByRole("button", { name: /^Ver 50 más$/ }).click();
+      await expect(rows).toHaveCount(150);
+
+      const search = list.getByRole("searchbox", { name: "Buscar cotización" });
+      await search.fill(stats.oldFolio);
+      await expect(rows).toHaveCount(1);
+
+      // A new quote arrives from elsewhere and visibilitychange refreshes the page while searching.
+      await createQuote(request);
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await expect(list.getByText(`${stats.total + 1} en total`)).toBeVisible();
+
+      // Clear search: boundary row (now #101) must still be present, and loading the rest reaches 161 of 161.
+      await search.fill("");
+      await expect(rows).toHaveCount(150);
+      await expect(list.locator(`li[data-id="${boundaryId}"]`)).toHaveCount(1);
+
+      await list.getByRole("button", { name: /^Ver 11 más$/ }).click();
+      await expect(rows).toHaveCount(stats.total + 1);
     });
   });
 });

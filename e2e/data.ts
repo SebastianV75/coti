@@ -110,7 +110,7 @@ export async function addAcceptedExtra(quoteId: string, id: string, concept: str
  * Replaces the worker's quotes with `count` synthetic rows covering all statuses and > 5 pending items in Hoy,
  * including a known old quote (`COT-2026-0050`) past row 100. Call `resetData()` afterwards.
  */
-export async function seedManyQuotes(count = 115): Promise<{
+export async function seedManyQuotes(count = 160): Promise<{
   total: number;
   finishedCount: number;
   finishedInFirst50: number;
@@ -148,13 +148,13 @@ export async function seedManyQuotes(count = 115): Promise<{
       paidAt = createdAt;
       finishedAt = createdAt;
       closedAt = createdAt;
-    } else if (i < 10) {
-      // 10 overdue sent quotes so Hoy has > 5 pending items to expand and postpone.
+    } else if (i < 28) {
+      // 28 overdue sent quotes so Hoy has > 25 pending items (5 -> 25 still leaves more to load).
       status = "sent";
       sentAt = new Date(now - (i + 4) * 86_400_000);
       followUpAt = new Date(now - (i + 1) * 86_400_000);
       pendingToday++;
-    } else if (i === 10 || i === 105) {
+    } else if (i === 28 || i === 105) {
       // Accepted quotes: one in the top 50 and one past row 100 (loaded only via "Ver más").
       status = "accepted";
       sentAt = createdAt;
