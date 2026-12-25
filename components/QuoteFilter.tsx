@@ -16,6 +16,13 @@ import { apiError } from "@/lib/client/api-error";
 import { money2, shortDate } from "@/lib/format";
 import { balanceOf, jobTotal } from "@/lib/job-progress";
 import {
+  clearQuoteListPlace,
+  consumeQuoteListPlace,
+  onQuoteListReset,
+  saveQuoteListPlace,
+} from "@/lib/client/quote-list-place";
+import { quoteIdFromHref, restoreFilterState } from "@/lib/quote-list-place";
+import {
   deriveQuoteFilterView,
   mergeUniqueQuotes,
   type FetchedQuotes,
@@ -88,12 +95,14 @@ async function fetchQuotesRange(
  * or refresh after returning to the app), aborting superseded requests automatically.
  */
 export default function QuoteFilter({
+  businessId,
   initialQuotes,
   total,
   initialCounts,
   allMode = false,
   nowMs,
 }: {
+  businessId: string;
   initialQuotes: QuoteSummary[];
   total: number;
   initialCounts: Partial<Record<QuoteStatus, number>>;
@@ -130,6 +139,108 @@ export default function QuoteFilter({
   );
 
   const { plan } = view;
+
+  // Restore search, filter, expanded count and scroll position when returning from a quote.
+  const restoredRef = React.useRef(false);
+  const pendingScrollRef = React.useRef<{ y: number; filter: QuoteListFilter; query: string; wanted: number } | null>(null);
+  const userScrolledRef = React.useRef(false);
+  const latestRef = React.useRef({
+    businessId,
+    allMode,
+    filter,
+    query,
+    wanted: wanted[view.key] ?? 0,
+  });
+
+  React.useLayoutEffect(() => {
+    latestRef.current = {
+      businessId,
+      allMode,
+      filter,
+      query,
+      wanted: wanted[view.key] ?? 0,
+    };
+  }, [businessId, allMode, filter, query, wanted, view.key]);
+
+  React.useLayoutEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    const saved = consumeQuoteListPlace({ businessId });
+    if (!saved) return;
+    const next = restoreFilterState(saved, { searchBox });
+    userScrolledRef.current = false;
+    pendingScrollRef.current = {
+      y: next.scrollY,
+      filter: next.filter,
+      query: next.query,
+      wanted: saved.wanted,
+    };
+    setFilter(next.filter);
+    setQuery(next.query);
+    setWanted(next.wanted);
+  }, [businessId, searchBox]);
+
+  // Cancel pending scroll restoration if the contractor scrolls manually while slow data loads.
+  React.useEffect(() => {
+    const onManualScroll = () => {
+      userScrolledRef.current = true;
+      pendingScrollRef.current = null;
+    };
+    window.addEventListener("wheel", onManualScroll, { passive: true });
+    window.addEventListener("touchmove", onManualScroll, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", onManualScroll);
+      window.removeEventListener("touchmove", onManualScroll);
+    };
+  }, []);
+
+  // Once the restored filter/search/Ver más rows are in the DOM (or offline fallback rendered), restore scroll.
+  React.useLayoutEffect(() => {
+    const pending = pendingScrollRef.current;
+    if (!pending) return;
+    const currentWanted = wanted[view.key] ?? 0;
+    if (filter !== pending.filter || query !== pending.query || currentWanted < pending.wanted) return;
+    if (plan !== null) return;
+    pendingScrollRef.current = null;
+    if (userScrolledRef.current) return;
+    const y = pending.y;
+    window.scrollTo(0, y);
+    const raf = window.requestAnimationFrame(() => {
+      if (!userScrolledRef.current && Math.abs(window.scrollY - y) > 2) {
+        window.scrollTo(0, y);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [filter, query, wanted, view.key, view.shownQuotes.length, view.activeError, plan]);
+
+  // Save list place right before navigating from the dashboard to any quote (QuoteFilter or TodayList).
+  React.useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as HTMLElement | null)?.closest?.<HTMLAnchorElement>("a[href]");
+      if (!anchor || (anchor.target && anchor.target !== "_self")) return;
+      const quoteId = quoteIdFromHref(anchor.href, window.location.origin);
+      if (!quoteId) return;
+      saveQuoteListPlace({ ...latestRef.current, quoteId, scrollY: window.scrollY });
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
+
+  // Clicking "Inicio" / Logo in the bar resets the list to clean default at the top.
+  React.useEffect(
+    () =>
+      onQuoteListReset(() => {
+        pendingScrollRef.current = null;
+        setFilter("all");
+        setQuery("");
+        setWanted({});
+        setFetched(null);
+        setError(null);
+        window.scrollTo(0, 0);
+      }),
+    []
+  );
 
   // One effect owns every remote fetch: React's cleanup aborts any in-flight request when
   // filter, search, wanted count or the server snapshot changes.
@@ -183,15 +294,17 @@ export default function QuoteFilter({
   }, [plan, initialQuotes, retry]);
 
   // The buttons are those of all the rows, so they do not move while typing; the number does change.
+  // Keep the active filter chip visible even if its last quote changed status while viewing it.
   const options: { key: QuoteListFilter; label: string; n: number }[] = [
     { key: "all", label: "Todas", n: view.matchTotal },
-    ...ORDER.filter((s) => (initialCounts[s] ?? 0) > 0).map((s) => ({
+    ...ORDER.filter((s) => (initialCounts[s] ?? 0) > 0 || s === filter).map((s) => ({
       key: s,
       label: STATUS_LABEL[s],
       n: view.counts[s] ?? 0,
     })),
   ];
 
+  const scroller = React.useRef<HTMLDivElement>(null);
   const hint = React.useRef<HTMLDivElement>(null);
   const [brand, setBrand] = React.useState<{ x: number; w: number } | null>(null);
   // The first measurement is painted without a transition so the background does not slide in.
@@ -202,7 +315,15 @@ export default function QuoteFilter({
     if (!el) return;
     const measure = () => {
       const active = el.querySelector<HTMLElement>('[aria-pressed="true"]');
-      if (active) setBrand({ x: active.offsetLeft, w: active.offsetWidth });
+      if (!active) return;
+      setBrand({ x: active.offsetLeft, w: active.offsetWidth });
+      const strip = scroller.current;
+      if (strip) {
+        const left = active.offsetLeft;
+        const right = left + active.offsetWidth;
+        if (left < strip.scrollLeft) strip.scrollLeft = Math.max(0, left - 8);
+        else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth + 8;
+      }
     };
     measure();
     // Older phones: it is measured again when the filter changes.
@@ -243,6 +364,7 @@ export default function QuoteFilter({
               type="search"
               value={query}
               onChange={(e) => {
+                pendingScrollRef.current = null;
                 setQuery(e.target.value);
                 setError(null);
               }}
@@ -254,7 +376,7 @@ export default function QuoteFilter({
             />
           </div>
         )}
-        <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div ref={scroller} className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
             ref={hint}
             role="group"
@@ -280,6 +402,7 @@ export default function QuoteFilter({
                   type="button"
                   aria-pressed={on}
                   onClick={(e) => {
+                    pendingScrollRef.current = null;
                     setFilter(o.key);
                     setError(null);
                     e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -355,7 +478,7 @@ export default function QuoteFilter({
             </p>
             {showSeeAllLink ? (
               <Button asChild variant="ghost" size="sm" className="h-11">
-                <AppLink href="/?todas=1" scroll={false}>
+                <AppLink href="/?todas=1" scroll={false} onClick={() => clearQuoteListPlace()}>
                   Ver todas
                 </AppLink>
               </Button>
@@ -378,15 +501,46 @@ export default function QuoteFilter({
         )}
       </div>
 
-      {!view.isFetching && !view.activeError && view.activeTotal === 0 && term && (
+      {!view.isFetching && !view.activeError && view.activeTotal === 0 && (term || filter !== "all") && (
         <div className="flex flex-col items-start gap-2 px-4 py-5 sm:px-6">
-          <p className="type-body-sm text-foreground">
-            Ninguna cotización {filter === "all" ? "" : `${STATUS_LABEL[filter].toLowerCase()} `}coincide con «{term}».
-          </p>
-          <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => setQuery("")}>
-            <XIcon data-icon="inline-start" />
-            Borrar la búsqueda
-          </Button>
+          {term ? (
+            <>
+              <p className="type-body-sm text-foreground">
+                Ninguna cotización {filter === "all" ? "" : `${STATUS_LABEL[filter].toLowerCase()} `}coincide con «{term}».
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11"
+                onClick={() => {
+                  pendingScrollRef.current = null;
+                  setQuery("");
+                }}
+              >
+                <XIcon data-icon="inline-start" />
+                Borrar la búsqueda
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="type-body-sm text-foreground">
+                No quedan cotizaciones en «{STATUS_LABEL[filter as QuoteStatus]}».
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11"
+                onClick={() => {
+                  pendingScrollRef.current = null;
+                  setFilter("all");
+                }}
+              >
+                Ver todas
+              </Button>
+            </>
+          )}
         </div>
       )}
       <p role="status" className="sr-only">

@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import AppLink from "@/components/AppLink";
 import { RailTooltip } from "@/components/HoverTip";
 import { EASE_OUT, reducedMotion } from "@/lib/client/motion";
+import { clearQuoteListPlace } from "@/lib/client/quote-list-place";
 import { cn } from "@/lib/utils";
 
 const DURATION = 220;
@@ -80,6 +81,7 @@ export default function NavTabs({
             data-tab={n.key}
             aria-current={n.key === active ? "page" : undefined}
             aria-label={bar && n.short ? n.label : undefined}
+            onClick={() => clearQuoteListPlace({ reset: n.href === "/" })}
             onNavigate={n.action ? undefined : () => setTouched(n.key)}
             className={cn(
               "relative flex items-center font-semibold select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97]",

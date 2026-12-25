@@ -20,6 +20,7 @@ import { forgetUser } from "@/lib/client/analytics";
 import { OFFLINE_ERROR } from "@/lib/client/api";
 import { disableNotifications } from "@/lib/client/notifications";
 import { eraseLocalWork, localWork } from "@/lib/client/outbox";
+import { clearQuoteListPlace } from "@/lib/client/quote-list-place";
 import { eraseUnsaved, keepUnsaved, readUnsaved, resumeUnsaved } from "@/lib/client/unsaved";
 
 type Work = Awaited<ReturnType<typeof localWork>> & {
@@ -87,6 +88,7 @@ export default function SignOutButton({
       await Promise.race([disableNotifications().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
       const res = await fetch("/api/acceso/salir", { method: "POST" });
       if (!res.ok) throw new Error();
+      clearQuoteListPlace();
       forgetUser();
       window.location.assign("/");
     } catch {

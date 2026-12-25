@@ -152,6 +152,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               </CardHeader>
 
               <QuoteFilter
+                businessId={business.id}
                 initialQuotes={initialQuotes}
                 total={quotes.length}
                 initialCounts={statusCounts}
