@@ -3,7 +3,7 @@ import { STATUS_LABEL } from "../lib/types";
 import { waPhone } from "../lib/whatsapp";
 import { ID, SEED } from "./seed";
 import { PORT, createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, together, listQuotes, mx2, test, expireFollowUp } from "./base";
-import { resetData } from "./data";
+import { resetData, seedManyQuotes } from "./data";
 
 const sent = SEED.find((q) => q.id === ID.enviada)!;
 const accepted = SEED.find((q) => q.id === ID.aceptada)!;
@@ -99,6 +99,12 @@ test.describe("Dashboard (/)", () => {
     const search = list.getByRole("searchbox", { name: "Buscar cotización" });
     const rows = list.getByRole("listitem").filter({ visible: true });
 
+    // Small accounts have every quote in memory: searching and filtering never hit the server.
+    let apiCalls = 0;
+    page.on("request", (req) => {
+      if (req.method() === "GET" && new URL(req.url()).pathname === "/api/quotes") apiCalls++;
+    });
+
     // Without accents and in any order.
     await search.fill("pintura roberto");
     await expect(rows).toHaveCount(1);
@@ -124,6 +130,7 @@ test.describe("Dashboard (/)", () => {
     await list.getByRole("button", { name: "Borrar la búsqueda" }).click();
     await expect(search).toHaveValue("");
     expect(await rows.count()).toBeGreaterThan(5);
+    expect(apiCalls).toBe(0);
     await expectNoHorizontalOverflow(page);
   });
 
@@ -405,6 +412,150 @@ test.describe("Dashboard (/)", () => {
       await expect(page.getByText("No se pudo posponer")).toBeVisible();
       await expect(page.getByText("No pudimos guardar el cambio. Inténtalo otra vez.")).toBeVisible();
       await expect(row).toBeVisible();
+    });
+  });
+
+  test.describe("Many quotes", () => {
+    test.describe.configure({ mode: "serial" });
+    let stats: Awaited<ReturnType<typeof seedManyQuotes>>;
+
+    test.beforeAll(async () => {
+      stats = await seedManyQuotes(115);
+    });
+
+    test.afterAll(async () => {
+      await resetData();
+    });
+
+    test("searches past the first 50 and restores real chip counts when clearing the search", { tag: "@mobile" }, async ({ page }) => {
+      await page.goto("/");
+      const list = page.getByTestId("quotes");
+      const rows = list.locator("li[data-id]");
+      const search = list.getByRole("searchbox", { name: "Buscar cotización" });
+
+      await expect(rows).toHaveCount(50);
+      await expect(list.getByRole("button", { name: /^Todas/ })).toContainText(String(stats.total));
+      await expect(list.getByRole("button", { name: /^Falta el saldo/ })).toContainText(String(stats.finishedCount));
+
+      await search.fill(stats.oldFolio);
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toContainText("Cliente Lote 50");
+      await expect(list.getByRole("button", { name: /^Todas/ })).toContainText("1");
+      await expect(list.getByRole("button", { name: /^Falta el saldo/ })).toContainText("0");
+
+      await search.fill("");
+      await expect(rows).toHaveCount(50);
+      await expect(list.getByRole("button", { name: /^Todas/ })).toContainText(String(stats.total));
+      await expect(list.getByRole("button", { name: /^Falta el saldo/ })).toContainText(String(stats.finishedCount));
+    });
+
+    test("discards a slow Ver más response when the contractor switches to another filter", { tag: "@mobile" }, async ({ page }) => {
+      let releaseSlow!: () => void;
+      const slowGate = new Promise<void>((r) => {
+        releaseSlow = r;
+      });
+      let slowHit = false;
+      await page.route("**/api/quotes?*", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get("offset") === "100" && !url.searchParams.get("status")) {
+          slowHit = true;
+          const res = await route.fetch();
+          await slowGate;
+          await route.fulfill({ response: res }).catch(() => {});
+          return;
+        }
+        await route.continue();
+      });
+
+      await page.goto("/?todas=1");
+      const list = page.getByTestId("quotes");
+      const rows = list.locator("li[data-id]");
+      await expect(rows).toHaveCount(100);
+
+      await list.getByRole("button", { name: /^Ver \d+ más$/ }).click();
+      await expect.poll(() => slowHit).toBe(true);
+      await list.getByRole("button", { name: /^Falta el saldo/ }).click();
+
+      await expect(rows).toHaveCount(stats.finishedCount);
+      await expect(list.locator('[data-filter="finished"]')).not.toHaveAttribute("aria-busy", "true");
+
+      releaseSlow();
+      await page.waitForTimeout(300);
+      await expect(rows).toHaveCount(stats.finishedCount);
+      await expect(list.locator('[data-filter="finished"]')).not.toHaveAttribute("aria-busy", "true");
+    });
+
+    test("without signal, filters and searches the already-loaded rows and lets the contractor retry", { tag: "@mobile" }, async ({ page, allowConsole }) => {
+      allowConsole.push(/ERR_FAILED|Failed to fetch/);
+      await page.goto("/");
+      const list = page.getByTestId("quotes");
+      const rows = list.locator("li[data-id]");
+      await expect(rows).toHaveCount(50);
+
+      await page.route("**/api/quotes?*", (route) => route.abort("failed"));
+
+      await list.getByRole("button", { name: /^Falta el saldo/ }).click();
+      await expect(rows).toHaveCount(stats.finishedInFirst50);
+      await expect(list.getByText(/ya cargadas; puede haber más/)).toBeVisible();
+      await expect(list.getByRole("button", { name: "Reintentar" })).toBeVisible();
+
+      await list.getByRole("button", { name: /^Todas/ }).click();
+      await list.getByRole("searchbox", { name: "Buscar cotización" }).fill("Cliente Lote 115");
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toContainText("Cliente Lote 115");
+      await expect(list.getByText(/ya cargadas; puede haber más/)).toBeVisible();
+
+      await page.unroute("**/api/quotes?*");
+      await list.getByRole("button", { name: "Reintentar" }).click();
+      await expect(rows).toHaveCount(1);
+      await expect(list.getByText(/puede haber más/)).toHaveCount(0);
+    });
+
+    test("keeps expanded rows in Hoy after postponing one of the loaded items", { tag: "@mobile" }, async ({ page }) => {
+      await page.goto("/");
+      const today = page.getByTestId("today");
+      const rows = today.getByRole("listitem");
+      await expect(rows).toHaveCount(5);
+
+      await today.getByRole("button", { name: /^Ver más pendientes/ }).click();
+      await expect(rows).toHaveCount(Math.min(stats.pendingToday, 25));
+
+      const before = await rows.count();
+      // Open a row that was loaded on demand (past the initial 5) and postpone it.
+      const loadedRow = rows.nth(6);
+      const loadedText = await loadedRow.innerText();
+      const folio = /COT-\d{4}-\d{4}/.exec(loadedText)?.[0];
+      await openRow(loadedRow);
+      await loadedRow.getByRole("button", { name: /Posponer 2 días/ }).click();
+
+      await expect(page.getByText(/Seguimiento de .* pospuesto/)).toBeVisible();
+      // Wait for router.refresh() and reload: must stay expanded, not collapse back to 5.
+      await page.waitForTimeout(500);
+      await expect(rows).toHaveCount(before - 1);
+      if (folio) await expect(today.getByText(folio)).toHaveCount(0);
+    });
+
+    test("keeps expanded rows in Ver todas after marking a payment on desktop", async ({ page, isMobile }) => {
+      test.skip(isMobile, "desktop list has the mark-paid shortcut");
+      await page.goto("/?todas=1");
+      const list = page.getByTestId("quotes");
+      const rows = list.locator("li[data-id]");
+      await expect(rows).toHaveCount(100);
+
+      await list.getByRole("button", { name: /^Ver \d+ más$/ }).click();
+      await expect(rows).toHaveCount(stats.total);
+
+      // Mark the accepted quote past row 100 (loaded via "Ver más") as deposit paid.
+      const acceptedRow = list.locator('li[data-status="accepted"]').last();
+      const acceptedId = await acceptedRow.getAttribute("data-id");
+      await acceptedRow.getByRole("button", { name: /^Ya recibí el anticipo de / }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Sí, ya lo recibí" }).click();
+
+      await expect(page.getByText("Anticipo confirmado", { exact: true }).first()).toBeVisible();
+      await expect(list.locator(`li[data-id="${acceptedId}"]`)).toContainText("Anticipo confirmado");
+      // Must keep all 115 expanded rows after router.refresh(), not collapse back to 100.
+      await page.waitForTimeout(400);
+      await expect(rows).toHaveCount(stats.total);
     });
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BanknoteIcon, ChevronDownIcon, ChevronRightIcon, CircleCheckBigIcon, PhoneIcon, SendIcon } from "lucide-react";
 import { useRefresh } from "@/lib/client/refresh";
@@ -24,11 +24,32 @@ import { telLink } from "@/lib/whatsapp";
 const EXIT_MS = 220;
 /** Pending rows fetched per "Ver más" tap. */
 const TODAY_MORE = 20;
+/** Max rows requested per API call when refreshing an expanded list. */
+const MAX_CHUNK = 100;
 
 type Item = TodayItem<QuoteSummary>;
 
 /** What was postponed: this wait, not the quote. With another date or status it waits for something else and shows again. */
 const waitKey = (q: QuoteSummary) => `${q.id} ${q.status} ${q.followUpAt}`;
+
+async function fetchTodayRange(offset: number, count: number, signal?: AbortSignal): Promise<{ items: Item[]; total: number }> {
+  const out: Item[] = [];
+  let total = 0;
+  let pos = offset;
+  let left = count;
+  while (left > 0) {
+    const limit = Math.min(left, MAX_CHUNK);
+    const res = await fetch(`/api/quotes?view=today&offset=${pos}&limit=${limit}`, { signal });
+    if (!res.ok) throw new Error(await apiError(res, "Inténtalo otra vez."));
+    const data = (await res.json()) as { items: Item[]; total: number; hasMore: boolean };
+    total = data.total;
+    out.push(...data.items);
+    if (!data.hasMore || data.items.length < limit) break;
+    pos += data.items.length;
+    left -= data.items.length;
+  }
+  return { items: out, total };
+}
 
 /**
  * "Hoy" on the dashboard: everything that waits for the contractor in a single list, with the next step first and
@@ -43,21 +64,60 @@ export default function TodayList({ items, totalCount }: { items: Item[]; totalC
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   // undefined until one is tapped: the first one is open. null: they closed them all.
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
-  // Extra pending items loaded on demand, tied to the current server `items` snapshot so a refresh replaces them cleanly.
-  const [loaded, setLoaded] = useState<{ base: Item[]; extra: Item[]; total: number }>({
-    base: items,
-    extra: [],
-    total: totalCount ?? items.length,
-  });
+  // How many rows the contractor has expanded to, preserved across router.refresh() so they keep their place.
+  const wantedRef = useRef(items.length);
+  const [extra, setExtra] = useState<Item[]>([]);
+  const [extraTotal, setExtraTotal] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  const extra = loaded.base === items ? loaded.extra : [];
-  const baseTotal = loaded.base === items ? loaded.total : (totalCount ?? items.length);
-  const allItems = extra.length ? [...items, ...extra] : items;
+  const abortRef = useRef<AbortController | null>(null);
+  const reqIdRef = useRef(0);
+  const prevItemsRef = useRef(items);
+
+  // When router.refresh() brings a fresh server snapshot while the list is expanded, reload the extra rows
+  // without collapsing back to the first 5 while the request is in flight.
+  useEffect(() => {
+    const serverChanged = prevItemsRef.current !== items;
+    prevItemsRef.current = items;
+    if (!serverChanged) return;
+
+    const serverTotal = totalCount ?? items.length;
+    const needed = Math.min(wantedRef.current, serverTotal) - items.length;
+    if (needed <= 0) {
+      abortRef.current?.abort();
+      reqIdRef.current++;
+      return;
+    }
+
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const id = ++reqIdRef.current;
+
+    void fetchTodayRange(items.length, needed, ctrl.signal)
+      .then((data) => {
+        if (ctrl.signal.aborted || reqIdRef.current !== id) return;
+        const baseIds = new Set(items.map((i) => i.quote.id));
+        setExtra(data.items.filter((i) => !baseIds.has(i.quote.id)));
+        setExtraTotal(data.total);
+      })
+      .catch(() => {
+        // Keep the already loaded rows on screen if the background refresh could not reach the server.
+      });
+
+    return () => ctrl.abort();
+  }, [items, totalCount]);
+
+  // Deduplicate by id so an item promoted into the top 5 on refresh never appears twice while extra rows refresh.
+  const serverTotal = totalCount ?? items.length;
+  const activeExtra = serverTotal <= items.length ? [] : extra;
+  const baseIds = new Set(items.map((i) => i.quote.id));
+  const allItems = activeExtra.length ? [...items, ...activeExtra.filter((i) => !baseIds.has(i.quote.id))] : items;
 
   const visible = allItems.filter((i) => !postponed.has(waitKey(i.quote)));
   const staying = visible.filter((i) => !leaving.has(waitKey(i.quote)));
-  // Only count rows still present in the current server snapshot so router.refresh() never double-subtracts.
+  const baseTotal = serverTotal <= items.length ? serverTotal : (extraTotal ?? serverTotal);
+  // Only count rows still present in the current snapshot so router.refresh() never double-subtracts.
   const leavingHere = allItems.filter((i) => leaving.has(waitKey(i.quote))).length;
   const totalStaying = Math.max(staying.length, baseTotal - leavingHere);
   const moreCount = Math.max(0, totalStaying - staying.length);
@@ -66,25 +126,28 @@ export default function TodayList({ items, totalCount }: { items: Item[]; totalC
 
   async function loadMore() {
     if (loadingMore) return;
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const id = ++reqIdRef.current;
     setLoadingMore(true);
     try {
-      const offset = allItems.length;
-      const res = await fetch(`/api/quotes?view=today&offset=${offset}&limit=${TODAY_MORE}`);
-      if (!res.ok) {
-        toast.error("No se pudieron cargar más pendientes", { description: await apiError(res, "Inténtalo otra vez.") });
-        return;
-      }
-      const data = (await res.json()) as { items: Item[]; total: number };
-      setLoaded((prev) => {
-        const currentExtra = prev.base === items ? prev.extra : [];
-        const seen = new Set([...items, ...currentExtra].map((i) => i.quote.id));
+      // Offset from staying rows (excluding any locally postponed ones) so a pending refresh never skips a row.
+      const data = await fetchTodayRange(staying.length, TODAY_MORE, ctrl.signal);
+      if (ctrl.signal.aborted || reqIdRef.current !== id) return;
+      setExtra((prev) => {
+        const seen = new Set([...items, ...prev].map((i) => i.quote.id));
         const added = data.items.filter((i) => !seen.has(i.quote.id));
-        return { base: items, extra: [...currentExtra, ...added], total: data.total };
+        return [...prev, ...added];
       });
-    } catch {
-      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
+      setExtraTotal(data.total);
+      wantedRef.current = Math.max(wantedRef.current, staying.length) + TODAY_MORE;
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError" || reqIdRef.current !== id) return;
+      const message = err instanceof Error && err.message ? err.message : "Revisa tu internet e inténtalo otra vez.";
+      toast.error("No se pudieron cargar más pendientes", { description: message });
     } finally {
-      setLoadingMore(false);
+      if (reqIdRef.current === id) setLoadingMore(false);
     }
   }
 

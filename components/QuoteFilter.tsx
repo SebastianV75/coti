@@ -33,17 +33,18 @@ export const SEARCH_FROM = 5;
 /** Rows fetched per "Ver más" tap when browsing or searching a large history. */
 const PAGE_SIZE = 50;
 
+/** Max rows per API call when refreshing an expanded list. */
+const MAX_CHUNK = 100;
+
 /** Debounce for remote search requests so rapid typing does not flood the server. */
 const SEARCH_DEBOUNCE_MS = 80;
 
 /** Desktop columns of the list: client, total, status, date, shortcuts and the arrow. */
 const COLUMNS = "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_200px_80px_96px_20px]";
 
-type RemoteState = {
-  /** Query parameters this result corresponds to. */
+type RemoteResult = {
+  /** Query key (`${filter}\0${term}`) this result belongs to. */
   key: string;
-  /** Server snapshot it was derived alongside (changes on router.refresh()). */
-  snapshot: QuoteSummary[];
   quotes: QuoteSummary[];
   total: number;
   matchTotal: number;
@@ -51,12 +52,61 @@ type RemoteState = {
   hasMore: boolean;
 };
 
+type FetchError = {
+  key: string;
+  offline: boolean;
+  message: string;
+};
+
+async function fetchQuotesRange(
+  opts: { filter: Filter; term: string; offset: number; count: number },
+  signal?: AbortSignal
+): Promise<QuotePage> {
+  const quotes: QuoteSummary[] = [];
+  let last: QuotePage | null = null;
+  let pos = opts.offset;
+  let left = opts.count;
+
+  while (left > 0) {
+    const limit = Math.min(left, MAX_CHUNK);
+    const params = new URLSearchParams({ limit: String(limit), offset: String(pos) });
+    if (opts.filter !== "all") params.set("status", opts.filter);
+    if (opts.term) params.set("q", opts.term);
+    const res = await fetch(`/api/quotes?${params.toString()}`, { signal });
+    if (!res.ok) {
+      const err = new Error(await apiError(res, "No se pudieron consultar todas tus cotizaciones."));
+      (err as { isHttp?: boolean }).isHttp = true;
+      throw err;
+    }
+    const data = (await res.json()) as QuotePage;
+    last = data;
+    quotes.push(...data.quotes);
+    if (!data.hasMore || data.quotes.length < limit) break;
+    pos += data.quotes.length;
+    left -= data.quotes.length;
+  }
+
+  return last ? { ...last, quotes } : { quotes: [], total: 0, matchTotal: 0, counts: {}, allCounts: {}, hasMore: false };
+}
+
+function mergeUnique(first: readonly QuoteSummary[], extra: readonly QuoteSummary[]): QuoteSummary[] {
+  const seen = new Set(first.map((q) => q.id));
+  const merged = [...first];
+  for (const q of extra) {
+    if (!seen.has(q.id)) {
+      seen.add(q.id);
+      merged.push(q);
+    }
+  }
+  return merged;
+}
+
 /**
  * Filterable, searchable, paginated list of quotes on the dashboard.
  * When every quote fits in the initial page (`initialQuotes.length >= total`), filtering and
  * searching stay synchronous in memory with zero requests. With hundreds or thousands of quotes,
  * status filters, search and "Ver más" query `GET /api/quotes` across the full history while
- * keeping the page small and fast.
+ * keeping the page small and fast — and falling back to filtering the already-loaded rows offline.
  */
 export default function QuoteFilter({
   initialQuotes,
@@ -75,11 +125,20 @@ export default function QuoteFilter({
 }) {
   const [filter, setFilter] = React.useState<Filter>("all");
   const [query, setQuery] = React.useState("");
-  const [remote, setRemote] = React.useState<RemoteState | null>(null);
-  const [loading, setLoading] = React.useState(false);
+  // Rows already loaded in the default unfiltered view (initialQuotes + any "Ver 50 más" pages), used for offline fallback.
+  const [defaultExtra, setDefaultExtra] = React.useState<QuoteSummary[]>([]);
+  // Active server result for the current (filter, term) view, or null when using initialQuotes directly.
+  const [remote, setRemote] = React.useState<RemoteResult | null>(null);
   const [loadingMore, setLoadingMore] = React.useState(false);
-  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<FetchError | null>(null);
   const [retryCount, setRetryCount] = React.useState(0);
+
+  // One shared abort controller, request counter and per-view expanded count so filter/search/refresh
+  // cancel stale "Ver más" calls and preserve how many rows were open after router.refresh().
+  const abortRef = React.useRef<AbortController | null>(null);
+  const reqIdRef = React.useRef(0);
+  const wantedRef = React.useRef<Record<string, number>>({});
+  const prevInitialRef = React.useRef(initialQuotes);
 
   const searchBox = total > SEARCH_FROM;
   const term = searchBox ? query.trim() : "";
@@ -87,120 +146,190 @@ export default function QuoteFilter({
   const queryKey = `${filter}\0${term}`;
   const isDefaultView = filter === "all" && !term;
 
-  // Small accounts (all quotes already in memory): instant, synchronous filtering.
-  const localPage = React.useMemo(
-    () => (allLoaded ? pageQuotes(initialQuotes, { status: filter, q: term, offset: 0, limit: initialQuotes.length || 1 }) : null),
-    [allLoaded, initialQuotes, filter, term]
+  const loadedPool = React.useMemo(
+    () => (defaultExtra.length ? mergeUnique(initialQuotes, defaultExtra) : initialQuotes),
+    [initialQuotes, defaultExtra]
   );
 
-  // Fetch filtered/searched results from the server when there are more quotes than initially sent.
+  // Local filtering: used directly for small accounts (allLoaded), and as an offline fallback for large ones.
+  const localPage = React.useMemo(
+    () =>
+      allLoaded || (error !== null && error.key === queryKey)
+        ? pageQuotes(allLoaded ? initialQuotes : loadedPool, {
+            status: filter,
+            q: term,
+            offset: 0,
+            limit: (allLoaded ? initialQuotes.length : loadedPool.length) || 1,
+          })
+        : null,
+    [allLoaded, error, queryKey, initialQuotes, loadedPool, filter, term]
+  );
+
+  // Sync remote data whenever filter/search changes, a retry is requested, or router.refresh() updates initialQuotes.
   React.useEffect(() => {
-    if (allLoaded || isDefaultView) return;
+    const serverChanged = prevInitialRef.current !== initialQuotes;
+    prevInitialRef.current = initialQuotes;
+
+    if (allLoaded) return;
+
+    const targetCount = wantedRef.current[queryKey] ?? (isDefaultView ? initialQuotes.length : PAGE_SIZE);
+
+    // Default unfiltered view: only fetch if the user expanded past initialQuotes and the server snapshot refreshed.
+    if (isDefaultView) {
+      if (!serverChanged) {
+        // Switching back to the default view cancels any in-flight filter/search/loadMore request.
+        abortRef.current?.abort();
+        reqIdRef.current++;
+        return;
+      }
+      const needed = Math.min(targetCount, total) - initialQuotes.length;
+      if (needed <= 0) {
+        abortRef.current?.abort();
+        reqIdRef.current++;
+        return;
+      }
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      const id = ++reqIdRef.current;
+
+      void fetchQuotesRange({ filter: "all", term: "", offset: initialQuotes.length, count: needed }, ctrl.signal)
+        .then((data) => {
+          if (ctrl.signal.aborted || reqIdRef.current !== id) return;
+          const merged = mergeUnique(initialQuotes, data.quotes);
+          setDefaultExtra(data.quotes);
+          setRemote({
+            key: queryKey,
+            quotes: merged,
+            total: data.total,
+            matchTotal: data.matchTotal,
+            counts: data.counts,
+            hasMore: merged.length < data.total,
+          });
+        })
+        .catch(() => {
+          // Keep already loaded rows on screen if background refresh fails.
+        });
+      return () => ctrl.abort();
+    }
+
+    // Filtered or searched view on a large account: cancel any in-flight request (including a slow "Ver más").
+    abortRef.current?.abort();
     const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const id = ++reqIdRef.current;
+
     const run = async () => {
-      setLoading(true);
-      setLoadError(null);
       try {
-        const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: "0" });
-        if (filter !== "all") params.set("status", filter);
-        if (term) params.set("q", term);
-        const res = await fetch(`/api/quotes?${params.toString()}`, { signal: ctrl.signal });
-        if (!res.ok) {
-          setLoadError(await apiError(res, "No se pudieron cargar las cotizaciones."));
-          return;
-        }
-        const data = (await res.json()) as QuotePage;
+        const data = await fetchQuotesRange({ filter, term, offset: 0, count: targetCount }, ctrl.signal);
+        if (ctrl.signal.aborted || reqIdRef.current !== id) return;
         setRemote({
           key: queryKey,
-          snapshot: initialQuotes,
           quotes: data.quotes,
           total: data.total,
           matchTotal: data.matchTotal,
           counts: data.counts,
           hasMore: data.hasMore,
         });
+        setError(null);
       } catch (err) {
-        if ((err as { name?: string })?.name === "AbortError") return;
-        setLoadError("Sin conexión. Revisa tu internet e inténtalo otra vez.");
-      } finally {
-        if (!ctrl.signal.aborted) setLoading(false);
+        if ((err as { name?: string })?.name === "AbortError" || reqIdRef.current !== id) return;
+        const isHttp = Boolean((err as { isHttp?: boolean })?.isHttp);
+        setError({
+          key: queryKey,
+          offline: !isHttp,
+          message: isHttp && err instanceof Error ? err.message : "Sin conexión.",
+        });
       }
     };
-    const timer = term ? window.setTimeout(() => void run(), SEARCH_DEBOUNCE_MS) : window.setTimeout(() => void run(), 0);
+
+    const delay = term && !serverChanged ? SEARCH_DEBOUNCE_MS : 0;
+    const timer = window.setTimeout(() => void run(), delay);
     return () => {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [allLoaded, isDefaultView, filter, term, queryKey, initialQuotes, retryCount]);
+  }, [allLoaded, isDefaultView, filter, term, queryKey, initialQuotes, total, retryCount]);
 
-  const useRemote = !allLoaded && remote !== null && remote.key === queryKey && remote.snapshot === initialQuotes;
-  const pendingRemote = !allLoaded && !isDefaultView && !useRemote && !loadError;
+  // Derive the active view strictly from the matching key: a result from another search/filter never leaks here.
+  const activeError = error && error.key === queryKey ? error : null;
+  const hasRemote = !allLoaded && !activeError && remote !== null && remote.key === queryKey;
+  const isFetching = !allLoaded && !isDefaultView && !hasRemote && !activeError;
 
-  const shownQuotes = allLoaded
-    ? localPage!.quotes
-    : useRemote
-      ? remote.quotes
-      : isDefaultView
-        ? initialQuotes
-        : loadError
-          ? []
-          : (remote?.quotes ?? initialQuotes);
-  const activeTotal = allLoaded
-    ? localPage!.total
-    : useRemote
-      ? remote.total
-      : isDefaultView
-        ? total
-        : loadError
-          ? 0
-          : (remote?.total ?? total);
-  const matchTotal = allLoaded
-    ? localPage!.matchTotal
-    : useRemote
-      ? remote.matchTotal
-      : (remote?.matchTotal ?? total);
-  const counts = allLoaded
-    ? localPage!.counts
-    : useRemote
-      ? remote.counts
-      : (remote?.counts ?? initialCounts);
-  const hasMore = allLoaded
-    ? false
-    : useRemote
-      ? remote.hasMore
-      : isDefaultView
-        ? shownQuotes.length < total
-        : false;
+  let shownQuotes: QuoteSummary[];
+  let activeTotal: number;
+  let matchTotal: number;
+  let counts: Partial<Record<QuoteStatus, number>>;
+  let hasMore: boolean;
+
+  if (allLoaded) {
+    shownQuotes = localPage!.quotes;
+    activeTotal = localPage!.total;
+    matchTotal = localPage!.matchTotal;
+    counts = localPage!.counts;
+    hasMore = false;
+  } else if (activeError) {
+    // Offline or server failure: show matches from rows already in the phone, never a blank list.
+    shownQuotes = localPage!.quotes;
+    activeTotal = localPage!.total;
+    matchTotal = term ? localPage!.matchTotal : total;
+    counts = term ? localPage!.counts : initialCounts;
+    hasMore = false;
+  } else if (isDefaultView) {
+    shownQuotes = hasRemote ? remote.quotes : loadedPool;
+    activeTotal = hasRemote ? remote.total : total;
+    matchTotal = hasRemote ? remote.matchTotal : total;
+    counts = hasRemote ? remote.counts : initialCounts;
+    hasMore = shownQuotes.length < activeTotal;
+  } else if (hasRemote) {
+    shownQuotes = remote.quotes;
+    activeTotal = remote.total;
+    matchTotal = remote.matchTotal;
+    counts = remote.counts;
+    hasMore = remote.hasMore;
+  } else {
+    // Switching filter/search: keep previous rows visible (dimmed) until the new response arrives.
+    shownQuotes = remote?.quotes ?? loadedPool;
+    activeTotal = remote?.total ?? total;
+    matchTotal = term ? (remote?.matchTotal ?? total) : total;
+    counts = term ? (remote?.counts ?? initialCounts) : initialCounts;
+    hasMore = false;
+  }
 
   async function loadMore() {
     if (loadingMore || !hasMore) return;
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const id = ++reqIdRef.current;
+    const expectedKey = queryKey;
+    const base = shownQuotes;
+
     setLoadingMore(true);
     try {
-      const offset = shownQuotes.length;
-      const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
-      if (filter !== "all") params.set("status", filter);
-      if (term) params.set("q", term);
-      const res = await fetch(`/api/quotes?${params.toString()}`);
-      if (!res.ok) {
-        toast.error("No se pudieron cargar más cotizaciones", { description: await apiError(res, "Inténtalo otra vez.") });
-        return;
+      const data = await fetchQuotesRange({ filter, term, offset: base.length, count: PAGE_SIZE }, ctrl.signal);
+      if (ctrl.signal.aborted || reqIdRef.current !== id) return;
+      const merged = mergeUnique(base, data.quotes);
+      if (expectedKey === "all\0") {
+        setDefaultExtra((prev) => mergeUnique(prev, data.quotes));
       }
-      const data = (await res.json()) as QuotePage;
-      const seen = new Set(shownQuotes.map((q) => q.id));
-      const added = data.quotes.filter((q) => !seen.has(q.id));
+      wantedRef.current[expectedKey] = merged.length;
       setRemote({
-        key: queryKey,
-        snapshot: initialQuotes,
-        quotes: [...shownQuotes, ...added],
+        key: expectedKey,
+        quotes: merged,
         total: data.total,
         matchTotal: data.matchTotal,
         counts: data.counts,
         hasMore: data.hasMore,
       });
-    } catch {
-      toast.error("Sin conexión", { description: "Revisa tu internet e inténtalo otra vez." });
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError" || reqIdRef.current !== id) return;
+      const isHttp = Boolean((err as { isHttp?: boolean })?.isHttp);
+      toast.error("No se pudieron cargar más cotizaciones", {
+        description: isHttp && err instanceof Error ? err.message : "Revisa tu internet e inténtalo otra vez.",
+      });
     } finally {
-      setLoadingMore(false);
+      if (reqIdRef.current === id) setLoadingMore(false);
     }
   }
 
@@ -241,7 +370,7 @@ export default function QuoteFilter({
   const now = React.useMemo(() => new Date(nowMs), [nowMs]);
   const remaining = Math.max(0, activeTotal - shownQuotes.length);
   const nextBatch = Math.min(PAGE_SIZE, remaining);
-  const showSeeAllLink = !allMode && isDefaultView && !useRemote && hasMore;
+  const showSeeAllLink = !allMode && isDefaultView && shownQuotes.length === initialQuotes.length && hasMore;
 
   return (
     <>
@@ -257,7 +386,8 @@ export default function QuoteFilter({
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setLoadError(null);
+                setError(null);
+                setLoadingMore(false);
               }}
               aria-label="Buscar cotización"
               placeholder="Cliente, folio, trabajo, teléfono o total"
@@ -293,7 +423,8 @@ export default function QuoteFilter({
                   aria-pressed={on}
                   onClick={(e) => {
                     setFilter(o.key);
-                    setLoadError(null);
+                    setError(null);
+                    setLoadingMore(false);
                     e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
                   }}
                   className={cn(
@@ -310,7 +441,7 @@ export default function QuoteFilter({
         </div>
       </div>
 
-      <div data-filter={filter} aria-busy={loading || pendingRemote || undefined}>
+      <div data-filter={filter} aria-busy={isFetching || undefined}>
         <div className={cn("type-label hidden gap-4 border-b px-6 py-2.5 text-muted-foreground lg:grid", COLUMNS)}>
           <span>Cliente y trabajo</span>
           <span>Total</span>
@@ -321,36 +452,44 @@ export default function QuoteFilter({
         </div>
 
         {/* Top border on each row and a -1 px margin: the divider line stays clean right under the header. */}
-        <ul className={cn("-mt-px transition-opacity duration-120", (loading || pendingRemote) && "opacity-60")}>
+        <ul className={cn("-mt-px transition-opacity duration-120", isFetching && "opacity-60")}>
           {shownQuotes.map((q, i) => (
             <QuoteRow key={q.id} quote={q} soon={i < 3} now={now} />
           ))}
         </ul>
 
-        {loadError && (
-          <div className="flex flex-col items-start gap-2 border-t px-4 py-5 sm:px-6">
-            <p className="type-body-sm text-destructive">{loadError}</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-11"
-              onClick={() => {
-                setLoadError(null);
-                setRemote(null);
-                setRetryCount((n) => n + 1);
-              }}
-            >
-              Reintentar
-            </Button>
+        {activeError && (
+          <div role="status" className="flex flex-col items-start gap-2 border-t bg-muted/40 px-4 py-4 sm:px-6">
+            <p className="type-body-sm text-foreground">
+              {activeError.offline ? "Sin conexión. " : `${activeError.message} `}
+              {shownQuotes.length > 0
+                ? `Solo se muestran ${shownQuotes.length} ${shownQuotes.length === 1 ? "coincidencia" : "coincidencias"} entre las ${loadedPool.length} cotizaciones ya cargadas; puede haber más.`
+                : `No hay coincidencias entre las ${loadedPool.length} cotizaciones ya cargadas; puede haber más cuando vuelva la señal.`}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11"
+                onClick={() => {
+                  setError(null);
+                  setRetryCount((n) => n + 1);
+                }}
+              >
+                Reintentar
+              </Button>
+              {term && (
+                <Button type="button" variant="ghost" size="sm" className="h-11" onClick={() => setQuery("")}>
+                  <XIcon data-icon="inline-start" />
+                  Borrar la búsqueda
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
-        {(loading || pendingRemote) && shownQuotes.length === 0 && (
-          <p className="type-body-sm border-t px-4 py-5 text-muted-foreground sm:px-6">Buscando cotizaciones…</p>
-        )}
-
-        {hasMore && !loadError && (
+        {hasMore && !activeError && (
           <div className="flex flex-col items-center gap-1 border-t px-4 py-3 sm:px-6">
             <p className="type-caption text-center text-muted-foreground">
               {showSeeAllLink
@@ -380,7 +519,7 @@ export default function QuoteFilter({
         )}
       </div>
 
-      {!loading && !pendingRemote && !loadError && activeTotal === 0 && term && (
+      {!isFetching && !activeError && activeTotal === 0 && term && (
         <div className="flex flex-col items-start gap-2 px-4 py-5 sm:px-6">
           <p className="type-body-sm text-foreground">
             Ninguna cotización {filter === "all" ? "" : `${STATUS_LABEL[filter].toLowerCase()} `}coincide con «{term}».

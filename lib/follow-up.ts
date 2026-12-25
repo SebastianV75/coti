@@ -32,10 +32,10 @@ const dayFmt = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-/** Calendar day in Mexico as "AAAA-MM-DD", or null if the date is not valid. */
 let lastDateMs = Number.NaN;
 let lastDateDay: string | null = null;
 
+/** Calendar day in Mexico as "AAAA-MM-DD", or null if the date is not valid. */
 export function mxDay(value: string | number | Date): string | null {
   if (value instanceof Date) {
     const ms = value.getTime();
