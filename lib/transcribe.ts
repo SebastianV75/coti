@@ -1,3 +1,4 @@
+import { checkRefusedKey } from "./ai";
 import { VoiceError } from "./errors";
 import { GroqError, groqConfigured, transcribeWithGroq } from "./stt/groq";
 
@@ -49,6 +50,7 @@ export function mergePhones(text: string): string {
  */
 export async function transcribeAudio(audio: { buffer: Buffer; mimeType: string }): Promise<Transcription> {
   if (!groqConfigured()) throw new VoiceError(NO_KEY, 422);
+  await checkRefusedKey();
   try {
     const text = mergePhones(await transcribeWithGroq(audio.buffer, audio.mimeType));
     return text ? { text } : { text: "", warning: NO_VOICE };

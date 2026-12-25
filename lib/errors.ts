@@ -25,6 +25,14 @@ export class AiError extends AppError {
   }
 }
 
+/** The AI refused Coti's key: only Coti can fix it, so sending it again on its own does not help and it spends no use. */
+export class AiKeyError extends AiError {
+  constructor() {
+    super("La IA de Coti no está disponible por una falla nuestra. Este intento no te contó. Inténtalo más tarde.", 502);
+    this.name = "AiKeyError";
+  }
+}
+
 /** The voice note could not be heard. The screen offers to try again or, if there is something else, to go on without it. */
 export class VoiceError extends AppError {
   constructor(message: string, status: 422 | 502 | 503) {

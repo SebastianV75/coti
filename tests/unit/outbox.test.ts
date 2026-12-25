@@ -5,10 +5,15 @@ import type { Quote } from "@/lib/types";
 const disk = new Map<string, unknown>();
 /** What the phone refuses to save, as when there is no space left. */
 let refuses: (key: string) => boolean = () => false;
+/** What the phone fails to read, as when Safari does not open the database in time. */
+let unreadable: (prefix: string) => boolean = () => false;
+/** A phone that takes its time to finish deleting. What is written meanwhile is saved after it. */
+let erased: Promise<void> = Promise.resolve();
 vi.mock("@/lib/client/local-db", () => ({
   whenErased: vi.fn(),
   erase: async (prefixes: string[]) => {
     for (const k of [...disk.keys()]) if (prefixes.some((p) => k.startsWith(p))) disk.delete(k);
+    await erased;
   },
   write: async (entries: [string, unknown][]) => {
     // Everything or nothing, like an IndexedDB transaction.
@@ -17,7 +22,10 @@ vi.mock("@/lib/client/local-db", () => ({
     else disk.set(k, v);
   },
   // A copy, like the browser's: changing what was read does not change what is saved.
-  readAll: async (prefix: string) => [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), { ...(v as object) }]),
+  readAll: async (prefix: string) => {
+    if (unreadable(prefix)) throw new Error("IndexedDB did not open");
+    return [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), { ...(v as object) }]);
+  },
 }));
 
 const nav = { onLine: true };
@@ -37,6 +45,8 @@ async function load() {
 beforeEach(() => {
   disk.clear();
   refuses = () => false;
+  unreadable = () => false;
+  erased = Promise.resolve();
   nav.onLine = true;
   server.mockReset();
   vi.useFakeTimers();
@@ -416,6 +426,73 @@ describe("outbox", () => {
       respond(answer(500, unheard));
       await sent;
       expect(disk.size).toBe(0);
+    });
+
+    it("signing out deletes it too if the server answers while the phone is still deleting", async () => {
+      const outbox = await turnedDown();
+      let respond: (res: Response) => void = () => {};
+      server.mockReturnValueOnce(new Promise((r) => (respond = r)));
+      const sent = outbox.deliver("k1");
+      let finish = () => {};
+      erased = new Promise((r) => (finish = r));
+      const erasing = outbox.eraseLocalWork();
+      respond(answer(500, unheard));
+      await vi.advanceTimersByTimeAsync(0);
+      finish();
+      await Promise.all([erasing, sent]);
+      expect(disk.size).toBe(0);
+    });
+
+    it("a second deletion under way still holds the answer if the first one fails", async () => {
+      const outbox = await turnedDown();
+      let respond: (res: Response) => void = () => {};
+      server.mockReturnValueOnce(new Promise((r) => (respond = r)));
+      const sent = outbox.deliver("k1");
+      erased = Promise.reject(new Error("Not saved"));
+      const first = outbox.eraseLocalWork();
+      let finish = () => {};
+      erased = new Promise((r) => (finish = r));
+      const second = outbox.eraseLocalWork();
+      await expect(first).rejects.toThrow("Not saved");
+      respond(answer(500, unheard));
+      await vi.advanceTimersByTimeAsync(0);
+      finish();
+      await Promise.all([second, sent]);
+      expect(disk.size).toBe(0);
+    });
+
+    it("if the phone could not delete it, the failure that arrived meanwhile is remembered", async () => {
+      const outbox = await turnedDown();
+      let respond: (res: Response) => void = () => {};
+      server.mockReturnValueOnce(new Promise((r) => (respond = r)));
+      const sent = outbox.deliver("k1");
+      let fail: (err: Error) => void = () => {};
+      erased = new Promise((_, r) => (fail = r));
+      const erasing = outbox.eraseLocalWork();
+      respond(answer(500, { error: "La IA no respondió." }));
+      await vi.advanceTimersByTimeAsync(0);
+      fail(new Error("Not saved"));
+      await expect(erasing).rejects.toThrow("Not saved");
+      await sent;
+      expect(disk.get("outbox-failure/b1/k1")).toMatchObject({ message: "La IA no respondió." });
+    });
+
+    it("if the phone cannot read the quotes once, their failures are kept and nothing is resent", async () => {
+      await turnedDown();
+      unreadable = (prefix) => prefix.startsWith("outbox/");
+      expect((await reopen()).getPending()).toEqual([]);
+      unreadable = () => false;
+      expect((await reopen()).getPending()).toMatchObject([{ key: "k1", failure: { voice: true } }]);
+      expect(server).toHaveBeenCalledOnce();
+    });
+
+    it("if the phone cannot read the failures once, a refused quote is not resent", async () => {
+      await turnedDown();
+      unreadable = (prefix) => prefix.startsWith("outbox-failure/");
+      expect((await reopen()).getPending()).toEqual([]);
+      unreadable = () => false;
+      expect((await reopen()).getPending()).toMatchObject([{ key: "k1", failure: { voice: true } }]);
+      expect(server).toHaveBeenCalledOnce();
     });
   });
 

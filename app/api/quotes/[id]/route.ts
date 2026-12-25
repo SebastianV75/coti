@@ -7,6 +7,7 @@ import { importConcepts, listCatalog } from "@/lib/catalog-store";
 import { CATALOG_LIMITS, DEFAULT_CATEGORY } from "@/lib/catalog-limits";
 import { tradeLabel } from "@/lib/catalog";
 import { AppError, errorResponse, toErrorResponse } from "@/lib/errors";
+import { money2 } from "@/lib/format";
 import {
   depositBodySchema,
   canTransition,
@@ -54,6 +55,10 @@ function respond(result: ActionResult, invalid: string | ((r: Failure) => string
   if (result.reason === "change") {
     return errorResponse("Esta cotización cambió mientras la editabas. Recarga la página para ver la de ahora.", 409);
   }
+  if (result.reason === "balance") {
+    return errorResponse(`El saldo cambió y ahora es de ${money2(result.balance)}. Revísalo antes de marcarlo.`, 409);
+  }
+  if (result.reason === "extras") return errorResponse("Tiene extras aceptados. Cancélalos primero.", 409);
   if (result.reason === "not_found") return errorResponse("No encontramos esa cotización.", 404);
   return errorResponse(typeof invalid === "string" ? invalid : invalid(result), 400);
 }
@@ -163,7 +168,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const body = patchBodySchema.safeParse(json);
     if (!body.success) throw new AppError(firstIssue(body.error), 400);
 
-    const result = await transitionQuote(businessId, id, body.data.status, canTransition);
+    const result = await transitionQuote(businessId, id, body.data.status, canTransition, body.data.balance);
     return respond(result, (r) => {
       if (r.reason === "no_concepts") return "La cotización está en $0.00. Agrégale al menos un concepto antes de mandarla.";
       const from = r.from ? STATUS_LABEL[r.from] : "";

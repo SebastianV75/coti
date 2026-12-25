@@ -1,6 +1,6 @@
 import { waPhone } from "../lib/whatsapp";
 import { ID, SEED } from "./seed";
-import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, mx2, openMoreActions, test } from "./base";
+import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, mx2, openMoreActions, test, together } from "./base";
 
 const sent = SEED.find((q) => q.id === ID.enviada)!;
 const draft = SEED.find((q) => q.id === ID.borrador)!;
@@ -406,6 +406,60 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const end = await page.getByRole("main").evaluate((m) => m.getBoundingClientRect().bottom);
     expect(end).toBeLessThanOrEqual((await bar.evaluate((b) => b.getBoundingClientRect().top)) + 1);
+  });
+
+  test("Más acciones stays open when a new total arrives, and editing refreshes before closing", { tag: "@mobile" }, async ({ page, request, isMobile }) => {
+    test.skip(!isMobile, "“Más acciones” only exists on phones");
+    const q = await createQuote(request);
+    await page.goto(`/cotizacion/${q.id}`);
+
+    // A refresh bringing a new total must not close "Más acciones" while the person is using it.
+    await openMoreActions(page);
+    const more = page.getByRole("dialog", { name: "Más acciones" });
+    await expect(more.getByRole("button", { name: "Ajustar total" })).toBeVisible();
+    expect((await request.patch(`/api/quotes/${q.id}`, { data: { discount: { type: "total", value: 18000 } } })).ok()).toBe(true);
+    const refreshed = page.waitForResponse(
+      (r) => r.url().includes(`/cotizacion/${q.id}`) && (Boolean(r.request().headers()["rsc"]) || r.url().includes("_rsc="))
+    );
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await refreshed;
+    // The new total committed inside the sheet without closing it.
+    await expect(more.getByRole("button", { name: "Cambiar descuento" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(more).toHaveCount(0);
+
+    // Saving from the editor waits for the refreshed quote, so opening "Más acciones" → "Ajustar total" right away uses the new total and version.
+    await page.getByRole("button", { name: "Editar cotización" }).click();
+    const editor = page.getByRole("form", { name: "Editar cotización" });
+    await editor.getByLabel(/^Precio por m² de Impermeabilizante/).fill("180");
+
+    let releaseRsc = () => {};
+    const holdRsc = new Promise<void>((r) => (releaseRsc = r));
+    let rscRequested = () => {};
+    const gotRsc = new Promise<void>((r) => (rscRequested = r));
+    await page.route(`**/cotizacion/${q.id}*`, async (route) => {
+      const req = route.request();
+      if (!req.headers()["rsc"] && !req.url().includes("_rsc=")) return route.continue();
+      rscRequested();
+      await holdRsc;
+      await route.continue();
+    });
+
+    await editor.getByRole("button", { name: "Guardar", exact: true }).click();
+    await gotRsc;
+    await expect(editor).toBeVisible();
+    releaseRsc();
+    await expect(editor).toHaveCount(0);
+    await page.unroute(`**/cotizacion/${q.id}*`);
+
+    await openMoreActions(page);
+    await page.getByRole("button", { name: "Ajustar total" }).click();
+    const adjust = page.getByRole("dialog", { name: "Ajustar total" });
+    await adjust.getByLabel("Lo que paga tu cliente, con IVA").fill("15000");
+    await adjust.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Documento de la cotización" })).toContainText(together("Total", mx2(15000)));
+    expect((await getQuote(request, q.id)).total).toBe(15000);
   });
 
   test("go back to the dashboard from the quote", async ({ page }) => {

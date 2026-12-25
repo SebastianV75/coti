@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { setDeposit } from "./data";
+import { age, changeFromElsewhere, expireFollowUp, setClient, setDeposit, setStart, setTotal, setViews } from "./data";
 import { ID } from "./seed";
 import { expect, expectNoHorizontalOverflow, openMoreActions, settled, test } from "./base";
 
@@ -26,7 +26,7 @@ async function unusable(root: Locator): Promise<string[]> {
         const text = document.createRange();
         text.selectNodeContents(node);
         // Text only for the screen reader is clipped to 1 px on purpose.
-        if (node.parentElement!.offsetWidth <= 1) continue;
+        if (getComputedStyle(node.parentElement!).position === "absolute") continue;
         if ([...text.getClientRects()].some((t) => t.left < box.left - 0.5 || t.right > box.right + 0.5)) out.push(`cut: ${name}`);
       }
     }
@@ -40,6 +40,24 @@ async function unusable(root: Locator): Promise<string[]> {
     return out;
   });
 }
+
+/** Every text the bar of a quote can carry, with how the quote gets there. */
+const ACTIONS: [string, (id: string) => Promise<void>][] = [
+  ["Enviar por WhatsApp", (id) => changeFromElsewhere(id, "draft")],
+  ["Mandar seguimiento", (id) => changeFromElsewhere(id, "sent")],
+  ["Reenviar link", (id) => setViews(id, 0)],
+  ["Llamarle", (id) => setViews(id, 4)],
+  ["Pedir el anticipo", (id) => changeFromElsewhere(id, "accepted")],
+  ["Poner fecha de inicio", (id) => changeFromElsewhere(id, "deposit_paid")],
+  ["Avisarle la fecha", (id) => setStart(id, 9)],
+  ["Ya terminé el trabajo", (id) => setStart(id, -3)],
+  ["Cobrar el saldo", (id) => changeFromElsewhere(id, "finished")],
+  ["Agradecerle", (id) => changeFromElsewhere(id, "closed")],
+  ["Reabrir cotización", (id) => changeFromElsewhere(id, "lost")],
+  ["Renovar vigencia", async (id) => (await changeFromElsewhere(id, "sent"), await age(id, 60))],
+  // Without a phone the bar also says what is missing.
+  ["Cobrar el saldo", async (id) => (await changeFromElsewhere(id, "finished"), await setClient(id, { name: "Roberto Salas", phone: "", address: "" }))],
+];
 
 test.describe("Large text", () => {
   for (const width of WIDTHS) {
@@ -61,6 +79,51 @@ test.describe("Large text", () => {
         await enlarge(page, size);
         expect(await unusable(row), `"Marcar perdida" at ${size}%`).toEqual([]);
         expect(await sheet.evaluate((s) => s.scrollWidth - s.clientWidth), `the sheet moves sideways at ${size}%`).toBe(0);
+      }
+    });
+
+    test(`the actions of a quote are read whole and cover nothing at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const bar = page.locator('[data-slot="action-bar"]');
+      for (const [text, prepare] of ACTIONS) {
+        await prepare(ID.enviada);
+        await page.goto(`/cotizacion/${ID.enviada}`);
+        await expect(bar).toContainText(text);
+        for (const size of SIZES) {
+          await enlarge(page, size);
+          expect(await unusable(bar), `"${text}" at ${size}%`).toEqual([]);
+          await expect
+            .poll(() => bar.evaluate((b) => b.getBoundingClientRect().height - parseFloat(getComputedStyle(document.body).paddingBottom)), {
+              message: `what the bar of "${text}" covers at ${size}%`,
+            })
+            .toBeLessThan(0.5);
+        }
+      }
+    });
+
+    test(`"Hoy" says whose each pending is at ${width} px`, async ({ page }) => {
+      await setClient(ID.enviada, { name: "Constructora e Inmobiliaria Hernández de la Garza", phone: "5213316772210", address: "" });
+      await setClient(ID.aceptada, { name: "Fraccionamiento Residencial Bosques", phone: "5213316772210", address: "" });
+      await setTotal(ID.aceptada, 1_284_350.5);
+      await expireFollowUp(ID.enviada);
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      const rows = page.getByTestId("today").locator("button[data-row]");
+      await expect(rows).toHaveCount(3);
+      for (const size of SIZES) {
+        await enlarge(page, size);
+        await settled(page);
+        for (const row of await rows.all()) {
+          const seen = await row.evaluate((r) => {
+            const [name, amount] = r.children as unknown as HTMLElement[];
+            const cut = (e: HTMLElement) => e.scrollWidth > e.clientWidth;
+            return { ems: name.clientWidth / parseFloat(getComputedStyle(name).fontSize), nameCut: cut(name), amountCut: cut(amount) };
+          });
+          // With normal text a long name may end in "…", but what is left has to say who it is.
+          expect(seen.ems, `room for the name at ${size}%`).toBeGreaterThan(6);
+          expect(seen.amountCut, `the amount at ${size}%`).toBe(false);
+          if (width < 640 && size >= 125) expect(seen.nameCut, `the name at ${size}%`).toBe(false);
+        }
       }
     });
 

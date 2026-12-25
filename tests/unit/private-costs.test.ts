@@ -169,7 +169,7 @@ describe("demo costs of the example catalog", () => {
     });
     const c = forClient(withCosts);
     expect(Object.keys(c).sort()).toEqual(
-      ["deposit", "depositRule", "folio", "id", "items", "iva", "status", "subtotal", "total", "job"].sort()
+      ["deposit", "depositRule", "folio", "id", "items", "iva", "status", "subtotal", "total", "extrasTotal", "job"].sort()
     );
     expect(c.job).toEqual({ description: "Instalación de dos minisplits" });
     expect(c.items[0]).toEqual({ description: items[0].description, quantity: 2, unit: "servicio", total: 5674 });

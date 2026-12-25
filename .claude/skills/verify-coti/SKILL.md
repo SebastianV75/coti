@@ -24,9 +24,15 @@ scripts/verify.sh down     # always, also when something failed
 4. **Run the specs of the flow**: `scripts/verify.sh e2e e2e/client.spec.ts --project=mobile`. That project only runs the tests tagged `@mobile` or `@smoke`; without `--project` everything runs.
 5. **`down`**, and report what you walked, what you saw and what you did not check.
 
-`up` takes about a minute, and `check`, `test`, `up`, `walk` and `e2e` may first wait up to 30 for another heavy job: give them a long timeout or run them in the background.
+`up` takes about a minute, but `check`, `test`, `up`, `walk` and `e2e` may first wait for their turn, sometimes more than 30 minutes: run them in the background, and do not wrap them in `timeout`, because the wait would count.
 
 If the code changes after `up`, `walk` and `e2e` refuse to run: `up` again rebuilds and restarts with fresh data.
+
+## Many quotes, shaped like production
+
+`scripts/verify.sh up --data 300` starts the app with a copy of the database shaped like production (its amounts, statuses and dates; no personal data) plus 300 made-up quotes, from 0 to 5000. Use it for lists, search, statuses and speed. It prints how to sign in as the owner of those quotes. It needs `coti-data` (`coti-data --help`), which Instabox does not have.
+
+`down` deletes the copy. `walk` also works there: it signs in with its own account and business, not with that owner. `e2e` always uses its own empty database.
 
 ## Reproduce a report or check a fix
 
@@ -71,7 +77,8 @@ To drive it by hand with a browser tool, use the URL and the account that `up` p
 ## Good to know
 
 - The app runs on the same server as production (the standalone build of the Dockerfile, `e2e/serve.mjs`), not `next start`. After a change to `proxy.ts`, uploads or the version of Next, run `scripts/verify.sh e2e e2e/errors.spec.ts -g "large photos" --project=mobile`: `walk` only uploads small files.
-- Heavy jobs of Coti take turns through `~/.cache/agent-scratch/heavy-build-coti.lock`. "waiting" is normal; do not delete the lock. Other projects have their own, so check `free -g` first and wait if less than 3 GB are available.
+- Where `heavy` is installed, it starts each heavy job when the machine has room for it (`heavy --status` says what is running), so several worktrees can build at once. Inside one worktree, `check`, `up`, `walk` and `e2e` take turns, because they share `.next`; `test` does not wait for them. Do not put `verify.sh` inside `heavy`: it already uses it.
+- Without `heavy` (Instabox), the heavy jobs of Coti go one at a time through `~/.cache/agent-scratch/heavy-build-coti.lock`. "waiting" is normal in both cases; do not delete the locks.
 - Do not run `pnpm dev` or `pnpm build` in the same worktree while the app is up: they write to the same `.next`. If it happens, `up` builds again.
 - There is one app per worktree. If you change branch or `COTI_VERIFY_TASK` while it is up, the commands keep using the task that started it until `down`.
 - What this does not check: the real AI, transcription, email delivery, push notifications and WhatsApp itself. Say so if your change depends on them.

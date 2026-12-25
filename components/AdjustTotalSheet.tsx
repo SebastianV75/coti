@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TriangleAlertIcon } from "lucide-react";
 import type { AdjustableQuote } from "@/components/AdjustTotal";
 import BusyLabel from "@/components/BusyLabel";
+import { CloseMoreSheet } from "@/components/quote-actions/Action";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -47,6 +48,8 @@ export default function AdjustTotalSheet({
   costs: JobCosts | null;
 }) {
   const refresh = useRefresh();
+  const closeParent = useContext(CloseMoreSheet);
+  const closingParent = useRef(false);
   const uid = useId();
   const saved = quote.discountRule;
   const [type, setType] = useState<DiscountRule["type"]>(saved?.type ?? "total");
@@ -59,6 +62,7 @@ export default function AdjustTotalSheet({
   const savedValue = saved?.value;
   useEffect(() => {
     if (!open) return;
+    closingParent.current = false;
     setType(savedType ?? "total");
     setValue(savedValue === undefined ? "" : String(savedValue));
     setError(null);
@@ -101,7 +105,9 @@ export default function AdjustTotalSheet({
     toast.success(`Total: ${money2(r.data.quote.total)}`, {
       description: quote.status === "sent" ? "El cliente tiene el total anterior: reenvíasela por WhatsApp." : undefined,
     });
+    closingParent.current = Boolean(closeParent);
     onOpenChange(false);
+    closeParent?.();
     refresh();
   }
 
@@ -126,7 +132,7 @@ export default function AdjustTotalSheet({
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          onCloseFocus();
+          if (!closingParent.current) onCloseFocus();
         }}
       >
         <SheetHeader>
