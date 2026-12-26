@@ -22,7 +22,7 @@ Guide for coding agents working on Coti (Next.js 16, Drizzle, Postgres). For wha
 
 A new business rule is tested in `tests/unit`. E2E is only for a UI flow the user can see; do not add E2E for logic.
 
-Before merging, the checks of the PR and the E2E specs of the flow you changed are enough. Start the full E2E by hand only if the change touches accounts, the client link, the PDF, photos, phone notifications or the build config, and only once, at the end. How: [docs/ci.md](docs/ci.md#full-e2e-by-hand).
+On your machine, run only the unit tests and the E2E specs of what you changed. The PR runs types, lint, all the unit tests, the build and the `@smoke` E2E: don't repeat them locally, and don't merge until they are green. Start the full E2E by hand only if the change touches accounts, the client link, the PDF, photos, phone notifications or the build config, and only once, at the end. How: [docs/ci.md](docs/ci.md#full-e2e-by-hand).
 
 ## Database
 
