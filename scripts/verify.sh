@@ -95,11 +95,14 @@ USAGE
       ;;
     e2e)
       cat <<'USAGE'
-Usage: scripts/verify.sh e2e <playwright args...>
+Usage: scripts/verify.sh e2e <spec-or-playwright-args...>
 Runs Playwright specs from e2e/ with the build of `up` and another database.
+A bare word matches only spec files inside e2e/ (not the worktree folder) and fails if none match.
+Paths such as e2e/quote.spec.ts:149 and Playwright options such as --repeat-each=6 pass through as-is.
 
 Examples:
-  scripts/verify.sh e2e e2e/client.spec.ts --project=mobile
+  scripts/verify.sh e2e client --project=mobile
+  scripts/verify.sh e2e e2e/quote.spec.ts:149 --repeat-each=6
 USAGE
       ;;
     down)
@@ -470,13 +473,118 @@ cmd_walk() {
   echo "status: ok (now open the captures and look at them)"
 }
 
+# Turns bare words (e.g. `extras`, `quote.spec.ts:149`) into spec paths inside e2e/, so Playwright
+# cannot match them against the worktree's folder name and run the whole suite.
+resolve_e2e_args() {
+  E2E_ARGS=()
+  local specs=() spec name base loc matches=() after_dash=0 expect_value=0 arg
+  while IFS= read -r spec; do specs+=("$spec"); done < <(find e2e -path e2e/verify -prune -o -name '*.spec.ts' -print | LC_ALL=C sort)
+
+  while [[ $# -gt 0 ]]; do
+    arg="$1"
+    shift
+
+    if [[ $expect_value -eq 1 ]]; then
+      E2E_ARGS+=("$arg")
+      expect_value=0
+      continue
+    fi
+
+    if [[ $after_dash -eq 0 ]]; then
+      if [[ "$arg" == "--" ]]; then
+        E2E_ARGS+=("$arg")
+        after_dash=1
+        continue
+      fi
+      case "$arg" in
+        -c | --config | -g | --grep | -G | --grep-invert | -j | --workers | \
+        --add-reporter | --browser | --global-timeout | --last-failed-file | \
+        --max-failures | --output | --project | --repeat-each | --reporter | \
+        --retries | --run-agents | --shard | --test-list | --test-list-invert | \
+        --timeout | --trace | --tsconfig | --ui-host | --ui-port | \
+        --update-source-method)
+          E2E_ARGS+=("$arg")
+          expect_value=1
+          continue
+          ;;
+        --debug)
+          E2E_ARGS+=("$arg")
+          if [[ $# -gt 0 && ("$1" == "inspector" || "$1" == "cli") ]]; then
+            E2E_ARGS+=("$1")
+            shift
+          fi
+          continue
+          ;;
+        -u | --update-snapshots)
+          E2E_ARGS+=("$arg")
+          if [[ $# -gt 0 && ("$1" == "all" || "$1" == "changed" || "$1" == "missing" || "$1" == "none" || "$1" == "default") ]]; then
+            E2E_ARGS+=("$1")
+            shift
+          fi
+          continue
+          ;;
+        --shuffle)
+          E2E_ARGS+=("$arg")
+          if [[ $# -gt 0 && "$1" =~ ^[0-9]+$ ]]; then
+            E2E_ARGS+=("$1")
+            shift
+          fi
+          continue
+          ;;
+        -*)
+          E2E_ARGS+=("$arg")
+          continue
+          ;;
+      esac
+    fi
+
+    if [[ "$arg" == */* ]]; then
+      E2E_ARGS+=("$arg")
+      continue
+    fi
+
+    base="$arg"
+    loc=""
+    if [[ "$arg" =~ ^(.+)(:[0-9]+(:[0-9]+)?)$ ]]; then
+      base="${BASH_REMATCH[1]}"
+      loc="${BASH_REMATCH[2]}"
+    fi
+    [[ -n "$base" ]] || fail "empty spec filter" "scripts/verify.sh e2e e2e/client.spec.ts --project=mobile"
+
+    if [[ -f "e2e/${base}" ]]; then
+      E2E_ARGS+=("e2e/${base}${loc}")
+      continue
+    fi
+    if [[ -n "$loc" && -f "e2e/${base}.spec.ts" ]]; then
+      E2E_ARGS+=("e2e/${base}.spec.ts${loc}")
+      continue
+    fi
+
+    matches=()
+    for spec in "${specs[@]}"; do
+      name="${spec#e2e/}"
+      if [[ "$name" == *"$base"* ]]; then
+        matches+=("${spec}${loc}")
+      fi
+    done
+
+    [[ ${#matches[@]} -gt 0 ]] || fail "no spec in e2e/ matches '${arg}'" "available specs: ls e2e/*.spec.ts"
+    if [[ -n "$loc" && ${#matches[@]} -gt 1 ]]; then
+      fail "'${arg}' matches more than one spec (${matches[*]}); pass the file path for a line number" "scripts/verify.sh e2e e2e/quote.spec.ts:149"
+    fi
+    E2E_ARGS+=("${matches[@]}")
+  done
+}
+
 cmd_e2e() {
   [[ $# -gt 0 ]] || fail "say which spec to run" "scripts/verify.sh e2e e2e/client.spec.ts --project=mobile"
+  local E2E_ARGS=()
+  resolve_e2e_args "$@"
   take_turn
   need_app
   local port=$((PORT + 2)) code=0
   COTI_VERIFY_OWNER="$TASK" E2E_PREBUILT=1 E2E_PORT="$port" E2E_DATABASE_URL="$(database_url "$port")" \
-    run_heavy e2e pnpm exec playwright test --reporter=list --output "${DIR}/failures-e2e" "$@" || code=$?
+    run_heavy e2e pnpm exec playwright test --reporter=list --output "${DIR}/failures-e2e" "${E2E_ARGS[@]}" || code=$?
   [[ $code -eq 0 ]] || fail "e2e failed" "read the output above; traces, if any, are in ${DIR}/failures-e2e"
   echo "status: ok"
 }
