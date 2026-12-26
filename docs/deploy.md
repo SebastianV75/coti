@@ -21,7 +21,7 @@ GitHub Actions builds the production image on every push to `main`, and the test
 
 | Moment | What is checked |
 |---|---|
-| On the branch, before merging it into `dev` | `pnpm typecheck`, `pnpm lint`, `pnpm test` and the E2E tests for what changed: `E2E_PORT=<free port> pnpm test:e2e e2e/<file>.spec.ts` |
+| On the branch, before merging it into `dev` | Only the unit tests (`scripts/verify.sh test tests/unit/<file>.test.ts`) and the E2E tests for what changed: `E2E_PORT=<free port> pnpm test:e2e e2e/<file>.spec.ts` |
 | PR to `dev` | Automatic, ~3 min: [`ci.yml`](../.github/workflows/ci.yml) (types, lint, unit tests and build) and [`e2e-smoke.yml`](../.github/workflows/e2e-smoke.yml) (the `@smoke` E2E tests, phone project). The full E2E is started by hand only in the cases of [AGENTS.md](../AGENTS.md#tests) |
 | Push to `dev` | `ci.yml` again only if the merged files are not the ones the PR tested, because something else was merged in between. No image is built |
 | PR from `dev` to `main` | The same CI, plus all the E2E tests ([`e2e.yml`](../.github/workflows/e2e.yml), in shards) and the testing image, deployed to `coti-pruebas` |
