@@ -1434,6 +1434,101 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await dialog.getByRole("button", { name: "Cancelar" }).click();
   });
 
+  test("a draft the phone could not read survives sending another job and comes back when it can", { tag: "@mobile" }, async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = IDBObjectStore.prototype.getAllKeys;
+      IDBObjectStore.prototype.getAllKeys = function (query, count) {
+        if (localStorage.getItem("test:unreadable-draft") && String((query as IDBKeyRange | undefined)?.lower ?? "").startsWith("draft"))
+          throw new DOMException("Not now", "UnknownError");
+        return real.call(this, query, count);
+      };
+    });
+    const readable = (yes: boolean) =>
+      page.evaluate((yes) => (yes ? localStorage.removeItem("test:unreadable-draft") : localStorage.setItem("test:unreadable-draft", "1")), yes);
+
+    const firstNote = "Impermeabilizar azotea de Laura, 80 metros";
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.getByLabel("O escríbelo").fill(firstNote);
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/photos$/));
+
+    // Next visit fails to read draft storage once.
+    await readable(false);
+    await page.reload();
+    const notice = page.getByRole("alert").filter({ hasText: "no dejó revisar si tenías un borrador guardado" });
+    await expect(notice).toBeVisible();
+    await expect(notice.getByRole("button", { name: "Volver a revisar" })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    // Storage works again; capturing and sending another job must not overwrite or delete the unread draft.
+    await readable(true);
+    await page.getByLabel("O escríbelo").fill("Pintar la barda de Óscar, 30 metros");
+    await expect(notice).toContainText("no borra el anterior");
+    await expect(notice).toContainText("no se guarda si cierras Coti");
+    await generate(page).click();
+    await expect(page.getByRole("complementary").getByText("Listo", { exact: true })).toBeVisible();
+
+    // Starting another quote frees the form and recovers the first draft whole.
+    await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(firstNote);
+
+    // If a read fails and the person comes back to the app once it can read, it recovers on its own.
+    await readable(false);
+    await page.reload();
+    await expect(notice).toBeVisible();
+    await readable(true);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(firstNote);
+  });
+
+  test("with two tabs, signing out warns when the other tab already deleted the draft", { tag: "@mobile" }, async ({ page, context }) => {
+    const text = "Cambiar tubería de la cocina de Rosa";
+    await page.goto("/nueva");
+    await page.getByLabel("O escríbelo").fill(text);
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+
+    const other = await context.newPage();
+    await other.goto("/nueva");
+    await expect(other.getByText("Borrador recuperado.")).toBeVisible();
+    await other.getByRole("button", { name: "Empezar de cero" }).click();
+    await other.getByRole("alertdialog").getByRole("button", { name: "Empezar de cero" }).click();
+    await expect.poll(() => savedKeys(other)).toEqual([]);
+    await other.close();
+
+    // Client-side navigation keeps tab B's capture in memory.
+    await page.getByRole("link", { name: /cotizaciones/i }).first().click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole("link", { name: /negocio/i }).first().click();
+    await expect(page).toHaveURL(/\/negocio$/);
+    const signOut = page.getByRole("button", { name: "Cerrar sesión", exact: true });
+    await signOut.click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("hay un borrador sin generar");
+    await expect(dialog).toContainText("se pierde al cerrar sesión");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+    // Going back to /nueva writes the draft back to the phone, so signing out no longer says it will be lost.
+    await page.getByRole("link", { name: /nueva/i }).first().click();
+    await expect(page).toHaveURL(/\/nueva$/);
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(text);
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+
+    await page.getByRole("link", { name: /cotizaciones/i }).first().click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole("link", { name: /negocio/i }).first().click();
+    await expect(page).toHaveURL(/\/negocio$/);
+    await signOut.click();
+    await expect(dialog).toContainText("hay un borrador sin generar");
+    await expect(dialog).not.toContainText("se pierde al cerrar sesión");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+  });
+
   test("if the phone does not let anything be saved, it says so and still generates", async ({ page }) => {
     await page.addInitScript(() => {
       IDBObjectStore.prototype.put = () => {

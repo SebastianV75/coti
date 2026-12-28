@@ -10,7 +10,7 @@ import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { afterWord, draftRestored, dropUnfinished, EMPTY, joinNotes, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import { afterWord, draftReadState, draftRestored, dropUnfinished, EMPTY, joinNotes, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
@@ -36,6 +36,12 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const note = joinNotes(draftNote, written);
   const [example, setExample] = useState(() => readCapture(business).example);
   const [recovered, setRecovered] = useState(false);
+  // Whether the phone's saved draft has been checked. While reading or after a failed read, nothing overwrites it.
+  const [draftState, setDraftState] = useState<"reading" | "ready" | "failed">(() => {
+    const state = draftReadState();
+    return state === "ok" ? "ready" : state === "failed" ? "failed" : "reading";
+  });
+  const [checkingDraft, setCheckingDraft] = useState(false);
   // This phone does not let the draft be saved (private mode, no space left).
   const [unsaved, setUnsaved] = useState(false);
   const [loadingExample, setLoadingExample] = useState(false);
@@ -46,6 +52,13 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const generateRef = useRef<HTMLButtonElement | null>(null);
   const pendingRef = useRef<HTMLDivElement | null>(null);
   const recoveredRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   /** Keeps the generate button at hand: it focuses it and, on phones, brings it into view if it is not visible. */
   const focusGenerate = () =>
@@ -83,6 +96,39 @@ export default function NewQuote({ business, initialExample }: { business: strin
     setRecovered(false);
   };
 
+  const applyDraft = (draft: Draft) => {
+    photoState.restore(draft.photos);
+    if (draft.audio && !voiceNote.audio && !voiceNote.recording) voiceNote.load(draft.audio, draft.seconds);
+    setDraftNote(draft.note);
+    setExample(draft.example);
+  };
+
+  const loadDraft = () => {
+    void readDraft().then(
+      (draft) => {
+        if (!mountedRef.current) return;
+        draftRestored();
+        setDraftState("ready");
+        setCheckingDraft(false);
+        if (!draft) return;
+        applyDraft(draft);
+        setRecovered(true);
+      },
+      () => {
+        if (!mountedRef.current) return;
+        setDraftState("failed");
+        setCheckingDraft(false);
+      }
+    );
+  };
+
+  const formEmptyAfter = (given: Draft) =>
+    photos.every((p) => given.photos.includes(p.file)) &&
+    (!audio || audio === given.audio) &&
+    (written.trim() === "" || written.trim() === given.note.trim()) &&
+    !recording &&
+    photoState.adding === 0;
+
   const generation = useGenerate({
     business,
     draft: { photos: photos.map((p) => p.file), audio, seconds, note, example },
@@ -99,6 +145,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     onQueued(given) {
       // It is already safe in the outbox: the form is left free for the next job.
       clearHandedOver(given);
+      if (draftReadState() === "failed" && formEmptyAfter(given)) loadDraft();
       requestAnimationFrame(() => {
         pendingRef.current?.focus({ preventScroll: true });
         pendingRef.current?.scrollIntoView({ behavior: scroll(), block: "center" });
@@ -108,13 +155,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
   });
   const { phase, error, voiceFailed, voiceSkipped, handedOff, generate, clearError } = generation;
 
-  const applyDraft = (draft: Draft) => {
-    photoState.restore(draft.photos);
-    if (draft.audio) voiceNote.load(draft.audio, draft.seconds);
-    setDraftNote(draft.note);
-    setExample(draft.example);
-  };
-
   useEffect(() => {
     if (!draftNote) return;
     return afterWord(() => {
@@ -123,21 +163,29 @@ export default function NewQuote({ business, initialExample }: { business: strin
     });
   }, [draftNote]);
 
+  const hasCaptured = photos.length > 0 || audio !== null || note.trim() !== "";
+  const busy = phase === "working";
+  const preparing = photoState.adding > 0;
+  const canLoadDraft = !hasCaptured && !recording && !busy && !preparing && !handedOff;
+
   // What was left half-done when the page was closed or reloaded.
   useEffect(() => {
-    let current = true;
-    void readDraft().then((draft) => {
-      if (!current) return;
-      draftRestored();
-      if (!draft) return;
-      applyDraft(draft);
-      setRecovered(true);
-    });
-    return () => {
-      current = false;
-    };
+    // If an earlier read failed and another job is already in memory, wait until the form is free so they do not mix.
+    if (draftReadState() === "failed" && hasCaptured) return;
+    loadDraft();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A phone that failed to read once may answer on returning to the app.
+  useEffect(() => {
+    if (draftState !== "failed" || !canLoadDraft) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadDraft();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftState, canLoadDraft]);
 
   useEffect(() => {
     if (phase !== "done") return;
@@ -192,6 +240,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     reset();
     clearError();
     setExampleError(false);
+    if (draftReadState() === "failed") loadDraft();
   };
 
   // On reload the browser goes back to where the page was scrolled, with the notice out of view.
@@ -200,8 +249,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
   }, [recovered]);
 
   const ready = photos.length > 0 || audio !== null || note.trim().length > 3;
-  const busy = phase === "working";
-  const preparing = photoState.adding > 0;
   // What is sent is always complete: neither a photo half-way nor a recording about to start.
   const settling = voiceNote.asking || preparing;
   const alreadyGenerated = phase === "done" && handedOff;
@@ -212,6 +259,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     if (before) clearHandedOver(before);
     if (photos.every((p) => before?.photos.includes(p.file))) photoState.removeNotice();
     generation.reset();
+    if (draftReadState() === "failed" && (!before || formEmptyAfter(before))) loadDraft();
     // The button that was tapped leaves with the ticket: focus goes to the start of the form.
     requestAnimationFrame(() => {
       window.scrollTo({ top: 0 });
@@ -236,9 +284,9 @@ export default function NewQuote({ business, initialExample }: { business: strin
             ...(recording ? {} : { audio: sameVoice ? null : audio, audioUrl: sameVoice ? null : audioUrl }),
           }
     ).then((ok) => {
-      setUnsaved(!ok);
+      if (draftReadState() === "ok" || draftReadState() === "unasked") setUnsaved(!ok);
     });
-  }, [handedOff, given, photos, audio, audioUrl, seconds, note, example, recording]);
+  }, [handedOff, given, photos, audio, audioUrl, seconds, note, example, recording, draftState]);
 
   // On phones, with something loaded, "Generar" stays stuck to the bottom while the form is filled in.
   const fixedBar = ready && !alreadyGenerated;
@@ -271,7 +319,41 @@ export default function NewQuote({ business, initialExample }: { business: strin
             </ConfirmDiscard>
           </Alert>
         )}
-        {unsaved && ready && !handedOff && (
+        {draftState === "failed" && !handedOff && (
+          <Alert variant="warning" className="animate-rise">
+            <TriangleAlertIcon />
+            <AlertDescription>
+              {hasCaptured
+                ? "Este teléfono no dejó revisar si tenías un borrador guardado. Lo que captures aquí no borra el anterior, pero no se guarda si cierras Coti."
+                : "Este teléfono no dejó revisar si tenías un borrador guardado. Si capturas otro trabajo, no se borra el anterior."}
+              {canLoadDraft && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 flex h-auto min-h-11 whitespace-normal"
+                  aria-busy={checkingDraft}
+                  aria-disabled={checkingDraft}
+                  onClick={() => {
+                    if (checkingDraft) return;
+                    setCheckingDraft(true);
+                    loadDraft();
+                  }}
+                >
+                  {checkingDraft ? (
+                    <>
+                      <Spinner />
+                      Revisando…
+                    </>
+                  ) : (
+                    "Volver a revisar"
+                  )}
+                </Button>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+        {unsaved && draftState !== "failed" && ready && !handedOff && (
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />
             <AlertDescription>Este teléfono no dejó guardar el borrador. No cierres Coti hasta generar la cotización.</AlertDescription>
