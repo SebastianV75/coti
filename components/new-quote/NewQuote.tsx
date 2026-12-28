@@ -342,7 +342,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
               disabled={!ready || busy || alreadyGenerated || recording || settling}
               aria-busy={busy}
               aria-describedby="generate-help"
-              className="w-full px-7 sm:w-auto"
+              className="h-auto min-h-14 w-full max-w-full px-[min(1.75rem,8vw)] py-2 text-center whitespace-normal sm:w-auto"
             >
               <ButtonFaces
                 active={busy ? "busy" : "idle"}

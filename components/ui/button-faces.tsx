@@ -18,7 +18,7 @@ function ButtonFaces<K extends string>({
   className?: string
 }) {
   return (
-    <span data-slot="button-faces" className={cn("grid min-w-0 place-items-center", className)}>
+    <span data-slot="button-faces" className={cn("grid min-w-0 max-w-full place-items-center", className)}>
       {(Object.keys(faces) as K[]).map((key) => {
         const on = key === active
         return (

@@ -38,10 +38,10 @@ export default function PhotoDropzone({
     if (e.target.files) onFiles(e.target.files);
     e.target.value = "";
   };
-  const tile = cn(dropTile, compact && "min-h-12 flex-row gap-2 border border-solid bg-card");
+  const tile = cn(dropTile, compact && "min-h-12 flex-row flex-wrap gap-x-2 gap-y-1 border border-solid bg-card");
   const tileIcon = compact ? "text-muted-foreground" : dropTileIcon;
   return (
-    <div className="grid gap-3 pointer-coarse:grid-cols-2">
+    <div className="grid gap-3 pointer-coarse:grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))]">
       <label className={cn(tile, "hidden px-2 py-3 pointer-coarse:flex", compact && "py-2")}>
         <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} />
         <span className={tileIcon}>
