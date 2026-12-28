@@ -148,4 +148,92 @@ test.describe("Large text", () => {
       await expectNoHorizontalOverflow(page);
     });
   }
+
+  test("the landing page header stays whole at 768 px up to 200%", async ({ client }) => {
+    await client.setViewportSize({ width: 768, height: 800 });
+    await client.goto("/");
+    const header = client.locator('[data-slot="topbar"]');
+    for (const size of [100, 150, 200]) {
+      await enlarge(client, size);
+      expect(await unusable(header), `landing header at ${size}%`).toEqual([]);
+      expect(await client.evaluate(() => document.documentElement.scrollWidth), `landing width at ${size}%`).toBeLessThanOrEqual(768);
+    }
+  });
+
+  test("/nueva does not overflow sideways at 390 px up to 200%", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/nueva");
+    for (const size of [100, 150, 200]) {
+      await enlarge(page, size);
+      await settled(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `/nueva width at ${size}%`).toBeLessThanOrEqual(390);
+      const example = page.getByRole("region", { name: "¿Primera vez?" });
+      const exampleIssues = await example.evaluate((s) => {
+        const heading = s.querySelector("h2")!.getBoundingClientRect();
+        const button = s.querySelector("button")!.getBoundingClientRect();
+        const across = Math.min(heading.right, button.right) - Math.max(heading.left, button.left);
+        const down = Math.min(heading.bottom, button.bottom) - Math.max(heading.top, button.top);
+        return across > 0.5 && down > 0.5 ? ["example heading and button overlap"] : [];
+      });
+      expect(exampleIssues, `/nueva example row at ${size}%`).toEqual([]);
+      const dropzoneClipped = await page.getByRole("region", { name: "Fotos del trabajo" }).evaluate((s) => s.scrollWidth > s.clientWidth + 1);
+      expect(dropzoneClipped, `/nueva photo dropzone at ${size}%`).toBe(false);
+    }
+  });
+
+  test("/ayuda does not overflow sideways at 390 px up to 200%", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/ayuda");
+    const cta = page.getByRole("main").getByRole("link", { name: "Hacer una cotización" }).locator("xpath=..");
+    for (const size of [100, 150, 200]) {
+      await enlarge(page, size);
+      await settled(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `/ayuda width at ${size}%`).toBeLessThanOrEqual(390);
+      expect(await unusable(cta), `/ayuda CTA at ${size}%`).toEqual([]);
+    }
+  });
+
+  test("the install banner stays whole at 390 px up to 200%", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const offered = await page.evaluate(() => {
+      const e = new Event("beforeinstallprompt", { cancelable: true });
+      Object.assign(e, { prompt: async () => {}, userChoice: Promise.resolve({ outcome: "accepted" }) });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(offered).toBe(true);
+
+    const banner = page.getByRole("region", { name: "Instalar Coti" });
+    await expect(banner).toBeVisible();
+    for (const size of [100, 150, 200]) {
+      await enlarge(page, size);
+      await settled(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `install banner page width at ${size}%`).toBeLessThanOrEqual(390);
+      const issues = await banner.evaluate((s) => {
+        const out: string[] = [];
+        const box = s.getBoundingClientRect();
+        if (s.scrollWidth > s.clientWidth + 1) out.push(`banner overflows: ${s.scrollWidth} > ${s.clientWidth}`);
+        const pieces = [...s.querySelectorAll<HTMLElement>("p, button")].map((e) => ({
+          tag: e.tagName,
+          e,
+          r: e.getBoundingClientRect(),
+        }));
+        for (const { tag, e, r } of pieces) {
+          if (r.right > box.right + 0.5 || r.left < box.left - 0.5) out.push(`${tag} outside banner`);
+          if (tag === "P" && e.scrollWidth > e.clientWidth + 1) out.push(`text overflows: ${e.scrollWidth} > ${e.clientWidth}`);
+        }
+        pieces.forEach((a, i) =>
+          pieces.slice(i + 1).forEach((b) => {
+            const across = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+            const down = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+            if (across > 0.5 && down > 0.5) out.push(`${a.tag} overlaps ${b.tag}`);
+          })
+        );
+        return out;
+      });
+      expect(issues, `install banner layout at ${size}%`).toEqual([]);
+    }
+  });
 });
