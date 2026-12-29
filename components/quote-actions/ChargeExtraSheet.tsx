@@ -225,6 +225,7 @@ export default function ChargeExtraSheet({
               <SheetDescription>Se suma al saldo cuando tu cliente lo acepte. El anticipo no cambia.</SheetDescription>
             </SheetHeader>
             <form onSubmit={submit} noValidate aria-label="Cobrar un extra" className="flex flex-col gap-4">
+              {/* While it saves the fields are read only: what is written then would be cleared with what was saved. */}
               {recovered && (
                 <Alert role="status" className="flex items-center gap-2.5">
                   <HistoryIcon className="shrink-0" />
@@ -243,6 +244,7 @@ export default function ChargeExtraSheet({
                   placeholder="Por ejemplo, levantar el muro del patio"
                   className="min-h-20"
                   value={draft.concept}
+                  readOnly={busy}
                   onChange={(e) => write({ concept: e.target.value })}
                   aria-invalid={problem?.field === "concept" || undefined}
                   aria-describedby={describedBy("concept")}
@@ -264,6 +266,7 @@ export default function ChargeExtraSheet({
                     maxLength={14}
                     className="tnum h-16 pl-10 text-3xl font-bold"
                     value={draft.amount}
+                    readOnly={busy}
                     onChange={(e) => write({ amount: e.target.value })}
                     aria-invalid={problem?.field === "amount" || undefined}
                     aria-describedby={describedBy("amount")}

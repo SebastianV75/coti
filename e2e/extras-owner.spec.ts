@@ -172,11 +172,17 @@ test.describe("Charging an extra", () => {
     await write(form, "Muro del patio", "1500");
 
     // It does get saved, but the answer is lost on the way.
+    let answer = () => {};
+    const waiting = new Promise<void>((done) => (answer = done));
     await page.route("**/api/quotes/*/extras", async (r) => {
       await r.fetch();
+      await waiting;
       await r.fulfill({ status: 502, body: "" });
     });
     await send.click();
+    // Nothing can be written that the answer would clear.
+    await expect(form.getByLabel("Qué es")).not.toBeEditable();
+    answer();
     await expect(form.getByRole("alert")).toContainText("No se pudo guardar. Inténtalo otra vez.");
     await expect(form.getByLabel("Qué es")).toHaveValue("Muro del patio");
     expect(externalHits).toEqual([]);

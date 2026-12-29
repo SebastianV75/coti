@@ -1,5 +1,6 @@
 import { parseAmount } from "@/lib/catalog-limits";
 import type { ClientExtra } from "@/lib/extras";
+import { round2 } from "@/lib/format";
 
 /** What is typed in "Cobrar un extra". `id` is the one the extra will have: trying again with it never saves two. */
 export type ExtraDraft = { id: string; concept: string; amount: string };
@@ -20,6 +21,6 @@ export function isExtraDraft(saved: unknown): saved is ExtraDraft {
 export function stillToSave(d: ExtraDraft, extras: readonly Pick<ClientExtra, "id" | "concept" | "total">[]): ExtraDraft {
   const saved = extras.find((e) => e.id === d.id);
   if (!saved) return d;
-  const same = saved.concept === d.concept.trim().replace(/\s+/g, " ") && saved.total === parseAmount(d.amount);
+  const same = saved.concept === d.concept.trim().replace(/\s+/g, " ") && saved.total === round2(parseAmount(d.amount) ?? 0);
   return newDraft(same ? {} : d);
 }

@@ -17,8 +17,8 @@ import DuplicateQuote from "@/components/DuplicateQuote";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isCopy, withoutCurrentPrice } from "@/lib/duplicate-quote";
 import { extrasForClient } from "@/lib/extras";
-import { listExtras } from "@/lib/extras-store";
-import { getQuote, listPreviousClients, priceVersion } from "@/lib/quote-store";
+import { getQuoteWithExtras } from "@/lib/extras-store";
+import { listPreviousClients, priceVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { isOverdue } from "@/lib/follow-up";
 import { currentSession, requireBusiness } from "@/lib/session";
@@ -28,7 +28,7 @@ import QuoteTicket from "@/components/quote/QuoteTicket";
 import QuoteReference from "@/components/quote/QuoteReference";
 
 // A single read per request for the metadata and the page.
-const loadQuote = cache(async (id: string) => getQuote((await requireBusiness()).id, id));
+const loadQuote = cache(async (id: string) => getQuoteWithExtras((await requireBusiness()).id, id));
 import { detailsToComplete, missingPhone, removeMissing } from "@/lib/client-details";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const quote = await loadQuote(id);
+  const quote = (await loadQuote(id))?.quote;
   return {
     title: quote ? `${quote.client.name || "Cotización"} · ${quote.folio}` : "Cotización no encontrada",
     robots: { index: false, follow: false },
@@ -53,8 +53,9 @@ export default async function QuotePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const quote = await loadQuote(id);
-  if (!quote) notFound();
+  const found = await loadQuote(id);
+  if (!found) notFound();
+  const { quote, extras } = found;
   const business = await requireBusiness();
   const user = (await currentSession())!.user.id;
   const terms = termsOf(quote, business);
@@ -64,8 +65,7 @@ export default async function QuotePage({
   const version = priceVersion(quote);
   const absent = detailsToComplete(quote);
   const editable = editableLineItems(quote.status);
-  const [extras, prices, clients] = await Promise.all([
-    listExtras(business.id, quote.id),
+  const [prices, clients] = await Promise.all([
     editable ? listCatalog(business.id) : [],
     // An accepted quote can no longer be edited, but its name or phone can still be missing.
     editable || absent.name || absent.phone ? listPreviousClients(business.id) : [],
