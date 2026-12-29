@@ -1107,4 +1107,35 @@ describe("from the draft to the outbox", () => {
     expect(disk.get("draft/b1/example")).toMatchObject({ value: true });
     expect(await ((disk.get("draft/b1/audio") as { value: Blob }).value).text()).toBe("uno");
   });
+
+  it("a deferred draft kept unread via keepDraftUnread survives saving and sending another job and comes back whole", async () => {
+    const voiceA = new Blob(["voz-a"], { type: "audio/webm" });
+    const voiceB = new Blob(["voz-b"], { type: "audio/webm" });
+    const first = await loadBoth();
+    await first.capture.saveCapture({ ...captured, audio: voiceA, seconds: 4 });
+    const keyA = first.capture.keyOf({ ...draft, audio: voiceA });
+
+    const next = await loadBoth();
+    expect(await next.capture.readDraft()).toMatchObject({ note: captured.note, photos: [photo], seconds: 4 });
+    next.capture.keepDraftUnread();
+    expect(next.capture.draftReadState()).toBe("waiting");
+
+    // Capturing and sending another job with voice must not overwrite or delete draft A.
+    expect(await next.capture.saveCapture({ audio: voiceB, seconds: 1, note: "Pintar la barda" })).toBe(false);
+    expect(next.capture.liveDraft()).toEqual({ draft: true, unsaved: true });
+    expect(await ((disk.get("draft/b1/audio") as { value: Blob }).value).text()).toBe("voz-a");
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
+
+    server.mockResolvedValueOnce(ready("other"));
+    await generate(next, { photos: [], audio: voiceB, note: "Pintar la barda" });
+    expect(await ((disk.get("draft/b1/audio") as { value: Blob }).value).text()).toBe("voz-a");
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
+    expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
+
+    // Once the form is free, reading again recovers draft A whole with its original key.
+    const back = await next.capture.readDraft();
+    expect(back).toMatchObject({ note: captured.note, photos: [photo], seconds: 4 });
+    expect(await back!.audio!.text()).toBe("voz-a");
+    expect(next.capture.keyOf(back!)).toBe(keyA);
+  });
 });

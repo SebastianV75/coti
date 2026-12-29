@@ -28,9 +28,9 @@ let owner: string | null = null;
 let restored = false;
 /**
  * Whether the saved draft on the phone has been read in this session.
- * While reading or after a failed read, nothing is written to or deleted from `draft/<business>/*`.
+ * While reading, waiting for the form, or after a failed read, nothing is written to or deleted from `draft/<business>/*`.
  */
-let draftRead: "unasked" | "reading" | "ok" | "failed" = "unasked";
+let draftRead: "unasked" | "reading" | "ok" | "failed" | "waiting" = "unasked";
 /** The draft read under way, shared by concurrent callers. */
 let reading: Promise<Draft | null> | null = null;
 /** What each field has on the phone. A field missing here has to be written, whatever it holds. */
@@ -82,7 +82,7 @@ export const draftReadState = () => (restored ? "ok" : draftRead === "ok" ? "rea
 
 /** The screen could not apply the draft that was just read (left or another job is in the form): keep disk protected. */
 export function keepDraftUnread() {
-  if (!restored) draftRead = "failed";
+  if (!restored) draftRead = "waiting";
 }
 
 /** What is captured right now, for whoever is about to close the page. `unsaved`: the phone does not have all of it. */
@@ -205,7 +205,7 @@ export function retireKey(key: string) {
 export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   capture = { ...capture, ...changes };
   if (!owner) return true;
-  if (draftRead === "reading" || draftRead === "failed") return isEmpty(capture);
+  if (draftRead !== "ok" && draftRead !== "unasked") return isEmpty(capture);
   if (handedTo) {
     // The outbox already moved the draft; if it could not, the draft is the only copy that survives closing the app.
     if (isEmpty(capture)) return true;
@@ -246,7 +246,7 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
  * shipment: either both happen or neither does, so there is always a copy.
  */
 export function handOff(key: string): string[] {
-  if (draftRead === "reading" || draftRead === "failed") return [];
+  if (draftRead !== "ok" && draftRead !== "unasked") return [];
   handedTo = key;
   return [...FIELDS, "key"].map((f) => `draft/${owner}/${f}`);
 }

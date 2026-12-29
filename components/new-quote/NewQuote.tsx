@@ -36,10 +36,10 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const note = joinNotes(draftNote, written);
   const [example, setExample] = useState(() => readCapture(business).example);
   const [recovered, setRecovered] = useState(false);
-  // Whether the phone's saved draft has been checked. While reading or after a failed read, nothing overwrites it.
-  const [draftState, setDraftState] = useState<"reading" | "ready" | "failed">(() => {
+  // Whether the phone's saved draft has been checked. While reading, waiting for the form, or after a failed read, nothing overwrites it.
+  const [draftState, setDraftState] = useState<"reading" | "ready" | "failed" | "waiting">(() => {
     const state = draftReadState();
-    return state === "ok" ? "ready" : state === "failed" ? "failed" : "reading";
+    return state === "ok" ? "ready" : state === "failed" || state === "waiting" ? state : "reading";
   });
   const [checkingDraft, setCheckingDraft] = useState(false);
   // This phone does not let the draft be saved (private mode, no space left).
@@ -137,14 +137,17 @@ export default function NewQuote({ business, initialExample }: { business: strin
   }, [draftNote]);
 
   const hasCaptured = photos.length > 0 || audio !== null || note.trim() !== "";
+  const hasVoice = audio !== null || recording || voiceNote.asking;
   const busy = phase === "working";
   const preparing = photoState.adding > 0;
   const canLoadDraft = !hasCaptured && !recording && !voiceNote.asking && !busy && !preparing && !handedOff;
   const canLoadDraftRef = useRef(canLoadDraft);
+  const hasVoiceRef = useRef(hasVoice);
   const applyDraftRef = useRef(applyDraft);
   const appliedRef = useRef<Draft | null>(null);
   useEffect(() => {
     canLoadDraftRef.current = canLoadDraft;
+    hasVoiceRef.current = hasVoice;
     applyDraftRef.current = applyDraft;
   });
 
@@ -155,9 +158,9 @@ export default function NewQuote({ business, initialExample }: { business: strin
           if (draft) keepDraftUnread();
           return;
         }
-        if (retry && draft && !canLoadDraftRef.current) {
+        if (draft && (retry ? !canLoadDraftRef.current : hasVoiceRef.current)) {
           keepDraftUnread();
-          setDraftState("failed");
+          setDraftState("waiting");
           setCheckingDraft(false);
           return;
         }
@@ -179,20 +182,21 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   // What was left half-done when the page was closed or reloaded.
   useEffect(() => {
-    // If an earlier read failed and another job is already in memory, wait until the form is free so they do not mix.
-    const failed = draftReadState() === "failed";
-    if (failed && hasCaptured) return;
-    loadDraft(failed);
+    // If an earlier read failed or deferred a saved draft and another job is already in memory, wait until the form is free so they do not mix.
+    const state = draftReadState();
+    const retry = state === "failed" || state === "waiting";
+    if (retry && hasCaptured) return;
+    loadDraft(retry);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // When a failed draft read is waiting and the form becomes free again (after sending, queueing or clearing another job),
+  // When a failed or waiting draft is pending and the form becomes free again (after sending, queueing or clearing another job),
   // retry once from the current state so it never mixes into a new job or reads a stale closure.
   const wasFreeRef = useRef(canLoadDraft);
   useEffect(() => {
     const wasFree = wasFreeRef.current;
     wasFreeRef.current = canLoadDraft;
-    if (draftState === "failed" && canLoadDraft && !wasFree) loadDraft(true);
+    if (canLoadDraft && (draftState === "waiting" || (draftState === "failed" && !wasFree))) loadDraft(true);
   }, [draftState, canLoadDraft]);
 
   // A phone that failed to read once may answer on returning to the app.
@@ -335,6 +339,14 @@ export default function NewQuote({ business, initialExample }: { business: strin
             </ConfirmDiscard>
           </Alert>
         )}
+        {draftState === "waiting" && !handedOff && (
+          <Alert variant="warning" className="animate-rise">
+            <TriangleAlertIcon />
+            <AlertDescription>
+              Tienes otro borrador guardado en este teléfono. Lo que captures aquí no lo borra, pero no se guarda si cierras Coti.
+            </AlertDescription>
+          </Alert>
+        )}
         {draftState === "failed" && !handedOff && (
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />
@@ -369,7 +381,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             </AlertDescription>
           </Alert>
         )}
-        {unsaved && draftState !== "failed" && ready && !handedOff && (
+        {unsaved && draftState !== "failed" && draftState !== "waiting" && ready && !handedOff && (
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />
             <AlertDescription>Este teléfono no dejó guardar el borrador. No cierres Coti hasta generar la cotización.</AlertDescription>
