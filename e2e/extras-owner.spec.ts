@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { createQuote, expect, expectNoHorizontalOverflow, expectStatus, expireFollowUp, getQuote, mx2, openMoreActions, settled, test, together, whatsAppText } from "./base";
-import { setClient } from "./data";
+import { acceptExtraByClient, listExtras } from "../lib/extras-store";
+import { addExtra, changeFromElsewhere, ownerBusiness, setClient } from "./data";
 import { pdfText } from "./pdf-text";
 import { ID } from "./seed";
 
@@ -31,6 +32,27 @@ async function openForm(page: Page) {
 async function write(form: Locator, concept: string, amount: string) {
   await form.getByLabel("Qué es").fill(concept);
   await form.getByLabel("Lo que paga tu cliente, con IVA").fill(amount);
+}
+
+/** The extra is saved but its answer does not arrive. Gives back its id. */
+async function loseAnswer(page: Page, form: Locator) {
+  let id = "";
+  await page.route("**/api/quotes/*/extras", async (r) => {
+    id = (r.request().postDataJSON() as { id: string }).id;
+    await r.fetch();
+    await r.fulfill({ status: 502, body: "" });
+  });
+  await form.getByRole("button", { name: "Mandar por WhatsApp" }).click();
+  await expect(form.getByRole("alert")).toContainText("No se pudo guardar. Inténtalo otra vez.");
+  await page.unroute("**/api/quotes/*/extras");
+  return id;
+}
+
+/** The client accepts it in their link while the page of the owner is open. */
+async function acceptInLink(extra: string, quoteId: string) {
+  const business = await ownerBusiness();
+  const saved = (await listExtras(business, quoteId)).find((e) => e.id === extra)!;
+  expect((await acceptExtraByClient(business, quoteId, extra, saved.total)).ok).toBe(true);
 }
 
 /** Creates one from the app; gives back the message that WhatsApp opened with. */
@@ -217,6 +239,80 @@ test.describe("Charging an extra", () => {
     await expect(again.getByText("Extra recuperado.")).toBeVisible();
     await expect(again.getByLabel("Qué es")).toHaveValue("Muro del patio");
     await expect(again).toContainText(`El saldo pasaría de ${mx2(TOTAL - DEPOSIT)} a ${mx2(TOTAL - DEPOSIT + 1500)}`);
+  });
+
+  test("changed after it was saved without an answer, it says that there is already one", { tag: "@mobile" }, async ({ page, request, externalHits, allowConsole }) => {
+    allowConsole.push(/Failed to load resource/);
+    const { id } = await quoteAt(request);
+    await page.goto(`/cotizacion/${id}`);
+    const form = await openForm(page);
+    await write(form, "Muro del patio", "1000");
+    await loseAnswer(page, form);
+    await form.getByLabel("Lo que paga tu cliente, con IVA").fill("1500");
+    // It is said until it is saved or thrown away, not only the first time the page is opened.
+    for (let times = 0; times < 2; times++) {
+      await page.reload();
+      const again = await openForm(page);
+      await expect(again.getByRole("status")).toHaveText("Extra recuperado. Ya habías guardado uno de $1,000.00. Este sería otro.");
+      await expect(again.getByLabel("Lo que paga tu cliente, con IVA")).toHaveValue("1500");
+    }
+    // Written from the start, there is nothing to say.
+    await form.getByRole("button", { name: "Cancelar" }).click();
+    await page.getByRole("button", { name: "Cobrar un extra" }).click();
+    await expect(form.getByLabel("Qué es")).toHaveValue("");
+    await expect(form.getByRole("status")).toHaveCount(0);
+    expect(externalHits).toEqual([]);
+  });
+
+  for (const { how, answer, says } of [
+    { how: "accepted by the client", answer: acceptInLink, says: "Tu cliente ya lo aceptó en su link." },
+    { how: "on a job already paid", answer: (_: string, id: string) => changeFromElsewhere(id, "closed"), says: "Quedó sin respuesta y la cotización ya no admite extras." },
+  ])
+    test(`trying again with one ${how} does not open WhatsApp, and says how it is`, { tag: "@mobile" }, async ({ page, request, externalHits, allowConsole }) => {
+      allowConsole.push(/Failed to load resource/);
+      const { id } = await quoteAt(request, "deposit_paid", "finished");
+      await page.goto(`/cotizacion/${id}`);
+      const form = await openForm(page);
+      await write(form, "Muro del patio", "1500");
+      await answer(await loseAnswer(page, form), id);
+      await form.getByRole("button", { name: "Mandar por WhatsApp" }).click();
+      await expect(form).toHaveCount(0);
+      await expect(page.getByText("El extra 1 ya estaba guardado")).toBeVisible();
+      await expect(page.getByText(says)).toBeVisible();
+      expect(externalHits).toEqual([]);
+    });
+
+  for (const how of ["from the list", "from another window"])
+    test(`coming back ${how}, one the client already answered is no longer sent again`, async ({ page, request }) => {
+      const { id } = await quoteAt(request);
+      const extra = crypto.randomUUID();
+      await addExtra(id, extra, "Muro del patio", 1500);
+      await page.goto(`/cotizacion/${id}`);
+      await expect(page.getByRole("link", { name: "Reenviar el extra 1 por WhatsApp" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      if (how === "from the list") {
+        await page.getByRole("link", { name: "Todas las cotizaciones" }).click();
+        await expect(page.getByTestId("quotes")).toBeVisible();
+      }
+      await acceptInLink(extra, id);
+      if (how === "from the list") await page.getByTestId("quotes").locator(`a[href="/cotizacion/${id}"]`).click();
+      else await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(row(page, 1)).toContainText(/Tu cliente lo aceptó en su link el \d+ de \w+/);
+      await expect(page.getByRole("link", { name: "Reenviar el extra 1 por WhatsApp" })).toHaveCount(0);
+    });
+
+  test("on a page opened before, the answer of the client is what counts and is told as theirs", { tag: "@mobile" }, async ({ page, request }) => {
+    const { id } = await quoteAt(request);
+    const extra = crypto.randomUUID();
+    await addExtra(id, extra, "Muro del patio", 1500);
+    await page.goto(`/cotizacion/${id}`);
+    // Nothing is still being read: the page stays as it was before the client answered.
+    await page.waitForLoadState("networkidle");
+    await acceptInLink(extra, id);
+    await confirm(page, page.getByRole("button", { name: "Me dijo que sí al extra 1" }), "Muro del patio", "Sí, me dijo que sí");
+    await expect(page.getByText("Tu cliente ya lo aceptó en su link", { exact: true })).toBeVisible();
+    await expect(page.getByText("Quedó aceptado de palabra")).toHaveCount(0);
+    await expect(row(page, 1)).toContainText(/Tu cliente lo aceptó en su link el \d+ de \w+/);
   });
 
   test("without the client's phone it is saved, and its message is copied", async ({ page, request, externalHits }) => {
