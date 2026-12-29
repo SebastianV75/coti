@@ -15,7 +15,7 @@ import { changeExtra, OFFLINE_ERROR } from "@/lib/client/api";
 import { buzz } from "@/lib/client/motion";
 import { useRefresh } from "@/lib/client/refresh";
 import { paymentLink, useOrigin } from "@/lib/client/send";
-import { extrasOpen, withExtra, type ClientExtra } from "@/lib/extras";
+import { extrasOpen, LEFT_AS, withExtra, type ClientExtra } from "@/lib/extras";
 import { extraMessage } from "@/lib/follow-up";
 import { money2 } from "@/lib/format";
 import { balanceOf } from "@/lib/job-progress";
@@ -30,8 +30,6 @@ type OwnerQuote = ChargeableQuote & { status: QuoteStatus };
 const GROWS = "h-auto min-h-11 max-w-full shrink whitespace-normal py-1.5";
 /** The ones that take something off: under the others and lined up with the text. */
 const OFF = "-my-1 -ml-3.5 self-start";
-
-const DONE: Record<ExtraAction, string> = { accept: "Quedó aceptado de palabra", remove: "Quitaste el extra", cancel: "Cancelaste el extra" };
 
 /**
  * The extras of the quote for the owner: who accepted each one and when, and what can still be done with it. What the
@@ -50,7 +48,7 @@ export default function OwnerExtras({ quote, extras, noPhone }: { quote: OwnerQu
     setSaving(null);
     if (r.ok) {
       if (action === "accept") buzz();
-      toast.success(DONE[action], { description: `Extra ${extra.number}: ${extra.concept}` });
+      toast.success(r.data ? LEFT_AS[r.data.extra?.state ?? "removed"] : "Cambio guardado", { description: `Extra ${extra.number}: ${extra.concept}` });
     } else if (r.offline) {
       return void toast.error(OFFLINE_ERROR.title, { description: OFFLINE_ERROR.detail });
     } else {

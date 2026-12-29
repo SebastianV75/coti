@@ -21,7 +21,7 @@ import { createExtra } from "@/lib/client/api";
 import { useRefresh } from "@/lib/client/refresh";
 import { paymentLink } from "@/lib/client/send";
 import { keepUnsaved, useUnsaved } from "@/lib/client/unsaved";
-import { EXTRA_CONCEPT_MAX, newExtra, withExtra, type ClientExtra } from "@/lib/extras";
+import { EXTRA_CONCEPT_MAX, extrasOpen, LEFT_AS, newExtra, withExtra, type ClientExtra } from "@/lib/extras";
 import { extraMessage } from "@/lib/follow-up";
 import { money2, round2 } from "@/lib/format";
 import { balanceOf } from "@/lib/job-progress";
@@ -159,13 +159,19 @@ export default function ChargeExtraSheet({
     }
     if (!r.data) return saveFailed("No se pudo guardar. Inténtalo otra vez.");
 
-    const { extra } = r.data;
+    const { extra, status } = r.data;
     // Also from here: if "Más acciones" was closed meanwhile, this form is gone and would not delete it.
     void keepUnsaved(user, form, undefined).catch(() => {});
     setDraft(newDraft());
     setRecovered(false);
     setFailed(false);
     refresh();
+    // An earlier try saved it, and since then it was answered or the job was paid: there is nothing to ask the client.
+    if (extra.state !== "pending" || !extrasOpen(status)) {
+      toast.info(`El extra ${extra.number} ya estaba guardado`, { description: `${LEFT_AS[extra.state]}.` });
+      if (isOpen.current) close();
+      return;
+    }
     const saved = `Guardaste el extra ${extra.number}`;
     if (!isOpen.current) {
       toast.success(saved, { description: noPhone ? "Copia su mensaje en Extras." : "Mándaselo con Reenviar, en Extras." });

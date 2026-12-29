@@ -1,7 +1,7 @@
 import { apiError } from "./api-error";
 import type { ClientExtra } from "@/lib/extras";
 import type { ExtraAction } from "@/lib/schemas";
-import type { Quote } from "@/lib/types";
+import type { Quote, QuoteStatus } from "@/lib/types";
 
 /**
  * Minimal client for the quote endpoints. Never throws: a network failure comes back as
@@ -49,12 +49,12 @@ export function duplicateQuote(id: Quote["id"], key: string): Promise<ApiResult<
 export function createExtra(
   quoteId: Quote["id"],
   body: { id: string; concept: string; total: number }
-): Promise<ApiResult<{ extra: ClientExtra } | null>> {
+): Promise<ApiResult<{ extra: ClientExtra; status: QuoteStatus } | null>> {
   return request(`/api/quotes/${quoteId}/extras`, json("POST", body), "No se pudo guardar. Inténtalo otra vez.");
 }
 
-/** PATCH /api/quotes/[id]/extras/[extra]. Doing the same twice changes nothing. */
-export function changeExtra(quoteId: Quote["id"], id: ClientExtra["id"], action: ExtraAction): Promise<ApiResult<unknown>> {
+/** PATCH /api/quotes/[id]/extras/[extra]. Doing the same twice changes nothing. A removed one comes back as null. */
+export function changeExtra(quoteId: Quote["id"], id: ClientExtra["id"], action: ExtraAction): Promise<ApiResult<{ extra: ClientExtra | null } | null>> {
   return request(`/api/quotes/${quoteId}/extras/${id}`, json("PATCH", { action }), "Inténtalo otra vez.");
 }
 

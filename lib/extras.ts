@@ -38,6 +38,15 @@ export function countsInBalance(e: Parameters<typeof extraState>[0]): boolean {
 
 const isAccepted = (state: ExtraState) => state === "client" || state === "verbal";
 
+/** How an extra was left, for the notice after a change. It is told from what the server answers: the page can be old. */
+export const LEFT_AS: Record<ExtraState, string> = {
+  pending: "Quedó sin respuesta y la cotización ya no admite extras",
+  client: "Tu cliente ya lo aceptó en su link",
+  verbal: "Quedó aceptado de palabra",
+  cancelled: "Cancelaste el extra",
+  removed: "Quitaste el extra",
+};
+
 /** What an extra shows: to the client in their link and in the PDF, and to the owner on the quote. `date` is of its state, already written out. */
 export type ClientExtra = Pick<QuoteExtra, "id" | "number" | "concept" | "total"> & {
   state: Exclude<ExtraState, "removed">;
@@ -90,6 +99,9 @@ export function extraEvents(extras: readonly QuoteExtra[]): { at: string; text: 
   ]);
 }
 
+/** The concept as it is saved: what is pasted can bring invisible characters. */
+export const cleanConcept = (concept: string) => cleanText(concept, Number.MAX_SAFE_INTEGER);
+
 /**
  * The extra as it is saved. The owner writes what the client pays, with IVA, as in a discount. Throws AppError 400 if
  * the concept or the amount cannot be used.
@@ -99,9 +111,6 @@ export function newExtra(input: { concept: string; total: number }): Pick<QuoteE
   if (!concept) throw new AppError("Escribe qué es el extra.", 400);
   if (concept.length > EXTRA_CONCEPT_MAX) throw new AppError(`El concepto no puede pasar de ${EXTRA_CONCEPT_MAX} caracteres.`, 400);
   const total = round2(input.total);
-/** The concept as it is saved: what is pasted can bring invisible characters. */
-export const cleanConcept = (concept: string) => cleanText(concept, Number.MAX_SAFE_INTEGER);
-
   if (!(total > 0)) throw new AppError("El monto debe ser mayor que cero.", 400);
   if (total > EXTRA_TOTAL_MAX) throw new AppError(`El monto no puede pasar de $${EXTRA_TOTAL_MAX.toLocaleString("es-MX")}.`, 400);
   return { concept, ...splitIva(total), total };
