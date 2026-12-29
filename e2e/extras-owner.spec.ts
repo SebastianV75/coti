@@ -264,6 +264,35 @@ test.describe("Charging an extra", () => {
     expect(externalHits).toEqual([]);
   });
 
+  test("what is written while an earlier one is still being saved is not deleted with it", { tag: "@mobile" }, async ({ page, request, isMobile }) => {
+    test.skip(!isMobile, "“Más acciones” only closes the form on phones");
+    const { id } = await quoteAt(request);
+    await page.goto(`/cotizacion/${id}`);
+    const form = await openForm(page);
+    await write(form, "Muro del patio", "1000");
+    let answer = () => {};
+    const waiting = new Promise<void>((done) => (answer = done));
+    await page.route("**/api/quotes/*/extras", async (r) => {
+      const response = await r.fetch();
+      await waiting;
+      await r.fulfill({ response });
+    });
+    await form.getByRole("button", { name: "Mandar por WhatsApp" }).click();
+    await form.getByRole("button", { name: "Cerrar", exact: true }).first().click();
+    await expect(form).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await openForm(page);
+    await expect(form.getByText("Extra recuperado.")).toBeVisible();
+    await write(form, "Dos contactos", "800");
+    answer();
+    await expect(page.getByText("Guardaste el extra 1")).toBeVisible();
+    await page.reload();
+    await openForm(page);
+    await expect(form.getByLabel("Qué es")).toHaveValue("Dos contactos");
+    await expect(form.getByRole("status")).toContainText("Ya habías guardado uno de $1,000.00.");
+  });
+
   for (const { how, answer, says } of [
     { how: "accepted by the client", answer: acceptInLink, says: "Tu cliente ya lo aceptó en su link." },
     { how: "on a job already paid", answer: (_: string, id: string) => changeFromElsewhere(id, "closed"), says: "Quedó sin respuesta y la cotización ya no admite extras." },
