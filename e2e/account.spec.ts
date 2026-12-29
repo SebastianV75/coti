@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, expectStatus, getQuote, test } from "./base";
+import { expect, expectNoHorizontalOverflow, expectStatus, getQuote, openMoreActions, test } from "./base";
 import { ID } from "./seed";
 import { codeFor } from "./code";
 import { hydrated } from "./hydrated";
@@ -437,7 +437,15 @@ test.describe("Each business sees only its own", () => {
     await page.goto(`/cotizacion/${quote.id}`);
     await page.getByRole("button", { name: "Editar cotización" }).click();
     await editor.getByLabel("Nombre del cliente").fill("Beatriz");
+    // And an extra of the same one, once it was accepted: it is still one quote.
+    for (const status of ["sent", "accepted"]) expect((await page.request.patch(`/api/quotes/${quote.id}`, { data: { status } })).ok()).toBe(true);
+    await page.goto(`/cotizacion/${quote.id}`);
+    await openMoreActions(page);
+    await page.getByRole("button", { name: "Cobrar un extra" }).click();
+    await page.getByLabel("Qué es").fill("Muro del patio");
     await page.goto("/negocio");
+    // Back to one that can be edited, for what is checked after signing out.
+    expect((await page.request.patch(`/api/quotes/${quote.id}`, { data: { undo: "accepted" } })).ok()).toBe(true);
     await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText("hay cambios sin guardar en 1 cotización.");
     await expectNoHorizontalOverflow(page);

@@ -24,7 +24,7 @@ import { clearQuoteListPlace } from "@/lib/client/quote-list-place";
 import { eraseUnsaved, keepUnsaved, readUnsaved, resumeUnsaved } from "@/lib/client/unsaved";
 
 type Work = Awaited<ReturnType<typeof localWork>> & {
-  /** Quotes with changes left halfway in the editor. */
+  /** Quotes with changes or an extra left halfway. */
   edits: number;
   /** What was typed in /bienvenida. */
   onboarding: boolean;
@@ -113,7 +113,8 @@ export default function SignOutButton({
     const saved = await readUnsaved(user).catch(() => null);
     const unread = found.unread || live.unread || !saved;
     const forms = [...(saved?.keys() ?? [])];
-    const edits = forms.filter((form) => form.startsWith("quote/")).length;
+    // An edit and an extra of the same quote are two forms: "quote/<id>" and "quote/<id>/extra".
+    const edits = new Set(forms.filter((form) => form.startsWith("quote/")).map((form) => form.split("/")[1])).size;
     let onboarding = forms.includes("onboarding");
     if (onboarding && !onboardingOpen) {
       // It was finished on another device, or the answer got lost: there is no screen left where it can be seen.
