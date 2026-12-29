@@ -92,20 +92,42 @@ export function liveDraft(): { draft: boolean; unsaved: boolean } {
 }
 
 const fileTag = (file: File) => `${file.name}/${file.size}/${file.lastModified}`;
-const sameDiskPhotos = (files: File[], onDisk: unknown) =>
-  Array.isArray(onDisk) &&
-  onDisk.length === files.length &&
-  files.every((file, i) => onDisk[i] instanceof File && fileTag(onDisk[i]) === fileTag(file));
-const sameDiskAudio = (audio: Blob, onDisk: unknown) =>
-  onDisk instanceof Blob && onDisk.size === audio.size && onDisk.type === audio.type;
+async function blobBytes(blob: Blob): Promise<Uint8Array> {
+  const buf = await blob.arrayBuffer?.();
+  if (buf) return new Uint8Array(buf);
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
 
-function missingOnDisk(saved: [string, unknown][]): Field[] {
+async function sameBlob(a: Blob, b: Blob): Promise<boolean> {
+  if (a === b) return true;
+  if (a.size !== b.size || a.type !== b.type) return false;
+  const [x, y] = await Promise.all([blobBytes(a), blobBytes(b)]);
+  return x.every((byte, i) => byte === y[i]);
+}
+async function sameDiskPhotos(files: File[], onDisk: unknown): Promise<boolean> {
+  if (!Array.isArray(onDisk) || onDisk.length !== files.length) return false;
+  for (let i = 0; i < files.length; i++) {
+    const item = onDisk[i];
+    if (!(item instanceof File) || fileTag(item) !== fileTag(files[i]) || !(await sameBlob(files[i], item))) return false;
+  }
+  return true;
+}
+
+async function missingOnDisk(saved: [string, unknown][]): Promise<Field[]> {
   const disk = new Map(saved.map(([field, record]) => [field, (record as { value?: unknown } | undefined)?.value]));
   const missing: Field[] = [];
   if (capture.note.trim() !== "" && disk.get("note") !== capture.note) missing.push("note");
   const photos = filesOf(capture.photos);
-  if (photos.length > 0 && !sameDiskPhotos(photos, disk.get("photos"))) missing.push("photos");
-  if (capture.audio && !sameDiskAudio(capture.audio, disk.get("audio"))) missing.push("audio");
+  if (photos.length > 0 && !(await sameDiskPhotos(photos, disk.get("photos")))) missing.push("photos");
+  const audio = disk.get("audio");
+  if (capture.audio && (!(audio instanceof Blob) || !(await sameBlob(capture.audio, audio)))) missing.push("audio");
+  if (capture.seconds > 0 && disk.get("seconds") !== capture.seconds) missing.push("seconds");
+  if (capture.example && disk.get("example") !== capture.example) missing.push("example");
   return missing;
 }
 
@@ -120,7 +142,9 @@ export async function checkLiveDraft(): Promise<{ draft: boolean; unsaved: boole
   const saved = await readAll(`draft/${business}/`).catch(() => null);
   if (owner !== business || isEmpty(capture)) return { ...liveDraft(), unread: false };
   if (!saved) return { ...live, unread: true };
-  const missing = missingOnDisk(saved);
+  const missing = await missingOnDisk(saved).catch(() => null);
+  if (owner !== business || isEmpty(capture)) return { ...liveDraft(), unread: false };
+  if (!missing) return { ...live, unread: true };
   if (missing.length === 0) return { draft: true, unsaved: false, unread: false };
   const kept = { ...stored };
   for (const field of missing) delete kept[field];
@@ -279,4 +303,5 @@ async function loadDraft(business: string): Promise<Draft | null> {
 /** The screen already used (or ruled out) the draft of the phone. */
 export const draftRestored = () => {
   restored = true;
+  draftRead = "ok";
 };

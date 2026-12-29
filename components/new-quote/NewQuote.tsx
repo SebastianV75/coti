@@ -142,6 +142,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const canLoadDraft = !hasCaptured && !recording && !voiceNote.asking && !busy && !preparing && !handedOff;
   const canLoadDraftRef = useRef(canLoadDraft);
   const applyDraftRef = useRef(applyDraft);
+  const appliedRef = useRef<Draft | null>(null);
   useEffect(() => {
     canLoadDraftRef.current = canLoadDraft;
     applyDraftRef.current = applyDraft;
@@ -163,7 +164,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
         draftRestored();
         setDraftState("ready");
         setCheckingDraft(false);
-        if (!draft) return;
+        if (!draft || appliedRef.current === draft) return;
+        appliedRef.current = draft;
         applyDraftRef.current(draft);
         setRecovered(true);
       },

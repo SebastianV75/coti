@@ -1078,10 +1078,33 @@ describe("from the draft to the outbox", () => {
     expect(first.capture.draftReadState()).toBe("ok");
 
     // When a draft was found on disk, draftReadState does not report ok until the screen calls draftRestored().
+    // Even if an unmounted handler called keepDraftUnread() first, draftRestored() clears it so edits save.
     const second = await loadBoth();
     expect(await second.capture.readDraft()).toMatchObject({ note: "Pintar la sala" });
     expect(second.capture.draftReadState()).toBe("reading");
+    second.capture.keepDraftUnread();
     second.capture.draftRestored();
     expect(second.capture.draftReadState()).toBe("ok");
+    expect(await second.capture.saveCapture({ note: "Pintar la sala grande" })).toBe(true);
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: "Pintar la sala grande" });
+  });
+
+  it("checkLiveDraft detects same-size media replacements and restores missing seconds and example metadata", async () => {
+    const tabB = await loadBoth();
+    const voiceA = new Blob(["uno"], { type: "audio/webm" });
+    await tabB.capture.saveCapture({ audio: voiceA, seconds: 12, example: true });
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: false, unread: false });
+
+    // Another tab replaces audio with a different recording of the same byte length and MIME type, and clears metadata.
+    const tabA = await loadBoth();
+    await tabA.capture.saveCapture({ audio: new Blob(["dos"], { type: "audio/webm" }), seconds: 0, example: false });
+    disk.delete("draft/b1/seconds");
+    disk.delete("draft/b1/example");
+
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: true, unread: false });
+    expect(await tabB.capture.saveCapture({})).toBe(true);
+    expect(disk.get("draft/b1/seconds")).toMatchObject({ value: 12 });
+    expect(disk.get("draft/b1/example")).toMatchObject({ value: true });
+    expect(await ((disk.get("draft/b1/audio") as { value: Blob }).value).text()).toBe("uno");
   });
 });
