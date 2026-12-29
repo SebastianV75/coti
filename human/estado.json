@@ -45,13 +45,7 @@
     "test/e2e-worker-isolation": { "frase": "pruebas más rápidas (ya entraron con #63)", "sobra": "b529ce5" },
     "fix/large-text-actions": { "frase": "arreglo de letra grande (ya entró con #143)", "sobra": "0daacda" }
   },
-  "antes_de_publicar": [
-    {
-      "texto": "Falta la parte 3 de los extras, la del contratista",
-      "detalle": "Las partes 1 y 2 ya van en estos cambios, y el plan es publicar las 3 juntas.",
-      "fecha": "2026-12-25"
-    }
-  ],
+  "antes_de_publicar": [],
   "decisiones": [
     {
       "texto": "Propuesta B: reglas de estado más claras",
@@ -77,11 +71,6 @@
     }
   ],
   "sigue": [
-    {
-      "texto": "Extras, parte 3: que el contratista pueda crear, mandar y cancelar un extra",
-      "detalle": "Incluye cuatro detalles de la revisión de la parte 2, que hay que corregir antes de publicar.",
-      "fecha": "2026-12-25"
-    },
     {
       "texto": "Un solo lugar para lo que se captura en «Nueva cotización»",
       "detalle": "Junto con arreglar que un borrador que el teléfono no pudo leer se borre al mandar otro trabajo.",

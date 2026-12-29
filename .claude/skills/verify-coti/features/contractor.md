@@ -17,6 +17,8 @@ Signed in, unless it says otherwise. "Walk" is the capture that `scripts/verify.
 | Deposit | Accepted quote → Ya recibí el anticipo | It asks first; then asks for the start date | 2-05 | `client`, `dashboard` |
 | Tell the deposit was received | Quote with deposit and phone → Poner fecha de inicio → Avisarle la fecha por WhatsApp. Without a date, or once that day has passed, there is no such button: the text is only in Ver el mensaje de WhatsApp (Más) | "Ya recibí su anticipo" and the day the job starts | – | `after-deposit` |
 | Start date, end, balance | Quote with deposit → Poner fecha de inicio → Ya terminé el trabajo (Más, until the job starts) → Ya recibí el saldo | Each step tells what comes next; it can be corrected | 2-06, 2-08, 2-10 | `after-deposit` |
+| Charge an extra | Accepted quote, not paid in full → Cobrar un extra (Más) → Mandar por WhatsApp | The balance before and after while typing; WhatsApp opens with what it is, the amount and the link. "Extra 1, esperando respuesta" in the Extras card, not in the balance yet | 2-07a, 2-07e | `extras-owner`, `extras-owner` (unit) |
+| Follow an extra | Extras card → Reenviar, Me dijo que sí, Quitar; once accepted, Cancelar extra | Who accepted it and when. Without an answer, it is named before asking for the balance or closing | 2-07f | `extras-owner`, `extras-at-once` (unit) |
 | Dashboard | `/` | The money, Hoy with the next step open, the list and the totals | 3-01 | `dashboard` |
 | Prices | `/precios` | List by category and search; tapping a row opens its price, cost and profit; Agregar opens photo, voice or pasted list | 3-02 | `prices` |
 | Business | `/negocio` | Details, conditions, account for the deposit, notices, sign out | 3-03 | `prices`, `owner-emails`, `pwa` |
