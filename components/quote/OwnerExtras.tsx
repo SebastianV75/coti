@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { BanIcon, CheckIcon, CircleCheckIcon, ClockIcon, MessageCircleIcon, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import CopyButton from "@/components/CopyButton";
@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { changeExtra, OFFLINE_ERROR } from "@/lib/client/api";
 import { buzz } from "@/lib/client/motion";
-import { useRefresh } from "@/lib/client/refresh";
+import { hasServer, useRefresh } from "@/lib/client/refresh";
 import { paymentLink, useOrigin } from "@/lib/client/send";
 import { extrasOpen, LEFT_AS, withExtra, type ClientExtra } from "@/lib/extras";
 import { extraMessage } from "@/lib/follow-up";
@@ -42,6 +42,24 @@ export default function OwnerExtras({ quote, extras, noPhone }: { quote: OwnerQu
   const [refreshing, startRefresh] = useTransition();
   const busy = saving !== null || refreshing;
 
+  // The client may have answered since this was read. Navigation reads the page again when it comes back into sight; this
+  // is for coming back from another page of the app, which keeps this one for a minute, or from another window next to it.
+  const open = extrasOpen(quote.status);
+  const waiting = open && extras.some((e) => e.state === "pending");
+  useEffect(() => {
+    if (!waiting) return;
+    let here = true;
+    const read = async () => {
+      if ((await hasServer()) && here) refresh();
+    };
+    void read();
+    window.addEventListener("focus", read);
+    return () => {
+      here = false;
+      window.removeEventListener("focus", read);
+    };
+  }, [waiting, refresh]);
+
   async function change(extra: ClientExtra, action: ExtraAction) {
     setSaving(extra.id);
     const r = await changeExtra(quote.id, extra.id, action);
@@ -59,7 +77,6 @@ export default function OwnerExtras({ quote, extras, noPhone }: { quote: OwnerQu
   }
 
   if (!extras.length) return null;
-  const open = extrasOpen(quote.status);
   return (
     <Card role="region" aria-labelledby="owner-extras" className="gap-0 py-0">
       <CardHeader className="border-b py-4 [.border-b]:pb-4">
