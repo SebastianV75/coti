@@ -4,7 +4,7 @@ import ClientView from "@/components/ClientView";
 import VisitBeacon from "@/components/VisitBeacon";
 import { cache } from "react";
 import { getClientQuote } from "@/lib/extras-store";
-import { clientVersion } from "@/lib/quote-store";
+import { quoteVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { forClient } from "@/lib/profit";
 import { longDate, money2 } from "@/lib/format";
@@ -55,7 +55,7 @@ export default async function PayPage({
       <ClientView
         quote={forClient(quote)}
         extras={extras}
-        version={clientVersion(quote)}
+        version={quoteVersion(quote)}
         businessName={business.name}
         businessPhone={business.phone}
         businessCity={business.city}

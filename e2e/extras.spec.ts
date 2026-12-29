@@ -122,4 +122,26 @@ test.describe("Extras in the client link", () => {
       }
     }
   });
+
+  test("if the business reopened the quote with another price, accepting an extra loads the new account", async ({ client, request }) => {
+    await addExtra(ID_QUOTE, "muro", "Muro del patio", 1500);
+    await client.goto(`/pagar/${ID_QUOTE}`);
+    await expect(accept(client, "Muro del patio")).toBeVisible();
+    for (const data of [{ undo: "accepted" }, { discount: { type: "total", value: 5000 } }, { status: "accepted" }])
+      expect((await request.patch(`/api/quotes/${ID_QUOTE}`, { data })).ok()).toBe(true);
+
+    await accept(client, "Muro del patio").click();
+    await expect(client.getByText(/^Usted aceptó este extra/)).toBeVisible();
+    await expect(client.getByRole("main")).toContainText(together(mx2(2500), "de un total de ", mx2(6500)));
+    await expect(client.getByRole("region", { name: /^Su cotización de / })).toContainText(together("Total", mx2(5000)));
+  });
+
+  test("accepting the quote on an old page shows the extra that waits", async ({ client, request }) => {
+    await client.goto(`/pagar/${ID.enviada}`);
+    expect((await request.patch(`/api/quotes/${ID.enviada}`, { data: { status: "accepted" } })).ok()).toBe(true);
+    await addExtra(ID.enviada, "muro", "Muro del patio", 1500);
+    await client.getByRole("button", { name: "Acepto la cotización" }).click();
+    await expect(client.getByText("Usted aceptó la cotización")).toBeVisible();
+    await expect(accept(client, "Muro del patio")).toBeVisible();
+  });
 });

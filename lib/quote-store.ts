@@ -475,6 +475,12 @@ export function clientVersion(q: Quote): string {
 }
 
 /**
+/**
+ * The same fingerprint of the quote on its own, whatever extras it has: what the client's page was loaded with. Accepting
+ * an extra does not change it; the business reopening the quote with another price does.
+ */
+export const quoteVersion = (q: Quote): string => clientVersion({ ...q, extrasTotal: 0 });
+
  * The client accepts from their link. Repeating it (double tap, reopening) changes nothing.
  * Only a quote that is sent, valid and in the version the client saw (`version`,
  * see clientVersion) is accepted: a draft or a quote the business changed afterwards is not.
@@ -486,7 +492,7 @@ export async function acceptByClient(id: string, version: string): Promise<Chang
   let notifyTo: string | undefined;
   const change = await withLock(eq(quotes.id, id), (q, { validityDays }, businessId) => {
     // Their page is from before the acceptance, so from before any extra: one added since does not change what they accept.
-    const sameQuote = version === clientVersion({ ...q, extrasTotal: 0 });
+    const sameQuote = version === quoteVersion(q);
     if (q.status === "accepted" && !q.acceptedByClient && sameQuote) {
       // The owner had marked it while this client had the link open: now it is the client's, and the owner cannot undo it.
       const at = new Date().toISOString();

@@ -27,8 +27,8 @@ const WRAPS = "h-auto w-full whitespace-normal py-2 has-data-[icon=inline-start]
 
 export type Extras = ReturnType<typeof useExtras>;
 
-/** The extras of the link and how one is accepted. `status` is the one of the quote on screen. */
-export function useExtras(quoteId: string, status: QuoteStatus, initial: ClientExtra[]) {
+/** The extras of the link and how one is accepted. `status` and `version` (quoteVersion) are the ones of the quote on screen. */
+export function useExtras(quoteId: string, status: QuoteStatus, version: string, initial: ClientExtra[]) {
   const [list, setList] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -54,9 +54,9 @@ export function useExtras(quoteId: string, status: QuoteStatus, initial: ClientE
         const text = await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez.");
         return setFailure({ id: extra.id, text, outdated: res.status === 409 });
       }
-      const saved = (await res.json()) as { status: QuoteStatus; extras: ClientExtra[] };
-      // The job moved on since this page was opened: the rest of it is old too.
-      if (saved.status !== status) return reloadFromTop();
+      const saved = (await res.json()) as { status: QuoteStatus; version: string; extras: ClientExtra[] };
+      // The job moved on, or the business changed the quote, since this page was opened: the rest of it is old too.
+      if (saved.status !== status || saved.version !== version) return reloadFromTop();
       setList(saved.extras);
       setJustAccepted(extra);
       // The next extra moves up to where this one was: a second tap meant for this one must not accept it.
@@ -70,6 +70,7 @@ export function useExtras(quoteId: string, status: QuoteStatus, initial: ClientE
 
   return {
     list,
+    setList,
     total: acceptedTotal(list),
     pending: extrasOpen(status) ? list.filter((e) => e.state === "pending") : [],
     answered: list.filter((e) => e.state !== "pending"),
