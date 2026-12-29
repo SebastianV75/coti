@@ -23,9 +23,9 @@ describe("quote api client", () => {
 
   it("returns the API error message, or the fallback", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ error: "Ya venció" }, 409)));
-    expect(await patchQuote("q1", {})).toEqual({ ok: false, offline: false, error: "Ya venció" });
+    expect(await patchQuote("q1", {})).toEqual({ ok: false, offline: false, status: 409, error: "Ya venció" });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("", { status: 500 })));
-    expect(await patchQuote("q1", {}, "Otra vez")).toEqual({ ok: false, offline: false, error: "Otra vez" });
+    expect(await patchQuote("q1", {}, "Otra vez")).toEqual({ ok: false, offline: false, status: 500, error: "Otra vez" });
   });
 
   it("flags network failures as offline without throwing", async () => {

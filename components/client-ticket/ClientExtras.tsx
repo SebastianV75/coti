@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CircleCheckIcon, MessageCircleQuestionMarkIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
-import { acceptedTotal, extrasOpen, type ClientExtra } from "@/lib/extras";
+import { acceptedTotal, extrasOpen, withExtra, type ClientExtra } from "@/lib/extras";
 import { balanceOf, depositIn, jobTotal } from "@/lib/job-progress";
-import { money2, round2 } from "@/lib/format";
+import { money2 } from "@/lib/format";
 import { questionLink } from "@/lib/whatsapp";
 import type { QuoteClient } from "@/lib/profit";
 import type { QuoteStatus } from "@/lib/types";
@@ -118,7 +118,7 @@ function PendingExtra({
   first: boolean;
 }) {
   const title = `extra-${extra.id}`;
-  const after = { ...quote, extrasTotal: round2(quote.extrasTotal + extra.total) };
+  const after = withExtra(quote, extra.total);
   return (
     <section aria-labelledby={title} className="ticket-shadow">
       <div className="edge-perforated flex flex-col gap-5 rounded-md bg-card px-[min(1.5rem,7vw)] pb-6 pt-7">

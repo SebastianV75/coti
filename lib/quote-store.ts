@@ -66,6 +66,9 @@ function discountOf(f: Pick<Row, "subtotal" | "discount" | "discountRule" | "iva
  */
 const acceptedExtras = sql<number>`(select coalesce(sum(e.total), 0) from ${quoteExtras} e where e.quote_id = "quotes"."id" and e.cancelled_at is null and (e.client_accepted_at is not null or e.verbally_accepted_at is not null))`.mapWith(Number);
 
+/** Numbers of the extras nobody has answered, in order: the same rule as the state `pending` (lib/extras.ts). */
+const pendingExtras = sql<number[]>`(select coalesce(json_agg(e.number order by e.number), '[]') from ${quoteExtras} e where e.quote_id = "quotes"."id" and e.cancelled_at is null and e.client_accepted_at is null and e.verbally_accepted_at is null)`;
+
 /**
  * The same sum in its own query. With the quote locked it has to be this one: a `for update` that waited for its turn
  * reads the new quote, but its subqueries still see the extras from before the wait.
@@ -197,6 +200,7 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       iva: quotes.iva,
       total: quotes.total,
       extrasTotal: acceptedExtras,
+      pendingExtras,
       deposit: quotes.deposit,
       followUpAt: quotes.followUpAt,
       sentAt: quotes.sentAt,
@@ -227,6 +231,7 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       iva: f.iva,
       total: f.total,
       extrasTotal: f.extrasTotal,
+      ...(f.pendingExtras.length ? { pendingExtras: f.pendingExtras } : {}),
       deposit: f.deposit,
       followUpAt: f.followUpAt.toISOString(),
       ...(f.sentAt ? { sentAt: f.sentAt.toISOString() } : {}),

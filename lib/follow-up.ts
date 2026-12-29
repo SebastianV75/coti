@@ -10,7 +10,7 @@ import { splitTitle, startsWithTitle } from "./client-details";
 import { dayText, money2 } from "./format";
 import { balanceOf, jobTotal } from "./job-progress";
 import { adviceFor } from "./quote-views";
-import type { Quote, QuoteStatus, QuoteViews } from "./types";
+import type { Quote, QuoteExtra, QuoteStatus, QuoteViews } from "./types";
 
 /**
  * Quote follow-up: which quotes are waiting for a reply or deposit, when
@@ -294,6 +294,28 @@ export type ReminderQuote = Pick<Quote, "folio" | "status" | "total" | "extrasTo
   job: Pick<Quote["job"], "description">;
 } & Pick<Quote, "sentAt" | "views" | "startsOn">;
 
+/** "la cotización COT-2026-0103 de cambio de centro de carga" */
+function quoteName(q: Pick<Quote, "folio"> & { job: Pick<Quote["job"], "description"> }): string {
+  const job = shortJob(q.job.description);
+  return job ? `la cotización ${q.folio} de ${job}` : `la cotización ${q.folio}`;
+}
+
+const greetingOf = (name: string) => (name ? `Hola ${name}, ¿cómo está?` : "Hola, ¿cómo está?");
+
+/** The WhatsApp message with an extra: what it is, what the client pays and the link where they accept it. */
+export function extraMessage(
+  q: Pick<ReminderQuote, "folio" | "client" | "job">,
+  extra: Pick<QuoteExtra, "concept" | "total">,
+  payUrl: string
+): string {
+  return [
+    `${greetingOf(greetingName(q.client.name))} Le mando el precio de un trabajo extra de ${quoteName(q)}.`,
+    `${extra.concept.replace(/\.+$/, "")}: ${money2(extra.total)}, ya con IVA.`,
+    `Aquí lo puede ver y aceptar: ${payUrl}`,
+    "Cualquier duda, con gusto le ayudo.",
+  ].join("\n\n");
+}
+
 /**
  * WhatsApp message for follow-up. Friendly and short; the figures are those of the
  * quote and it carries the client's link, where they accept and see how to pay the deposit.
@@ -301,9 +323,8 @@ export type ReminderQuote = Pick<Quote, "folio" | "status" | "total" | "extrasTo
  */
 export function reminderMessage(q: ReminderQuote, payUrl: string, now: Date = new Date()): string {
   const name = greetingName(q.client.name);
-  const greeting = name ? `Hola ${name}, ¿cómo está?` : "Hola, ¿cómo está?";
-  const job = shortJob(q.job.description);
-  const cot = job ? `la cotización ${q.folio} de ${job}` : `la cotización ${q.folio}`;
+  const greeting = greetingOf(name);
+  const cot = quoteName(q);
 
   const total = money2(jobTotal(q));
   const hello = name ? `Hola ${name.replace(/\.$/, "")}.` : "Hola.";
