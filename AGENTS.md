@@ -13,7 +13,7 @@ Guide for coding agents working on Coti (Next.js 16, Drizzle, Postgres). For wha
 ## Commands
 
 - `pnpm typecheck` (about 7 s) and `pnpm lint`.
-- `pnpm test:unit` (about 16 s): Vitest with PGlite and the real route handlers. No Postgres needed.
+- `pnpm test:unit` (about 33 to 38 s when the PC is idle, longer under load): Vitest with PGlite and the real route handlers. No Postgres needed.
 - E2E needs Postgres from `docker compose up -d`. Run one spec on its own port: `E2E_PORT=<port> pnpm exec playwright test e2e/quote.spec.ts`.
 - `pnpm build` before pushing anything that touches routes or config.
 - To check a change or reproduce a report in the real app, follow the skill [verify-coti](.claude/skills/verify-coti/SKILL.md) (`scripts/verify.sh`).
@@ -22,7 +22,7 @@ Guide for coding agents working on Coti (Next.js 16, Drizzle, Postgres). For wha
 
 A new business rule is tested in `tests/unit`. E2E is only for a UI flow the user can see; do not add E2E for logic.
 
-Before merging, the checks of the PR and the E2E specs of the flow you changed are enough. Start the full E2E by hand only if the change touches accounts, the client link, the PDF, photos, phone notifications or the build config, and only once, at the end. How: [docs/ci.md](docs/ci.md#full-e2e-by-hand).
+On your machine, run only the unit tests (`scripts/verify.sh test tests/unit/<file>.test.ts`) and the E2E specs of what you changed. The PR runs types, lint, all the unit tests, the build and the `@smoke` E2E: don't repeat them locally, and don't merge until they are green. Start the full E2E by hand only if the change touches accounts, the client link, the PDF, photos, phone notifications or the build config, and only once, at the end. How: [docs/ci.md](docs/ci.md#full-e2e-by-hand).
 
 ## Database
 

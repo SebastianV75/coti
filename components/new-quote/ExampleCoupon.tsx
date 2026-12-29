@@ -26,7 +26,7 @@ export default function ExampleCoupon({
     <section
       aria-labelledby="example-title"
       // A plain line: it helps the first time and must not compete with the microphone.
-      className="flex items-center justify-between gap-3"
+      className="flex items-center justify-between gap-3 max-sm:flex-wrap max-sm:gap-y-1"
     >
       <div className="flex min-w-0 flex-col gap-0.5">
           <h2 id="example-title" className="type-label text-foreground">
@@ -52,7 +52,7 @@ export default function ExampleCoupon({
           size="sm"
           onClick={onRemove}
           disabled={busy}
-          className="-mr-3 h-11 shrink-0 px-3 text-primary-text"
+          className="-mr-3 h-auto min-h-11 max-w-full shrink-0 px-3 text-primary-text whitespace-normal"
         >
           <XIcon data-icon="inline-start" />
           Quitar ejemplo
@@ -65,7 +65,7 @@ export default function ExampleCoupon({
           onClick={onUse}
           disabled={busy || recording || loading || own}
           aria-busy={loading}
-          className="-mr-3 h-11 shrink-0 px-3 text-primary-text"
+          className="-mr-3 h-auto min-h-11 max-w-full shrink-0 px-3 text-primary-text whitespace-normal"
         >
           <ButtonFaces
             active={loading ? "busy" : "idle"}

@@ -1434,6 +1434,552 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await dialog.getByRole("button", { name: "Cancelar" }).click();
   });
 
+  test("a draft the phone could not read survives sending another job and comes back when it can", { tag: "@mobile" }, async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = IDBObjectStore.prototype.getAllKeys;
+      IDBObjectStore.prototype.getAllKeys = function (query, count) {
+        if (localStorage.getItem("test:unreadable-draft") && String((query as IDBKeyRange | undefined)?.lower ?? "").startsWith("draft"))
+          throw new DOMException("Not now", "UnknownError");
+        return real.call(this, query, count);
+      };
+    });
+    const readable = (yes: boolean) =>
+      page.evaluate((yes) => (yes ? localStorage.removeItem("test:unreadable-draft") : localStorage.setItem("test:unreadable-draft", "1")), yes);
+
+    const firstNote = "Impermeabilizar azotea de Laura, 80 metros";
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await page.getByLabel("O escríbelo").fill(firstNote);
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/photos$/));
+
+    // Next visit fails to read draft storage once.
+    await readable(false);
+    await page.reload();
+    const notice = page.getByRole("alert").filter({ hasText: "no dejó revisar si tenías un borrador guardado" });
+    await expect(notice).toBeVisible();
+    await expect(notice.getByRole("button", { name: "Volver a revisar" })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    // Storage works again; capturing and sending another job must not overwrite or delete the unread draft.
+    await readable(true);
+    await page.getByLabel("O escríbelo").fill("Pintar la barda de Óscar, 30 metros");
+    await expect(notice).toContainText("no borra el anterior");
+    await expect(notice).toContainText("no se guarda si cierras Coti");
+    await generate(page).click();
+    await expect(page.getByRole("complementary").getByText("Listo", { exact: true })).toBeVisible();
+
+    // Starting another quote frees the form and recovers the first draft whole.
+    await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(firstNote);
+
+    // If a read fails and the person comes back to the app once it can read, it recovers on its own.
+    await readable(false);
+    await page.reload();
+    await expect(notice).toBeVisible();
+    await readable(true);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(firstNote);
+  });
+
+  test("a recovered draft keeps its voice note after another job with voice is queued", { tag: "@mobile" }, async ({ page, context, allowConsole }) => {
+    allowConsole.push(/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/);
+    await page.addInitScript(() => {
+      const real = IDBObjectStore.prototype.getAllKeys;
+      IDBObjectStore.prototype.getAllKeys = function (query, count) {
+        if (localStorage.getItem("test:unreadable-draft") && String((query as IDBKeyRange | undefined)?.lower ?? "").startsWith("draft"))
+          throw new DOMException("Not now", "UnknownError");
+        return real.call(this, query, count);
+      };
+    });
+    const readable = (yes: boolean) =>
+      page.evaluate((yes) => (yes ? localStorage.removeItem("test:unreadable-draft") : localStorage.setItem("test:unreadable-draft", "1")), yes);
+    const record = async () => {
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    };
+
+    // Draft A has voice and text.
+    const noteA = "Impermeabilizar azotea de Laura";
+    await page.goto("/nueva");
+    await record();
+    await page.getByLabel("O escríbelo").fill(noteA);
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/audio$/));
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+
+    // Next visit fails to read draft A once.
+    await readable(false);
+    await page.reload();
+    await expect(page.getByRole("alert").filter({ hasText: "no dejó revisar si tenías un borrador guardado" })).toBeVisible();
+
+    // Storage works again; capture job B with voice and queue it offline.
+    await readable(true);
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await record();
+    await page.getByLabel("O escríbelo").fill("Pintar la barda de Óscar");
+    await generate(page).click();
+
+    // B is queued, the form clears, and draft A recovers WITH its voice note intact.
+    await expect(pending(page)).toContainText("Pendiente de mandar");
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(noteA);
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/audio$/));
+
+    await context.setOffline(false);
+  });
+
+  test("an unread draft does not mix into a new job captured while another is being sent", async ({ page, allowConsole }) => {
+    allowConsole.push(/status of 500/);
+    await page.addInitScript(() => {
+      const real = IDBObjectStore.prototype.getAllKeys;
+      IDBObjectStore.prototype.getAllKeys = function (query, count) {
+        if (localStorage.getItem("test:unreadable-draft") && String((query as IDBKeyRange | undefined)?.lower ?? "").startsWith("draft"))
+          throw new DOMException("Not now", "UnknownError");
+        return real.call(this, query, count);
+      };
+    });
+    const readable = (yes: boolean) =>
+      page.evaluate((yes) => (yes ? localStorage.removeItem("test:unreadable-draft") : localStorage.setItem("test:unreadable-draft", "1")), yes);
+    const record = async () => {
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    };
+
+    // Draft A has photo, voice and note.
+    const noteA = "Impermeabilizar azotea de Laura";
+    await page.goto("/nueva");
+    await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await record();
+    await page.getByLabel("O escríbelo").fill(noteA);
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/audio$/));
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/photos$/));
+
+    // Next visit fails to read draft A once.
+    await readable(false);
+    await page.reload();
+    await expect(page.getByRole("alert").filter({ hasText: "no dejó revisar si tenías un borrador guardado" })).toBeVisible();
+
+    // Storage works again; send job B and hold the server response.
+    await readable(true);
+    let failB = () => {};
+    let holdB = true;
+    const waitB = new Promise<void>((r) => (failB = r));
+    await page.route("**/api/quotes", async (route) => {
+      if (route.request().method() !== "POST" || !holdB) return route.continue();
+      holdB = false;
+      await waitB;
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Error temporal" }) });
+    });
+
+    await page.getByLabel("O escríbelo").fill("Pintar la barda de Óscar");
+    await generate(page).click();
+    await expect(page.getByRole("button", { name: "Armando tu cotización…" })).toBeVisible();
+
+    // While B is in flight, the user captures job C (note + voice).
+    const noteC = "Poner piso en la cocina de Rosa";
+    await page.getByLabel("O escríbelo").fill(noteC);
+    await record();
+
+    // B fails and goes to pending; draft A must NOT mix into job C.
+    failB();
+    await expect(pending(page)).toContainText("Pintar la barda de Óscar");
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(noteC);
+    await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+    await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+
+    // Once job C is generated and cleared, draft A recovers whole.
+    await generate(page).click();
+    await expect(page.getByRole("complementary").getByText("Listo", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+    await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(noteA);
+    await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+    await expect(page.getByText(/Nota grabada/)).toBeVisible();
+  });
+
+  test("typing and leaving /nueva before the first read finishes still saves the note on return", { tag: "@mobile" }, async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = IDBObjectStore.prototype.getAllKeys;
+      IDBObjectStore.prototype.getAllKeys = function (query, count) {
+        const req = real.call(this, query, count);
+        if (sessionStorage.getItem("test:hold-draft") && String((query as IDBKeyRange | undefined)?.lower ?? "").startsWith("draft")) {
+          const keepAlive = () => {
+            if (!sessionStorage.getItem("test:hold-draft")) return;
+            try {
+              this.get("__hold__").onsuccess = keepAlive;
+            } catch {
+              // transaction ended
+            }
+          };
+          keepAlive();
+        }
+        return req;
+      };
+    });
+
+    const note = "Cambiar contactos de la recámara de Elena";
+    await page.goto("/");
+    await page.evaluate(() => sessionStorage.setItem("test:hold-draft", "1"));
+    await page.goto("/nueva");
+    await page.getByLabel("O escríbelo").fill(note);
+    // Leave /nueva before the first draft read finishes.
+    await page.getByRole("link", { name: /cotizaciones/i }).first().click();
+    await expect(page).toHaveURL(/\/$/);
+    // Let the first read finish while away from /nueva.
+    await page.evaluate(() => sessionStorage.removeItem("test:hold-draft"));
+    await page.waitForTimeout(300);
+
+    // Return to /nueva: the note must be saved on disk and survive a reload.
+    await page.getByRole("link", { name: /nueva/i }).first().click();
+    await expect(page).toHaveURL(/\/nueva$/);
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(note);
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+    await page.reload();
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(note);
+  });
+
+  test.describe("when a voice note is recorded before the first draft read finishes", { tag: "@mobile" }, () => {
+    const OTHER_PHOTO = path.join(__dirname, "..", "public", "ejemplo", "azotea.jpg");
+
+    const installHold = (page: Page) =>
+      page.addInitScript(() => {
+        const realUrl = URL.createObjectURL;
+        const blobs = new Map<string, Blob>();
+        URL.createObjectURL = (obj: Blob | MediaSource) => {
+          const url = realUrl(obj);
+          if (obj instanceof Blob) blobs.set(url, obj);
+          return url;
+        };
+        Object.assign(window, { __blobs: blobs });
+
+        const desc = Object.getOwnPropertyDescriptor(MediaRecorder.prototype, "onstop");
+        if (desc?.set) {
+          Object.defineProperty(MediaRecorder.prototype, "onstop", {
+            configurable: true,
+            get() {
+              return desc.get?.call(this);
+            },
+            set(fn) {
+              if (!sessionStorage.getItem("test:hold-onstop") || typeof fn !== "function") return desc.set!.call(this, fn);
+              Object.assign(window, { __onstopHeld: false, __releaseOnstop: undefined });
+              return desc.set!.call(this, function (this: MediaRecorder, ev: Event) {
+                Object.assign(window, {
+                  __onstopHeld: true,
+                  __releaseOnstop: () => fn.call(this, ev),
+                });
+              });
+            },
+          });
+        }
+
+        const real = IDBObjectStore.prototype.getAllKeys;
+        IDBObjectStore.prototype.getAllKeys = function (query, count) {
+          const req = real.call(this, query, count);
+          if (sessionStorage.getItem("test:hold-draft") && String((query as IDBKeyRange | undefined)?.lower ?? "").startsWith("draft")) {
+            Object.assign(window, { __draftReadHeld: true, __draftReadDone: false });
+            this.transaction.addEventListener("complete", () => Object.assign(window, { __draftReadDone: true }));
+            const keepAlive = () => {
+              if (!sessionStorage.getItem("test:hold-draft")) return;
+              try {
+                this.get("__hold__").onsuccess = keepAlive;
+              } catch {
+                // transaction ended
+              }
+            };
+            keepAlive();
+          }
+          return req;
+        };
+      });
+
+    const audioContent = (page: Page) =>
+      page.locator("audio").evaluate(async (el: HTMLAudioElement) => {
+        const blob = (window as unknown as { __blobs: Map<string, Blob> }).__blobs.get(el.src);
+        if (!blob) throw new Error(`missing blob for ${el.src}`);
+        const buf = await blob.arrayBuffer();
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", buf));
+        const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+        return `${buf.byteLength}:${hex}`;
+      });
+
+    const saveDraftA = async (page: Page, noteA: string) => {
+      await page.goto("/nueva");
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[3-9]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(page.getByText(/Nota grabada · [3-9]\d* s/)).toBeVisible();
+      await page.getByLabel("O escríbelo").fill(noteA);
+      await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/audio$/));
+      await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+      await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/photos$/));
+      return audioContent(page);
+    };
+
+    const reloadHeld = async (page: Page) => {
+      await page.evaluate(() => sessionStorage.setItem("test:hold-draft", "1"));
+      await page.reload();
+      await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __draftReadHeld?: boolean }).__draftReadHeld))).toBe(true);
+    };
+
+    const releaseHeld = async (page: Page) => {
+      await page.evaluate(() => sessionStorage.removeItem("test:hold-draft"));
+      await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __draftReadDone?: boolean }).__draftReadDone))).toBe(true);
+    };
+
+    test("does not replace a voice note already recorded, and restores the saved draft once the form is free", async ({ page }) => {
+      await installHold(page);
+      const noteA = "Impermeabilizar azotea de Laura, 80 metros";
+      const noteB = "Pintar la barda de Óscar, 30 metros";
+      const audioA = await saveDraftA(page, noteA);
+
+      await reloadHeld(page);
+      await page.getByLabel("O escríbelo").fill(noteB);
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-2]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(page.getByText(/Nota grabada · [1-2] s/)).toBeVisible();
+      const audioB = await audioContent(page);
+      expect(audioB).not.toBe(audioA);
+
+      await releaseHeld(page);
+      await page.waitForTimeout(300);
+
+      // The new recording, text and photo stay intact; the old draft is not mixed in.
+      await expect(page.getByRole("alert").filter({ hasText: "Tienes otro borrador guardado en este teléfono." })).toBeVisible();
+      expect(await audioContent(page)).toBe(audioB);
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(noteB);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+      await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+
+      // Sending job B and freeing the form brings back draft A whole.
+      await generate(page).click();
+      await expect(page.getByRole("complementary").getByText("Listo", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+      await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(noteA);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Nota grabada · [3-9]\d* s/)).toBeVisible();
+      expect(await audioContent(page)).toBe(audioA);
+    });
+
+    test("does not cut or replace a voice note still being recorded, and restores the saved draft once the form is free", async ({ page }) => {
+      await installHold(page);
+      const noteA = "Impermeabilizar azotea de Laura, 80 metros";
+      const noteB = "Cambiar bomba de agua de Héctor";
+      const audioA = await saveDraftA(page, noteA);
+
+      await reloadHeld(page);
+      await page.getByLabel("O escríbelo").fill(noteB);
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-2]/)).toBeVisible();
+
+      // Let the first draft read finish while recording is still under way.
+      await releaseHeld(page);
+      await expect(page.getByRole("alert").filter({ hasText: "Tienes otro borrador guardado en este teléfono." })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Terminar grabación" })).toBeVisible();
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(noteB);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+      const audioB = await audioContent(page);
+      expect(audioB).not.toBe(audioA);
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(noteB);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+
+      // Sending job B and freeing the form brings back draft A whole.
+      await generate(page).click();
+      await expect(page.getByRole("complementary").getByText("Listo", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+      await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(noteA);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Nota grabada · [3-9]\d* s/)).toBeVisible();
+      expect(await audioContent(page)).toBe(audioA);
+    });
+
+    test("with only voice recorded and delayed onstop, keeps the new voice note and restores the saved draft once free", async ({ page }) => {
+      await installHold(page);
+      const noteA = "Impermeabilizar azotea de Laura, 80 metros";
+      const audioA = await saveDraftA(page, noteA);
+
+      await page.evaluate(() => sessionStorage.setItem("test:hold-onstop", "1"));
+      await reloadHeld(page);
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-2]/)).toBeVisible();
+
+      await releaseHeld(page);
+      await expect(page.getByRole("alert").filter({ hasText: "Tienes otro borrador guardado en este teléfono." })).toBeVisible();
+
+      // Hold onstop behind an explicit gate until both clicks complete.
+      const stop = page.getByRole("button", { name: "Terminar grabación" });
+      await stop.click();
+      await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __onstopHeld?: boolean }).__onstopHeld))).toBe(true);
+      await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+      await stop.click();
+      await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+      await page.evaluate(() => {
+        sessionStorage.removeItem("test:hold-onstop");
+        (window as unknown as { __releaseOnstop?: () => void }).__releaseOnstop?.();
+      });
+
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+      const audioB = await audioContent(page);
+      expect(audioB).not.toBe(audioA);
+      await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+      await expect(page.getByLabel("O escríbelo")).toHaveValue("");
+      await expect(page.getByText("0/6", { exact: true })).toBeVisible();
+
+      // Sending job B and freeing the form brings back draft A whole.
+      await generate(page).click();
+      await expect(page.getByRole("complementary").getByText("Listo", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Hacer otra cotización" }).click();
+      await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(noteA);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Nota grabada · [3-9]\d* s/)).toBeVisible();
+      expect(await audioContent(page)).toBe(audioA);
+    });
+
+    test("when the saved draft has no voice note, keeps a finished recording and joins text and photos across a reload", async ({ page }) => {
+      await installHold(page);
+      const noteA = "Impermeabilizar azotea de Laura, 80 metros";
+      const noteB = "Agregar bajada pluvial";
+
+      await page.goto("/nueva");
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+      await page.getByLabel("O escríbelo").fill(noteA);
+      await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+      await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/photos$/));
+
+      await reloadHeld(page);
+      await page.getByLabel("O escríbelo").fill(noteB);
+      await page.getByLabel("Tomar o subir foto").setInputFiles(OTHER_PHOTO);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-2]/)).toBeVisible();
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+      const audioB = await audioContent(page);
+
+      await releaseHeld(page);
+      await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(`${noteA}\n${noteB}`);
+      await expect(page.getByText("2/6", { exact: true })).toBeVisible();
+      expect(await audioContent(page)).toBe(audioB);
+
+      await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/audio$/));
+      await page.reload();
+      await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(`${noteA}\n${noteB}`);
+      await expect(page.getByText("2/6", { exact: true })).toBeVisible();
+      expect(await audioContent(page)).toBe(audioB);
+    });
+
+    test("when the saved draft has no voice note, keeps a recording under way and saves everything across a reload", async ({ page }) => {
+      await installHold(page);
+      const noteA = "Impermeabilizar azotea de Laura, 80 metros";
+      const noteB = "Agregar bajada pluvial";
+
+      await page.goto("/nueva");
+      await page.getByLabel("Tomar o subir foto").setInputFiles(PHOTO);
+      await expect(page.getByRole("img", { name: "Foto 1" })).toBeVisible();
+      await page.getByLabel("O escríbelo").fill(noteA);
+      await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+      await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/photos$/));
+
+      await reloadHeld(page);
+      await page.getByLabel("O escríbelo").fill(noteB);
+      await page.getByLabel("Tomar o subir foto").setInputFiles(OTHER_PHOTO);
+      await expect(page.getByText("1/6", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Grabar nota de voz" }).click();
+      await expect(page.getByText(/Grabando 0:0[1-2]/)).toBeVisible();
+
+      await releaseHeld(page);
+      await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Terminar grabación" })).toBeVisible();
+      await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(`${noteA}\n${noteB}`);
+      await expect(page.getByText("2/6", { exact: true })).toBeVisible();
+
+      await page.getByRole("button", { name: "Terminar grabación" }).click();
+      await expect(page.getByText(/Nota grabada/)).toBeVisible();
+      const audioB = await audioContent(page);
+
+      await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/audio$/));
+      await page.reload();
+      await expect(page.getByText("Borrador recuperado.")).toBeVisible();
+      await expect(page.getByLabel("O escríbelo")).toHaveValue(`${noteA}\n${noteB}`);
+      await expect(page.getByText("2/6", { exact: true })).toBeVisible();
+      expect(await audioContent(page)).toBe(audioB);
+    });
+  });
+
+  test("with two tabs, signing out warns when the other tab already deleted the draft", { tag: "@mobile" }, async ({ page, context }) => {
+    const text = "Cambiar tubería de la cocina de Rosa";
+    await page.goto("/nueva");
+    await page.getByLabel("O escríbelo").fill(text);
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+
+    const other = await context.newPage();
+    await other.goto("/nueva");
+    await expect(other.getByText("Borrador recuperado.")).toBeVisible();
+    await other.getByRole("button", { name: "Empezar de cero" }).click();
+    await other.getByRole("alertdialog").getByRole("button", { name: "Empezar de cero" }).click();
+    await expect.poll(() => savedKeys(other)).toEqual([]);
+    await other.close();
+
+    // Client-side navigation keeps tab B's capture in memory.
+    await page.getByRole("link", { name: /cotizaciones/i }).first().click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole("link", { name: /negocio/i }).first().click();
+    await expect(page).toHaveURL(/\/negocio$/);
+    const signOut = page.getByRole("button", { name: "Cerrar sesión", exact: true });
+    await signOut.click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("hay un borrador sin generar");
+    await expect(dialog).toContainText("se pierde al cerrar sesión");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+    // Going back to /nueva writes the draft back to the phone, so signing out no longer says it will be lost.
+    await page.getByRole("link", { name: /nueva/i }).first().click();
+    await expect(page).toHaveURL(/\/nueva$/);
+    await expect(page.getByLabel("O escríbelo")).toHaveValue(text);
+    await expect.poll(() => savedKeys(page)).toContainEqual(expect.stringMatching(/\/note$/));
+
+    await page.getByRole("link", { name: /cotizaciones/i }).first().click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole("link", { name: /negocio/i }).first().click();
+    await expect(page).toHaveURL(/\/negocio$/);
+    await signOut.click();
+    await expect(dialog).toContainText("hay un borrador sin generar");
+    await expect(dialog).not.toContainText("se pierde al cerrar sesión");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+  });
+
   test("if the phone does not let anything be saved, it says so and still generates", async ({ page }) => {
     await page.addInitScript(() => {
       IDBObjectStore.prototype.put = () => {

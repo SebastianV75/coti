@@ -260,7 +260,7 @@ export default function HelpPage() {
         <PageHeader title="Ayuda" description="Cómo se usa Coti" />
         <CollapsibleTopics topics={topics(notificationsConfig() !== null)}>
           <div>
-            <Button asChild size="lg">
+            <Button asChild size="lg" className="h-auto min-h-14 max-w-full py-2 text-center whitespace-normal">
               <AppLink href="/nueva">Hacer una cotización</AppLink>
             </Button>
           </div>

@@ -158,4 +158,4 @@ Before creating something, check whether it already exists:
 
 ## Before finishing
 
-`pnpm lint`, `pnpm typecheck` and `pnpm test`. If the interface changed, also the E2E specs of that flow and `e2e/a11y.spec.ts`, on desktop and phone.
+The unit tests of what you changed; the PR runs lint, types and the rest. If the interface changed, also the E2E specs of that flow and `e2e/a11y.spec.ts`, on desktop and phone.

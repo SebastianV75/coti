@@ -1,6 +1,6 @@
 import { waPhone } from "../lib/whatsapp";
 import { ID, SEED } from "./seed";
-import { PORT, createQuote, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, mx2, openMoreActions, test, together } from "./base";
+import { PORT, createQuote, dismissToasts, expect, expectStatus, expectNoHorizontalOverflow, getQuote, linesOfFirstWord, mx2, openMoreActions, test, together } from "./base";
 
 const sent = SEED.find((q) => q.id === ID.enviada)!;
 const draft = SEED.find((q) => q.id === ID.borrador)!;
@@ -176,6 +176,8 @@ test.describe("Quote (/cotizacion/[id])", () => {
     await editor.getByLabel(/^Precio por m² de Impermeabilizante/).fill("180");
     await editor.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(editor).toHaveCount(0);
+    // On phones the save toast rises over the parked cursor (pausing its timer) and covers "Historial": swipe it away.
+    await dismissToasts(page);
     await page.getByRole("button", { name: "Historial" }).click();
     await expect(page.getByText("Corregiste: todavía no te decía que sí", { exact: true })).toBeVisible();
 

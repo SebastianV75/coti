@@ -971,4 +971,171 @@ describe("from the draft to the outbox", () => {
     expect(capture.readCapture("b1")).toEqual(capture.EMPTY);
     expect(await capture.readDraft()).toBeNull();
   });
+
+  it("a draft that could not be read is not overwritten or deleted when another job is sent, and comes back later", async () => {
+    const first = await loadBoth();
+    await first.capture.saveCapture(captured);
+    const key = first.capture.keyOf(draft);
+
+    const next = await loadBoth();
+    unreadable = (p) => p.startsWith("draft/");
+    await expect(next.capture.readDraft()).rejects.toThrow();
+
+    // The read only failed once; the person captures and sends another job.
+    unreadable = () => false;
+    expect(await next.capture.saveCapture({ note: "Pintar la barda" })).toBe(false);
+    expect(next.capture.liveDraft()).toEqual({ draft: true, unsaved: true });
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
+    expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
+
+    server.mockResolvedValueOnce(ready("other"));
+    await generate(next, { photos: [], audio: null, note: "Pintar la barda" });
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
+    expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
+
+    // Reading again on the same load (or after reload) recovers the first draft with its key.
+    const back = await next.capture.readDraft();
+    expect(back).toMatchObject({ note: captured.note, photos: [photo] });
+    expect(next.capture.keyOf(back!)).toBe(key);
+  });
+
+  it("a draft whose read has not answered yet is not overwritten or deleted if another job is sent first", async () => {
+    await (await loadBoth()).capture.saveCapture(captured);
+
+    const next = await loadBoth();
+    let answerRead = () => {};
+    held = new Promise((r) => (answerRead = r));
+    const reading = next.capture.readDraft();
+
+    expect(await next.capture.saveCapture({ note: "Pintar la barda" })).toBe(false);
+    server.mockResolvedValueOnce(ready("other"));
+    await generate(next, { photos: [], audio: null, note: "Pintar la barda" });
+
+    answerRead();
+    expect(await reading).toMatchObject({ note: captured.note, photos: [photo] });
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
+    expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
+  });
+
+  it("an unfinished note change survives sending another job while the draft could not be read", async () => {
+    const first = await loadBoth();
+    await first.capture.saveCapture(captured);
+    const { noteUnfinished } = await import("@/components/new-quote/unfinished");
+    noteUnfinished("b1", { note: "Impermeabilizar azotea y pretil" });
+
+    const next = await loadBoth();
+    unreadable = (p) => p.startsWith("draft/");
+    await expect(next.capture.readDraft()).rejects.toThrow();
+
+    unreadable = () => false;
+    nav.onLine = false;
+    await generate(next, { photos: [], audio: null, note: "Pintar la barda" });
+    expect(await next.capture.readDraft()).toMatchObject({ note: "Impermeabilizar azotea y pretil", photos: [photo] });
+  });
+
+  it("detects when another tab deleted or replaced the draft on the phone, and lets a later save restore it", async () => {
+    const tabB = await loadBoth();
+    await tabB.capture.saveCapture(captured);
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: false, unread: false });
+
+    // Tab A deletes the draft from the phone.
+    const tabA = await loadBoth();
+    const back = (await tabA.capture.readDraft())!;
+    await tabA.capture.saveCapture({ photos: [{ file: back.photos[0], url: "blob:2" }], note: back.note });
+    await tabA.capture.saveCapture(tabA.capture.EMPTY);
+    expect([...disk.keys()]).toEqual([]);
+
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: true, unread: false });
+    expect(tabB.capture.liveDraft()).toEqual({ draft: true, unsaved: true });
+
+    // Returning to /nueva saves it back to the phone.
+    expect(await tabB.capture.saveCapture({})).toBe(true);
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: false, unread: false });
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
+    expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
+
+    // If tab A replaces the note, tab B also notices its draft is no longer on the phone.
+    await tabA.capture.saveCapture({ note: "Otro trabajo" });
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: true, unread: false });
+
+    // If the phone fails to read during the check, it reports unread instead of claiming it is saved.
+    expect(await tabB.capture.saveCapture({})).toBe(true);
+    unreadable = (p) => p.startsWith("draft/");
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: false, unread: true });
+  });
+
+  it("saves what was captured during an empty initial read once it finishes, and keeps draftReadState reading until restored", async () => {
+    const first = await loadBoth();
+    let answerRead = () => {};
+    held = new Promise((r) => (answerRead = r));
+    const reading = first.capture.readDraft();
+    expect(await first.capture.saveCapture({ note: "Pintar la sala" })).toBe(false);
+    expect(disk.size).toBe(0);
+
+    answerRead();
+    expect(await reading).toBeNull();
+    await vi.waitFor(() => expect(disk.get("draft/b1/note")).toMatchObject({ value: "Pintar la sala" }));
+    expect(first.capture.draftReadState()).toBe("ok");
+
+    // When a draft was found on disk, draftReadState does not report ok until the screen calls draftRestored().
+    // Even if an unmounted handler called keepDraftUnread() first, draftRestored() clears it so edits save.
+    const second = await loadBoth();
+    expect(await second.capture.readDraft()).toMatchObject({ note: "Pintar la sala" });
+    expect(second.capture.draftReadState()).toBe("reading");
+    second.capture.keepDraftUnread();
+    second.capture.draftRestored();
+    expect(second.capture.draftReadState()).toBe("ok");
+    expect(await second.capture.saveCapture({ note: "Pintar la sala grande" })).toBe(true);
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: "Pintar la sala grande" });
+  });
+
+  it("checkLiveDraft detects same-size media replacements and restores missing seconds and example metadata", async () => {
+    const tabB = await loadBoth();
+    const voiceA = new Blob(["uno"], { type: "audio/webm" });
+    await tabB.capture.saveCapture({ audio: voiceA, seconds: 12, example: true });
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: false, unread: false });
+
+    // Another tab replaces audio with a different recording of the same byte length and MIME type, and clears metadata.
+    const tabA = await loadBoth();
+    await tabA.capture.saveCapture({ audio: new Blob(["dos"], { type: "audio/webm" }), seconds: 0, example: false });
+    disk.delete("draft/b1/seconds");
+    disk.delete("draft/b1/example");
+
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: true, unread: false });
+    expect(await tabB.capture.saveCapture({})).toBe(true);
+    expect(disk.get("draft/b1/seconds")).toMatchObject({ value: 12 });
+    expect(disk.get("draft/b1/example")).toMatchObject({ value: true });
+    expect(await ((disk.get("draft/b1/audio") as { value: Blob }).value).text()).toBe("uno");
+  });
+
+  it("a deferred draft kept unread via keepDraftUnread survives saving and sending another job and comes back whole", async () => {
+    const voiceA = new Blob(["voz-a"], { type: "audio/webm" });
+    const voiceB = new Blob(["voz-b"], { type: "audio/webm" });
+    const first = await loadBoth();
+    await first.capture.saveCapture({ ...captured, audio: voiceA, seconds: 4 });
+    const keyA = first.capture.keyOf({ ...draft, audio: voiceA });
+
+    const next = await loadBoth();
+    expect(await next.capture.readDraft()).toMatchObject({ note: captured.note, photos: [photo], seconds: 4 });
+    next.capture.keepDraftUnread();
+    expect(next.capture.draftReadState()).toBe("waiting");
+
+    // Capturing and sending another job with voice must not overwrite or delete draft A.
+    expect(await next.capture.saveCapture({ audio: voiceB, seconds: 1, note: "Pintar la barda" })).toBe(false);
+    expect(next.capture.liveDraft()).toEqual({ draft: true, unsaved: true });
+    expect(await ((disk.get("draft/b1/audio") as { value: Blob }).value).text()).toBe("voz-a");
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
+
+    server.mockResolvedValueOnce(ready("other"));
+    await generate(next, { photos: [], audio: voiceB, note: "Pintar la barda" });
+    expect(await ((disk.get("draft/b1/audio") as { value: Blob }).value).text()).toBe("voz-a");
+    expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
+    expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
+
+    // Once the form is free, reading again recovers draft A whole with its original key.
+    const back = await next.capture.readDraft();
+    expect(back).toMatchObject({ note: captured.note, photos: [photo], seconds: 4 });
+    expect(await back!.audio!.text()).toBe("voz-a");
+    expect(next.capture.keyOf(back!)).toBe(keyA);
+  });
 });

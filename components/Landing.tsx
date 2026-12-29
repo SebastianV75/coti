@@ -146,13 +146,13 @@ export default function Landing() {
     <div className="flex min-h-svh flex-col">
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       <PublicHeader>
-        <nav aria-label="En esta página" className="mr-2 hidden md:block">
-          <ul className="type-body-sm flex gap-1">
+        <nav aria-label="En esta página" className="mr-2 hidden md:block large-text:order-last large-text:mr-0 large-text:w-full">
+          <ul className="type-body-sm flex gap-1 large-text:flex-wrap">
             {NAV.map(([href, text]) => (
               <li key={href}>
                 <a
                   href={href}
-                  className="flex h-11 items-center rounded-lg px-3 font-medium text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
+                  className="flex h-11 items-center rounded-lg px-3 font-medium text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground large-text:px-2 large-text:text-[min(0.9375rem,3.1vw)]"
                 >
                   {text}
                 </a>
@@ -192,8 +192,8 @@ export default function Landing() {
                   WhatsApp antes de salir de la obra. Para plomeros, electricistas, pintores, albañiles y más oficios.
                 </p>
               </div>
-              <div className="flex w-full flex-col gap-4 sm:w-auto">
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+              <div className="flex w-full max-w-full flex-col gap-4 sm:w-auto">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
                   <Button asChild size="lg" className="max-sm:w-full">
                     <AppLink href="/entrar">
                       {CREATE}

@@ -221,3 +221,29 @@ export async function openAddPrices(page: Page, way: string | RegExp) {
   await page.getByRole("button", { name: "Agregar", exact: true }).click();
   await page.getByRole("group", { name: "Agregar precios" }).getByRole("button", { name: way }).click();
 }
+
+/** Swipes floating toasts down to dismiss them, as a person would when one covers a control below. */
+export async function dismissToasts(page: Page) {
+  const toasts = page.locator("[data-sonner-toast]");
+  const active = page.locator('[data-sonner-toast][data-front="true"]:not([data-removed="true"])').first();
+  for (let i = 0; i < 10; i++) {
+    await settled(page);
+    const before = await toasts.count();
+    if (before === 0) return;
+    if ((await active.count()) === 0) {
+      await expect.poll(() => toasts.count()).toBeLessThan(before);
+      continue;
+    }
+    const box = await active.boundingBox().catch(() => null);
+    if (!box) continue;
+    // Start in the bottom padding so dragging downward cannot select text (which cancels Sonner's swipe on desktop).
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height - 6;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 70, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(() => toasts.count()).toBeLessThan(before);
+  }
+  await expect(toasts).toHaveCount(0);
+}
