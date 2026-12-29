@@ -34,7 +34,7 @@ export default function QuoteHistory({ quote, extras }: { quote: Quote; extras: 
         <ol className="flex flex-col gap-2.5 px-4 pb-4">
           {events.map((e, i) => (
             <li key={`${e.at}-${i}`} className="flex flex-col">
-              <span className="type-body-sm text-foreground">{e.text}</span>
+              <span className="type-body-sm wrap-anywhere text-foreground">{e.text}</span>
               <time dateTime={e.at} className="type-caption text-muted-foreground">
                 {longDate(e.at)}
               </time>

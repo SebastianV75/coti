@@ -277,7 +277,7 @@ export default function ChargeExtraSheet({
                 {total !== null && (
                   <p className="type-body-sm tnum rounded-xl bg-muted px-4 py-3 text-muted-foreground inset-shadow-well">
                     Extra {money2(total)} con IVA. El saldo pasaría de {money2(balanceOf(quote))} a{" "}
-                    <span className="type-amount block break-words text-foreground">{money2(balanceOf(withExtra(quote, total)))}</span>
+                    <span className="type-amount block break-words text-foreground" style={{ fontSize: "min(1.75rem, 9vw)" }}>{money2(balanceOf(withExtra(quote, total)))}</span>
                   </p>
                 )}
               </div>

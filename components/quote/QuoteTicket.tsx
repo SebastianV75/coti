@@ -130,7 +130,7 @@ export default function QuoteTicket({
             {quote.extrasTotal > 0 && (
               <>
                 <Row label="Extras aceptados" value={money2(quote.extrasTotal)} />
-                <Row label="Total con extras" value={money2(jobTotal(quote))} strong />
+                <Row label="Total con extras" value={money2(jobTotal(quote))} strong wraps />
               </>
             )}
           </dl>
@@ -181,11 +181,23 @@ export default function QuoteTicket({
   );
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Row({
+  label,
+  value,
+  strong,
+  wraps,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+  /** A long label: the amount goes below it instead of being cut in two. */
+  wraps?: boolean;
+}) {
   return (
     <div
       className={cn(
         "flex items-baseline gap-2",
+        wraps && "flex-wrap",
         // The rule goes on the row itself: a <Separator> inside a <dl> breaks the definition list.
         strong && "mt-1 border-t-[1.5px] border-dashed border-cut pt-2.5"
       )}
@@ -201,6 +213,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
       <dd
         className={cn(
           "tnum break-all text-right",
+          wraps && "ml-auto",
           strong ? "type-amount text-foreground" : "type-caption text-foreground"
         )}
       >

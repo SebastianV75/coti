@@ -471,7 +471,7 @@ export default function QuoteActions({
           <RollingAmount value={jobTotal(quote)} />
         </p>
         {quote.discount ? (
-          <p className="type-caption tnum text-muted-foreground max-lg:hidden">Con descuento. Sin él son {money2(fullTotal(quote.subtotal))}.</p>
+          <p className="type-caption tnum text-muted-foreground max-lg:hidden">Con descuento. Sin él son {money2(jobTotal({ total: fullTotal(quote.subtotal), extrasTotal: quote.extrasTotal }))}.</p>
         ) : null}
         {loss && (
           <Alert variant="warning" role="note">

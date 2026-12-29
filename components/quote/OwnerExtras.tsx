@@ -27,7 +27,9 @@ import { waLink } from "@/lib/whatsapp";
 type OwnerQuote = ChargeableQuote & { status: QuoteStatus };
 
 /** The buttons grow with large text instead of being cut. */
-const GROWS = "h-auto min-h-11 whitespace-normal py-1.5";
+const GROWS = "h-auto min-h-11 max-w-full shrink whitespace-normal py-1.5";
+/** The ones that take something off: under the others and lined up with the text. */
+const OFF = "-my-1 -ml-3.5 self-start";
 
 const DONE: Record<ExtraAction, string> = { accept: "Quedó aceptado de palabra", remove: "Quitaste el extra", cancel: "Cancelaste el extra" };
 
@@ -77,7 +79,7 @@ export default function OwnerExtras({ quote, extras, noPhone }: { quote: OwnerQu
         {quote.extrasTotal > 0 && (quote.status === "accepted" || quote.status === "deposit_paid") && (
           <p className="flex flex-wrap items-baseline justify-between gap-x-3 border-t px-4 py-3 sm:px-6">
             <span className="type-caption text-muted-foreground">Saldo con lo aceptado</span>
-            <span className="type-heading tnum ml-auto text-foreground">{money2(balanceOf(quote))}</span>
+            <span className="type-heading tnum ml-auto break-all text-right text-foreground">{money2(balanceOf(quote))}</span>
           </p>
         )}
       </CardContent>
@@ -137,9 +139,9 @@ function Extra({
       </div>
 
       {pending && (
-        <div className="flex flex-wrap items-center gap-2">
+        <>
           {open && (
-            <>
+            <div className="flex flex-wrap items-center gap-2">
               {noPhone ? (
                 <CopyButton text={message} label={`Copiar el mensaje del extra ${number}`} done="Mensaje copiado" hint="Usa Vista del cliente y copia el link." withText />
               ) : (
@@ -161,7 +163,7 @@ function Extra({
                   Me dijo que sí
                 </Button>
               </Confirm>
-            </>
+            </div>
           )}
           <Confirm
             title={`¿Quitar el extra ${number}?`}
@@ -171,11 +173,11 @@ function Extra({
             destructive
             onConfirm={() => onChange("remove")}
           >
-            <Button variant="destructive-ghost" size="sm" className={GROWS} disabled={busy} aria-label={`Quitar el extra ${number}`}>
+            <Button variant="destructive-ghost" size="sm" className={cn(GROWS, OFF)} disabled={busy} aria-label={`Quitar el extra ${number}`}>
               Quitar
             </Button>
           </Confirm>
-        </div>
+        </>
       )}
 
       {accepted && open && (
@@ -187,7 +189,7 @@ function Extra({
           destructive
           onConfirm={() => onChange("cancel")}
         >
-          <Button variant="destructive-ghost" size="sm" className={cn(GROWS, "-my-1 -ml-3.5 self-start")} disabled={busy} aria-label={`Cancelar el extra ${number}`}>
+          <Button variant="destructive-ghost" size="sm" className={cn(GROWS, OFF)} disabled={busy} aria-label={`Cancelar extra ${number}`}>
             Cancelar extra
           </Button>
         </Confirm>
