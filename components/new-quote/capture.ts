@@ -1,5 +1,5 @@
 import { noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
-import { write } from "@/lib/client/local-db";
+import { readAll, write } from "@/lib/client/local-db";
 import { forgetBackup } from "@/lib/client/outbox";
 
 /** A photo ready to send, with its preview. */
@@ -26,6 +26,13 @@ let capture = EMPTY;
 let owner: string | null = null;
 /** Already looked for on the phone: from there on, what is in memory is the latest. */
 let restored = false;
+/**
+ * Whether the saved draft on the phone has been read in this session.
+ * While reading or after a failed read, nothing is written to or deleted from `draft/<business>/*`.
+ */
+let draftRead: "unasked" | "reading" | "ok" | "failed" = "unasked";
+/** The draft read under way, shared by concurrent callers. */
+let reading: Promise<Draft | null> | null = null;
 /** What each field has on the phone. A field missing here has to be written, whatever it holds. */
 let stored: Partial<Record<Field, unknown>> = EMPTY;
 /**
@@ -62,16 +69,89 @@ export function forgetCapture() {
   owner = null;
   capture = EMPTY;
   restored = false;
+  draftRead = "unasked";
+  reading = null;
   stored = EMPTY;
   versions = {};
   identity = null;
   handedTo = null;
 }
 
+/** Whether the screen has finished checking the phone's draft (`ok` only once `draftRestored()` ran). */
+export const draftReadState = () => (restored ? "ok" : draftRead === "ok" ? "reading" : draftRead);
+
+/** The screen could not apply the draft that was just read (left or another job is in the form): keep disk protected. */
+export function keepDraftUnread() {
+  if (!restored) draftRead = "failed";
+}
+
 /** What is captured right now, for whoever is about to close the page. `unsaved`: the phone does not have all of it. */
 export function liveDraft(): { draft: boolean; unsaved: boolean } {
   const draft = !isEmpty(capture);
   return { draft, unsaved: draft && !FIELDS.every(same) };
+}
+
+const fileTag = (file: File) => `${file.name}/${file.size}/${file.lastModified}`;
+async function blobBytes(blob: Blob): Promise<Uint8Array> {
+  const buf = await blob.arrayBuffer?.();
+  if (buf) return new Uint8Array(buf);
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+async function sameBlob(a: Blob, b: Blob): Promise<boolean> {
+  if (a === b) return true;
+  if (a.size !== b.size || a.type !== b.type) return false;
+  const [x, y] = await Promise.all([blobBytes(a), blobBytes(b)]);
+  return x.every((byte, i) => byte === y[i]);
+}
+async function sameDiskPhotos(files: File[], onDisk: unknown): Promise<boolean> {
+  if (!Array.isArray(onDisk) || onDisk.length !== files.length) return false;
+  for (let i = 0; i < files.length; i++) {
+    const item = onDisk[i];
+    if (!(item instanceof File) || fileTag(item) !== fileTag(files[i]) || !(await sameBlob(files[i], item))) return false;
+  }
+  return true;
+}
+
+async function missingOnDisk(saved: [string, unknown][], current: Capture): Promise<Field[]> {
+  const disk = new Map(saved.map(([field, record]) => [field, (record as { value?: unknown } | undefined)?.value]));
+  const missing: Field[] = [];
+  if (current.note.trim() !== "" && disk.get("note") !== current.note) missing.push("note");
+  const photos = filesOf(current.photos);
+  if (photos.length > 0 && !(await sameDiskPhotos(photos, disk.get("photos")))) missing.push("photos");
+  const audio = disk.get("audio");
+  if (current.audio && (!(audio instanceof Blob) || !(await sameBlob(current.audio, audio)))) missing.push("audio");
+  if (current.seconds > 0 && disk.get("seconds") !== current.seconds) missing.push("seconds");
+  if (current.example && disk.get("example") !== current.example) missing.push("example");
+  return missing;
+}
+
+/**
+ * Checks whether what is captured in this tab is still on the phone: another tab may have deleted or replaced it.
+ * Clears missing fields from `stored` so `liveDraft()` agrees and a later save writes them again.
+ */
+export async function checkLiveDraft(): Promise<{ draft: boolean; unsaved: boolean; unread: boolean }> {
+  const live = liveDraft();
+  if (!live.draft || live.unsaved || !owner) return { ...live, unread: false };
+  const business = owner;
+  const snapshot = capture;
+  const saved = await readAll(`draft/${business}/`).catch(() => null);
+  if (owner !== business || isEmpty(capture)) return { ...liveDraft(), unread: false };
+  if (!saved) return { ...liveDraft(), unread: true };
+  const missing = await missingOnDisk(saved, snapshot).catch(() => null);
+  if (owner !== business || isEmpty(capture)) return { ...liveDraft(), unread: false };
+  if (!missing) return { ...liveDraft(), unread: true };
+  if (capture !== snapshot) return checkLiveDraft();
+  if (missing.length === 0) return { draft: true, unsaved: false, unread: false };
+  const kept = { ...stored };
+  for (const field of missing) delete kept[field];
+  stored = kept;
+  return { draft: true, unsaved: true, unread: false };
 }
 
 const isEmpty = ({ photos, audio, note }: Pick<Capture, "photos" | "audio" | "note">) =>
@@ -125,6 +205,7 @@ export function retireKey(key: string) {
 export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   capture = { ...capture, ...changes };
   if (!owner) return true;
+  if (draftRead === "reading" || draftRead === "failed") return isEmpty(capture);
   if (handedTo) {
     // The outbox already moved the draft; if it could not, the draft is the only copy that survives closing the app.
     if (isEmpty(capture)) return true;
@@ -165,15 +246,33 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
  * shipment: either both happen or neither does, so there is always a copy.
  */
 export function handOff(key: string): string[] {
+  if (draftRead === "reading" || draftRead === "failed") return [];
   handedTo = key;
   return [...FIELDS, "key"].map((f) => `draft/${owner}/${f}`);
 }
 
 /** The draft left on the phone, the first time it is asked for after loading the page. Null if there is none. */
-export async function readDraft(): Promise<Draft | null> {
-  if (restored || !owner) return null;
+export function readDraft(): Promise<Draft | null> {
+  if (restored || !owner) return Promise.resolve(null);
+  if (reading) return reading;
   const business = owner;
-  const saved = await readFinished(business).catch(() => []);
+  draftRead = "reading";
+  const attempt = loadDraft(business).finally(() => {
+    if (reading === attempt) reading = null;
+  });
+  return (reading = attempt);
+}
+
+async function loadDraft(business: string): Promise<Draft | null> {
+  let saved: [string, unknown][];
+  try {
+    saved = await readFinished(business);
+  } catch (err) {
+    if (owner === business) draftRead = "failed";
+    throw err;
+  }
+  if (owner !== business) return null;
+  draftRead = "ok";
   const limit = Date.now() - DRAFT_DAYS * 24 * 3600 * 1000;
   const current: Record<string, unknown> = {};
   const ids: Record<string, string | undefined> = {};
@@ -191,7 +290,11 @@ export async function readDraft(): Promise<Draft | null> {
 
   const { key: kept, ...fields } = current;
   const draft: Draft = { photos: [], audio: null, seconds: 0, note: "", example: false, ...fields };
-  if (isEmpty({ ...draft, photos: draft.photos.map((file) => ({ file, url: "" })) })) return null;
+  if (isEmpty({ ...draft, photos: draft.photos.map((file) => ({ file, url: "" })) })) {
+    restored = true;
+    if (!isEmpty(capture)) void saveCapture({});
+    return null;
+  }
   const { key, of } = (kept ?? {}) as { key?: string; of?: typeof versions };
   if (key && of && !identity && INPUT.every((f) => of[f] === ids[f])) {
     identity = { key, photos: draft.photos, audio: draft.audio, note: draft.note.trim() };
@@ -202,4 +305,5 @@ export async function readDraft(): Promise<Draft | null> {
 /** The screen already used (or ruled out) the draft of the phone. */
 export const draftRestored = () => {
   restored = true;
+  draftRead = "ok";
 };

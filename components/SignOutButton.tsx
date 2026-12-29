@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { dropUnfinished, forgetCapture, liveDraft } from "@/components/new-quote/capture";
+import { checkLiveDraft, dropUnfinished, forgetCapture } from "@/components/new-quote/capture";
 import { Button } from "@/components/ui/button";
 import { forgetUser } from "@/lib/client/analytics";
 import { OFFLINE_ERROR } from "@/lib/client/api";
@@ -107,11 +107,11 @@ export default function SignOutButton({
   }
 
   async function ask() {
-    const [found, live] = [await localWork(), liveDraft()];
-    // A draft the phone refused to save is only in memory, and signing out reloads the page.
+    const [found, live] = await Promise.all([localWork(), checkLiveDraft()]);
+    // A draft the phone refused to save, or that another tab deleted, is only in memory, and signing out reloads the page.
     const draft = found.draft || live.draft;
     const saved = await readUnsaved(user).catch(() => null);
-    const unread = found.unread || !saved;
+    const unread = found.unread || live.unread || !saved;
     const forms = [...(saved?.keys() ?? [])];
     const edits = forms.filter((form) => form.startsWith("quote/")).length;
     let onboarding = forms.includes("onboarding");
@@ -146,7 +146,7 @@ export default function SignOutButton({
             <AlertDialogDescription>
               {notice(work)} Si lo guardas, aquí te espera hasta que vuelvas a entrar con tu cuenta. Si el teléfono no es
               tuyo, bórralo{work.unread && ": también se borra lo que no se pudo leer"}.
-              {work.unsaved > 0 && " Lo que el teléfono no dejó guardar se pierde al cerrar sesión."}
+              {work.unsaved > 0 && " Lo que no está guardado en el teléfono se pierde al cerrar sesión."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {/* Stacked: three long labels do not fit side by side. */}
