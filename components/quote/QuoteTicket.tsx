@@ -4,7 +4,7 @@ import Stamp from "@/components/Stamp";
 import { Separator } from "@/components/ui/separator";
 import { depositLabel } from "@/lib/deposit";
 import { businessContact, calculationText, dayText, money2, number, longDate, mxPhone, TEXT, unitPlural } from "@/lib/format";
-import { balanceOf, depositIn } from "@/lib/job-progress";
+import { balanceOf, depositIn, jobTotal } from "@/lib/job-progress";
 import { cn } from "@/lib/utils";
 import type { Business } from "@/lib/business-store";
 import type { Quote } from "@/lib/types";
@@ -126,6 +126,13 @@ export default function QuoteTicket({
             {quote.discount ? <Row label="Descuento" value={`−${money2(quote.discount)}`} /> : null}
             <Row label="IVA 16%" value={money2(quote.iva)} />
             <Row label="Total" value={money2(quote.total)} strong />
+            {/* What the client accepted at first stays as it was; the balance below counts the extras. */}
+            {quote.extrasTotal > 0 && (
+              <>
+                <Row label="Extras aceptados" value={money2(quote.extrasTotal)} />
+                <Row label="Total con extras" value={money2(jobTotal(quote))} strong />
+              </>
+            )}
           </dl>
         </div>
       </div>

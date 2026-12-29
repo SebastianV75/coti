@@ -278,13 +278,14 @@ export async function getPublicQuoteWithBusiness(id: string): Promise<{ quote: Q
 /** Minimal fields needed for Open Graph images, without reading line items, steps or transcript. */
 export async function getPublicQuoteOg(
   id: string
-): Promise<{ folio: string; businessName: string; clientName: string; total: number; deposit: number } | undefined> {
+): Promise<{ folio: string; businessName: string; clientName: string; total: number; extrasTotal: number; deposit: number } | undefined> {
   const [row] = await getDb()
     .select({
       folio: quotes.folio,
       businessName: businesses.name,
       clientName: textOf(quotes.client, "name"),
       total: quotes.total,
+      extrasTotal: acceptedExtras,
       deposit: quotes.deposit,
     })
     .from(quotes)
@@ -475,12 +476,12 @@ export function clientVersion(q: Quote): string {
 }
 
 /**
-/**
  * The same fingerprint of the quote on its own, whatever extras it has: what the client's page was loaded with. Accepting
  * an extra does not change it; the business reopening the quote with another price does.
  */
 export const quoteVersion = (q: Quote): string => clientVersion({ ...q, extrasTotal: 0 });
 
+/**
  * The client accepts from their link. Repeating it (double tap, reopening) changes nothing.
  * Only a quote that is sent, valid and in the version the client saw (`version`,
  * see clientVersion) is accepted: a draft or a quote the business changed afterwards is not.

@@ -26,7 +26,8 @@ import AdjustTotal from "@/components/AdjustTotal";
 import ChangeDeposit from "@/components/ChangeDeposit";
 import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { mxDay, reminderMessage } from "@/lib/follow-up";
-import { balanceOf, canErase, depositIn, statusBefore } from "@/lib/job-progress";
+import { balanceOf, canErase, depositIn, jobTotal, statusBefore } from "@/lib/job-progress";
+import { depositPct } from "@/lib/deposit";
 import { fullTotal } from "@/lib/discount";
 import { lossText, type JobCosts } from "@/lib/profit";
 import { cn } from "@/lib/utils";
@@ -179,6 +180,7 @@ export default function QuoteActions({
   const paid = depositIn(status);
   const finished = status === "finished";
   const balance = balanceOf(quote);
+  const pct = depositPct(quote);
   const started = quote.startsOn !== undefined && quote.startsOn <= (mxDay(new Date()) ?? "");
   const lost = status === "lost";
 
@@ -446,9 +448,9 @@ export default function QuoteActions({
     <Card className="gap-0 py-0 shadow-lg max-lg:gap-3 max-lg:overflow-visible max-lg:rounded-none max-lg:bg-transparent max-lg:shadow-none">
       {/* On phones the ticket has the total and the deposit: here only what it does not say. */}
       <div className={cn("flex flex-col gap-3 p-5 max-lg:p-0", !paid && !loss && "max-lg:hidden")}>
-        <p className="type-label text-muted-foreground max-lg:hidden">Total con IVA</p>
+        <p className="type-label text-muted-foreground max-lg:hidden">{quote.extrasTotal ? "Total con extras, con IVA" : "Total con IVA"}</p>
         <p className="type-amount-xl break-words text-foreground max-lg:hidden">
-          <RollingAmount value={quote.total} />
+          <RollingAmount value={jobTotal(quote)} />
         </p>
         {quote.discount ? (
           <p className="type-caption tnum text-muted-foreground max-lg:hidden">Con descuento. Sin él son {money2(fullTotal(quote.subtotal))}.</p>
@@ -469,9 +471,7 @@ export default function QuoteActions({
         >
           <p className="type-label flex items-center gap-1.5">
             {paid && <CheckIcon aria-hidden className="size-4" strokeWidth={2.5} />}
-            {paid ? "Anticipo cobrado" : quote.depositRule.type === "percent"
-                ? `Anticipo para arrancar (${quote.depositRule.value}%)`
-                : "Anticipo para arrancar"}
+            {paid ? "Anticipo cobrado" : pct === null ? "Anticipo para arrancar" : `Anticipo para arrancar (${pct}%)`}
           </p>
           <p className="type-amount break-words">
             <RollingAmount value={quote.deposit} />

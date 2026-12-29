@@ -8,6 +8,7 @@ import { quoteVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { forClient } from "@/lib/profit";
 import { longDate, money2 } from "@/lib/format";
+import { jobTotal } from "@/lib/job-progress";
 import { clientMissing } from "@/lib/client-details";
 import { expiresAt, alreadyExpired } from "@/lib/follow-up";
 
@@ -26,7 +27,9 @@ export async function generateMetadata({
   const r = await loadQuote(id);
   if (!r) return { title: "Cotización no encontrada", robots: { index: false, follow: false } };
   const title = `Cotización ${r.quote.folio} · ${r.business.name}`;
-  const description = `Total ${money2(r.quote.total)} con IVA. Ábrala para ver los conceptos y aceptarla.`;
+  const description = r.quote.extrasTotal
+    ? `Total con extras ${money2(jobTotal(r.quote))} con IVA. Ábrala para ver su cuenta.`
+    : `Total ${money2(r.quote.total)} con IVA. Ábrala para ver los conceptos y aceptarla.`;
   return {
     title,
     description,

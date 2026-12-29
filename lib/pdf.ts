@@ -11,6 +11,7 @@ import type { Quote } from "./types";
 import { tradeLabel } from "./catalog";
 import { EMOJI, calculationText, dayText, longDate, money2, number, mxPhone, TEXT } from "./format";
 import { clientMissing } from "./client-details";
+import { depositPct } from "./deposit";
 import { alreadyExpired } from "./follow-up";
 import { acceptedExtras, acceptedTotal, type ClientExtra } from "./extras";
 import { balanceOf, depositIn, jobTotal } from "./job-progress";
@@ -420,12 +421,13 @@ export async function buildQuotePdf(quote: Quote, options: PdfOptions): Promise<
 
   // Highlighted deposit
   const balance = balanceOf(quote);
+  const pct = depositPct(quote);
   const boxH = 74;
   ensure(boxH + 8);
   y -= 6;
   rect(M, y - boxH, CW, boxH, ACCENT_TINT);
   rect(M, y - boxH, 4, boxH, ACCENT);
-  put(bold, quote.depositRule.type === "percent" ? `ANTICIPO PARA ARRANCAR · ${quote.depositRule.value}%` : "ANTICIPO PARA ARRANCAR", M + 18, y - 17, 7.5, ACCENT);
+  put(bold, pct === null ? "ANTICIPO PARA ARRANCAR" : `ANTICIPO PARA ARRANCAR · ${pct}%`, M + 18, y - 17, 7.5, ACCENT);
   put(bold, money2(quote.deposit), M + 18, y - 40, 20, INK);
   putRight(regular, quote.status === "closed" ? "Saldo pagado" : quote.status === "finished" ? "Saldo por pagar" : TEXT.balance, R - 14, y - 17, 8.5, MUTED);
   putRight(bold, money2(balance), R - 14, y - 32, 12, INK);
