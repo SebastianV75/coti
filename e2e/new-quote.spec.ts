@@ -1673,10 +1673,13 @@ test.describe("Nueva cotización: nothing is lost", () => {
               return desc.get?.call(this);
             },
             set(fn) {
-              const delay = Number(sessionStorage.getItem("test:delay-onstop") || "0");
-              if (!delay || typeof fn !== "function") return desc.set!.call(this, fn);
+              if (!sessionStorage.getItem("test:hold-onstop") || typeof fn !== "function") return desc.set!.call(this, fn);
+              Object.assign(window, { __onstopHeld: false, __releaseOnstop: undefined });
               return desc.set!.call(this, function (this: MediaRecorder, ev: Event) {
-                setTimeout(() => fn.call(this, ev), delay);
+                Object.assign(window, {
+                  __onstopHeld: true,
+                  __releaseOnstop: () => fn.call(this, ev),
+                });
               });
             },
           });
@@ -1822,7 +1825,7 @@ test.describe("Nueva cotización: nothing is lost", () => {
       const noteA = "Impermeabilizar azotea de Laura, 80 metros";
       const audioA = await saveDraftA(page, noteA);
 
-      await page.evaluate(() => sessionStorage.setItem("test:delay-onstop", "300"));
+      await page.evaluate(() => sessionStorage.setItem("test:hold-onstop", "1"));
       await reloadHeld(page);
       await page.getByRole("button", { name: "Grabar nota de voz" }).click();
       await expect(page.getByText(/Grabando 0:0[1-2]/)).toBeVisible();
@@ -1830,10 +1833,18 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await releaseHeld(page);
       await expect(page.getByRole("alert").filter({ hasText: "Tienes otro borrador guardado en este teléfono." })).toBeVisible();
 
-      // Tapping stop twice while onstop is still pending must not apply the saved draft or throw.
+      // Hold onstop behind an explicit gate until both clicks complete.
       const stop = page.getByRole("button", { name: "Terminar grabación" });
       await stop.click();
-      if (await stop.isVisible()) await stop.click();
+      await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __onstopHeld?: boolean }).__onstopHeld))).toBe(true);
+      await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+      await stop.click();
+      await expect(page.getByText("Borrador recuperado.")).toHaveCount(0);
+      await page.evaluate(() => {
+        sessionStorage.removeItem("test:hold-onstop");
+        (window as unknown as { __releaseOnstop?: () => void }).__releaseOnstop?.();
+      });
+
       await expect(page.getByText(/Nota grabada/)).toBeVisible();
       const audioB = await audioContent(page);
       expect(audioB).not.toBe(audioA);
