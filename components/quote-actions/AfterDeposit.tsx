@@ -3,6 +3,7 @@ import Action from "@/components/quote-actions/Action";
 import Confirm from "@/components/quote-actions/Confirm";
 import StartDate from "@/components/StartDate";
 import { Button } from "@/components/ui/button";
+import { beforeClosing, unansweredText } from "@/lib/extras";
 import { money2 } from "@/lib/format";
 import { mxDay } from "@/lib/follow-up";
 import { balanceOf, statusBefore } from "@/lib/job-progress";
@@ -16,6 +17,7 @@ export default function AfterDeposit({
   quote,
   status,
   started,
+  waiting,
   noPhone,
   busy,
   onChange,
@@ -25,6 +27,8 @@ export default function AfterDeposit({
   status: QuoteStatus;
   /** The start day has arrived: what follows is finishing it. */
   started: boolean;
+  /** Numbers of the extras without an answer: the balance does not count them. */
+  waiting: readonly number[];
   /** Without a phone there is nobody to write to; finished, the button stays and says what is missing. */
   noPhone: boolean;
   busy: boolean;
@@ -33,6 +37,7 @@ export default function AfterDeposit({
   whatsApp: (label: string, primary: boolean) => React.ReactNode;
 }) {
   const balance = balanceOf(quote);
+  const unanswered = unansweredText(waiting);
 
   if (status === "deposit_paid") {
     const finish = (
@@ -40,8 +45,8 @@ export default function AfterDeposit({
         title="¿Ya terminaste el trabajo?"
         text={
           balance > 0
-            ? `Sigue cobrar el saldo de ${money2(balance)}. Tu cliente lo ve en su link. Si te equivocas, lo puedes corregir.`
-            : "Tu cliente ya pagó todo, así que la cotización queda cerrada. Si te equivocas, lo puedes corregir."
+            ? `Sigue cobrar el saldo de ${money2(balance)}.${unanswered ? ` ${unanswered}` : ""} Tu cliente lo ve en su link. Si te equivocas, lo puedes corregir.`
+            : `Tu cliente ya pagó todo, así que la cotización queda cerrada.${beforeClosing(waiting)} Si te equivocas, lo puedes corregir.`
         }
         cancel="Todavía no"
         action="Sí, ya terminé"
@@ -76,7 +81,7 @@ export default function AfterDeposit({
         <Action bar>
           <Confirm
             title={`¿Ya recibiste ${money2(balance)}?`}
-            text="Revisa el depósito en tu banco, o cuenta el efectivo, antes de marcarlo. Si te equivocas, lo puedes corregir."
+            text={`Revisa el depósito en tu banco, o cuenta el efectivo, antes de marcarlo.${beforeClosing(waiting)} Si te equivocas, lo puedes corregir.`}
             cancel="Todavía no"
             action="Sí, ya lo recibí"
             onConfirm={() => onChange("closed")}

@@ -16,10 +16,13 @@ import { cache } from "react";
 import DuplicateQuote from "@/components/DuplicateQuote";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isCopy, withoutCurrentPrice } from "@/lib/duplicate-quote";
+import { extrasForClient } from "@/lib/extras";
+import { listExtras } from "@/lib/extras-store";
 import { getQuote, listPreviousClients, priceVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { isOverdue } from "@/lib/follow-up";
 import { currentSession, requireBusiness } from "@/lib/session";
+import OwnerExtras from "@/components/quote/OwnerExtras";
 import QuoteHeader from "@/components/quote/QuoteHeader";
 import QuoteTicket from "@/components/quote/QuoteTicket";
 import QuoteReference from "@/components/quote/QuoteReference";
@@ -61,11 +64,14 @@ export default async function QuotePage({
   const version = priceVersion(quote);
   const absent = detailsToComplete(quote);
   const editable = editableLineItems(quote.status);
-  const [prices, clients] = await Promise.all([
+  const [extras, prices, clients] = await Promise.all([
+    listExtras(business.id, quote.id),
     editable ? listCatalog(business.id) : [],
     // An accepted quote can no longer be edited, but its name or phone can still be missing.
     editable || absent.name || absent.phone ? listPreviousClients(business.id) : [],
   ]);
+  // Their dates are written here: in the browser they could come out in another time zone.
+  const shownExtras = extrasForClient(extras);
   // For adding concepts: "Mis precios" without costs, which do not leave the server.
   const catalog = prices.map(({ id, concept, unit, price, category }) => ({ id, concept, unit, price, category }));
   // A copy is expected to have today's prices: where it does not, that has to be said.
@@ -120,7 +126,9 @@ export default async function QuotePage({
         )}
         {asksConcepts && concepts}
         <QuoteActions
+          user={user}
           quote={noCosts(quote)}
+          extras={shownExtras}
           asking={asking}
           overdue={overdue}
           noPhone={missingPhone(quote.client)}
@@ -135,6 +143,7 @@ export default async function QuotePage({
               : null
           }
         />
+        <OwnerExtras quote={noCosts(quote)} extras={shownExtras} noPhone={missingPhone(quote.client)} />
       </div>
 
       {/* Document: the ticket. The shadow goes on the parent because the perforation clips its own. */}
@@ -145,7 +154,7 @@ export default async function QuotePage({
       {/* Reference material: on phones, after the document. */}
       <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2 lg:self-start">
         {noConcepts && !asksConcepts && concepts}
-        <QuoteReference quote={quote} />
+        <QuoteReference quote={quote} extras={extras} />
       </div>
     </div>
   );
