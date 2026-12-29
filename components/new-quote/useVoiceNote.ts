@@ -33,10 +33,10 @@ export function useVoiceNote({
     setAsking(false);
   };
 
-  const live = useRef({ audio, audioUrl });
+  const live = useRef({ audio, audioUrl, recording });
   useEffect(() => {
-    live.current = { audio, audioUrl };
-  }, [audio, audioUrl]);
+    live.current = { audio, audioUrl, recording };
+  }, [audio, audioUrl, recording]);
 
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -61,7 +61,7 @@ export function useVoiceNote({
       // eslint-disable-next-line react-hooks/exhaustive-deps
       request.current++;
       // Leaving mid-recording ends it: the microphone is turned off and what was recorded is kept.
-      recorder.current?.stop();
+      if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop();
       if (timer.current) clearInterval(timer.current);
     };
   }, []);
@@ -112,8 +112,20 @@ export function useVoiceNote({
         if (e.data.size > 0) chunks.current.push(e.data);
         if (mr.state === "recording" && chunks.current.length > 0) void saveCapture({ audio: new Blob(chunks.current, { type }) });
       };
+      let stopped = false;
+      const stopNow = (message?: string) => {
+        if (stopped) return;
+        stopped = true;
+        turnOff();
+        if (timer.current) clearInterval(timer.current);
+        if (!mounted.current) return;
+        recorder.current = null;
+        setRecording(false);
+        if (message) setError(message);
+      };
       // Also when the phone stops it on its own (a call, the screen locking on iPhone).
       mr.onstop = () => {
+        stopped = true;
         const voice = new Blob(chunks.current, { type });
         turnOff();
         if (timer.current) clearInterval(timer.current);
@@ -130,6 +142,18 @@ export function useVoiceNote({
         }
         justRecorded.current = true;
         load(voice);
+      };
+      mr.onerror = () => {
+        if (mr.state !== "inactive") {
+          try {
+            mr.stop();
+            return;
+          } catch {
+            // fall through to clean up
+          }
+        }
+        // Most browsers fire onstop right after onerror; only clean up here if onstop never arrives.
+        setTimeout(() => stopNow("No se pudo grabar la nota de voz. Inténtalo otra vez o escribe la nota aquí abajo."), 0);
       };
       // In pieces: if the phone dies or the browser closes the page, only the last seconds are missing.
       mr.start(SAVE_EVERY_MS);
@@ -156,10 +180,21 @@ export function useVoiceNote({
   };
 
   const finish = () => {
-    recorder.current?.stop();
+    const mr = recorder.current;
+    if (!mr) return;
     recorder.current = null;
-    setRecording(false);
     if (timer.current) clearInterval(timer.current);
+    if (mr.state === "inactive") {
+      mr.stream.getTracks().forEach((t) => t.stop());
+      setRecording(false);
+      return;
+    }
+    try {
+      mr.stop();
+    } catch {
+      mr.stream.getTracks().forEach((t) => t.stop());
+      setRecording(false);
+    }
   };
 
   const erase = () => {
@@ -178,7 +213,7 @@ export function useVoiceNote({
     if (live.current.audioUrl) URL.revokeObjectURL(live.current.audioUrl);
     setAudio(null);
     setAudioUrl(null);
-    if (!recorder.current) setSeconds(0);
+    if (!recorder.current && !live.current.recording) setSeconds(0);
   };
 
   return { audio, audioUrl, seconds, recording, asking, error, load: loadSaved, record, finish, erase, eraseOnly };

@@ -75,6 +75,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   });
   const { photos } = photoState;
   const { audio, audioUrl, seconds, recording } = voiceNote;
+  const hasVoice = audio !== null || recording || voiceNote.asking;
 
   const reset = () => {
     photoState.clear();
@@ -100,7 +101,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
     photoState.restore(draft.photos);
     if (draft.audio) voiceNote.load(draft.audio, draft.seconds);
     setDraftNote(draft.note);
-    setExample(draft.example);
+    setExample(draft.example && !hasVoice);
   };
 
   const generation = useGenerate({
@@ -137,7 +138,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
   }, [draftNote]);
 
   const hasCaptured = photos.length > 0 || audio !== null || note.trim() !== "";
-  const hasVoice = audio !== null || recording || voiceNote.asking;
   const busy = phase === "working";
   const preparing = photoState.adding > 0;
   const canLoadDraft = !hasCaptured && !recording && !voiceNote.asking && !busy && !preparing && !handedOff;
@@ -158,7 +158,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
           if (draft) keepDraftUnread();
           return;
         }
-        if (draft && (retry ? !canLoadDraftRef.current : hasVoiceRef.current)) {
+        if (draft && (retry ? !canLoadDraftRef.current : draft.audio !== null && hasVoiceRef.current)) {
           keepDraftUnread();
           setDraftState("waiting");
           setCheckingDraft(false);
