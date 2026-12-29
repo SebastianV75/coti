@@ -12,6 +12,24 @@ let n = 0;
 // With --repeat-each two workers start the same test in the same millisecond: the worker goes in the address too.
 const newEmail = (project: string) => `nuevo-${project}-${process.env.TEST_PARALLEL_INDEX}-${Date.now()}-${++n}@ejemplo.mx`;
 
+/** The forms this phone keeps without saving. */
+const keptForms = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((done, fail) => {
+        const open = indexedDB.open("coti", 1);
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const keys = open.result.transaction("captures").objectStore("captures").getAllKeys();
+          keys.onerror = () => fail(keys.error);
+          keys.onsuccess = () => {
+            open.result.close();
+            done(keys.result.map(String).filter((key) => key.startsWith("unsaved/")).map((key) => key.split("/").slice(2).join("/")));
+          };
+        };
+      })
+  );
+
 async function signIn(page: Page, email: string) {
   await page.getByLabel("Correo").fill(email);
   await page.getByRole("button", { name: "Mandarme el código" }).click();
@@ -437,12 +455,14 @@ test.describe("Each business sees only its own", () => {
     await page.goto(`/cotizacion/${quote.id}`);
     await page.getByRole("button", { name: "Editar cotización" }).click();
     await editor.getByLabel("Nombre del cliente").fill("Beatriz");
+    await expect.poll(() => keptForms(page)).toContain(`quote/${quote.id}`);
     // And an extra of the same one, once it was accepted: it is still one quote.
     for (const status of ["sent", "accepted"]) expect((await page.request.patch(`/api/quotes/${quote.id}`, { data: { status } })).ok()).toBe(true);
     await page.goto(`/cotizacion/${quote.id}`);
     await openMoreActions(page);
     await page.getByRole("button", { name: "Cobrar un extra" }).click();
     await page.getByLabel("Qué es").fill("Muro del patio");
+    await expect.poll(async () => (await keptForms(page)).sort()).toEqual([`quote/${quote.id}`, `quote/${quote.id}/extra`]);
     await page.goto("/negocio");
     // Back to one that can be edited, for what is checked after signing out.
     expect((await page.request.patch(`/api/quotes/${quote.id}`, { data: { undo: "accepted" } })).ok()).toBe(true);
