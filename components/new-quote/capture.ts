@@ -118,16 +118,16 @@ async function sameDiskPhotos(files: File[], onDisk: unknown): Promise<boolean> 
   return true;
 }
 
-async function missingOnDisk(saved: [string, unknown][]): Promise<Field[]> {
+async function missingOnDisk(saved: [string, unknown][], current: Capture): Promise<Field[]> {
   const disk = new Map(saved.map(([field, record]) => [field, (record as { value?: unknown } | undefined)?.value]));
   const missing: Field[] = [];
-  if (capture.note.trim() !== "" && disk.get("note") !== capture.note) missing.push("note");
-  const photos = filesOf(capture.photos);
+  if (current.note.trim() !== "" && disk.get("note") !== current.note) missing.push("note");
+  const photos = filesOf(current.photos);
   if (photos.length > 0 && !(await sameDiskPhotos(photos, disk.get("photos")))) missing.push("photos");
   const audio = disk.get("audio");
-  if (capture.audio && (!(audio instanceof Blob) || !(await sameBlob(capture.audio, audio)))) missing.push("audio");
-  if (capture.seconds > 0 && disk.get("seconds") !== capture.seconds) missing.push("seconds");
-  if (capture.example && disk.get("example") !== capture.example) missing.push("example");
+  if (current.audio && (!(audio instanceof Blob) || !(await sameBlob(current.audio, audio)))) missing.push("audio");
+  if (current.seconds > 0 && disk.get("seconds") !== current.seconds) missing.push("seconds");
+  if (current.example && disk.get("example") !== current.example) missing.push("example");
   return missing;
 }
 
@@ -139,12 +139,14 @@ export async function checkLiveDraft(): Promise<{ draft: boolean; unsaved: boole
   const live = liveDraft();
   if (!live.draft || live.unsaved || !owner) return { ...live, unread: false };
   const business = owner;
+  const snapshot = capture;
   const saved = await readAll(`draft/${business}/`).catch(() => null);
   if (owner !== business || isEmpty(capture)) return { ...liveDraft(), unread: false };
-  if (!saved) return { ...live, unread: true };
-  const missing = await missingOnDisk(saved).catch(() => null);
+  if (!saved) return { ...liveDraft(), unread: true };
+  const missing = await missingOnDisk(saved, snapshot).catch(() => null);
   if (owner !== business || isEmpty(capture)) return { ...liveDraft(), unread: false };
-  if (!missing) return { ...live, unread: true };
+  if (!missing) return { ...liveDraft(), unread: true };
+  if (capture !== snapshot) return checkLiveDraft();
   if (missing.length === 0) return { draft: true, unsaved: false, unread: false };
   const kept = { ...stored };
   for (const field of missing) delete kept[field];
