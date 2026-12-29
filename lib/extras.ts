@@ -2,6 +2,7 @@ import { EXTRA_CONCEPT_MAX, EXTRA_TOTAL_MAX, MAX_EXTRAS } from "../human/numeros
 import { splitIva } from "./discount";
 import { AppError } from "./errors";
 import { longDate, money2, round2 } from "./format";
+import { cleanText } from "./security/sanitize-read";
 import type { Quote, QuoteExtra, QuoteStatus } from "./types";
 
 /**
@@ -94,10 +95,13 @@ export function extraEvents(extras: readonly QuoteExtra[]): { at: string; text: 
  * the concept or the amount cannot be used.
  */
 export function newExtra(input: { concept: string; total: number }): Pick<QuoteExtra, "concept" | "base" | "iva" | "total"> {
-  const concept = input.concept.trim().replace(/\s+/g, " ");
+  const concept = cleanConcept(input.concept);
   if (!concept) throw new AppError("Escribe qué es el extra.", 400);
   if (concept.length > EXTRA_CONCEPT_MAX) throw new AppError(`El concepto no puede pasar de ${EXTRA_CONCEPT_MAX} caracteres.`, 400);
   const total = round2(input.total);
+/** The concept as it is saved: what is pasted can bring invisible characters. */
+export const cleanConcept = (concept: string) => cleanText(concept, Number.MAX_SAFE_INTEGER);
+
   if (!(total > 0)) throw new AppError("El monto debe ser mayor que cero.", 400);
   if (total > EXTRA_TOTAL_MAX) throw new AppError(`El monto no puede pasar de $${EXTRA_TOTAL_MAX.toLocaleString("es-MX")}.`, 400);
   return { concept, ...splitIva(total), total };

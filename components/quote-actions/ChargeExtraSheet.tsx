@@ -8,7 +8,7 @@ import ExternalLink from "@/components/ExternalLink";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { CloseMoreSheet } from "@/components/quote-actions/Action";
 import type { ChargeableQuote } from "@/components/quote-actions/ChargeExtra";
-import { hasText, isExtraDraft, newDraft, stillToSave, type ExtraDraft } from "@/components/quote-actions/extra-draft";
+import { another, hasText, isExtraDraft, newDraft, savedBefore, stillToSave, type ExtraDraft } from "@/components/quote-actions/extra-draft";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -102,7 +102,7 @@ export default function ChargeExtraSheet({
     if (open) {
       setProblem(null);
       setToSend(null);
-      setDraft(taken ? newDraft(draft) : stillToSave(draft, extras));
+      setDraft(taken ? another(draft) : stillToSave(draft, extras));
       if (taken) setFailed(false);
       setTaken(false);
     }
@@ -116,6 +116,7 @@ export default function ChargeExtraSheet({
   // Closing "Más acciones" takes this sheet with it.
   useEffect(() => () => void (isOpen.current = false), []);
 
+  const before = savedBefore(draft, extras);
   const typed = parseAmount(draft.amount);
   const total = typed !== null && !problemOf({ ...draft, concept: "x" }) ? round2(typed) : null;
 
@@ -226,11 +227,12 @@ export default function ChargeExtraSheet({
             </SheetHeader>
             <form onSubmit={submit} noValidate aria-label="Cobrar un extra" className="flex flex-col gap-4">
               {/* While it saves the fields are read only: what is written then would be cleared with what was saved. */}
-              {recovered && (
+              {(recovered || before) && (
                 <Alert role="status" className="flex items-center gap-2.5">
                   <HistoryIcon className="shrink-0" />
                   <AlertDescription className="min-w-0 flex-1 text-foreground">
-                    <b className="font-semibold">Extra recuperado.</b> Todavía no lo guardas.
+                    {recovered && <b className="font-semibold">Extra recuperado.</b>}{" "}
+                    {before ? `Ya habías guardado uno de ${money2(before.total)}. Este sería otro.` : "Todavía no lo guardas."}
                   </AlertDescription>
                 </Alert>
               )}

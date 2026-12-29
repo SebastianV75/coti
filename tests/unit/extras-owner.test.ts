@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as extraRoute from "@/app/api/quotes/[id]/extras/[extra]/route";
 import * as extrasRoute from "@/app/api/quotes/[id]/extras/route";
-import { hasText, isExtraDraft, stillToSave } from "@/components/quote-actions/extra-draft";
+import { hasText, isExtraDraft, savedBefore, stillToSave } from "@/components/quote-actions/extra-draft";
 import { historyLines } from "@/components/quote/QuoteHistory";
 import { beforeClosing, EXTRA_CONCEPT_MAX, EXTRA_TOTAL_MAX, unansweredText, withExtra, type ClientExtra } from "@/lib/extras";
 import { acceptExtraByClient, getQuoteWithExtras, listExtras } from "@/lib/extras-store";
@@ -309,10 +309,22 @@ describe("what was written and not confirmed", () => {
     expect(hasText(stillToSave({ ...draft, amount: "1500.001" }, [saved]))).toBe(false);
   });
 
+  it("is compared with the cleaning of the server: what is pasted can bring invisible characters", async () => {
+    const pasted = { id: A, concept: "\u200e Muro\u202c  del\u00a0patio\ufeff", amount: "1500" };
+    await save(accepted());
+    const { body } = await create({ concept: pasted.concept });
+    expect(body.extra!.concept).toBe("Muro del patio");
+    expect(hasText(stillToSave(pasted, [body.extra!]))).toBe(false);
+  });
+
   it("changed after it was saved, it is another extra and the text is not lost", () => {
     const left = stillToSave({ ...draft, amount: "1600" }, [saved]);
     expect(left).toMatchObject({ concept: draft.concept, amount: "1600" });
     expect(left.id).not.toBe(A);
+    // And the one already saved is known, unless it is no longer charged.
+    expect(savedBefore(left, [{ ...saved, state: "pending" }])?.total).toBe(1500);
+    expect(savedBefore(left, [{ ...saved, state: "cancelled" }])).toBeUndefined();
+    expect(savedBefore(draft, [{ ...saved, state: "pending" }])).toBeUndefined();
   });
 
   it("something else saved on the phone is not taken as one", () => {
