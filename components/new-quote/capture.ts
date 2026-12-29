@@ -77,7 +77,13 @@ export function forgetCapture() {
   handedTo = null;
 }
 
-export const draftReadState = () => draftRead;
+/** Whether the screen has finished checking the phone's draft (`ok` only once `draftRestored()` ran). */
+export const draftReadState = () => (restored ? "ok" : draftRead === "ok" ? "reading" : draftRead);
+
+/** The screen could not apply the draft that was just read (left or another job is in the form): keep disk protected. */
+export function keepDraftUnread() {
+  if (!restored) draftRead = "failed";
+}
 
 /** What is captured right now, for whoever is about to close the page. `unsaved`: the phone does not have all of it. */
 export function liveDraft(): { draft: boolean; unsaved: boolean } {
@@ -258,7 +264,11 @@ async function loadDraft(business: string): Promise<Draft | null> {
 
   const { key: kept, ...fields } = current;
   const draft: Draft = { photos: [], audio: null, seconds: 0, note: "", example: false, ...fields };
-  if (isEmpty({ ...draft, photos: draft.photos.map((file) => ({ file, url: "" })) })) return null;
+  if (isEmpty({ ...draft, photos: draft.photos.map((file) => ({ file, url: "" })) })) {
+    restored = true;
+    if (!isEmpty(capture)) void saveCapture({});
+    return null;
+  }
   const { key, of } = (kept ?? {}) as { key?: string; of?: typeof versions };
   if (key && of && !identity && INPUT.every((f) => of[f] === ids[f])) {
     identity = { key, photos: draft.photos, audio: draft.audio, note: draft.note.trim() };

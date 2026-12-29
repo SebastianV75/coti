@@ -1063,4 +1063,25 @@ describe("from the draft to the outbox", () => {
     unreadable = (p) => p.startsWith("draft/");
     expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: false, unread: true });
   });
+
+  it("saves what was captured during an empty initial read once it finishes, and keeps draftReadState reading until restored", async () => {
+    const first = await loadBoth();
+    let answerRead = () => {};
+    held = new Promise((r) => (answerRead = r));
+    const reading = first.capture.readDraft();
+    expect(await first.capture.saveCapture({ note: "Pintar la sala" })).toBe(false);
+    expect(disk.size).toBe(0);
+
+    answerRead();
+    expect(await reading).toBeNull();
+    await vi.waitFor(() => expect(disk.get("draft/b1/note")).toMatchObject({ value: "Pintar la sala" }));
+    expect(first.capture.draftReadState()).toBe("ok");
+
+    // When a draft was found on disk, draftReadState does not report ok until the screen calls draftRestored().
+    const second = await loadBoth();
+    expect(await second.capture.readDraft()).toMatchObject({ note: "Pintar la sala" });
+    expect(second.capture.draftReadState()).toBe("reading");
+    second.capture.draftRestored();
+    expect(second.capture.draftReadState()).toBe("ok");
+  });
 });

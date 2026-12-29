@@ -10,7 +10,7 @@ import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { afterWord, draftReadState, draftRestored, dropUnfinished, EMPTY, joinNotes, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import { afterWord, draftReadState, draftRestored, dropUnfinished, EMPTY, joinNotes, keepDraftUnread, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
@@ -98,36 +98,10 @@ export default function NewQuote({ business, initialExample }: { business: strin
 
   const applyDraft = (draft: Draft) => {
     photoState.restore(draft.photos);
-    if (draft.audio && !voiceNote.audio && !voiceNote.recording) voiceNote.load(draft.audio, draft.seconds);
+    if (draft.audio) voiceNote.load(draft.audio, draft.seconds);
     setDraftNote(draft.note);
     setExample(draft.example);
   };
-
-  const loadDraft = () => {
-    void readDraft().then(
-      (draft) => {
-        if (!mountedRef.current) return;
-        draftRestored();
-        setDraftState("ready");
-        setCheckingDraft(false);
-        if (!draft) return;
-        applyDraft(draft);
-        setRecovered(true);
-      },
-      () => {
-        if (!mountedRef.current) return;
-        setDraftState("failed");
-        setCheckingDraft(false);
-      }
-    );
-  };
-
-  const formEmptyAfter = (given: Draft) =>
-    photos.every((p) => given.photos.includes(p.file)) &&
-    (!audio || audio === given.audio) &&
-    (written.trim() === "" || written.trim() === given.note.trim()) &&
-    !recording &&
-    photoState.adding === 0;
 
   const generation = useGenerate({
     business,
@@ -145,7 +119,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
     onQueued(given) {
       // It is already safe in the outbox: the form is left free for the next job.
       clearHandedOver(given);
-      if (draftReadState() === "failed" && formEmptyAfter(given)) loadDraft();
       requestAnimationFrame(() => {
         pendingRef.current?.focus({ preventScroll: true });
         pendingRef.current?.scrollIntoView({ behavior: scroll(), block: "center" });
@@ -166,25 +139,68 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const hasCaptured = photos.length > 0 || audio !== null || note.trim() !== "";
   const busy = phase === "working";
   const preparing = photoState.adding > 0;
-  const canLoadDraft = !hasCaptured && !recording && !busy && !preparing && !handedOff;
+  const canLoadDraft = !hasCaptured && !recording && !voiceNote.asking && !busy && !preparing && !handedOff;
+  const canLoadDraftRef = useRef(canLoadDraft);
+  const applyDraftRef = useRef(applyDraft);
+  useEffect(() => {
+    canLoadDraftRef.current = canLoadDraft;
+    applyDraftRef.current = applyDraft;
+  });
+
+  const loadDraft = (retry: boolean) => {
+    void readDraft().then(
+      (draft) => {
+        if (!mountedRef.current) {
+          if (draft) keepDraftUnread();
+          return;
+        }
+        if (retry && draft && !canLoadDraftRef.current) {
+          keepDraftUnread();
+          setDraftState("failed");
+          setCheckingDraft(false);
+          return;
+        }
+        draftRestored();
+        setDraftState("ready");
+        setCheckingDraft(false);
+        if (!draft) return;
+        applyDraftRef.current(draft);
+        setRecovered(true);
+      },
+      () => {
+        if (!mountedRef.current) return;
+        setDraftState("failed");
+        setCheckingDraft(false);
+      }
+    );
+  };
 
   // What was left half-done when the page was closed or reloaded.
   useEffect(() => {
     // If an earlier read failed and another job is already in memory, wait until the form is free so they do not mix.
-    if (draftReadState() === "failed" && hasCaptured) return;
-    loadDraft();
+    const failed = draftReadState() === "failed";
+    if (failed && hasCaptured) return;
+    loadDraft(failed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // When a failed draft read is waiting and the form becomes free again (after sending, queueing or clearing another job),
+  // retry once from the current state so it never mixes into a new job or reads a stale closure.
+  const wasFreeRef = useRef(canLoadDraft);
+  useEffect(() => {
+    const wasFree = wasFreeRef.current;
+    wasFreeRef.current = canLoadDraft;
+    if (draftState === "failed" && canLoadDraft && !wasFree) loadDraft(true);
+  }, [draftState, canLoadDraft]);
 
   // A phone that failed to read once may answer on returning to the app.
   useEffect(() => {
     if (draftState !== "failed" || !canLoadDraft) return;
     const onVisible = () => {
-      if (document.visibilityState === "visible") loadDraft();
+      if (document.visibilityState === "visible") loadDraft(true);
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftState, canLoadDraft]);
 
   useEffect(() => {
@@ -240,7 +256,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
     reset();
     clearError();
     setExampleError(false);
-    if (draftReadState() === "failed") loadDraft();
   };
 
   // On reload the browser goes back to where the page was scrolled, with the notice out of view.
@@ -259,7 +274,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
     if (before) clearHandedOver(before);
     if (photos.every((p) => before?.photos.includes(p.file))) photoState.removeNotice();
     generation.reset();
-    if (draftReadState() === "failed" && (!before || formEmptyAfter(before))) loadDraft();
     // The button that was tapped leaves with the ticket: focus goes to the start of the form.
     requestAnimationFrame(() => {
       window.scrollTo({ top: 0 });
@@ -337,7 +351,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
                   onClick={() => {
                     if (checkingDraft) return;
                     setCheckingDraft(true);
-                    loadDraft();
+                    loadDraft(true);
                   }}
                 >
                   {checkingDraft ? (
