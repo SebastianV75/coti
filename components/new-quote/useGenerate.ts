@@ -108,7 +108,7 @@ export function useGenerate({
     const whole = keyOf(draft);
     if (skip) skipVoiceOf(whole);
     const skipVoice = skipsVoice(whole);
-    // Without the voice it is another input: the one another tab may have from before recording it.
+    // Without the voice it may be what another tab has, from before it was recorded.
     const key = keyOf(draft, skipVoice);
     setPhase("working");
     setError(null);

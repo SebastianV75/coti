@@ -39,7 +39,8 @@ let stored: Partial<Record<Field, unknown>> = EMPTY;
 /**
  * The outbox key of exactly this input, which will be the id of its quote. It is saved with the draft: generating the
  * same thing again after a reload, or from another tab, gives the same quote. Any change of input gets another key.
- * `voiceless`: the one of the same photos and note without the voice, which is what is sent if it cannot be heard.
+ * `voiceless`: the one to go on without the voice if it cannot be heard. If the same photos and note were a draft
+ * before recording it, another tab may have that one, and it is its key.
  */
 type Identity = { key: string; voiceless: string; photos: File[]; audio: Blob | null; note: string };
 /**
@@ -225,8 +226,9 @@ function identify({ photos, audio, note }: Input): Identity {
   const alike = identities.filter((i) => sameFiles(i.photos, photos) && i.note === text);
   let found = alike.find((i) => i.audio === audio);
   if (!found) {
-    const voiceless = alike[0]?.voiceless ?? crypto.randomUUID();
-    found = { key: audio ? crypto.randomUUID() : voiceless, voiceless, photos, audio, note: text };
+    const before = alike.find((i) => !i.audio)?.key ?? alike.find((i) => i.voiceless !== i.key)?.voiceless;
+    const key = (!audio && before) || crypto.randomUUID();
+    found = { key, voiceless: before ?? key, photos, audio, note: text };
   }
   identities = [found, ...identities.filter((i) => i !== found)].slice(0, MAX_IDENTITIES);
   return found;
@@ -243,9 +245,8 @@ export function keyOf(input: Input, withoutVoice = false): string {
 }
 
 /** That quote comes back to the form with its key: another tab may still send it, and it has to be the same one. */
-export function keepKey({ key, photos, audio, note, withoutVoice }: Input & { key: string; withoutVoice?: boolean }) {
-  const voiceless = !audio || withoutVoice ? key : crypto.randomUUID();
-  identities = [{ key, voiceless, photos, audio, note: note.trim() }, ...identities];
+export function keepKey({ key, photos, audio, note }: Input & { key: string }) {
+  identities = [{ key, voiceless: key, photos, audio, note: note.trim() }, ...identities];
 }
 
 /** That input is on its way or already is a quote: capturing the same thing again is another job. */
@@ -395,7 +396,7 @@ function takeSlot(slot: string, fields: Slot): Draft {
   const { key, voiceless, of } = (fields.get("key")?.value ?? {}) as { key?: string; voiceless?: string; of?: typeof versions };
   if (key && of && INPUT.every((f) => of[f] === ids[f])) {
     // The drafts of before were saved without the second one.
-    identities.push({ ...draft, note: draft.note.trim(), key, voiceless: voiceless ?? (draft.audio ? crypto.randomUUID() : key) });
+    identities.push({ ...draft, note: draft.note.trim(), key, voiceless: voiceless ?? key });
   }
   return draft;
 }
