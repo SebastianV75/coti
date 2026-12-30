@@ -157,6 +157,8 @@ export function useUnsaved<T>(
   /** What the phone has. Null if it could not be saved: the next change tries again. */
   const kept = useRef<string | undefined | null>(undefined);
   const finished = useRef(false);
+  /** How many times it was tried to save. Only the last one says whether the phone keeps it. */
+  const tries = useRef(0);
   const text = current === undefined ? undefined : JSON.stringify(current);
   const onRead = useEffectEvent((all: Map<string, Saved>) => {
     setReady(true);
@@ -194,25 +196,30 @@ export function useUnsaved<T>(
     };
     if (!apart) return void keepUnsaved(user, form, text).catch(failed);
     const was = shown.current;
+    const mine = ++tries.current;
+    const say = (it: boolean) => {
+      if (tries.current === mine) setRefused(it);
+    };
     const own = (saved: Saved) => saved.by === me || saved.text === text || saved.text === was;
     const one = text === undefined ? undefined : toKeep(text, me);
     const noted = one !== undefined && note(user, form, { ...one, by: me, was });
     if (!one) dropNotes(user, (at, saved) => at === form && own(saved));
     else if (noted) dropNotes(user, (at, saved) => at === form && saved.by !== me && saved.text === was);
     // IndexedDB takes 3 s to be given up for dead: with nothing noted either, that is too long to say nothing.
-    const late = one && !noted ? setTimeout(() => setRefused(true), 300) : undefined;
+    const late = one && !noted ? setTimeout(() => say(true), 300) : undefined;
     keepApart(user, form, one, own).then(
       () => {
         clearTimeout(late);
         // From here on, the same text is another tab's.
         if (shown.current === was) shown.current = undefined;
-        if (one) dropNotes(user, (at, saved) => at === form && own(saved) && (saved.by !== me || saved.text === text || saved.savedAt < one.savedAt));
-        if (kept.current === text) setRefused(false);
+        // A newer one of this form stays until its turn, even if it says the same.
+        const done = ({ savedAt, text: its }: Saved) => savedAt < one!.savedAt || (savedAt === one!.savedAt && its === text);
+        if (one) dropNotes(user, (at, saved) => at === form && own(saved) && (saved.by !== me || done(saved)));
+        say(false);
       },
       () => {
         clearTimeout(late);
-        // Only the last one that was tried says how it is.
-        if (kept.current === text) setRefused(!noted || pageIsOld);
+        say(!noted || pageIsOld);
         failed();
         if (pageIsOld) dropNotes(user, (at, saved) => at === form && saved.by === me);
       }
