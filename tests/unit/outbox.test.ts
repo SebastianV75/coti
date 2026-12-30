@@ -1056,6 +1056,32 @@ describe("from the draft to the outbox", () => {
     expect(new Set([key, ...keys]).size).toBe(3);
   });
 
+  it("what two tabs send from the same draft goes with one key, also without the voice or after undoing a change", async () => {
+    const one = await loadBoth();
+    const written = { ...draft, audio: null };
+    const spoken = { ...draft, audio: new Blob(["voz"], { type: "audio/webm" }), seconds: 4 };
+    await one.capture.saveCapture({ photos: captured.photos, note: draft.note });
+    const key = one.capture.keyOf(written);
+    const two = await loadBoth();
+    const opened = (await two.capture.readDraft())!;
+
+    // One records the voice, which cannot be heard: what it sends is what the other one has.
+    await one.capture.saveCapture({ audio: spoken.audio, seconds: spoken.seconds });
+    expect(one.capture.keyOf(spoken)).not.toBe(key);
+    expect(one.capture.keyOf(spoken, true)).toBe(key);
+    expect(two.capture.keyOf(opened)).toBe(key);
+    // One that opens it already with the voice agrees too.
+    const three = await loadBoth();
+    const whole = (await three.capture.readDraft())!;
+    expect([three.capture.keyOf(whole), three.capture.keyOf(whole, true)]).toEqual([one.capture.keyOf(spoken), key]);
+
+    expect(one.capture.keyOf({ ...written, note: "Otra" })).not.toBe(key);
+    expect(one.capture.keyOf(written)).toBe(key);
+    // Once sent, the same thing captured again is another job.
+    one.capture.retireKey(key);
+    expect(one.capture.keyOf(written)).not.toBe(key);
+  });
+
   it("what was deleted from the phone does not come back from memory", async () => {
     const { capture, outbox } = await loadBoth();
     await capture.saveCapture(captured);

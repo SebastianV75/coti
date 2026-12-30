@@ -41,7 +41,7 @@ export default function OtherDrafts({
                 action="Descartar"
                 onConfirm={() => onDiscard(draft)}
               >
-                <Button type="button" variant="ghost" size="sm" className="h-11">
+                <Button type="button" variant={canEdit ? "ghost" : "outline"} size="sm" className="h-11">
                   Descartar
                 </Button>
               </ConfirmDiscard>
