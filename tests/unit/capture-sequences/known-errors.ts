@@ -1,5 +1,6 @@
 import type { Browser } from "./browser";
 import type { Thing } from "./rule";
+import type { Sequence } from "./sequence";
 
 /**
  * Open errors that this test finds. Each one leaves out only its exact situation, and `capture-sequences.test.ts`
@@ -47,4 +48,78 @@ export const KNOWN_ERRORS: readonly KnownError[] = [
   { issue: 8, loses: ({ facts }) => facts.has("between two copies") },
 ];
 
-export const EXAMPLES: Record<number, never> = {};
+/** The shortest sequence found for each one, by issue. */
+export const EXAMPLES: Record<number, Sequence> = {
+  172: {
+    number: 124, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 855936324, answer: "works", kind: "extra" },
+      { tab: 1, wait: 500, seed: 1178691303, answer: "works", kind: "extra" },
+      { tab: 0, wait: 500, seed: 1430043382, answer: "works", kind: "extra" },
+    ],
+  },
+  1: {
+    number: 33, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 1111353883, answer: "works", kind: "record" },
+      { tab: 1, wait: 500, seed: 108497967, answer: "works", kind: "record" },
+    ],
+  },
+  2: {
+    number: 24, phone: false, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 1878910254, answer: "works", kind: "database" },
+      { tab: 0, wait: 500, seed: 1674025441, answer: "works", kind: "extra" },
+    ],
+  },
+  3: {
+    number: 24, phone: false, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 1878910254, answer: "works", kind: "database" },
+      { tab: 0, wait: 0, seed: 1957440364, answer: "works", kind: "record" },
+    ],
+  },
+  4: {
+    number: 53, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 0, seed: 121940902, answer: "works", kind: "photos" },
+      { tab: 0, wait: 500, seed: 1337281767, answer: "works", kind: "go" },
+    ],
+  },
+  5: {
+    number: 5241, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 2053256855, answer: "works", kind: "record" },
+      { tab: 0, wait: 500, seed: 630606072, answer: "works", kind: "write" },
+      { tab: 0, wait: 500, seed: 1044993073, answer: "works", kind: "reload" },
+      { tab: 0, wait: 500, seed: 458638055, answer: "works", kind: "database" },
+      { tab: 0, wait: 500, seed: 650923279, answer: "works", kind: "signal" },
+      { tab: 0, wait: 500, seed: 1488883337, answer: "works", kind: "generate" },
+      { tab: 0, wait: 500, seed: 1393064811, answer: "works", kind: "write" },
+      { tab: 0, wait: 500, seed: 1496986187, answer: "works", kind: "reload" },
+    ],
+  },
+  6: {
+    number: 148, phone: true, slowStorage: true, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 1500, seed: 76666609, answer: "works", kind: "extra" },
+      { tab: 1, wait: 500, seed: 1407323135, answer: "works", kind: "extra" },
+    ],
+  },
+  7: {
+    number: 2773, phone: false, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 772160016, answer: "works", kind: "write" },
+      { tab: 0, wait: 500, seed: 1586659174, answer: "never arrives", kind: "signOut" },
+      { tab: 0, wait: 500, seed: 2031760921, answer: "works", kind: "extra" },
+    ],
+  },
+  8: {
+    number: 840, phone: true, slowStorage: true, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 12000, seed: 1443238897, answer: "works", kind: "photos" },
+      { tab: 0, wait: 1352, seed: 319858353, answer: 400, kind: "generate" },
+      { tab: 0, wait: 500, seed: 1287316024, answer: "works", kind: "reload" },
+    ],
+  },
+};
