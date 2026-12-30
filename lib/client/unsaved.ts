@@ -54,7 +54,7 @@ async function readSaved(user: string): Promise<Map<string, Saved>> {
 function withNotes(user: string, mine: Map<string, Saved>): Map<string, Saved> {
   const mark = pageMark();
   for (const { user: owner, form, saved } of readNotes()) {
-    const place = [...mine].find(([key, { by }]) => by === saved.by && isIn(form, key))?.[0] ?? form + APART + saved.by;
+    const place = [...mine].find(([key, { by, text }]) => (by === saved.by || text === saved.was) && isIn(form, key))?.[0] ?? form + APART + saved.by;
     // What a page from before a deletion wrote is deleted work too.
     const deleted = mark !== undefined && saved.mark !== undefined && saved.mark !== mark;
     if (deleted || isOld(saved) || (mine.get(place)?.savedAt ?? 0) > saved.savedAt) dropNotes(owner, (at, { by }) => at === form && by === saved.by);
@@ -88,10 +88,10 @@ function keepApart(user: string, form: string, one: Saved | undefined, own: (sav
 }
 
 /** Saves what a page wrote and closed before the phone had it. That page may still be open, and have changed it since. */
-async function finish(user: string, form: string, { savedAt, shape, text, by }: Note): Promise<void> {
+async function finish(user: string, form: string, { savedAt, shape, text, by, was }: Note): Promise<void> {
   const isIt = (at: string, one: Note) => at === form && one.by === by && one.text === text;
   const still = () => readNotes().some((one) => one.user === user && isIt(one.form, one.saved));
-  await keepApart(user, form, { savedAt, shape, text, by }, (saved) => saved.by === by, still);
+  await keepApart(user, form, { savedAt, shape, text, by }, (saved) => saved.by === by || saved.text === was, still);
   dropNotes(user, isIt);
 }
 /** Whether a key, without the name of the form, is one of its places and not another form whose name begins the same. */
@@ -191,8 +191,9 @@ export function useUnsaved<T>(
     const was = shown.current;
     const own = (saved: Saved) => saved.by === me || saved.text === text || saved.text === was;
     const one = text === undefined ? undefined : toKeep(text, me);
-    const noted = one !== undefined && note(user, form, { ...one, by: me });
+    const noted = one !== undefined && note(user, form, { ...one, by: me, was });
     if (!one) dropNotes(user, (at, saved) => at === form && own(saved));
+    else if (noted) dropNotes(user, (at, saved) => at === form && saved.by !== me && saved.text === was);
     // IndexedDB takes 3 s to be given up for dead: with nothing noted either, that is too long to say nothing.
     const late = one && !noted ? setTimeout(() => setRefused(true), 300) : undefined;
     keepApart(user, form, one, own).then(

@@ -7,8 +7,11 @@ import { pageMark } from "@/lib/client/local-db";
  */
 const PREFIX = "coti:unsaved/";
 
-/** `mark`: see `pageMark`. It is missing when the phone had not answered that page yet. */
-export type Note = { savedAt: number; shape: number; text: string; by: string; mark?: string | null };
+/**
+ * `was`: the text it takes the place of, if it began as one that was left before. `mark`: see `pageMark`. It is missing
+ * when the phone had not answered that page yet.
+ */
+export type Note = { savedAt: number; shape: number; text: string; by: string; was?: string; mark?: string | null };
 
 const keyOf = (user: string, form: string, by: string) => `${PREFIX}${user}/${form}#${by}`;
 
