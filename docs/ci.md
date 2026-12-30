@@ -47,11 +47,14 @@ you have not read through, turn it off with `gh pr merge <n> --disable-auto`.
 
 ### Undoing these settings
 
-Before them, `dev` had no protection and the repository had `allow_auto_merge` off:
+Before them, `dev` had no protection and the repository had `allow_auto_merge` off. First turn automatic merge off on every
+open PR that has it, so none merges while the protection is being removed:
 
 ```sh
-gh api -X DELETE repos/SebastianV75/coti/branches/dev/protection
+gh pr list --base dev --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | .number'
+gh pr merge <n> --disable-auto   # for each number listed
 gh api -X PATCH repos/SebastianV75/coti -F allow_auto_merge=false
+gh api -X DELETE repos/SebastianV75/coti/branches/dev/protection
 ```
 
 ## Smoke tests
