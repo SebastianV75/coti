@@ -420,7 +420,6 @@ async function save(changes: Partial<Capture>): Promise<boolean> {
     // The phone no longer has the saves before this one. One still on its way may bring back what the draft had when opened.
     const needed = new Set([...saving].flatMap((one) => Object.values(one)));
     for (const id of from.known) {
-      if (changed.some((f) => ids[f] === id)) break;
       if (!needed.has(id)) from.known.delete(id);
     }
     // An earlier save may have failed while this one was waiting.
