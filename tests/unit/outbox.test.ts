@@ -898,6 +898,28 @@ describe("from the draft to the outbox", () => {
       expect([...disk.keys()]).toEqual([`outbox/b1/${key}`]);
     });
 
+    it("undoing a change while it is being saved does not make another tab's save look like its own", async () => {
+      const one = await loadBoth();
+      await one.capture.saveCapture({ note: "Piso de Irma" });
+      const a = await loadBoth();
+      const opened = (await a.capture.readDraft())!;
+      a.capture.draftRestored();
+      await a.capture.saveCapture({ note: opened.note });
+      // Two saves on their way: the change and its undo.
+      const written = vi.spyOn(disk, "set");
+      await Promise.all([
+        a.capture.saveCapture({ note: "Piso de Irma, 20 metros" }),
+        a.capture.saveCapture({ note: opened.note }),
+      ]);
+      const inBetween = written.mock.calls.map(([, record]) => record).find((r) => (r as { value: unknown }).value === "Piso de Irma, 20 metros");
+      written.mockRestore();
+      expect(inBetween).toBeDefined();
+      // Another tab opened it in between and left it as it found it.
+      disk.set("draft/b1/note", inBetween);
+      await a.capture.saveCapture({ note: "Pintar la barda" });
+      expect(notes().sort()).toEqual(["Pintar la barda", "Piso de Irma, 20 metros"]);
+    });
+
     it("discarding the other one keeps what its tab wrote afterwards", async () => {
       const { one, two } = await twoTabs();
       await one.capture.readDraft();
