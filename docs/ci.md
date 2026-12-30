@@ -19,7 +19,8 @@ PR that introduced this layout is attached to that PR (#60).
 
 ## `dev`: required checks and merging
 
-These are repository settings, not something a workflow does.
+These are repository settings, not something a workflow does. The protection of `dev` and the automatic merge have been on
+since 2026-12-30.
 
 - Required checks, also for admins. Do not rename them without updating the protection:
   - `Typecheck, lint, unit tests y build` → job `checks` of `ci.yml`.
