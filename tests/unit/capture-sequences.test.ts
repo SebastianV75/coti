@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { EXAMPLES, KNOWN_ERRORS } from "./capture-sequences/known-errors";
+import { ANSWERS } from "./capture-sequences/network";
+import { ACTIONS, run, sequenceOf, shrink, tell } from "./capture-sequences/sequence";
+
+/*
+ * What a contractor captures for a quote is never lost without a warning. Hundreds of sequences of what they do, each
+ * one made from its number, run on Coti's real screens over a simulated browser, server and clock.
+ *
+ * The rule is at the top of capture-sequences/rule.ts, and what is left out, with its issue, in known-errors.ts.
+ *
+ *   COTI_SEQUENCE=<number>   only that one, and tells its steps
+ *   COTI_SEQUENCES=<count>   from 1 to that many, about 70 ms each
+ *   COTI_ISSUE=<number>      with either of them: does not leave out that known error, to see it or to fix it
+ */
+const ONLY = Number(process.env.COTI_SEQUENCE ?? 0);
+const LEFT_OUT = KNOWN_ERRORS.filter((e) => e.issue !== Number(process.env.COTI_ISSUE));
+const DEFAULT_COUNT = 200;
+const COUNT = Number(process.env.COTI_SEQUENCES ?? DEFAULT_COUNT);
+
+/** Every one of these has to happen in the default sequences, or they no longer test what they say. */
+const SITUATIONS = [
+  ...Object.keys(ACTIONS),
+  ...Object.values(ANSWERS),
+  "the answer got lost after the server saved it",
+  "a retry of something already saved",
+  "lost the signal with a quote on its way",
+  "closed with a quote going up",
+  "closed with the server working on a quote",
+  "closed while recording",
+  "closed with photos being reduced",
+  "closed while the phone was saving",
+  "left the screen while recording",
+  "left the screen with photos being reduced",
+  "left the screen with a quote on its way",
+  "the storage got full while recording",
+  "wrote before the app was ready",
+  "wrote with a predictive keyboard",
+  "wrote without signal",
+  "wrote while the phone's database did not answer",
+  "the phone refused to save something: it is full",
+  "both tabs had something captured",
+  "erased everything with another tab open",
+  "the app reloads the page",
+  "the app warned that closing loses it",
+  "the app warned that signing out loses it",
+  "the app warned that a photo does not fit",
+];
+
+describe("what is captured is not lost without a warning", () => {
+  it.runIf(ONLY)(`sequence ${ONLY}`, async () => {
+    const { sequence, result } = await shrink(sequenceOf(ONLY), LEFT_OUT);
+    if (result.broken) throw new Error(tell(sequence, result));
+    console.log(tell(sequence, result));
+  }, 120_000);
+
+  it.runIf(!ONLY)(`${COUNT} sequences`, async () => {
+    const seen = new Map<string, number>();
+    for (let number = 1; number <= COUNT; number++) {
+      const result = await run(sequenceOf(number), LEFT_OUT);
+      if (result.broken) {
+        const shortest = await shrink(sequenceOf(number), LEFT_OUT);
+        throw new Error(tell(shortest.sequence, shortest.result));
+      }
+      for (const [what, times] of result.seen) seen.set(what, (seen.get(what) ?? 0) + times);
+    }
+    if (COUNT >= DEFAULT_COUNT) expect(SITUATIONS.filter((what) => !seen.has(what)), "Never happened: change the chances in sequence.ts").toEqual([]);
+    if (process.env.COTI_SEQUENCES) console.log([...seen].sort(([, a], [, b]) => a - b).map(([what, times]) => `${times} × ${what}`).join("\n"));
+  }, Math.max(120_000, COUNT * 1000));
+
+  it.runIf(!ONLY)("the same number does the same things in the same order", async () => {
+    for (const number of [3, 24, 33]) {
+      const [once, again] = [await run(sequenceOf(number)), await run(sequenceOf(number))];
+      expect(once.log.length).toBeGreaterThan(10);
+      expect(again.log).toEqual(once.log);
+    }
+  });
+
+  // Nobody has to remember to remove an exclusion: when its error is fixed, this fails.
+  it.runIf(!ONLY).each(KNOWN_ERRORS.map((e) => e.issue))("the error of issue #%i still happens", async (issue) => {
+    const { broken } = await run(EXAMPLES[issue], KNOWN_ERRORS.filter((e) => e.issue !== issue));
+    expect(
+      broken,
+      `Nothing is lost any more in the example of #${issue}. If that error was fixed, delete its entry and its example from known-errors.ts. If you changed the screens or this test, put another example there.`
+    ).toMatchObject({ what: "lost" });
+  });
+});
