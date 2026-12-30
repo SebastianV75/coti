@@ -327,6 +327,18 @@ describe("what was written and not confirmed", () => {
     expect(savedBefore(draft, [{ ...saved, state: "pending" }])).toBeUndefined();
   });
 
+  it("changed after it was saved and open in two tabs, it is the same extra in both and is not charged twice", async () => {
+    await save(accepted());
+    await create({ id: A, concept: "Muro del patio", total: 1500 });
+    const changed = { ...draft, amount: "1600" };
+    const [one, two] = [stillToSave(changed, [saved]), stillToSave(changed, [saved])];
+    for (const { id, concept, amount } of [one, two]) expect((await create({ id, concept, total: Number(amount) })).status).toBeLessThan(300);
+    const extras = await listExtras(me(), Q);
+    expect(extras.map((e) => e.total)).toEqual([1500, 1600]);
+    // Nor is it offered again from a copy that the phone kept from before.
+    expect(hasText(stillToSave(changed, extras))).toBe(false);
+  });
+
   it("something else saved on the phone is not taken as one", () => {
     expect(isExtraDraft(draft)).toBe(true);
     for (const x of [null, undefined, "x", {}, { id: A, concept: "x" }, { ...draft, amount: 5 }]) expect(isExtraDraft(x)).toBe(false);
