@@ -983,6 +983,53 @@ describe("from the draft to the outbox", () => {
     expect([...disk.keys()]).toEqual([`outbox/b1/${key}`]);
   });
 
+  describe("a quote that goes back to the form", () => {
+    const outboxKeys = () => [...disk.keys()].filter((k) => k.startsWith("outbox"));
+    async function refused() {
+      const modules = await loadBoth();
+      await modules.capture.saveCapture(captured);
+      server.mockResolvedValueOnce(answer(400, { error: "No se pudo armar." }));
+      const { key } = await generate(modules, draft);
+      modules.capture.returnToDraft({ ...draft, key });
+      return { ...modules, key };
+    }
+
+    it("stays on the phone as sent until all of it is saved as a draft", async () => {
+      const { outbox, capture, key } = await refused();
+      expect(outbox.getPending()).toEqual([]);
+      // The note reaches the form after the photos.
+      await capture.saveCapture({ photos: captured.photos });
+      expect(outboxKeys()).toContain(`outbox/b1/${key}`);
+      refuses = (k) => k.startsWith("draft/");
+      expect(await capture.saveCapture(captured)).toBe(false);
+      expect(outboxKeys()).toContain(`outbox/b1/${key}`);
+
+      refuses = () => false;
+      expect(await capture.saveCapture({ note: `${captured.note} y bajada` })).toBe(true);
+      expect([...disk.keys()].sort()).toEqual(["draft/b1/key", "draft/b1/note", "draft/b1/photos"]);
+    });
+
+    it("also leaves the phone if the person empties the form", async () => {
+      const { capture } = await refused();
+      refuses = (k) => k.startsWith("draft/");
+      await capture.saveCapture(captured);
+      await capture.saveCapture(capture.EMPTY);
+      expect([...disk.keys()]).toEqual([]);
+    });
+
+    it("sent again before it is saved as a draft, it is not deleted", async () => {
+      const { outbox, capture, key } = await refused();
+      refuses = (k) => k.startsWith("draft/");
+      await capture.saveCapture(captured);
+      refuses = () => false;
+      nav.onLine = false;
+      expect((await generate({ outbox, capture }, draft)).key).toBe(key);
+      await capture.saveCapture({ note: "Pintar la barda" });
+      expect(outboxKeys()).toEqual([`outbox/b1/${key}`]);
+      expect(outbox.getPending()).toMatchObject([{ key }]);
+    });
+  });
+
   it("deleting the work of the phone also deletes a note that was still being saved", async () => {
     const { outbox, capture } = await loadBoth();
     await capture.saveCapture(captured);
