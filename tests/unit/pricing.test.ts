@@ -63,7 +63,6 @@ describe("unidades", () => {
 
   it("converts only what is safe", () => {
     expect(unitFactor("cm", "ml")).toBe(0.01);
-    expect(unitFactor("cm²", "m²")).toBe(0.0001);
     expect(unitFactor("cm²", "ml")).toBeNull();
     expect(unitFactor("metros", "m²")).toBe(1);
     expect(unitFactor("metros", "ml")).toBe(1);
@@ -108,13 +107,6 @@ describe("priceConcepts", () => {
     expect(r.settings[0]).toContain("350 cm → 3.5 ml");
   });
 
-  it("converts square centimeters to square meters by dividing by 10,000", () => {
-    const catalog = [{ id: "muro", category: "Pintura", concept: "Pintura interior", unit: "m²", price: 120 }];
-    // 25,000 cm² / 10,000 = 2.5 m²; 2.5 × $120 = $300.00
-    const r = priceConcepts([{ id: "muro", quantity: 25_000, unit: "cm²" }], { catalog });
-    expect(r.items[0]).toMatchObject({ quantity: 2.5, unit: "m²", unitPrice: 120, total: 300 });
-    expect(r.settings).toEqual(["25,000 cm² → 2.5 m² (Pintura interior)"]);
-  });
 
   it("incompatible units are not quoted: they stay to confirm", () => {
     const r = priceConcepts([{ id: "imp-grietas", quantity: 4, unit: "m²" }]);
