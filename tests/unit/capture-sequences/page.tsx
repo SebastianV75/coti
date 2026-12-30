@@ -10,7 +10,7 @@ import Offline from "@/components/Offline";
 import ChargeExtra from "@/components/quote-actions/ChargeExtra";
 import SignOutButton from "@/components/SignOutButton";
 import { Toaster } from "@/components/ui/sonner";
-import { getPending } from "@/lib/client/outbox";
+import { getPending, getUnsaved } from "@/lib/client/outbox";
 import type { ClientExtra } from "@/lib/extras";
 
 /**
@@ -54,6 +54,6 @@ export function start(root: Element, first: Shown, router: AppRouterInstance) {
     /** As a transition, like Next's router: what changed on this screen before is painted first. */
     show: (next: Shown) => startTransition(() => change(next)),
     /** What the page holds in memory even if no screen shows it now. */
-    memory: () => [readCapture("b1"), getPending(), getOtherDrafts()] as const,
+    memory: () => [readCapture("b1"), getPending(), getOtherDrafts(), getUnsaved()] as const,
   };
 }

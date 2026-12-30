@@ -21,20 +21,8 @@ export const KNOWN_ERRORS: readonly KnownError[] = [
   { issue: 172, loses: (thing) => isExtra(thing) && thing.replaced === "unsaved" },
   // The form of an extra does not say that the phone is not keeping what is written.
   { issue: 183, loses: (thing, browser) => isExtra(thing) && !thing.stored && (thing.facts.has("unread") || notKept(thing, browser)) },
-  // The phone does not save the draft and no screen says so: while recording, after leaving or on opening.
-  {
-    issue: 184,
-    loses: (thing, browser) => {
-      const { facts } = thing;
-      if (isExtra(thing) || thing.stored) return false;
-      return (facts.has("left") && facts.has("unread")) || (notKept(thing, browser) && (facts.has("recording") || facts.has("left") || facts.has("early")));
-    },
-  },
   // A photo that finishes after leaving the screen, and no longer fits, disappears without a notice.
   { issue: 185, loses: ({ token, facts }) => token.startsWith("foto") && facts.has("left") && facts.has("six photos") },
-  // The phone could not save a quote already sent, and no screen says that closing loses it: neither while it is on its
-  // way nor when the server refuses it.
-  { issue: 186, loses: (thing, browser) => thing.facts.has("only in a sent quote") && notKept(thing, browser) },
   // Writing an extra before the phone brings back the one left halfway saves the new one over it.
   { issue: 187, loses: ({ facts }) => facts.has("written over") },
   // After "Borrar y cerrar sesión", while the server does not answer, the phone does not keep an extra that is written.
@@ -60,31 +48,11 @@ export const EXAMPLES: Record<number, Sequence> = {
       { tab: 0, wait: 500, seed: 1674025441, answer: "works", kind: "extra" },
     ],
   },
-  184: {
-    number: 24, phone: false, slowStorage: false, slowSignal: false,
-    steps: [
-      { tab: 0, wait: 500, seed: 1878910254, answer: "works", kind: "database" },
-      { tab: 0, wait: 0, seed: 1957440364, answer: "works", kind: "record" },
-    ],
-  },
   185: {
     number: 53, phone: true, slowStorage: false, slowSignal: false,
     steps: [
       { tab: 0, wait: 0, seed: 121940902, answer: "works", kind: "photos" },
       { tab: 0, wait: 500, seed: 1337281767, answer: "works", kind: "go" },
-    ],
-  },
-  186: {
-    number: 5241, phone: true, slowStorage: false, slowSignal: false,
-    steps: [
-      { tab: 0, wait: 500, seed: 2053256855, answer: "works", kind: "record" },
-      { tab: 0, wait: 500, seed: 630606072, answer: "works", kind: "write" },
-      { tab: 0, wait: 500, seed: 1044993073, answer: "works", kind: "reload" },
-      { tab: 0, wait: 500, seed: 458638055, answer: "works", kind: "database" },
-      { tab: 0, wait: 500, seed: 650923279, answer: "works", kind: "signal" },
-      { tab: 0, wait: 500, seed: 1488883337, answer: "works", kind: "generate" },
-      { tab: 0, wait: 500, seed: 1393064811, answer: "works", kind: "write" },
-      { tab: 0, wait: 500, seed: 1496986187, answer: "works", kind: "reload" },
     ],
   },
   187: {

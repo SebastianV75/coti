@@ -21,6 +21,10 @@ import type { Client } from "./storage";
  *     quote for losing it. "Seguir sin la nota de voz" excuses the voice only if the rest of that quote arrives.
  *   - What was captured less than `SAVING_MS` before closing the page and was still being saved for the first time. No
  *     app can hold on to it. It never applies to something that was already on the phone.
+ *     A phone that does not answer when it is asked to open its database counts as saving, for photos and voice only,
+ *     until the app gives up on it (`OPEN_TIMEOUT_MS`, 3 s): before that the app cannot tell it from a slow one, and
+ *     photos and voice fit nowhere else. It does not count once the app gave up, nor if the phone refused to save it.
+ *     Text does not have this excuse: it fits in localStorage, which answers at once.
  */
 const SAVING_MS = 5000;
 /** A photo is also made smaller before it is saved. */
@@ -284,6 +288,10 @@ export class Ledger {
       warn([...formOf(page), ...tokensIn(page.recorder?.heard)]);
       this.warnedVoices.add(page.recorder);
     } else this.warnedVoices.delete(page.recorder);
+    // The strip of every screen, which tells about what the capture screen is not showing.
+    const strips = alerts.filter((a) => a.getAttribute("role") === "status" && !a.closest('[aria-label="Datos del trabajo"]')).map((a) => a.textContent ?? "");
+    if (page.started && page.shown.route !== "/nueva" && strips.some((text) => CLOSING_LOSES_DRAFT.test(text))) warn(tokensIn(page.started.memory()[0]));
+    if (page.started && strips.some((text) => CLOSING_LOSES_PENDING.test(text))) warn(tokensIn(page.started.memory()[3]));
     if (page.started && document.querySelector('[aria-label="Cotizaciones por mandar"]')) {
       const items = page.started.memory()[1] as unknown[];
       [...document.querySelectorAll('[aria-label="Cotizaciones por mandar"] > *')].forEach((item, i) => {
@@ -336,12 +344,14 @@ export class Ledger {
     this.leaving(page);
     const { clock, disk } = this.browser();
     const busy = !page.ready || page.settling > 0 || disk.isBusy(page);
+    const unanswered = disk.isUnanswered(page);
     const held = this.held(page);
     for (const t of this.things.values()) {
+      const media = ["foto", "voz"].includes(kind(t.token));
       const recent = clock.now - t.at < (t.token.startsWith("foto") ? PHOTO_MS : SAVING_MS);
       // From a screen that is gone, only what it had time to ask the phone to save.
       const saving = held.has(t.token) || (t.page === page && !t.facts.has("unread"));
-      if (busy && recent && saving && !t.stored) t.unfinished = true;
+      if ((busy || (unanswered && media && !t.facts.has("refused"))) && recent && saving && !t.stored) t.unfinished = true;
       if (busy && held.has(t.token) && t.back !== null && clock.now - t.back < SAVING_MS) t.facts.add("between two copies");
     }
     this.closedSheets.delete(page);
