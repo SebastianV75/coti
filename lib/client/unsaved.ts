@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { change, erase, readAll, write } from "@/lib/client/local-db";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { change, erase, pageIsOld, pageMark, readAll, write } from "@/lib/client/local-db";
+import { dropNotes, note, readNotes, type Note } from "@/lib/client/unsaved-notes";
 
 /**
  * What someone typed in a form and has not saved, kept on the phone: going back, reloading or a call that closes the
@@ -22,21 +23,47 @@ const APART = "#";
 
 /** After deleting it to sign out, what is still on screen is not kept again. */
 let paused = false;
+const onPause = new Set<() => void>();
+function setPaused(now: boolean) {
+  paused = now;
+  onPause.forEach((react) => react());
+}
+const listenPause = (react: () => void) => {
+  onPause.add(react);
+  return () => void onPause.delete(react);
+};
 
 /** What this user has waiting, by the name of its form. The newest goes first. */
 export const readUnsaved = async (user: string) => new Map([...(await readSaved(user))].map(([form, { text }]) => [form, text]));
 
+const isOld = ({ savedAt, shape, text }: Partial<Saved>) =>
+  !savedAt || savedAt < Date.now() - DAYS * 24 * 3600 * 1000 || shape !== SHAPE || typeof text !== "string";
+
 async function readSaved(user: string): Promise<Map<string, Saved>> {
-  const limit = Date.now() - DAYS * 24 * 3600 * 1000;
-  const mine: [form: string, saved: Saved][] = [];
+  const mine = new Map<string, Saved>();
   const old: string[] = [];
   for (const [key, value] of await readAll(PREFIX)) {
-    const { savedAt, shape, text, by } = (value ?? {}) as Partial<Saved>;
-    if (!savedAt || savedAt < limit || shape !== SHAPE || typeof text !== "string") old.push(key);
-    else if (key.startsWith(`${user}/`)) mine.push([key.slice(user.length + 1), { savedAt, shape, text, by }]);
+    if (isOld(value ?? {})) old.push(key);
+    else if (key.startsWith(`${user}/`)) mine.set(key.slice(user.length + 1), value as Saved);
   }
   if (old.length) void write(old.map((key) => [PREFIX + key, undefined])).catch(() => {});
-  return new Map(mine.sort(([, a], [, b]) => b.savedAt - a.savedAt));
+  return withNotes(user, mine);
+}
+
+/** `mine` with what IndexedDB did not get to save, which is saved now. */
+function withNotes(user: string, mine: Map<string, Saved>): Map<string, Saved> {
+  const mark = pageMark();
+  for (const { user: owner, form, saved } of readNotes()) {
+    const place = [...mine].find(([key, { by }]) => by === saved.by && isIn(form, key))?.[0] ?? form + APART + saved.by;
+    // What a page from before a deletion wrote is deleted work too.
+    const deleted = mark !== undefined && saved.mark !== undefined && saved.mark !== mark;
+    if (deleted || isOld(saved) || (mine.get(place)?.savedAt ?? 0) > saved.savedAt) dropNotes(owner, (at, { by }) => at === form && by === saved.by);
+    else if (owner === user) {
+      mine.set(place, saved);
+      void finish(user, form, saved).catch(() => {});
+    }
+  }
+  return new Map([...mine].sort(([, a], [, b]) => b.savedAt - a.savedAt));
 }
 
 /** Keeps the text of a form, or deletes it with `undefined`. */
@@ -48,22 +75,32 @@ const toKeep = (text: string, by?: string): Saved => ({ savedAt: Date.now(), sha
 
 /**
  * The same for a form that can have several left. It only takes the place of the ones that are `own`; if another one is
- * where it would go, it goes apart.
+ * where it would go, it goes apart. `still`: whether it still has to be done when its turn comes.
  */
-async function keepApart(user: string, form: string, text: string | undefined, by: string, own: (saved: Saved) => boolean): Promise<void> {
-  if (paused && text !== undefined) return;
-  await change(`${PREFIX}${user}/${form}`, (all) => {
+function keepApart(user: string, form: string, one: Saved | undefined, own: (saved: Saved) => boolean, still = () => true): Promise<void> {
+  return change(`${PREFIX}${user}/${form}`, (all) => {
+    if ((paused && one) || !still()) return [];
     const saved = all.filter(([place]) => isOne(place));
     const mine = saved.filter(([, value]) => value && own(value as Saved)).map(([place]) => place);
     const place = mine[0] ?? (saved.some(([at]) => at === "") ? APART + crypto.randomUUID() : "");
-    return [...mine.map((at): [string, undefined] => [at, undefined]), ...(text === undefined ? [] : [[place, toKeep(text, by)] as [string, Saved]])];
+    return [...mine.map((at): [string, undefined] => [at, undefined]), ...(one ? [[place, one] as [string, Saved]] : [])];
   });
+}
+
+/** Saves what a page wrote and closed before the phone had it. That page may still be open, and have changed it since. */
+async function finish(user: string, form: string, { savedAt, shape, text, by }: Note): Promise<void> {
+  const isIt = (at: string, one: Note) => at === form && one.by === by && one.text === text;
+  const still = () => readNotes().some((one) => one.user === user && isIt(one.form, one.saved));
+  await keepApart(user, form, { savedAt, shape, text, by }, (saved) => saved.by === by, still);
+  dropNotes(user, isIt);
 }
 /** Whether a key, without the name of the form, is one of its places and not another form whose name begins the same. */
 const isOne = (place: string) => place === "" || place.startsWith(APART);
+const isIn = (form: string, key: string) => key.startsWith(form) && isOne(key.slice(form.length));
 
 /** Deletes `text` once it is saved, and nothing else that is written in that form. */
 export function forgetSaved(user: string, form: string, text: string): Promise<void> {
+  dropNotes(user, (at, saved) => at === form && saved.text === text);
   return change(`${PREFIX}${user}/${form}`, (all) =>
     all.filter(([place, value]) => isOne(place) && (value as Saved | null)?.text === text).map(([place]) => [place, undefined])
   );
@@ -71,11 +108,12 @@ export function forgetSaved(user: string, form: string, text: string): Promise<v
 
 /** Deletes everything this user has waiting. Until `resumeUnsaved`, this page keeps nothing else. */
 export async function eraseUnsaved(user: string): Promise<void> {
-  paused = true;
+  setPaused(true);
   await erase([`${PREFIX}${user}/`]);
+  dropNotes(user, () => true);
 }
-/** The session did not close after all. */
-export const resumeUnsaved = () => void (paused = false);
+/** The session did not close after all: what was written meanwhile is kept now. */
+export const resumeUnsaved = () => setPaused(false);
 
 /** What was kept, or null if it cannot be read or something is missing: then it is as if there were nothing. */
 export function parseUnsaved<T>(text: string, valid: (saved: unknown) => saved is T): T | null {
@@ -94,7 +132,8 @@ export function parseUnsaved<T>(text: string, valid: (saved: unknown) => saved i
  *
  * Two tabs, or writing before the phone answers, can leave several of the same form. With `apart` none is lost: a form
  * only replaces or deletes what it wrote or showed, and `others` is how many are left that it does not show. They are
- * looked for again when `turn` changes, and if the form is empty `recover` gets the newest.
+ * looked for again when `turn` changes, and if the form is empty `recover` gets the newest. What is typed is noted at
+ * once in localStorage, and `unsaved` is whether the phone is not keeping it in any way.
  */
 export function useUnsaved<T>(
   user: string,
@@ -103,9 +142,11 @@ export function useUnsaved<T>(
   valid: (saved: unknown) => saved is T,
   recover: (saved: T) => void,
   several?: { apart: true; turn: unknown }
-): { forget: () => Promise<void>; others: number } {
+): { forget: () => Promise<void>; others: number; unsaved: boolean } {
   const [ready, setReady] = useState(false);
   const [others, setOthers] = useState(0);
+  const [refused, setRefused] = useState(false);
+  const isPaused = useSyncExternalStore(listenPause, () => paused, () => false);
   const { apart = false, turn } = several ?? {};
   const [me] = useState(() => crypto.randomUUID());
   /** What `recover` got the last time, as the phone had it. */
@@ -126,7 +167,7 @@ export function useUnsaved<T>(
     let empty = current === undefined;
     let left = 0;
     for (const [key, { text: saved, by }] of all) {
-      if (!key.startsWith(form) || !isOne(key.slice(form.length)) || by === me || saved === shown.current) continue;
+      if (!isIn(form, key) || by === me || saved === shown.current) continue;
       const one = parseUnsaved(saved, valid);
       if (!one) void forgetSaved(user, form, saved).catch(() => {});
       else if (!empty) left++;
@@ -140,20 +181,36 @@ export function useUnsaved<T>(
   });
 
   useEffect(() => {
-    if (!ready || finished.current || text === kept.current) return;
+    // Keeping one apart does not touch what is there, so it does not wait to know it.
+    if ((!ready && !apart) || finished.current || paused || text === kept.current) return;
     kept.current = text;
+    const failed = () => {
+      if (kept.current === text) kept.current = null;
+    };
+    if (!apart) return void keepUnsaved(user, form, text).catch(failed);
     const was = shown.current;
     const own = (saved: Saved) => saved.by === me || saved.text === text || saved.text === was;
-    (apart ? keepApart(user, form, text, me, own) : keepUnsaved(user, form, text)).then(
+    const one = text === undefined ? undefined : toKeep(text, me);
+    const noted = one !== undefined && note(user, form, { ...one, by: me });
+    if (!one) dropNotes(user, (at, saved) => at === form && own(saved));
+    // IndexedDB takes 3 s to be given up for dead: with nothing noted either, that is too long to say nothing.
+    const late = one && !noted ? setTimeout(() => setRefused(true), 300) : undefined;
+    keepApart(user, form, one, own).then(
       () => {
+        clearTimeout(late);
         // From here on, the same text is another tab's.
         if (shown.current === was) shown.current = undefined;
+        if (one) dropNotes(user, (at, saved) => at === form && own(saved) && (saved.by !== me || saved.text === text || saved.savedAt < one.savedAt));
+        setRefused(false);
       },
       () => {
-        if (kept.current === text) kept.current = null;
+        clearTimeout(late);
+        failed();
+        if (pageIsOld) dropNotes(user, (at, saved) => at === form && saved.by === me);
+        setRefused(!noted || pageIsOld);
       }
     );
-  }, [ready, user, form, text, apart, me]);
+  }, [ready, user, form, text, apart, me, isPaused]);
 
   // After the one that saves: what was just thrown away is no longer there when it reads.
   useEffect(() => {
@@ -162,12 +219,15 @@ export function useUnsaved<T>(
       (all) => {
         if (active) onRead(all);
       },
-      () => {}
+      () => {
+        // What was noted can be read even if IndexedDB does not answer.
+        if (active && apart) onRead(withNotes(user, new Map()));
+      }
     );
     return () => {
       active = false;
     };
-  }, [user, form, turn]);
+  }, [user, form, turn, apart]);
 
   async function forget() {
     finished.current = true;
@@ -175,5 +235,5 @@ export function useUnsaved<T>(
     // If the phone has not answered yet, leaving does not wait for it.
     if (ready) await deleted;
   }
-  return { forget, others };
+  return { forget, others, unsaved: text !== undefined && (isPaused || refused) };
 }

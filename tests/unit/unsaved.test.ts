@@ -4,6 +4,8 @@ const disk = new Map<string, unknown>();
 let full = false;
 vi.mock("@/lib/client/local-db", () => ({
   whenErased: vi.fn(),
+  pageIsOld: false,
+  pageMark: () => null,
   erase: async (prefixes: string[]) => {
     for (const k of [...disk.keys()]) if (prefixes.some((p) => k.startsWith(p))) disk.delete(k);
   },

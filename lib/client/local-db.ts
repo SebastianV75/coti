@@ -59,6 +59,8 @@ let started: { mark: unknown } | undefined;
  * Undefined: the phone has not answered this page yet.
  */
 export const pageMark = () => started && ((started.mark as string | undefined) ?? null);
+/** Whether another tab deleted the work and this page has already tried to save it again. */
+export let pageIsOld = false;
 let onErased = () => {};
 /** What to do when another tab deleted the work and this page tried to save it again. */
 export const whenErased = (react: () => void) => void (onErased = react);
@@ -89,6 +91,7 @@ function save(work: (store: IDBObjectStore) => () => Entries): Promise<void> {
       const entries = toSave();
       if (started.mark !== current.result && entries.some(([, value]) => value !== undefined)) {
         store.transaction.abort();
+        pageIsOld = true;
         onErased();
         return;
       }

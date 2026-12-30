@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import { HistoryIcon } from "lucide-react";
+import { HistoryIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import BusyLabel from "@/components/BusyLabel";
 import ExternalLink from "@/components/ExternalLink";
@@ -94,7 +94,7 @@ export default function ChargeExtraSheet({
     setDraft(stillToSave(saved, extras));
     setRecovered(true);
   };
-  const { others } = useUnsaved<ExtraDraft>(user, form, hasText(draft) ? draft : undefined, isLeft, recover, { apart: true, turn: open });
+  const { others, unsaved } = useUnsaved<ExtraDraft>(user, form, hasText(draft) ? draft : undefined, isLeft, recover, { apart: true, turn: open });
 
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -241,6 +241,14 @@ export default function ChargeExtraSheet({
                     {recovered && <b className="font-semibold">Extra recuperado.</b>}{" "}
                     {before ? `Ya habías guardado uno de ${money2(before.total)}. Este sería otro.` : recovered && "Todavía no lo guardas."}{" "}
                     {others > 0 && "Tienes otro extra sin guardar. Sale aquí cuando guardes o canceles este."}
+                  </AlertDescription>
+                </Alert>
+              )}
+              {unsaved && (
+                <Alert variant="warning">
+                  <TriangleAlertIcon />
+                  <AlertDescription>
+                    Este teléfono no dejó guardar lo que escribes. No salgas de aquí hasta {noPhone ? "guardar" : "mandar"} el extra.
                   </AlertDescription>
                 </Alert>
               )}

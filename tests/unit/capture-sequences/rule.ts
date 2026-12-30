@@ -40,8 +40,6 @@ type Fact =
   | "unread"
   /** When its page left that screen or closed, it was in a quote already sent that the phone had not saved as such. */
   | "only in a sent quote"
-  /** It was written while the page waited for the server to sign it out. */
-  | "signing out"
   /** Its page closed after deleting the sent copy that it brought back to the form, and before saving it as a draft. */
   | "between two copies"
   /** Another tab changed the key saved with its draft, which is what stops the same quote being made twice. */
@@ -92,6 +90,7 @@ export type Thing = {
 
 const CLOSING_LOSES_DRAFT = /No cierres Coti hasta generar|no se guarda si cierras Coti/;
 const CLOSING_LOSES_PENDING = /no cierres Coti\./;
+const CLOSING_LOSES_EXTRA = /No salgas de aquí hasta (mandar|guardar) el extra/;
 
 const isShown = (page: Page, element: Element) => !(page.browser.phone && element.closest('[class~="max-lg:hidden"]'));
 
@@ -127,7 +126,6 @@ export class Ledger {
   }
   captured(token: string, page: Page, early = !this.hasRead(page)) {
     const facts = new Set<Fact>(early ? ["early"] : []);
-    if (this.browser().network.flights.some((f) => f.page === page && f.url === "/api/acceso/salir")) facts.add("signing out");
     this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, back: null, without: null, unfinished: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
   }
 
@@ -145,7 +143,7 @@ export class Ledger {
   private onPhone(): Map<string, "draft" | "unsaved" | "other"> {
     const { records, local } = this.browser().disk;
     const found = new Map<string, "draft" | "unsaved" | "other">();
-    for (const value of local.values()) for (const token of tokensIn(value)) found.set(token, "draft");
+    for (const [key, value] of local) for (const token of tokensIn(value)) found.set(token, key.startsWith("coti:unsaved/") ? "unsaved" : "draft");
     for (const [key, value] of records) {
       const kind = key.startsWith("draft/") ? "draft" : key.startsWith("unsaved/") ? "unsaved" : "other";
       for (const token of tokensIn(value)) if (kind === "other" || !found.has(token)) found.set(token, kind);
@@ -280,6 +278,7 @@ export class Ledger {
       warn([...formOf(page), ...tokensIn(page.recorder?.heard)]);
       this.warnedVoices.add(page.recorder);
     } else this.warnedVoices.delete(page.recorder);
+    if (alerts.some((a) => CLOSING_LOSES_EXTRA.test(a.textContent ?? ""))) warn(tokensIn(extraFieldOf(page)?.value));
     if (page.started && document.querySelector('[aria-label="Cotizaciones por mandar"]')) {
       const items = page.started.memory()[1] as unknown[];
       [...document.querySelectorAll('[aria-label="Cotizaciones por mandar"] > *')].forEach((item, i) => {

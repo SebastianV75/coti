@@ -290,7 +290,12 @@ export class Disk {
 
   /** `localStorage` of a page. `tell` lets the other tabs know, never the one that wrote. */
   localStorage(client: Client, tell: (key: string, newValue: string | null, oldValue: string | null) => void) {
+    const { local } = this;
     return {
+      get length() {
+        return local.size;
+      },
+      key: (i: number) => [...local.keys()][i] ?? null,
       getItem: (key: string) => this.local.get(key) ?? null,
       setItem: (key: string, value: string) => {
         const old = this.local.get(key) ?? null;
