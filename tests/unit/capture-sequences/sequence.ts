@@ -225,7 +225,7 @@ const seconds = (ms: number) => (ms < 1000 ? `${ms} ms` : `${ms / 1000} s`);
 /** The number and the steps, for whoever has to repeat it by hand. */
 export function tell({ number, phone, slowStorage, slowSignal, steps }: Sequence, { broken, told }: Result): string {
   const lines = steps.slice(0, told.length).flatMap((step, i) => (told[i] ? [`${step.tab ? "In tab 2, " : ""}${told[i]}${broken?.during === "step" && i === told.length - 1 ? "" : `; ${seconds(step.wait)} go by`}`] : []));
-  if (broken?.during === "end") lines.push("everything works again, Coti is closed and opened once more");
+  if (broken?.during === "end") lines.push("at the end: everything works again, and Coti is closed and opened once more");
   return [
     broken ? `Sequence ${number}: ${broken.token || "Coti"} ${broken.what}. ${broken.detail}` : `Sequence ${number}: nothing is lost.`,
     `On a ${phone ? "phone" : "computer"}${slowStorage ? ", slow to save" : ""}${slowSignal ? ", with a slow signal" : ""}:`,
