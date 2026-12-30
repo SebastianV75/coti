@@ -11,7 +11,12 @@ import { ACTIONS, run, sequenceOf, shrink, tell } from "./capture-sequences/sequ
  *
  *   COTI_SEQUENCE=<number>   only that one, and tells its steps
  *   COTI_SEQUENCES=<count>   from 1 to that many, about 70 ms each
- *   COTI_ISSUE=<number>      with either of them: does not leave out that known error, to see it or to fix it
+ *   COTI_FROM=<number>       with COTI_SEQUENCES: starts at that number instead of 1
+ *   COTI_ISSUE=<number>      with COTI_SEQUENCE or COTI_SEQUENCES: does not leave out that known error, to see it or to fix it
+ *
+ * One process uses one core. For 8,000 sequences, 8 processes with 1,000 each; it fails if any of them does:
+ *
+ *   seq 1 1000 7001 | xargs -P 8 -I '{}' env COTI_FROM='{}' COTI_SEQUENCES=1000 pnpm exec vitest run tests/unit/capture-sequences.test.ts
  */
 /** A number that is not one would leave the test without anything to check. */
 function given(name: string): number | null {
@@ -24,6 +29,7 @@ const ONLY = given("COTI_SEQUENCE") ?? 0;
 const LEFT_OUT = KNOWN_ERRORS.filter((e) => e.issue !== given("COTI_ISSUE"));
 const DEFAULT_COUNT = 200;
 const COUNT = given("COTI_SEQUENCES") ?? DEFAULT_COUNT;
+const FROM = given("COTI_FROM") ?? 1;
 
 /** Every one of these has to happen in the default sequences, or they no longer test what they say. */
 const SITUATIONS = [
@@ -61,9 +67,9 @@ describe("what is captured is not lost without a warning", () => {
     console.log(tell(sequence, result));
   }, 120_000);
 
-  it.runIf(!ONLY)(`${COUNT} sequences`, async () => {
+  it.runIf(!ONLY)(`${COUNT} sequences${FROM > 1 ? ` from ${FROM}` : ""}`, async () => {
     const seen = new Map<string, number>();
-    for (let number = 1; number <= COUNT; number++) {
+    for (let number = FROM; number < FROM + COUNT; number++) {
       const result = await run(sequenceOf(number), LEFT_OUT);
       if (result.broken) {
         const shortest = await shrink(sequenceOf(number), LEFT_OUT);
@@ -71,7 +77,7 @@ describe("what is captured is not lost without a warning", () => {
       }
       for (const [what, times] of result.seen) seen.set(what, (seen.get(what) ?? 0) + times);
     }
-    if (COUNT >= DEFAULT_COUNT) expect(SITUATIONS.filter((what) => !seen.has(what)), "Never happened: change the chances in sequence.ts").toEqual([]);
+    if (FROM === 1 && COUNT >= DEFAULT_COUNT) expect(SITUATIONS.filter((what) => !seen.has(what)), "Never happened: change the chances in sequence.ts").toEqual([]);
     if (process.env.COTI_SEQUENCES) console.log([...seen].sort(([, a], [, b]) => a - b).map(([what, times]) => `${times} × ${what}`).join("\n"));
   }, Math.max(120_000, COUNT * 1000));
 
