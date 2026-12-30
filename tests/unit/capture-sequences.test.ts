@@ -81,6 +81,17 @@ describe("what is captured is not lost without a warning", () => {
     if (process.env.COTI_SEQUENCES) console.log([...seen].sort(([, a], [, b]) => a - b).map(([what, times]) => `${times} × ${what}`).join("\n"));
   }, Math.max(120_000, COUNT * 1000));
 
+  // It takes thousands of random sequences to tap in the few milliseconds between the draft arriving and being painted.
+  it.runIf(!ONLY)("tapping to record as the voice note of the draft arrives does not record over it", async () => {
+    const step = { tab: 0, wait: 500, answer: "works" } as const;
+    const { broken, told } = await run({
+      number: 6786, phone: true, slowStorage: false, slowSignal: false,
+      steps: [{ ...step, wait: 8000, seed: 499943304, kind: "record" }, { ...step, seed: 1174676752, kind: "close" }, { ...step, seed: 197963229, kind: "record" }],
+    }, []);
+    expect(told.at(-1)).toContain("Grabar nota de voz");
+    expect(broken).toBeNull();
+  });
+
   it.runIf(!ONLY)("the same number does the same things in the same order", async () => {
     for (const number of [3, 24, 33]) {
       const [once, again] = [await run(sequenceOf(number)), await run(sequenceOf(number))];
