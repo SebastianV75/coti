@@ -1039,6 +1039,22 @@ describe("from the draft to the outbox", () => {
       expect([...disk.keys()]).toEqual([]);
     });
 
+    it("the voice note another tab had recorded for it stays on the phone, refused", async () => {
+      const { capture, outbox } = await loadBoth();
+      await capture.saveCapture(captured);
+      const audio = new Blob(["voz"], { type: "audio/webm" });
+      const key = capture.keyOf(draft);
+      disk.set(`outbox/b1/${key}`, { ...draft, key, createdAt: 1, audio, seconds: 4, withoutVoice: true });
+      server.mockResolvedValueOnce(answer(400, { error: "No se pudo armar." }));
+      expect((await generate({ capture, outbox }, draft)).key).toBe(key);
+      capture.returnToDraft({ ...draft, key });
+      await capture.saveCapture(captured);
+      await capture.saveCapture({ note: "Otra cosa" });
+      expect(disk.get(`outbox/b1/${key}`)).toMatchObject({ audio });
+      const again = await loadBoth();
+      await vi.waitFor(() => expect(again.outbox.getPending()).toMatchObject([{ key, audio, failure: { message: "No se pudo armar." } }]));
+    });
+
     it("sent again before it is saved as a draft, it is not deleted", async () => {
       const { outbox, capture, key } = await refused();
       refuses = (k) => k.startsWith("draft/");

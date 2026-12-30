@@ -276,9 +276,16 @@ export async function discard(key: string): Promise<void> {
  * as a draft does both in one write, so that there is always a copy.
  */
 export function takeBack(key: string): DraftKeys {
+  const [business, item] = [owner, items.find((i) => i.key === key)];
   const copy = forget(key);
   update(items.filter((i) => i.key !== key));
-  return copy;
+  return (saved) => {
+    const record = business && recordKey(business, key);
+    const recorded = saved.find(([k]) => k === record)?.[1] as Shipment | undefined;
+    // The voice note of another tab (see `send`) is not going back to this form: the phone keeps it, with its refusal.
+    if (!business || !recorded?.audio || item?.audio) return copy(saved);
+    return copy(saved).filter((k) => k !== record && k !== failureKey(business, key));
+  };
 }
 
 /** It is not a shipment any more. Returns what the phone has of it. */
