@@ -39,7 +39,8 @@
     "150": { "grupo": "cliente", "frase": "Agregar «Sra.» al nombre ya no borra el mensaje que escribió la IA" },
     "151": { "grupo": "guardado", "frase": "Lo guardado en el teléfono ya no se esconde y la nota enviada no vuelve" },
     "154": { "grupo": "extras", "frase": "El cliente ve y acepta cada extra en su mismo link" },
-    "171": { "grupo": "extras", "frase": "El contratista cobra un extra desde la cotización aceptada y ve el saldo nuevo antes de mandarlo" }
+    "171": { "grupo": "extras", "frase": "El contratista cobra un extra desde la cotización aceptada y ve el saldo nuevo antes de mandarlo" },
+    "192": { "grupo": "guardado", "frase": "Un extra a medio escribir ya no se borra por escribir otro o por usar dos pestañas" }
   },
   "ramas": {
     "refactor/capture-single-owner": { "frase": "Pruebas listas para juntar en un solo lugar lo que se captura en «Nueva cotización»" },

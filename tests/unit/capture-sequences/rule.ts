@@ -1,6 +1,5 @@
 import { tokensIn, type Browser, type Page, type Tab } from "./browser";
 import type { KnownError } from "./known-errors";
-import type { Shown } from "./page";
 import type { Client } from "./storage";
 
 /*
@@ -41,8 +40,6 @@ type Fact =
   | "unread"
   /** When its page left that screen or closed, it was in a quote already sent that the phone had not saved as such. */
   | "only in a sent quote"
-  /** A form that the person filled in before hearing it replaced this one, which was there from before. */
-  | "written over"
   /** It was written while the page waited for the server to sign it out. */
   | "signing out"
   /** Its page closed after deleting the sent copy that it brought back to the form, and before saving it as a draft. */
@@ -112,8 +109,6 @@ export class Ledger {
   readonly things = new Map<string, Thing>();
   /** What is left in the closed sheet of an extra: it is there when the sheet opens again. */
   readonly closedSheets = new Map<Page, Set<string>>();
-  /** Pages where the last extra began to be written before hearing from the phone what it had, and in which screen. */
-  private readonly wroteEarly = new Map<Page, Shown>();
   /** Voice notes being recorded while the app says that closing loses them: also what is still to be recorded. */
   private readonly warnedVoices = new Set<Page["recorder"]>();
   /** Tabs where the person emptied the form and the phone has not heard yet, and since when that page was open. */
@@ -134,16 +129,6 @@ export class Ledger {
     const facts = new Set<Fact>(early ? ["early"] : []);
     if (this.browser().network.flights.some((f) => f.page === page && f.url === "/api/acceso/salir")) facts.add("signing out");
     this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, back: null, without: null, unfinished: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
-  }
-
-  /** The person begins to write in `page`. Whether it was before the page heard from the phone. */
-  writes(page: Page): boolean {
-    const early = !this.hasRead(page);
-    if (extraFieldOf(page)) {
-      if (early) this.wroteEarly.set(page, page.shown);
-      else if (this.wroteEarly.get(page) !== page.shown) this.wroteEarly.delete(page);
-    }
-    return early;
   }
 
   private each(tokens: Iterable<string>, change: (thing: Thing) => void) {
@@ -263,7 +248,6 @@ export class Ledger {
         }
         const unseen = [...(page && !its.has(token) ? [page] : []), ...[...authors].filter((author) => !t.writtenIn.has(author))];
         if (unseen.some((p) => [...t.savedIn].some(([other, at]) => other !== p.tab && since(p) <= at))) t.replaced = kind;
-        if (kind === "unsaved" && page && this.wroteEarly.has(page)) t.facts.add("written over");
       });
     }
     this.each(saved, (t) => void t.savedIn.set(tab, clock.now));
@@ -321,7 +305,7 @@ export class Ledger {
   }
 
   /** Whether `page` has heard from the phone what its screen had left halfway. */
-  private hasRead = (page: Page) => this.browser().disk.answered.get(page)?.has(page.shown.route === "/nueva" ? "draft/" : "unsaved/") ?? false;
+  hasRead = (page: Page) => this.browser().disk.answered.get(page)?.has(page.shown.route === "/nueva" ? "draft/" : "unsaved/") ?? false;
 
   /** `page` is about to show another screen. */
   leaving(page: Page) {
