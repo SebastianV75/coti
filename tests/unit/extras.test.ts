@@ -6,7 +6,7 @@ import { getDb } from "@/lib/db/client";
 import { quoteExtras, quotes } from "@/lib/db/schema";
 import { calculateDeposit } from "@/lib/deposit";
 import { duplicateQuote } from "@/lib/duplicate-quote";
-import { countsInBalance, extraState, MAX_EXTRAS, newExtra } from "@/lib/extras";
+import { countsInBalance, EXTRA_TOTAL_MAX, extraState, MAX_EXTRAS, newExtra } from "@/lib/extras";
 import * as store from "@/lib/extras-store";
 import { acceptExtraVerbally, cancelExtra, createExtra, listExtras, removeExtra, type ChangedExtra } from "@/lib/extras-store";
 import { reminderMessage } from "@/lib/follow-up";
@@ -91,6 +91,22 @@ describe("the account", () => {
     expect(reminderMessage(quote, "https://x.mx/p")).toContain("$6,720.00");
     expect(receivedOf(quote)).toBe(5220);
     expect(receivedOf({ ...quote, status: "closed" })).toBe(11940);
+  });
+
+  it("accepts the exact maximum extra amount and splits its IVA to the cent", () => {
+    // 1,000,000 / 1.16 = 862,068.9655... -> base 862,068.97, iva 137,931.03
+    expect(newExtra({ concept: "Obra completa", total: EXTRA_TOTAL_MAX })).toEqual({
+      concept: "Obra completa",
+      base: 862068.97,
+      iva: 137931.03,
+      total: 1_000_000,
+    });
+    expect(newExtra({ concept: "Ajuste mínimo", total: 0.01 })).toEqual({
+      concept: "Ajuste mínimo",
+      base: 0.01,
+      iva: 0,
+      total: 0.01,
+    });
   });
 
   it("rejects a concept or an amount that cannot be used", async () => {

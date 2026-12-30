@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { discounted, discountProblem, fullTotal, roundTotals, savings } from "@/lib/discount";
+import { discounted, discountProblem, fullTotal, roundTotals, savings, splitIva } from "@/lib/discount";
 import { calculateTotals } from "@/lib/pricing";
 import { estimatedProfit, forClient, lossText } from "@/lib/profit";
 import { quoteMessage } from "@/lib/client/send";
@@ -25,6 +25,19 @@ describe("discount", () => {
 
   it("a fixed deposit never exceeds the discounted total", () => {
     expect(calculateTotals([{ total: 1000 }], { type: "amount", value: 900 }, { type: "total", value: 500 }).deposit).toBe(500);
+  });
+
+  it("splitIva gives the odd cent to IVA so base + iva equals the agreed total", () => {
+    // 15,000 / 1.16 = 12,931.03448... -> base 12,931.03, iva 15,000 - 12,931.03 = 2,068.97
+    expect(splitIva(15000)).toEqual({ base: 12931.03, iva: 2068.97 });
+  });
+
+  it("ignores a discount that would drop the total to zero or below", () => {
+    // Subtotal 1,000 -> IVA 160, full total 1,160.
+    expect(discounted(1000, { type: "amount", value: 1160 })).toEqual({ discount: 0, iva: 160, total: 1160 });
+    expect(discounted(1000, { type: "total", value: 0 })).toEqual({ discount: 0, iva: 160, total: 1160 });
+    expect(discounted(1000, { type: "amount", value: 1200 })).toEqual({ discount: 0, iva: 160, total: 1160 });
+    expect(discounted(1000, { type: "total", value: 1160 })).toEqual({ discount: 0, iva: 160, total: 1160 });
   });
 
   it("always adds up to the cent, and the IVA is never more than one cent away from 16 %", () => {

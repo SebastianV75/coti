@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "@/lib/catalog";
+import { calculateDeposit } from "@/lib/deposit";
 import {
   OUTSIDE_CATALOG,
   standardMessage,
@@ -53,6 +54,8 @@ describe("unidades", () => {
     expect(canonUnit("Metros cuadrados")).toBe("m²");
     expect(canonUnit("mts lineales")).toBe("ml");
     expect(canonUnit("cm")).toBe("cm");
+    expect(canonUnit("cm2")).toBe("cm²");
+    expect(canonUnit("centímetros cuadrados")).toBe("cm²");
     expect(canonUnit("pzas")).toBe("pieza");
     expect(canonUnit("metros")).toBe("metros");
     expect(canonUnit("galones")).toBeNull();
@@ -60,6 +63,8 @@ describe("unidades", () => {
 
   it("converts only what is safe", () => {
     expect(unitFactor("cm", "ml")).toBe(0.01);
+    expect(unitFactor("cm²", "m²")).toBe(0.0001);
+    expect(unitFactor("cm²", "ml")).toBeNull();
     expect(unitFactor("metros", "m²")).toBe(1);
     expect(unitFactor("metros", "ml")).toBe(1);
     expect(unitFactor("pieza", "punto")).toBe(1);
@@ -101,6 +106,14 @@ describe("priceConcepts", () => {
     const r = priceConcepts([{ id: "imp-grietas", quantity: 350, unit: "cm" }]);
     expect(r.items[0]).toMatchObject({ quantity: 3.5, unit: "ml", total: 3.5 * price("imp-grietas") });
     expect(r.settings[0]).toContain("350 cm → 3.5 ml");
+  });
+
+  it("converts square centimeters to square meters by dividing by 10,000", () => {
+    const catalog = [{ id: "muro", category: "Pintura", concept: "Pintura interior", unit: "m²", price: 120 }];
+    // 25,000 cm² / 10,000 = 2.5 m²; 2.5 × $120 = $300.00
+    const r = priceConcepts([{ id: "muro", quantity: 25_000, unit: "cm²" }], { catalog });
+    expect(r.items[0]).toMatchObject({ quantity: 2.5, unit: "m²", unitPrice: 120, total: 300 });
+    expect(r.settings).toEqual(["25,000 cm² → 2.5 m² (Pintura interior)"]);
   });
 
   it("incompatible units are not quoted: they stay to confirm", () => {
@@ -287,6 +300,26 @@ describe("quote calculations", () => {
     // A fixed amount greater than the total stays at the total.
     expect(calculateTotals([{ total: 1000 }], { type: "amount", value: 5000 }).deposit).toBe(1160);
     expect(calculateTotals([], { type: "amount", value: 500 })).toEqual({ subtotal: 0, discount: 0, iva: 0, total: 0, deposit: 0 });
+    // 1000.01 + 160.00 IVA = 1160.01; 50% = 580.005 -> rounds to 580.01; 33% = 382.8033 -> rounds to 382.80.
+    expect(calculateTotals([{ total: 1000.01 }], { type: "percent", value: 50 })).toEqual({
+      subtotal: 1000.01,
+      discount: 0,
+      iva: 160,
+      total: 1160.01,
+      deposit: 580.01,
+    });
+    expect(calculateTotals([{ total: 1000.01 }], { type: "percent", value: 33 }).deposit).toBe(382.8);
+  });
+
+  it("calculateDeposit rounds percentage and fixed deposits to cents and caps fixed amounts at the total", () => {
+    // 1000.01 × 50% = 500.005 -> 500.01
+    expect(calculateDeposit(1000.01, { type: "percent", value: 50 })).toBe(500.01);
+    // 1450.59 × 33% = 478.6947 -> 478.69
+    expect(calculateDeposit(1450.59, { type: "percent", value: 33 })).toBe(478.69);
+    // 333.33 × 30% = 99.999 -> 100
+    expect(calculateDeposit(333.33, { type: "percent", value: 30 })).toBe(100);
+    expect(calculateDeposit(1000, { type: "amount", value: 250.005 })).toBe(250.01);
+    expect(calculateDeposit(1000, { type: "amount", value: 1500 })).toBe(1000);
   });
 });
 
