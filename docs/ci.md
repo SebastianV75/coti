@@ -6,7 +6,7 @@ PR that introduced this layout is attached to that PR (#60).
 | Workflow | Runs on | What |
 |---|---|---|
 | [`ci.yml`](../.github/workflows/ci.yml) | PR to `dev` or `main`; called by `image.yml` when what it publishes or what reached `dev` did not pass it yet | Typecheck and lint, unit tests and build, in parallel. Next's `.next/cache` is cached |
-| [`e2e-smoke.yml`](../.github/workflows/e2e-smoke.yml) | PR to `dev` that touches something the app loads; by hand | The tests tagged `@smoke`, only the `mobile` project |
+| [`e2e-smoke.yml`](../.github/workflows/e2e-smoke.yml) | PR to `dev`; by hand | The tests tagged `@smoke`, only the `mobile` project. Skipped when the PR changes nothing the app loads |
 | [`e2e.yml`](../.github/workflows/e2e.yml) | PR to `main`; called by `image.yml` on push to `main`, unless already passed; by hand | One build, then every test of both projects in 6 shards |
 | [`image.yml`](../.github/workflows/image.yml) | Push to `main`; PR from `dev` to `main`; by hand on `dev` | CI (+ E2E on `main`), unless already passed → image → Coolify |
 | `image.yml` | Push to `dev` | CI, unless already passed. No image |
@@ -17,14 +17,54 @@ PR that introduced this layout is attached to that PR (#60).
 - `Pruebas E2E (Playwright)` → job `e2e` of `e2e.yml`. It is the **last** job: it needs every shard and fails if any of them did not succeed.
   Shard jobs are called `E2E <project> <n>` and the build `E2E build`; none of them is required on its own.
 
+## `dev`: required checks and merging
+
+These are repository settings, not something a workflow does.
+
+- Required checks, also for admins. Do not rename them without updating the protection:
+  - `Typecheck, lint, unit tests y build` → job `checks` of `ci.yml`.
+  - `Humo E2E requerido` → job `gate` of `e2e-smoke.yml`. It passes when the smoke tests passed, or when the PR did not need
+    them. `Humo E2E (Playwright)`, the job that runs them, is not required on its own.
+- The branch must be up to date with `dev`: two PRs that pass separately can break together. Automatic merge does not update
+  it, so whoever opened the PR runs `gh pr update-branch <n>` until it is merged. A workflow does not do it: the runs
+  started by a push made with `GITHUB_TOKEN` wait for someone to approve them.
+- Review conversations must be resolved.
+- This also rejects a direct push to `dev` of a commit without the two checks.
+
+### Automatic merge
+
+The author turns it on, after reading the full diff and CodeRabbit's comments. CodeRabbit is not a required check, so wait
+for its review first: the merge does not. Changes to money, stored data or permissions also wait for the review of another
+agent. Never on a PR to `main`.
+
+```sh
+gh pr merge <n> --auto --merge --match-head-commit <sha>
+```
+
+`<sha>` is the last commit you read. If everything is already met, this merges right away. `--match-head-commit` is only
+checked at that moment: what someone with write access pushes later is merged too once it is green. Before pushing a change
+you have not read through, turn it off with `gh pr merge <n> --disable-auto`.
+
+### Undoing these settings
+
+Before them, `dev` had no protection and the repository had `allow_auto_merge` off. First turn automatic merge off on every
+open PR that has it, so none merges while the protection is being removed:
+
+```sh
+gh pr list --base dev --limit 1000 --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | .number'
+gh pr merge <n> --disable-auto   # for each number listed
+gh api -X PATCH repos/SebastianV75/coti -F allow_auto_merge=false
+gh api -X DELETE repos/SebastianV75/coti/branches/dev/protection
+```
+
 ## Smoke tests
 
 Add `{ tag: "@smoke" }` to a test (`test("title", { tag: "@smoke" }, async ...)`) or to a `describe`. Run them with `pnpm test:e2e:smoke`.
 Keep them to the paths whose breakage blocks someone: sign-up, creating, sending and accepting a quote, prices, the client link,
 and the no-console-errors walk. The whole smoke run must stay under ~4 minutes in CI.
 
-A PR that only touches the `paths-ignore` of `e2e-smoke.yml` skips them. Before adding a path there, check that the app, its build and
-`e2e/` do not use it. The build still type-checks `evals/` and `tests/unit/`; the `Build` job of `ci.yml` covers that on every PR.
+A PR that only touches what [`smoke-needed.mjs`](../.github/scripts/smoke-needed.mjs) ignores skips them. Before adding a path there,
+check that the app, its build and `e2e/` do not use it. The build still type-checks `evals/` and `tests/unit/`; the `Build` job of `ci.yml` covers that on every PR.
 
 ## Full E2E
 
