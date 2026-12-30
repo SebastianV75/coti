@@ -1,16 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { HistoryIcon, TriangleAlertIcon } from "lucide-react";
 import { EXAMPLE_MEDIA } from "@/components/new-quote/example";
 import AgentConsole from "@/components/new-quote/AgentConsole";
 import ConfirmDiscard from "@/components/new-quote/ConfirmDiscard";
 import ExampleCoupon from "@/components/new-quote/ExampleCoupon";
+import OtherDrafts from "@/components/new-quote/OtherDrafts";
 import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { afterWord, draftReadState, draftRestored, dropUnfinished, EMPTY, joinNotes, keepDraftUnread, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import {
+  afterWord,
+  discardOtherDraft,
+  draftReadState,
+  draftRestored,
+  dropUnfinished,
+  EMPTY,
+  findOtherDrafts,
+  getNoOtherDrafts,
+  getOtherDrafts,
+  joinNotes,
+  keepDraftUnread,
+  openOtherDraft,
+  readCapture,
+  readDraft,
+  saveCapture,
+  subscribeOtherDrafts,
+  type Draft,
+  type OtherDraft,
+} from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
@@ -209,6 +229,21 @@ export default function NewQuote({ business, initialExample }: { business: strin
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [draftState, canLoadDraft]);
 
+  // The drafts of other tabs. They change while this screen is not in front.
+  const otherDrafts = useSyncExternalStore(subscribeOtherDrafts, getOtherDrafts, getNoOtherDrafts);
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") void findOtherDrafts();
+    };
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, []);
+  const editOther = ({ slot }: OtherDraft) =>
+    void openOtherDraft(slot).then((draft) => {
+      if (draft && mountedRef.current) applyDraftRef.current(draft);
+    });
+
   useEffect(() => {
     if (phase !== "done") return;
     // The ticket has to be seen coming out: the fixed console is taller than the
@@ -339,6 +374,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             </ConfirmDiscard>
           </Alert>
         )}
+        <OtherDrafts drafts={otherDrafts} canEdit={canLoadDraft} onEdit={editOther} onDiscard={(draft) => void discardOtherDraft(draft)} />
         {draftState === "waiting" && !handedOff && (
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />

@@ -61,31 +61,45 @@ let onErased = () => {};
 /** What to do when another tab deleted the work and this page tried to save it again. */
 export const whenErased = (react: () => void) => void (onErased = react);
 
+type Entries = [key: string, value: unknown][];
+
 /**
  * Saves everything or nothing. `undefined` deletes the key. The mark is read in the same transaction: whatever a page
  * from before the deletion tries to save is refused, no matter when it learns about it.
  */
-export function write(entries: [key: string, value: unknown][]): Promise<void> {
+export const write = (entries: Entries): Promise<void> => transaction("readwrite", (store) => put(store, () => entries));
+
+/**
+ * The same, but what to save is decided with what the phone has under `prefix`, without the prefix, in one step: another
+ * tab may be writing there.
+ */
+export function rewrite(prefix: string, decide: (saved: Entries) => Entries): Promise<void> {
   return transaction("readwrite", (store) => {
-    const current = store.get(ERASED);
-    current.onsuccess = () => {
-      started ??= { mark: current.result };
+    const saved = list(store, prefix);
+    return put(store, () => decide(saved()));
+  });
+}
+
+function put(store: IDBObjectStore, entriesOf: () => Entries) {
+  const current = store.get(ERASED);
+  current.onsuccess = () => {
+    started ??= { mark: current.result };
+    try {
+      const entries = entriesOf();
       if (started.mark !== current.result && entries.some(([, value]) => value !== undefined)) {
         store.transaction.abort();
         onErased();
         return;
       }
-      try {
-        for (const [key, value] of entries) {
-          if (value === undefined) store.delete(key);
-          else store.put(value, key);
-        }
-      } catch {
-        store.transaction.abort();
+      for (const [key, value] of entries) {
+        if (value === undefined) store.delete(key);
+        else store.put(value, key);
       }
-    };
-    return () => undefined;
-  });
+    } catch {
+      store.transaction.abort();
+    }
+  };
+  return () => undefined;
 }
 
 /** Deletes the key only if what it has now is `same`, in one step: another form may be writing there. */
@@ -100,6 +114,13 @@ export function removeIf(key: string, same: (value: unknown) => boolean): Promis
 }
 
 const startingWith = (prefix: string) => IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+/** Asks for what is under `prefix`. The result can be used once the phone has answered. */
+function list(store: IDBObjectStore, prefix: string): () => Entries {
+  const range = startingWith(prefix);
+  const keys = store.getAllKeys(range);
+  const values = store.getAll(range);
+  return () => keys.result.map((key, i) => [String(key).slice(prefix.length), values.result[i]]);
+}
 
 /** Deletes at once everything under those prefixes, and keeps the other tabs from saving it again. */
 export async function erase(prefixes: string[]): Promise<void> {
@@ -121,15 +142,13 @@ export async function erase(prefixes: string[]): Promise<void> {
 }
 
 /** What is saved under the keys that start with `prefix`, without the prefix. */
-export function readAll(prefix: string): Promise<[key: string, value: unknown][]> {
+export function readAll(prefix: string): Promise<Entries> {
   return transaction("readonly", (store) => {
-    const range = startingWith(prefix);
-    const keys = store.getAllKeys(range);
-    const values = store.getAll(range);
+    const saved = list(store, prefix);
     const current = store.get(ERASED);
     return () => {
       started ??= { mark: current.result };
-      return keys.result.map((key, i) => [String(key).slice(prefix.length), values.result[i]]);
+      return saved();
     };
   });
 }

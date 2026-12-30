@@ -21,9 +21,6 @@ const notKept = ({ facts, writtenIn, at }: Thing, { disk }: Browser) => facts.ha
 export const KNOWN_ERRORS: readonly KnownError[] = [
   // Two tabs with the form of an extra of the same quote: one deletes what the other wrote.
   { issue: 172, loses: (thing) => isExtra(thing) && thing.replaced === "unsaved" },
-  // Two tabs in "Nueva cotización" share one draft: what one saves or sends deletes what only the other has. It also
-  // deletes the key saved with it, and then the same quote can be made twice.
-  { issue: 182, loses: (thing) => thing.replaced === "draft", copies: ({ facts }) => facts.has("lost its key") },
   // The form of an extra does not say that the phone is not keeping what is written.
   { issue: 183, loses: (thing, browser) => isExtra(thing) && !thing.stored && (thing.facts.has("unread") || notKept(thing, browser)) },
   // The phone does not save the draft and no screen says so: while recording, after leaving or on opening.
@@ -56,13 +53,6 @@ export const EXAMPLES: Record<number, Sequence> = {
       { tab: 0, wait: 500, seed: 855936324, answer: "works", kind: "extra" },
       { tab: 1, wait: 500, seed: 1178691303, answer: "works", kind: "extra" },
       { tab: 0, wait: 500, seed: 1430043382, answer: "works", kind: "extra" },
-    ],
-  },
-  182: {
-    number: 33, phone: true, slowStorage: false, slowSignal: false,
-    steps: [
-      { tab: 0, wait: 500, seed: 1111353883, answer: "works", kind: "record" },
-      { tab: 1, wait: 500, seed: 108497967, answer: "works", kind: "record" },
     ],
   },
   183: {

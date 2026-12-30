@@ -5,7 +5,7 @@ import { hydrateRoot } from "react-dom/client";
 import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import NewQuote from "@/components/new-quote/NewQuote";
-import { readCapture } from "@/components/new-quote/capture";
+import { getOtherDrafts, readCapture } from "@/components/new-quote/capture";
 import Offline from "@/components/Offline";
 import ChargeExtra from "@/components/quote-actions/ChargeExtra";
 import SignOutButton from "@/components/SignOutButton";
@@ -54,6 +54,6 @@ export function start(root: Element, first: Shown, router: AppRouterInstance) {
     /** As a transition, like Next's router: what changed on this screen before is painted first. */
     show: (next: Shown) => startTransition(() => change(next)),
     /** What the page holds in memory even if no screen shows it now. */
-    memory: () => [readCapture("b1"), getPending()] as const,
+    memory: () => [readCapture("b1"), getPending(), getOtherDrafts()] as const,
   };
 }

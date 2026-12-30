@@ -1,6 +1,6 @@
 import { track } from "@/lib/client/analytics";
 import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
-import { erase, readAll, whenErased, write } from "@/lib/client/local-db";
+import { erase, readAll, rewrite, whenErased, write } from "@/lib/client/local-db";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
 
@@ -71,8 +71,10 @@ let flushing = false;
 /** The deletion of what this account has on the phone, while it lasts. */
 let erasing: Promise<void> | null = null;
 const inFlight = new Map<string, Promise<Outcome>>();
+/** Given what is saved under `draft/<business>/`, the keys of the draft a shipment came from. */
+type DraftKeys = (saved: [key: string, value: unknown][]) => string[];
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
-const backups = new Map<string, string[]>();
+const backups = new Map<string, DraftKeys>();
 const listeners = new Set<() => void>();
 /** The phone has not given back what this business left saved. */
 let unread = false;
@@ -207,18 +209,19 @@ export const forgetBackup = (key: string) => void backups.delete(key);
 export function send(
   business: string,
   shipment: Shipment,
-  draftKeys: string[] = [],
+  draftKeys?: DraftKeys,
   follow: ((progress: AgentProgress) => void) | null = null
 ): Promise<Outcome> {
   owner ??= business;
   foreground = shipment.key;
   onProgress = follow;
   update([...items.filter((i) => i.key !== shipment.key), { ...shipment, sending: true }]);
-  backups.set(shipment.key, draftKeys);
+  if (draftKeys) backups.set(shipment.key, draftKeys);
+  else forgetBackup(shipment.key);
   // A refused one that is generated again keeps its key.
   gone.delete(shipment.key);
-  const forgetSent = draftKeys.length > 0 ? notedSoFar(business) : null;
-  write([[recordKey(business, shipment.key), shipment], ...draftKeys.map((k): [string, undefined] => [k, undefined])]).then(
+  const forgetSent = draftKeys ? notedSoFar(business) : null;
+  rewrite(`draft/${business}/`, (saved) => [[recordKey(business, shipment.key), shipment], ...(draftKeys?.(saved) ?? []).map((k): [string, undefined] => [k, undefined])]).then(
     () => {
       forgetBackup(shipment.key);
       forgetSent?.();
@@ -240,10 +243,11 @@ export function release() {
  * closes or reloads, the quote would come back.
  */
 export async function discard(key: string): Promise<void> {
-  const keys = [...(owner ? [recordKey(owner, key), failureKey(owner, key)] : []), ...(backups.get(key) ?? [])];
+  const keys = owner ? [recordKey(owner, key), failureKey(owner, key)] : [];
+  const backup = backups.get(key);
   backups.delete(key);
   gone.add(key);
-  await write(keys.map((k) => [k, undefined])).catch(() => {});
+  await rewrite(`draft/${owner}/`, (saved) => [...keys, ...(backup?.(saved) ?? [])].map((k) => [k, undefined])).catch(() => {});
   update(items.filter((i) => i.key !== key));
 }
 
@@ -448,7 +452,7 @@ export async function localWork(): Promise<{ pending: number; unsaved: number; d
   return {
     pending: items.length,
     unsaved: items.filter((i) => i.unsaved).length,
-    draft: Boolean(draft?.some(([field]) => ["photos", "audio", "note"].includes(field))),
+    draft: Boolean(draft?.some(([key]) => ["photos", "audio", "note"].includes(key.split("/").at(-1)!))),
     unread: !read || !draft,
   };
 }

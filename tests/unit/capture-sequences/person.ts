@@ -199,15 +199,15 @@ const generate: Action = async (d) => {
 };
 
 /** The quotes waiting, with their notice on the screen. */
-function pendingOf(page: Page): { item: Record<string, unknown>; notice: Element }[] {
-  const items = (page.started?.memory()[1] ?? []) as unknown as Record<string, unknown>[];
-  const notices = [...page.document.querySelectorAll('[aria-label="Cotizaciones por mandar"] > *')];
+export function pendingOf(page: Page, drafts = false): { item: Record<string, unknown>; notice: Element }[] {
+  const items = (page.started?.memory()[drafts ? 2 : 1] ?? []) as unknown as Record<string, unknown>[];
+  const notices = [...page.document.querySelectorAll(`[aria-label="${drafts ? "Otros borradores" : "Cotizaciones por mandar"}"] > *`)];
   return items.length === notices.length ? items.map((item, i) => ({ item, notice: notices[i] })) : [];
 }
 async function onPending(d: Doing, name: string) {
   const page = await on(d, "/nueva");
   if (!page || !(await ready(d.browser, page))) return null;
-  const options = pendingOf(page).flatMap(({ item, notice }) => {
+  const options = [...pendingOf(page), ...pendingOf(page, true)].flatMap(({ item, notice }) => {
     const target = button(page, name, notice);
     return target ? [{ page, item, target }] : [];
   });
@@ -224,7 +224,8 @@ const retry: Action = async (d) => {
 const edit: Action = async (d) => {
   const found = await onPending(d, "Volver a editar");
   if (!found) return null;
-  d.ledger.returned(tokensIn(found.item));
+  // Another draft was never sent: it only changes place.
+  if ("key" in found.item) d.ledger.returned(tokensIn(found.item));
   await tap(d, found.page, found.target);
   return "taps “Volver a editar”";
 };
@@ -238,7 +239,7 @@ const discard: Action = async (d) => {
   if (!confirm) return null;
   d.ledger.discarded(tokensIn(found.item));
   await tap(d, found.page, confirm);
-  return `discards the quote with ${[...tokensIn(found.item)].join(", ")}`;
+  return `discards the ${"key" in found.item ? "quote" : "draft"} with ${[...tokensIn(found.item)].join(", ")}`;
 };
 
 const withoutVoice: Action = async (d) => {

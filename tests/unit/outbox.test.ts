@@ -16,6 +16,15 @@ let stuck = false;
 /** The mark of the last deletion on the phone, and the one this load of the page started with. */
 let phoneMark: string | undefined;
 let started: { mark: string | undefined } | undefined;
+async function save(entriesOf: () => [string, unknown][]) {
+  if (stuck) return new Promise<void>(() => {});
+  started ??= { mark: phoneMark };
+  const entries = entriesOf();
+  // Everything or nothing, like an IndexedDB transaction.
+  if (entries.some(([k, v]) => v !== undefined && refuses(k))) throw new DOMException("No space", "QuotaExceededError");
+  for (const [k, v] of entries) if (v === undefined) disk.delete(k);
+  else disk.set(k, v);
+}
 vi.mock("@/lib/client/local-db", () => ({
   whenErased: vi.fn(),
   pageMark: () => started && (started.mark ?? null),
@@ -25,14 +34,9 @@ vi.mock("@/lib/client/local-db", () => ({
     for (const k of [...disk.keys()]) if (prefixes.some((p) => k.startsWith(p))) disk.delete(k);
     await erased;
   },
-  write: async (entries: [string, unknown][]) => {
-    if (stuck) return new Promise<void>(() => {});
-    started ??= { mark: phoneMark };
-    // Everything or nothing, like an IndexedDB transaction.
-    if (entries.some(([k, v]) => v !== undefined && refuses(k))) throw new DOMException("No space", "QuotaExceededError");
-    for (const [k, v] of entries) if (v === undefined) disk.delete(k);
-    else disk.set(k, v);
-  },
+  write: async (entries: [string, unknown][]) => save(() => entries),
+  rewrite: async (prefix: string, decide: (saved: [string, unknown][]) => [string, unknown][]) =>
+    save(() => decide([...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]))),
   // A copy, like the browser's: changing what was read does not change what is saved.
   readAll: async (prefix: string) => {
     if (unreadable(prefix)) throw new Error("IndexedDB did not open");
@@ -143,7 +147,7 @@ describe("outbox", () => {
       await outbox.openOutbox("b1", vi.fn());
       server.mockResolvedValueOnce(streamed('{"progress":{"doing":"listen"}}\n{"progr', 'ess":{"doing":"look"}}\n', `${result}\n`));
       const heard = vi.fn();
-      expect(await outbox.send("b1", shipment("k1"), [], heard)).toMatchObject({ type: "ready", demo: true });
+      expect(await outbox.send("b1", shipment("k1"), undefined, heard)).toMatchObject({ type: "ready", demo: true });
       expect(heard.mock.calls).toEqual([[{ doing: "listen" }], [{ doing: "look" }]]);
       expect(disk.size).toBe(0);
     });
@@ -848,6 +852,95 @@ describe("from the draft to the outbox", () => {
     });
   });
 
+  describe("two jobs in two tabs", () => {
+    const notes = () => [...disk].filter(([k]) => k.startsWith("draft/") && k.endsWith("/note")).map(([, r]) => (r as { value: string }).value);
+    async function twoTabs() {
+      const [one, two] = [await loadBoth(), await loadBoth()];
+      await one.capture.saveCapture(captured);
+      await two.capture.saveCapture({ note: "Piso de Irma" });
+      return { one, two };
+    }
+
+    it("both are on the phone, and the last one goes to the form with the other listed", async () => {
+      const { one } = await twoTabs();
+      vi.setSystemTime(Date.now() + 1000);
+      await one.capture.saveCapture({ note: "Impermeabilizar azotea y bajada" });
+      const { capture } = await loadBoth();
+      expect(await capture.readDraft()).toMatchObject({ photos: [photo], note: "Impermeabilizar azotea y bajada" });
+      expect(capture.getOtherDrafts()).toMatchObject([{ note: "Piso de Irma" }]);
+    });
+
+    it("sending one leaves the other, also when both came from the same draft", async () => {
+      const { one, two } = await twoTabs();
+      nav.onLine = false;
+      await generate(one, draft);
+      expect(notes()).toEqual(["Piso de Irma"]);
+
+      const three = await loadBoth();
+      const same = (await three.capture.readDraft())!;
+      three.capture.draftRestored();
+      await three.capture.saveCapture({ note: `${same.note}, 20 metros` });
+      await generate(two, { photos: [], audio: null, note: "Piso de Irma" });
+      expect(notes()).toEqual(["Piso de Irma, 20 metros"]);
+    });
+
+    it("opening the draft of another tab without changing it does not make a second one", async () => {
+      const one = await loadBoth();
+      await one.capture.saveCapture({ note: "Piso de Irma" });
+      const two = await loadBoth();
+      const same = (await two.capture.readDraft())!;
+      two.capture.draftRestored();
+      await two.capture.saveCapture({ note: same.note });
+      await one.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      expect(notes()).toEqual(["Piso de Irma, 20 metros"]);
+      nav.onLine = false;
+      const { key } = await generate(one, { photos: [], audio: null, note: "Piso de Irma, 20 metros" });
+      expect([...disk.keys()]).toEqual([`outbox/b1/${key}`]);
+    });
+
+    it("discarding the other one keeps what its tab wrote afterwards", async () => {
+      const { one, two } = await twoTabs();
+      await one.capture.readDraft();
+      one.capture.draftRestored();
+      await one.capture.findOtherDrafts();
+      const [other] = one.capture.getOtherDrafts();
+      vi.setSystemTime(Date.now() + 1000);
+      await two.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      await one.capture.discardOtherDraft(other);
+      expect(notes()).toContain("Piso de Irma, 20 metros");
+      await one.capture.discardOtherDraft(one.capture.getOtherDrafts()[0]);
+      expect(notes()).not.toContain("Piso de Irma, 20 metros");
+      expect(one.capture.getOtherDrafts()).toEqual([]);
+    });
+
+    it("what one tab had not finished saving does not go over the draft of the other", async () => {
+      const { two } = await twoTabs();
+      vi.setSystemTime(Date.now() + 1000);
+      stuck = true;
+      void two.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      stuck = false;
+      const { capture } = await loadBoth();
+      expect(await capture.readDraft()).toMatchObject({ note: "Piso de Irma, 20 metros" });
+      expect(capture.getOtherDrafts()).toContainEqual(expect.objectContaining({ photos: [photo], note: captured.note }));
+    });
+  });
+
+  it("a draft saved by the previous version opens whole, with its key and what was left halfway", async () => {
+    const at = { savedAt: Date.now() };
+    disk.set("draft/b1/photos", { ...at, value: [photo], id: "p1" });
+    disk.set("draft/b1/note", { ...at, value: "Impermeabilizar", id: "n1" });
+    disk.set("draft/b1/key", { ...at, value: { key: "k1", of: { photos: "p1", note: "n1" } } });
+    const first = await loadBoth();
+    const back = (await first.capture.readDraft())!;
+    expect(back).toMatchObject({ photos: [photo], note: "Impermeabilizar" });
+    expect(first.capture.keyOf(back)).toBe("k1");
+
+    local.set("coti:unfinished-draft", JSON.stringify({ business: "b1", changes: { note: { ...at, id: "n2", value: captured.note } } }));
+    expect(await (await loadBoth()).capture.readDraft()).toMatchObject({ photos: [photo], note: captured.note });
+    await vi.waitFor(() => expect(local.size).toBe(0));
+    expect([...disk.keys()].sort()).toEqual(["draft/b1/key", "draft/b1/note", "draft/b1/photos"]);
+  });
+
   it("the draft leaves the phone in the same write that saves the shipment", async () => {
     const modules = await loadBoth();
     await modules.capture.saveCapture(captured);
@@ -943,7 +1036,7 @@ describe("from the draft to the outbox", () => {
     const reloaded = await loadBoth();
     expect(reloaded.capture.keyOf((await reloaded.capture.readDraft())!)).toBe(key);
 
-    // Two tabs with the same draft: each writes only what it changes, and the phone ends up with a mix of both.
+    // Two tabs with the same draft, and each changes it: there are two drafts, whole and each with its key.
     const two = await loadBoth();
     const back = (await two.capture.readDraft())!;
     await two.capture.saveCapture({ photos: [{ file: back.photos[0], url: "blob:2" }], note: back.note });
@@ -953,9 +1046,14 @@ describe("from the draft to the outbox", () => {
     const keys = [one.capture.keyOf({ ...draft, photos: [other] }), two.capture.keyOf({ ...back, note: "Pintar la barda" })];
 
     const after = await loadBoth();
-    const mixed = (await after.capture.readDraft())!;
-    expect(mixed).toMatchObject({ photos: [other], note: "Pintar la barda" });
-    expect(keys).not.toContain(after.capture.keyOf(mixed));
+    const found = [(await after.capture.readDraft())!];
+    const [second] = after.capture.getOtherDrafts();
+    const foundKeys = [after.capture.keyOf(found[0])];
+    found.push((await after.capture.openOtherDraft(second.slot))!);
+    foundKeys.push(after.capture.keyOf(found[1]));
+    expect(found).toMatchObject([{ photos: [photo], note: "Pintar la barda" }, { photos: [other], note: captured.note }]);
+    expect(foundKeys).toEqual([keys[1], keys[0]]);
+    expect(new Set([key, ...keys]).size).toBe(3);
   });
 
   it("what was deleted from the phone does not come back from memory", async () => {
@@ -1054,9 +1152,10 @@ describe("from the draft to the outbox", () => {
     expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
     expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
 
-    // If tab A replaces the note, tab B also notices its draft is no longer on the phone.
-    await tabA.capture.saveCapture({ note: "Otro trabajo" });
-    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: true, unread: false });
+    // Another job in tab A is saved apart: the draft of tab B is still there.
+    expect(await tabA.capture.saveCapture({ note: "Otro trabajo" })).toBe(true);
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: false, unread: false });
+    expect([...disk].filter(([k]) => k.endsWith("/note")).map(([, r]) => (r as { value: string }).value)).toEqual([captured.note, "Otro trabajo"]);
 
     // If the phone fails to read during the check, it reports unread instead of claiming it is saved.
     expect(await tabB.capture.saveCapture({})).toBe(true);

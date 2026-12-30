@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { CloudUploadIcon, TriangleAlertIcon } from "lucide-react";
-import { keyOf, type Draft } from "@/components/new-quote/capture";
+import { keepKey, type Draft } from "@/components/new-quote/capture";
 import { skipVoiceOf } from "@/components/new-quote/useGenerate";
 import ConfirmDiscard from "@/components/new-quote/ConfirmDiscard";
 import { deliver, deliverWithoutVoice, discard, flush, getNonePending, getPending, subscribePending, type Pending } from "@/lib/client/outbox";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
 /** "2 fotos · voz de 16 s · “Pintar la sala…”", to tell one from another. */
-function summary({ photos, audio, seconds, note, withoutVoice }: Pending): string {
+export function summary({ photos, audio, seconds, note, withoutVoice }: Draft & Pick<Pending, "withoutVoice">): string {
   const parts: string[] = [];
   if (photos.length) parts.push(`${photos.length} ${photos.length === 1 ? "foto" : "fotos"}`);
   if (audio && !withoutVoice) parts.push(`voz de ${Math.max(seconds, 1)} s`);
@@ -92,7 +92,8 @@ export default function PendingQuotes({
                     size="sm"
                     className="h-11"
                     onClick={() => {
-                      if (item.withoutVoice) skipVoiceOf(keyOf(item));
+                      keepKey(item);
+                      if (item.withoutVoice) skipVoiceOf(key);
                       onEdit(item);
                       void discard(key);
                     }}
