@@ -48,6 +48,8 @@ async function transaction<T>(mode: IDBTransactionMode, work: (store: IDBObjectS
   });
 }
 
+type Entries = [key: string, value: unknown][];
+
 /** Changes every time someone deletes their work. A page that started before that has the deleted work in memory. */
 const ERASED = "erased";
 /** The mark this page started with. Undefined until something is read or saved. */
@@ -61,45 +63,46 @@ let onErased = () => {};
 /** What to do when another tab deleted the work and this page tried to save it again. */
 export const whenErased = (react: () => void) => void (onErased = react);
 
-type Entries = [key: string, value: unknown][];
-
 /**
  * Saves everything or nothing. `undefined` deletes the key. The mark is read in the same transaction: whatever a page
  * from before the deletion tries to save is refused, no matter when it learns about it.
  */
-export const write = (entries: Entries): Promise<void> => transaction("readwrite", (store) => put(store, () => entries));
+export const write = (entries: Entries): Promise<void> => save(() => () => entries);
 
 /**
- * The same, but what to save is decided with what the phone has under `prefix`, without the prefix, in one step: another
- * tab may be writing there.
+ * The same, after seeing what is saved under `prefix`, in one step: another tab may be writing there. The keys that
+ * `to` gets and returns go without the prefix.
  */
-export function rewrite(prefix: string, decide: (saved: Entries) => Entries): Promise<void> {
-  return transaction("readwrite", (store) => {
+export const change = (prefix: string, to: (saved: Entries) => Entries): Promise<void> =>
+  save((store) => {
     const saved = list(store, prefix);
-    return put(store, () => decide(saved()));
+    return () => to(saved()).map(([key, value]) => [prefix + key, value]);
   });
-}
 
-function put(store: IDBObjectStore, entriesOf: () => Entries) {
-  const current = store.get(ERASED);
-  current.onsuccess = () => {
-    started ??= { mark: current.result };
-    try {
-      const entries = entriesOf();
+function save(work: (store: IDBObjectStore) => () => Entries): Promise<void> {
+  return transaction("readwrite", (store) => {
+    const toSave = work(store);
+    // Asked last: when it answers, what `work` asked for has answered too.
+    const current = store.get(ERASED);
+    current.onsuccess = () => {
+      started ??= { mark: current.result };
+      const entries = toSave();
       if (started.mark !== current.result && entries.some(([, value]) => value !== undefined)) {
         store.transaction.abort();
         onErased();
         return;
       }
-      for (const [key, value] of entries) {
-        if (value === undefined) store.delete(key);
-        else store.put(value, key);
+      try {
+        for (const [key, value] of entries) {
+          if (value === undefined) store.delete(key);
+          else store.put(value, key);
+        }
+      } catch {
+        store.transaction.abort();
       }
-    } catch {
-      store.transaction.abort();
-    }
-  };
-  return () => undefined;
+    };
+    return () => undefined;
+  });
 }
 
 /** Deletes the key only if what it has now is `same`, in one step: another form may be writing there. */
@@ -114,11 +117,11 @@ export function removeIf(key: string, same: (value: unknown) => boolean): Promis
 }
 
 const startingWith = (prefix: string) => IDBKeyRange.bound(prefix, `${prefix}\uffff`);
-/** Asks for what is under `prefix`. The result can be used once the phone has answered. */
+
+/** Asks for everything under `prefix`, without the prefix. What it returns gives it once the phone has answered. */
 function list(store: IDBObjectStore, prefix: string): () => Entries {
-  const range = startingWith(prefix);
-  const keys = store.getAllKeys(range);
-  const values = store.getAll(range);
+  const keys = store.getAllKeys(startingWith(prefix));
+  const values = store.getAll(startingWith(prefix));
   return () => keys.result.map((key, i) => [String(key).slice(prefix.length), values.result[i]]);
 }
 

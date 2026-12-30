@@ -35,8 +35,8 @@ vi.mock("@/lib/client/local-db", () => ({
     await erased;
   },
   write: async (entries: [string, unknown][]) => save(() => entries),
-  rewrite: async (prefix: string, decide: (saved: [string, unknown][]) => [string, unknown][]) =>
-    save(() => decide([...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]))),
+  change: async (prefix: string, to: (saved: [string, unknown][]) => [string, unknown][]) =>
+    save(() => to([...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v])).map(([k, v]) => [prefix + k, v])),
   // A copy, like the browser's: changing what was read does not change what is saved.
   readAll: async (prefix: string) => {
     if (unreadable(prefix)) throw new Error("IndexedDB did not open");

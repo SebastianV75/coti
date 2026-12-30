@@ -1,6 +1,6 @@
-import { draftKey, hasUnseen, idOf, savedAtOf, slotsOf, type Slot } from "@/components/new-quote/draft-slots";
+import { hasUnseen, idOf, inSlot, savedAtOf, slotsOf, type Slot } from "@/components/new-quote/draft-slots";
 import { noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
-import { readAll, rewrite, write } from "@/lib/client/local-db";
+import { change, readAll, write } from "@/lib/client/local-db";
 import { forgetBackup } from "@/lib/client/outbox";
 
 /** A photo ready to send, with its preview. */
@@ -261,7 +261,7 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   const kept = isEmpty(capture) ? undefined : { key: keyOf(current), of: ids };
   const answered = noteUnfinished(business, values, { slot: from.slot, known: from.known, ids, key: kept });
   try {
-    await rewrite(`draft/${business}/`, (saved) => {
+    await change(`draft/${business}/`, (saved) => {
       const slots = slotsOf(saved);
       if (hasUnseen(slots.get(from.slot), from.known)) {
         // Another tab saved there. What this one only opened, or emptied, is left to it.
@@ -272,8 +272,8 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
       // Also what another tab deleted from it: a draft is always whole.
       const entries = FIELDS.filter((f) => changed.includes(f) || (there?.has(f) ? idOf(there.get(f)!) : undefined) !== ids[f]);
       return [
-        ...entries.map((f): [string, unknown] => [draftKey(business, from.slot, f), ids[f] && record(current[f], ids[f])]),
-        [draftKey(business, from.slot, "key"), record(kept)],
+        ...entries.map((f): [string, unknown] => [inSlot(from.slot, f), ids[f] && record(current[f], ids[f])]),
+        [inSlot(from.slot, "key"), record(kept)],
       ];
     });
     // The phone no longer has the saves before this one.
@@ -311,8 +311,8 @@ export function handOff(key: string): ((saved: [key: string, value: unknown][]) 
   handedTo = key;
   const [business, from] = [owner, place];
   return (saved) => {
-    const fields = slotsOf(saved).get(from.slot);
-    return !fields || hasUnseen(fields, from.known) ? [] : [...fields.keys()].map((f) => draftKey(business, from.slot, f));
+    const fields = slotsOf(saved, `draft/${business}/`).get(from.slot);
+    return !fields || hasUnseen(fields, from.known) ? [] : [...fields.keys()].map((f) => `draft/${business}/${inSlot(from.slot, f)}`);
   };
 }
 
@@ -342,7 +342,7 @@ async function loadDraft(business: string): Promise<Draft | null> {
   const expired = saved.filter(([, record]) => (record as { savedAt: number }).savedAt < limit).map(([key]) => key);
   if (expired.length) void write(expired.map((key) => [`draft/${key}`, undefined])).catch(() => {});
 
-  const slots = slotsOf(saved.filter(([key]) => key.startsWith(`${business}/`) && !expired.includes(key)).map(([key, record]) => [key.slice(business.length + 1), record]));
+  const slots = slotsOf(saved.filter(([key]) => !expired.includes(key)), `${business}/`);
   const [latest] = [...slots].filter(([, fields]) => !isEmptyDraft(readSlot(fields))).sort(([, a], [, b]) => savedAtOf(b) - savedAtOf(a));
   if (!latest) {
     listOthers(slots);
@@ -411,9 +411,9 @@ export async function openOtherDraft(slot: string): Promise<Draft | null> {
 /** Deletes another draft, as it was shown: what its tab has saved since stays. */
 export async function discardOtherDraft({ slot, savedAt }: OtherDraft): Promise<void> {
   const business = owner;
-  await rewrite(`draft/${business}/`, (saved) => {
+  await change(`draft/${business}/`, (saved) => {
     const fields = slotsOf(saved).get(slot);
-    return fields && savedAtOf(fields) === savedAt ? [...fields.keys()].map((f) => [draftKey(business!, slot, f), undefined]) : [];
+    return fields && savedAtOf(fields) === savedAt ? [...fields.keys()].map((f) => [inSlot(slot, f), undefined]) : [];
   }).catch(() => {});
   await findOtherDrafts();
 }

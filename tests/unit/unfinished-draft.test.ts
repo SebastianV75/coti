@@ -15,8 +15,8 @@ vi.mock("@/lib/client/local-db", () => ({
     meanwhile();
     return found;
   },
-  rewrite: async (prefix: string, decide: (saved: [string, unknown][]) => [string, unknown][]) =>
-    decide([...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v])).forEach(([k, v]) => (v === undefined ? disk.delete(k) : disk.set(k, v))),
+  change: async (prefix: string, to: (saved: [string, unknown][]) => [string, unknown][]) =>
+    to([...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v])).forEach(([k, v]) => (v === undefined ? disk.delete(prefix + k) : disk.set(prefix + k, v))),
 }));
 
 const local = new Map<string, string>();

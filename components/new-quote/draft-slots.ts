@@ -6,13 +6,15 @@
 export type DraftRecord = { savedAt: number; value: unknown; id?: string };
 export type Slot = ReadonlyMap<string, DraftRecord>;
 
-const inSlot = (slot: string, field: string) => (slot ? `${slot}/${field}` : field);
-export const draftKey = (business: string, slot: string, field: string) => `draft/${business}/${inSlot(slot, field)}`;
+/** The key of a field, without the `draft/<business>/` before it. */
+export const inSlot = (slot: string, field: string) => (slot ? `${slot}/${field}` : field);
 
-/** By slot and field, what is saved under `draft/<business>/`. */
-export function slotsOf(saved: Iterable<[key: string, record: unknown]>): Map<string, Map<string, DraftRecord>> {
+/** By slot and field, what is saved under `prefix`. */
+export function slotsOf(saved: Iterable<[key: string, record: unknown]>, prefix = ""): Map<string, Map<string, DraftRecord>> {
   const slots = new Map<string, Map<string, DraftRecord>>();
-  for (const [key, record] of saved) {
+  for (const [name, record] of saved) {
+    if (!name.startsWith(prefix)) continue;
+    const key = name.slice(prefix.length);
     const cut = key.lastIndexOf("/");
     const slot = key.slice(0, Math.max(cut, 0));
     if (!slots.has(slot)) slots.set(slot, new Map());

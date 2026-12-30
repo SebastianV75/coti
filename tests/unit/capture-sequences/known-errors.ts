@@ -10,8 +10,6 @@ export type KnownError = {
   issue: number;
   /** Whether this thing was lost because of it. */
   loses: (thing: Thing, browser: Browser) => boolean;
-  /** Whether the quote with this thing was made twice because of it. */
-  copies?: (thing: Thing) => boolean;
 };
 
 const isExtra = ({ token }: Thing) => token.startsWith("extra");

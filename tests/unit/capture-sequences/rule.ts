@@ -47,8 +47,6 @@ type Fact =
   | "signing out"
   /** Its page closed after deleting the sent copy that it brought back to the form, and before saving it as a draft. */
   | "between two copies"
-  /** Another tab changed the key saved with its draft, which is what stops the same quote being made twice. */
-  | "lost its key"
   /** It was ready, the draft already had 6 photos and it was not one of them. */
   | "six photos";
 
@@ -234,7 +232,6 @@ export class Ledger {
 
   /** What the phone had before the last change. */
   private before: ReturnType<Ledger["onPhone"]> = new Map();
-  private draftKey: string | undefined;
   /** `by` finished saving or deleting something on the phone. */
   phoneChanged(by: Client, values: unknown[]) {
     const now = this.onPhone();
@@ -267,15 +264,6 @@ export class Ledger {
       });
     }
     this.each(saved, (t) => void t.savedIn.set(tab, clock.now));
-    const key = JSON.stringify(this.browser().disk.records.get("draft/b1/key"));
-    if (key !== this.draftKey) {
-      const elsewhere = new Set(this.browser().pages().flatMap((p) => (p.tab === tab ? [] : [...formOf(p)])));
-      const draft = [...this.browser().disk.records].filter(([name]) => name.startsWith("draft/")).map(([, value]) => value);
-      this.each(tokensIn(draft), (t) => {
-        if (page && (elsewhere.has(t.token) || !its.has(t.token))) t.facts.add("lost its key");
-      });
-      this.draftKey = key;
-    }
     this.emptied.delete(tab);
     this.before = now;
   }
@@ -405,18 +393,12 @@ export class Ledger {
     return found ? `known error #${found.issue}` : null;
   }
 
-  private knownCopy(quote: unknown): boolean {
-    const found = this.known.find((e) => [...tokensIn(quote)].some((token) => e.copies?.(this.things.get(token)!)));
-    if (found) this.note(`copied: known error #${found.issue}`);
-    return Boolean(found);
-  }
-
   private duplicated(): Broken | null {
     const { quotes } = this.browser().server;
     const same = (a: (typeof quotes)[number], b: typeof a) => a.photos.join() === b.photos.join() && a.voice === b.voice && a.note === b.note;
     const wanted = (quote: unknown) => 1 + Math.min(...[...tokensIn(quote)].map((token) => this.things.get(token)?.tapsAgain ?? 0));
     const twice = quotes.find((quote, i) => quotes.slice(0, i + 1).filter((q) => same(q, quote)).length > wanted(quote));
-    if (twice && !this.knownCopy(twice)) return { what: "duplicated", token: [...tokensIn(twice)][0] ?? "", detail: "Two quotes have exactly the same photos, voice and note." };
+    if (twice) return { what: "duplicated", token: [...tokensIn(twice)][0] ?? "", detail: "Two quotes have exactly the same photos, voice and note." };
     for (const [i, quote] of quotes.entries()) {
       for (const token of tokensIn(quote)) {
         const copies = quotes.slice(0, i + 1).filter((q) => tokensIn(q).has(token)).length;

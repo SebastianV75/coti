@@ -1,5 +1,5 @@
-import { hasUnseen, idOf, slotsOf, type DraftRecord } from "@/components/new-quote/draft-slots";
-import { pageMark, readAll, rewrite } from "@/lib/client/local-db";
+import { hasUnseen, idOf, inSlot, slotsOf, type DraftRecord } from "@/components/new-quote/draft-slots";
+import { change as changeSaved, pageMark, readAll } from "@/lib/client/local-db";
 
 /**
  * Changes to the draft that IndexedDB has not finished saving. It answers later, and closing or reloading the page
@@ -116,7 +116,7 @@ function completed(business: string, saved: Iterable<[key: string, value: unknow
     else draft.delete(key);
     changed.set(key, record);
   };
-  const slots = () => slotsOf([...draft].filter(([key]) => key.startsWith(`${business}/`)).map(([key, record]) => [key.slice(business.length + 1), record]));
+  const slots = () => slotsOf(draft, `${business}/`);
   for (const one of left) {
     const present = slots();
     const there = new Set([...present.values()].flatMap((fields) => [...fields.values()].map(idOf)));
@@ -127,7 +127,7 @@ function completed(business: string, saved: Iterable<[key: string, value: unknow
       if (!note || there.has(note.id) || !String(note.value).trim()) continue;
       slot = note.id;
     }
-    const base = `${business}/${slot && `${slot}/`}`;
+    const base = `${business}/${inSlot(slot, "")}`;
     let touched = false;
     for (const [field, change] of Object.entries(one.changes) as [Field, Change][]) {
       if (there.has(change.id)) continue;
@@ -163,10 +163,10 @@ export async function readFinished(business: string): Promise<[key: string, valu
   else {
     let done = new Set<string>();
     // The page that noted it may still be open: with what is noted, and saved, by the time the phone gets to it.
-    void rewrite("draft/", (now) => {
+    void changeSaved("draft/", (now) => {
       const still = alive(loadOf(business));
       done = idsOf(still);
-      return [...completed(business, now, still).changed].map(([key, record]) => [`draft/${key}`, record]);
+      return [...completed(business, now, still).changed];
     }).then(
       () => settle(done),
       () => {}

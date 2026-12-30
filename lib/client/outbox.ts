@@ -1,6 +1,6 @@
 import { track } from "@/lib/client/analytics";
 import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
-import { erase, readAll, rewrite, whenErased, write } from "@/lib/client/local-db";
+import { change as changeSaved, erase, readAll, whenErased, write } from "@/lib/client/local-db";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
 
@@ -71,7 +71,7 @@ let flushing = false;
 /** The deletion of what this account has on the phone, while it lasts. */
 let erasing: Promise<void> | null = null;
 const inFlight = new Map<string, Promise<Outcome>>();
-/** Given what is saved under `draft/<business>/`, the keys of the draft a shipment came from. */
+/** Given everything saved on the phone, the keys of the draft a shipment came from. */
 type DraftKeys = (saved: [key: string, value: unknown][]) => string[];
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
 const backups = new Map<string, DraftKeys>();
@@ -221,7 +221,7 @@ export function send(
   // A refused one that is generated again keeps its key.
   gone.delete(shipment.key);
   const forgetSent = draftKeys ? notedSoFar(business) : null;
-  rewrite(`draft/${business}/`, (saved) => [[recordKey(business, shipment.key), shipment], ...(draftKeys?.(saved) ?? []).map((k): [string, undefined] => [k, undefined])]).then(
+  changeSaved("", (saved) => [[recordKey(business, shipment.key), shipment], ...(draftKeys?.(saved) ?? []).map((k): [string, undefined] => [k, undefined])]).then(
     () => {
       forgetBackup(shipment.key);
       forgetSent?.();
@@ -247,7 +247,7 @@ export async function discard(key: string): Promise<void> {
   const backup = backups.get(key);
   backups.delete(key);
   gone.add(key);
-  await rewrite(`draft/${owner}/`, (saved) => [...keys, ...(backup?.(saved) ?? [])].map((k) => [k, undefined])).catch(() => {});
+  await changeSaved("", (saved) => [...keys, ...(backup?.(saved) ?? [])].map((k) => [k, undefined])).catch(() => {});
   update(items.filter((i) => i.key !== key));
 }
 

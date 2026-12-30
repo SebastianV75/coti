@@ -12,10 +12,11 @@ vi.mock("@/lib/client/local-db", () => ({
     for (const [k, v] of entries) if (v === undefined) disk.delete(k);
     else disk.set(k, v);
   },
-  rewrite: async (prefix: string, decide: (saved: [string, unknown][]) => [string, unknown][]) => {
-    const entries = decide([...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]));
-    for (const [k, v] of entries) if (v === undefined) disk.delete(k);
-    else disk.set(k, v);
+  change: async (prefix: string, to: (saved: [string, unknown][]) => [string, unknown][]) => {
+    for (const [k, v] of to([...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]))) {
+      if (v === undefined) disk.delete(prefix + k);
+      else disk.set(prefix + k, v);
+    }
   },
   removeIf: async (key: string, same: (value: unknown) => boolean) => void (same(disk.get(key)) && disk.delete(key)),
   readAll: async (prefix: string) => [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]),
