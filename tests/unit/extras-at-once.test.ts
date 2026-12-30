@@ -150,3 +150,49 @@ it("the client accepts one extra while the only accepted one is cancelled: it on
     }
   );
 }, 60_000);
+
+it("the owner marks 'me dijo que sí' while the same extra is removed from another phone: it is never both", async () => {
+  await race(
+    async (id) => { await save(quote(id)); await extra(id); },
+    (id) => acceptExtraVerbally(me(), id, "a"),
+    (id) => removeExtra(me(), id, "a"),
+    async (id, accept: R, remove: R) => {
+      expect(accept.ok).toBe(!remove.ok);
+      expect((accept.ok ? remove : accept).reason).toBe("change");
+      expect((await readStored(id))?.extrasTotal).toBe(accept.ok ? 1500 : 0);
+      return accept.ok ? "accepted" : "removed";
+    }
+  );
+}, 60_000);
+
+it("cancelling twice the only thing left to pay closes the job once", async () => {
+  const cancel = (id: string) => cancelExtra(me(), id, "a");
+  await race(
+    async (id) => { await save(quote(id, { deposit: 10440 })); await extra(id); await acceptExtraVerbally(me(), id, "a"); },
+    cancel,
+    cancel,
+    async (id, a: R, b: R) => {
+      expect([a.ok, b.ok, [a.changed, b.changed].sort()]).toEqual([true, true, [false, true]]);
+      const q = (await readStored(id))!;
+      expect([q.status, balanceOf(q)]).toEqual(["closed", 0]);
+      expect(q.history?.filter((e) => "extraCancelled" in e && e.extraCancelled)).toHaveLength(1);
+      return a.changed ? "first" : "second";
+    }
+  );
+}, 60_000);
+
+it("an extra is created while the balance is marked: a paid job never ends up with one that was added after", async () => {
+  await race(
+    async (id) => void (await save(quote(id))),
+    (id) => extra(id),
+    (id) => transitionQuote(me(), id, "closed", canTransition, 5220),
+    async (id, create: R, close: R) => {
+      expect(close.ok).toBe(true);
+      const q = (await readStored(id))!;
+      expect([q.status, q.extrasTotal]).toEqual(["closed", 0]);
+      if (!create.ok) expect(create.reason).toBe("invalid");
+      expect(await listExtras(me(), id)).toHaveLength(create.ok ? 1 : 0);
+      return create.ok ? "created before" : "closed before";
+    }
+  );
+}, 60_000);

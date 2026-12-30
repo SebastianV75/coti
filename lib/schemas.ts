@@ -6,6 +6,7 @@ import { DEPOSIT_PCT_MAX, DEPOSIT_PCT_MIN } from "./deposit";
 import { AppError } from "./errors";
 import { MAX_NAME_CHARS, MIN_DESCRIPTION_CHARS, normalizeName, normalizePhone } from "./client-details";
 import { round2 } from "./format";
+import { EXTRA_CONCEPT_MAX } from "../human/numeros";
 import { TEXT_LIMITS, cleanText } from "./security/sanitize-read";
 import { MAX_POSTPONE_DAYS } from "./follow-up";
 import { startProblem } from "./job-progress";
@@ -299,6 +300,28 @@ export const depositBodySchema = z.strictObject(
     ),
   },
   messages("El cuerpo debe ser un objeto JSON con el campo anticipo.", undefined, "Solo se manda el anticipo.")
+);
+
+/**
+ * Charge an extra. `id` is chosen by the page and goes in the addresses of the extra: a random UUID, always the same when
+ * trying again. What can be written and up to how much is checked by lib/extras.ts → newExtra.
+ */
+export const extraBodySchema = z.strictObject(
+  {
+    id: z.uuidv4("La clave del extra no es válida. Recarga la página e inténtalo otra vez.").transform((id) => id.toLowerCase()),
+    concept: editedText("Qué es", EXTRA_CONCEPT_MAX),
+    total: z.number(messages("El monto debe ser un número.", "Falta el monto.")),
+  },
+  messages("El cuerpo debe ser un objeto JSON con el extra.", undefined, "Del extra solo se manda qué es y cuánto paga tu cliente.")
+);
+
+export const EXTRA_ACTIONS = ["accept", "remove", "cancel"] as const;
+export type ExtraAction = (typeof EXTRA_ACTIONS)[number];
+
+/** `accept`: "Me dijo que sí". `remove`: one nobody accepted. `cancel`: an accepted one. */
+export const extraActionSchema = z.strictObject(
+  { action: z.enum(EXTRA_ACTIONS, "Ese cambio no se puede hacer en un extra.") },
+  messages("El cuerpo debe ser un objeto JSON con el campo action.", undefined, "Solo se manda el cambio del extra.")
 );
 
 /**

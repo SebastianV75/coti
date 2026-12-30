@@ -107,7 +107,7 @@ export async function setViews(id: string, count: number, hoursAgo = 0): Promise
   await applyChange(id, { viewCount: count, firstViewedAt: last, lastViewedAt: last });
 }
 
-/** Adds an extra that waits for the client: the app does not create them yet. */
+/** Adds an extra that waits for the client, without going through the app. */
 export async function addExtra(quoteId: string, id: string, concept: string, total: number): Promise<string> {
   const businessId = await ownerBusiness();
   const created = await createExtra(businessId, quoteId, { id, concept, total });

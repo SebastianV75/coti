@@ -66,6 +66,9 @@ function discountOf(f: Pick<Row, "subtotal" | "discount" | "discountRule" | "iva
  */
 const acceptedExtras = sql<number>`(select coalesce(sum(e.total), 0) from ${quoteExtras} e where e.quote_id = "quotes"."id" and e.cancelled_at is null and (e.client_accepted_at is not null or e.verbally_accepted_at is not null))`.mapWith(Number);
 
+/** Numbers of the extras nobody has answered, in order: the same rule as the state `pending` (lib/extras.ts). */
+const pendingExtras = sql<number[]>`(select coalesce(json_agg(e.number order by e.number), '[]') from ${quoteExtras} e where e.quote_id = "quotes"."id" and e.cancelled_at is null and e.client_accepted_at is null and e.verbally_accepted_at is null)`;
+
 /**
  * The same sum in its own query. With the quote locked it has to be this one: a `for update` that waited for its turn
  * reads the new quote, but its subqueries still see the extras from before the wait.
@@ -197,6 +200,7 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       iva: quotes.iva,
       total: quotes.total,
       extrasTotal: acceptedExtras,
+      pendingExtras,
       deposit: quotes.deposit,
       followUpAt: quotes.followUpAt,
       sentAt: quotes.sentAt,
@@ -227,6 +231,7 @@ export async function listSummaries(businessId: string, defaultValidityDays?: nu
       iva: f.iva,
       total: f.total,
       extrasTotal: f.extrasTotal,
+      ...(f.pendingExtras.length ? { pendingExtras: f.pendingExtras } : {}),
       deposit: f.deposit,
       followUpAt: f.followUpAt.toISOString(),
       ...(f.sentAt ? { sentAt: f.sentAt.toISOString() } : {}),
@@ -278,13 +283,14 @@ export async function getPublicQuoteWithBusiness(id: string): Promise<{ quote: Q
 /** Minimal fields needed for Open Graph images, without reading line items, steps or transcript. */
 export async function getPublicQuoteOg(
   id: string
-): Promise<{ folio: string; businessName: string; clientName: string; total: number; deposit: number } | undefined> {
+): Promise<{ folio: string; businessName: string; clientName: string; total: number; extrasTotal: number; deposit: number } | undefined> {
   const [row] = await getDb()
     .select({
       folio: quotes.folio,
       businessName: businesses.name,
       clientName: textOf(quotes.client, "name"),
       total: quotes.total,
+      extrasTotal: acceptedExtras,
       deposit: quotes.deposit,
     })
     .from(quotes)
@@ -475,6 +481,12 @@ export function clientVersion(q: Quote): string {
 }
 
 /**
+ * The same fingerprint of the quote on its own, whatever extras it has: what the client's page was loaded with. Accepting
+ * an extra does not change it; the business reopening the quote with another price does.
+ */
+export const quoteVersion = (q: Quote): string => clientVersion({ ...q, extrasTotal: 0 });
+
+/**
  * The client accepts from their link. Repeating it (double tap, reopening) changes nothing.
  * Only a quote that is sent, valid and in the version the client saw (`version`,
  * see clientVersion) is accepted: a draft or a quote the business changed afterwards is not.
@@ -486,7 +498,7 @@ export async function acceptByClient(id: string, version: string): Promise<Chang
   let notifyTo: string | undefined;
   const change = await withLock(eq(quotes.id, id), (q, { validityDays }, businessId) => {
     // Their page is from before the acceptance, so from before any extra: one added since does not change what they accept.
-    const sameQuote = version === clientVersion({ ...q, extrasTotal: 0 });
+    const sameQuote = version === quoteVersion(q);
     if (q.status === "accepted" && !q.acceptedByClient && sameQuote) {
       // The owner had marked it while this client had the link open: now it is the client's, and the owner cannot undo it.
       const at = new Date().toISOString();

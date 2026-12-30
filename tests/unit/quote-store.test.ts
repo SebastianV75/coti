@@ -121,6 +121,7 @@ describe("each business sees only its own", () => {
       businessName: joined!.business.name,
       clientName: joined!.quote.client.name,
       total: joined!.quote.total,
+      extrasTotal: 0,
       deposit: joined!.quote.deposit,
     });
     expect(await getPublicQuoteOg("no-existe")).toBeUndefined();

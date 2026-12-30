@@ -8,6 +8,7 @@ import ExternalLink from "@/components/ExternalLink";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { money2 } from "@/lib/format";
+import { beforeClosing } from "@/lib/extras";
 import { balanceOf } from "@/lib/job-progress";
 import type { Quote } from "@/lib/types";
 import { reminderMessage, type ReminderQuote } from "@/lib/follow-up";
@@ -65,9 +66,10 @@ export function MarkPaidButton({
   name,
   children,
   ...button
-}: ButtonProps & { quote: Pick<Quote, "id" | "folio" | "status" | "total" | "extrasTotal" | "deposit"> & { client: { name: string } }; label?: string; name?: string }) {
+}: ButtonProps & { quote: Pick<Quote, "id" | "folio" | "status" | "total" | "extrasTotal" | "deposit"> & { client: { name: string }; pendingExtras?: number[] }; label?: string; name?: string }) {
   const refresh = useRefresh();
   const isBalance = quote.status === "finished";
+  const unanswered = isBalance ? beforeClosing(quote.pendingExtras) : "";
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   // Busy until the page is read again: before that the button would offer the same deposit twice.
@@ -133,7 +135,7 @@ export function MarkPaidButton({
           open={open}
           onOpenChange={setOpen}
           title={`¿Ya recibiste ${money2(isBalance ? balanceOf(quote) : quote.deposit)}?`}
-          text={`Revisa el depósito de ${quote.client.name || "tu cliente"} (${quote.folio}) en tu banco antes de marcarlo. Si te equivocas, lo puedes corregir.`}
+          text={`Revisa el depósito de ${quote.client.name || "tu cliente"} (${quote.folio}) en tu banco antes de marcarlo.${unanswered} Si te equivocas, lo puedes corregir.`}
           cancel="Todavía no"
           action="Sí, ya lo recibí"
           onConfirm={() => void confirm()}

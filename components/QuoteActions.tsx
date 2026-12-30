@@ -26,8 +26,10 @@ import AdjustTotal from "@/components/AdjustTotal";
 import ChangeDeposit from "@/components/ChangeDeposit";
 import { paymentLink, quoteMessage, share, useCanShare, useOrigin } from "@/lib/client/send";
 import { mxDay, reminderMessage } from "@/lib/follow-up";
-import { balanceOf, canErase, depositIn, statusBefore } from "@/lib/job-progress";
+import { balanceOf, canErase, depositIn, jobTotal, statusBefore } from "@/lib/job-progress";
+import { depositPct } from "@/lib/deposit";
 import { fullTotal } from "@/lib/discount";
+import { extrasOpen, unansweredText, type ClientExtra } from "@/lib/extras";
 import { lossText, type JobCosts } from "@/lib/profit";
 import { cn } from "@/lib/utils";
 import { adviceFor, openedSinceSent, viewsText } from "@/lib/quote-views";
@@ -41,6 +43,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import DuplicateQuote from "@/components/DuplicateQuote";
 import Action, { ActionPlace, CloseMoreSheet } from "@/components/quote-actions/Action";
 import AfterDeposit, { UndoStep } from "@/components/quote-actions/AfterDeposit";
+import ChargeExtra from "@/components/quote-actions/ChargeExtra";
 import Confirm from "@/components/quote-actions/Confirm";
 import Shortcut from "@/components/quote-actions/Shortcut";
 import { useQuoteMutations } from "@/components/quote-actions/useQuoteMutations";
@@ -56,14 +59,20 @@ import {
  * reach of the thumb and the rest in the "Más acciones" sheet.
  */
 export default function QuoteActions({
+  user,
   quote,
+  extras,
   asking = false,
   noPhone = false,
   deposit = null,
   prices = null,
   overdue = false,
 }: {
+  /** Whose unsaved extra is kept on this phone. */
+  user: string;
   quote: Quote;
+  /** The extras of the quote, cancelled ones included. */
+  extras: readonly ClientExtra[];
   /** Sent and its validity has passed: the client cannot accept it until it is renewed. */
   overdue?: boolean;
   /** Coti asks for a detail above: WhatsApp stops being the blue button until it is completed. */
@@ -179,6 +188,10 @@ export default function QuoteActions({
   const paid = depositIn(status);
   const finished = status === "finished";
   const balance = balanceOf(quote);
+  const pct = depositPct(quote);
+  // The balance does not count them: it is said before asking for it or closing the job.
+  const waiting = extrasOpen(status) ? extras.filter((e) => e.state === "pending").map((e) => e.number) : [];
+  const unanswered = unansweredText(waiting);
   const started = quote.startsOn !== undefined && quote.startsOn <= (mxDay(new Date()) ?? "");
   const lost = status === "lost";
 
@@ -302,11 +315,18 @@ export default function QuoteActions({
           quote={quote}
           status={status}
           started={started}
+          waiting={waiting}
           noPhone={noPhone}
           busy={busy}
           onChange={(next) => void change(next)}
           whatsApp={(label, primary) => waButton(<>{label}{byWhatsApp}</>, waFollowUp, primary)}
         />
+      )}
+
+      {extrasOpen(status) && (
+        <Action>
+          <ChargeExtra user={user} quote={quote} extras={extras} noPhone={noPhone} />
+        </Action>
       )}
 
       {lost && (
@@ -446,12 +466,12 @@ export default function QuoteActions({
     <Card className="gap-0 py-0 shadow-lg max-lg:gap-3 max-lg:overflow-visible max-lg:rounded-none max-lg:bg-transparent max-lg:shadow-none">
       {/* On phones the ticket has the total and the deposit: here only what it does not say. */}
       <div className={cn("flex flex-col gap-3 p-5 max-lg:p-0", !paid && !loss && "max-lg:hidden")}>
-        <p className="type-label text-muted-foreground max-lg:hidden">Total con IVA</p>
+        <p className="type-label text-muted-foreground max-lg:hidden">{quote.extrasTotal ? "Total con extras, con IVA" : "Total con IVA"}</p>
         <p className="type-amount-xl break-words text-foreground max-lg:hidden">
-          <RollingAmount value={quote.total} />
+          <RollingAmount value={jobTotal(quote)} />
         </p>
         {quote.discount ? (
-          <p className="type-caption tnum text-muted-foreground max-lg:hidden">Con descuento. Sin él son {money2(fullTotal(quote.subtotal))}.</p>
+          <p className="type-caption tnum text-muted-foreground max-lg:hidden">Con descuento. Sin él son {money2(jobTotal({ total: fullTotal(quote.subtotal), extrasTotal: quote.extrasTotal }))}.</p>
         ) : null}
         {loss && (
           <Alert variant="warning" role="note">
@@ -469,9 +489,7 @@ export default function QuoteActions({
         >
           <p className="type-label flex items-center gap-1.5">
             {paid && <CheckIcon aria-hidden className="size-4" strokeWidth={2.5} />}
-            {paid ? "Anticipo cobrado" : quote.depositRule.type === "percent"
-                ? `Anticipo para arrancar (${quote.depositRule.value}%)`
-                : "Anticipo para arrancar"}
+            {paid ? "Anticipo cobrado" : pct === null ? "Anticipo para arrancar" : `Anticipo para arrancar (${pct}%)`}
           </p>
           <p className="type-amount break-words">
             <RollingAmount value={quote.deposit} />
@@ -509,6 +527,12 @@ export default function QuoteActions({
             {nextStep[status]}
           </span>
         </p>
+        {finished && unanswered && (
+          <p className="type-caption flex items-start gap-1.5 text-warning">
+            <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            {unanswered}
+          </p>
+        )}
         {/* Not repeated when "Qué sigue" already says that they have not opened it. */}
         {opened && (sent ? expired || advice !== "resend" : (quote.views?.count ?? 0) > 0) && (
           <p className="type-caption tnum flex items-center gap-1.5 text-muted-foreground">

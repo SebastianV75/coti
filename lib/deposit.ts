@@ -14,9 +14,18 @@ export function calculateDeposit(total: number, rule: DepositRule): number {
   return rule.type === "amount" ? Math.min(round2(rule.value), total) : round2((total * rule.value) / 100);
 }
 
-/** "Anticipo del 30%" or, for a fixed amount, "Anticipo". The amount always goes next to it. */
-export function depositLabel(q: Pick<Quote, "depositRule">): string {
-  return q.depositRule.type === "percent" ? `Anticipo del ${q.depositRule.value}%` : "Anticipo";
+/**
+ * The percentage to show next to the deposit; null for a fixed amount. With accepted extras there is none either: it is
+ * of the original quote, and next to the total with extras it would not add up.
+ */
+export function depositPct(q: Pick<Quote, "depositRule" | "extrasTotal">): number | null {
+  return q.depositRule.type === "percent" && !q.extrasTotal ? q.depositRule.value : null;
+}
+
+/** "Anticipo del 30%" or, without a percentage to show, "Anticipo". The amount always goes next to it. */
+export function depositLabel(q: Pick<Quote, "depositRule" | "extrasTotal">): string {
+  const pct = depositPct(q);
+  return pct === null ? "Anticipo" : `Anticipo del ${pct}%`;
 }
 
 /**

@@ -170,6 +170,30 @@ const topics = (notifications: boolean): Topic[] => [
     ),
   },
   {
+    id: "extras",
+    title: "Cobrar un extra a media obra",
+    content: (
+      <>
+        <p>
+          Si sale más trabajo después de que tu cliente aceptó, abre la cotización y toca <b>Cobrar un extra</b> (en el celular, dentro de <b>Más</b>).
+          Escribe qué es y cuánto paga tu cliente, con IVA. Antes de guardar ves cómo quedaría el saldo.
+        </p>
+        <p>
+          <b>Mandar por WhatsApp</b> lo guarda y abre el chat con el precio y el link de siempre. Tu cliente lo acepta ahí, y hasta
+          entonces se suma al saldo. La cotización que ya aceptó y el anticipo no cambian.
+        </p>
+        <p>
+          En <b>Extras</b>, dentro de la cotización, lo puedes <b>Reenviar</b>. Si te contestó en persona, toca <b>Me dijo que sí</b>: se suma, y en su link dice que
+          lo marcaste tú. Mientras no lo acepten lo puedes <b>Quitar</b>. Si ya lo aceptaron, <b>Cancelar extra</b> lo deja a la vista
+          de los dos, sin cobrarlo. Un extra no se edita: quítalo o cancélalo y haz otro.
+        </p>
+        <p>
+          Cuando ya marcaste el saldo como recibido no se agregan extras. Toca <b>No he recibido el saldo</b> o haz otra cotización.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "seguimiento",
     title: "Dar seguimiento",
     content: (
@@ -177,7 +201,7 @@ const topics = (notifications: boolean): Topic[] => [
         Si un cliente no contesta en 3 días, aceptó y no ha dado el anticipo en 2, o terminaste hace 2 y falta el saldo, aparece en{" "}
         <b>Hoy</b>, al principio de tus cotizaciones, con un mensaje listo. Esos recordatorios se ven al abrir Coti.
         Si no ha abierto el link, Coti te dice que se lo reenvíes; si lo abrió 3 veces o más, que le llames. Las veces que
-        tú lo abres con tu sesión no cuentan. Cuando un cliente acepta o te manda el comprobante del anticipo, Coti te escribe
+        tú lo abres con tu sesión no cuentan. Cuando un cliente acepta la cotización o un extra, o te manda el comprobante del anticipo, Coti te escribe
         al correo con el que entras; lo apagas en{" "}
         <AppLink href="/negocio#correos" className={link}>
           Mi negocio

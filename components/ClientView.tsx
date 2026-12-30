@@ -56,7 +56,7 @@ export default function ClientView({
   quote: QuoteClient;
   /** Work added after the quote was accepted (extrasForClient). */
   extras: ClientExtra[];
-  /** Fingerprint of this version (clientVersion): if the business changed it, the server does not accept it. */
+  /** Fingerprint of this version (quoteVersion): if the business changed it, the server does not accept it. */
   version: string;
   businessName: string;
   /** The business's phone for "Tengo una duda". Empty: it is not offered. */
@@ -77,7 +77,7 @@ export default function ClientView({
   // The business changed the quote after this page was opened: only the new version can be accepted.
   const [outdated, setOutdated] = useState(false);
 
-  const extras = useExtras(loaded.id, status, initialExtras);
+  const extras = useExtras(loaded.id, status, version, initialExtras);
   // As it is now on screen: accepting the quote, or an extra, changes it without loading the page again.
   const quote: QuoteClient = { ...loaded, status, extrasTotal: extras.total };
 
@@ -132,10 +132,12 @@ export default function ClientView({
         body: JSON.stringify({ version, ...(isOwnerPreview(quote.id) ? { ownerPreview: true } : {}) }),
       });
       if (res.ok) {
-        const saved = (await res.json()) as { status: QuoteStatus; version: string };
+        const saved = (await res.json()) as { status: QuoteStatus; version: string; extras: ClientExtra[] };
         // Accepted before from another tab or by the business, which could have changed the amounts since: these are not used.
-        if (saved.version === version) setStatus(saved.status);
-        else reloadFromTop();
+        if (saved.version !== version) return reloadFromTop();
+        // The business may have added an extra since: it is the next thing to answer.
+        extras.setList(saved.extras);
+        setStatus(saved.status);
       } else {
         setOutdated(res.status === 409);
         setError(await apiError(res, "No se pudo registrar su respuesta. Inténtelo otra vez."));

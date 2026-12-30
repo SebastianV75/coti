@@ -1,8 +1,9 @@
 import { EXTRA_CONCEPT_MAX, EXTRA_TOTAL_MAX, MAX_EXTRAS } from "../human/numeros";
 import { splitIva } from "./discount";
 import { AppError } from "./errors";
-import { longDate, round2 } from "./format";
-import type { QuoteExtra, QuoteStatus } from "./types";
+import { longDate, money2, round2 } from "./format";
+import { cleanText } from "./security/sanitize-read";
+import type { Quote, QuoteExtra, QuoteStatus } from "./types";
 
 /**
  * Work added to a quote that was already accepted ("extras"). The quote stays as the client accepted it; each extra has
@@ -37,7 +38,16 @@ export function countsInBalance(e: Parameters<typeof extraState>[0]): boolean {
 
 const isAccepted = (state: ExtraState) => state === "client" || state === "verbal";
 
-/** What the client sees of an extra in their link and in the PDF. `date` is of its state, already written out. */
+/** How an extra was left, for the notice after a change. It is told from what the server answers: the page can be old. */
+export const LEFT_AS: Record<ExtraState, string> = {
+  pending: "Quedó sin respuesta y la cotización ya no admite extras",
+  client: "Tu cliente ya lo aceptó en su link",
+  verbal: "Quedó aceptado de palabra",
+  cancelled: "Cancelaste el extra",
+  removed: "Quitaste el extra",
+};
+
+/** What an extra shows: to the client in their link and in the PDF, and to the owner on the quote. `date` is of its state, already written out. */
 export type ClientExtra = Pick<QuoteExtra, "id" | "number" | "concept" | "total"> & {
   state: Exclude<ExtraState, "removed">;
   date: string;
@@ -61,12 +71,43 @@ export const acceptedExtras = (extras: readonly ClientExtra[]) => extras.filter(
 /** The `extrasTotal` of these extras: an account that lists them takes it from here, so it always adds up. */
 export const acceptedTotal = (extras: readonly ClientExtra[]) => round2(acceptedExtras(extras).reduce((sum, e) => sum + e.total, 0));
 
+/** The quote as it would be with `amount` more in accepted extras (less, if negative). Its balance comes from `balanceOf`. */
+export function withExtra<Q extends Pick<Quote, "extrasTotal">>(q: Q, amount: number): Q {
+  return { ...q, extrasTotal: round2(q.extrasTotal + amount) };
+}
+
+/** What the owner has to know before asking for the balance or closing the job; null if every extra has its answer. */
+export function unansweredText(numbers: readonly number[] = []): string | null {
+  if (!numbers.length) return null;
+  if (numbers.length === 1) return `El extra ${numbers[0]} sigue sin respuesta y no se suma.`;
+  return `Los extras ${numbers.slice(0, -1).join(", ")} y ${numbers.at(-1)} siguen sin respuesta y no se suman.`;
+}
+
+/** The same, to go inside the question that closes the quote: after it they can no longer be accepted. */
+export function beforeClosing(numbers: readonly number[] = []): string {
+  const text = unansweredText(numbers);
+  return text ? ` ${text} Después tu cliente ya no ${numbers.length === 1 ? "lo" : "los"} podrá aceptar.` : "";
+}
+
+/** What happened to the extras, for the history of the quote. A mark of the owner is never told as the client's answer. */
+export function extraEvents(extras: readonly QuoteExtra[]): { at: string; text: string }[] {
+  return extras.flatMap((e) => [
+    { at: e.createdAt, text: `Agregaste el extra ${e.number}: ${e.concept}, ${money2(e.total)}` },
+    ...(e.verballyAcceptedAt ? [{ at: e.verballyAcceptedAt, text: `Marcaste que te dijo que sí al extra ${e.number}` }] : []),
+    ...(e.clientAcceptedAt ? [{ at: e.clientAcceptedAt, text: `Tu cliente aceptó el extra ${e.number} desde su link` }] : []),
+    ...(e.cancelledAt ? [{ at: e.cancelledAt, text: `Cancelaste el extra ${e.number}` }] : []),
+  ]);
+}
+
+/** The concept as it is saved: what is pasted can bring invisible characters. */
+export const cleanConcept = (concept: string) => cleanText(concept, Number.MAX_SAFE_INTEGER);
+
 /**
  * The extra as it is saved. The owner writes what the client pays, with IVA, as in a discount. Throws AppError 400 if
  * the concept or the amount cannot be used.
  */
 export function newExtra(input: { concept: string; total: number }): Pick<QuoteExtra, "concept" | "base" | "iva" | "total"> {
-  const concept = input.concept.trim().replace(/\s+/g, " ");
+  const concept = cleanConcept(input.concept);
   if (!concept) throw new AppError("Escribe qué es el extra.", 400);
   if (concept.length > EXTRA_CONCEPT_MAX) throw new AppError(`El concepto no puede pasar de ${EXTRA_CONCEPT_MAX} caracteres.`, 400);
   const total = round2(input.total);
