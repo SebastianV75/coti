@@ -252,15 +252,16 @@ export class Ledger {
       t.stored ??= this.browser().clock.now;
       t.warned = false;
     });
+    const page = this.browser().pages().find((p) => p === by);
+    const its = page ? this.work(page) : new Set<string>();
     for (const [token, kind] of this.before) {
       if (now.has(token)) continue;
-      const page = this.browser().pages().find((p) => p === by);
       this.each([token], (t) => {
         if (kind === "other") {
-          if (page && this.work(page).has(token)) t.back = clock.now;
+          if (page && its.has(token)) t.back = clock.now;
           return;
         }
-        const unseen = [...(page && !this.work(page).has(token) ? [page] : []), ...[...authors].filter((author) => !t.writtenIn.has(author))];
+        const unseen = [...(page && !its.has(token) ? [page] : []), ...[...authors].filter((author) => !t.writtenIn.has(author))];
         if (unseen.some((p) => [...t.savedIn].some(([other, at]) => other !== p.tab && since(p) <= at))) t.replaced = kind;
         if (kind === "unsaved" && page && this.wroteEarly.has(page)) t.facts.add("written over");
       });
@@ -268,11 +269,10 @@ export class Ledger {
     this.each(saved, (t) => void t.savedIn.set(tab, clock.now));
     const key = JSON.stringify(this.browser().disk.records.get("draft/b1/key"));
     if (key !== this.draftKey) {
-      const page = this.browser().pages().find((p) => p === by);
+      const elsewhere = new Set(this.browser().pages().flatMap((p) => (p.tab === tab ? [] : [...formOf(p)])));
       const draft = [...this.browser().disk.records].filter(([name]) => name.startsWith("draft/")).map(([, value]) => value);
       this.each(tokensIn(draft), (t) => {
-        const elsewhere = this.browser().pages().some((p) => p.tab !== tab && formOf(p).has(t.token));
-        if (page && (elsewhere || !this.work(page).has(t.token))) t.facts.add("lost its key");
+        if (page && (elsewhere.has(t.token) || !its.has(t.token))) t.facts.add("lost its key");
       });
       this.draftKey = key;
     }
