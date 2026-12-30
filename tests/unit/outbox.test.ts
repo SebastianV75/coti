@@ -913,6 +913,39 @@ describe("from the draft to the outbox", () => {
       expect(one.capture.getOtherDrafts()).toEqual([]);
     });
 
+    it("nor when both were saved in the same millisecond", async () => {
+      const { one, two } = await twoTabs();
+      await one.capture.readDraft();
+      one.capture.draftRestored();
+      const [other] = one.capture.getOtherDrafts();
+      await two.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      await one.capture.discardOtherDraft(other);
+      expect(notes()).toContain("Piso de Irma, 20 metros");
+    });
+
+    it("the other one stays listed and whole if the form was no longer free when the phone answered", async () => {
+      const { one, two } = await twoTabs();
+      await generate(two, { photos: [], audio: null, note: "Piso de Irma" });
+      two.capture.draftRestored();
+      await two.capture.findOtherDrafts();
+      const [other] = two.capture.getOtherDrafts();
+      expect(await two.capture.openOtherDraft(other.slot, () => false)).toBeNull();
+      expect(two.capture.getOtherDrafts()).toMatchObject([{ photos: [photo], note: captured.note }]);
+      await two.capture.saveCapture({ note: "Pintar la barda" });
+      expect(notes().sort()).toEqual([captured.note, "Pintar la barda"]);
+      expect(await one.capture.checkLiveDraft()).toMatchObject({ unsaved: false });
+    });
+
+    it("undoing a change before the phone saves it still leaves a single draft", async () => {
+      await (await loadBoth()).capture.saveCapture({ note: "Piso de Irma" });
+      const { capture } = await loadBoth();
+      await capture.readDraft();
+      capture.draftRestored();
+      await Promise.all(["Piso de Irma", "Piso", "Piso de Irma"].map((note) => capture.saveCapture({ note })));
+      await capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      expect(notes()).toEqual(["Piso de Irma, 20 metros"]);
+    });
+
     it("what one tab had not finished saving does not go over the draft of the other", async () => {
       const { two } = await twoTabs();
       vi.setSystemTime(Date.now() + 1000);
@@ -1049,7 +1082,7 @@ describe("from the draft to the outbox", () => {
     const found = [(await after.capture.readDraft())!];
     const [second] = after.capture.getOtherDrafts();
     const foundKeys = [after.capture.keyOf(found[0])];
-    found.push((await after.capture.openOtherDraft(second.slot))!);
+    found.push((await after.capture.openOtherDraft(second.slot, () => true))!);
     foundKeys.push(after.capture.keyOf(found[1]));
     expect(found).toMatchObject([{ photos: [photo], note: "Pintar la barda" }, { photos: [other], note: captured.note }]);
     expect(foundKeys).toEqual([keys[1], keys[0]]);
@@ -1080,6 +1113,48 @@ describe("from the draft to the outbox", () => {
     // Once sent, the same thing captured again is another job.
     one.capture.retireKey(key);
     expect(one.capture.keyOf(written)).not.toBe(key);
+  });
+
+  it("going on without the voice from the notice uses the key of the tab that did not record it", async () => {
+    const audio = new Blob(["voz"], { type: "audio/webm" });
+    const spoken = { ...draft, audio };
+    /** The voice cannot be heard, and the shipment waits in its notice. */
+    async function refused() {
+      const modules = await loadBoth();
+      const { capture, outbox } = modules;
+      await capture.saveCapture({ photos: captured.photos, note: draft.note });
+      const text = capture.keyOf(draft);
+      await capture.saveCapture({ audio, seconds: 4 });
+      const key = capture.keyOf(spoken);
+      server.mockResolvedValueOnce(answer(500, { error: "No pude escuchar tu nota de voz.", voice: true }));
+      await outbox.send("b1", { ...shipment(key), ...spoken, voiceless: capture.keyOf(spoken, true) }, capture.handOff(key));
+      outbox.release();
+      return { ...modules, text, key };
+    }
+
+    let { outbox, text, key } = await refused();
+    expect(key).not.toBe(text);
+    nav.onLine = false;
+    await outbox.deliverWithoutVoice(key);
+    // One shipment, on the screen and on the phone, and also after a reload.
+    expect([...disk.keys()]).toEqual([`outbox/b1/${text}`]);
+    expect(outbox.getPending()).toMatchObject([{ key: text, withoutVoice: true, audio }]);
+    const after = await loadBoth();
+    const [item] = after.outbox.getPending();
+    // Back in the form it keeps that key, also if the recording is deleted.
+    const whole = after.capture.keepKey(item);
+    expect(after.capture.keyOf(item)).toBe(whole);
+    expect([after.capture.keyOf(item, true), after.capture.keyOf({ ...item, audio: null })]).toEqual([text, text]);
+
+    // If the phone does not save the change, the one it had is deleted when the quote arrives.
+    disk.clear();
+    nav.onLine = true;
+    ({ outbox, text, key } = await refused());
+    refuses = (k) => k.startsWith("outbox/");
+    server.mockResolvedValueOnce(ready(text));
+    await outbox.deliverWithoutVoice(key);
+    expect(keyOf(server.mock.calls.length - 1)).toBe(text);
+    expect([disk.size, outbox.getPending().length]).toEqual([0, 0]);
   });
 
   it("what was deleted from the phone does not come back from memory", async () => {

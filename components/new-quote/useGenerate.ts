@@ -127,7 +127,8 @@ export function useGenerate({
       else setSteps((done) => [...done, progress.done]);
     };
 
-    const outcome = await send(business, { ...draft, key, createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice }, handOff(key), onProgress);
+    const shipment = { ...draft, key, voiceless: keyOf(draft, true), createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice };
+    const outcome = await send(business, shipment, handOff(key), onProgress);
     // No signal, or an answer that passes on its own (Coti is full, a Wi-Fi sign-in page): it stays in the outbox.
     const waits = outcome.type === "offline" || (outcome.type === "rejected" && outcome.passing);
     if (waits || outcome.type === "ready") retireKey(whole);

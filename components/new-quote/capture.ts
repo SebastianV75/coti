@@ -1,7 +1,7 @@
 import { hasUnseen, idOf, inSlot, savedAtOf, slotsOf, type Slot } from "@/components/new-quote/draft-slots";
 import { noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
 import { change, readAll, write } from "@/lib/client/local-db";
-import { forgetBackup } from "@/lib/client/outbox";
+import { forgetBackup, type Shipment } from "@/lib/client/outbox";
 
 /** A photo ready to send, with its preview. */
 export type Photo = { file: File; url: string };
@@ -54,6 +54,8 @@ const MAX_IDENTITIES = 50;
  * a field afterwards, and with that key its content would get the quote of a different one.
  */
 let versions: Partial<Record<Field, string>> = {};
+/** Those of each save under way. */
+const saving = new Set<typeof versions>();
 /** What decides the quote, and so what the key identifies. */
 const INPUT = ["photos", "audio", "note"] as const;
 /**
@@ -64,7 +66,7 @@ type Place = { slot: string; known: Set<string>; loaded?: { draft: Draft; ids: P
 let place: Place = { slot: "", known: new Set() };
 
 /** Another draft of this business on the phone: the one of another tab, or one left there. */
-export type OtherDraft = Draft & { slot: string; savedAt: number };
+export type OtherDraft = Draft & { slot: string; savedAt: number; ids: string[] };
 const NO_OTHERS: OtherDraft[] = [];
 let others = NO_OTHERS;
 const watchers = new Set<() => void>();
@@ -244,9 +246,14 @@ export function keyOf(input: Input, withoutVoice = false): string {
   return identify(input)[withoutVoice ? "voiceless" : "key"];
 }
 
-/** That quote comes back to the form with its key: another tab may still send it, and it has to be the same one. */
-export function keepKey({ key, photos, audio, note }: Input & { key: string }) {
-  identities = [{ key, voiceless: key, photos, audio, note: note.trim() }, ...identities];
+/**
+ * That quote comes back to the form with its keys: another tab may still send it, and it has to be the same one.
+ * Returns the one of the whole input. If it was going without the voice, the key it had is the one to go without it.
+ */
+export function keepKey({ key, voiceless = key, withoutVoice, photos, audio, note }: Shipment): string {
+  const whole = withoutVoice && audio ? crypto.randomUUID() : key;
+  identities = [{ key: whole, voiceless: withoutVoice ? key : voiceless, photos, audio, note: note.trim() }, ...identities];
+  return whole;
 }
 
 /** That input is on its way or already is a quote: capturing the same thing again is another job. */
@@ -286,6 +293,7 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   for (const id of Object.values(ids)) if (id) from.known.add(id);
   const kept = isEmpty(capture) ? undefined : { ...keysOf(current), of: ids };
   const answered = noteUnfinished(business, values, { slot: from.slot, known: from.known, ids, key: kept });
+  saving.add(ids);
   try {
     await change(`draft/${business}/`, (saved) => {
       const slots = slotsOf(saved);
@@ -302,10 +310,11 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
         [inSlot(from.slot, "key"), record(kept)],
       ];
     });
-    // The phone no longer has the saves before this one.
+    // The phone no longer has the saves before this one. One still on its way may bring back what the draft had when opened.
+    const needed = new Set([...saving].flatMap((one) => Object.values(one)));
     for (const id of from.known) {
       if (changed.some((f) => ids[f] === id)) break;
-      if (!Object.values(ids).includes(id)) from.known.delete(id);
+      if (!needed.has(id)) from.known.delete(id);
     }
     // An earlier save may have failed while this one was waiting.
     return FIELDS.every(same);
@@ -315,6 +324,7 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
     stored = missing;
     return false;
   } finally {
+    saving.delete(ids);
     answered();
   }
 }
@@ -405,7 +415,7 @@ function listOthers(slots: Map<string, Slot>) {
   setOthers(
     [...slots]
       .filter(([slot, fields]) => slot !== place.slot || hasUnseen(fields, place.known))
-      .map(([slot, fields]) => ({ ...readSlot(fields), slot, savedAt: savedAtOf(fields) }))
+      .map(([slot, fields]) => ({ ...readSlot(fields), slot, savedAt: savedAtOf(fields), ids: [...fields.values()].map(idOf) }))
       .filter((draft) => !isEmptyDraft(draft))
       .sort((a, b) => b.savedAt - a.savedAt)
   );
@@ -419,11 +429,14 @@ export async function findOtherDrafts(): Promise<void> {
   if (saved && owner === business) listOthers(slotsOf(saved));
 }
 
-/** Brings another draft to the form, which has to be empty. Null if it is no longer on the phone. */
-export async function openOtherDraft(slot: string): Promise<Draft | null> {
+/**
+ * Brings another draft to the form, which has to be empty. Null if it is no longer on the phone. `isFree` is asked once
+ * the phone answers: a draft that does not get to the form stays as another one, and nothing is saved over it.
+ */
+export async function openOtherDraft(slot: string, isFree: () => boolean): Promise<Draft | null> {
   const business = owner;
   const saved = await readAll(`draft/${business}/`).catch(() => null);
-  if (!saved || owner !== business || !isEmpty(capture)) return null;
+  if (!saved || owner !== business || !isEmpty(capture) || !isFree()) return null;
   const slots = slotsOf(saved);
   const fields = slots.get(slot);
   identities = [];
@@ -438,11 +451,11 @@ export async function openOtherDraft(slot: string): Promise<Draft | null> {
 }
 
 /** Deletes another draft, as it was shown: what its tab has saved since stays. */
-export async function discardOtherDraft({ slot, savedAt }: OtherDraft): Promise<void> {
+export async function discardOtherDraft({ slot, savedAt, ids }: OtherDraft): Promise<void> {
   const business = owner;
   await change(`draft/${business}/`, (saved) => {
     const fields = slotsOf(saved).get(slot);
-    return fields && savedAtOf(fields) === savedAt ? [...fields.keys()].map((f) => [inSlot(slot, f), undefined]) : [];
+    return fields && savedAtOf(fields) === savedAt && !hasUnseen(fields, new Set(ids)) ? [...fields.keys()].map((f) => [inSlot(slot, f), undefined]) : [];
   }).catch(() => {});
   await findOtherDrafts();
 }

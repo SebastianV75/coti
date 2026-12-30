@@ -22,6 +22,8 @@ export type Shipment = {
   seconds: number;
   note: string;
   example: boolean;
+  /** The key to go without the voice note, when another tab may have the same draft from before it was recorded. */
+  voiceless?: string;
   /** The person chose to go on without the voice note after it could not be heard: it stays here but is not sent. */
   withoutVoice?: boolean;
 };
@@ -75,6 +77,8 @@ const inFlight = new Map<string, Promise<Outcome>>();
 type DraftKeys = (saved: [key: string, value: unknown][]) => string[];
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
 const backups = new Map<string, DraftKeys>();
+/** The key a shipment had when it was going to be sent with its voice note. */
+const keyBefore = new Map<string, string>();
 const listeners = new Set<() => void>();
 /** The phone has not given back what this business left saved. */
 let unread = false;
@@ -243,23 +247,36 @@ export function release() {
  * closes or reloads, the quote would come back.
  */
 export async function discard(key: string): Promise<void> {
-  const keys = owner ? [recordKey(owner, key), failureKey(owner, key)] : [];
-  const backup = backups.get(key);
-  backups.delete(key);
-  gone.add(key);
-  await changeSaved("", (saved) => [...keys, ...(backup?.(saved) ?? [])].map((k) => [k, undefined])).catch(() => {});
+  const before = keyBefore.get(key);
+  const both = before ? [key, before] : [key];
+  const business = owner;
+  const keys = business ? both.flatMap((k) => [recordKey(business, k), failureKey(business, k)]) : [];
+  const drafts = both.map((k) => backups.get(k));
+  for (const k of both) {
+    backups.delete(k);
+    gone.add(k);
+  }
+  await changeSaved("", (saved) => [...keys, ...drafts.flatMap((backup) => backup?.(saved) ?? [])].map((k) => [k, undefined])).catch(() => {});
   update(items.filter((i) => i.key !== key));
 }
 
 /** One attempt without the voice note, because the person said so. It is saved first: a resend after a reload does the same. */
-export async function deliverWithoutVoice(key: string): Promise<Outcome> {
-  const item = items.find((i) => i.key === key);
+export async function deliverWithoutVoice(before: string): Promise<Outcome> {
+  const item = items.find((i) => i.key === before);
   if (!item || !owner) return { type: "offline" };
-  change(key, { withoutVoice: true, sending: true });
+  const business = owner;
+  const key = item.voiceless ?? before;
+  if (key !== before) {
+    keyBefore.set(key, before);
+    gone.add(before);
+    gone.delete(key);
+  }
+  update(items.filter((i) => i === item || i.key !== key).map((i) => (i === item ? { ...i, key, withoutVoice: true, sending: true } : i)));
   const { createdAt, photos, audio, seconds, note, example } = item;
   const shipment: Shipment = { key, createdAt, photos, audio, seconds, note, example, withoutVoice: true };
+  const old = key === before ? [] : [recordKey(business, before), failureKey(business, before)];
   // If the phone does not save it, it is still sent, and the notice says not to close Coti.
-  const unsaved = await write([[recordKey(owner, key), shipment]]).then(() => false, () => true);
+  const unsaved = await write([[recordKey(business, key), shipment], ...old.map((k): [string, undefined] => [k, undefined])]).then(() => false, () => true);
   change(key, { unsaved });
   return deliver(key);
 }

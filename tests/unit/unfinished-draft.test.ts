@@ -81,6 +81,15 @@ describe("What the page left halfway in the draft", () => {
     expect(local.size).toBe(0);
   });
 
+  it("an earlier save of the same words does not forget that they were written again", async () => {
+    const as = (note: string) => ({ slot: "", known: ["n1", "n2"], ids: { note }, key: undefined });
+    const first = noteUnfinished("b1", { note: "Barda" }, as("n1"));
+    noteUnfinished("b1", { note: "" }, as("n2"));
+    noteUnfinished("b1", { note: "Barda" }, as("n1"));
+    first();
+    expect(await read()).toMatchObject({ "b1/note": "Barda" });
+  });
+
   it("does not replace what this page saves while the phone answers", async () => {
     has("note", "Barda");
     noteUnfinished("b1", { note: "" });

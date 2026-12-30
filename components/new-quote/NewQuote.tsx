@@ -240,8 +240,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
     return () => document.removeEventListener("visibilitychange", look);
   }, []);
   const editOther = ({ slot }: OtherDraft) =>
-    void openOtherDraft(slot).then((draft) => {
-      if (draft && mountedRef.current) applyDraftRef.current(draft);
+    void openOtherDraft(slot, () => mountedRef.current && canLoadDraftRef.current).then((draft) => {
+      if (draft) applyDraftRef.current(draft);
     });
 
   useEffect(() => {

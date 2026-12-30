@@ -23,7 +23,7 @@ export default function OtherDrafts({
     <section aria-label="Otros borradores" className="flex flex-col gap-3">
       {drafts.map((draft) => (
         // If its tab saves something else, it is another notice: a confirmation already open would delete what was not seen.
-        <Alert key={`${draft.slot} ${draft.savedAt}`} role="status" className="animate-rise">
+        <Alert key={`${draft.slot} ${draft.ids.join()}`} role="status" className="animate-rise">
           <HistoryIcon />
           <AlertTitle>Tienes otro borrador guardado en este teléfono</AlertTitle>
           <AlertDescription className="col-start-2 flex min-w-0 flex-col gap-1">

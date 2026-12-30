@@ -15,8 +15,9 @@ type Field = keyof Fields | "key";
 /**
  * `mark`: see `pageMark`. Whatever a page from before a deletion noted here is deleted work too. It is missing when the
  * phone had not answered that page yet: it could not hold anything from before the deletion.
+ * `id`: the one it will have once saved. Undoing gives a field the id it had, so `noted` tells apart the times it was noted.
  */
-type Change = { id: string; savedAt: number; value: unknown; mark?: string | null };
+type Change = { id: string; savedAt: number; value: unknown; mark?: string | null; noted?: string };
 type Changes = Partial<Record<Field, Change>>;
 /**
  * What one page left halfway, and in which slot. `known`: the saves it had seen there. What an older version of Coti
@@ -50,12 +51,14 @@ function store(all: Unfinished[]) {
   }
 }
 
-const idsOf = (left: Unfinished[]) => new Set(left.flatMap(({ changes }) => Object.values(changes).map(({ id }) => id)));
+/** An older version of Coti did not number the times. */
+const timeOf = ({ noted, id }: Change) => noted ?? id;
+const timesOf = (left: Unfinished[]) => new Set(left.flatMap(({ changes }) => Object.values(changes).map(timeOf)));
 
 /** IndexedDB already has these changes, or refused them. A later change to the same field stays. */
 function settle(done: ReadonlySet<string>) {
   if (done.size === 0) return;
-  store(load().map((left) => ({ ...left, changes: Object.fromEntries(Object.entries(left.changes).filter(([, { id }]) => !done.has(id))) })));
+  store(load().map((left) => ({ ...left, changes: Object.fromEntries(Object.entries(left.changes).filter(([, change]) => !done.has(timeOf(change)))) })));
 }
 
 const nameOf = (file: File) => `${file.name}/${file.size}/${file.lastModified}`;
@@ -69,12 +72,12 @@ export function noteUnfinished(business: string, values: Partial<Fields>, to?: D
   for (const [field, value] of Object.entries(values) as [Field, unknown][]) {
     // A new recording does not fit here, but it does cancel that the previous one was removed.
     if (field === "audio" && value !== null) delete changes.audio;
-    else mine[field] = { id: to?.ids[field] ?? crypto.randomUUID(), savedAt, mark, value: field === "photos" ? (value as File[]).map(nameOf) : value };
+    else mine[field] = { id: to?.ids[field] ?? crypto.randomUUID(), noted: crypto.randomUUID(), savedAt, mark, value: field === "photos" ? (value as File[]).map(nameOf) : value };
   }
   if (to) mine.key = { id: crypto.randomUUID(), savedAt, mark, value: to.key };
   const noted: Unfinished = { business, page: thisPage(), slot: to?.slot, known: to && [...to.known], changes: { ...changes, ...mine } };
   store([...left.filter((l) => l.page !== thisPage()), noted]);
-  return () => settle(new Set(Object.values(mine).map(({ id }) => id)));
+  return () => settle(new Set(Object.values(mine).map(timeOf)));
 }
 
 /**
@@ -82,7 +85,7 @@ export function noteUnfinished(business: string, values: Partial<Fields>, to?: D
  * forgets that, so it does not bring the draft back. What is noted from now on, or by another tab, stays.
  */
 export function notedSoFar(business: string): () => void {
-  const noted = idsOf(loadOf(business).filter((left) => left.page === thisPage()));
+  const noted = timesOf(loadOf(business).filter((left) => left.page === thisPage()));
   return () => settle(noted);
 }
 
@@ -154,18 +157,18 @@ export async function readFinished(business: string): Promise<[key: string, valu
   if (left.length === 0) return saved;
   const mark = pageMark();
   const isDeleted = (change: Change) => change.mark !== undefined && change.mark !== mark;
-  settle(new Set(left.flatMap(({ changes }) => Object.values(changes).filter(isDeleted).map(({ id }) => id))));
+  settle(new Set(left.flatMap(({ changes }) => Object.values(changes).filter(isDeleted).map(timeOf))));
   const alive = (all: Unfinished[]) =>
     all.map((l) => ({ ...l, changes: Object.fromEntries(Object.entries(l.changes).filter(([, change]) => !isDeleted(change))) as Changes }));
 
   const { draft, changed } = completed(business, saved, alive(left));
-  if (changed.size === 0) settle(idsOf(left));
+  if (changed.size === 0) settle(timesOf(left));
   else {
     let done = new Set<string>();
     // The page that noted it may still be open: with what is noted, and saved, by the time the phone gets to it.
     void changeSaved("draft/", (now) => {
       const still = alive(loadOf(business));
-      done = idsOf(still);
+      done = timesOf(still);
       return [...completed(business, now, still).changed];
     }).then(
       () => settle(done),
