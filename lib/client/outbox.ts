@@ -75,7 +75,7 @@ let flushing = false;
 let erasing: Promise<void> | null = null;
 const inFlight = new Map<string, Promise<Outcome>>();
 /** Given everything saved on the phone, the keys of the draft a shipment came from. */
-type DraftKeys = (saved: [key: string, value: unknown][]) => string[];
+export type DraftKeys = (saved: [key: string, value: unknown][]) => string[];
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
 const backups = new Map<string, DraftKeys>();
 /** How to forget what was noted of the draft of each shipment (see `handOver`): until it is saved, it is its copy. */
@@ -266,6 +266,23 @@ export function release() {
  * closes or reloads, the quote would come back.
  */
 export async function discard(key: string): Promise<void> {
+  const copy = forget(key);
+  await changeSaved("", (saved) => copy(saved).map((k) => [k, undefined])).catch(() => {});
+  update(items.filter((i) => i.key !== key));
+}
+
+/**
+ * It goes back to the form. It leaves the screen now, and the phone when what is returned is deleted: whoever saves it
+ * as a draft does both in one write, so that there is always a copy.
+ */
+export function takeBack(key: string): DraftKeys {
+  const copy = forget(key);
+  update(items.filter((i) => i.key !== key));
+  return copy;
+}
+
+/** It is not a shipment any more. Returns what the phone has of it. */
+function forget(key: string): DraftKeys {
   const before = keyBefore.get(key);
   const both = before ? [key, before] : [key];
   const business = owner;
@@ -276,8 +293,7 @@ export async function discard(key: string): Promise<void> {
     gone.add(k);
     forgetNoted(k);
   }
-  await changeSaved("", (saved) => [...keys, ...drafts.flatMap((backup) => backup?.(saved) ?? [])].map((k) => [k, undefined])).catch(() => {});
-  update(items.filter((i) => i.key !== key));
+  return (saved) => [...keys, ...drafts.flatMap((backup) => backup?.(saved) ?? [])];
 }
 
 /** One attempt without the voice note, because the person said so. It is saved first: a resend after a reload does the same. */

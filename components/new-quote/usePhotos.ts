@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { photoNotice } from "@/components/new-quote/photo-notice";
-import { currentWork, readCapture, saveCapture, type Photo } from "@/components/new-quote/capture";
+import { currentWork, getPhotosLeftOut, readCapture, saveCapture, setPhotosLeftOut, type Photo } from "@/components/new-quote/capture";
 import { compressImages } from "@/lib/client/compress-image";
 
 const MAX_PHOTOS = 6;
@@ -29,8 +29,10 @@ const watchReducing = (notify: () => void) => {
 export function usePhotos(business: string) {
   const [{ photos, notice }, setStatus] = useState<{ photos: Photo[]; notice: string | null }>(() => ({
     photos: readCapture(business).photos,
-    notice: null,
+    notice: getPhotosLeftOut(),
   }));
+  // From here on this screen says it.
+  useEffect(() => setPhotosLeftOut(null), []);
 
   const adding = useSyncExternalStore(watchReducing, () => reducing, () => 0);
 
@@ -81,6 +83,7 @@ export function usePhotos(business: string) {
       const saved = readCapture(business).photos;
       const fit = good.slice(0, Math.max(0, MAX_PHOTOS - saved.length)).map(withUrl);
       if (fit.length > 0) void saveCapture({ photos: [...saved, ...fit] });
+      setPhotosLeftOut(photoNotice(rejected, good.length - fit.length));
       return;
     }
     openForm({ good, rejected });

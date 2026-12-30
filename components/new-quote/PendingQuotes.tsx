@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { CloudUploadIcon, TriangleAlertIcon } from "lucide-react";
-import { keepKey, type Draft } from "@/components/new-quote/capture";
+import { keepKey, returnToDraft, type Draft } from "@/components/new-quote/capture";
 import { skipVoiceOf } from "@/components/new-quote/useGenerate";
 import ConfirmDiscard from "@/components/new-quote/ConfirmDiscard";
 import { deliver, deliverWithoutVoice, discard, flush, getNonePending, getPending, subscribePending, type Pending } from "@/lib/client/outbox";
@@ -95,7 +95,7 @@ export default function PendingQuotes({
                       const whole = keepKey(item);
                       if (item.withoutVoice) skipVoiceOf(whole);
                       onEdit(item);
-                      void discard(key);
+                      returnToDraft(item);
                     }}
                   >
                     Volver a editar

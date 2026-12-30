@@ -6,7 +6,7 @@ import { CloudUploadIcon, TriangleAlertIcon, WifiOffIcon } from "lucide-react";
 import { toast } from "sonner";
 import AppLink from "@/components/AppLink";
 import Container from "@/components/Container";
-import { isDraftUnsaved, subscribeDraftUnsaved } from "@/components/new-quote/capture";
+import { getPhotosLeftOut, isDraftUnsaved, subscribeDraftUnsaved } from "@/components/new-quote/capture";
 import { readFinished } from "@/components/new-quote/unfinished";
 import { getNonePending, getPending, getUnsaved, openOutbox, subscribePending } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
@@ -36,6 +36,7 @@ export default function Offline({ business }: { business?: string }) {
   const pending = useSyncExternalStore(subscribePending, getPending, getNonePending);
   const unsaved = useSyncExternalStore(subscribePending, getUnsaved, getNonePending);
   const draftUnsaved = useSyncExternalStore(subscribeDraftUnsaved, isDraftUnsaved, () => false);
+  const photosLeftOut = useSyncExternalStore(subscribeDraftUnsaved, getPhotosLeftOut, () => null);
   const capturing = usePathname() === "/nueva";
   const router = useRouter();
   const refresh = useRefresh();
@@ -72,15 +73,17 @@ export default function Offline({ business }: { business?: string }) {
       : draftUnsaved
         ? "Este teléfono no dejó guardar el borrador. No cierres Coti hasta generar la cotización."
         : unsaved.length > 0 && `Este teléfono no dejó ${count === 1 ? "guardarla" : "guardar todo"}: no cierres Coti.`;
+  // On /nueva it goes with the photos.
+  const toTell = [atRisk, business && !capturing && photosLeftOut].filter(Boolean).join(" ");
   const sending = pending.some((p) => p.sending);
   // The ones the server turned down do not go out on their own.
   const toReview = pending.some((p) => p.failure && !p.failure.retryAt);
   return (
     <div role="status" aria-live="polite">
-      {(!online || showPending || atRisk) && (
+      {(!online || showPending || toTell) && (
         <div className="animate-fade-in border-t bg-warning-soft text-warning">
           <Container className="type-body-sm flex items-center gap-2 py-2">
-            {atRisk ? (
+            {toTell ? (
               <TriangleAlertIcon aria-hidden className="size-4 shrink-0" />
             ) : online ? (
               <CloudUploadIcon aria-hidden className="size-4 shrink-0" />
@@ -97,12 +100,12 @@ export default function Offline({ business }: { business?: string }) {
                   : toReview
                     ? `Tienes ${quotes} por mandar.`
                     : `Tienes ${quotes} por mandar: ${count === 1 ? "sale sola" : "salen solas"} cuando vuelva.`
-                : !atRisk &&
+                : !toTell &&
                   (capturing ? "Captura y genera: se manda sola cuando vuelva." : "Lo que llenes sigue aquí; guárdalo cuando vuelva.")}
-              {showPending && atRisk && " "}
-              {atRisk}
+              {showPending && toTell && " "}
+              {toTell}
             </span>
-            {!capturing && (showPending || atRisk) && (
+            {!capturing && (showPending || toTell) && (
               <AppLink href="/nueva" className="hit-44 inline-flex min-h-6 shrink-0 items-center font-semibold underline underline-offset-3">
                 Revisar
               </AppLink>

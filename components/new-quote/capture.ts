@@ -1,7 +1,7 @@
 import { hasUnseen, idOf, inSlot, savedAtOf, slotsOf, type Slot } from "@/components/new-quote/draft-slots";
 import { notedSoFar, noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
 import { change, readAll, write } from "@/lib/client/local-db";
-import { forgetBackup, hasBackup, type Shipment } from "@/lib/client/outbox";
+import { forgetBackup, hasBackup, takeBack, type DraftKeys, type Shipment } from "@/lib/client/outbox";
 
 /** A photo ready to send, with its preview. */
 export type Photo = { file: File; url: string };
@@ -99,6 +99,35 @@ function setOnlyHere(next: boolean) {
   watchers.forEach((notify) => notify());
 }
 
+/** What to say of the photos that were not added because their screen was left before they were ready. */
+let photosLeftOut: string | null = null;
+export const getPhotosLeftOut = () => photosLeftOut;
+export function setPhotosLeftOut(notice: string | null) {
+  if (notice === photosLeftOut) return;
+  photosLeftOut = notice;
+  watchers.forEach((notify) => notify());
+}
+
+/**
+ * Shipments that go back to the form. Their copy on the phone is deleted in the same write that saves them as a draft.
+ * `whole`: everything they had has already reached the form, so what is missing afterwards was taken out by the person.
+ */
+type Returned = { key: string; input: Input; copy: DraftKeys; whole: boolean };
+let returned: Returned[] = [];
+export function returnToDraft({ key, photos, audio, note }: Input & { key: string }) {
+  returned.push({ key, input: { photos, audio, note }, copy: takeBack(key), whole: false });
+}
+const words = (text: string) => text.trim().replace(/\s+/g, " ");
+/** The ones that are in what is captured. */
+function arrived(): Returned[] {
+  const { photos, audio, note } = draftOf(capture);
+  for (const one of returned) {
+    const { input } = one;
+    one.whole ||= input.photos.every((file) => photos.includes(file)) && (!input.audio || input.audio === audio) && words(note).includes(words(input.note));
+  }
+  return returned.filter((one) => one.whole);
+}
+
 /** The shipment that took the draft. Until something else is captured, what the phone has under `draft/` is its backup. */
 let handedTo: { key: string; input: Input } | null = null;
 
@@ -127,10 +156,12 @@ export function forgetCapture() {
   versions = {};
   identities = [];
   handedTo = null;
+  returned = [];
   place = { slot: "", known: new Set() };
   apart = { slot: crypto.randomUUID(), known: new Set() };
   setOthers(NO_OTHERS);
   setOnlyHere(false);
+  setPhotosLeftOut(null);
 }
 
 /** Whether the screen has finished checking the phone's draft (`ok` only once `draftRestored()` ran). */
@@ -240,7 +271,6 @@ const same = (field: Field) => {
  */
 export function joinNotes(saved: string, written: string): string {
   if (!written.trim()) return saved;
-  const words = (text: string) => text.trim().replace(/\s+/g, " ");
   return words(written).startsWith(words(saved)) ? written : `${saved}\n${written}`;
 }
 
@@ -349,6 +379,7 @@ async function save(changes: Partial<Capture>): Promise<boolean> {
   }
   const changed = FIELDS.filter((f) => !same(f));
   if (changed.length === 0) return true;
+  const back = arrived();
   const savedAt = Date.now();
   const [business, from, current] = [owner, place, draftOf(capture)];
   const values: Partial<Draft> = {};
@@ -364,8 +395,10 @@ async function save(changes: Partial<Capture>): Promise<boolean> {
   const answered = noteUnfinished(business, values, { slot: from.slot, known: from.known, ids, key: kept });
   saving.add(ids);
   try {
-    await change(`draft/${business}/`, (saved) => {
-      const slots = slotsOf(saved);
+    // Only to delete the copy of a shipment does it need to see more than the drafts.
+    const [prefix, draft] = back.length > 0 ? ["", `draft/${business}/`] : [`draft/${business}/`, ""];
+    await change(prefix, (saved) => {
+      const slots = slotsOf(saved, draft);
       if (hasUnseen(slots.get(from.slot), from.known)) {
         // Another tab saved there. What this one only opened, or emptied, is left to it.
         if (!kept || FIELDS.every((f) => !ids[f] || ids[f] === from.loaded?.ids[f])) return [];
@@ -374,11 +407,16 @@ async function save(changes: Partial<Capture>): Promise<boolean> {
       const there = slots.get(from.slot);
       // Also what another tab deleted from it: a draft is always whole.
       const entries = FIELDS.filter((f) => changed.includes(f) || (there?.has(f) ? idOf(there.get(f)!) : undefined) !== ids[f]);
+      const own = (f: Field | "key") => draft + inSlot(from.slot, f);
+      const mine = new Set([...FIELDS, "key" as const].map(own));
+      const copies = back.flatMap(({ copy }) => copy(saved)).filter((key) => !mine.has(key));
       return [
-        ...entries.map((f): [string, unknown] => [inSlot(from.slot, f), ids[f] && record(current[f], ids[f])]),
-        [inSlot(from.slot, "key"), record(kept)],
+        ...copies.map((key): [string, undefined] => [key, undefined]),
+        ...entries.map((f): [string, unknown] => [own(f), ids[f] && record(current[f], ids[f])]),
+        [own("key"), record(kept)],
       ];
     });
+    returned = returned.filter((one) => !back.includes(one));
     // The phone no longer has the saves before this one. One still on its way may bring back what the draft had when opened.
     const needed = new Set([...saving].flatMap((one) => Object.values(one)));
     for (const id of from.known) {
@@ -411,8 +449,11 @@ function asLoaded({ loaded }: Place, field: Field, now: Draft): string | undefin
  * The outbox takes the draft with this key. Returns what to delete from the phone in the same write that saves the
  * shipment: either both happen or neither does, so there is always a copy. What another tab saved there stays.
  */
-export function handOff(key: string): ((saved: [key: string, value: unknown][]) => string[]) | undefined {
+export function handOff(key: string): DraftKeys | undefined {
   if (!owner) return undefined;
+  // Sent again with the same key, its copy is the new shipment. The others go with the draft they had come back to.
+  returned = returned.filter((one) => one.key !== key);
+  const back = arrived();
   if (draftRead !== "ok" && draftRead !== "unasked") {
     // Its words stay where they are until the outbox has it: the next job does not go over them.
     apart = { slot: crypto.randomUUID(), known: new Set() };
@@ -421,8 +462,9 @@ export function handOff(key: string): ((saved: [key: string, value: unknown][]) 
   handedTo = { key, input: draftOf(capture) };
   const [business, from] = [owner, place];
   return (saved) => {
+    const copies = back.flatMap(({ copy }) => copy(saved));
     const fields = slotsOf(saved, `draft/${business}/`).get(from.slot);
-    return !fields || hasUnseen(fields, from.known) ? [] : [...fields.keys()].map((f) => `draft/${business}/${inSlot(from.slot, f)}`);
+    return !fields || hasUnseen(fields, from.known) ? copies : [...copies, ...[...fields.keys()].map((f) => `draft/${business}/${inSlot(from.slot, f)}`)];
   };
 }
 
