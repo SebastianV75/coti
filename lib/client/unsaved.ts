@@ -184,6 +184,8 @@ export function useUnsaved<T>(
   });
 
   useEffect(() => {
+    // Signing out is deleting what the phone had. If it does not finish, the same text has to be saved again.
+    if (paused && text !== undefined) kept.current = null;
     // Keeping one apart does not touch what is there, so it does not wait to know it.
     if ((!ready && !apart) || finished.current || paused || text === kept.current) return;
     kept.current = text;

@@ -25,12 +25,16 @@ const keyOf = (user: string, form: string, by: string) => `${PREFIX}${user}/${fo
 /** Whether the phone let it be saved. */
 export function note(user: string, form: string, saved: Note): boolean {
   if (currentMark() !== started) return false;
+  const key = keyOf(user, form, saved.by);
   try {
-    localStorage.setItem(keyOf(user, form, saved.by), JSON.stringify(saved));
-    return true;
+    localStorage.setItem(key, JSON.stringify(saved));
+    if (currentMark() === started) return true;
+    // Another tab deleted them between the check and the note.
+    localStorage.removeItem(key);
   } catch {
-    return false;
+    // It is not kept.
   }
+  return false;
 }
 
 /** All of them, of every user. One that cannot be read is deleted. */
@@ -67,12 +71,19 @@ export function dropNotes(user: string, which: (form: string, saved: Note) => bo
 
 /** Deletes all of that user, and keeps the other tabs from noting them again. */
 export function eraseNotes(user: string) {
-  const mark = crypto.randomUUID();
+  // The mark goes first: a tab that notes after it sees it, and what it noted before is deleted here.
+  const marked = leaveMark();
   dropNotes(user, () => true);
+  // On a full phone it may only fit now. If it still does not, each tab finds out when IndexedDB refuses what it saves.
+  if (!marked && leaveMark()) dropNotes(user, () => true);
+}
+function leaveMark(): boolean {
+  const mark = crypto.randomUUID();
   try {
     localStorage.setItem(ERASED, mark);
     started = mark;
+    return true;
   } catch {
-    // Without space for the mark, each tab finds out when IndexedDB refuses what it saves.
+    return false;
   }
 }

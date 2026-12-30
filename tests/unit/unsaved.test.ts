@@ -180,6 +180,40 @@ describe("what was typed and not saved", () => {
       // The session could not be closed: the one that deleted it goes on.
       expect(mine.note("u1", "quote/q1/extra", saved)).toBe(true);
     });
+
+    it.each(["with space", "on a full phone"])("one that another tab was noting while they were deleted does not stay, %s", async (how) => {
+      await load();
+      const other = await import("@/lib/client/unsaved-notes");
+      await load();
+      const mine = await import("@/lib/client/unsaved-notes");
+      note("u1", "b", "Barda");
+      const saved = { savedAt: Date.now(), shape: 1, text: "Muro", by: "a" };
+      const { setItem, removeItem } = localStorage;
+      let marks = 0;
+      if (how === "with space") {
+        // All the deleting happens after the other tab checked and before it notes.
+        localStorage.setItem = (key, value) => {
+          localStorage.setItem = setItem;
+          mine.eraseNotes("u1");
+          setItem(key, value);
+        };
+        expect(other.note("u1", "quote/q1/extra", saved)).toBe(false);
+      } else {
+        // The mark only fits once there are notes deleted, and the other tab notes just before it.
+        localStorage.setItem = (key, value) => {
+          if (key === "coti:unsaved-erased" && marks++ === 0) throw new DOMException("No space", "QuotaExceededError");
+          setItem(key, value);
+        };
+        localStorage.removeItem = (key) => {
+          localStorage.removeItem = removeItem;
+          removeItem(key);
+          expect(other.note("u1", "quote/q1/extra", saved)).toBe(true);
+        };
+        mine.eraseNotes("u1");
+        expect(marks).toBe(2);
+      }
+      expect([...notes.keys()]).toEqual(["coti:unsaved-erased"]);
+    });
   });
 
   it("a full phone says so, and what it had stays", async () => {
