@@ -96,3 +96,5 @@ skips a check there. For `dev` any run of this repository counts, never one from
 
 On the PR from `dev` to `main`, next to the full E2E, and by hand: Actions > Docker image > Run workflow, on `dev`, or
 `gh workflow run image.yml --ref dev`. Merging into `dev` does not update coti-pruebas.
+
+Throwaway line to try the smoke gate. Never merge.
