@@ -1,5 +1,5 @@
 import { track } from "@/lib/client/analytics";
-import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
+import { forgetUnfinished, handOver } from "@/components/new-quote/unfinished";
 import { change as changeSaved, erase, readAll, whenErased, write } from "@/lib/client/local-db";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
@@ -67,6 +67,7 @@ let foreground: string | null = null;
 /** That screen, while it follows the work. */
 let onProgress: ((progress: AgentProgress) => void) | null = null;
 let visible: Pending[] = NONE;
+let unsaved: Pending[] = NONE;
 let onReady: ((quote: Quote) => void) | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
@@ -77,6 +78,12 @@ const inFlight = new Map<string, Promise<Outcome>>();
 type DraftKeys = (saved: [key: string, value: unknown][]) => string[];
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
 const backups = new Map<string, DraftKeys>();
+/** How to forget what was noted of the draft of each shipment (see `handOver`): until it is saved, it is its copy. */
+const noted = new Map<string, () => void>();
+function forgetNoted(key: string) {
+  noted.get(key)?.();
+  noted.delete(key);
+}
 /** The key a shipment had when it was going to be sent with its voice note. */
 const keyBefore = new Map<string, string>();
 const listeners = new Set<() => void>();
@@ -97,6 +104,8 @@ const isAboutAccount = (status: number) => [401, 409].includes(status);
 function update(next: Pending[]) {
   items = next;
   visible = items.filter((i) => i.key !== foreground);
+  const only = items.filter((i) => i.unsaved);
+  unsaved = only.length > 0 ? only : NONE;
   listeners.forEach((notify) => notify());
 }
 const change = (key: string, changes: Partial<Pending>) =>
@@ -109,6 +118,8 @@ export const subscribePending = (notify: () => void) => {
 /** The ones waiting, without the one the new quote screen is showing. */
 export const getPending = () => visible;
 export const getNonePending = () => NONE;
+/** The ones the phone did not let be saved, also the one the new quote screen is showing. */
+export const getUnsaved = () => unsaved;
 
 const recordKey = (business: string, key: string) => `outbox/${business}/${key}`;
 /**
@@ -205,6 +216,8 @@ async function load(business: string): Promise<boolean> {
 
 /** Something else is going to be saved over that draft: deleting the shipment must not delete the new one. */
 export const forgetBackup = (key: string) => void backups.delete(key);
+/** The draft it comes from is still on the phone: the shipment is not saved. */
+export const hasBackup = (key: string) => backups.has(key);
 
 /**
  * Sends what the new quote screen just captured. Without signal it stays waiting. `draftKeys`: the draft it comes from,
@@ -224,7 +237,7 @@ export function send(
   else forgetBackup(shipment.key);
   // A refused one that is generated again keeps its key.
   gone.delete(shipment.key);
-  const forgetSent = draftKeys ? notedSoFar(business) : null;
+  noted.set(shipment.key, handOver(business));
   const record = recordKey(business, shipment.key);
   changeSaved("", (saved) => {
     // Another tab may be sending the same thing without its voice note: it stays with it until there is a quote.
@@ -234,7 +247,7 @@ export function send(
   }).then(
     () => {
       forgetBackup(shipment.key);
-      forgetSent?.();
+      forgetNoted(shipment.key);
     },
     () => change(shipment.key, { unsaved: true })
   );
@@ -261,6 +274,7 @@ export async function discard(key: string): Promise<void> {
   for (const k of both) {
     backups.delete(k);
     gone.add(k);
+    forgetNoted(k);
   }
   await changeSaved("", (saved) => [...keys, ...drafts.flatMap((backup) => backup?.(saved) ?? [])].map((k) => [k, undefined])).catch(() => {});
   update(items.filter((i) => i.key !== key));
@@ -283,6 +297,7 @@ export async function deliverWithoutVoice(before: string): Promise<Outcome> {
   const old = key === before ? [] : [recordKey(business, before), failureKey(business, before)];
   // If the phone does not save it, it is still sent, and the notice says not to close Coti.
   const unsaved = await write([[recordKey(business, key), shipment], ...old.map((k): [string, undefined] => [k, undefined])]).then(() => false, () => true);
+  if (!unsaved) forgetNoted(before);
   change(key, { unsaved });
   return deliver(key);
 }
