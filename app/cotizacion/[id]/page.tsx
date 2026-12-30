@@ -16,16 +16,19 @@ import { cache } from "react";
 import DuplicateQuote from "@/components/DuplicateQuote";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isCopy, withoutCurrentPrice } from "@/lib/duplicate-quote";
-import { getQuote, listPreviousClients, priceVersion } from "@/lib/quote-store";
+import { extrasForClient } from "@/lib/extras";
+import { getQuoteWithExtras } from "@/lib/extras-store";
+import { listPreviousClients, priceVersion } from "@/lib/quote-store";
 import { termsOf } from "@/lib/business";
 import { isOverdue } from "@/lib/follow-up";
 import { currentSession, requireBusiness } from "@/lib/session";
+import OwnerExtras from "@/components/quote/OwnerExtras";
 import QuoteHeader from "@/components/quote/QuoteHeader";
 import QuoteTicket from "@/components/quote/QuoteTicket";
 import QuoteReference from "@/components/quote/QuoteReference";
 
 // A single read per request for the metadata and the page.
-const loadQuote = cache(async (id: string) => getQuote((await requireBusiness()).id, id));
+const loadQuote = cache(async (id: string) => getQuoteWithExtras((await requireBusiness()).id, id));
 import { detailsToComplete, missingPhone, removeMissing } from "@/lib/client-details";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +40,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const quote = await loadQuote(id);
+  const quote = (await loadQuote(id))?.quote;
   return {
     title: quote ? `${quote.client.name || "Cotización"} · ${quote.folio}` : "Cotización no encontrada",
     robots: { index: false, follow: false },
@@ -50,8 +53,9 @@ export default async function QuotePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const quote = await loadQuote(id);
-  if (!quote) notFound();
+  const found = await loadQuote(id);
+  if (!found) notFound();
+  const { quote, extras } = found;
   const business = await requireBusiness();
   const user = (await currentSession())!.user.id;
   const terms = termsOf(quote, business);
@@ -66,6 +70,8 @@ export default async function QuotePage({
     // An accepted quote can no longer be edited, but its name or phone can still be missing.
     editable || absent.name || absent.phone ? listPreviousClients(business.id) : [],
   ]);
+  // Their dates are written here: in the browser they could come out in another time zone.
+  const shownExtras = extrasForClient(extras);
   // For adding concepts: "Mis precios" without costs, which do not leave the server.
   const catalog = prices.map(({ id, concept, unit, price, category }) => ({ id, concept, unit, price, category }));
   // A copy is expected to have today's prices: where it does not, that has to be said.
@@ -120,7 +126,9 @@ export default async function QuotePage({
         )}
         {asksConcepts && concepts}
         <QuoteActions
+          user={user}
           quote={noCosts(quote)}
+          extras={shownExtras}
           asking={asking}
           overdue={overdue}
           noPhone={missingPhone(quote.client)}
@@ -135,6 +143,7 @@ export default async function QuotePage({
               : null
           }
         />
+        <OwnerExtras quote={noCosts(quote)} extras={shownExtras} noPhone={missingPhone(quote.client)} />
       </div>
 
       {/* Document: the ticket. The shadow goes on the parent because the perforation clips its own. */}
@@ -145,7 +154,7 @@ export default async function QuotePage({
       {/* Reference material: on phones, after the document. */}
       <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2 lg:self-start">
         {noConcepts && !asksConcepts && concepts}
-        <QuoteReference quote={quote} />
+        <QuoteReference quote={quote} extras={extras} />
       </div>
     </div>
   );

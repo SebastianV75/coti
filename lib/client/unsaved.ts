@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { erase, readAll, write } from "@/lib/client/local-db";
+import { erase, readAll, removeIf, write } from "@/lib/client/local-db";
 
 /**
  * What someone typed in a form and has not saved, kept on the phone: going back, reloading or a call that closes the
@@ -39,6 +39,11 @@ export async function keepUnsaved(user: string, form: string, text: string | und
   if (paused && text !== undefined) return;
   const saved: Saved | undefined = text === undefined ? undefined : { savedAt: Date.now(), shape: SHAPE, text };
   await write([[`${PREFIX}${user}/${form}`, saved]]);
+}
+
+/** Deletes `text` once it is saved, unless something else was written in that form meanwhile. */
+export function forgetSaved(user: string, form: string, text: string): Promise<void> {
+  return removeIf(`${PREFIX}${user}/${form}`, (value) => (value as Saved | undefined)?.text === text);
 }
 
 /** Deletes everything this user has waiting. Until `resumeUnsaved`, this page keeps nothing else. */

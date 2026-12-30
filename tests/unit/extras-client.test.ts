@@ -5,16 +5,18 @@ import webpush from "web-push";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as acceptExtraRoute from "@/app/api/pagar/[id]/extras/[extra]/aceptar/route";
 import * as pdfRoute from "@/app/api/quotes/[id]/pdf/route";
-import PayPage from "@/app/pagar/[id]/page";
+import PayPage, { generateMetadata } from "@/app/pagar/[id]/page";
+import QuoteTicket from "@/components/quote/QuoteTicket";
 import { saveSubscription } from "@/lib/notifications-store";
 import { getDb } from "@/lib/db/client";
 import { quoteExtras } from "@/lib/db/schema";
 import { extrasForClient, type ClientExtra } from "@/lib/extras";
 import { acceptExtraVerbally, cancelExtra, createExtra, getClientQuote, listExtras, removeExtra } from "@/lib/extras-store";
 import { balanceOf, jobTotal, owedNow } from "@/lib/job-progress";
+import { previewAccount } from "@/lib/og-account";
 import { extraAcceptedEmail } from "@/lib/owner-email";
 import { buildQuotePdf } from "@/lib/pdf";
-import { clientVersion, listSummaries, transitionQuote } from "@/lib/quote-store";
+import { changeDeposit, clientVersion, getPublicQuoteOg, listSummaries, transitionQuote, undoLastStep } from "@/lib/quote-store";
 import { canTransition } from "@/lib/schemas";
 import type { Quote } from "@/lib/types";
 import { acceptAsClient, account, BUSINESS, createAccount, ctxId, makeQuote, readStored, request, save, setupDb } from "./helpers";
@@ -67,7 +69,7 @@ async function accept(extra: string, body: unknown = { total: 1500 }, { quote = 
     request(`/api/pagar/${quote}/extras/${extra}/aceptar`, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), cookie }),
     { params: Promise.resolve({ id: quote, extra }) }
   );
-  return { status: res.status, body: (await res.json()) as { error?: string; status?: string; extras?: ClientExtra[] } };
+  return { status: res.status, body: (await res.json()) as { error?: string; status?: string; version?: string; extras?: ClientExtra[] } };
 }
 
 /** The text of the client's link, as it comes out of the server. */
@@ -93,6 +95,25 @@ describe("the client accepts an extra from their link", () => {
     const q = (await readStored(Q))!;
     expect([jobTotal(q), q.deposit, balanceOf(q)]).toEqual([11940, 5220, 6720]);
     expect(q).toMatchObject({ subtotal: 9000, iva: 1440, total: 10440 });
+  });
+
+  it("the answer says which quote it is on: another price since the page was opened changes it, an extra does not", async () => {
+    await save(accepted({ id: "x-2", acceptedByClient: undefined }));
+    await create("a", 1500, "Muro", "x-2");
+    await create("b", 800, "Barda", "x-2");
+    const page = async () => (await PayPage({ params: Promise.resolve({ id: "x-2" }) })).props.children[1].props.version as string;
+    const seen = await page();
+    expect((await accept("a", undefined, { quote: "x-2" })).body.version).toBe(seen);
+    expect(await page()).toBe(seen);
+
+    await cancelExtra(me(), "x-2", "a");
+    await undoLastStep(me(), "x-2", "accepted");
+    await changeDeposit(me(), "x-2", { type: "percent", value: 30 });
+    await transitionQuote(me(), "x-2", "accepted", canTransition);
+    const r = await accept("b", { total: 800 }, { quote: "x-2" });
+    expect(r.status).toBe(200);
+    expect(r.body.version).not.toBe(seen);
+    expect(r.body.version).toBe(await page());
   });
 
   it("only with the amount they saw", async () => {
@@ -150,7 +171,7 @@ describe("the client accepts an extra from their link", () => {
     await create("gone", 77.77, "Quitado", "x-2");
     await removeExtra(me(), "x-2", "gone");
     const r = await accept("a", undefined, { quote: "x-2" });
-    expect(Object.keys(r.body).sort()).toEqual(["extras", "status"]);
+    expect(Object.keys(r.body).sort()).toEqual(["extras", "status", "version"]);
     expect(r.body.extras!.map((e) => Object.keys(e).sort())).toEqual([["concept", "date", "id", "number", "state", "total"]]);
     // What the page hands to the browser, not only what it paints.
     const page = JSON.stringify(await PayPage({ params: Promise.resolve({ id: "x-2" }) }));
@@ -246,6 +267,45 @@ describe("the same balance everywhere", () => {
   });
 });
 
+describe("next to the total with extras", () => {
+  const ticket = (quote: Quote) =>
+    renderToStaticMarkup(createElement(QuoteTicket, { quote, business: BUSINESS, validityDays: 15, toConfirm: [] })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  beforeEach(async () => {
+    await save(accepted());
+    await create("a");
+  });
+
+  it("the deposit does not say a percentage that is not of that total", async () => {
+    expect(await linkText()).toContain("Anticipo del 50% para apartar la fecha $5,220.00 de un total de $10,440.00");
+    expect(ticket((await readStored(Q))!)).toContain("Anticipo del 50% · $5,220.00");
+    expect(await pdf()).toContain("ANTICIPO PARA ARRANCAR \xb7 50%");
+    await accept("a");
+    expect(await linkText()).toContain("Anticipo para apartar la fecha $5,220.00 de un total de $11,940.00");
+    expect(ticket((await readStored(Q))!)).toContain("Anticipo · $5,220.00");
+    const paper = await pdf();
+    expect(paper).toContain("ANTICIPO PARA ARRANCAR");
+    expect(paper).not.toContain("50%\n");
+  });
+
+  it("the copy of the contractor adds up: original, extras, total and balance", async () => {
+    expect(ticket((await readStored(Q))!)).not.toMatch(/extra/i);
+    await accept("a");
+    const text = ticket((await readStored(Q))!);
+    expect(text).toContain("Total $10,440.00 Extras aceptados $1,500.00 Total con extras $11,940.00");
+    expect(text).toContain("Saldo al terminar el trabajo · $6,720.00");
+  });
+
+  it("the preview of the link says the total with extras and its balance", async () => {
+    const meta = async () => (await generateMetadata({ params: Promise.resolve({ id: Q }) })).description;
+    expect(await meta()).toBe("Total $10,440.00 con IVA. Ábrala para ver los conceptos y aceptarla.");
+    const image = async () => Object.values(previewAccount((await getPublicQuoteOg(Q))!, { label: "Su cotización con IVA", deposit: "Anticipo para apartar la fecha" }));
+    expect(await image()).toEqual(["Su cotización con IVA", "$10,440.00", "Anticipo para apartar la fecha", "$5,220.00"]);
+    await accept("a");
+    expect(await meta()).toBe("Total con extras $11,940.00 con IVA. Ábrala para ver su cuenta.");
+    expect(await image()).toEqual(["Total con extras, con IVA", "$11,940.00", "Saldo después del anticipo", "$6,720.00"]);
+  });
+});
+
 describe("what the link says of each extra", () => {
   it("pending: the amount and how the account ends up", async () => {
     await save(accepted());
@@ -336,6 +396,15 @@ describe("the PDF", () => {
 });
 
 describe("the client accepts the quote after the owner marked it", () => {
+  it("the answer brings the extra that waits, which their page does not show", async () => {
+    await save(accepted({ status: "sent", acceptedAt: undefined, acceptedByClient: undefined, createdAt: new Date().toISOString() }));
+    const seen = clientVersion((await readStored(Q))!);
+    await transitionQuote(me(), Q, "accepted", canTransition);
+    await create("a", 1500, "Muro");
+    const body = await (await acceptAsClient(Q, { version: seen })).json();
+    expect(body).toMatchObject({ status: "accepted", version: seen, extras: [{ id: "a", state: "pending", total: 1500 }] });
+  });
+
   it("with an extra added since, it is still recorded as theirs", async () => {
     await save(accepted({ status: "sent", acceptedAt: undefined, acceptedByClient: undefined, createdAt: new Date().toISOString() }));
     const seen = clientVersion((await readStored(Q))!);

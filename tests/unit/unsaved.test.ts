@@ -12,6 +12,7 @@ vi.mock("@/lib/client/local-db", () => ({
     for (const [k, v] of entries) if (v === undefined) disk.delete(k);
     else disk.set(k, v);
   },
+  removeIf: async (key: string, same: (value: unknown) => boolean) => void (same(disk.get(key)) && disk.delete(key)),
   readAll: async (prefix: string) => [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]),
 }));
 
@@ -41,6 +42,15 @@ describe("what was typed and not saved", () => {
     await keepUnsaved("u1", "quote/q1", "Lorena");
     await keepUnsaved("u1", "quote/q1", undefined);
     expect((await readUnsaved("u1")).size).toBe(0);
+    expect(disk.size).toBe(0);
+  });
+
+  it("once saved, only that text is deleted and not what was written after it", async () => {
+    const { forgetSaved, keepUnsaved, readUnsaved } = await load();
+    await keepUnsaved("u1", "quote/q1/extra", "Contactos");
+    await forgetSaved("u1", "quote/q1/extra", "Muro");
+    expect((await readUnsaved("u1")).get("quote/q1/extra")).toBe("Contactos");
+    await forgetSaved("u1", "quote/q1/extra", "Contactos");
     expect(disk.size).toBe(0);
   });
 

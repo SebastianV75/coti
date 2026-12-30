@@ -111,8 +111,8 @@ describe("changing the deposit", () => {
 
 describe("deposit texts", () => {
   it("the fixed amount does not state a percentage and the cost is rounded to hundreds without exceeding the total", () => {
-    expect(depositLabel({ depositRule: { type: "percent", value: 30 } })).toBe("Anticipo del 30%");
-    expect(depositLabel({ depositRule: { type: "amount", value: 3000 } })).toBe("Anticipo");
+    expect(depositLabel({ extrasTotal: 0, depositRule: { type: "percent", value: 30 } })).toBe("Anticipo del 30%");
+    expect(depositLabel({ extrasTotal: 0, depositRule: { type: "amount", value: 3000 } })).toBe("Anticipo");
     expect(depositFromCost(2320, 4408)).toBe(2400);
     expect(depositFromCost(4380, 4350)).toBe(4350);
   });

@@ -3,14 +3,14 @@ import EstimatedProfit from "@/components/EstimatedProfit";
 import QuoteHistory from "@/components/quote/QuoteHistory";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import type { Quote } from "@/lib/types";
+import type { Quote, QuoteExtra } from "@/lib/types";
 
 /** Reference material: the estimated profit, what happened and what the person told Coti. */
-export default function QuoteReference({ quote }: { quote: Quote }) {
+export default function QuoteReference({ quote, extras }: { quote: Quote; extras: readonly QuoteExtra[] }) {
   return (
     <>
       <EstimatedProfit items={quote.items} discount={quote.discount} />
-      <QuoteHistory quote={quote} />
+      <QuoteHistory quote={quote} extras={extras} />
 
       {quote.transcript && (
         /* Reference item: closed and sunken, so it does not compete with the actions. */

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { inBackground } from "@/lib/background";
 import { ownerOf } from "@/lib/business-store";
 import { errorResponse, loggable, toErrorResponse } from "@/lib/errors";
+import { getClientQuote } from "@/lib/extras-store";
 import { acceptedNotice } from "@/lib/notifications";
 import { acceptedEmail } from "@/lib/owner-email";
 import { notifyOwner, viewerBusiness } from "@/lib/owner-notices";
@@ -34,7 +35,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // After responding: the client does not wait for the push service nor see its failures.
     // `ownerPreview`: the owner opened "Vista del cliente" in a browser without their session.
     if (notifyTo && body?.ownerPreview !== true) inBackground(() => tellOwner(req.headers, notifyTo, quote));
-    return NextResponse.json({ status: quote.status, version: clientVersion(quote) });
+    // If the owner had marked it before, it may already have extras that this page does not show.
+    const extras = (await getClientQuote(id))?.extras ?? [];
+    return NextResponse.json({ status: quote.status, version: clientVersion(quote), extras });
   } catch (err) {
     return toErrorResponse(err, "POST /api/pagar/[id]/aceptar");
   }

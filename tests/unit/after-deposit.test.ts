@@ -138,7 +138,7 @@ describe("from the deposit to the balance", () => {
     await save(makeQuote({ id: "t-1", status: "sent", sentAt: new Date().toISOString() }));
     const seen = clientVersion((await readStored("t-1"))!);
     const first = await acceptAsClient("t-1", { version: seen });
-    expect(await first.json()).toEqual({ status: "accepted", version: seen });
+    expect(await first.json()).toEqual({ status: "accepted", version: seen, extras: [] });
     await save(makeQuote({ id: "t-2", status: "sent", sentAt: new Date().toISOString() }));
     const old = clientVersion((await readStored("t-2"))!);
     expect((await patch({ deposit: { type: "percent", value: 10 } }, { id: "t-2" })).status).toBe(200);
@@ -248,7 +248,7 @@ describe("an acceptance marked by mistake", () => {
     // With other prices on their screen they are taken to the new ones: that is not accepting these.
     await acceptAsClient("t-1", { version: "otra" });
     expect((await readStored("t-1"))?.acceptedByClient).toBeUndefined();
-    expect(await (await acceptAsClient("t-1", { version: seen })).json()).toEqual({ status: "accepted", version: seen });
+    expect(await (await acceptAsClient("t-1", { version: seen })).json()).toEqual({ status: "accepted", version: seen, extras: [] });
     const q = (await readStored("t-1"))!;
     expect(q.acceptedByClient).toBe(true);
     expect(q.history?.at(-1)).toMatchObject({ status: "accepted", byClient: true });

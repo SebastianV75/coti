@@ -38,20 +38,15 @@
     "149": { "grupo": "lista", "frase": "Filtro «Vencida» para las cotizaciones enviadas que ya caducaron" },
     "150": { "grupo": "cliente", "frase": "Agregar «Sra.» al nombre ya no borra el mensaje que escribió la IA" },
     "151": { "grupo": "guardado", "frase": "Lo guardado en el teléfono ya no se esconde y la nota enviada no vuelve" },
-    "154": { "grupo": "extras", "frase": "El cliente ve y acepta cada extra en su mismo link" }
+    "154": { "grupo": "extras", "frase": "El cliente ve y acepta cada extra en su mismo link" },
+    "171": { "grupo": "extras", "frase": "El contratista cobra un extra desde la cotización aceptada y ve el saldo nuevo antes de mandarlo" }
   },
   "ramas": {
     "refactor/capture-single-owner": { "frase": "Pruebas listas para juntar en un solo lugar lo que se captura en «Nueva cotización»" },
     "test/e2e-worker-isolation": { "frase": "pruebas más rápidas (ya entraron con #63)", "sobra": "b529ce5" },
     "fix/large-text-actions": { "frase": "arreglo de letra grande (ya entró con #143)", "sobra": "0daacda" }
   },
-  "antes_de_publicar": [
-    {
-      "texto": "Falta la parte 3 de los extras, la del contratista",
-      "detalle": "Las partes 1 y 2 ya van en estos cambios, y el plan es publicar las 3 juntas.",
-      "fecha": "2026-12-25"
-    }
-  ],
+  "antes_de_publicar": [],
   "decisiones": [
     {
       "texto": "Propuesta B: reglas de estado más claras",
@@ -77,11 +72,6 @@
     }
   ],
   "sigue": [
-    {
-      "texto": "Extras, parte 3: que el contratista pueda crear, mandar y cancelar un extra",
-      "detalle": "Incluye cuatro detalles de la revisión de la parte 2, que hay que corregir antes de publicar.",
-      "fecha": "2026-12-25"
-    },
     {
       "texto": "Un solo lugar para lo que se captura en «Nueva cotización»",
       "detalle": "Junto con arreglar que un borrador que el teléfono no pudo leer se borre al mandar otro trabajo.",

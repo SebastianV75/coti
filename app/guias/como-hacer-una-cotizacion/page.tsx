@@ -148,7 +148,8 @@ const topics: Topic[] = [
         </ul>
         <p>
           Agrega qué pasa si sale algo más: “los trabajos extra se cotizan aparte y se hacen cuando usted los autorice”. Y
-          cúmplelo: manda el precio del extra antes de hacerlo.
+          cúmplelo: manda el precio del extra antes de hacerlo. En Coti lo haces con <b>Cobrar un extra</b>, en la cotización ya
+          aceptada: tu cliente lo acepta en el mismo link y el saldo se actualiza.
         </p>
       </>
     ),

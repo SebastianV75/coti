@@ -6,7 +6,7 @@ import { acceptExtraByClient, listExtras } from "@/lib/extras-store";
 import { extraAcceptedNotice } from "@/lib/notifications";
 import { extraAcceptedEmail } from "@/lib/owner-email";
 import { notifyOwner, viewerBusiness } from "@/lib/owner-notices";
-import { getPublicQuote } from "@/lib/quote-store";
+import { getPublicQuote, quoteVersion } from "@/lib/quote-store";
 import { parseId } from "@/lib/schemas";
 import { readJsonLimited } from "@/lib/security/body-limit";
 import type { Quote, QuoteExtra } from "@/lib/types";
@@ -37,7 +37,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
     // After responding, like with the quote. `ownerPreview`: the owner opened "Vista del cliente" without their session.
     if (r.changed && body.ownerPreview !== true) inBackground(() => tellOwner(req.headers, businessId, r.quote, r.extra));
-    return NextResponse.json({ status: r.quote.status, extras: extrasForClient(await listExtras(businessId, id)) });
+    // `version`: if the business changed the quote since the page was opened, its deposit and its balance are old too.
+    return NextResponse.json({ status: r.quote.status, version: quoteVersion(r.quote), extras: extrasForClient(await listExtras(businessId, id)) });
   } catch (err) {
     return toErrorResponse(err, "POST /api/pagar/[id]/extras/[extra]/aceptar");
   }

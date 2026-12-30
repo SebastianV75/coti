@@ -5,7 +5,7 @@ import { AppError } from "./errors";
 import { acceptedTotal, extrasForClient, extrasOpen, extraState, MAX_EXTRAS, newExtra, type ClientExtra } from "./extras";
 import { addEvent, balanceOf } from "./job-progress";
 import type { Business } from "./business-store";
-import { belongsTo, getPublicQuoteWithBusiness, lockQuote, savableText } from "./quote-store";
+import { belongsTo, getPublicQuoteWithBusiness, getQuote, lockQuote, savableText } from "./quote-store";
 import type { Quote, QuoteExtra } from "./types";
 
 /**
@@ -65,6 +65,14 @@ export async function getClientQuote(id: string): Promise<{ quote: Quote; busine
   if (!found) return undefined;
   const extras = extrasForClient(await listExtras(found.business.id, id));
   return { ...found, quote: { ...found.quote, extrasTotal: acceptedTotal(extras) }, extras };
+}
+
+/** The same for the owner's page: their quote and its extras, with the sum of the ones that are listed. */
+export async function getQuoteWithExtras(businessId: string, id: string): Promise<{ quote: Quote; extras: QuoteExtra[] } | undefined> {
+  const quote = await getQuote(businessId, id);
+  if (!quote) return undefined;
+  const extras = await listExtras(businessId, id);
+  return { quote: { ...quote, extrasTotal: acceptedTotal(extrasForClient(extras)) }, extras };
 }
 
 const thisOne = (quoteId: string, id: string) => and(eq(quoteExtras.quoteId, quoteId), eq(quoteExtras.id, id));

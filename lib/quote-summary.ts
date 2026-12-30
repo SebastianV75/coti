@@ -25,6 +25,8 @@ export type QuoteSummary = Pick<
 > & {
   client: Pick<Quote["client"], "name" | "phone">;
   job: Pick<Quote["job"], "trade" | "description">;
+  /** Numbers of the extras without an answer, which the balance does not count; they only come when there are any. */
+  pendingExtras?: number[];
   /** Sent and past its validity (see isOverdue); it only comes when true. */
   overdue?: true;
 };

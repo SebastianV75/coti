@@ -27,6 +27,7 @@ What the client receives (`/pagar/[id]` and the preview image of the link) belon
 - **The way to accept is always in sight.** While the accept button is further down, `AcceptBar` shows the total and takes the client to it. It never accepts by itself: the deposit and the conditions are read first.
 - **Once accepted, first what is paid.** The deposit, the CLABE and the reference to copy and the button for the receipt go before the paper; later, the start date or the balance. The paper with the breakdown stays below.
 - **An extra to accept goes before everything else**, each on its own ticket with its amount with IVA and how the account ends up. Only the first has the blue button; meanwhile the receipt button is `outline`. Extras with an answer go together in "Extras de su trabajo", and the original quote stays below as it was accepted.
+- **For the contractor, the extras are one card, "Extras"**, under what comes next. An extra marked by them says "lo marcaste tú" and never looks like one the client accepted. The question before asking for the balance or closing names the ones without an answer.
 - **Warranty and payment terms** are on the paper, closed in a `Collapsible` before the accept button.
 
 ## App navigation

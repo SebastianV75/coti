@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { codeFor } from "../code";
-import { addExtra, age } from "../data";
+import { age } from "../data";
 import { ID } from "../seed";
 import { capture, createQuote, expect, expectNoHorizontalOverflow, expectStatus, getQuote, mx2, openMoreActions, test, together } from "./base";
 
@@ -109,8 +109,17 @@ test("2 both: negotiate, accept, deposit, start date and balance", async ({ page
   await expect(client.getByText("Su trabajo empieza el")).toBeVisible();
   await step(client, "2-07-client-start-date");
 
-  // The app does not create extras yet: the contractor's side comes in another change.
-  await addExtra(id, `extra-${id}`, "Muro del patio", 1500);
+  await openMoreActions(page);
+  await page.getByRole("button", { name: "Cobrar un extra" }).click();
+  const extra = page.getByRole("dialog", { name: "Cobrar un extra" });
+  await extra.getByLabel("Qué es").fill("Muro del patio");
+  await extra.getByLabel("Lo que paga tu cliente, con IVA").fill("1500");
+  await expect(extra).toContainText(`El saldo pasaría de ${mx2(7500)} a ${mx2(9000)}`);
+  await step(page, "2-07a-charge-extra");
+  await extra.getByRole("button", { name: "Mandar por WhatsApp" }).click();
+  await expect(extra).toHaveCount(0);
+  await expect(page.getByRole("listitem", { name: "Extra 1" })).toContainText("esperando respuesta");
+  await step(page, "2-07e-owner-extra-pending");
   await client.reload();
   await expect(client.getByRole("region", { name: "Muro del patio" })).toContainText(together("Saldo nuevo", mx2(9000)));
   await step(client, "2-07c-client-extra");
@@ -118,6 +127,8 @@ test("2 both: negotiate, accept, deposit, start date and balance", async ({ page
   await expect(client.getByText(/^Usted aceptó este extra/)).toBeVisible();
   await step(client, "2-07d-client-extra-accepted");
   await page.reload();
+  await expect(page.getByRole("listitem", { name: "Extra 1" })).toContainText("Tu cliente lo aceptó en su link");
+  await step(page, "2-07f-owner-extra-accepted");
 
   await openMoreActions(page);
   await step(page, "2-07b-more-actions");

@@ -13,6 +13,7 @@ import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { normalizePhone } from "@/lib/client-details";
 import { apiError } from "@/lib/client/api-error";
 import { longDate, money2 } from "@/lib/format";
+import { unansweredText } from "@/lib/extras";
 import { followUpStatus, POSTPONE_DAYS, type TodayItem } from "@/lib/follow-up";
 import { balanceOf, jobTotal } from "@/lib/job-progress";
 import { derivePagedList, mergeUniqueById, type PagedBatch, type PagedError } from "@/lib/quote-filter-state";
@@ -331,7 +332,7 @@ const clientName = (q: QuoteSummary) => q.client.name || "Cliente sin nombre";
 /** Why it is on the list, in one line. */
 function reason({ kind, quote: q, detail }: Item): string {
   if (kind === "deposit") return `Aceptó. Falta el anticipo de ${money2(q.deposit)}.`;
-  if (kind === "balance") return `Terminaste el trabajo. Falta el saldo de ${money2(balanceOf(q))}.`;
+  if (kind === "balance") return ["Terminaste el trabajo.", `Falta el saldo de ${money2(balanceOf(q))}.`, unansweredText(q.pendingExtras)].filter(Boolean).join(" ");
   if (kind === "draft") return `${detail}.`;
   return adviceText(q) ?? `${detail}. No ha respondido.`;
 }
