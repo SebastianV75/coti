@@ -32,7 +32,7 @@ export const KNOWN_ERRORS: readonly KnownError[] = [
     loses: (thing, browser) => {
       const { facts } = thing;
       if (isExtra(thing)) return false;
-      return (facts.has("left") && facts.has("unread")) || (notKept(thing, browser) && (facts.has("recording") || facts.has("left") || facts.has("early")));
+      return (!thing.stored && facts.has("left") && facts.has("unread")) || (notKept(thing, browser) && (facts.has("recording") || facts.has("left") || facts.has("early")));
     },
   },
   // A photo that finishes after leaving the screen, and no longer fits, disappears without a notice.

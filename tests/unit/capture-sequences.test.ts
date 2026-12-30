@@ -13,10 +13,17 @@ import { ACTIONS, run, sequenceOf, shrink, tell } from "./capture-sequences/sequ
  *   COTI_SEQUENCES=<count>   from 1 to that many, about 70 ms each
  *   COTI_ISSUE=<number>      with either of them: does not leave out that known error, to see it or to fix it
  */
-const ONLY = Number(process.env.COTI_SEQUENCE ?? 0);
-const LEFT_OUT = KNOWN_ERRORS.filter((e) => e.issue !== Number(process.env.COTI_ISSUE));
+/** A number that is not one would leave the test without anything to check. */
+function given(name: string): number | null {
+  const text = process.env[name];
+  if (text === undefined) return null;
+  if (!/^[1-9]\d*$/.test(text)) throw new Error(`${name} has to be a whole number from 1, not "${text}"`);
+  return Number(text);
+}
+const ONLY = given("COTI_SEQUENCE") ?? 0;
+const LEFT_OUT = KNOWN_ERRORS.filter((e) => e.issue !== given("COTI_ISSUE"));
 const DEFAULT_COUNT = 200;
-const COUNT = Number(process.env.COTI_SEQUENCES ?? DEFAULT_COUNT);
+const COUNT = given("COTI_SEQUENCES") ?? DEFAULT_COUNT;
 
 /** Every one of these has to happen in the default sequences, or they no longer test what they say. */
 const SITUATIONS = [
@@ -78,6 +85,7 @@ describe("what is captured is not lost without a warning", () => {
 
   // Nobody has to remember to remove an exclusion: when its error is fixed, this fails.
   it.runIf(!ONLY).each(KNOWN_ERRORS.map((e) => e.issue))("the error of issue #%i still happens", async (issue) => {
+    expect((await run(EXAMPLES[issue])).broken, `The example of #${issue} also loses something for another reason.`).toBeNull();
     const { broken } = await run(EXAMPLES[issue], KNOWN_ERRORS.filter((e) => e.issue !== issue));
     expect(
       broken,

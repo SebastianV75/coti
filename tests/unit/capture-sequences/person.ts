@@ -83,10 +83,11 @@ async function type({ browser, ledger, rng, note }: Doing, page: Page, find: () 
     for (const [i, piece] of pieces.entries()) {
       const field = find();
       if (!page.alive || !field || field.readOnly || isHidden(page, field)) return null;
-      if (field.value.length + piece.length + 1 > (field.maxLength > 0 ? field.maxLength : NOTE_MAX)) return null;
+      if ((replace ? 0 : field.value.length) + piece.length + 1 > (field.maxLength > 0 ? field.maxLength : NOTE_MAX)) return null;
       const last = i === pieces.length - 1;
       const over = replace;
       replace = false;
+      if (over) ledger.removed(tokensIn(field.value));
       if (composing && i === 0) field.dispatchEvent(event(page, "compositionstart"));
       put(
         page,
@@ -119,8 +120,8 @@ const rewrite: Action = async (d) => {
   const page = await on(d, "/nueva");
   const field = page && noteField(page)();
   if (!page || !field?.value || !page.ready || isHidden(page, field)) return null;
-  d.ledger.removed(tokensIn(field.value));
   if (d.rng.chance(0.4)) {
+    d.ledger.removed(tokensIn(field.value));
     put(page, field, "");
     await d.browser.settle();
     return "erases the whole note";

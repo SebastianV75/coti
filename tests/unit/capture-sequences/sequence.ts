@@ -8,7 +8,8 @@ import { extraFieldOf, formOf, Ledger, type Broken } from "./rule";
 /** A sequence is only data: what the phone is like and what is done, each step with its own chance. */
 export type Sequence = { number: number; phone: boolean; slowStorage: boolean; slowSignal: boolean; steps: Step[] };
 export type Result = {
-  broken: (Broken & { step: number }) | null;
+  /** `during`: doing the last step told, in the time that goes by after it, or opening Coti once more at the end. */
+  broken: (Broken & { during: "step" | "wait" | "end" }) | null;
   /** What happened in each step, in the order it was done. The ones that changed nothing have no text. */
   told: (string | null)[];
   /** How many times each thing happened. */
@@ -109,9 +110,10 @@ export async function run(sequence: Sequence, known: readonly KnownError[] = KNO
   });
   browser.disk.slow = sequence.slowStorage;
   browser.network.slow = sequence.slowSignal;
+  let during: "step" | "wait" | "end" = "step";
   const finish = (broken: Broken | null): Result => {
     if (broken) log.push(`${broken.what} ${broken.token}`);
-    return { broken: broken && { ...broken, step: told.length }, told, seen, log };
+    return { broken: broken && { ...broken, during }, told, seen, log };
   };
 
   try {
@@ -122,6 +124,7 @@ export async function run(sequence: Sequence, known: readonly KnownError[] = KNO
 
   async function play(): Promise<Broken | null> {
     for (const step of sequence.steps) {
+      during = "step";
       const tab = browser.tabs[step.tab];
       const [page, route] = [tab.page, tab.page?.shown.route];
       const did = await act(step, { browser, ledger, note });
@@ -134,10 +137,12 @@ export async function run(sequence: Sequence, known: readonly KnownError[] = KNO
       if (broken) return broken;
       if (browser.pages().filter((p) => formOf(p).size > 0).length > 1) note("both tabs had something captured");
       if (!told.at(-1)) continue;
+      during = "wait";
       await browser.wait(step.wait);
       broken = ledger.check();
       if (broken) return broken;
     }
+    during = "end";
     return comeBack(browser, ledger, log);
   }
 }
@@ -219,13 +224,13 @@ const seconds = (ms: number) => (ms < 1000 ? `${ms} ms` : `${ms / 1000} s`);
 
 /** The number and the steps, for whoever has to repeat it by hand. */
 export function tell({ number, phone, slowStorage, slowSignal, steps }: Sequence, { broken, told }: Result): string {
-  const lines = steps.slice(0, told.length).flatMap((step, i) => (told[i] ? [`${step.tab ? "In tab 2, " : ""}${told[i]}; ${seconds(step.wait)} go by`] : []));
-  if (broken && broken.step >= steps.length) lines.push("everything works again, Coti is closed and opened once more");
+  const lines = steps.slice(0, told.length).flatMap((step, i) => (told[i] ? [`${step.tab ? "In tab 2, " : ""}${told[i]}${broken?.during === "step" && i === told.length - 1 ? "" : `; ${seconds(step.wait)} go by`}`] : []));
+  if (broken?.during === "end") lines.push("everything works again, Coti is closed and opened once more");
   return [
     broken ? `Sequence ${number}: ${broken.token || "Coti"} ${broken.what}. ${broken.detail}` : `Sequence ${number}: nothing is lost.`,
     `On a ${phone ? "phone" : "computer"}${slowStorage ? ", slow to save" : ""}${slowSignal ? ", with a slow signal" : ""}:`,
     ...lines.map((line, i) => `  ${i + 1}. ${line}`),
-    `Repeat it with: COTI_SEQUENCE=${number} pnpm exec vitest run tests/unit/capture-sequences.test.ts`,
+    `Repeat it with: ${process.env.COTI_ISSUE ? `COTI_ISSUE=${process.env.COTI_ISSUE} ` : ""}COTI_SEQUENCE=${number} pnpm exec vitest run tests/unit/capture-sequences.test.ts`,
   ].join("\n");
 }
 
