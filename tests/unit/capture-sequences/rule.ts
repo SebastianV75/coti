@@ -278,7 +278,10 @@ export class Ledger {
       warn([...formOf(page), ...tokensIn(page.recorder?.heard)]);
       this.warnedVoices.add(page.recorder);
     } else this.warnedVoices.delete(page.recorder);
-    if (alerts.some((a) => CLOSING_LOSES_EXTRA.test(a.textContent ?? ""))) warn(tokensIn(extraFieldOf(page)?.value));
+    const extra = tokensIn(extraFieldOf(page)?.value);
+    if (alerts.some((a) => CLOSING_LOSES_EXTRA.test(a.textContent ?? ""))) warn(extra);
+    // Without the notice in front of them, the one of before no longer counts.
+    else this.each(extra, (t) => void (t.warned = false));
     if (page.started && document.querySelector('[aria-label="Cotizaciones por mandar"]')) {
       const items = page.started.memory()[1] as unknown[];
       [...document.querySelectorAll('[aria-label="Cotizaciones por mandar"] > *')].forEach((item, i) => {

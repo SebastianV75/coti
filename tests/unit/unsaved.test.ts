@@ -2,11 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const disk = new Map<string, unknown>();
 let full = false;
-let mark: string | null | undefined = null;
 vi.mock("@/lib/client/local-db", () => ({
   whenErased: vi.fn(),
   pageIsOld: false,
-  pageMark: () => mark,
   erase: async (prefixes: string[]) => {
     for (const k of [...disk.keys()]) if (prefixes.some((p) => k.startsWith(p))) disk.delete(k);
   },
@@ -33,7 +31,6 @@ async function load() {
 beforeEach(() => {
   disk.clear();
   full = false;
-  mark = null;
 });
 
 describe("what was typed and not saved", () => {
@@ -121,7 +118,7 @@ describe("what was typed and not saved", () => {
   describe("noted in localStorage, because the phone did not get to save it", () => {
     const notes = new Map<string, string>();
     const note = (user: string, by: string, text: string, more = {}) =>
-      notes.set(`coti:unsaved/${user}/quote/q1/extra#${by}`, JSON.stringify({ savedAt: Date.now(), shape: 1, text, by, mark: null, ...more }));
+      notes.set(`coti:unsaved/${user}/quote/q1/extra#${by}`, JSON.stringify({ savedAt: Date.now(), shape: 1, text, by, ...more }));
     beforeEach(() => {
       notes.clear();
       vi.stubGlobal("localStorage", {
@@ -130,6 +127,7 @@ describe("what was typed and not saved", () => {
         },
         key: (i: number) => [...notes.keys()][i] ?? null,
         getItem: (key: string) => notes.get(key) ?? null,
+        setItem: (key: string, value: string) => void notes.set(key, value),
         removeItem: (key: string) => void notes.delete(key),
       });
     });
@@ -153,24 +151,34 @@ describe("what was typed and not saved", () => {
       expect(await texts("u1")).toEqual(["Muro con aplanado", "Barda"]);
     });
 
-    it("does not come back if it was sent, or deleted to sign out", async () => {
+    it("does not take the place of what another tab saved after it, even with the text it began with", async () => {
+      note("u1", "a", "Muro con aplanado", { was: "Muro", savedAt: Date.now() - 1000 });
+      disk.set("unsaved/u1/quote/q1/extra", { savedAt: Date.now(), shape: 1, text: "Muro", by: "b" });
+      expect(await texts("u1")).toEqual(["Muro", "Muro con aplanado"]);
+      await vi.waitFor(() => expect(notes.size).toBe(0));
+      expect(await texts("u1")).toEqual(["Muro", "Muro con aplanado"]);
+    });
+
+    it("does not come back if it was sent", async () => {
       note("u1", "a", "Muro");
       await (await load()).forgetSaved("u1", "quote/q1/extra", "Muro");
       expect(notes.size).toBe(0);
-      note("u1", "a", "Muro");
-      await (await load()).eraseUnsaved("u1");
-      expect(notes.size).toBe(0);
-      // Another tab, open since before that, noted it afterwards.
-      note("u1", "a", "Muro");
-      mark = "deleted";
-      expect(await texts("u1")).toEqual([]);
-      expect(notes.size + disk.size).toBe(0);
     });
 
-    it("is not deleted while the phone does not say whether there was a deletion", async () => {
-      note("u1", "a", "Muro", { mark: "deleted" });
-      mark = undefined;
-      expect(await texts("u1")).toEqual(["Muro"]);
+    it("deleting it on signing out leaves the ones of the others, and another tab does not note it again", async () => {
+      await load();
+      const other = await import("@/lib/client/unsaved-notes");
+      note("u1", "a", "Muro");
+      note("u2", "b", "Barda");
+      const { eraseUnsaved } = await load();
+      const mine = await import("@/lib/client/unsaved-notes");
+      await eraseUnsaved("u1");
+      const saved = { savedAt: Date.now(), shape: 1, text: "Muro", by: "a" };
+      expect(other.note("u1", "quote/q1/extra", saved)).toBe(false);
+      expect(JSON.stringify([...notes])).not.toMatch(/u1|Muro/);
+      expect(await texts("u2")).toEqual(["Barda"]);
+      // The session could not be closed: the one that deleted it goes on.
+      expect(mine.note("u1", "quote/q1/extra", saved)).toBe(true);
     });
   });
 

@@ -1,5 +1,3 @@
-import { pageMark } from "@/lib/client/local-db";
-
 /**
  * What is typed in a form, from the moment it is typed until IndexedDB has it. IndexedDB answers later, or never, and
  * closing the page or leaving the screen before that lost it. localStorage saves at once. Each open form has its own
@@ -7,18 +5,28 @@ import { pageMark } from "@/lib/client/local-db";
  */
 const PREFIX = "coti:unsaved/";
 
-/**
- * `was`: the text it takes the place of, if it began as one that was left before. `mark`: see `pageMark`. It is missing
- * when the phone had not answered that page yet.
- */
-export type Note = { savedAt: number; shape: number; text: string; by: string; was?: string; mark?: string | null };
+/** `was`: the text it takes the place of, if it began as one that was left before. */
+export type Note = { savedAt: number; shape: number; text: string; by: string; was?: string };
+
+/** Changes every time someone deletes their work. A page from before that has the deleted work in memory: it notes nothing. */
+const ERASED = "coti:unsaved-erased";
+function currentMark(): string | null | undefined {
+  try {
+    return localStorage.getItem(ERASED);
+  } catch {
+    return undefined;
+  }
+}
+/** The mark this page started with. */
+let started = currentMark();
 
 const keyOf = (user: string, form: string, by: string) => `${PREFIX}${user}/${form}#${by}`;
 
 /** Whether the phone let it be saved. */
-export function note(user: string, form: string, saved: Omit<Note, "mark">): boolean {
+export function note(user: string, form: string, saved: Note): boolean {
+  if (currentMark() !== started) return false;
   try {
-    localStorage.setItem(keyOf(user, form, saved.by), JSON.stringify({ ...saved, mark: pageMark() }));
+    localStorage.setItem(keyOf(user, form, saved.by), JSON.stringify(saved));
     return true;
   } catch {
     return false;
@@ -54,5 +62,17 @@ export function dropNotes(user: string, which: (form: string, saved: Note) => bo
     } catch {
       // It stays until the next time it is read.
     }
+  }
+}
+
+/** Deletes all of that user, and keeps the other tabs from noting them again. */
+export function eraseNotes(user: string) {
+  const mark = crypto.randomUUID();
+  dropNotes(user, () => true);
+  try {
+    localStorage.setItem(ERASED, mark);
+    started = mark;
+  } catch {
+    // Without space for the mark, each tab finds out when IndexedDB refuses what it saves.
   }
 }

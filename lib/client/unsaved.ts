@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import { change, erase, pageIsOld, pageMark, readAll, write } from "@/lib/client/local-db";
-import { dropNotes, note, readNotes, type Note } from "@/lib/client/unsaved-notes";
+import { change, erase, pageIsOld, readAll, write } from "@/lib/client/local-db";
+import { dropNotes, eraseNotes, note, readNotes, type Note } from "@/lib/client/unsaved-notes";
 
 /**
  * What someone typed in a form and has not saved, kept on the phone: going back, reloading or a call that closes the
@@ -52,12 +52,11 @@ async function readSaved(user: string): Promise<Map<string, Saved>> {
 
 /** `mine` with what IndexedDB did not get to save, which is saved now. */
 function withNotes(user: string, mine: Map<string, Saved>): Map<string, Saved> {
-  const mark = pageMark();
   for (const { user: owner, form, saved } of readNotes()) {
-    const place = [...mine].find(([key, { by, text }]) => (by === saved.by || text === saved.was) && isIn(form, key))?.[0] ?? form + APART + saved.by;
-    // What a page from before a deletion wrote is deleted work too.
-    const deleted = mark !== undefined && saved.mark !== undefined && saved.mark !== mark;
-    if (deleted || isOld(saved) || (mine.get(place)?.savedAt ?? 0) > saved.savedAt) dropNotes(owner, (at, { by }) => at === form && by === saved.by);
+    const inForm = [...mine].filter(([key]) => isIn(form, key));
+    const newer = inForm.some(([, one]) => one.by === saved.by && one.savedAt > saved.savedAt);
+    const place = inForm.find(([, one]) => isBefore(one, saved))?.[0] ?? form + APART + saved.by;
+    if (isOld(saved) || newer) dropNotes(owner, (at, { by }) => at === form && by === saved.by);
     else if (owner === user) {
       mine.set(place, saved);
       void finish(user, form, saved).catch(() => {});
@@ -87,11 +86,15 @@ function keepApart(user: string, form: string, one: Saved | undefined, own: (sav
   });
 }
 
+/** Whether a note takes the place of `one`: the same form wrote it before, or the note was written over it. */
+const isBefore = (one: Saved, { savedAt, by, was }: Note) => one.savedAt <= savedAt && (one.by === by || one.text === was);
+
 /** Saves what a page wrote and closed before the phone had it. That page may still be open, and have changed it since. */
-async function finish(user: string, form: string, { savedAt, shape, text, by, was }: Note): Promise<void> {
+async function finish(user: string, form: string, saved: Note): Promise<void> {
+  const { savedAt, shape, text, by } = saved;
   const isIt = (at: string, one: Note) => at === form && one.by === by && one.text === text;
   const still = () => readNotes().some((one) => one.user === user && isIt(one.form, one.saved));
-  await keepApart(user, form, { savedAt, shape, text, by }, (saved) => saved.by === by || saved.text === was, still);
+  await keepApart(user, form, { savedAt, shape, text, by }, (one) => isBefore(one, saved), still);
   dropNotes(user, isIt);
 }
 /** Whether a key, without the name of the form, is one of its places and not another form whose name begins the same. */
@@ -110,7 +113,7 @@ export function forgetSaved(user: string, form: string, text: string): Promise<v
 export async function eraseUnsaved(user: string): Promise<void> {
   setPaused(true);
   await erase([`${PREFIX}${user}/`]);
-  dropNotes(user, () => true);
+  eraseNotes(user);
 }
 /** The session did not close after all: what was written meanwhile is kept now. */
 export const resumeUnsaved = () => setPaused(false);
@@ -202,13 +205,14 @@ export function useUnsaved<T>(
         // From here on, the same text is another tab's.
         if (shown.current === was) shown.current = undefined;
         if (one) dropNotes(user, (at, saved) => at === form && own(saved) && (saved.by !== me || saved.text === text || saved.savedAt < one.savedAt));
-        setRefused(false);
+        if (kept.current === text) setRefused(false);
       },
       () => {
         clearTimeout(late);
+        // Only the last one that was tried says how it is.
+        if (kept.current === text) setRefused(!noted || pageIsOld);
         failed();
         if (pageIsOld) dropNotes(user, (at, saved) => at === form && saved.by === me);
-        setRefused(!noted || pageIsOld);
       }
     );
   }, [ready, user, form, text, apart, me, isPaused]);
@@ -216,17 +220,19 @@ export function useUnsaved<T>(
   // After the one that saves: what was just thrown away is no longer there when it reads.
   useEffect(() => {
     let active = true;
-    readSaved(user).then(
-      (all) => {
+    // What was noted can be read even if IndexedDB fails or never answers.
+    const withoutIt = () => {
+      if (active && apart) onRead(withNotes(user, new Map()));
+    };
+    const late = setTimeout(withoutIt, 3500);
+    readSaved(user)
+      .then((all) => {
         if (active) onRead(all);
-      },
-      () => {
-        // What was noted can be read even if IndexedDB does not answer.
-        if (active && apart) onRead(withNotes(user, new Map()));
-      }
-    );
+      }, withoutIt)
+      .finally(() => clearTimeout(late));
     return () => {
       active = false;
+      clearTimeout(late);
     };
   }, [user, form, turn, apart]);
 
