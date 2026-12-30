@@ -20,7 +20,7 @@ Guide for coding agents working on Coti (Next.js 16, Drizzle, Postgres). For wha
 
 ## Tests
 
-A new business rule is tested in `tests/unit`. E2E is only for a UI flow the user can see; do not add E2E for logic.
+A new business rule is tested in `tests/unit`. `capture-sequences.test.ts` runs random sequences of steps on the capture screens: how to repeat one is at its top, and what it leaves out is in `capture-sequences/known-errors.ts`. E2E is only for a UI flow the user can see; do not add E2E for logic.
 
 On your machine, run only the unit tests (`scripts/verify.sh test tests/unit/<file>.test.ts`) and the E2E specs of what you changed. The PR runs types, lint, all the unit tests, the build and the `@smoke` E2E: don't repeat them locally, and don't merge until they are green. Start the full E2E by hand only if the change touches accounts, the client link, the PDF, photos, phone notifications or the build config, and only once, at the end. How: [docs/ci.md](docs/ci.md#full-e2e-by-hand).
 

@@ -23,12 +23,12 @@ export const KNOWN_ERRORS: readonly KnownError[] = [
   { issue: 172, loses: (thing) => isExtra(thing) && thing.replaced === "unsaved" },
   // Two tabs in "Nueva cotización" share one draft: what one saves or sends deletes what only the other has. It also
   // deletes the key saved with it, and then the same quote can be made twice.
-  { issue: 1, loses: (thing) => thing.replaced === "draft", copies: ({ facts }) => facts.has("lost its key") },
+  { issue: 182, loses: (thing) => thing.replaced === "draft", copies: ({ facts }) => facts.has("lost its key") },
   // The form of an extra does not say that the phone is not keeping what is written.
-  { issue: 2, loses: (thing, browser) => isExtra(thing) && !thing.stored && (thing.facts.has("unread") || notKept(thing, browser)) },
+  { issue: 183, loses: (thing, browser) => isExtra(thing) && !thing.stored && (thing.facts.has("unread") || notKept(thing, browser)) },
   // The phone does not save the draft and no screen says so: while recording, after leaving or on opening.
   {
-    issue: 3,
+    issue: 184,
     loses: (thing, browser) => {
       const { facts } = thing;
       if (isExtra(thing)) return false;
@@ -36,16 +36,16 @@ export const KNOWN_ERRORS: readonly KnownError[] = [
     },
   },
   // A photo that finishes after leaving the screen, and no longer fits, disappears without a notice.
-  { issue: 4, loses: ({ token, facts }) => token.startsWith("foto") && facts.has("left") && facts.has("six photos") },
+  { issue: 185, loses: ({ token, facts }) => token.startsWith("foto") && facts.has("left") && facts.has("six photos") },
   // The phone could not save a quote already sent, and no screen says that closing loses it: neither while it is on its
   // way nor when the server refuses it.
-  { issue: 5, loses: (thing, browser) => thing.facts.has("only in a sent quote") && notKept(thing, browser) },
+  { issue: 186, loses: (thing, browser) => thing.facts.has("only in a sent quote") && notKept(thing, browser) },
   // Writing an extra before the phone brings back the one left halfway saves the new one over it.
-  { issue: 6, loses: ({ facts }) => facts.has("written over") },
+  { issue: 187, loses: ({ facts }) => facts.has("written over") },
   // After "Borrar y cerrar sesión", while the server does not answer, the phone does not keep an extra that is written.
-  { issue: 7, loses: (thing) => isExtra(thing) && !thing.stored && thing.facts.has("signing out") },
+  { issue: 188, loses: (thing) => isExtra(thing) && !thing.stored && thing.facts.has("signing out") },
   // A sent quote that goes back to the form: the phone deletes it before it saves its photos and its voice as a draft.
-  { issue: 8, loses: ({ facts }) => facts.has("between two copies") },
+  { issue: 189, loses: ({ facts }) => facts.has("between two copies") },
 ];
 
 /** The shortest sequence found for each one, by issue. */
@@ -58,35 +58,35 @@ export const EXAMPLES: Record<number, Sequence> = {
       { tab: 0, wait: 500, seed: 1430043382, answer: "works", kind: "extra" },
     ],
   },
-  1: {
+  182: {
     number: 33, phone: true, slowStorage: false, slowSignal: false,
     steps: [
       { tab: 0, wait: 500, seed: 1111353883, answer: "works", kind: "record" },
       { tab: 1, wait: 500, seed: 108497967, answer: "works", kind: "record" },
     ],
   },
-  2: {
+  183: {
     number: 24, phone: false, slowStorage: false, slowSignal: false,
     steps: [
       { tab: 0, wait: 500, seed: 1878910254, answer: "works", kind: "database" },
       { tab: 0, wait: 500, seed: 1674025441, answer: "works", kind: "extra" },
     ],
   },
-  3: {
+  184: {
     number: 24, phone: false, slowStorage: false, slowSignal: false,
     steps: [
       { tab: 0, wait: 500, seed: 1878910254, answer: "works", kind: "database" },
       { tab: 0, wait: 0, seed: 1957440364, answer: "works", kind: "record" },
     ],
   },
-  4: {
+  185: {
     number: 53, phone: true, slowStorage: false, slowSignal: false,
     steps: [
       { tab: 0, wait: 0, seed: 121940902, answer: "works", kind: "photos" },
       { tab: 0, wait: 500, seed: 1337281767, answer: "works", kind: "go" },
     ],
   },
-  5: {
+  186: {
     number: 5241, phone: true, slowStorage: false, slowSignal: false,
     steps: [
       { tab: 0, wait: 500, seed: 2053256855, answer: "works", kind: "record" },
@@ -99,14 +99,14 @@ export const EXAMPLES: Record<number, Sequence> = {
       { tab: 0, wait: 500, seed: 1496986187, answer: "works", kind: "reload" },
     ],
   },
-  6: {
+  187: {
     number: 148, phone: true, slowStorage: true, slowSignal: false,
     steps: [
       { tab: 0, wait: 1500, seed: 76666609, answer: "works", kind: "extra" },
       { tab: 1, wait: 500, seed: 1407323135, answer: "works", kind: "extra" },
     ],
   },
-  7: {
+  188: {
     number: 2773, phone: false, slowStorage: false, slowSignal: false,
     steps: [
       { tab: 0, wait: 500, seed: 772160016, answer: "works", kind: "write" },
@@ -114,7 +114,7 @@ export const EXAMPLES: Record<number, Sequence> = {
       { tab: 0, wait: 500, seed: 2031760921, answer: "works", kind: "extra" },
     ],
   },
-  8: {
+  189: {
     number: 840, phone: true, slowStorage: true, slowSignal: false,
     steps: [
       { tab: 0, wait: 12000, seed: 1443238897, answer: "works", kind: "photos" },
