@@ -7,7 +7,7 @@ name: E2E smoke
 # .github/scripts/smoke-needed.mjs. It is not a required check of main: its name is different from the one in e2e.yml.
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, ci-gate-try-base]
   workflow_dispatch:
 
 concurrency:
