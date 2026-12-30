@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
+    "test:mutation": "node scripts/mutation/run.mjs",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test --project=mobile --grep @smoke",
     "test:e2e:ui": "playwright test --ui",
