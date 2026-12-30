@@ -225,7 +225,13 @@ export function send(
   // A refused one that is generated again keeps its key.
   gone.delete(shipment.key);
   const forgetSent = draftKeys ? notedSoFar(business) : null;
-  changeSaved("", (saved) => [[recordKey(business, shipment.key), shipment], ...(draftKeys?.(saved) ?? []).map((k): [string, undefined] => [k, undefined])]).then(
+  const record = recordKey(business, shipment.key);
+  changeSaved("", (saved) => {
+    // Another tab may be sending the same thing without its voice note: it stays with it until there is a quote.
+    const same = saved.find(([k]) => k === record)?.[1] as Shipment | undefined;
+    const voice = same?.audio && !shipment.audio ? { audio: same.audio, seconds: same.seconds, withoutVoice: true } : {};
+    return [[record, { ...shipment, ...voice }], ...(draftKeys?.(saved) ?? []).map((k): [string, undefined] => [k, undefined])];
+  }).then(
     () => {
       forgetBackup(shipment.key);
       forgetSent?.();

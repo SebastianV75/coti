@@ -1157,6 +1157,15 @@ describe("from the draft to the outbox", () => {
     expect([disk.size, outbox.getPending().length]).toEqual([0, 0]);
   });
 
+  it("sending the same thing from the tab without the voice does not delete the recording that waits in the other", async () => {
+    const audio = new Blob(["voz"], { type: "audio/webm" });
+    nav.onLine = false;
+    disk.set("outbox/b1/k1", { ...shipment("k1"), audio, seconds: 4, withoutVoice: true });
+    const { outbox } = await loadBoth();
+    await outbox.send("b1", shipment("k1"));
+    expect(disk.get("outbox/b1/k1")).toMatchObject({ audio, seconds: 4, withoutVoice: true });
+  });
+
   it("what was deleted from the phone does not come back from memory", async () => {
     const { capture, outbox } = await loadBoth();
     await capture.saveCapture(captured);
