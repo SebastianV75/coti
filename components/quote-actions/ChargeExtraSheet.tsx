@@ -102,7 +102,7 @@ export default function ChargeExtraSheet({
     if (open) {
       setProblem(null);
       setToSend(null);
-      setDraft(taken ? another(draft) : stillToSave(draft, extras));
+      setDraft(stillToSave(taken ? another(draft) : draft, extras));
       if (taken) setFailed(false);
       setTaken(false);
     }
