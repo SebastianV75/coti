@@ -104,9 +104,26 @@ describe("classifyFaultRun", () => {
         },
       }).status
     ).toBe("error");
+    for (const msg of ["Error: Test timed out in 15000ms.", "Error: Hook timed out in 10000ms."]) {
+      expect(
+        classifyFaultRun({
+          exitCode: 1,
+          timedOut: false,
+          timeoutMs: 45000,
+          report: {
+            numTotalTestSuites: 1,
+            numTotalTests: 5,
+            numPassedTests: 4,
+            numFailedTests: 1,
+            testResults: [{ status: "failed", message: "", assertionResults: [{ status: "failed", title: "slow", failureMessages: [msg] }] }],
+          },
+        }).status,
+        msg
+      ).toBe("error");
+    }
   });
 
-  it("distinguishes detected assertion failures from undetected passing runs", () => {
+  it("distinguishes detected assertion and Error failures from undetected passing runs", () => {
     expect(
       classifyFaultRun({
         exitCode: 1,
@@ -127,6 +144,27 @@ describe("classifyFaultRun", () => {
         },
       })
     ).toEqual({ status: "detected", detail: "adds up" });
+
+    expect(
+      classifyFaultRun({
+        exitCode: 1,
+        timedOut: false,
+        timeoutMs: 5000,
+        report: {
+          numTotalTestSuites: 1,
+          numTotalTests: 5,
+          numPassedTests: 4,
+          numFailedTests: 1,
+          testResults: [
+            {
+              status: "failed",
+              message: "",
+              assertionResults: [{ status: "failed", fullName: "discount invariant", failureMessages: ["Error: does not add up: {}"] }],
+            },
+          ],
+        },
+      })
+    ).toEqual({ status: "detected", detail: "discount invariant" });
 
     expect(
       classifyFaultRun({
@@ -338,6 +376,7 @@ describe("mutation-needed", () => {
     ["the fault list", ["scripts/mutation/faults.mjs"], "needed=true"],
     ["the CI workflow", [".github/workflows/ci.yml"], "needed=true"],
     ["the scope script", [".github/scripts/mutation-needed.mjs"], "needed=true"],
+    ["package.json manifest", ["package.json"], "needed=true"],
     ["human product numbers", ["human/numeros.ts"], "needed=true"],
   ])("%s", (_, files, expected) => {
     pullRequest(() => write(...files));

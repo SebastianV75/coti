@@ -97,6 +97,7 @@ export const FAULTS = [
     find: "Math.ceil(cost / 100) * 100",
     replace: "Math.floor(cost / 100) * 100",
     impact: "Deposit suggested from cost rounds down instead of up, leaving the contractor short on materials.",
+    tests: ["tests/unit/terms-deposit.test.ts", "tests/unit/pricing.test.ts"],
   },
   {
     id: "deposit-from-cost-uncapped",
@@ -104,6 +105,7 @@ export const FAULTS = [
     find: "return Math.min(Math.ceil(cost / 100) * 100, total);",
     replace: "return Math.ceil(cost / 100) * 100;",
     impact: "Deposit suggested from cost can exceed the quote total when cost is close to the price.",
+    tests: ["tests/unit/terms-deposit.test.ts", "tests/unit/pricing.test.ts"],
   },
 
   // --- lib/discount.ts (8 faults) ---
@@ -192,6 +194,7 @@ export const FAULTS = [
     find: "return { ...q, extrasTotal: round2(q.extrasTotal + amount) };",
     replace: "return { ...q, extrasTotal: q.extrasTotal + amount };",
     impact: "Previewing an extra leaves floating-point noise (like 0.30000000000000004) in the balance.",
+    tests: ["tests/unit/extras-owner.test.ts", "tests/unit/extras.test.ts"],
   },
   {
     id: "extras-cancelled-counts-in-balance",
@@ -208,6 +211,7 @@ export const FAULTS = [
     find: "return price > 0 ? Math.round(((price - cost) / price) * 100) : null;",
     replace: "return price > 0 ? Math.round(((price - cost) / cost) * 100) : null;",
     impact: "Profit percentage divides by cost (markup) instead of price (margin), overstating profit.",
+    tests: ["tests/unit/private-costs.test.ts", "tests/unit/discount.test.ts"],
   },
   {
     id: "profit-short-breakeven-as-loss",
@@ -215,6 +219,7 @@ export const FAULTS = [
     find: "if (cost > price) return `Pierdes ${money2(round2(cost - price))}`;",
     replace: "if (cost >= price) return `Pierdes ${money2(round2(cost - price))}`;",
     impact: "Breaking even (cost equals price) displays as a loss instead of $0.00 gain.",
+    tests: ["tests/unit/private-costs.test.ts", "tests/unit/discount.test.ts"],
   },
   {
     id: "profit-cost-ignores-quantity",
@@ -222,6 +227,7 @@ export const FAULTS = [
     find: "cost += it.unitCost * it.quantity;",
     replace: "cost += it.unitCost;",
     impact: "Estimated job cost counts only one unit per line item instead of multiplying by quantity.",
+    tests: ["tests/unit/private-costs.test.ts", "tests/unit/discount.test.ts"],
   },
   {
     id: "profit-discount-not-prorated",
@@ -296,6 +302,7 @@ export const FAULTS = [
     find: 'const kept = changed && quote.discountRule?.type === "total" ? undefined : quote.discountRule;',
     replace: "const kept = quote.discountRule;",
     impact: "An agreed total stays pinned after adding more work, giving the new line items away for free.",
+    tests: ["tests/unit/negotiate.test.ts", "tests/unit/edit-line-items.test.ts"],
   },
   {
     id: "edit-unit-price-ignored-same-qty",
@@ -303,6 +310,7 @@ export const FAULTS = [
     find: "items.push(unitPrice === prev.unitPrice ? prev : { ...prev, unitPrice, total: lineTotal(quantity, unitPrice) });",
     replace: "items.push(prev);",
     impact: "Changing a line item's unit price without changing its quantity silently keeps the old price.",
+    tests: ["tests/unit/negotiate.test.ts", "tests/unit/edit-line-items.test.ts"],
   },
   {
     id: "edit-qty-change-keeps-old-total",
@@ -318,6 +326,7 @@ export const WATCHED_FILES = [
   ...Object.keys(TESTS_BY_FILE),
   ...new Set(Object.values(TESTS_BY_FILE).flat()),
   "human/numeros.ts",
+  "package.json",
   "scripts/mutation/faults.mjs",
   "scripts/mutation/run.mjs",
   "scripts/mutation/vitest.config.mjs",

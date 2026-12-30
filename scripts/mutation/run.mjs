@@ -83,14 +83,17 @@ export function classifyFaultRun({ exitCode, timedOut, report, timeoutMs }) {
     .flatMap((tr) => tr.assertionResults ?? [])
     .filter((a) => a.status === "failed");
 
-  const codeErrors = failedAssertions.filter((a) => {
+  const nonBehavioralErrors = failedAssertions.filter((a) => {
     const msgs = a.failureMessages ?? [];
-    return msgs.length > 0 && msgs.every((m) => /^(?:SyntaxError|ReferenceError):/.test(String(m).trim()));
+    return (
+      msgs.length > 0 &&
+      msgs.every((m) => /^(?:(?:SyntaxError|ReferenceError):|Error: (?:Test|Hook) timed out in \d+ms\.)/.test(String(m).trim()))
+    );
   });
 
-  if (failedAssertions.length > 0 && codeErrors.length === failedAssertions.length) {
-    const firstLine = String(codeErrors[0].failureMessages[0]).trim().split("\n")[0];
-    return { status: "error", detail: `invalid mutated code (${firstLine})` };
+  if (failedAssertions.length > 0 && nonBehavioralErrors.length === failedAssertions.length) {
+    const firstLine = String(nonBehavioralErrors[0].failureMessages[0]).trim().split("\n")[0];
+    return { status: "error", detail: `non-behavioral failure (${firstLine})` };
   }
 
   const first = failedAssertions[0];
@@ -291,25 +294,28 @@ export async function runMutationSuite({
 
       const safeId = fault.id.replace(/[^a-zA-Z0-9_-]/g, "_");
       const srcFile = path.join(tempDir, `${index}-${safeId}.ts`);
-      const outJson = path.join(tempDir, `${index}-${safeId}.json`);
       const workerCache = path.join(tempDir, `cache-${index}`);
       fs.writeFileSync(srcFile, applied.code, "utf8");
 
-      const run = await runVitest({
-        cwd,
-        testFiles,
-        env: {
-          ...cleanEnv,
-          MUTATION_TARGET: path.resolve(cwd, fault.file),
-          MUTATION_SOURCE_FILE: srcFile,
-          MUTATION_CACHE_DIR: workerCache,
-        },
-        outJson,
-        timeoutMs,
-        activeChildren,
-      });
-
-      const verdict = classifyFaultRun({ ...run, timeoutMs });
+      let verdict = { status: "error", detail: "no tests ran" };
+      for (let t = 0; t < testFiles.length; t++) {
+        const outJson = path.join(tempDir, `${index}-${safeId}-${t}.json`);
+        const run = await runVitest({
+          cwd,
+          testFiles: [testFiles[t]],
+          env: {
+            ...cleanEnv,
+            MUTATION_TARGET: path.resolve(cwd, fault.file),
+            MUTATION_SOURCE_FILE: srcFile,
+            MUTATION_CACHE_DIR: workerCache,
+          },
+          outJson,
+          timeoutMs,
+          activeChildren,
+        });
+        verdict = classifyFaultRun({ ...run, timeoutMs });
+        if (verdict.status !== "undetected") break;
+      }
       return { fault, ...verdict, ms: Date.now() - faultStart };
     });
 
