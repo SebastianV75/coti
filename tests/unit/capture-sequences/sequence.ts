@@ -8,8 +8,8 @@ import { extraFieldOf, formOf, Ledger, type Broken } from "./rule";
 /** A sequence is only data: what the phone is like and what is done, each step with its own chance. */
 export type Sequence = { number: number; phone: boolean; slowStorage: boolean; slowSignal: boolean; steps: Step[] };
 export type Result = {
-  /** `during`: doing the last step told, in the time that goes by after it, or opening Coti once more at the end. */
-  broken: (Broken & { during: "step" | "wait" | "end" }) | null;
+  /** `during`: doing the last step told, in the time that goes by after it or, at the end, before or after opening Coti once more. */
+  broken: (Broken & { during: "step" | "wait" | "end" | "reopened" }) | null;
   /** What happened in each step, in the order it was done. The ones that changed nothing have no text. */
   told: (string | null)[];
   /** How many times each thing happened. */
@@ -110,7 +110,7 @@ export async function run(sequence: Sequence, known: readonly KnownError[] = KNO
   });
   browser.disk.slow = sequence.slowStorage;
   browser.network.slow = sequence.slowSignal;
-  let during: "step" | "wait" | "end" = "step";
+  let during: "step" | "wait" | "end" | "reopened" = "step";
   const finish = (broken: Broken | null): Result => {
     if (broken) log.push(`${broken.what} ${broken.token}`);
     return { broken: broken && { ...broken, during }, told, seen, log };
@@ -143,12 +143,12 @@ export async function run(sequence: Sequence, known: readonly KnownError[] = KNO
       if (broken) return broken;
     }
     during = "end";
-    return comeBack(browser, ledger, log);
+    return comeBack(browser, ledger, log, () => (during = "reopened"));
   }
 }
 
 /** Everything works again and the person opens Coti once more: whatever was left has to be sent or be there. */
-async function comeBack(browser: Browser, ledger: Ledger, log: string[]): Promise<Broken | null> {
+async function comeBack(browser: Browser, ledger: Ledger, log: string[], reopened: () => void): Promise<Broken | null> {
   browser.rng = rngOf(7);
   browser.network.answer = "works";
   browser.network.slow = false;
@@ -165,6 +165,7 @@ async function comeBack(browser: Browser, ledger: Ledger, log: string[]): Promis
 
   const [tab] = browser.tabs;
   tab.open("/nueva");
+  reopened();
   await browser.wait(8000);
   // Something the server refused, or a tab that closed while it was being sent, may take minutes to go out.
   for (let i = 0; i < 50 && tab.page?.started?.memory()[1].length; i++) await browser.wait(8000);
@@ -225,7 +226,8 @@ const seconds = (ms: number) => (ms < 1000 ? `${ms} ms` : `${ms / 1000} s`);
 /** The number and the steps, for whoever has to repeat it by hand. */
 export function tell({ number, phone, slowStorage, slowSignal, steps }: Sequence, { broken, told }: Result): string {
   const lines = steps.slice(0, told.length).flatMap((step, i) => (told[i] ? [`${step.tab ? "In tab 2, " : ""}${told[i]}${broken?.during === "step" && i === told.length - 1 ? "" : `; ${seconds(step.wait)} go by`}`] : []));
-  if (broken?.during === "end") lines.push("at the end: everything works again, and Coti is closed and opened once more");
+  if (broken?.during === "end") lines.push("at the end: everything works again and Coti is closed");
+  if (broken?.during === "reopened") lines.push("at the end: everything works again, and Coti is closed and opened once more");
   return [
     broken ? `Sequence ${number}: ${broken.token || "Coti"} ${broken.what}. ${broken.detail}` : `Sequence ${number}: nothing is lost.`,
     `On a ${phone ? "phone" : "computer"}${slowStorage ? ", slow to save" : ""}${slowSignal ? ", with a slow signal" : ""}:`,
