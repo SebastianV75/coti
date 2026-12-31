@@ -73,8 +73,8 @@ let flushing = false;
 /** The deletion of what this account has on the phone, while it lasts. */
 let erasing: Promise<void> | null = null;
 const inFlight = new Map<string, Promise<Outcome>>();
-/** Given everything saved on the phone, the keys of the draft a shipment came from. */
-type DraftKeys = (saved: [key: string, value: unknown][]) => string[];
+/** Given everything saved on the phone, the keys of the draft a shipment came from. `deleted`: the phone no longer has them. */
+export type DraftKeys = ((saved: [key: string, value: unknown][]) => string[]) & { deleted?: () => void };
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
 const backups = new Map<string, DraftKeys>();
 /** The key a shipment had when it was going to be sent with its voice note. */
@@ -235,6 +235,7 @@ export function send(
     () => {
       forgetBackup(shipment.key);
       forgetSent?.();
+      draftKeys?.deleted?.();
     },
     () => change(shipment.key, { unsaved: true })
   );
@@ -262,7 +263,10 @@ export async function discard(key: string): Promise<void> {
     backups.delete(k);
     gone.add(k);
   }
-  await changeSaved("", (saved) => [...keys, ...drafts.flatMap((backup) => backup?.(saved) ?? [])].map((k) => [k, undefined])).catch(() => {});
+  await changeSaved("", (saved) => [...keys, ...drafts.flatMap((backup) => backup?.(saved) ?? [])].map((k) => [k, undefined])).then(
+    () => drafts.forEach((backup) => backup?.deleted?.()),
+    () => {}
+  );
   update(items.filter((i) => i.key !== key));
 }
 

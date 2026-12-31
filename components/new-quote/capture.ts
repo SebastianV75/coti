@@ -1,7 +1,7 @@
 import { hasUnseen, idOf, inSlot, savedAtOf, slotsOf, type Slot } from "@/components/new-quote/draft-slots";
 import { noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
 import { change, readAll, write } from "@/lib/client/local-db";
-import { forgetBackup, type Shipment } from "@/lib/client/outbox";
+import { forgetBackup, type DraftKeys, type Shipment } from "@/lib/client/outbox";
 
 /** A photo ready to send, with its preview. */
 export type Photo = { file: File; url: string };
@@ -292,6 +292,8 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   const ids = versions;
   for (const id of Object.values(ids)) if (id) from.known.add(id);
   const kept = isEmpty(capture) ? undefined : { ...keysOf(current), of: ids };
+  // What is captured after emptying it is another job, even with the same words.
+  if (!kept) from.loaded = undefined;
   const answered = noteUnfinished(business, values, { slot: from.slot, known: from.known, ids, key: kept });
   saving.add(ids);
   try {
@@ -339,16 +341,19 @@ function asLoaded({ loaded }: Place, field: Field, now: Draft): string | undefin
 
 /**
  * The outbox takes the draft with this key. Returns what to delete from the phone in the same write that saves the
- * shipment: either both happen or neither does, so there is always a copy. What another tab saved there stays.
+ * shipment: either both happen or neither does, so there is always a copy. What another tab saved there stays, also what
+ * it saves afterwards with the ids the draft had: this one has not seen it.
  */
-export function handOff(key: string): ((saved: [key: string, value: unknown][]) => string[]) | undefined {
+export function handOff(key: string): DraftKeys | undefined {
   if (!owner || (draftRead !== "ok" && draftRead !== "unasked")) return undefined;
   handedTo = key;
-  const [business, from] = [owner, place];
-  return (saved) => {
+  const [business, from, sent] = [owner, place, [...place.known]];
+  from.loaded = undefined;
+  const keys = (saved: [key: string, value: unknown][]) => {
     const fields = slotsOf(saved, `draft/${business}/`).get(from.slot);
     return !fields || hasUnseen(fields, from.known) ? [] : [...fields.keys()].map((f) => `draft/${business}/${inSlot(from.slot, f)}`);
   };
+  return Object.assign(keys, { deleted: () => sent.forEach((id) => from.known.delete(id)) });
 }
 
 /** The draft left on the phone, the first time it is asked for after loading the page. Null if there is none. */

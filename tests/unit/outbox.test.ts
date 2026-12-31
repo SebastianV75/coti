@@ -920,6 +920,53 @@ describe("from the draft to the outbox", () => {
       expect(notes().sort()).toEqual(["Pintar la barda", "Piso de Irma, 20 metros"]);
     });
 
+    describe("both with the same draft open, and one lets go of it", () => {
+      const irma = { photos: [], audio: null, note: "Piso de Irma" };
+      async function sameDraft() {
+        await (await loadBoth()).capture.saveCapture({ note: irma.note });
+        const open = async () => {
+          const modules = await loadBoth();
+          const opened = (await modules.capture.readDraft())!;
+          modules.capture.draftRestored();
+          await modules.capture.saveCapture({ note: opened.note });
+          return modules;
+        };
+        return { a: await open(), b: await open() };
+      }
+
+      it("its next job does not go over what the other one saved after undoing a change", async () => {
+        const { a, b } = await sameDraft();
+        nav.onLine = false;
+        await generate(a, irma);
+        await b.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+        await b.capture.saveCapture({ note: irma.note });
+        await a.capture.saveCapture({ note: "Pintar la barda" });
+        expect(notes().sort()).toEqual(["Pintar la barda", irma.note]);
+      });
+
+      it("nor if the phone could not save the shipment and its quote arrived", async () => {
+        const { a, b } = await sameDraft();
+        refuses = (k) => k.startsWith("outbox/");
+        server.mockResolvedValueOnce(ready("q1"));
+        await generate(a, irma);
+        expect(notes()).toEqual([]);
+        await b.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+        await b.capture.saveCapture({ note: irma.note });
+        await a.capture.saveCapture({ note: "Pintar la barda" });
+        expect(notes().sort()).toEqual(["Pintar la barda", irma.note]);
+      });
+
+      it.each(["sent", "emptied"])("the same words captured again after it was %s are another draft", async (how) => {
+        const { a, b } = await sameDraft();
+        nav.onLine = false;
+        if (how === "sent") await generate(a, irma);
+        else await a.capture.saveCapture(a.capture.EMPTY);
+        await b.capture.saveCapture({ note: "Barda de Rosa" });
+        expect(await a.capture.saveCapture({ note: irma.note })).toBe(true);
+        expect(notes().sort()).toEqual(["Barda de Rosa", irma.note]);
+      });
+    });
+
     it("discarding the other one keeps what its tab wrote afterwards", async () => {
       const { one, two } = await twoTabs();
       await one.capture.readDraft();
