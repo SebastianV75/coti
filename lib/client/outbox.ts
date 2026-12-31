@@ -1,5 +1,5 @@
 import { track } from "@/lib/client/analytics";
-import { forgetUnfinished, handOver } from "@/components/new-quote/unfinished";
+import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
 import { change as changeSaved, erase, readAll, whenErased, write } from "@/lib/client/local-db";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
@@ -83,12 +83,6 @@ const inFlight = new Map<string, Promise<Outcome>>();
 export type DraftKeys = ((saved: [key: string, value: unknown][]) => string[]) & { deleted?: () => void };
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
 const backups = new Map<string, DraftKeys>();
-/** How to forget what was noted of the draft of each shipment (see `handOver`): until it is saved, it is its copy. */
-const noted = new Map<string, () => void>();
-function forgetNoted(id: string) {
-  noted.get(id)?.();
-  noted.delete(id);
-}
 const listeners = new Set<() => void>();
 /** The phone has not given back what this business left saved. */
 let unread = false;
@@ -239,14 +233,14 @@ export function send(
   else forgetBackup(id);
   // A refused one that is generated again keeps its id.
   gone.delete(id);
-  noted.set(id, handOver(business));
+  const forgetSent = draftKeys ? notedSoFar(business) : null;
   changeSaved("", (saved) => [
     [recordKey(business, id), shipment],
     ...(draftKeys?.(saved) ?? []).map((k): [string, undefined] => [k, undefined]),
   ]).then(
     () => {
       forgetBackup(id);
-      forgetNoted(id);
+      forgetSent?.();
       draftKeys?.deleted?.();
     },
     () => change(id, { unsaved: true })
@@ -270,7 +264,6 @@ export async function discard(id: string): Promise<void> {
   const draft = backups.get(id);
   backups.delete(id);
   gone.add(id);
-  forgetNoted(id);
   await changeSaved("", (saved) => [...keys, ...(draft?.(saved) ?? [])].map((k) => [k, undefined])).then(
     () => draft?.deleted?.(),
     () => {}
@@ -287,7 +280,6 @@ export async function deliverWithoutVoice(id: string): Promise<Outcome> {
   const shipment: Shipment = { id, key, createdAt, photos, audio, seconds, note, example, withoutVoice: true };
   // If the phone does not save it, it is still sent, and the notice says not to close Coti.
   const unsaved = await write([[recordKey(owner, id), shipment]]).then(() => false, () => true);
-  if (!unsaved) forgetNoted(id);
   change(id, { unsaved });
   return deliver(id);
 }

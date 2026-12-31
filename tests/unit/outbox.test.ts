@@ -1088,36 +1088,6 @@ describe("from the draft to the outbox", () => {
     expect(disk.size).toBe(0);
   });
 
-  it("what was sent before the phone answered keeps its words there until it is a quote, apart from the next job", async () => {
-    const written = { photos: [], audio: null, note: captured.note };
-    const modules = await loadBoth();
-    unreadable = () => true;
-    refuses = () => true;
-    await modules.capture.readDraft().catch(() => {});
-    await modules.capture.saveCapture({ note: captured.note });
-    nav.onLine = false;
-    const { key } = await generate(modules, written);
-    await modules.capture.saveCapture({ note: "Otro trabajo" });
-
-    // The phone works again and Coti is opened: both are there, and the sent one makes the same quote.
-    unreadable = () => false;
-    refuses = () => false;
-    const noted = new Map(local);
-    const after = await loadBoth();
-    const drafts = [(await after.capture.readDraft())!, ...after.capture.getOtherDrafts()];
-    expect(drafts.map((d) => d.note).sort()).toEqual([captured.note, "Otro trabajo"]);
-    await vi.waitFor(() => expect(local.size).toBe(0));
-    expect([...disk].filter(([k]) => k.endsWith("/key")).map(([, r]) => (r as { value: { key: string } }).value.key)).toContain(key);
-
-    // If the quote arrives instead, only the next job is left.
-    disk.clear();
-    noted.forEach((value, name) => local.set(name, value));
-    server.mockResolvedValueOnce(ready(key));
-    nav.onLine = true;
-    await modules.outbox.deliver(key);
-    expect(await (await loadBoth()).capture.readDraft()).toMatchObject({ note: "Otro trabajo" });
-  });
-
   it("what is captured next is not deleted when the one that did not fit gets sent", async () => {
     const modules = await loadBoth();
     await modules.capture.saveCapture(captured);

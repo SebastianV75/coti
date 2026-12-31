@@ -1,5 +1,5 @@
 import { hasUnseen, idOf, inSlot, savedAtOf, slotsOf, type Slot } from "@/components/new-quote/draft-slots";
-import { notedSoFar, noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
+import { noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
 import { change, readAll, write } from "@/lib/client/local-db";
 import { forgetBackup, hasBackup, type DraftKeys } from "@/lib/client/outbox";
 
@@ -63,8 +63,6 @@ const INPUT = ["photos", "audio", "note"] as const;
  */
 type Place = { slot: string; known: Set<string>; loaded?: { draft: Draft; ids: Partial<Record<Field, string>> } };
 let place: Place = { slot: "", known: new Set() };
-/** Where what is written goes while the draft of the phone has not been read. */
-let apart: Place = { slot: crypto.randomUUID(), known: new Set() };
 
 /** Another draft of this business on the phone: the one of another tab, or one left there. */
 export type OtherDraft = Draft & { slot: string; savedAt: number; ids: string[] };
@@ -98,6 +96,14 @@ function setOnlyHere(next: boolean) {
   watchers.forEach((notify) => notify());
 }
 
+/**
+ * While the draft of the phone is read, nothing captured is saved. A phone that works answers well before this, and
+ * then nothing is said; from here on, what is captured is told as unsaved until the phone answers.
+ */
+export const SLOW_READ_MS = 1000;
+let slowRead = false;
+const tellIfOnlyHere = () => setOnlyHere(liveDraft().unsaved && (draftRead !== "reading" || slowRead));
+
 /** The shipment that took the draft. Until something else is captured, what the phone has under `draft/` is its backup. */
 let handedTo: { id: string; input: Input } | null = null;
 
@@ -127,7 +133,6 @@ export function forgetCapture() {
   identities = [];
   handedTo = null;
   place = { slot: "", known: new Set() };
-  apart = { slot: crypto.randomUUID(), known: new Set() };
   setOthers(NO_OTHERS);
   setOnlyHere(false);
 }
@@ -148,7 +153,7 @@ export function captureScreen(open: boolean) {
 
 /** From here on what is captured has its own slot, without waiting for the draft on the phone, which stays where it is. */
 function keepApart() {
-  place = apart;
+  place = { slot: crypto.randomUUID(), known: new Set() };
   stored = {};
   versions = {};
   draftRestored();
@@ -285,34 +290,16 @@ export function retireKey(key: string) {
  */
 export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
   const saved = await save(changes);
-  // While the phone is being read it is not known yet.
-  setOnlyHere(liveDraft().unsaved && draftRead !== "reading");
+  tellIfOnlyHere();
   return saved;
-}
-
-/**
- * With the draft of the phone unread, the words go at least to localStorage, which answers at once. They stop being
- * there when they are sent, or when they are saved with the rest. True if there was nothing else to save.
- */
-function keepWords(business: string): boolean {
-  const current = draftOf(capture);
-  const { note, photos, audio } = current;
-  if (note.trim()) {
-    const ids = { note: crypto.randomUUID() };
-    apart.known.add(ids.note);
-    // The photos and the voice are not there: without them it would be another quote.
-    const key = photos.length > 0 || audio ? undefined : { key: keyOf(current), of: ids };
-    noteUnfinished(business, { note }, { slot: apart.slot, known: apart.known, ids, key });
-  } else notedSoFar(business)();
-  return isEmpty(capture);
 }
 
 async function save(changes: Partial<Capture>): Promise<boolean> {
   capture = { ...capture, ...changes };
   if (!owner) return true;
   if (draftRead !== "ok" && draftRead !== "unasked") {
-    if (left && draftRead !== "reading" && !isEmpty(capture)) keepApart();
-    else return keepWords(owner);
+    if (!left || draftRead === "reading" || isEmpty(capture)) return isEmpty(capture);
+    keepApart();
   }
   if (handedTo) {
     // The outbox already moved the draft; if it could not, the draft is the only copy that survives closing the app.
@@ -394,12 +381,7 @@ function asLoaded({ loaded }: Place, field: Field, now: Draft): string | undefin
  * it saves afterwards with the ids the draft had: this one has not seen it.
  */
 export function handOff(id: string): DraftKeys | undefined {
-  if (!owner) return undefined;
-  if (draftRead !== "ok" && draftRead !== "unasked") {
-    // Its words stay where they are until the outbox has it: the next job does not go over them.
-    apart = { slot: crypto.randomUUID(), known: new Set() };
-    return undefined;
-  }
+  if (!owner || (draftRead !== "ok" && draftRead !== "unasked")) return undefined;
   handedTo = { id, input: draftOf(capture) };
   const [business, from, sent] = [owner, place, [...place.known]];
   from.loaded = undefined;
@@ -415,8 +397,16 @@ export function readDraft(): Promise<Draft | null> {
   if (restored || !owner) return Promise.resolve(null);
   if (reading) return reading;
   const business = owner;
+  // It already failed on this page: what is captured stays told while the phone is asked again.
+  slowRead = draftRead !== "unasked";
   draftRead = "reading";
+  const slow = setTimeout(() => {
+    if (reading !== attempt) return;
+    slowRead = true;
+    tellIfOnlyHere();
+  }, SLOW_READ_MS);
   const attempt = loadDraft(business).finally(() => {
+    clearTimeout(slow);
     if (reading === attempt) reading = null;
   });
   return (reading = attempt);
