@@ -171,12 +171,16 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const hasCaptured = photos.length > 0 || audio !== null || note.trim() !== "";
   const busy = phase === "working";
   const preparing = photoState.adding > 0;
-  const canLoadDraft = !hasCaptured && !recording && !voiceNote.asking && !busy && !preparing && !handedOff;
+  const free = !hasCaptured && !recording && !busy && !preparing && !handedOff;
+  const canLoadDraft = free && !voiceNote.asking;
+  // A refused quote is brought back by a tap, also while the microphone is asked for: its voice note stays.
+  const freeRef = useRef(free);
   const canLoadDraftRef = useRef(canLoadDraft);
   const hasVoiceRef = useRef(hasVoice);
   const applyDraftRef = useRef(applyDraft);
   const appliedRef = useRef<Draft | null>(null);
   useEffect(() => {
+    freeRef.current = free;
     canLoadDraftRef.current = canLoadDraft;
     hasVoiceRef.current = hasVoice;
     applyDraftRef.current = applyDraft;
@@ -253,21 +257,21 @@ export default function NewQuote({ business, initialExample }: { business: strin
   }, [draftState]);
   // Until one is in the form, a second tap is ignored: it would mix two jobs, or add the same photos twice.
   const openingRef = useRef(false);
-  const opening = async (open: (isFree: () => boolean) => Promise<Draft | null>) => {
+  const opening = async (open: () => Promise<Draft | null>) => {
     if (openingRef.current) return;
     openingRef.current = true;
     try {
-      const draft = await open(() => mountedRef.current && canLoadDraftRef.current);
+      const draft = await open();
       // Painted before letting go: from there on the form is no longer free.
       if (draft) flushSync(() => applyDraftRef.current(draft));
     } finally {
       openingRef.current = false;
     }
   };
-  const editOther = ({ slot }: OtherDraft) => opening((isFree) => openOtherDraft(slot, isFree));
+  const editOther = ({ slot }: OtherDraft) => opening(() => openOtherDraft(slot, () => mountedRef.current && canLoadDraftRef.current));
   const editRefused = (item: Pending) =>
-    opening(async (isFree) => {
-      const back = await returnToDraft(item, isFree);
+    opening(async () => {
+      const back = await returnToDraft(item, () => mountedRef.current && freeRef.current);
       if (back === "form") setDraftState("ready");
       if (back === "unsaved") {
         // The phone has neither: from here on the form is its only copy, and says so.
@@ -387,7 +391,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         aria-label="Datos del trabajo"
         className={cn("flex min-w-0 flex-col gap-4 outline-none", focused && "max-lg:hidden")}
       >
-        <PendingQuotes ref={pendingRef} canEdit={canLoadDraft && draftState !== "reading"} onEdit={(item) => void editRefused(item)} />
+        <PendingQuotes ref={pendingRef} canEdit={free && draftState !== "reading"} onEdit={(item) => void editRefused(item)} />
         {recovered && !handedOff && (
           <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
             <HistoryIcon className="shrink-0" />
