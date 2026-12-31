@@ -13,6 +13,11 @@ import type { Client } from "./storage";
  * And no quote is made twice: no two quotes have exactly the same photos, voice and note, unless the person had seen the
  * first one made and tapped "Generar" again; and each capture is in no more quotes than times they tapped it.
  *
+ * And no extra comes back: with only one tab, what the person cancelled, replaced or deleted, or an older version of an
+ * extra that was on the server when the page opened, is not in the form at the end. One that the server saves later is
+ * offered with the same id, and sending it again does not charge it twice. A phone whose localStorage was full is left
+ * out: if its database does not answer either, there is nowhere to note that it is gone.
+ *
  * What does NOT count as lost:
  *   - What the person deleted or replaced themselves, where they could see it: erasing the text, taking a photo out,
  *     "Borrar y grabar otra vez", "Empezar de cero", "Descartar", "Cancelar" on an extra, "Borrar y cerrar sesión".
@@ -25,7 +30,7 @@ const SAVING_MS = 5000;
 /** A photo is also made smaller before it is saved. */
 const PHOTO_MS = 12_000;
 
-export type Broken = { what: "lost" | "not recovered" | "duplicated" | "the app failed"; token: string; detail: string };
+export type Broken = { what: "lost" | "not recovered" | "duplicated" | "came back" | "the app failed"; token: string; detail: string };
 
 type Fact =
   /** The phone did not let its page save it, or did not answer. */
@@ -40,8 +45,6 @@ type Fact =
   | "unread"
   /** When its page left that screen or closed, it was in a quote already sent that the phone had not saved as such. */
   | "only in a sent quote"
-  /** It was written while the page waited for the server to sign it out. */
-  | "signing out"
   /** Its page closed after deleting the sent copy that it brought back to the form, and before saving it as a draft. */
   | "between two copies"
   /** Another tab changed the key saved with its draft, which is what stops the same quote being made twice. */
@@ -92,6 +95,7 @@ export type Thing = {
 
 const CLOSING_LOSES_DRAFT = /No cierres Coti hasta generar|no se guarda si cierras Coti/;
 const CLOSING_LOSES_PENDING = /no cierres Coti\./;
+const CLOSING_LOSES_EXTRA = /No salgas de aquí hasta (mandar|guardar) el extra/;
 
 const isShown = (page: Page, element: Element) => !(page.browser.phone && element.closest('[class~="max-lg:hidden"]'));
 
@@ -127,7 +131,6 @@ export class Ledger {
   }
   captured(token: string, page: Page, early = !this.hasRead(page)) {
     const facts = new Set<Fact>(early ? ["early"] : []);
-    if (this.browser().network.flights.some((f) => f.page === page && f.url === "/api/acceso/salir")) facts.add("signing out");
     this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, back: null, without: null, unfinished: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
   }
 
@@ -145,7 +148,7 @@ export class Ledger {
   private onPhone(): Map<string, "draft" | "unsaved" | "other"> {
     const { records, local } = this.browser().disk;
     const found = new Map<string, "draft" | "unsaved" | "other">();
-    for (const value of local.values()) for (const token of tokensIn(value)) found.set(token, "draft");
+    for (const [key, value] of local) for (const token of tokensIn(value)) found.set(token, key.startsWith("coti:unsaved/") ? "unsaved" : "draft");
     for (const [key, value] of records) {
       const kind = key.startsWith("draft/") ? "draft" : key.startsWith("unsaved/") ? "unsaved" : "other";
       for (const token of tokensIn(value)) if (kind === "other" || !found.has(token)) found.set(token, kind);
@@ -280,6 +283,10 @@ export class Ledger {
       warn([...formOf(page), ...tokensIn(page.recorder?.heard)]);
       this.warnedVoices.add(page.recorder);
     } else this.warnedVoices.delete(page.recorder);
+    const extra = tokensIn(extraFieldOf(page)?.value);
+    if (alerts.some((a) => CLOSING_LOSES_EXTRA.test(a.textContent ?? ""))) warn(extra);
+    // Without the notice in front of them, the one of before no longer counts.
+    else this.each(extra, (t) => void (t.warned = false));
     if (page.started && document.querySelector('[aria-label="Cotizaciones por mandar"]')) {
       const items = page.started.memory()[1] as unknown[];
       [...document.querySelectorAll('[aria-label="Cotizaciones por mandar"] > *')].forEach((item, i) => {
@@ -411,6 +418,18 @@ export class Ledger {
     for (const token of tokensIn(this.browser().server.extras.map((e) => e.concept))) {
       const copies = this.browser().server.extras.filter((e) => tokensIn(e.concept).has(token)).length;
       if (copies > 1) return { what: "duplicated", token, detail: `It is in ${copies} extras.` };
+    }
+    return null;
+  }
+
+  /** At the end: an extra in the form that should not be there. `texts`: what the form had each time it was opened. `saved`: the extras of the server when the page opened. */
+  cameBack(texts: string[], saved: string[]): Broken | null {
+    const server = saved.map((concept) => tokensIn(concept));
+    for (const text of texts) {
+      const tokens = [...tokensIn(text)];
+      const removed = tokens.find((token) => this.things.get(token)?.removed);
+      const older = tokens.length > 0 && server.some((sent) => tokens.every((token) => sent.has(token)));
+      if (removed || older) return { what: "came back", token: removed ?? tokens[0], detail: removed ? "The person had taken it out, and the form offers it again." : "It is on the server, and the form offers an older version of it." };
     }
     return null;
   }

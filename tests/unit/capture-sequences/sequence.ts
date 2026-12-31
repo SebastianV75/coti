@@ -143,12 +143,12 @@ export async function run(sequence: Sequence, known: readonly KnownError[] = KNO
       if (broken) return broken;
     }
     during = "end";
-    return comeBack(browser, ledger, log, () => (during = "reopened"));
+    return comeBack(browser, ledger, log, () => (during = "reopened"), sequence.steps.every((step) => step.tab === 0));
   }
 }
 
 /** Everything works again and the person opens Coti once more: whatever was left has to be sent or be there. */
-async function comeBack(browser: Browser, ledger: Ledger, log: string[], reopened: () => void): Promise<Broken | null> {
+async function comeBack(browser: Browser, ledger: Ledger, log: string[], reopened: () => void, alone: boolean): Promise<Broken | null> {
   browser.rng = rngOf(7);
   browser.network.answer = "works";
   browser.network.slow = false;
@@ -174,21 +174,24 @@ async function comeBack(browser: Browser, ledger: Ledger, log: string[], reopene
   const seen = formOf(tab.page);
   tokensIn(tab.page.started!.memory()[1], seen);
   if (![...ledger.things.keys()].some((t) => t.startsWith("extra"))) return ledger.recovered(seen);
+  const saved = browser.server.extras.map((e) => e.concept);
   tab.open("/cotizacion/q1");
   await browser.wait(5000);
   // The form shows one at a time, and says when there is another one: each one has to be seen in it.
+  const extras: string[] = [];
   for (let more = true; more; ) {
     const { document } = tab.page;
     const tap = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(name))?.click();
     tap("Cobrar un extra");
     await browser.wait(5000);
-    tokensIn(extraFieldOf(tab.page)?.value, seen);
+    extras.push(extraFieldOf(tab.page)?.value ?? "");
+    tokensIn(extras.at(-1), seen);
     more = [...document.querySelectorAll('[role="status"]')].some((s) => s.textContent?.includes("Tienes otro extra sin guardar"));
     if (more) tap("Cancelar");
     await browser.wait(1000);
   }
   log.push(`${browser.clock.now} ${browser.server.quotes.length} quotes, ${[...seen].join()}`);
-  return ledger.recovered(seen);
+  return ledger.recovered(seen) ?? (alone && !browser.disk.localWasFull ? ledger.cameBack(extras, saved) : null);
 }
 
 /** The shortest sequence found that breaks the same rule. Taking a step out does not change the chance of the others. */
