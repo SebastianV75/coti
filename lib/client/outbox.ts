@@ -1,6 +1,7 @@
 import { track } from "@/lib/client/analytics";
 import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
 import { change as changeSaved, erase, readAll, whenErased, write } from "@/lib/client/local-db";
+import { forgetQuoteKeys, keyToSend } from "@/lib/client/quote-keys";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
 
@@ -22,7 +23,10 @@ import type { AgentProgress, Quote } from "@/lib/types";
 export type Shipment = {
   /** Where it is saved, and what it is called here: the key of the whole input, with its voice note if it has one. */
   id: string;
-  /** What the server makes a single quote of. Without the voice note it may be the one another tab has. */
+  /**
+   * What the server makes a single quote of. Without the voice note it may be the one another tab has. If another tab
+   * already sent this recording, it goes with the key it had there: see `quote-keys.ts`.
+   */
   key: string;
   createdAt: number;
   photos: File[];
@@ -271,9 +275,10 @@ export async function discard(id: string): Promise<void> {
 export async function deliverWithoutVoice(id: string): Promise<Outcome> {
   const item = items.find((i) => i.id === id);
   if (!item || !owner) return { type: "offline" };
-  const { createdAt, photos, audio, seconds, note, example, voiceless: key = item.key } = item;
+  const { createdAt, photos, audio, seconds, note, example, voiceless } = item;
+  const key = voiceless ?? item.key;
   change(id, { key, withoutVoice: true, sending: true });
-  const shipment: Shipment = { id, key, createdAt, photos, audio, seconds, note, example, withoutVoice: true };
+  const shipment: Shipment = { id, key, createdAt, photos, audio, seconds, note, example, voiceless, withoutVoice: true };
   // If the phone does not save it, it is still sent, and the notice says not to close Coti.
   const unsaved = await write([[recordKey(owner, id), shipment]]).then(() => false, () => true);
   change(id, { unsaved });
@@ -388,8 +393,10 @@ async function whole(body: AsyncIterable<string>): Promise<string> {
   return text;
 }
 
-async function post(business: string, { id, key, photos, audio: recorded, note, withoutVoice }: Shipment): Promise<Outcome> {
+async function post(business: string, shipment: Shipment): Promise<Outcome> {
   if (!navigator.onLine) return { type: "offline" };
+  const { id, photos, audio: recorded, note, withoutVoice } = shipment;
+  const { key, unheard } = keyToSend(business, shipment);
   const audio = withoutVoice ? null : recorded;
   const form = new FormData();
   photos.forEach((photo) => form.append("photos", photo));
@@ -438,6 +445,7 @@ async function post(business: string, { id, key, photos, audio: recorded, note, 
   // Once it is telling its progress the answer is already a 200: what fails afterwards comes inside.
   const status = data.status ?? res.status;
   if (!res.ok || !data.quote) {
+    if (data.voice) unheard();
     const message = typeof data.error === "string" ? data.error.trim() : "";
     return {
       type: "rejected",
@@ -480,6 +488,7 @@ export async function eraseLocalWork(): Promise<void> {
   const mine = erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]).then(() => {
     unread = false;
     forgetUnfinished(business);
+    forgetQuoteKeys(business);
     update(NONE);
   });
   erasing = mine;

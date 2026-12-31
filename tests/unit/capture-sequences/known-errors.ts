@@ -127,4 +127,31 @@ export const FIXED: Record<string, Sequence> = {
       { tab: 1, wait: 500, seed: 1215371, answer: "works", kind: "withoutVoice" },
     ],
   },
+  // The text was a draft before the voice was recorded, so there were two keys.
+  "going on without the voice in the notice of one tab, and retrying with it in the other, made two quotes": {
+    number: 9, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 4000, seed: 105729, answer: "works", kind: "write" },
+      { tab: 0, wait: 4000, seed: 249053, answer: "works", kind: "record" },
+      { tab: 0, wait: 4000, seed: 315187, answer: "works", kind: "stop" },
+      { tab: 0, wait: 500, seed: 419916, answer: "works", kind: "signal" },
+      { tab: 0, wait: 12000, seed: 524645, answer: "voice", kind: "generate" },
+      { tab: 0, wait: 50000, seed: 629374, answer: "voice", kind: "signal" },
+      { tab: 1, wait: 12000, seed: 2, answer: "works", kind: "go" },
+      { tab: 0, wait: 12000, seed: 838832, answer: "works", kind: "withoutVoice" },
+      { tab: 1, wait: 12000, seed: 943561, answer: "works", kind: "retry" },
+    ],
+  },
+  "going on without the voice in the form of one tab, when the other one was heard, made two quotes": {
+    number: 10, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 4000, seed: 105729, answer: "works", kind: "write" },
+      { tab: 0, wait: 4000, seed: 249053, answer: "works", kind: "record" },
+      { tab: 0, wait: 4000, seed: 315187, answer: "works", kind: "stop" },
+      { tab: 1, wait: 12000, seed: 2, answer: "works", kind: "go" },
+      { tab: 0, wait: 12000, seed: 524645, answer: "voice", kind: "generate" },
+      { tab: 1, wait: 12000, seed: 629374, answer: "works", kind: "generate" },
+      { tab: 0, wait: 12000, seed: 734103, answer: "works", kind: "withoutVoice" },
+    ],
+  },
 };
