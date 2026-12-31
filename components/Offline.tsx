@@ -102,7 +102,7 @@ export default function Offline({ business }: { business?: string }) {
                 : !toTell &&
                   (capturing ? "Captura y genera: se manda sola cuando vuelva." : "Lo que llenes sigue aquí; guárdalo cuando vuelva.")}
               {showPending && toTell && " "}
-              {toTell}
+              {toTell && <span className="ph-mask">{toTell}</span>}
             </span>
             {!capturing && (showPending || toTell) && (
               <AppLink href="/nueva" className="hit-44 inline-flex min-h-6 shrink-0 items-center font-semibold underline underline-offset-3">
