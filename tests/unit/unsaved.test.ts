@@ -145,14 +145,14 @@ describe("what was typed and not saved", () => {
     it("takes the place of the one it was written over, and of no other", async () => {
       disk.set("unsaved/u1/quote/q1/extra", { savedAt: Date.now() - 2000, shape: 1, text: "Muro" });
       disk.set("unsaved/u1/quote/q1/extra#1", { savedAt: Date.now() - 1000, shape: 1, text: "Barda" });
-      note("u1", "a", "Muro con aplanado", { was: "Muro" });
+      note("u1", "a", "Muro con aplanado", { over: [{ savedAt: Date.now() - 2000, text: "Muro" }] });
       expect(await texts("u1")).toEqual(["Muro con aplanado", "Barda"]);
       await vi.waitFor(() => expect(notes.size).toBe(0));
       expect(await texts("u1")).toEqual(["Muro con aplanado", "Barda"]);
     });
 
     it("does not take the place of what another tab saved after it, even with the text it began with", async () => {
-      note("u1", "a", "Muro con aplanado", { was: "Muro", savedAt: Date.now() - 1000 });
+      note("u1", "a", "Muro con aplanado", { over: [{ savedAt: Date.now() - 2000, text: "Muro" }], savedAt: Date.now() - 1000 });
       disk.set("unsaved/u1/quote/q1/extra", { savedAt: Date.now(), shape: 1, text: "Muro", by: "b" });
       expect(await texts("u1")).toEqual(["Muro", "Muro con aplanado"]);
       await vi.waitFor(() => expect(notes.size).toBe(0));

@@ -20,7 +20,7 @@ import { parseAmount } from "@/lib/catalog-limits";
 import { createExtra } from "@/lib/client/api";
 import { useRefresh } from "@/lib/client/refresh";
 import { paymentLink } from "@/lib/client/send";
-import { forgetSaved, useUnsaved } from "@/lib/client/unsaved";
+import { useUnsaved } from "@/lib/client/unsaved";
 import { EXTRA_CONCEPT_MAX, extrasOpen, LEFT_AS, newExtra, withExtra, type ClientExtra } from "@/lib/extras";
 import { extraMessage } from "@/lib/follow-up";
 import { money2, round2 } from "@/lib/format";
@@ -94,7 +94,7 @@ export default function ChargeExtraSheet({
     setDraft(stillToSave(saved, extras));
     setRecovered(true);
   };
-  const { others, unsaved } = useUnsaved<ExtraDraft>(user, form, hasText(draft) ? draft : undefined, isLeft, recover, { apart: true, turn: open });
+  const { forget, others, unsaved } = useUnsaved<ExtraDraft>(user, form, hasText(draft) ? draft : undefined, isLeft, recover, { apart: true, turn: open });
 
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -162,7 +162,7 @@ export default function ChargeExtraSheet({
     const { extra, status } = r.data;
     // Also from here: if "Más acciones" was closed meanwhile, this form is gone and would not delete it. In its place
     // there may be another one, with something else already written.
-    void forgetSaved(user, form, JSON.stringify(draft)).catch(() => {});
+    void forget();
     setDraft(newDraft());
     setRecovered(false);
     setFailed(false);
