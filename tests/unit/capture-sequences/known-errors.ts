@@ -110,7 +110,8 @@ export const FIXED: Record<string, Sequence> = {
       { tab: 1, wait: 500, seed: 982156, answer: "works", kind: "discard" },
     ],
   },
-  "going on without the voice in two tabs kept only the last recording": {
+  // The first one goes on without its voice, and the second one waits with it.
+  "recording over the same text in two tabs kept only the last recording": {
     number: 8, phone: true, slowStorage: false, slowSignal: false,
     steps: [
       { tab: 0, wait: 500, seed: 63352, answer: "works", kind: "write" },
@@ -124,7 +125,7 @@ export const FIXED: Record<string, Sequence> = {
       { tab: 0, wait: 500, seed: 901184, answer: "works", kind: "signal" },
       { tab: 0, wait: 500, seed: 1005913, answer: "works", kind: "withoutVoice" },
       { tab: 0, wait: 500, seed: 1110642, answer: "works", kind: "close" },
-      { tab: 1, wait: 500, seed: 1215371, answer: "works", kind: "withoutVoice" },
+      { tab: 1, wait: 500, seed: 1215371, answer: "works", kind: "generate" },
     ],
   },
   // The text was a draft before the voice was recorded, so there were two keys.
@@ -152,6 +153,17 @@ export const FIXED: Record<string, Sequence> = {
       { tab: 0, wait: 12000, seed: 524645, answer: "voice", kind: "generate" },
       { tab: 1, wait: 12000, seed: 629374, answer: "works", kind: "generate" },
       { tab: 0, wait: 12000, seed: 734103, answer: "works", kind: "withoutVoice" },
+    ],
+  },  "going on without the voice in the form of one tab, while the other one was still uploading it, made two quotes": {
+    number: 77, phone: true, slowStorage: false, slowSignal: true,
+    steps: [
+      { tab: 0, wait: 4000, seed: 8064133, answer: "works", kind: "write" },
+      { tab: 0, wait: 4000, seed: 8072052, answer: "works", kind: "record" },
+      { tab: 0, wait: 4000, seed: 8079971, answer: "works", kind: "stop" },
+      { tab: 1, wait: 12000, seed: 8087890, answer: "works", kind: "go" },
+      { tab: 0, wait: 40, seed: 8095809, answer: "works", kind: "generate" },
+      { tab: 1, wait: 60000, seed: 8103728, answer: "voice", kind: "generate" },
+      { tab: 1, wait: 60000, seed: 8111647, answer: "works", kind: "withoutVoice" },
     ],
   },
 };

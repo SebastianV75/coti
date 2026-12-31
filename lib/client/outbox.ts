@@ -1,7 +1,6 @@
 import { track } from "@/lib/client/analytics";
 import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
 import { change as changeSaved, erase, readAll, whenErased, write } from "@/lib/client/local-db";
-import { forgetQuoteKeys, keyToSend } from "@/lib/client/quote-keys";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
 
@@ -10,9 +9,8 @@ import type { AgentProgress, Quote } from "@/lib/types";
  * arrives, so closing the app or losing signal halfway loses nothing. It is resent when signal returns, when coming
  * back to the app and every RETRY_MS. The `key` travels on every attempt and the server builds a single quote per key.
  *
- * Two tabs may send the same thing with the same `key`, and one of them may hold a recording the other has not seen. So
- * the `key` never says where a shipment is saved: its `id` does, and each recording has its own. Everything here that
- * writes or deletes a shipment does it by `id`.
+ * The `id` says where a shipment is saved, and everything here that writes or deletes one does it by `id`. Each recording
+ * has its own, so no tab deletes or replaces one it has not seen.
  *
  * What the server answered that it cannot do is remembered too: each attempt may spend one of the business's AI uses, so
  * opening the app again does not resend it.
@@ -21,12 +19,9 @@ import type { AgentProgress, Quote } from "@/lib/types";
  */
 
 export type Shipment = {
-  /** Where it is saved, and what it is called here: the key of the whole input, with its voice note if it has one. */
+  /** Where it is saved, and what it is called here: the key of the whole input, also when it goes without its voice note. */
   id: string;
-  /**
-   * What the server makes a single quote of. Without the voice note it may be the one another tab has. If another tab
-   * already sent this recording, it goes with the key it had there: see `quote-keys.ts`.
-   */
+  /** What the server makes a single quote of. It does not change when the person goes on without the voice note. */
   key: string;
   createdAt: number;
   photos: File[];
@@ -34,8 +29,6 @@ export type Shipment = {
   seconds: number;
   note: string;
   example: boolean;
-  /** The key to go without the voice note, when another tab may have the same draft from before it was recorded. */
-  voiceless?: string;
   /** The person chose to go on without the voice note after it could not be heard: it stays here but is not sent. */
   withoutVoice?: boolean;
 };
@@ -275,10 +268,9 @@ export async function discard(id: string): Promise<void> {
 export async function deliverWithoutVoice(id: string): Promise<Outcome> {
   const item = items.find((i) => i.id === id);
   if (!item || !owner) return { type: "offline" };
-  const { createdAt, photos, audio, seconds, note, example, voiceless } = item;
-  const key = voiceless ?? item.key;
-  change(id, { key, withoutVoice: true, sending: true });
-  const shipment: Shipment = { id, key, createdAt, photos, audio, seconds, note, example, voiceless, withoutVoice: true };
+  const { key, createdAt, photos, audio, seconds, note, example } = item;
+  change(id, { withoutVoice: true, sending: true });
+  const shipment: Shipment = { id, key, createdAt, photos, audio, seconds, note, example, withoutVoice: true };
   // If the phone does not save it, it is still sent, and the notice says not to close Coti.
   const unsaved = await write([[recordKey(owner, id), shipment]]).then(() => false, () => true);
   change(id, { unsaved });
@@ -393,10 +385,8 @@ async function whole(body: AsyncIterable<string>): Promise<string> {
   return text;
 }
 
-async function post(business: string, shipment: Shipment): Promise<Outcome> {
+async function post(business: string, { id, key, photos, audio: recorded, note, withoutVoice }: Shipment): Promise<Outcome> {
   if (!navigator.onLine) return { type: "offline" };
-  const { id, photos, audio: recorded, note, withoutVoice } = shipment;
-  const { key, unheard } = keyToSend(business, shipment);
   const audio = withoutVoice ? null : recorded;
   const form = new FormData();
   photos.forEach((photo) => form.append("photos", photo));
@@ -445,7 +435,6 @@ async function post(business: string, shipment: Shipment): Promise<Outcome> {
   // Once it is telling its progress the answer is already a 200: what fails afterwards comes inside.
   const status = data.status ?? res.status;
   if (!res.ok || !data.quote) {
-    if (data.voice) unheard();
     const message = typeof data.error === "string" ? data.error.trim() : "";
     return {
       type: "rejected",
@@ -488,7 +477,6 @@ export async function eraseLocalWork(): Promise<void> {
   const mine = erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]).then(() => {
     unread = false;
     forgetUnfinished(business);
-    forgetQuoteKeys(business);
     update(NONE);
   });
   erasing = mine;

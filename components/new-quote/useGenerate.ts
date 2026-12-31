@@ -105,11 +105,9 @@ export function useGenerate({
     }
     submitting.current = true;
     // The same input always goes with the same key: if the server did finish, it is not built twice.
-    const whole = keyOf(draft);
-    if (skip) skipVoiceOf(whole);
-    const skipVoice = skipsVoice(whole);
-    // Without the voice it may be what another tab has, from before it was recorded.
-    const key = keyOf(draft, skipVoice);
+    const key = keyOf(draft);
+    if (skip) skipVoiceOf(key);
+    const skipVoice = skipsVoice(key);
     setPhase("working");
     setError(null);
     setVoiceFailed(false);
@@ -127,11 +125,11 @@ export function useGenerate({
       else setSteps((done) => [...done, progress.done]);
     };
 
-    const shipment = { ...draft, id: whole, key, voiceless: keyOf(draft, true), createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice };
-    const outcome = await send(business, shipment, handOff(whole), onProgress);
+    const shipment = { ...draft, id: key, key, createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice };
+    const outcome = await send(business, shipment, handOff(key), onProgress);
     // No signal, or an answer that passes on its own (Coti is full, a Wi-Fi sign-in page): it stays in the outbox.
     const waits = outcome.type === "offline" || (outcome.type === "rejected" && outcome.passing);
-    if (waits || outcome.type === "ready") retireKey(whole);
+    if (waits || outcome.type === "ready") retireKey(key);
     if (outcome.type !== "ready") {
       const status = outcome.type === "rejected" ? outcome.status : undefined;
       track("quote_generation_failed", { error_type: errorType(status), status });
@@ -166,8 +164,8 @@ export function useGenerate({
       return;
     }
     // The server answered that it cannot: it goes back to being the draft on screen, and the phone's copy is that draft.
-    forgetBackup(whole);
-    await discard(whole);
+    forgetBackup(key);
+    await discard(key);
     if (!mounted.current) return;
     release();
     const voice = outcome.type === "rejected" && Boolean(outcome.voice);

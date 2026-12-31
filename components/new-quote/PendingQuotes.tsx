@@ -92,8 +92,8 @@ export default function PendingQuotes({
                     size="sm"
                     className="h-11"
                     onClick={() => {
-                      const whole = keepKey(item);
-                      if (item.withoutVoice) skipVoiceOf(whole);
+                      keepKey(item);
+                      if (item.withoutVoice) skipVoiceOf(item.key);
                       onEdit(item);
                       void discard(id);
                     }}
