@@ -1235,6 +1235,25 @@ describe("from the draft to the outbox", () => {
     expect(disk.get("outbox/b1/k1")).toMatchObject({ audio, seconds: 4, withoutVoice: true });
   });
 
+  it("the recording that waits in another tab stays, refused, when the same thing without the voice is refused", async () => {
+    const audio = new Blob(["voz"], { type: "audio/webm" });
+    const { capture, outbox } = await loadBoth();
+    await capture.saveCapture(captured);
+    const key = capture.keyOf(draft);
+    disk.set(`outbox/b1/${key}`, { ...shipment(key), ...draft, audio, seconds: 4, withoutVoice: true });
+    server.mockResolvedValueOnce(answer(400, { error: "No se pudo armar." }));
+    await generate({ capture, outbox }, draft);
+    // The screen brings it back to the form.
+    await outbox.takeBack(key);
+    expect(outbox.getPending()).toEqual([]);
+    expect(disk.get(`outbox/b1/${key}`)).toMatchObject({ audio });
+    const again = await loadBoth();
+    expect(again.outbox.getPending()).toMatchObject([{ key, audio, failure: { message: "No se pudo armar." } }]);
+    // The tab that has the recording does take it whole.
+    await again.outbox.takeBack(key);
+    expect([...disk.keys()].filter((k) => k.startsWith("outbox"))).toEqual([]);
+  });
+
   it("what was deleted from the phone does not come back from memory", async () => {
     const { capture, outbox } = await loadBoth();
     await capture.saveCapture(captured);

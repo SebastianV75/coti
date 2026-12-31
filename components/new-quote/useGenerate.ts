@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { track, errorType } from "@/lib/client/analytics";
-import { discard, forgetBackup, getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
+import { forgetBackup, getPending, MAX_PENDING, release, send, takeBack } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
 import type { AgentProgress, AgentStep, Quote } from "@/lib/types";
 import { handOff, keyOf, retireKey, type Draft } from "@/components/new-quote/capture";
@@ -167,7 +167,7 @@ export function useGenerate({
     }
     // The server answered that it cannot: it goes back to being the draft on screen, and the phone's copy is that draft.
     forgetBackup(key);
-    await discard(key);
+    await takeBack(key);
     if (!mounted.current) return;
     release();
     const voice = outcome.type === "rejected" && Boolean(outcome.voice);

@@ -253,7 +253,18 @@ export function release() {
  * Deletes it from the phone first and only then from the screen: if the delete were still pending when the page
  * closes or reloads, the quote would come back.
  */
-export async function discard(key: string): Promise<void> {
+export const discard = (key: string): Promise<void> => leave(key, () => false);
+
+/**
+ * The same for one that goes back to the form. If the phone has it with the voice note of another tab (see `send`), which
+ * is not going back to this form, it stays there with its refusal.
+ */
+export function takeBack(key: string): Promise<void> {
+  const item = items.find((i) => i.key === key);
+  return leave(key, (saved) => Boolean(saved.audio) && !item?.audio);
+}
+
+async function leave(key: string, stays: (saved: Shipment) => boolean): Promise<void> {
   const before = keyBefore.get(key);
   const both = before ? [key, before] : [key];
   const business = owner;
@@ -263,7 +274,11 @@ export async function discard(key: string): Promise<void> {
     backups.delete(k);
     gone.add(k);
   }
-  await changeSaved("", (saved) => [...keys, ...drafts.flatMap((backup) => backup?.(saved) ?? [])].map((k) => [k, undefined])).then(
+  await changeSaved("", (saved) => {
+    const record = business && saved.find(([k]) => k === recordKey(business, key))?.[1];
+    const kept = business && record && stays(record as Shipment) ? [recordKey(business, key), failureKey(business, key)] : [];
+    return [...keys.filter((k) => !kept.includes(k)), ...drafts.flatMap((backup) => backup?.(saved) ?? [])].map((k) => [k, undefined]);
+  }).then(
     () => drafts.forEach((backup) => backup?.deleted?.()),
     () => {}
   );
