@@ -15,7 +15,8 @@ vi.mock("@/lib/client/local-db", () => ({
     meanwhile();
     return found;
   },
-  write: async (entries: [string, unknown][]) => entries.forEach(([k, v]) => (v === undefined ? disk.delete(k) : disk.set(k, v))),
+  change: async (prefix: string, to: (saved: [string, unknown][]) => [string, unknown][]) =>
+    to([...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v])).forEach(([k, v]) => (v === undefined ? disk.delete(prefix + k) : disk.set(prefix + k, v))),
 }));
 
 const local = new Map<string, string>();
@@ -78,6 +79,15 @@ describe("What the page left halfway in the draft", () => {
     expect(await read()).toEqual({ "b1/note": "Barda" });
     second();
     expect(local.size).toBe(0);
+  });
+
+  it("an earlier save of the same words does not forget that they were written again", async () => {
+    const as = (note: string) => ({ slot: "", known: ["n1", "n2"], ids: { note }, key: undefined });
+    const first = noteUnfinished("b1", { note: "Barda" }, as("n1"));
+    noteUnfinished("b1", { note: "" }, as("n2"));
+    noteUnfinished("b1", { note: "Barda" }, as("n1"));
+    first();
+    expect(await read()).toMatchObject({ "b1/note": "Barda" });
   });
 
   it("does not replace what this page saves while the phone answers", async () => {

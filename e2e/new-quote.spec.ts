@@ -802,7 +802,8 @@ test.describe("Nueva cotización: nothing is lost", () => {
     const neverFinishSaving = (page: Page) =>
       page.evaluate(() => {
         const begin = IDBDatabase.prototype.transaction;
-        const waiting = { objectStore: () => ({ get: () => ({}) }) } as unknown as IDBTransaction;
+        const unanswered = () => ({});
+        const waiting = { objectStore: () => ({ get: unanswered, getAll: unanswered, getAllKeys: unanswered }) } as unknown as IDBTransaction;
         IDBDatabase.prototype.transaction = function (...args: Parameters<typeof begin>) {
           return args[1] === "readwrite" ? waiting : begin.apply(this, args);
         };
@@ -1091,6 +1092,36 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await expect(tab.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
     }
     expect(await countWith(page, note)).toBe(1);
+  });
+
+  test("two jobs in two tabs are both there, and sending one leaves the other", { tag: "@mobile" }, async ({ page, context }) => {
+    const [rosa, irma] = ["Barda de Rosa, 12 metros", "Piso de Irma"];
+    const note = (tab: Page) => tab.getByLabel("O escríbelo");
+    const others = (tab: Page) => tab.getByRole("region", { name: "Otros borradores", includeHidden: true });
+    const other = await context.newPage();
+    for (const tab of [page, other]) {
+      await tab.goto("/nueva");
+      await hydrated(tab.getByLabel("O escríbelo"));
+    }
+    await note(page).fill(rosa);
+    await expect.poll(() => savedKeys(page)).toHaveLength(2);
+    await note(other).fill(irma);
+    await expect.poll(() => savedKeys(page)).toHaveLength(4);
+    await Promise.all([page.close(), other.close()]);
+
+    const back = await context.newPage();
+    await back.goto("/nueva");
+    await expect(note(back)).toHaveValue(irma);
+    await expect(others(back)).toContainText(rosa);
+    await expectNoHorizontalOverflow(back);
+
+    await generate(back).click();
+    await expect(back.getByRole("link", { name: /Ver la cotización completa/ })).toBeVisible();
+    await back.goto("/nueva");
+    await expect(note(back)).toHaveValue(rosa);
+    await expect(others(back)).toHaveCount(0);
+    expect(await countWith(back, irma)).toBe(1);
+    expect(await countWith(back, rosa)).toBe(0);
   });
 
   test("if it is left waiting while the next voice note is being recorded, the two jobs do not mix", async ({ page, allowConsole }) => {

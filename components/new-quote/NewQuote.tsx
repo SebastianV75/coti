@@ -1,16 +1,37 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { HistoryIcon, TriangleAlertIcon } from "lucide-react";
 import { EXAMPLE_MEDIA } from "@/components/new-quote/example";
 import AgentConsole from "@/components/new-quote/AgentConsole";
 import ConfirmDiscard from "@/components/new-quote/ConfirmDiscard";
 import ExampleCoupon from "@/components/new-quote/ExampleCoupon";
+import OtherDrafts from "@/components/new-quote/OtherDrafts";
 import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { afterWord, draftReadState, draftRestored, dropUnfinished, EMPTY, joinNotes, keepDraftUnread, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import {
+  afterWord,
+  discardOtherDraft,
+  draftReadState,
+  draftRestored,
+  dropUnfinished,
+  EMPTY,
+  findOtherDrafts,
+  getNoOtherDrafts,
+  getOtherDrafts,
+  joinNotes,
+  keepDraftUnread,
+  openOtherDraft,
+  readCapture,
+  readDraft,
+  saveCapture,
+  subscribeOtherDrafts,
+  type Draft,
+  type OtherDraft,
+} from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
@@ -209,6 +230,30 @@ export default function NewQuote({ business, initialExample }: { business: strin
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [draftState, canLoadDraft]);
 
+  // The drafts of other tabs. They change while this screen is not in front.
+  const otherDrafts = useSyncExternalStore(subscribeOtherDrafts, getOtherDrafts, getNoOtherDrafts);
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") void findOtherDrafts();
+    };
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, []);
+  // Until one is in the form, a second tap is ignored: it would mix two jobs, or add the same photos twice.
+  const openingRef = useRef(false);
+  const editOther = async ({ slot }: OtherDraft) => {
+    if (openingRef.current) return;
+    openingRef.current = true;
+    try {
+      const draft = await openOtherDraft(slot, () => mountedRef.current && canLoadDraftRef.current);
+      // Painted before letting go: from there on the form is no longer free.
+      if (draft) flushSync(() => applyDraftRef.current(draft));
+    } finally {
+      openingRef.current = false;
+    }
+  };
+
   useEffect(() => {
     if (phase !== "done") return;
     // The ticket has to be seen coming out: the fixed console is taller than the
@@ -339,6 +384,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             </ConfirmDiscard>
           </Alert>
         )}
+        <OtherDrafts drafts={otherDrafts} canEdit={canLoadDraft} onEdit={(draft) => void editOther(draft)} onDiscard={(draft) => void discardOtherDraft(draft)} />
         {draftState === "waiting" && !handedOff && (
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />

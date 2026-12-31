@@ -11,7 +11,8 @@ import type { Client } from "./storage";
  *      it reaches the server or can be seen again on opening Coti, or
  *   3. gone, but the app had said so: "no cierres Coti", "se pierde al cerrar sesión", "solo caben 6 fotos".
  * And no quote is made twice: no two quotes have exactly the same photos, voice and note, unless the person had seen the
- * first one made and tapped "Generar" again; and each capture is in no more quotes than times they tapped it.
+ * first one made and tapped "Generar" again; and each capture is in no more quotes than times they tapped it. A voice
+ * they went on without is not in one quote while another one has the rest of it alone, unless they also sent that alone.
  *
  * And no extra comes back: with only one tab, what the person cancelled, replaced or deleted, or an older version of an
  * extra that was on the server when the page opened, is not in the form at the end. One that the server saves later is
@@ -47,8 +48,6 @@ type Fact =
   | "only in a sent quote"
   /** Its page closed after deleting the sent copy that it brought back to the form, and before saving it as a draft. */
   | "between two copies"
-  /** Another tab changed the key saved with its draft, which is what stops the same quote being made twice. */
-  | "lost its key"
   /** It was ready, the draft already had 6 photos and it was not one of them. */
   | "six photos";
 
@@ -118,6 +117,8 @@ export class Ledger {
   /** Tabs where the person emptied the form and the phone has not heard yet, and since when that page was open. */
   private readonly emptied = new Map<Tab, number>();
   private readonly made = new Map<string, number>();
+  /** What was sent from a form that had no voice, each time. */
+  private readonly sentWithoutVoice = new Set<string>();
 
   /** `known`: the errors that do not break a sequence, because they have an issue. */
   constructor(private readonly browser: () => Browser, private readonly note: (what: string) => void, private readonly known: readonly KnownError[]) {}
@@ -211,18 +212,19 @@ export class Ledger {
   without(voice: Iterable<string>, rest: string[] | null) {
     this.each(voice, (t) => void (t.without = rest));
   }
-  tapped = (tokens: Iterable<string>) =>
+  tapped(tokens: string[]) {
+    if (!tokens.some((t) => kind(t) === "voz")) this.sentWithoutVoice.add([...tokens].sort().join());
     this.each(tokens, (t) => {
       t.taps++;
       if (t.seenMade) t.tapsAgain++;
       t.returned = false;
     });
+  }
   /** Signing out was accepted knowing that what is only on screen is lost. */
   acceptedLoss = (page: Page) => this.each(this.held(page), (t) => void (t.warned ||= !this.onPhone().has(t.token)));
 
   /** What the phone had before the last change. */
   private before: ReturnType<Ledger["onPhone"]> = new Map();
-  private draftKey: string | undefined;
   /** `by` finished saving or deleting something on the phone. */
   phoneChanged(by: Client, values: unknown[]) {
     const now = this.onPhone();
@@ -254,15 +256,6 @@ export class Ledger {
       });
     }
     this.each(saved, (t) => void t.savedIn.set(tab, clock.now));
-    const key = JSON.stringify(this.browser().disk.records.get("draft/b1/key"));
-    if (key !== this.draftKey) {
-      const elsewhere = new Set(this.browser().pages().flatMap((p) => (p.tab === tab ? [] : [...formOf(p)])));
-      const draft = [...this.browser().disk.records].filter(([name]) => name.startsWith("draft/")).map(([, value]) => value);
-      this.each(tokensIn(draft), (t) => {
-        if (page && (elsewhere.has(t.token) || !its.has(t.token))) t.facts.add("lost its key");
-      });
-      this.draftKey = key;
-    }
     this.emptied.delete(tab);
     this.before = now;
   }
@@ -385,7 +378,7 @@ export class Ledger {
 
   private excuse(thing: Thing, server: Set<string>): string | null {
     if (thing.removed) return "the person removed it";
-    if (thing.without?.every((token) => server.has(token) || this.things.get(token)?.removed)) return "the person went on without the voice";
+    if (thing.without?.every((token) => server.has(token))) return "the person went on without the voice";
     if (thing.warned) return "the app had warned about it";
     if (thing.unfinished) return "it was closed while it was being saved";
     return null;
@@ -396,18 +389,18 @@ export class Ledger {
     return found ? `known error #${found.issue}` : null;
   }
 
-  private knownCopy(quote: unknown): boolean {
-    const found = this.known.find((e) => [...tokensIn(quote)].some((token) => e.copies?.(this.things.get(token)!)));
-    if (found) this.note(`copied: known error #${found.issue}`);
-    return Boolean(found);
-  }
-
   private duplicated(): Broken | null {
     const { quotes } = this.browser().server;
     const same = (a: (typeof quotes)[number], b: typeof a) => a.photos.join() === b.photos.join() && a.voice === b.voice && a.note === b.note;
     const wanted = (quote: unknown) => 1 + Math.min(...[...tokensIn(quote)].map((token) => this.things.get(token)?.tapsAgain ?? 0));
     const twice = quotes.find((quote, i) => quotes.slice(0, i + 1).filter((q) => same(q, quote)).length > wanted(quote));
-    if (twice && !this.knownCopy(twice)) return { what: "duplicated", token: [...tokensIn(twice)][0] ?? "", detail: "Two quotes have exactly the same photos, voice and note." };
+    if (twice) return { what: "duplicated", token: [...tokensIn(twice)][0] ?? "", detail: "Two quotes have exactly the same photos, voice and note." };
+    const skipped = (voice: string) => [...tokensIn(voice)].some((token) => this.things.get(token)?.without);
+    for (const alone of quotes) {
+      if (alone.voice || this.sentWithoutVoice.has([...tokensIn(alone)].sort().join())) continue;
+      const whole = quotes.find((q) => q.voice && skipped(q.voice) && same({ ...q, voice: "" }, alone));
+      if (whole) return { what: "duplicated", token: [...tokensIn(whole.voice)][0], detail: "One quote has this voice, and another one is the same without it." };
+    }
     for (const [i, quote] of quotes.entries()) {
       for (const token of tokensIn(quote)) {
         const copies = quotes.slice(0, i + 1).filter((q) => tokensIn(q).has(token)).length;

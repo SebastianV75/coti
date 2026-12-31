@@ -2,7 +2,7 @@ import { Browser, loadScreens, tokensIn } from "./browser";
 import { rngOf, type Rng } from "./clock";
 import { KNOWN_ERRORS, type KnownError } from "./known-errors";
 import { ANSWERS, type Answer } from "./network";
-import { act, ACTIONS, type Kind, type Step } from "./person";
+import { act, ACTIONS, pendingOf, type Kind, type Step } from "./person";
 import { extraFieldOf, formOf, Ledger, type Broken } from "./rule";
 
 /** A sequence is only data: what the phone is like and what is done, each step with its own chance. */
@@ -173,6 +173,7 @@ async function comeBack(browser: Browser, ledger: Ledger, log: string[], reopene
   if (broken || !tab.page) return broken;
   const seen = formOf(tab.page);
   tokensIn(tab.page.started!.memory()[1], seen);
+  tokensIn(pendingOf(tab.page, true).map(({ item }) => item), seen);
   if (![...ledger.things.keys()].some((t) => t.startsWith("extra"))) return ledger.recovered(seen);
   const saved = browser.server.extras.map((e) => e.concept);
   tab.open("/cotizacion/q1");

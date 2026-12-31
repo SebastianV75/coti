@@ -16,6 +16,15 @@ let stuck = false;
 /** The mark of the last deletion on the phone, and the one this load of the page started with. */
 let phoneMark: string | undefined;
 let started: { mark: string | undefined } | undefined;
+async function save(entriesOf: () => [string, unknown][]) {
+  if (stuck) return new Promise<void>(() => {});
+  started ??= { mark: phoneMark };
+  const entries = entriesOf();
+  // Everything or nothing, like an IndexedDB transaction.
+  if (entries.some(([k, v]) => v !== undefined && refuses(k))) throw new DOMException("No space", "QuotaExceededError");
+  for (const [k, v] of entries) if (v === undefined) disk.delete(k);
+  else disk.set(k, v);
+}
 vi.mock("@/lib/client/local-db", () => ({
   whenErased: vi.fn(),
   pageMark: () => started && (started.mark ?? null),
@@ -25,14 +34,9 @@ vi.mock("@/lib/client/local-db", () => ({
     for (const k of [...disk.keys()]) if (prefixes.some((p) => k.startsWith(p))) disk.delete(k);
     await erased;
   },
-  write: async (entries: [string, unknown][]) => {
-    if (stuck) return new Promise<void>(() => {});
-    started ??= { mark: phoneMark };
-    // Everything or nothing, like an IndexedDB transaction.
-    if (entries.some(([k, v]) => v !== undefined && refuses(k))) throw new DOMException("No space", "QuotaExceededError");
-    for (const [k, v] of entries) if (v === undefined) disk.delete(k);
-    else disk.set(k, v);
-  },
+  write: async (entries: [string, unknown][]) => save(() => entries),
+  change: async (prefix: string, to: (saved: [string, unknown][]) => [string, unknown][]) =>
+    save(() => to([...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v])).map(([k, v]) => [prefix + k, v])),
   // A copy, like the browser's: changing what was read does not change what is saved.
   readAll: async (prefix: string) => {
     if (unreadable(prefix)) throw new Error("IndexedDB did not open");
@@ -55,7 +59,7 @@ const answer = (status: number, body: unknown) => new Response(typeof body === "
 const ready = (id: string) => answer(200, { quote: { id, items: [], steps: [] } as unknown as Quote, demo: false });
 const keyOf = (call: number) => new Headers(server.mock.calls[call][1].headers).get("idempotency-key");
 
-const shipment = (key: string, createdAt = 1) => ({ key, createdAt, photos: [], audio: null, seconds: 0, note: `Trabajo ${key}`, example: false });
+const shipment = (key: string, createdAt = 1) => ({ id: key, key, createdAt, photos: [], audio: null, seconds: 0, note: `Trabajo ${key}`, example: false });
 
 /** Another load of the page: the module starts from scratch and only what was saved remains. */
 async function load() {
@@ -143,7 +147,7 @@ describe("outbox", () => {
       await outbox.openOutbox("b1", vi.fn());
       server.mockResolvedValueOnce(streamed('{"progress":{"doing":"listen"}}\n{"progr', 'ess":{"doing":"look"}}\n', `${result}\n`));
       const heard = vi.fn();
-      expect(await outbox.send("b1", shipment("k1"), [], heard)).toMatchObject({ type: "ready", demo: true });
+      expect(await outbox.send("b1", shipment("k1"), undefined, heard)).toMatchObject({ type: "ready", demo: true });
       expect(heard.mock.calls).toEqual([[{ doing: "listen" }], [{ doing: "look" }]]);
       expect(disk.size).toBe(0);
     });
@@ -785,10 +789,10 @@ describe("from the draft to the outbox", () => {
     return { outbox, capture };
   }
   type Modules = Awaited<ReturnType<typeof loadBoth>>;
-  /** What the new quote screen does on "Generar cotización". */
-  async function generate({ outbox, capture }: Modules, draft: { photos: File[]; audio: Blob | null; note: string }) {
+  /** What the new quote screen does on "Generar cotización", also after "Seguir sin la nota de voz". */
+  async function generate({ outbox, capture }: Modules, draft: { photos: File[]; audio: Blob | null; seconds?: number; note: string }, withoutVoice = false) {
     const key = capture.keyOf(draft);
-    const sent = outbox.send("b1", { ...shipment(key), ...draft }, capture.handOff(key));
+    const sent = outbox.send("b1", { ...shipment(key), ...draft, withoutVoice }, capture.handOff(key));
     await capture.saveCapture(capture.EMPTY);
     const outcome = await sent;
     if (outcome.type !== "rejected" || outcome.passing) capture.retireKey(key);
@@ -846,6 +850,197 @@ describe("from the draft to the outbox", () => {
       await generate(modules, draft);
       expect(await reopened()).toMatchObject({ note: added });
     });
+  });
+
+  describe("two jobs in two tabs", () => {
+    const notes = () => [...disk].filter(([k]) => k.startsWith("draft/") && k.endsWith("/note")).map(([, r]) => (r as { value: string }).value);
+    async function twoTabs() {
+      const [one, two] = [await loadBoth(), await loadBoth()];
+      await one.capture.saveCapture(captured);
+      await two.capture.saveCapture({ note: "Piso de Irma" });
+      return { one, two };
+    }
+
+    it("both are on the phone, and the last one goes to the form with the other listed", async () => {
+      const { one } = await twoTabs();
+      vi.setSystemTime(Date.now() + 1000);
+      await one.capture.saveCapture({ note: "Impermeabilizar azotea y bajada" });
+      const { capture } = await loadBoth();
+      expect(await capture.readDraft()).toMatchObject({ photos: [photo], note: "Impermeabilizar azotea y bajada" });
+      expect(capture.getOtherDrafts()).toMatchObject([{ note: "Piso de Irma" }]);
+    });
+
+    it("sending one leaves the other, also when both came from the same draft", async () => {
+      const { one, two } = await twoTabs();
+      nav.onLine = false;
+      await generate(one, draft);
+      expect(notes()).toEqual(["Piso de Irma"]);
+
+      const three = await loadBoth();
+      const same = (await three.capture.readDraft())!;
+      three.capture.draftRestored();
+      await three.capture.saveCapture({ note: `${same.note}, 20 metros` });
+      await generate(two, { photos: [], audio: null, note: "Piso de Irma" });
+      expect(notes()).toEqual(["Piso de Irma, 20 metros"]);
+    });
+
+    it("opening the draft of another tab without changing it does not make a second one", async () => {
+      const one = await loadBoth();
+      await one.capture.saveCapture({ note: "Piso de Irma" });
+      const two = await loadBoth();
+      const same = (await two.capture.readDraft())!;
+      two.capture.draftRestored();
+      await two.capture.saveCapture({ note: same.note });
+      await one.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      expect(notes()).toEqual(["Piso de Irma, 20 metros"]);
+      nav.onLine = false;
+      const { key } = await generate(one, { photos: [], audio: null, note: "Piso de Irma, 20 metros" });
+      expect([...disk.keys()]).toEqual([`outbox/b1/${key}`]);
+    });
+
+    it("undoing a change while it is being saved does not make another tab's save look like its own", async () => {
+      const one = await loadBoth();
+      await one.capture.saveCapture({ note: "Piso de Irma" });
+      const a = await loadBoth();
+      const opened = (await a.capture.readDraft())!;
+      a.capture.draftRestored();
+      await a.capture.saveCapture({ note: opened.note });
+      // Two saves on their way: the change and its undo.
+      const written = vi.spyOn(disk, "set");
+      await Promise.all([
+        a.capture.saveCapture({ note: "Piso de Irma, 20 metros" }),
+        a.capture.saveCapture({ note: opened.note }),
+      ]);
+      const inBetween = written.mock.calls.map(([, record]) => record).find((r) => (r as { value: unknown }).value === "Piso de Irma, 20 metros");
+      written.mockRestore();
+      expect(inBetween).toBeDefined();
+      // Another tab opened it in between and left it as it found it.
+      disk.set("draft/b1/note", inBetween);
+      await a.capture.saveCapture({ note: "Pintar la barda" });
+      expect(notes().sort()).toEqual(["Pintar la barda", "Piso de Irma, 20 metros"]);
+    });
+
+    describe("both with the same draft open, and one lets go of it", () => {
+      const irma = { photos: [], audio: null, note: "Piso de Irma" };
+      async function sameDraft() {
+        await (await loadBoth()).capture.saveCapture({ note: irma.note });
+        const open = async () => {
+          const modules = await loadBoth();
+          const opened = (await modules.capture.readDraft())!;
+          modules.capture.draftRestored();
+          await modules.capture.saveCapture({ note: opened.note });
+          return modules;
+        };
+        return { a: await open(), b: await open() };
+      }
+
+      it("its next job does not go over what the other one saved after undoing a change", async () => {
+        const { a, b } = await sameDraft();
+        nav.onLine = false;
+        await generate(a, irma);
+        await b.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+        await b.capture.saveCapture({ note: irma.note });
+        await a.capture.saveCapture({ note: "Pintar la barda" });
+        expect(notes().sort()).toEqual(["Pintar la barda", irma.note]);
+      });
+
+      it("nor if the phone could not save the shipment and its quote arrived", async () => {
+        const { a, b } = await sameDraft();
+        refuses = (k) => k.startsWith("outbox/");
+        server.mockResolvedValueOnce(ready("q1"));
+        await generate(a, irma);
+        expect(notes()).toEqual([]);
+        await b.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+        await b.capture.saveCapture({ note: irma.note });
+        await a.capture.saveCapture({ note: "Pintar la barda" });
+        expect(notes().sort()).toEqual(["Pintar la barda", irma.note]);
+      });
+
+      it.each(["sent", "emptied"])("the same words captured again after it was %s are another draft", async (how) => {
+        const { a, b } = await sameDraft();
+        nav.onLine = false;
+        if (how === "sent") await generate(a, irma);
+        else await a.capture.saveCapture(a.capture.EMPTY);
+        await b.capture.saveCapture({ note: "Barda de Rosa" });
+        expect(await a.capture.saveCapture({ note: irma.note })).toBe(true);
+        expect(notes().sort()).toEqual(["Barda de Rosa", irma.note]);
+      });
+    });
+
+    it("discarding the other one keeps what its tab wrote afterwards", async () => {
+      const { one, two } = await twoTabs();
+      await one.capture.readDraft();
+      one.capture.draftRestored();
+      await one.capture.findOtherDrafts();
+      const [other] = one.capture.getOtherDrafts();
+      vi.setSystemTime(Date.now() + 1000);
+      await two.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      await one.capture.discardOtherDraft(other);
+      expect(notes()).toContain("Piso de Irma, 20 metros");
+      await one.capture.discardOtherDraft(one.capture.getOtherDrafts()[0]);
+      expect(notes()).not.toContain("Piso de Irma, 20 metros");
+      expect(one.capture.getOtherDrafts()).toEqual([]);
+    });
+
+    it("nor when both were saved in the same millisecond", async () => {
+      const { one, two } = await twoTabs();
+      await one.capture.readDraft();
+      one.capture.draftRestored();
+      const [other] = one.capture.getOtherDrafts();
+      await two.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      await one.capture.discardOtherDraft(other);
+      expect(notes()).toContain("Piso de Irma, 20 metros");
+    });
+
+    it("the other one stays listed and whole if the form was no longer free when the phone answered", async () => {
+      const { one, two } = await twoTabs();
+      await generate(two, { photos: [], audio: null, note: "Piso de Irma" });
+      two.capture.draftRestored();
+      await two.capture.findOtherDrafts();
+      const [other] = two.capture.getOtherDrafts();
+      expect(await two.capture.openOtherDraft(other.slot, () => false)).toBeNull();
+      expect(two.capture.getOtherDrafts()).toMatchObject([{ photos: [photo], note: captured.note }]);
+      await two.capture.saveCapture({ note: "Pintar la barda" });
+      expect(notes().sort()).toEqual([captured.note, "Pintar la barda"]);
+      expect(await one.capture.checkLiveDraft()).toMatchObject({ unsaved: false });
+    });
+
+    it("undoing a change before the phone saves it still leaves a single draft", async () => {
+      await (await loadBoth()).capture.saveCapture({ note: "Piso de Irma" });
+      const { capture } = await loadBoth();
+      await capture.readDraft();
+      capture.draftRestored();
+      await Promise.all(["Piso de Irma", "Piso", "Piso de Irma"].map((note) => capture.saveCapture({ note })));
+      await capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      expect(notes()).toEqual(["Piso de Irma, 20 metros"]);
+    });
+
+    it("what one tab had not finished saving does not go over the draft of the other", async () => {
+      const { two } = await twoTabs();
+      vi.setSystemTime(Date.now() + 1000);
+      stuck = true;
+      void two.capture.saveCapture({ note: "Piso de Irma, 20 metros" });
+      stuck = false;
+      const { capture } = await loadBoth();
+      expect(await capture.readDraft()).toMatchObject({ note: "Piso de Irma, 20 metros" });
+      expect(capture.getOtherDrafts()).toContainEqual(expect.objectContaining({ photos: [photo], note: captured.note }));
+    });
+  });
+
+  it("a draft saved by the previous version opens whole, with its key and what was left halfway", async () => {
+    const at = { savedAt: Date.now() };
+    disk.set("draft/b1/photos", { ...at, value: [photo], id: "p1" });
+    disk.set("draft/b1/note", { ...at, value: "Impermeabilizar", id: "n1" });
+    disk.set("draft/b1/key", { ...at, value: { key: "k1", of: { photos: "p1", note: "n1" } } });
+    const first = await loadBoth();
+    const back = (await first.capture.readDraft())!;
+    expect(back).toMatchObject({ photos: [photo], note: "Impermeabilizar" });
+    expect(first.capture.keyOf(back)).toBe("k1");
+
+    local.set("coti:unfinished-draft", JSON.stringify({ business: "b1", changes: { note: { ...at, id: "n2", value: captured.note } } }));
+    expect(await (await loadBoth()).capture.readDraft()).toMatchObject({ photos: [photo], note: captured.note });
+    await vi.waitFor(() => expect(local.size).toBe(0));
+    expect([...disk.keys()].sort()).toEqual(["draft/b1/key", "draft/b1/note", "draft/b1/photos"]);
   });
 
   it("the draft leaves the phone in the same write that saves the shipment", async () => {
@@ -943,7 +1138,7 @@ describe("from the draft to the outbox", () => {
     const reloaded = await loadBoth();
     expect(reloaded.capture.keyOf((await reloaded.capture.readDraft())!)).toBe(key);
 
-    // Two tabs with the same draft: each writes only what it changes, and the phone ends up with a mix of both.
+    // Two tabs with the same draft, and each changes it: there are two drafts, whole and each with its key.
     const two = await loadBoth();
     const back = (await two.capture.readDraft())!;
     await two.capture.saveCapture({ photos: [{ file: back.photos[0], url: "blob:2" }], note: back.note });
@@ -953,9 +1148,342 @@ describe("from the draft to the outbox", () => {
     const keys = [one.capture.keyOf({ ...draft, photos: [other] }), two.capture.keyOf({ ...back, note: "Pintar la barda" })];
 
     const after = await loadBoth();
-    const mixed = (await after.capture.readDraft())!;
-    expect(mixed).toMatchObject({ photos: [other], note: "Pintar la barda" });
-    expect(keys).not.toContain(after.capture.keyOf(mixed));
+    const found = [(await after.capture.readDraft())!];
+    const [second] = after.capture.getOtherDrafts();
+    const foundKeys = [after.capture.keyOf(found[0])];
+    found.push((await after.capture.openOtherDraft(second.slot, () => true))!);
+    foundKeys.push(after.capture.keyOf(found[1]));
+    expect(found).toMatchObject([{ photos: [photo], note: "Pintar la barda" }, { photos: [other], note: captured.note }]);
+    expect(foundKeys).toEqual([keys[1], keys[0]]);
+    expect(new Set([key, ...keys]).size).toBe(3);
+  });
+
+  it("what two tabs send from the same draft goes with one key, also after undoing a change", async () => {
+    const one = await loadBoth();
+    const spoken = { ...draft, audio: new Blob(["voz"], { type: "audio/webm" }), seconds: 4 };
+    await one.capture.saveCapture({ photos: captured.photos, note: draft.note });
+    const key = one.capture.keyOf(draft);
+    const two = await loadBoth();
+    const opened = (await two.capture.readDraft())!;
+
+    // A tab that opens the recording gives it the key of the one that made it.
+    await one.capture.saveCapture({ audio: spoken.audio, seconds: spoken.seconds });
+    expect(one.capture.keyOf(spoken)).not.toBe(key);
+    const three = await loadBoth();
+    expect(three.capture.keyOf((await three.capture.readDraft())!)).toBe(one.capture.keyOf(spoken));
+
+    // Without the recording, or with the note as it was, it is what the other tab has.
+    expect(one.capture.keyOf({ ...draft, note: "Otra" })).not.toBe(key);
+    expect([one.capture.keyOf(draft), two.capture.keyOf(opened)]).toEqual([key, key]);
+    // Once sent, the same thing captured again is another job.
+    one.capture.retireKey(key);
+    expect(one.capture.keyOf(draft)).not.toBe(key);
+  });
+
+  it("going on without the voice from the notice keeps the key, also back in the form", async () => {
+    const audio = new Blob(["voz"], { type: "audio/webm" });
+    const spoken = { ...draft, audio };
+    /** The text was a draft before it was recorded. The voice cannot be heard, and the shipment waits in its notice. */
+    async function refused() {
+      const modules = await loadBoth();
+      const { capture, outbox } = modules;
+      await capture.saveCapture({ photos: captured.photos, note: draft.note });
+      await capture.saveCapture({ audio, seconds: 4 });
+      const key = capture.keyOf(spoken);
+      server.mockResolvedValueOnce(answer(500, { error: "No pude escuchar tu nota de voz.", voice: true }));
+      await outbox.send("b1", { ...shipment(key), ...spoken }, capture.handOff(key));
+      outbox.release();
+      return { ...modules, key };
+    }
+
+    let { outbox, key } = await refused();
+    nav.onLine = false;
+    await outbox.deliverWithoutVoice(key);
+    // One shipment, on the screen and on the phone, and also after a reload.
+    expect([...disk.keys()]).toEqual([`outbox/b1/${key}`]);
+    expect(outbox.getPending()).toMatchObject([{ id: key, key, withoutVoice: true, audio }]);
+    const after = await loadBoth();
+    const [item] = after.outbox.getPending();
+    after.capture.keepKey(item);
+    expect(after.capture.keyOf(item)).toBe(key);
+
+    // If the phone does not save the change, the one it had is deleted when the quote arrives.
+    disk.clear();
+    nav.onLine = true;
+    ({ outbox, key } = await refused());
+    refuses = (k) => k.startsWith("outbox/");
+    server.mockResolvedValueOnce(ready(key));
+    await outbox.deliverWithoutVoice(key);
+    expect(keyOf(server.mock.calls.length - 1)).toBe(key);
+    expect([disk.size, outbox.getPending().length]).toEqual([0, 0]);
+  });
+
+  describe("with the same draft open in two tabs", () => {
+    const written = { photos: [], audio: null, note: captured.note };
+    const recording = (words: string) => new Blob([words], { type: "audio/webm" });
+    const recordings = () => [...disk].flatMap(([k, v]) => (k.startsWith("outbox/") ? ((v as { audio: Blob | null }).audio ?? []) : []));
+    /** Another load of the page that opens the draft. */
+    async function tab() {
+      const modules = await loadBoth();
+      const { note } = (await modules.capture.readDraft())!;
+      modules.capture.draftRestored();
+      await modules.capture.saveCapture({ note });
+      return modules;
+    }
+    async function twoTabs() {
+      await (await loadBoth()).capture.saveCapture({ note: written.note });
+      return [await tab(), await tab()];
+    }
+    async function record({ capture }: Modules, words: string) {
+      const audio = recording(words);
+      await capture.saveCapture({ audio, seconds: 4 });
+      return { ...written, audio, seconds: 4 };
+    }
+
+    it("sending, discarding or taking back the text keeps the recording that waits in the other", async () => {
+      const [one, two] = await twoTabs();
+      nav.onLine = false;
+      const spoken = await record(one, "voz");
+      const first = await generate(one, spoken, true);
+      const second = await generate(two, written);
+      expect(recordings()).toEqual([spoken.audio]);
+      // What its notice shows, and what is discarded, is the text.
+      expect(two.outbox.getPending()).toMatchObject([{ id: second.key, audio: null }]);
+      await two.outbox.discard(second.key);
+      expect(two.outbox.getPending()).toEqual([]);
+      expect([...disk.keys()].filter((k) => k.startsWith("outbox"))).toEqual([`outbox/b1/${first.key}`]);
+      expect(disk.get(`outbox/b1/${first.key}`)).toMatchObject({ key: first.key, audio: spoken.audio, seconds: 4, withoutVoice: true });
+    });
+
+    it("the recording stays when the text is refused, and is refused on its own", async () => {
+      const [one, two] = await twoTabs();
+      nav.onLine = false;
+      const { audio, ...spoken } = await record(one, "voz");
+      const { key: id } = await generate(one, { ...spoken, audio }, true);
+      nav.onLine = true;
+      server.mockImplementation(async () => answer(400, { error: "No se pudo armar." }));
+      const refused = await generate(two, written);
+      expect(refused.outcome.type).toBe("rejected");
+      // The screen brings it back to the form.
+      await two.outbox.discard(refused.key);
+      expect(two.outbox.getPending()).toEqual([]);
+      const again = await loadBoth();
+      await vi.waitFor(() => expect(again.outbox.getPending()).toMatchObject([{ id, key: id, audio, failure: { message: "No se pudo armar." } }]));
+      // The tab that has the recording does take it whole.
+      await again.outbox.discard(id);
+      expect([...disk.keys()].filter((k) => k.startsWith("outbox"))).toEqual([]);
+    });
+
+    it.each(["from the form", "from the notice"])("if each one recorded and goes on without its voice, both recordings stay: %s", async (from) => {
+      const [one, two] = await twoTabs();
+      const [a, b] = [await record(one, "voz de una"), await record(two, "voz de otra")];
+      nav.onLine = false;
+      const first = await generate(one, a, true);
+      const second = await generate(two, b, from === "from the form");
+      if (from === "from the notice") await two.outbox.deliverWithoutVoice(second.key);
+      expect(recordings()).toEqual([a.audio, b.audio]);
+
+      // Each one goes with its key, and nothing is left waiting.
+      nav.onLine = true;
+      server.mockImplementation(async (_, init) => ready(new Headers(init.headers).get("idempotency-key")!));
+      const after = await loadBoth();
+      await vi.waitFor(() => expect(after.outbox.getPending()).toEqual([]));
+      expect(server.mock.calls.map((_, i) => keyOf(i))).toEqual([first.key, second.key]);
+      expect(recordings()).toEqual([]);
+    });
+
+    describe("one recorded note is one quote, with its voice or without it", () => {
+      /** The quotes made, by key: like the route, the first body to arrive with a key is the one that counts. */
+      let quotes: Map<string, { voice: boolean; note: unknown }>;
+      let deaf: boolean;
+      beforeEach(() => {
+        quotes = new Map();
+        deaf = true;
+        server.mockImplementation(async (_, init) => {
+          const key = new Headers(init.headers).get("idempotency-key")!;
+          const form = init.body as FormData;
+          if (!quotes.has(key)) {
+            if (form.has("audio") && deaf) return answer(422, { error: "No se oye", voice: true });
+            quotes.set(key, { voice: form.has("audio"), note: form.get("note") });
+          }
+          return ready(key);
+        });
+      });
+      const made = () => [...quotes.values()];
+      const text = { voice: false, note: written.note };
+      const whole = { voice: true, note: written.note };
+
+      /** The text was already a draft when the voice was recorded, and both tabs show the notice of that shipment. */
+      async function twoNotices() {
+        const [first] = await twoTabs();
+        nav.onLine = false;
+        const { key: id } = await generate(first, await record(first, "voz"));
+        nav.onLine = true;
+        const [one, two] = [await loadBoth(), await loadBoth()];
+        for (const { outbox } of [one, two]) await vi.waitFor(() => expect(outbox.getPending()).toMatchObject([{ failure: { voice: true } }]));
+        return { one, two, id };
+      }
+      /** Both open the draft with its voice. */
+      async function twoForms() {
+        const [first] = await twoTabs();
+        await record(first, "voz");
+        const open = async () => {
+          const modules = await loadBoth();
+          const opened = (await modules.capture.readDraft())!;
+          modules.capture.draftRestored();
+          await modules.capture.saveCapture({ note: opened.note, audio: opened.audio, seconds: opened.seconds });
+          return { ...modules, opened };
+        };
+        return { one: await open(), two: await open() };
+      }
+      /** The screen brings back to the form what the server refused. */
+      async function refused(modules: Modules, spoken: Parameters<typeof generate>[1]) {
+        const { key, outcome } = await generate(modules, spoken);
+        expect(outcome).toMatchObject({ type: "rejected", voice: true });
+        await modules.outbox.discard(key);
+      }
+
+      it("from the notice: one goes on without the voice and then the other retries with it", async () => {
+        const { one, two, id } = await twoNotices();
+        expect((await one.outbox.deliverWithoutVoice(id)).type).toBe("ready");
+        deaf = false;
+        expect((await two.outbox.deliver(id)).type).toBe("ready");
+        expect(made()).toEqual([text]);
+      });
+
+      it("from the notice: one retries with the voice and then the other goes on without it", async () => {
+        const { one, two, id } = await twoNotices();
+        deaf = false;
+        await two.outbox.deliver(id);
+        await one.outbox.deliverWithoutVoice(id);
+        expect(made()).toEqual([whole]);
+      });
+
+      it("from the form: the voice is heard in one, and the other goes on without it", async () => {
+        const { one, two } = await twoForms();
+        await refused(one, one.opened);
+        deaf = false;
+        await generate(two, two.opened);
+        expect((await generate(one, one.opened, true)).outcome.type).toBe("ready");
+        expect(made()).toEqual([whole]);
+      });
+
+      it("also if the answer to the one with the voice was lost", async () => {
+        const { one, two } = await twoForms();
+        await refused(one, one.opened);
+        deaf = false;
+        const works = server.getMockImplementation()!;
+        server.mockImplementationOnce(async (...request) => {
+          await works(...request);
+          throw new TypeError("Failed to fetch");
+        });
+        expect((await generate(two, two.opened)).outcome.type).toBe("offline");
+        await generate(one, one.opened, true);
+        expect(made()).toEqual([whole]);
+      });
+
+      it("also if one of them is refused while the other is still going up", async () => {
+        const { one, two } = await twoForms();
+        const works = server.getMockImplementation()!;
+        let arrive = () => {};
+        server.mockImplementationOnce(async (...request) => {
+          await new Promise<void>((resolve) => (arrive = resolve));
+          return works(...request);
+        });
+        // The one that is refused left first, and its answer comes with the other one on its way.
+        const slow = generate(one, one.opened);
+        let goOn = () => {};
+        server.mockImplementationOnce(async (...request) => {
+          await new Promise<void>((resolve) => (goOn = resolve));
+          return works(...request);
+        });
+        const second = generate(two, two.opened);
+        arrive();
+        const { key: id } = await slow;
+        await one.outbox.discard(id);
+        deaf = false;
+        goOn();
+        await second;
+        await generate(one, one.opened, true);
+        expect(made()).toEqual([whole]);
+      });
+
+      /** The next request stays on its way until it is let go. */
+      function held() {
+        const works = server.getMockImplementation()!;
+        let arrive = () => {};
+        server.mockImplementationOnce(async (...request) => {
+          await new Promise<void>((resolve) => (arrive = resolve));
+          return works(...request);
+        });
+        return () => arrive();
+      }
+
+      it("from the form: the first to leave is heard after the other one was refused", async () => {
+        const { one, two } = await twoForms();
+        const arrive = held();
+        const first = generate(one, one.opened);
+        await vi.waitFor(() => expect(server).toHaveBeenCalledOnce());
+        await refused(two, two.opened);
+        deaf = false;
+        arrive();
+        expect((await first).outcome.type).toBe("ready");
+        expect((await generate(two, two.opened, true)).outcome.type).toBe("ready");
+        expect(made()).toEqual([whole]);
+      });
+
+      it("from the notice: the first to leave is heard after the other one was refused", async () => {
+        const { one, two, id } = await twoNotices();
+        server.mockClear();
+        const arrive = held();
+        const first = one.outbox.deliver(id);
+        await vi.waitFor(() => expect(server).toHaveBeenCalledOnce());
+        expect(await two.outbox.deliver(id)).toMatchObject({ type: "rejected", voice: true });
+        deaf = false;
+        arrive();
+        expect((await first).type).toBe("ready");
+        expect((await two.outbox.deliverWithoutVoice(id)).type).toBe("ready");
+        expect(made()).toEqual([whole]);
+      });
+
+      it("brought back to the form after being refused without the voice, while the other tab is heard", async () => {
+        const { one, two, id } = await twoNotices();
+        server.mockResolvedValueOnce(answer(400, { error: "No alcanza." }));
+        expect((await one.outbox.deliverWithoutVoice(id)).type).toBe("rejected");
+        const [item] = one.outbox.getPending();
+        one.capture.keepKey(item);
+        await one.capture.saveCapture({ note: item.note, audio: item.audio, seconds: item.seconds });
+        await one.outbox.discard(id);
+        deaf = false;
+        expect((await two.outbox.deliver(id)).type).toBe("ready");
+        await generate(one, item, true);
+        expect(made()).toEqual([whole]);
+      });
+
+      it("another recording over the same text, or other photos, is another quote", async () => {
+        const [one, two] = await twoTabs();
+        const [a, b] = [await record(one, "voz de una"), await record(two, "voz de otra")];
+        await refused(one, a);
+        await generate(one, a, true);
+        deaf = false;
+        await generate(two, b);
+        expect(made()).toEqual([text, whole]);
+        await generate(two, { ...b, photos: [photo] });
+        expect(made()).toHaveLength(3);
+      });
+    });
+
+    it("a shipment saved by an earlier version, without its own id, is sent and deleted from where it is", async () => {
+      const { id, ...old } = { ...shipment("k1"), audio: recording("voz") };
+      disk.set(`outbox/b1/${id}`, old);
+      nav.onLine = false;
+      const { outbox } = await loadBoth();
+      expect(outbox.getPending()).toMatchObject([{ id: "k1", key: "k1", audio: old.audio }]);
+      nav.onLine = true;
+      server.mockResolvedValueOnce(ready("k1"));
+      expect((await outbox.deliver("k1")).type).toBe("ready");
+      expect([disk.size, outbox.getPending().length]).toEqual([0, 0]);
+    });
   });
 
   it("what was deleted from the phone does not come back from memory", async () => {
@@ -1054,9 +1582,10 @@ describe("from the draft to the outbox", () => {
     expect(disk.get("draft/b1/note")).toMatchObject({ value: captured.note });
     expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
 
-    // If tab A replaces the note, tab B also notices its draft is no longer on the phone.
-    await tabA.capture.saveCapture({ note: "Otro trabajo" });
-    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: true, unread: false });
+    // Another job in tab A is saved apart: the draft of tab B is still there.
+    expect(await tabA.capture.saveCapture({ note: "Otro trabajo" })).toBe(true);
+    expect(await tabB.capture.checkLiveDraft()).toEqual({ draft: true, unsaved: false, unread: false });
+    expect([...disk].filter(([k]) => k.endsWith("/note")).map(([, r]) => (r as { value: string }).value)).toEqual([captured.note, "Otro trabajo"]);
 
     // If the phone fails to read during the check, it reports unread instead of claiming it is saved.
     expect(await tabB.capture.saveCapture({})).toBe(true);

@@ -1,6 +1,6 @@
 import { track } from "@/lib/client/analytics";
 import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
-import { erase, readAll, whenErased, write } from "@/lib/client/local-db";
+import { change as changeSaved, erase, readAll, whenErased, write } from "@/lib/client/local-db";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
 
@@ -8,6 +8,10 @@ import type { AgentProgress, Quote } from "@/lib/types";
  * Quotes on their way to the server. Each one is saved on the phone before it is sent and deleted when its quote
  * arrives, so closing the app or losing signal halfway loses nothing. It is resent when signal returns, when coming
  * back to the app and every RETRY_MS. The `key` travels on every attempt and the server builds a single quote per key.
+ *
+ * The `id` says where a shipment is saved, and everything here that writes or deletes one does it by `id`. Each recording
+ * has its own, so no tab deletes or replaces one it has not seen.
+ *
  * What the server answered that it cannot do is remembered too: each attempt may spend one of the business's AI uses, so
  * opening the app again does not resend it.
  *
@@ -15,6 +19,9 @@ import type { AgentProgress, Quote } from "@/lib/types";
  */
 
 export type Shipment = {
+  /** Where it is saved, and what it is called here: the key of the whole input, also when it goes without its voice note. */
+  id: string;
+  /** What the server makes a single quote of. It does not change when the person goes on without the voice note. */
   key: string;
   createdAt: number;
   photos: File[];
@@ -71,8 +78,10 @@ let flushing = false;
 /** The deletion of what this account has on the phone, while it lasts. */
 let erasing: Promise<void> | null = null;
 const inFlight = new Map<string, Promise<Outcome>>();
+/** Given everything saved on the phone, the keys of the draft a shipment came from. `deleted`: the phone no longer has them. */
+export type DraftKeys = ((saved: [key: string, value: unknown][]) => string[]) & { deleted?: () => void };
 /** Shipments the phone could not save, with the draft they came from, still on the phone: it is their copy. */
-const backups = new Map<string, string[]>();
+const backups = new Map<string, DraftKeys>();
 const listeners = new Set<() => void>();
 /** The phone has not given back what this business left saved. */
 let unread = false;
@@ -90,11 +99,11 @@ const isAboutAccount = (status: number) => [401, 409].includes(status);
 
 function update(next: Pending[]) {
   items = next;
-  visible = items.filter((i) => i.key !== foreground);
+  visible = items.filter((i) => i.id !== foreground);
   listeners.forEach((notify) => notify());
 }
-const change = (key: string, changes: Partial<Pending>) =>
-  update(items.map((i) => (i.key === key ? { ...i, ...changes } : i)));
+const change = (id: string, changes: Partial<Pending>) =>
+  update(items.map((i) => (i.id === id ? { ...i, ...changes } : i)));
 
 export const subscribePending = (notify: () => void) => {
   listeners.add(notify);
@@ -104,14 +113,14 @@ export const subscribePending = (notify: () => void) => {
 export const getPending = () => visible;
 export const getNonePending = () => NONE;
 
-const recordKey = (business: string, key: string) => `outbox/${business}/${key}`;
+const recordKey = (business: string, id: string) => `outbox/${business}/${id}`;
 /**
  * Why the last attempt failed. Apart from the shipment: its photos are not written again, and a failure that arrives
  * after another tab sent or deleted the shipment does not bring it back.
  */
-const failureKey = (business: string, key: string) => `outbox-failure/${business}/${key}`;
-const saveFailure = (business: string, key: string, failure: Pending["failure"]) =>
-  write([[failureKey(business, key), failure]]).catch(() => {});
+const failureKey = (business: string, id: string) => `outbox-failure/${business}/${id}`;
+const saveFailure = (business: string, id: string, failure: Pending["failure"]) =>
+  write([[failureKey(business, id), failure]]).catch(() => {});
 
 /** Sends the waiting ones and wakes up for those whose time has not come yet. */
 const sendWaiting = () => flush().finally(schedule);
@@ -178,27 +187,25 @@ async function load(business: string): Promise<boolean> {
   unread = false;
   const failures = new Map(failed as [string, Pending["failure"]][]);
   const latest = Date.now() + RETRY_LATER_MS;
-  for (const [key, failure] of failures) {
-    // Another tab sent or deleted the shipment: its key, which is also the client's link, does not stay here.
-    if (!saved.some(([k]) => k === key)) void saveFailure(business, key, undefined);
+  for (const [id, failure] of failures) {
+    // Another tab sent or deleted the shipment: its id, which may also be the client's link, does not stay here.
+    if (!saved.some(([k]) => k === id)) void saveFailure(business, id, undefined);
     // If the clock of the phone was set back meanwhile, the wait is still at most the usual one.
     else if (failure?.retryAt && failure.retryAt > latest) {
       failure.retryAt = latest;
-      void saveFailure(business, key, failure);
+      void saveFailure(business, id, failure);
     }
   }
   const loaded = saved
-    .map(([, value]): Pending => {
-      const shipment = value as Shipment;
-      return { ...shipment, sending: false, failure: failures.get(shipment.key) };
-    })
-    .filter((s) => !gone.has(s.key) && !items.some((i) => i.key === s.key));
+    // The ones saved by an earlier version have no id: it is where they are.
+    .map(([id, value]): Pending => ({ ...(value as Shipment), id, sending: false, failure: failures.get(id) }))
+    .filter((s) => !gone.has(s.id) && !items.some((i) => i.id === s.id));
   update([...loaded, ...items].sort((a, b) => a.createdAt - b.createdAt));
   return true;
 }
 
 /** Something else is going to be saved over that draft: deleting the shipment must not delete the new one. */
-export const forgetBackup = (key: string) => void backups.delete(key);
+export const forgetBackup = (id: string) => void backups.delete(id);
 
 /**
  * Sends what the new quote screen just captured. Without signal it stays waiting. `draftKeys`: the draft it comes from,
@@ -207,25 +214,31 @@ export const forgetBackup = (key: string) => void backups.delete(key);
 export function send(
   business: string,
   shipment: Shipment,
-  draftKeys: string[] = [],
+  draftKeys?: DraftKeys,
   follow: ((progress: AgentProgress) => void) | null = null
 ): Promise<Outcome> {
+  const { id } = shipment;
   owner ??= business;
-  foreground = shipment.key;
+  foreground = id;
   onProgress = follow;
-  update([...items.filter((i) => i.key !== shipment.key), { ...shipment, sending: true }]);
-  backups.set(shipment.key, draftKeys);
-  // A refused one that is generated again keeps its key.
-  gone.delete(shipment.key);
-  const forgetSent = draftKeys.length > 0 ? notedSoFar(business) : null;
-  write([[recordKey(business, shipment.key), shipment], ...draftKeys.map((k): [string, undefined] => [k, undefined])]).then(
+  update([...items.filter((i) => i.id !== id), { ...shipment, sending: true }]);
+  if (draftKeys) backups.set(id, draftKeys);
+  else forgetBackup(id);
+  // A refused one that is generated again keeps its id.
+  gone.delete(id);
+  const forgetSent = draftKeys ? notedSoFar(business) : null;
+  changeSaved("", (saved) => [
+    [recordKey(business, id), shipment],
+    ...(draftKeys?.(saved) ?? []).map((k): [string, undefined] => [k, undefined]),
+  ]).then(
     () => {
-      forgetBackup(shipment.key);
+      forgetBackup(id);
       forgetSent?.();
+      draftKeys?.deleted?.();
     },
-    () => change(shipment.key, { unsaved: true })
+    () => change(id, { unsaved: true })
   );
-  return deliver(shipment.key);
+  return deliver(id);
 }
 
 /** The new quote screen stopped showing its shipment: from here on it is like the others. */
@@ -237,64 +250,68 @@ export function release() {
 
 /**
  * Deletes it from the phone first and only then from the screen: if the delete were still pending when the page
- * closes or reloads, the quote would come back.
+ * closes or reloads, the quote would come back. What another tab has waiting with the same key stays.
  */
-export async function discard(key: string): Promise<void> {
-  const keys = [...(owner ? [recordKey(owner, key), failureKey(owner, key)] : []), ...(backups.get(key) ?? [])];
-  backups.delete(key);
-  gone.add(key);
-  await write(keys.map((k) => [k, undefined])).catch(() => {});
-  update(items.filter((i) => i.key !== key));
+export async function discard(id: string): Promise<void> {
+  const keys = owner ? [recordKey(owner, id), failureKey(owner, id)] : [];
+  const draft = backups.get(id);
+  backups.delete(id);
+  gone.add(id);
+  await changeSaved("", (saved) => [...keys, ...(draft?.(saved) ?? [])].map((k) => [k, undefined])).then(
+    () => draft?.deleted?.(),
+    () => {}
+  );
+  update(items.filter((i) => i.id !== id));
 }
 
 /** One attempt without the voice note, because the person said so. It is saved first: a resend after a reload does the same. */
-export async function deliverWithoutVoice(key: string): Promise<Outcome> {
-  const item = items.find((i) => i.key === key);
+export async function deliverWithoutVoice(id: string): Promise<Outcome> {
+  const item = items.find((i) => i.id === id);
   if (!item || !owner) return { type: "offline" };
-  change(key, { withoutVoice: true, sending: true });
-  const { createdAt, photos, audio, seconds, note, example } = item;
-  const shipment: Shipment = { key, createdAt, photos, audio, seconds, note, example, withoutVoice: true };
+  const { key, createdAt, photos, audio, seconds, note, example } = item;
+  change(id, { withoutVoice: true, sending: true });
+  const shipment: Shipment = { id, key, createdAt, photos, audio, seconds, note, example, withoutVoice: true };
   // If the phone does not save it, it is still sent, and the notice says not to close Coti.
-  const unsaved = await write([[recordKey(owner, key), shipment]]).then(() => false, () => true);
-  change(key, { unsaved });
-  return deliver(key);
+  const unsaved = await write([[recordKey(owner, id), shipment]]).then(() => false, () => true);
+  change(id, { unsaved });
+  return deliver(id);
 }
 
 /** One attempt. If there is already one under way, it is that one. */
-export function deliver(key: string): Promise<Outcome> {
-  const current = inFlight.get(key);
+export function deliver(id: string): Promise<Outcome> {
+  const current = inFlight.get(id);
   if (current) return current;
-  const attempt = attemptOf(key).finally(() => inFlight.delete(key));
-  inFlight.set(key, attempt);
+  const attempt = attemptOf(id).finally(() => inFlight.delete(id));
+  inFlight.set(id, attempt);
   return attempt;
 }
 
-async function attemptOf(key: string): Promise<Outcome> {
-  const item = items.find((i) => i.key === key);
+async function attemptOf(id: string): Promise<Outcome> {
+  const item = items.find((i) => i.id === id);
   const business = owner;
   if (!item || !business) return { type: "offline" };
-  change(key, { sending: true, failure: undefined });
+  change(id, { sending: true, failure: undefined });
   // If this answer is lost the quote may exist: the earlier failure must not keep it from being resent.
-  void saveFailure(business, key, undefined);
+  void saveFailure(business, id, undefined);
   const outcome = await post(business, item);
   // Signing out: what is being deleted must not get its failure back. If the phone could not delete it, it goes on as usual.
   await erasing?.catch(() => {});
   // Another account came in meanwhile: it is not told about this client. Its owner gets the same quote on coming back.
   if (owner !== business) return { type: "offline" };
   if (outcome.type === "ready") {
-    await discard(key);
-    if (key !== foreground) onReady?.(outcome.quote);
+    await discard(id);
+    if (id !== foreground) onReady?.(outcome.quote);
   } else if (outcome.type === "rejected") {
     const { message, passing, voice } = outcome;
     // Without the voice note, writing it is a way out.
     const failure: Pending["failure"] = { message, fixable: isFixable(outcome.status) || Boolean(voice), voice };
     if (passing) failure.retryAt = Date.now() + RETRY_LATER_MS;
     // The screen does not wait for a slow phone to save it. What was deleted meanwhile leaves nothing behind.
-    if (!isAboutAccount(outcome.status) && items.some((i) => i.key === key)) void saveFailure(business, key, failure);
-    change(key, { sending: false, failure });
+    if (!isAboutAccount(outcome.status) && items.some((i) => i.id === id)) void saveFailure(business, id, failure);
+    change(id, { sending: false, failure });
     schedule();
   } else {
-    change(key, { sending: false });
+    change(id, { sending: false });
     // It may wait for days: the browser is asked not to delete it to make room.
     void navigator.storage?.persist?.().catch(() => {});
     schedule();
@@ -319,10 +336,10 @@ export async function flush(): Promise<void> {
   try {
     const tried = new Set<string>();
     for (;;) {
-      const next = items.find((i) => !i.sending && isDue(i) && i.key !== foreground && !tried.has(i.key));
+      const next = items.find((i) => !i.sending && isDue(i) && i.id !== foreground && !tried.has(i.id));
       if (!next) return;
-      tried.add(next.key);
-      if ((await deliver(next.key)).type === "offline") return;
+      tried.add(next.id);
+      if ((await deliver(next.id)).type === "offline") return;
     }
   } finally {
     flushing = false;
@@ -368,7 +385,7 @@ async function whole(body: AsyncIterable<string>): Promise<string> {
   return text;
 }
 
-async function post(business: string, { key, photos, audio: recorded, note, withoutVoice }: Shipment): Promise<Outcome> {
+async function post(business: string, { id, key, photos, audio: recorded, note, withoutVoice }: Shipment): Promise<Outcome> {
   if (!navigator.onLine) return { type: "offline" };
   const audio = withoutVoice ? null : recorded;
   const form = new FormData();
@@ -399,7 +416,7 @@ async function post(business: string, { key, photos, audio: recorded, note, with
     const body = res.body ? pieces(res.body, cut.signal, () => waitAtMost(SILENCE_MS)) : null;
     const streamed = res.headers.get("content-type")?.startsWith(PROGRESS_TYPE);
     if (!body) text = "";
-    else text = streamed ? await follow(body, (p) => key === foreground && onProgress?.(p)) : await whole(body);
+    else text = streamed ? await follow(body, (p) => id === foreground && onProgress?.(p)) : await whole(body);
   } catch {
     // No response, or it was cut halfway: the quote may exist, and the key keeps the resend from duplicating it.
     return { type: "offline" };
@@ -448,7 +465,7 @@ export async function localWork(): Promise<{ pending: number; unsaved: number; d
   return {
     pending: items.length,
     unsaved: items.filter((i) => i.unsaved).length,
-    draft: Boolean(draft?.some(([field]) => ["photos", "audio", "note"].includes(field))),
+    draft: Boolean(draft?.some(([key]) => ["photos", "audio", "note"].includes(key.split("/").at(-1)!))),
     unread: !read || !draft,
   };
 }
