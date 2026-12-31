@@ -137,7 +137,7 @@ const empty = async () => {
 describe.each(TROUBLES)("the phone’s database %s", (_, trouble) => {
   describe.each(WAYS)("%s", (_, back) => {
     const each = async (then: (phone: string) => Promise<void>) => {
-      for (const phone of PHONES.slice(0, 4)) {
+      for (const phone of PHONES) {
         await start(phone);
         await open();
         await back(trouble);
