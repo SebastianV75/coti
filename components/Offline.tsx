@@ -63,12 +63,11 @@ export default function Offline({ business }: { business?: string }) {
   const quotes = count === 1 ? "1 cotización" : `${count} cotizaciones`;
   // On /nueva each one already has its notice, with what can be done.
   const showPending = count > 0 && !capturing;
-  // There, what is not saved has its notice too, except for the one being put together: on phones the form is hidden.
-  const working = unsaved.some((u) => !pending.includes(u));
   const atRisk = !business
     ? null
     : capturing
-      ? working && "Este teléfono no dejó guardar la cotización: no cierres Coti."
+      ? // Also the ones with a notice: on phones it is hidden while another quote is being put together, and once it is ready.
+        unsaved.length > 0 && `Este teléfono no dejó guardar ${unsaved.length === 1 ? "la cotización" : "las cotizaciones"}: no cierres Coti.`
       : draftUnsaved
         ? "Este teléfono no dejó guardar el borrador. No cierres Coti hasta generar la cotización."
         : unsaved.length > 0 && `Este teléfono no dejó ${count === 1 ? "guardarla" : "guardar todo"}: no cierres Coti.`;
