@@ -454,7 +454,9 @@ async function loadDraft(business: string): Promise<Draft | null> {
   try {
     saved = await readFinished(business);
   } catch (err) {
-    if (owner === business) draftRead = "failed";
+    // A refused quote took the form meanwhile: what is written there is saved in its own place.
+    if (owner !== business || restored) return null;
+    draftRead = "failed";
     throw err;
   }
   if (owner !== business) return null;

@@ -547,6 +547,35 @@ describe("the draft the phone had is not in the form yet", () => {
       await browser.end();
     }
   }, 60_000);
+
+  it("the read fails after the refused one took the form: what is written is saved all the same", async () => {
+    for (const phone of PHONES) {
+      await start(phone);
+      seedDraft("Piso de Irma");
+      const { disk } = browser;
+      const usual = disk.delay;
+      disk.delay = () => ((disk as unknown as { connections: unknown[] }).connections.length > 0 ? 20_000 : 1);
+      await open(0, 1);
+      await write("Barda de Rosa");
+      browser.network.answer = 400;
+      await tap("Generar cotización", 12_000);
+      expect(form(), `phone ${phone}`).toEqual(["Barda de Rosa"]);
+      // The phone cuts what it had under way, and works from then on.
+      disk.stop();
+      await browser.wait(30_000);
+      disk.answers = true;
+      disk.delay = usual;
+      disk.free();
+      await write("Barda de Rosa y portón", 0, 5000);
+      expect(text(), `phone ${phone}`).not.toContain(UNSAVED);
+      expect(saved("draft/"), `phone ${phone}`).toContain("Barda de Rosa y portón");
+      await later();
+      expect(field().value + others(), `phone ${phone}`).toContain("Barda de Rosa y portón");
+      expect(field().value + others(), `phone ${phone}`).toContain("Piso de Irma");
+      expect(waiting(), `phone ${phone}`).toBe("");
+      await browser.end();
+    }
+  }, 60_000);
 });
 
 describe("a phone that does not let it be saved", () => {
