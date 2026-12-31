@@ -2,13 +2,12 @@ name: E2E smoke
 
 # Fast feedback on every PR to dev: the tests tagged @smoke (e2e/*.spec.ts), on the phone project only.
 # It does not replace e2e.yml, which still runs all the tests on the PR to main and before publishing.
-# It is not a required check of main on purpose: its name is different from the one in e2e.yml.
+# The workflow starts on every PR, with no path filter: its last job is a required check of dev, and a workflow
+# skipped by its paths leaves a required check waiting forever. What the app never loads is in
+# .github/scripts/smoke-needed.mjs. It is not a required check of main: its name is different from the one in e2e.yml.
 on:
   pull_request:
     branches: [dev]
-    # Files the app never loads. Only possible because this is not a required check: a workflow skipped by its
-    # paths leaves a required check waiting forever.
-    paths-ignore: ["**.md", ".agents/**", ".claude/**", "docs/**", "evals/**", "scripts/**", "tests/unit/**"]
   workflow_dispatch:
 
 concurrency:
@@ -16,8 +15,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Smoke needed?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.decide.outputs.needed }}
+    steps:
+      # Two commits: the merge result of the PR and its parents, the first of which is dev.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: decide
+        run: |
+          # By hand there is no PR to compare with: the tests always run.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            node .github/scripts/smoke-needed.mjs >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
   smoke:
     name: Humo E2E (Playwright)
+    needs: scope
+    if: needs.scope.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Same settings as compose.yml: the suite creates its own database there.
@@ -48,3 +69,22 @@ jobs:
             !test-results/.session/
           retention-days: 7
           if-no-files-found: ignore
+
+  gate:
+    # Required check of dev's branch protection: renaming it means updating the protection too.
+    # It is the last job and it fails unless the smoke tests passed or were not needed; without `always()` a failed
+    # job would skip this one, and a skipped required check counts as passed.
+    name: Humo E2E requerido
+    needs: [scope, smoke]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          SCOPE: ${{ needs.scope.result }}
+          NEEDED: ${{ needs.scope.outputs.needed }}
+          SMOKE: ${{ needs.smoke.result }}
+        run: |
+          echo "scope: $SCOPE, needed: $NEEDED, smoke: $SMOKE"
+          [ "$SCOPE" = success ] &&
+            { [ "$SMOKE" = success ] || { [ "$SMOKE" = skipped ] && [ "$NEEDED" = false ]; }; }

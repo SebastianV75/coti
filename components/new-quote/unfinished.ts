@@ -1,4 +1,5 @@
-import { pageMark, readAll, write } from "@/lib/client/local-db";
+import { hasUnseen, idOf, inSlot, slotsOf, type DraftRecord } from "@/components/new-quote/draft-slots";
+import { change as changeSaved, pageMark, readAll } from "@/lib/client/local-db";
 
 /**
  * Changes to the draft that IndexedDB has not finished saving. It answers later, and closing or reloading the page
@@ -9,73 +10,87 @@ import { pageMark, readAll, write } from "@/lib/client/local-db";
 const KEY = "coti:unfinished-draft";
 
 type Fields = { photos: File[]; audio: Blob | null; seconds: number; note: string; example: boolean };
-type Field = keyof Fields;
+/** `key`: the one saved with the draft, so that what is completed here still makes the same quote. */
+type Field = keyof Fields | "key";
 /**
  * `mark`: see `pageMark`. Whatever a page from before a deletion noted here is deleted work too. It is missing when the
  * phone had not answered that page yet: it could not hold anything from before the deletion.
+ * `id`: the one it will have once saved. Undoing gives a field the id it had, so `noted` tells apart the times it was noted.
  */
-type Change = { id: string; savedAt: number; value: unknown; mark?: string | null };
-type Unfinished = { business: string; changes: Partial<Record<Field, Change>> };
-type DraftRecord = { savedAt: number; value: unknown; id?: string };
+type Change = { id: string; savedAt: number; value: unknown; mark?: string | null; noted?: string };
+type Changes = Partial<Record<Field, Change>>;
+/**
+ * What one page left halfway, and in which slot. `known`: the saves it had seen there. What an older version of Coti
+ * noted has no page, no slot and no `known`: there was a single draft.
+ */
+type Unfinished = { business: string; changes: Changes; page?: string; slot?: string; known?: string[] };
+/** Where a change is going to be saved, and the id each field will have there. */
+type Destination = { slot: string; known: Iterable<string>; ids: Partial<Record<Field, string>>; key: unknown };
 
-function load(): Unfinished | null {
+let page: string | undefined;
+/** Two tabs note here: each one only replaces and forgets its own. */
+const thisPage = () => (page ??= crypto.randomUUID());
+
+function load(): Unfinished[] {
   try {
-    const left = JSON.parse(localStorage.getItem(KEY) ?? "null") as Unfinished | null;
-    return left?.changes ? left : null;
+    const left = JSON.parse(localStorage.getItem(KEY) ?? "null") as Unfinished[] | Unfinished | null;
+    return (Array.isArray(left) ? left : [left]).filter((l): l is Unfinished => Boolean(l?.changes));
   } catch {
-    return null;
+    return [];
   }
 }
+const loadOf = (business: string) => load().filter((left) => left.business === business);
 
-function store(left: Unfinished) {
+function store(all: Unfinished[]) {
+  const left = all.filter(({ changes }) => Object.keys(changes).length > 0);
   try {
-    if (Object.keys(left.changes).length > 0) localStorage.setItem(KEY, JSON.stringify(left));
+    if (left.length > 0) localStorage.setItem(KEY, JSON.stringify(left));
     else localStorage.removeItem(KEY);
   } catch {
     // Without space or in private mode: what is saved is only what IndexedDB gets to finish.
   }
 }
 
+/** An older version of Coti did not number the times. */
+const timeOf = ({ noted, id }: Change) => noted ?? id;
+const timesOf = (left: Unfinished[]) => new Set(left.flatMap(({ changes }) => Object.values(changes).map(timeOf)));
+
 /** IndexedDB already has these changes, or refused them. A later change to the same field stays. */
-function settle(business: string, done: Unfinished["changes"]) {
-  const left = load();
-  if (left?.business !== business) return;
-  const changes = Object.entries(left.changes).filter(([field, { id }]) => done[field as Field]?.id !== id);
-  store({ ...left, changes: Object.fromEntries(changes) });
+function settle(done: ReadonlySet<string>) {
+  if (done.size === 0) return;
+  store(load().map((left) => ({ ...left, changes: Object.fromEntries(Object.entries(left.changes).filter(([, change]) => !done.has(timeOf(change)))) })));
 }
 
 const nameOf = (file: File) => `${file.name}/${file.size}/${file.lastModified}`;
 
 /** Notes what is about to be saved. Returns what to call when IndexedDB answers, whatever it says. */
-export function noteUnfinished(business: string, values: Partial<Fields>): () => void {
-  const before = load();
+export function noteUnfinished(business: string, values: Partial<Fields>, to?: Destination): () => void {
+  const left = loadOf(business);
   const [mark, savedAt] = [pageMark(), Date.now()];
-  const changes = before?.business === business ? before.changes : {};
-  const mine: Unfinished["changes"] = {};
+  const changes = { ...left.find((l) => l.page === thisPage())?.changes };
+  const mine: Changes = {};
   for (const [field, value] of Object.entries(values) as [Field, unknown][]) {
     // A new recording does not fit here, but it does cancel that the previous one was removed.
     if (field === "audio" && value !== null) delete changes.audio;
-    else mine[field] = { id: crypto.randomUUID(), savedAt, mark, value: field === "photos" ? (value as File[]).map(nameOf) : value };
+    else mine[field] = { id: to?.ids[field] ?? crypto.randomUUID(), noted: crypto.randomUUID(), savedAt, mark, value: field === "photos" ? (value as File[]).map(nameOf) : value };
   }
-  store({ business, changes: { ...changes, ...mine } });
-  return () => settle(business, mine);
+  if (to) mine.key = { id: crypto.randomUUID(), savedAt, mark, value: to.key };
+  const noted: Unfinished = { business, page: thisPage(), slot: to?.slot, known: to && [...to.known], changes: { ...changes, ...mine } };
+  store([...left.filter((l) => l.page !== thisPage()), noted]);
+  return () => settle(new Set(Object.values(mine).map(timeOf)));
 }
 
 /**
- * What is noted now belongs to the draft that is being sent, also what another tab left halfway. Call the result once
- * the shipment is saved: it forgets that, so it does not bring the draft back. What is noted from now on stays.
+ * What this page has noted belongs to the draft that is being sent. Call the result once the shipment is saved: it
+ * forgets that, so it does not bring the draft back. What is noted from now on, or by another tab, stays.
  */
 export function notedSoFar(business: string): () => void {
-  const left = load();
-  return () => {
-    if (left?.business === business) settle(business, left.changes);
-  };
+  const noted = timesOf(loadOf(business).filter((left) => left.page === thisPage()));
+  return () => settle(noted);
 }
 
 /** Whoever deletes their work from the phone deletes this too: it holds the words of the note. */
-export function forgetUnfinished(business: string) {
-  if (load()?.business === business) store({ business, changes: {} });
-}
+export const forgetUnfinished = (business: string) => store(load().filter((left) => left.business !== business));
 
 /** The value a field should have, given what IndexedDB has. */
 function finished(field: Field, { value }: Change, saved: unknown): unknown {
@@ -90,45 +105,75 @@ function finished(field: Field, { value }: Change, saved: unknown): unknown {
   return photos.length > 0 ? photos : undefined;
 }
 
+const CAPTURED = ["photos", "audio", "note"];
+
 /**
- * What the phone has under `draft/`, with what the previous page left halfway, which is saved too. What is unfinished
+ * What has to change in the draft of `business` to have what those pages left halfway. If another tab took the slot
+ * meanwhile, what was written goes to its own, with the same name for whoever completes it.
+ */
+function completed(business: string, saved: Iterable<[key: string, value: unknown]>, left: Unfinished[]) {
+  const draft = new Map(saved) as Map<string, DraftRecord>;
+  const changed = new Map<string, DraftRecord | undefined>();
+  const put = (key: string, record: DraftRecord | undefined) => {
+    if (record) draft.set(key, record);
+    else draft.delete(key);
+    changed.set(key, record);
+  };
+  const slots = () => slotsOf(draft, `${business}/`);
+  for (const one of left) {
+    const present = slots();
+    const there = new Set([...present.values()].flatMap((fields) => [...fields.values()].map(idOf)));
+    let slot = one.slot ?? "";
+    if (one.known && hasUnseen(present.get(slot), new Set(one.known))) {
+      // Only the note fits there whole: without it there is nothing to keep apart.
+      const { note } = one.changes;
+      if (!note || there.has(note.id) || !String(note.value).trim()) continue;
+      slot = note.id;
+    }
+    const base = `${business}/${inSlot(slot, "")}`;
+    let touched = false;
+    for (const [field, change] of Object.entries(one.changes) as [Field, Change][]) {
+      if (there.has(change.id)) continue;
+      const old = draft.get(base + field)?.value;
+      const value = finished(field, change, old);
+      if (value === old) continue;
+      put(base + field, value === undefined ? undefined : { savedAt: change.savedAt, value, id: change.id });
+      touched = true;
+    }
+    // Without photos, voice or note there is no draft: the rest (its key, the seconds) goes too.
+    const fields = slots().get(slot);
+    if (touched && fields && !CAPTURED.some((field) => fields.has(field))) for (const field of fields.keys()) put(base + field, undefined);
+  }
+  return { draft, changed };
+}
+
+/**
+ * What the phone has under `draft/`, with what earlier pages left halfway, which is saved too. What is unfinished
  * is looked at right away: whoever calls this may change the draft while the phone answers.
  */
 export async function readFinished(business: string): Promise<[key: string, value: unknown][]> {
-  const left = load();
+  const left = loadOf(business);
   const saved = await readAll("draft/");
-  if (left?.business !== business) return saved;
+  if (left.length === 0) return saved;
   const mark = pageMark();
-  const changes = Object.entries(left.changes) as [Field, Change][];
-  const deleted = changes.filter(([, change]) => change.mark !== undefined && change.mark !== mark);
-  if (deleted.length > 0) settle(business, Object.fromEntries(deleted));
-  const draft = new Map(saved);
-  const entries: [field: string, DraftRecord | undefined][] = [];
-  for (const [field, change] of changes) {
-    if (deleted.some(([name]) => name === field)) continue;
-    const key = `${business}/${field}`;
-    const old = (draft.get(key) as DraftRecord | undefined)?.value;
-    const value = finished(field, change, old);
-    if (value === old) continue;
-    const record = value === undefined ? undefined : { savedAt: change.savedAt, value, id: change.id };
-    if (record) draft.set(key, record);
-    else draft.delete(key);
-    entries.push([field, record]);
-  }
-  // This page may have changed that field while the phone answered: its change is the latest.
-  const now = load()?.changes ?? {};
-  const pending = entries.filter(([field]) => now[field as Field]?.id === left.changes[field as Field]?.id);
-  // Without photos, voice or note there is no draft: the rest (its key, the seconds) goes too.
-  if (pending.length > 0 && pending.length === entries.length && !["photos", "audio", "note"].some((field) => draft.has(`${business}/${field}`))) {
-    for (const key of [...draft.keys()].filter((key) => key.startsWith(`${business}/`))) {
-      draft.delete(key);
-      pending.push([key.slice(business.length + 1), undefined]);
-    }
-  }
-  if (pending.length === 0) settle(business, left.changes);
+  const isDeleted = (change: Change) => change.mark !== undefined && change.mark !== mark;
+  settle(new Set(left.flatMap(({ changes }) => Object.values(changes).filter(isDeleted).map(timeOf))));
+  const alive = (all: Unfinished[]) =>
+    all.map((l) => ({ ...l, changes: Object.fromEntries(Object.entries(l.changes).filter(([, change]) => !isDeleted(change))) as Changes }));
+
+  const { draft, changed } = completed(business, saved, alive(left));
+  if (changed.size === 0) settle(timesOf(left));
   else {
-    void write(pending.map(([field, record]) => [`draft/${business}/${field}`, record])).then(
-      () => settle(business, left.changes),
+    let done = new Set<string>();
+    // The page that noted it may still be open: with what is noted, and saved, by the time the phone gets to it. What
+    // was noted since by another page, or in another slot, is not left halfway: that page is going to save it.
+    const wasLeft = (one: Unfinished) => left.some((l) => l.page === one.page && l.slot === one.slot);
+    void changeSaved("draft/", (now) => {
+      const still = alive(loadOf(business)).filter(wasLeft);
+      done = timesOf(still);
+      return [...completed(business, now, still).changed];
+    }).then(
+      () => settle(done),
       () => {}
     );
   }

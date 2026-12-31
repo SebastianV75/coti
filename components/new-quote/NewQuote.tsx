@@ -1,20 +1,46 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { HistoryIcon, TriangleAlertIcon } from "lucide-react";
 import { EXAMPLE_MEDIA } from "@/components/new-quote/example";
 import AgentConsole from "@/components/new-quote/AgentConsole";
 import ConfirmDiscard from "@/components/new-quote/ConfirmDiscard";
 import ExampleCoupon from "@/components/new-quote/ExampleCoupon";
+import OtherDrafts from "@/components/new-quote/OtherDrafts";
 import PendingQuotes from "@/components/new-quote/PendingQuotes";
 import PhotosStep from "@/components/new-quote/PhotosStep";
 import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
-import { afterWord, draftReadState, draftRestored, dropUnfinished, EMPTY, joinNotes, keepDraftUnread, readCapture, readDraft, saveCapture, type Draft } from "@/components/new-quote/capture";
+import {
+  afterWord,
+  captureScreen,
+  discardOtherDraft,
+  draftReadState,
+  draftRestored,
+  dropUnfinished,
+  EMPTY,
+  findOtherDrafts,
+  getNoOtherDrafts,
+  getOtherDrafts,
+  joinNotes,
+  isDraftUnsaved,
+  keepDraftUnread,
+  openOtherDraft,
+  readCapture,
+  readDraft,
+  returnToForm,
+  saveCapture,
+  subscribeDraftUnsaved,
+  subscribeOtherDrafts,
+  type Draft,
+  type OtherDraft,
+} from "@/components/new-quote/capture";
 import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
 import type { NewQuoteExample } from "@/lib/templates";
+import type { Pending } from "@/lib/client/outbox";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -43,7 +69,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   });
   const [checkingDraft, setCheckingDraft] = useState(false);
   // This phone does not let the draft be saved (private mode, no space left).
-  const [unsaved, setUnsaved] = useState(false);
+  const unsaved = useSyncExternalStore(subscribeDraftUnsaved, isDraftUnsaved, () => false);
   const [loadingExample, setLoadingExample] = useState(false);
   const [exampleError, setExampleError] = useState(false);
 
@@ -55,8 +81,10 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
+    captureScreen(true);
     return () => {
       mountedRef.current = false;
+      captureScreen(false);
     };
   }, []);
 
@@ -85,7 +113,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
     setExample(false);
     photoState.removeNotice();
     setRecovered(false);
-    setUnsaved(false);
   };
 
   /** Empties what was handed over and keeps the rest: on desktop the next job may already be in the form. */
@@ -126,6 +153,8 @@ export default function NewQuote({ business, initialExample }: { business: strin
       });
     },
     onOvertaken: clearHandedOver,
+    // From here on what is captured has its own place, whatever happened with the draft that was on the phone.
+    onReturned: () => setDraftState("ready"),
   });
   const { phase, error, voiceFailed, voiceSkipped, handedOff, generate, clearError } = generation;
 
@@ -140,12 +169,16 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const hasCaptured = photos.length > 0 || audio !== null || note.trim() !== "";
   const busy = phase === "working";
   const preparing = photoState.adding > 0;
-  const canLoadDraft = !hasCaptured && !recording && !voiceNote.asking && !busy && !preparing && !handedOff;
+  const free = !hasCaptured && !recording && !busy && !preparing && !handedOff;
+  const canLoadDraft = free && !voiceNote.asking;
+  // A refused quote is brought back by a tap, also while the microphone is asked for: its voice note stays.
+  const freeRef = useRef(free);
   const canLoadDraftRef = useRef(canLoadDraft);
   const hasVoiceRef = useRef(hasVoice);
   const applyDraftRef = useRef(applyDraft);
   const appliedRef = useRef<Draft | null>(null);
   useEffect(() => {
+    freeRef.current = free;
     canLoadDraftRef.current = canLoadDraft;
     hasVoiceRef.current = hasVoice;
     applyDraftRef.current = applyDraft;
@@ -156,6 +189,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
       (draft) => {
         if (!mountedRef.current) {
           if (draft) keepDraftUnread();
+          void saveCapture({});
           return;
         }
         if (draft && (retry ? !canLoadDraftRef.current : draft.audio !== null && hasVoiceRef.current)) {
@@ -173,7 +207,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         setRecovered(true);
       },
       () => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current) return void saveCapture({});
         setDraftState("failed");
         setCheckingDraft(false);
       }
@@ -208,6 +242,39 @@ export default function NewQuote({ business, initialExample }: { business: strin
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [draftState, canLoadDraft]);
+
+  // The drafts of other tabs, and the ones that did not get to this form. They change while this screen is not in front.
+  const otherDrafts = useSyncExternalStore(subscribeOtherDrafts, getOtherDrafts, getNoOtherDrafts);
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") void findOtherDrafts();
+    };
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [draftState]);
+  // Until one is in the form, a second tap is ignored: it would mix two jobs, or add the same photos twice.
+  const openingRef = useRef(false);
+  const opening = async (open: () => Promise<Draft | null>) => {
+    if (openingRef.current) return;
+    openingRef.current = true;
+    try {
+      const draft = await open();
+      // Painted before letting go: from there on the form is no longer free.
+      if (draft) flushSync(() => applyDraftRef.current(draft));
+    } finally {
+      openingRef.current = false;
+    }
+  };
+  const editOther = ({ slot }: OtherDraft) => opening(() => openOtherDraft(slot, () => mountedRef.current && canLoadDraftRef.current));
+  const editRefused = (item: Pending) => {
+    if (!freeRef.current || !returnToForm(item)) return;
+    // Painted at once: a second tap finds the form taken, and it is saved from there.
+    flushSync(() => {
+      setDraftState("ready");
+      applyDraftRef.current(item);
+    });
+  };
 
   useEffect(() => {
     if (phase !== "done") return;
@@ -303,9 +370,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             example: example && !given?.example,
             ...(recording ? {} : { audio: sameVoice ? null : audio, audioUrl: sameVoice ? null : audioUrl }),
           }
-    ).then((ok) => {
-      if (draftReadState() === "ok" || draftReadState() === "unasked") setUnsaved(!ok);
-    });
+    );
   }, [handedOff, given, photos, audio, audioUrl, seconds, note, example, recording, draftState]);
 
   // On phones, with something loaded, "Generar" stays stuck to the bottom while the form is filled in.
@@ -320,7 +385,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         aria-label="Datos del trabajo"
         className={cn("flex min-w-0 flex-col gap-4 outline-none", focused && "max-lg:hidden")}
       >
-        <PendingQuotes ref={pendingRef} canEdit={!ready && !recording && !busy && !preparing} onEdit={applyDraft} />
+        <PendingQuotes ref={pendingRef} canEdit={free} onEdit={editRefused} />
         {recovered && !handedOff && (
           <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
             <HistoryIcon className="shrink-0" />
@@ -339,6 +404,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             </ConfirmDiscard>
           </Alert>
         )}
+        <OtherDrafts drafts={otherDrafts} canEdit={canLoadDraft} onEdit={(draft) => void editOther(draft)} onDiscard={(draft) => void discardOtherDraft(draft)} />
         {draftState === "waiting" && !handedOff && (
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />
@@ -351,7 +417,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />
             <AlertDescription>
-              {hasCaptured
+              {hasCaptured || recording
                 ? "Este teléfono no dejó revisar si tenías un borrador guardado. Lo que captures aquí no borra el anterior, pero no se guarda si cierras Coti."
                 : "Este teléfono no dejó revisar si tenías un borrador guardado. Si capturas otro trabajo, no se borra el anterior."}
               {canLoadDraft && (
@@ -381,7 +447,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             </AlertDescription>
           </Alert>
         )}
-        {unsaved && draftState !== "failed" && draftState !== "waiting" && ready && !handedOff && (
+        {unsaved && draftState !== "failed" && draftState !== "waiting" && (ready || recording) && !handedOff && (
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />
             <AlertDescription>Este teléfono no dejó guardar el borrador. No cierres Coti hasta generar la cotización.</AlertDescription>

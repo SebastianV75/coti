@@ -1,6 +1,8 @@
+import { hasUnseen, idOf, inSlot, savedAtOf, slotsOf, type Slot } from "@/components/new-quote/draft-slots";
+import { addLeftOut, NONE_LEFT_OUT, photoNotice, type LeftOut } from "@/components/new-quote/photo-notice";
 import { noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
-import { readAll, write } from "@/lib/client/local-db";
-import { forgetBackup } from "@/lib/client/outbox";
+import { change, readAll, write } from "@/lib/client/local-db";
+import { giveBack, hasBackup, type DraftKeys, type Shipment } from "@/lib/client/outbox";
 
 /** A photo ready to send, with its preview. */
 export type Photo = { file: File; url: string };
@@ -38,15 +40,90 @@ let stored: Partial<Record<Field, unknown>> = EMPTY;
 /**
  * The outbox key of exactly this input, which will be the id of its quote. It is saved with the draft: generating the
  * same thing again after a reload, or from another tab, gives the same quote. Any change of input gets another key.
+ * Going on without the voice does not change the input: a recording has one key in every tab, with its voice or not.
  */
-let identity: { key: string; photos: File[]; audio: Blob | null; note: string } | null = null;
+type Identity = { key: string; photos: File[]; audio: Blob | null; note: string };
+/**
+ * The ones this work has had, the last first. Going back to an earlier input goes back to its key: another tab may
+ * have opened the draft when it was like that.
+ */
+let identities: Identity[] = [];
+const MAX_IDENTITIES = 50;
 /**
  * Which save each field on the phone comes from. The key is saved with the ones it belongs to: another tab may write
  * a field afterwards, and with that key its content would get the quote of a different one.
  */
 let versions: Partial<Record<Field, string>> = {};
+/** Those of each save under way. */
+const saving = new Set<typeof versions>();
 /** What decides the quote, and so what the key identifies. */
 const INPUT = ["photos", "audio", "note"] as const;
+/**
+ * Where this tab keeps its draft. `known`: the saves it has seen there. If something else appears, another tab is using
+ * that slot, and this one moves to its own. `loaded`: what it had when this tab opened it, with the save of each field.
+ * `replaces`: the refused shipment this draft was, until a save of the draft is confirmed. That save deletes it.
+ */
+type Place = { slot: string; known: Set<string>; loaded?: { draft: Draft; ids: Partial<Record<Field, string>> }; replaces?: DraftKeys };
+let place: Place = { slot: "", known: new Set() };
+
+/** Another draft of this business on the phone: the one of another tab, or one left there. */
+export type OtherDraft = Draft & { slot: string; savedAt: number; ids: string[] };
+const NO_OTHERS: OtherDraft[] = [];
+let others = NO_OTHERS;
+const watchers = new Set<() => void>();
+export const getOtherDrafts = () => others;
+export const getNoOtherDrafts = () => NO_OTHERS;
+export const subscribeOtherDrafts = (notify: () => void) => {
+  watchers.add(notify);
+  return () => void watchers.delete(notify);
+};
+function setOthers(next: OtherDraft[]) {
+  if (next.length === 0 && others.length === 0) return;
+  others = next;
+  watchers.forEach((notify) => notify());
+}
+
+/** The capture screen was left: nothing is waiting for the form to be free any more. */
+let left = false;
+/** What is captured is only in this page: closing it loses it. Also told on the other screens. */
+let onlyHere = false;
+export const isDraftUnsaved = () => onlyHere;
+export const subscribeDraftUnsaved = (notify: () => void) => {
+  watchers.add(notify);
+  return () => void watchers.delete(notify);
+};
+function setOnlyHere(next: boolean) {
+  if (next === onlyHere) return;
+  onlyHere = next;
+  watchers.forEach((notify) => notify());
+}
+
+/**
+ * While the draft of the phone is read, nothing captured is saved. A phone that works answers well before this, and
+ * then nothing is said; from here on, what is captured is told as unsaved until the phone answers.
+ */
+export const SLOW_READ_MS = 1000;
+/** The same for the save that turns a refused quote into the draft on screen. */
+const SLOW_SAVE_MS = SLOW_READ_MS;
+let slowRead = false;
+/** Once told, it stays until the phone confirms the save or nothing is captured: `stored` is filled in before it answers. */
+function tellIfOnlyHere() {
+  const { draft, unsaved } = liveDraft();
+  if (!draft || (!unsaved && saving.size === 0)) setOnlyHere(false);
+  else if (unsaved && (draftRead !== "reading" || slowRead)) setOnlyHere(true);
+}
+
+/** The photos that were not added because their screen was left before they were ready. Nobody has been told yet. */
+let photosLeftOut = NONE_LEFT_OUT;
+export const getPhotosLeftOut = () => photosLeftOut;
+export const getPhotosLeftOutNotice = () => photoNotice(photosLeftOut.rejected, photosLeftOut.extras);
+function setPhotosLeftOut(next: LeftOut) {
+  photosLeftOut = next;
+  watchers.forEach((notify) => notify());
+}
+export const leaveOutPhotos = (more: LeftOut) => setPhotosLeftOut(addLeftOut(photosLeftOut, more));
+export const photosLeftOutTold = () => setPhotosLeftOut(NONE_LEFT_OUT);
+
 /** The shipment that took the draft. Until something else is captured, what the phone has under `draft/` is its backup. */
 let handedTo: string | null = null;
 
@@ -73,8 +150,12 @@ export function forgetCapture() {
   reading = null;
   stored = EMPTY;
   versions = {};
-  identity = null;
+  identities = [];
   handedTo = null;
+  place = { slot: "", known: new Set() };
+  setOthers(NO_OTHERS);
+  setOnlyHere(false);
+  setPhotosLeftOut(NONE_LEFT_OUT);
 }
 
 /** Whether the screen has finished checking the phone's draft (`ok` only once `draftRestored()` ran). */
@@ -83,6 +164,21 @@ export const draftReadState = () => (restored ? "ok" : draftRead === "ok" ? "rea
 /** The screen could not apply the draft that was just read (left or another job is in the form): keep disk protected. */
 export function keepDraftUnread() {
   if (!restored) draftRead = "waiting";
+}
+
+/** The capture screen opens or is left. What it could not save without mixing it with the unread draft goes apart. */
+export function captureScreen(open: boolean) {
+  left = !open;
+  if (left) void saveCapture({});
+}
+
+/** From here on what is captured has its own slot, without waiting for the draft on the phone, which stays where it is. */
+function keepApart() {
+  place = { slot: crypto.randomUUID(), known: new Set() };
+  stored = EMPTY;
+  versions = {};
+  draftRestored();
+  void findOtherDrafts();
 }
 
 /** What is captured right now, for whoever is about to close the page. `unsaved`: the phone does not have all of it. */
@@ -118,8 +214,8 @@ async function sameDiskPhotos(files: File[], onDisk: unknown): Promise<boolean> 
   return true;
 }
 
-async function missingOnDisk(saved: [string, unknown][], current: Capture): Promise<Field[]> {
-  const disk = new Map(saved.map(([field, record]) => [field, (record as { value?: unknown } | undefined)?.value]));
+async function missingOnDisk(saved: Slot | undefined, current: Capture): Promise<Field[]> {
+  const disk = new Map([...(saved ?? [])].map(([field, record]) => [field, record.value]));
   const missing: Field[] = [];
   if (current.note.trim() !== "" && disk.get("note") !== current.note) missing.push("note");
   const photos = filesOf(current.photos);
@@ -143,7 +239,7 @@ export async function checkLiveDraft(): Promise<{ draft: boolean; unsaved: boole
   const saved = await readAll(`draft/${business}/`).catch(() => null);
   if (owner !== business || isEmpty(capture)) return { ...liveDraft(), unread: false };
   if (!saved) return { ...liveDraft(), unread: true };
-  const missing = await missingOnDisk(saved, snapshot).catch(() => null);
+  const missing = await missingOnDisk(slotsOf(saved).get(place.slot), snapshot).catch(() => null);
   if (owner !== business || isEmpty(capture)) return { ...liveDraft(), unread: false };
   if (!missing) return { ...liveDraft(), unread: true };
   if (capture !== snapshot) return checkLiveDraft();
@@ -184,18 +280,27 @@ export function afterWord(then: () => void): () => void {
   return () => field.removeEventListener("compositionend", then);
 }
 
+type Input = Pick<Draft, "photos" | "audio" | "note">;
+
 /** The key to send this input with. */
-export function keyOf({ photos, audio, note }: Pick<Draft, "photos" | "audio" | "note">): string {
+export function keyOf({ photos, audio, note }: Input): string {
   const text = note.trim();
-  if (!identity || !sameFiles(identity.photos, photos) || identity.audio !== audio || identity.note !== text) {
-    identity = { key: crypto.randomUUID(), photos, audio, note: text };
-  }
-  return identity.key;
+  const found =
+    identities.find((i) => sameFiles(i.photos, photos) && i.audio === audio && i.note === text) ?? { key: crypto.randomUUID(), photos, audio, note: text };
+  identities = [found, ...identities.filter((i) => i !== found)].slice(0, MAX_IDENTITIES);
+  return found.key;
+}
+
+/** That quote comes back to the form with its key: another tab may still send it, and it has to be the same one. */
+export function keepKey({ key, photos, audio, note }: Input & { key: string }) {
+  identities = [{ key, photos, audio, note: note.trim() }, ...identities];
 }
 
 /** That input is on its way or already is a quote: capturing the same thing again is another job. */
 export function retireKey(key: string) {
-  if (identity?.key === key) identity = null;
+  const sent = identities.findIndex((i) => i.key === key);
+  // What came after it is already the next job.
+  if (sent >= 0) identities = identities.slice(0, sent);
 }
 
 /**
@@ -203,32 +308,82 @@ export function retireKey(key: string) {
  * it; what was left unsaved is tried again on the next change.
  */
 export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
+  const answer = save(changes);
+  // A refused quote that is back in the form: the phone may never answer, and what is corrected is only here.
+  const { replaces } = place;
+  const slow = replaces && setTimeout(() => place.replaces === replaces && !isEmpty(capture) && setOnlyHere(true), SLOW_SAVE_MS);
+  const saved = await answer;
+  clearTimeout(slow);
+  tellIfOnlyHere();
+  return saved;
+}
+
+async function save(changes: Partial<Capture>): Promise<boolean> {
   capture = { ...capture, ...changes };
   if (!owner) return true;
-  if (draftRead !== "ok" && draftRead !== "unasked") return isEmpty(capture);
+  if (draftRead !== "ok" && draftRead !== "unasked") {
+    if (!left || draftRead === "reading" || isEmpty(capture)) return isEmpty(capture);
+    // The phone has just failed to answer: this save may not be answered either.
+    if (draftRead === "failed") setOnlyHere(true);
+    keepApart();
+  }
   if (handedTo) {
     // The outbox already moved the draft; if it could not, the draft is the only copy that survives closing the app.
     if (isEmpty(capture)) return true;
-    forgetBackup(handedTo);
+    if (hasBackup(handedTo)) {
+      // The next job, and the phone has not saved the sent one: that draft stays where it is until it does.
+      place = { slot: crypto.randomUUID(), known: new Set() };
+      versions = {};
+    }
     handedTo = null;
     stored = {};
   }
   const changed = FIELDS.filter((f) => !same(f));
   if (changed.length === 0) return true;
   const savedAt = Date.now();
+  const [business, from, current] = [owner, place, draftOf(capture)];
+  const { replaces } = from;
   const values: Partial<Draft> = {};
-  for (const f of changed) Object.assign(values, { [f]: f === "photos" ? filesOf(capture.photos) : capture[f] });
+  for (const f of changed) Object.assign(values, { [f]: current[f] });
   stored = { ...stored, ...values };
 
-  const record = (value: unknown, id?: string) =>
-    (Array.isArray(value) ? value.length > 0 : value) ? { savedAt, value, id } : undefined;
+  const record = (value: unknown, id?: string) => ((Array.isArray(value) ? value.length > 0 : value) ? { savedAt, value, id } : undefined);
   versions = { ...versions };
-  for (const f of changed) versions[f] = record(values[f]) && crypto.randomUUID();
-  const saved = versions;
-  const answered = noteUnfinished(owner, values);
-  const key = isEmpty(capture) ? undefined : keyOf({ ...capture, photos: filesOf(capture.photos) });
+  for (const f of changed) versions[f] = record(current[f]) && (asLoaded(from, f, current) ?? crypto.randomUUID());
+  const ids = versions;
+  for (const id of Object.values(ids)) if (id) from.known.add(id);
+  const kept = isEmpty(capture) ? undefined : { key: keyOf(current), of: ids };
+  // What is captured after emptying it is another job, even with the same words.
+  if (!kept) from.loaded = undefined;
+  const answered = noteUnfinished(business, values, { slot: from.slot, known: from.known, ids, key: kept });
+  saving.add(ids);
   try {
-    await write([...changed.map((f): [string, unknown] => [`draft/${owner}/${f}`, record(values[f], saved[f])]), [`draft/${owner}/key`, record(key && { key, of: saved })]]);
+    const drafts = `draft/${business}/`;
+    // The shipment is kept elsewhere: only then is the rest looked at.
+    const [prefix, inside] = replaces ? ["", drafts] : [drafts, ""];
+    await change(prefix, (saved) => {
+      const slots = slotsOf(saved, inside);
+      if (hasUnseen(slots.get(from.slot), from.known)) {
+        // Another tab saved there. What this one only opened, or emptied, is left to it.
+        if (!kept || FIELDS.every((f) => !ids[f] || ids[f] === from.loaded?.ids[f])) return [];
+        from.slot = [...slots].find(([, fields]) => !hasUnseen(fields, from.known))?.[0] ?? crypto.randomUUID();
+      }
+      const there = slots.get(from.slot);
+      // Also what another tab deleted from it: a draft is always whole.
+      const entries = FIELDS.filter((f) => changed.includes(f) || (there?.has(f) ? idOf(there.get(f)!) : undefined) !== ids[f]);
+      return [
+        ...entries.map((f): [string, unknown] => [inside + inSlot(from.slot, f), ids[f] && record(current[f], ids[f])]),
+        [inside + inSlot(from.slot, "key"), record(kept)],
+        ...(replaces?.(saved) ?? []).map((key): [string, undefined] => [key, undefined]),
+      ];
+    });
+    replaces?.deleted?.();
+    if (from.replaces === replaces) from.replaces = undefined;
+    // The phone no longer has the saves before this one. One still on its way may bring back what the draft had when opened.
+    const needed = new Set([...saving].flatMap((one) => Object.values(one)));
+    for (const id of from.known) {
+      if (!needed.has(id)) from.known.delete(id);
+    }
     // An earlier save may have failed while this one was waiting.
     return FIELDS.every(same);
   } catch {
@@ -237,18 +392,41 @@ export async function saveCapture(changes: Partial<Capture>): Promise<boolean> {
     stored = missing;
     return false;
   } finally {
+    saving.delete(ids);
     answered();
   }
 }
 
+const draftOf = ({ photos, audio, seconds, note, example }: Capture): Draft => ({ photos: filesOf(photos), audio, seconds, note, example });
+
+/** The save that field had when this tab opened the draft, if it is still the same: it is not a new one. */
+function asLoaded({ loaded }: Place, field: Field, now: Draft): string | undefined {
+  if (!loaded) return undefined;
+  const equal = field === "photos" ? sameFiles(now.photos, loaded.draft.photos) : now[field] === loaded.draft[field];
+  return equal ? loaded.ids[field] : undefined;
+}
+
 /**
- * The outbox takes the draft with this key. Returns what to delete from the phone in the same write that saves the
- * shipment: either both happen or neither does, so there is always a copy.
+ * The shipment with this id takes the draft. Returns what to delete from the phone in the same write that saves the
+ * shipment: either both happen or neither does, so there is always a copy. What another tab saved there stays, also what
+ * it saves afterwards with the ids the draft had: this one has not seen it.
  */
-export function handOff(key: string): string[] {
-  if (draftRead !== "ok" && draftRead !== "unasked") return [];
-  handedTo = key;
-  return [...FIELDS, "key"].map((f) => `draft/${owner}/${f}`);
+export function handOff(id: string): DraftKeys | undefined {
+  if (!owner || (draftRead !== "ok" && draftRead !== "unasked")) return undefined;
+  handedTo = id;
+  const [business, from, sent] = [owner, place, [...place.known]];
+  const { replaces } = from;
+  from.loaded = from.replaces = undefined;
+  const keys = (saved: [key: string, value: unknown][]) => {
+    const fields = slotsOf(saved, `draft/${business}/`).get(from.slot);
+    const mine = !fields || hasUnseen(fields, from.known) ? [] : [...fields.keys()].map((f) => `draft/${business}/${inSlot(from.slot, f)}`);
+    return [...mine, ...(replaces?.(saved) ?? [])];
+  };
+  const deleted = () => {
+    sent.forEach((id) => from.known.delete(id));
+    replaces?.deleted?.();
+  };
+  return Object.assign(keys, { deleted });
 }
 
 /** The draft left on the phone, the first time it is asked for after loading the page. Null if there is none. */
@@ -256,8 +434,16 @@ export function readDraft(): Promise<Draft | null> {
   if (restored || !owner) return Promise.resolve(null);
   if (reading) return reading;
   const business = owner;
+  // It already failed on this page: what is captured stays told while the phone is asked again.
+  slowRead = draftRead !== "unasked";
   draftRead = "reading";
+  const slow = setTimeout(() => {
+    if (reading !== attempt) return;
+    slowRead = true;
+    tellIfOnlyHere();
+  }, SLOW_READ_MS);
   const attempt = loadDraft(business).finally(() => {
+    clearTimeout(slow);
     if (reading === attempt) reading = null;
   });
   return (reading = attempt);
@@ -268,38 +454,120 @@ async function loadDraft(business: string): Promise<Draft | null> {
   try {
     saved = await readFinished(business);
   } catch (err) {
-    if (owner === business) draftRead = "failed";
+    // A refused quote took the form meanwhile: what is written there is saved in its own place.
+    if (owner !== business || restored) return null;
+    draftRead = "failed";
     throw err;
   }
   if (owner !== business) return null;
+  // A refused quote took the form meanwhile: what the phone had is another draft.
+  if (restored) {
+    listOthers(slotsOf(saved, `${business}/`));
+    return null;
+  }
   draftRead = "ok";
   const limit = Date.now() - DRAFT_DAYS * 24 * 3600 * 1000;
-  const current: Record<string, unknown> = {};
-  const ids: Record<string, string | undefined> = {};
-  const expired: string[] = [];
-  for (const [key, record] of saved) {
-    const { savedAt, value, id } = record as { savedAt: number; value: unknown; id?: string };
-    if (savedAt < limit) expired.push(`draft/${key}`);
-    else if (key.startsWith(`${business}/`)) {
-      const field = key.slice(business.length + 1);
-      current[field] = value;
-      ids[field] = id;
-    }
-  }
-  if (expired.length) void write(expired.map((key) => [key, undefined])).catch(() => {});
+  const expired = saved.filter(([, record]) => (record as { savedAt: number }).savedAt < limit).map(([key]) => key);
+  if (expired.length) void write(expired.map((key) => [`draft/${key}`, undefined])).catch(() => {});
 
-  const { key: kept, ...fields } = current;
-  const draft: Draft = { photos: [], audio: null, seconds: 0, note: "", example: false, ...fields };
-  if (isEmpty({ ...draft, photos: draft.photos.map((file) => ({ file, url: "" })) })) {
+  const slots = slotsOf(saved.filter(([key]) => !expired.includes(key)), `${business}/`);
+  const [latest] = [...slots].filter(([, fields]) => !isEmptyDraft(readSlot(fields))).sort(([, a], [, b]) => savedAtOf(b) - savedAtOf(a));
+  if (!latest) {
+    listOthers(slots);
     restored = true;
     if (!isEmpty(capture)) void saveCapture({});
     return null;
   }
-  const { key, of } = (kept ?? {}) as { key?: string; of?: typeof versions };
-  if (key && of && !identity && INPUT.every((f) => of[f] === ids[f])) {
-    identity = { key, photos: draft.photos, audio: draft.audio, note: draft.note.trim() };
-  }
+  const draft = takeSlot(...latest);
+  listOthers(slots);
   return draft;
+}
+
+const isEmptyDraft = ({ photos, audio, note }: Draft) => photos.length === 0 && audio === null && note.trim() === "";
+function readSlot(fields: Slot): Draft {
+  const saved = Object.fromEntries([...fields].filter(([field]) => (FIELDS as readonly string[]).includes(field)).map(([field, { value }]) => [field, value]));
+  return { photos: [], audio: null, seconds: 0, note: "", example: false, ...saved };
+}
+
+/** From here on this tab saves in that slot, whose draft is going to the form. */
+function takeSlot(slot: string, fields: Slot): Draft {
+  const draft = readSlot(fields);
+  const ids: Partial<Record<Field, string>> = {};
+  for (const f of FIELDS) if (fields.has(f)) ids[f] = idOf(fields.get(f)!);
+  place = { slot, known: new Set(Object.values(ids)), loaded: { draft, ids } };
+  const { key, of } = (fields.get("key")?.value ?? {}) as { key?: string; of?: typeof versions };
+  if (key && of && INPUT.every((f) => of[f] === ids[f])) identities.push({ ...draft, note: draft.note.trim(), key });
+  return draft;
+}
+
+/** This page is sending it and the phone has not saved it as sent yet: it is not one more draft. */
+function isBeingSent(fields: Slot): boolean {
+  const { key } = (fields.get("key")?.value ?? {}) as { key?: string };
+  return key !== undefined && hasBackup(key);
+}
+
+function listOthers(slots: Map<string, Slot>) {
+  setOthers(
+    [...slots]
+      .filter(([slot, fields]) => (slot !== place.slot || hasUnseen(fields, place.known)) && !isBeingSent(fields))
+      .map(([slot, fields]) => ({ ...readSlot(fields), slot, savedAt: savedAtOf(fields), ids: [...fields.values()].map(idOf) }))
+      .filter((draft) => !isEmptyDraft(draft))
+      .sort((a, b) => b.savedAt - a.savedAt)
+  );
+}
+
+/** Looks again for the drafts of other tabs: they may have been saved, sent or deleted since. */
+export async function findOtherDrafts(): Promise<void> {
+  const business = owner;
+  if (!business || !restored) return;
+  const saved = await readAll(`draft/${business}/`).catch(() => null);
+  if (saved && owner === business) listOthers(slotsOf(saved));
+}
+
+/**
+ * Brings another draft to the form, which has to be empty. Null if it is no longer on the phone. `isFree` is asked once
+ * the phone answers: a draft that does not get to the form stays as another one, and nothing is saved over it.
+ */
+export async function openOtherDraft(slot: string, isFree: () => boolean): Promise<Draft | null> {
+  const business = owner;
+  const saved = await readAll(`draft/${business}/`).catch(() => null);
+  if (!saved || owner !== business || !isEmpty(capture) || !isFree()) return null;
+  const slots = slotsOf(saved);
+  const fields = slots.get(slot);
+  identities = [];
+  const draft = fields ? takeSlot(slot, fields) : null;
+  if (draft) {
+    stored = EMPTY;
+    versions = {};
+    handedTo = null;
+  }
+  listOthers(slots);
+  return draft;
+}
+
+/**
+ * A refused shipment goes back to the form, which is free, without waiting for the phone: whoever calls this shows it at
+ * once. From there it is a draft in a slot of its own, and the phone keeps the shipment until that draft, or what is
+ * sent of it, is saved. False if the draft of the phone was just read and is about to take the form.
+ */
+export function returnToForm(shipment: Omit<Shipment, "createdAt">): boolean {
+  if (!owner || (draftRead === "ok" && !restored)) return false;
+  const replaces = giveBack(shipment.id);
+  keepApart();
+  place.replaces = replaces;
+  handedTo = null;
+  keepKey(shipment);
+  return true;
+}
+
+/** Deletes another draft, as it was shown: what its tab has saved since stays. */
+export async function discardOtherDraft({ slot, savedAt, ids }: OtherDraft): Promise<void> {
+  const business = owner;
+  await change(`draft/${business}/`, (saved) => {
+    const fields = slotsOf(saved).get(slot);
+    return fields && savedAtOf(fields) === savedAt && !hasUnseen(fields, new Set(ids)) ? [...fields.keys()].map((f) => [inSlot(slot, f), undefined]) : [];
+  }).catch(() => {});
+  await findOtherDrafts();
 }
 
 /** The screen already used (or ruled out) the draft of the phone. */

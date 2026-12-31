@@ -5,7 +5,7 @@
 
 const STORE = "captures";
 /** Safari sometimes never answers when opening the database. */
-const OPEN_TIMEOUT_MS = 3000;
+export const OPEN_TIMEOUT_MS = 3000;
 
 let database: Promise<IDBDatabase> | null = null;
 
@@ -48,6 +48,8 @@ async function transaction<T>(mode: IDBTransactionMode, work: (store: IDBObjectS
   });
 }
 
+type Entries = [key: string, value: unknown][];
+
 /** Changes every time someone deletes their work. A page that started before that has the deleted work in memory. */
 const ERASED = "erased";
 /** The mark this page started with. Undefined until something is read or saved. */
@@ -57,6 +59,8 @@ let started: { mark: unknown } | undefined;
  * Undefined: the phone has not answered this page yet.
  */
 export const pageMark = () => started && ((started.mark as string | undefined) ?? null);
+/** Whether another tab deleted the work and this page has already tried to save it again. */
+export let pageIsOld = false;
 let onErased = () => {};
 /** What to do when another tab deleted the work and this page tried to save it again. */
 export const whenErased = (react: () => void) => void (onErased = react);
@@ -65,13 +69,29 @@ export const whenErased = (react: () => void) => void (onErased = react);
  * Saves everything or nothing. `undefined` deletes the key. The mark is read in the same transaction: whatever a page
  * from before the deletion tries to save is refused, no matter when it learns about it.
  */
-export function write(entries: [key: string, value: unknown][]): Promise<void> {
+export const write = (entries: Entries): Promise<void> => save(() => () => entries);
+
+/**
+ * The same, after seeing what is saved under `prefix`, in one step: another tab may be writing there. The keys that
+ * `to` gets and returns go without the prefix.
+ */
+export const change = (prefix: string, to: (saved: Entries) => Entries): Promise<void> =>
+  save((store) => {
+    const saved = list(store, prefix);
+    return () => to(saved()).map(([key, value]) => [prefix + key, value]);
+  });
+
+function save(work: (store: IDBObjectStore) => () => Entries): Promise<void> {
   return transaction("readwrite", (store) => {
+    const toSave = work(store);
+    // Asked last: when it answers, what `work` asked for has answered too.
     const current = store.get(ERASED);
     current.onsuccess = () => {
       started ??= { mark: current.result };
+      const entries = toSave();
       if (started.mark !== current.result && entries.some(([, value]) => value !== undefined)) {
         store.transaction.abort();
+        pageIsOld = true;
         onErased();
         return;
       }
@@ -88,18 +108,14 @@ export function write(entries: [key: string, value: unknown][]): Promise<void> {
   });
 }
 
-/** Deletes the key only if what it has now is `same`, in one step: another form may be writing there. */
-export function removeIf(key: string, same: (value: unknown) => boolean): Promise<void> {
-  return transaction("readwrite", (store) => {
-    const current = store.get(key);
-    current.onsuccess = () => {
-      if (same(current.result)) store.delete(key);
-    };
-    return () => undefined;
-  });
-}
-
 const startingWith = (prefix: string) => IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+
+/** Asks for everything under `prefix`, without the prefix. What it returns gives it once the phone has answered. */
+function list(store: IDBObjectStore, prefix: string): () => Entries {
+  const keys = store.getAllKeys(startingWith(prefix));
+  const values = store.getAll(startingWith(prefix));
+  return () => keys.result.map((key, i) => [String(key).slice(prefix.length), values.result[i]]);
+}
 
 /** Deletes at once everything under those prefixes, and keeps the other tabs from saving it again. */
 export async function erase(prefixes: string[]): Promise<void> {
@@ -121,15 +137,13 @@ export async function erase(prefixes: string[]): Promise<void> {
 }
 
 /** What is saved under the keys that start with `prefix`, without the prefix. */
-export function readAll(prefix: string): Promise<[key: string, value: unknown][]> {
+export function readAll(prefix: string): Promise<Entries> {
   return transaction("readonly", (store) => {
-    const range = startingWith(prefix);
-    const keys = store.getAllKeys(range);
-    const values = store.getAll(range);
+    const saved = list(store, prefix);
     const current = store.get(ERASED);
     return () => {
       started ??= { mark: current.result };
-      return keys.result.map((key, i) => [String(key).slice(prefix.length), values.result[i]]);
+      return saved();
     };
   });
 }

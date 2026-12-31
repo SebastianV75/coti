@@ -1,0 +1,94 @@
+import type { Browser } from "./browser";
+import type { Thing } from "./rule";
+import type { Sequence } from "./sequence";
+
+/**
+ * Open errors that this test finds. Each one leaves out only its exact situation, and `capture-sequences.test.ts`
+ * fails when it no longer happens: then its entry is deleted from here.
+ */
+export type KnownError = {
+  issue: number;
+  /** Whether this thing was lost because of it. */
+  loses: (thing: Thing, browser: Browser) => boolean;
+};
+
+export const KNOWN_ERRORS: readonly KnownError[] = [];
+
+/** The shortest sequence found for each one, by issue. */
+export const EXAMPLES: Record<number, Sequence> = {};
+
+/** Errors already fixed that chance hardly ever finds, because they need two tabs with the same draft. */
+export const FIXED: Record<string, Sequence> = {
+  // Both tabs send the same text; the recording of the first one waits without being sent.
+  "discarding the text of one tab deleted the recording of the other": {
+    number: 5, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 39595, answer: "works", kind: "write" },
+      { tab: 1, wait: 500, seed: 144324, answer: "works", kind: "go" },
+      { tab: 0, wait: 4000, seed: 249053, answer: "works", kind: "record" },
+      { tab: 0, wait: 500, seed: 353782, answer: "works", kind: "stop" },
+      { tab: 0, wait: 12000, seed: 458511, answer: "voice", kind: "generate" },
+      { tab: 0, wait: 500, seed: 563240, answer: "works", kind: "signal" },
+      { tab: 0, wait: 500, seed: 667969, answer: "works", kind: "withoutVoice" },
+      { tab: 1, wait: 500, seed: 877427, answer: "works", kind: "generate" },
+      { tab: 1, wait: 500, seed: 982156, answer: "works", kind: "discard" },
+    ],
+  },
+  // The first one goes on without its voice, and the second one waits with it.
+  "recording over the same text in two tabs kept only the last recording": {
+    number: 8, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 63352, answer: "works", kind: "write" },
+      { tab: 1, wait: 500, seed: 168081, answer: "works", kind: "go" },
+      { tab: 0, wait: 500, seed: 272810, answer: "works", kind: "record" },
+      { tab: 0, wait: 500, seed: 377539, answer: "works", kind: "stop" },
+      { tab: 1, wait: 4000, seed: 482268, answer: "works", kind: "record" },
+      { tab: 1, wait: 500, seed: 586997, answer: "works", kind: "stop" },
+      { tab: 0, wait: 500, seed: 691726, answer: "voice", kind: "generate" },
+      { tab: 1, wait: 12000, seed: 796455, answer: "voice", kind: "generate" },
+      { tab: 0, wait: 500, seed: 901184, answer: "works", kind: "signal" },
+      { tab: 0, wait: 500, seed: 1005913, answer: "works", kind: "withoutVoice" },
+      { tab: 0, wait: 500, seed: 1110642, answer: "works", kind: "close" },
+      { tab: 1, wait: 500, seed: 1215371, answer: "works", kind: "generate" },
+    ],
+  },
+  // The text was a draft before the voice was recorded, so there were two keys.
+  "going on without the voice in the notice of one tab, and retrying with it in the other, made two quotes": {
+    number: 9, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 4000, seed: 105729, answer: "works", kind: "write" },
+      { tab: 0, wait: 4000, seed: 249053, answer: "works", kind: "record" },
+      { tab: 0, wait: 4000, seed: 315187, answer: "works", kind: "stop" },
+      { tab: 0, wait: 500, seed: 419916, answer: "works", kind: "signal" },
+      { tab: 0, wait: 12000, seed: 524645, answer: "voice", kind: "generate" },
+      { tab: 0, wait: 50000, seed: 629374, answer: "voice", kind: "signal" },
+      { tab: 1, wait: 12000, seed: 2, answer: "works", kind: "go" },
+      { tab: 0, wait: 12000, seed: 838832, answer: "works", kind: "withoutVoice" },
+      { tab: 1, wait: 12000, seed: 943561, answer: "works", kind: "retry" },
+    ],
+  },
+  "going on without the voice in the form of one tab, when the other one was heard, made two quotes": {
+    number: 10, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 4000, seed: 105729, answer: "works", kind: "write" },
+      { tab: 0, wait: 4000, seed: 249053, answer: "works", kind: "record" },
+      { tab: 0, wait: 4000, seed: 315187, answer: "works", kind: "stop" },
+      { tab: 1, wait: 12000, seed: 2, answer: "works", kind: "go" },
+      { tab: 0, wait: 12000, seed: 524645, answer: "voice", kind: "generate" },
+      { tab: 1, wait: 12000, seed: 629374, answer: "works", kind: "generate" },
+      { tab: 0, wait: 12000, seed: 734103, answer: "works", kind: "withoutVoice" },
+    ],
+  },
+  "going on without the voice in the form of one tab, while the other one was still uploading it, made two quotes": {
+    number: 77, phone: true, slowStorage: false, slowSignal: true,
+    steps: [
+      { tab: 0, wait: 4000, seed: 8064133, answer: "works", kind: "write" },
+      { tab: 0, wait: 4000, seed: 8072052, answer: "works", kind: "record" },
+      { tab: 0, wait: 4000, seed: 8079971, answer: "works", kind: "stop" },
+      { tab: 1, wait: 12000, seed: 8087890, answer: "works", kind: "go" },
+      { tab: 0, wait: 40, seed: 8095809, answer: "works", kind: "generate" },
+      { tab: 1, wait: 60000, seed: 8103728, answer: "voice", kind: "generate" },
+      { tab: 1, wait: 60000, seed: 8111647, answer: "works", kind: "withoutVoice" },
+    ],
+  },
+};
