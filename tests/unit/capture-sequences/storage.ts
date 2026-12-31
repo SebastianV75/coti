@@ -180,6 +180,8 @@ export class Disk {
   /** How much fits, once it is full. */
   private room = Infinity;
   private localFull = false;
+  /** Whether localStorage was full at some moment. */
+  localWasFull = false;
   /** Safari sometimes never answers when opening the database, nor in the connections it already had. */
   answers = true;
   /** How slow this phone is to save. */
@@ -204,6 +206,7 @@ export class Disk {
   fill(slack: number, localToo: boolean) {
     this.room = this.used() + slack;
     this.localFull = localToo;
+    this.localWasFull ||= localToo;
   }
   free() {
     this.room = Infinity;

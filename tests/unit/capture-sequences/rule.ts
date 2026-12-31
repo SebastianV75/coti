@@ -13,6 +13,11 @@ import type { Client } from "./storage";
  * And no quote is made twice: no two quotes have exactly the same photos, voice and note, unless the person had seen the
  * first one made and tapped "Generar" again; and each capture is in no more quotes than times they tapped it.
  *
+ * And no extra comes back: with only one tab, what the person cancelled, replaced or deleted, or an older version of an
+ * extra that was on the server when the page opened, is not in the form at the end. One that the server saves later is
+ * offered with the same id, and sending it again does not charge it twice. A phone whose localStorage was full is left
+ * out: if its database does not answer either, there is nowhere to note that it is gone.
+ *
  * What does NOT count as lost:
  *   - What the person deleted or replaced themselves, where they could see it: erasing the text, taking a photo out,
  *     "Borrar y grabar otra vez", "Empezar de cero", "Descartar", "Cancelar" on an extra, "Borrar y cerrar sesión".
@@ -25,7 +30,7 @@ const SAVING_MS = 5000;
 /** A photo is also made smaller before it is saved. */
 const PHOTO_MS = 12_000;
 
-export type Broken = { what: "lost" | "not recovered" | "duplicated" | "the app failed"; token: string; detail: string };
+export type Broken = { what: "lost" | "not recovered" | "duplicated" | "came back" | "the app failed"; token: string; detail: string };
 
 type Fact =
   /** The phone did not let its page save it, or did not answer. */
@@ -413,6 +418,18 @@ export class Ledger {
     for (const token of tokensIn(this.browser().server.extras.map((e) => e.concept))) {
       const copies = this.browser().server.extras.filter((e) => tokensIn(e.concept).has(token)).length;
       if (copies > 1) return { what: "duplicated", token, detail: `It is in ${copies} extras.` };
+    }
+    return null;
+  }
+
+  /** At the end: an extra in the form that should not be there. `texts`: what the form had each time it was opened. `saved`: the extras of the server when the page opened. */
+  cameBack(texts: string[], saved: string[]): Broken | null {
+    const server = saved.map((concept) => tokensIn(concept));
+    for (const text of texts) {
+      const tokens = [...tokensIn(text)];
+      const removed = tokens.find((token) => this.things.get(token)?.removed);
+      const older = tokens.length > 0 && server.some((sent) => tokens.every((token) => sent.has(token)));
+      if (removed || older) return { what: "came back", token: removed ?? tokens[0], detail: removed ? "The person had taken it out, and the form offers it again." : "It is on the server, and the form offers an older version of it." };
     }
     return null;
   }
