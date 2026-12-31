@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { toast } from "sonner";
 import { HistoryIcon, TriangleAlertIcon } from "lucide-react";
 import { EXAMPLE_MEDIA } from "@/components/new-quote/example";
 import AgentConsole from "@/components/new-quote/AgentConsole";
@@ -27,11 +26,10 @@ import {
   joinNotes,
   isDraftUnsaved,
   keepDraftUnread,
-  keepKey,
   openOtherDraft,
   readCapture,
   readDraft,
-  returnToDraft,
+  returnToForm,
   saveCapture,
   subscribeDraftUnsaved,
   subscribeOtherDrafts,
@@ -42,7 +40,7 @@ import { usePhotos } from "@/components/new-quote/usePhotos";
 import { useGenerate } from "@/components/new-quote/useGenerate";
 import { useVoiceNote } from "@/components/new-quote/useVoiceNote";
 import type { NewQuoteExample } from "@/lib/templates";
-import { discard, type Pending } from "@/lib/client/outbox";
+import type { Pending } from "@/lib/client/outbox";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -269,18 +267,14 @@ export default function NewQuote({ business, initialExample }: { business: strin
     }
   };
   const editOther = ({ slot }: OtherDraft) => opening(() => openOtherDraft(slot, () => mountedRef.current && canLoadDraftRef.current));
-  const editRefused = (item: Pending) =>
-    opening(async () => {
-      const back = await returnToDraft(item, () => freeRef.current, () => mountedRef.current);
-      if (back === "form") setDraftState("ready");
-      if (back === "unsaved") {
-        // The phone has neither: from here on the form is its only copy, and says so.
-        keepKey(item);
-        void discard(item.id);
-      }
-      if (back === "kept" && mountedRef.current) toast.error("Este teléfono no dejó pasarla al formulario. Sigue en “No se pudo armar”.");
-      return back === "form" || back === "unsaved" ? item : null;
+  const editRefused = (item: Pending) => {
+    if (!freeRef.current || !returnToForm(item)) return;
+    // Painted at once: a second tap finds the form taken, and it is saved from there.
+    flushSync(() => {
+      setDraftState("ready");
+      applyDraftRef.current(item);
     });
+  };
 
   useEffect(() => {
     if (phase !== "done") return;
@@ -391,7 +385,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         aria-label="Datos del trabajo"
         className={cn("flex min-w-0 flex-col gap-4 outline-none", focused && "max-lg:hidden")}
       >
-        <PendingQuotes ref={pendingRef} canEdit={free && draftState !== "reading"} onEdit={(item) => void editRefused(item)} />
+        <PendingQuotes ref={pendingRef} canEdit={free} onEdit={editRefused} />
         {recovered && !handedOff && (
           <Alert ref={recoveredRef} role="status" className="flex animate-rise items-center gap-2.5 py-2 pr-1">
             <HistoryIcon className="shrink-0" />

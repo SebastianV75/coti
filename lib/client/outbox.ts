@@ -210,7 +210,7 @@ async function load(business: string): Promise<boolean> {
 }
 
 /** Something else is going to be saved over that draft: deleting the shipment must not delete the new one. */
-export const forgetBackup = (id: string) => void backups.delete(id);
+const forgetBackup = (id: string) => void backups.delete(id);
 /** The draft it comes from is still on the phone: the shipment is not saved. */
 export const hasBackup = (id: string) => backups.has(id);
 
@@ -236,7 +236,8 @@ export function send(
   const forgetSent = draftKeys ? notedSoFar(business) : null;
   changeSaved("", (saved) => [
     [recordKey(business, id), shipment],
-    ...(draftKeys?.(saved) ?? []).map((k): [string, undefined] => [k, undefined]),
+    // The one it replaces may be itself, refused before.
+    ...(draftKeys?.(saved) ?? []).filter((k) => k !== recordKey(business, id)).map((k): [string, undefined] => [k, undefined]),
   ]).then(
     () => {
       forgetBackup(id);
@@ -272,27 +273,20 @@ export async function discard(id: string): Promise<void> {
 }
 
 /**
- * A refused shipment goes back to being a draft. The write that saves that draft, given as what goes under each key, also
- * deletes the shipment and the draft it came from: either all of it happens or nothing changes, on the phone or here.
+ * A refused shipment goes back to the form: it leaves the list at once, and the phone keeps it. Returns what to delete
+ * in the write that saves what replaces it: the shipment and the draft it came from.
  */
-export async function giveBack(id: string, draft: [key: string, value: unknown][]): Promise<boolean> {
-  if (!owner) return false;
-  const keys = [recordKey(owner, id), failureKey(owner, id)];
-  // Out of the list while the phone answers, so it is not sent or discarded halfway.
-  gone.add(id);
-  update(items);
+export function giveBack(id: string): DraftKeys {
+  const keys = owner ? [recordKey(owner, id), failureKey(owner, id)] : [];
   const backup = backups.get(id);
-  try {
-    await changeSaved("", (saved) => [...draft, ...[...keys, ...(backup?.(saved) ?? [])].map((k): [string, undefined] => [k, undefined])]);
-  } catch {
-    gone.delete(id);
-    update(items);
-    return false;
-  }
-  forgetBackup(id);
-  backup?.deleted?.();
+  gone.add(id);
   update(items.filter((i) => i.id !== id));
-  return true;
+  const deleted = () => {
+    // The same one may have been sent again meanwhile, with another draft.
+    if (backups.get(id) === backup) forgetBackup(id);
+    backup?.deleted?.();
+  };
+  return Object.assign((saved: [key: string, value: unknown][]) => [...keys, ...(backup?.(saved) ?? [])], { deleted });
 }
 
 /** One attempt without the voice note, because the person said so. It is saved first: a resend after a reload does the same. */
