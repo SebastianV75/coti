@@ -5,9 +5,10 @@ import type { Route } from "./capture-sequences/page";
 
 /*
  * A quote the server refused goes back to the form, on its own or with "Volver a editar", at once and whatever the phone
- * does. On the phone it stays as sent until one write saves what replaces it and deletes it: it is always there once,
- * wherever the page closes, and what was corrected, sent or thrown away does not come back. On the real screens, over the phone of the random sequences. Each
- * number is a phone that answers in other milliseconds.
+ * does. On the phone it stays as sent until one write saves what replaces it and deletes it: its photos are always there
+ * once, wherever the page closes. What is corrected meanwhile is noted, so on opening Coti again it is in the form. What
+ * was sent or thrown away does not come back once the phone answers. On the real screens, over the phone of the random
+ * sequences. Each number is a phone that answers in other milliseconds.
  */
 
 const PHONES = Array.from({ length: 8 }, (_, i) => i + 1);
