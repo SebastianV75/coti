@@ -123,7 +123,7 @@ class Transaction {
 
   start() {
     this.state = "running";
-    this.disk.clock.after(this.disk.delay(), () => this.advance());
+    this.disk.after(this.disk.delay(), () => this.advance());
   }
 
   private advance() {
@@ -132,8 +132,8 @@ class Transaction {
     if (next) {
       next();
       // The rest of what was asked comes out almost together; what its answer asks for is asked before this.
-      this.disk.clock.after(0, () => this.advance());
-    } else this.disk.clock.after(this.disk.delay(), () => this.commit());
+      this.disk.after(0, () => this.advance());
+    } else this.disk.after(this.disk.delay(), () => this.commit());
   }
 
   private commit() {
@@ -185,6 +185,8 @@ export class Disk {
   localWasFull = false;
   /** Safari sometimes never answers when opening the database, nor in the connections it already had. */
   answers = true;
+  /** What is waiting while the database opens but answers nothing that is asked of it. The random sequences do not do it. */
+  private held: (() => void)[] | null = null;
   /** How slow this phone is to save. */
   slow = false;
   /** The lists each page has read. */
@@ -233,6 +235,19 @@ export class Disk {
     this.connections.forEach((c) => (c.open = false));
     this.connections = [];
     for (const tx of [...this.transactions]) tx.end(new DOMException("The connection was lost", "AbortError"));
+  }
+
+  /** From here on the database opens, and what is asked of it, or was halfway, waits until `resume`. */
+  hang() {
+    this.held ??= [];
+  }
+  resume() {
+    const held = this.held ?? [];
+    this.held = null;
+    held.forEach((go) => go());
+  }
+  after(ms: number, go: () => void) {
+    this.clock.after(ms, () => void (this.held ? this.held.push(go) : go()));
   }
 
   /** The page of `client` is gone: what it had not finished saving is undone. */

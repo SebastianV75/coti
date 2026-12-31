@@ -45,8 +45,6 @@ export type Broken = { what: "lost" | "not recovered" | "duplicated" | "came bac
 type Fact =
   /** The phone did not let its page save it, or did not answer. */
   | "refused"
-  /** The page showed another screen before it was on the phone. */
-  | "left"
   /** The page closed while recording it. */
   | "recording"
   /** The person began to write it before the page heard from the phone what it had before. */
@@ -54,11 +52,7 @@ type Fact =
   /** The page showed another screen, or closed, without having heard it either. */
   | "unread"
   /** When its page left that screen or closed, it was in a quote already sent that the phone had not saved as such. */
-  | "only in a sent quote"
-  /** Its page closed after deleting the sent copy that it brought back to the form, and before saving it as a draft. */
-  | "between two copies"
-  /** It was ready, the draft already had 6 photos and it was not one of them. */
-  | "six photos";
+  | "only in a sent quote";
 
 export type Thing = {
   token: string;
@@ -73,8 +67,8 @@ export type Thing = {
   removed: boolean;
   /** It was in a quote that they brought back to the form: it is a draft again. */
   returned: boolean;
-  /** When the phone deleted the sent copy of what its page has in the form again. Null while the phone has it. */
-  back: number | null;
+  /** The pages that sent it. */
+  sentFrom: Set<Page>;
   /** They chose to go on without this voice: what the quote has to carry for that to be fine. */
   without: string[] | null;
   /** Its page closed while it was being saved for the first time. */
@@ -143,7 +137,7 @@ export class Ledger {
   }
   captured(token: string, page: Page, early = !this.hasRead(page)) {
     const facts = new Set<Fact>(early ? ["early"] : []);
-    this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, back: null, without: null, unfinished: false, unread: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
+    this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, sentFrom: new Set(), without: null, unfinished: false, unread: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
   }
 
   private each(tokens: Iterable<string>, change: (thing: Thing) => void) {
@@ -170,7 +164,13 @@ export class Ledger {
   private inOutbox = () => tokensIn([...this.browser().disk.records].filter(([key]) => key.startsWith("outbox/")).map(([, value]) => value));
   /** Quotes that already left the form: on the phone, on their way or waiting in the tab that sent them. */
   private inShipments(): Set<string> {
-    const found = this.inOutbox();
+    const found = this.stillWaiting();
+    for (const token of this.inOutbox()) found.add(token);
+    return found;
+  }
+  /** The same, without looking at the phone. */
+  private stillWaiting(): Set<string> {
+    const found = new Set<string>();
     // What another tab lists, and sends, it read from the phone. If it is no longer there, it went back to a form.
     const own = (page: Client, waiting: unknown) => this.each(tokensIn(waiting), (t) => void (t.writtenIn.has(page) && found.add(t.token)));
     for (const { page, url, carries } of this.browser().network.flights) if (url === "/api/quotes") own(page, carries);
@@ -200,14 +200,18 @@ export class Ledger {
     return [...this.things.values()].filter((t) => t.page === page && t.token.startsWith("foto") && !t.stored).map((t) => t.token);
   }
 
-  /** The person took this out of a draft. */
-  removed(tokens: Iterable<string>) {
-    const shipped = this.inShipments();
-    this.each(tokens, (t) => void (t.removed ||= t.returned || !shipped.has(t.token)));
+  /**
+   * The person took this out of a draft of `page`. If that page sent it, only that one did, and it no longer has it
+   * waiting, the quote was refused and is a draft again: the phone may still have the sent copy, until it saves the draft.
+   */
+  removed(tokens: Iterable<string>, page: Page) {
+    const [shipped, waiting] = [this.inShipments(), this.stillWaiting()];
+    const refused = (t: Thing) => t.sentFrom.size === 1 && t.sentFrom.has(page) && !waiting.has(t.token);
+    this.each(tokens, (t) => void (t.removed ||= t.returned || !shipped.has(t.token) || refused(t)));
   }
   /** The person emptied the form of `page`. If it closes before the phone hears of it, the next page of the tab tells it. */
   startedOver(page: Page) {
-    this.removed([...formOf(page), ...this.beingReduced(page)]);
+    this.removed([...formOf(page), ...this.beingReduced(page)], page);
     this.emptied.set(page.tab, page.opened);
   }
   /** The person brought a quote that was waiting back to the form. */
@@ -223,10 +227,11 @@ export class Ledger {
   without(voice: Iterable<string>, rest: string[] | null) {
     this.each(voice, (t) => void (t.without = rest));
   }
-  tapped(tokens: string[]) {
+  tapped(tokens: string[], page: Page) {
     if (!tokens.some((t) => kind(t) === "voz")) this.sentWithoutVoice.add([...tokens].sort().join());
     this.each(tokens, (t) => {
       t.taps++;
+      t.sentFrom.add(page);
       if (t.seenMade) t.tapsAgain++;
       t.returned = false;
     });
@@ -245,10 +250,7 @@ export class Ledger {
     const authors = new Set([...saved].flatMap((token) => this.things.get(token)?.page ?? []));
     const { tab } = by as Page;
     const since = (p: Page) => Math.min(p.opened, this.emptied.get(p.tab) ?? Infinity);
-    this.each(now.keys(), (t) => {
-      t.replaced = null;
-      t.back = null;
-    });
+    this.each(now.keys(), (t) => void (t.replaced = null));
     this.each(tokensIn([...this.browser().disk.records.values()]), (t) => {
       t.stored ??= this.browser().clock.now;
       t.warned = false;
@@ -258,10 +260,7 @@ export class Ledger {
     for (const [token, kind] of this.before) {
       if (now.has(token)) continue;
       this.each([token], (t) => {
-        if (kind === "other") {
-          if (page && its.has(token)) t.back = clock.now;
-          return;
-        }
+        if (kind === "other") return;
         const unseen = [...(page && !its.has(token) ? [page] : []), ...[...authors].filter((author) => !t.writtenIn.has(author))];
         if (unseen.some((p) => [...t.savedIn].some(([other, at]) => other !== p.tab && since(p) <= at))) t.replaced = kind;
       });
@@ -307,13 +306,10 @@ export class Ledger {
     }
     if (page.images > 0) return;
     const said = alerts.some((a) => a.textContent?.includes("Solo caben 6 fotos"));
-    const full = page.started?.memory()[0].photos.length === 6;
-    if (!said && !full) return;
+    if (!said) return;
     const held = this.held(page, false);
     for (const t of this.things.values()) {
       if (t.gone || t.page !== page || !t.token.startsWith("foto") || held.has(t.token) || t.stored) continue;
-      if (full) t.facts.add("six photos");
-      if (!said) continue;
       t.gone = "the app said it does not fit";
       this.note("the app warned that a photo does not fit");
     }
@@ -331,13 +327,12 @@ export class Ledger {
     const recorded = tokensIn(page.recorder?.heard);
     const written = this.work(page);
     const shipped = this.inOutbox();
-    this.each(this.held(page), ({ token, stored, facts, page: of }) => {
+    this.each(this.held(page), ({ token, facts, page: of }) => {
       // The draft it was made from may still be there, but the next one takes its place.
       if (sent.has(token) && !shipped.has(token) && !(phone.has(token) && written.has(token))) facts.add("only in a sent quote");
       else if (phone.has(token)) facts.delete("only in a sent quote");
       if (of !== page) return;
       if (recorded.has(token)) facts.add("recording");
-      if (stored === null && page.alive) facts.add("left");
       if (!this.hasRead(page)) facts.add("unread");
     });
   }
@@ -358,7 +353,6 @@ export class Ledger {
       const reading = t.facts.has("unread") && !(page.shown.route === "/nueva" && this.hasRead(page)) && clock.now - page.readingSince < SLOW_READ_MS;
       if (reading && t.page === page && kind(t.token) === "muro" && held.has(t.token) && !t.stored) t.unread = true;
       if ((busy || (unanswered && media && !t.facts.has("refused"))) && recent && saving && !t.stored) t.unfinished = true;
-      if (busy && held.has(t.token) && t.back !== null && clock.now - t.back < SAVING_MS) t.facts.add("between two copies");
     }
     this.closedSheets.delete(page);
   }

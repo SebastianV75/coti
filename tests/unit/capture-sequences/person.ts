@@ -87,7 +87,7 @@ async function type({ browser, ledger, rng, note }: Doing, page: Page, find: () 
       const last = i === pieces.length - 1;
       const over = replace;
       replace = false;
-      if (over) ledger.removed(tokensIn(field.value));
+      if (over) ledger.removed(tokensIn(field.value), page);
       if (composing && i === 0) field.dispatchEvent(event(page, "compositionstart"));
       put(
         page,
@@ -121,7 +121,7 @@ const rewrite: Action = async (d) => {
   const field = page && noteField(page)();
   if (!page || !field?.value || !page.ready || isHidden(page, field)) return null;
   if (d.rng.chance(0.4)) {
-    d.ledger.removed(tokensIn(field.value));
+    d.ledger.removed(tokensIn(field.value), page);
     put(page, field, "");
     await d.browser.settle();
     return "erases the whole note";
@@ -140,7 +140,7 @@ const record: Action = async (d) => {
   const target = again ?? button(page, "Grabar nota de voz") ?? button(page, "Cancelar la grabación");
   if (!target) return null;
   const did = nameOf(target);
-  if (again) d.ledger.removed(tokensIn(page.blobs.get(page.document.querySelector("audio")?.getAttribute("src") ?? "")));
+  if (again) d.ledger.removed(tokensIn(page.blobs.get(page.document.querySelector("audio")?.getAttribute("src") ?? "")), page);
   await tap(d, page, target);
   return `taps “${did}” (the microphone is ${d.browser.mute ? "allowed, but records nothing" : d.browser.permission})`;
 };
@@ -179,7 +179,7 @@ const removePhoto: Action = async (d) => {
   if (!page || options.length === 0) return null;
   const chosen = d.rng.pick(options);
   const which = tokensIn(page.blobs.get(chosen.querySelector("img")!.getAttribute("src")!));
-  d.ledger.removed(which);
+  d.ledger.removed(which, page);
   await tap(d, page, button(page, "Quitar foto", chosen)!);
   return `takes out ${[...which].join()}`;
 };
@@ -191,7 +191,7 @@ const generate: Action = async (d) => {
   if (!page || !target) return null;
   const all = [...formOf(page)];
   const voice = all.filter((t) => t.startsWith("voz"));
-  d.ledger.tapped(all);
+  d.ledger.tapped(all, page);
   // The screen says when the voice does not go; otherwise it goes again, whatever they chose before.
   d.ledger.without(voice, page.document.body.textContent!.includes(SKIPS_VOICE) ? all.filter((t) => !voice.includes(t)) : null);
   await tap(d, page, target);
@@ -247,7 +247,7 @@ const withoutVoice: Action = async (d) => {
   const target = inForm && [...inForm.document.querySelectorAll('[role="alert"]')].filter((a) => !a.closest('[aria-label="Cotizaciones por mandar"]')).map((a) => button(inForm, "Seguir sin la nota de voz", a)).find(Boolean);
   if (inForm && target) {
     const all = [...formOf(inForm)];
-    d.ledger.tapped(all);
+    d.ledger.tapped(all, inForm);
     d.ledger.without(all.filter((t) => t.startsWith("voz")), all.filter((t) => !t.startsWith("voz")));
     await tap(d, inForm, target);
     return `goes on without the voice note (${ANSWERS[d.answer]})`;
@@ -383,7 +383,7 @@ const extra: Action = async (d) => {
   if (!page) return null;
   const replace = Boolean(extraFieldOf(page)?.value) && d.rng.chance(0.3);
   if (replace && extraFieldOf(page)?.readOnly) return null;
-  if (replace) d.ledger.removed(tokensIn(extraFieldOf(page)!.value));
+  if (replace) d.ledger.removed(tokensIn(extraFieldOf(page)!.value), page);
   const typed = await type(d, page, () => extraFieldOf(page), [d.ledger.name("extra")], replace);
   if (!typed) return null;
   const amount = () => page.document.querySelector<HTMLInputElement>('form[aria-label="Cobrar un extra"] input');
@@ -405,7 +405,7 @@ const closeExtra: Action = async (d) => {
   const written = tokensIn(extraFieldOf(page)?.value);
   const cancel = button(page, "Cancelar");
   if (cancel && d.rng.chance(0.5)) {
-    d.ledger.removed(written);
+    d.ledger.removed(written, page);
     await tap(d, page, cancel);
     return "cancels the extra";
   }

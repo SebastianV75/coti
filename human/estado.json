@@ -43,7 +43,8 @@
     "192": { "grupo": "guardado", "frase": "Un extra a medio escribir ya no se borra por escribir otro o por usar dos pestañas" },
     "193": { "grupo": "guardado", "frase": "Si el contratista captura dos trabajos en dos pestañas, los dos siguen ahí, y mandar uno no borra el otro ni lo cotiza dos veces" },
     "194": { "grupo": "guardado", "frase": "Si el teléfono no puede guardar un extra a medio escribir, la pantalla lo dice" },
-    "195": { "grupo": "guardado", "frase": "Si el teléfono no deja guardar un borrador o una cotización, Coti lo dice en todas las pantallas antes de que se pierda" }
+    "195": { "grupo": "guardado", "frase": "Si el teléfono no deja guardar un borrador o una cotización, Coti lo dice en todas las pantallas antes de que se pierda" },
+    "196": { "grupo": "guardado", "frase": "Si el servidor rechaza una cotización, vuelve al formulario de inmediato y sus fotos siguen en el teléfono hasta que se guarde o se mande lo corregido, sin que la rechazada se vuelva a mandar sola al abrir Coti; y si no cupieron todas las fotos, Coti lo dice aunque el contratista ya esté en otra pantalla" }
   },
   "ramas": {
     "refactor/capture-single-owner": { "frase": "Pruebas listas para juntar en un solo lugar lo que se captura en «Nueva cotización»" },

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { track, errorType } from "@/lib/client/analytics";
-import { discard, forgetBackup, getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
+import { getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
 import type { AgentProgress, AgentStep, Quote } from "@/lib/types";
-import { handOff, keyOf, retireKey, type Draft } from "@/components/new-quote/capture";
+import { handOff, keyOf, retireKey, returnToForm, type Draft } from "@/components/new-quote/capture";
 
 const SKIPPED_KEY = "coti:sin-voz";
 /**
@@ -41,6 +42,7 @@ export function useGenerate({
   onStart,
   onQueued,
   onOvertaken,
+  onReturned,
 }: {
   business: string;
   draft: Draft;
@@ -51,6 +53,8 @@ export function useGenerate({
   onQueued: (given: Draft) => void;
   /** It is a quote, but meanwhile the form changed: what is there is the next job. */
   onOvertaken: (given: Draft) => void;
+  /** It was refused, and it is again the draft on screen. */
+  onReturned: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [doing, setDoing] = useState<Doing>("send");
@@ -148,31 +152,28 @@ export function useGenerate({
       return;
     }
 
+    const queued = () => {
+      submitting.current = false;
+      setSentSignature(null);
+      setPhase("idle");
+      release();
+      onQueued(draft);
+    };
+    // The form may already have something else: the one that failed stays in its notice, with its photos and its voice note.
+    if (waits || latest.current !== signature || !returnToForm({ ...draft, id: key, key })) return queued();
+    // The server answered that it cannot: it goes back to being the draft on screen.
     submitting.current = false;
-    setSentSignature(null);
-    if (waits) {
-      setPhase("idle");
-      release();
-      onQueued(draft);
-      return;
-    }
-    if (latest.current !== signature) {
-      // The form already has something else: the one that failed stays in its notice, with its photos and its voice note.
-      setPhase("idle");
-      release();
-      onQueued(draft);
-      return;
-    }
-    // The server answered that it cannot: it goes back to being the draft on screen, and the phone's copy is that draft.
-    forgetBackup(key);
-    await discard(key);
-    if (!mounted.current) return;
     release();
-    const voice = outcome.type === "rejected" && Boolean(outcome.voice);
-    setVoiceFailed(voice);
-    // With the same recording it would fail again: the message already says what to do.
-    setError(voice && outcome.status === 422 ? outcome.message : `${outcome.message} Toca “Generar cotización” otra vez.`);
-    setPhase("error");
+    const voice = Boolean(outcome.voice);
+    // Painted at once: it is saved from there, also if the screen is left right away.
+    flushSync(() => {
+      setSentSignature(null);
+      onReturned();
+      setVoiceFailed(voice);
+      // With the same recording it would fail again: the message already says what to do.
+      setError(voice && outcome.status === 422 ? outcome.message : `${outcome.message} Toca “Generar cotización” otra vez.`);
+      setPhase("error");
+    });
   };
 
   return {
