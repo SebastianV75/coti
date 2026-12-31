@@ -5,7 +5,7 @@ import { AppError } from "./errors";
 import { acceptedTotal, extrasForClient, extrasOpen, extraState, MAX_EXTRAS, newExtra, type ClientExtra } from "./extras";
 import { addEvent, balanceOf } from "./job-progress";
 import type { Business } from "./business-store";
-import { belongsTo, getPublicQuoteWithBusiness, getQuote, lockQuote, savableText } from "./quote-store";
+import { aQuote, belongsTo, getPublicQuoteWithBusiness, lockQuote, savableText } from "./quote-store";
 import type { Quote, QuoteExtra } from "./types";
 
 /**
@@ -46,14 +46,17 @@ function anExtra(r: Row): QuoteExtra {
   };
 }
 
-/** The extras of a quote in order, cancelled ones included. Not the removed ones: nobody had accepted them. */
+/** Without the removed ones: nobody had accepted them. */
+const listed = (rows: Row[]) => rows.map(anExtra).filter((e) => extraState(e) !== "removed");
+
+/** The extras of a quote in order, cancelled ones included. Not the removed ones. */
 export async function listExtras(businessId: string, quoteId: string): Promise<QuoteExtra[]> {
   const rows = await getDb()
     .select()
     .from(quoteExtras)
     .where(and(eq(quoteExtras.businessId, businessId), eq(quoteExtras.quoteId, quoteId)))
     .orderBy(asc(quoteExtras.number));
-  return rows.map(anExtra).filter((e) => extraState(e) !== "removed");
+  return listed(rows);
 }
 
 /**
@@ -67,12 +70,21 @@ export async function getClientQuote(id: string): Promise<{ quote: Quote; busine
   return { ...found, quote: { ...found.quote, extrasTotal: acceptedTotal(extras) }, extras };
 }
 
-/** The same for the owner's page: their quote and its extras, with the sum of the ones that are listed. */
+/**
+ * The same for the owner's page: their quote and its extras, with the sum of the ones that are listed. It is one query,
+ * so both are of the same moment: read one after the other, cancelling the last extra in between showed a finished job
+ * with a balance of $0 to charge.
+ */
 export async function getQuoteWithExtras(businessId: string, id: string): Promise<{ quote: Quote; extras: QuoteExtra[] } | undefined> {
-  const quote = await getQuote(businessId, id);
-  if (!quote) return undefined;
-  const extras = await listExtras(businessId, id);
-  return { quote: { ...quote, extrasTotal: acceptedTotal(extrasForClient(extras)) }, extras };
+  const rows = await getDb()
+    .select({ quote: quotes, extra: quoteExtras })
+    .from(quotes)
+    .leftJoin(quoteExtras, and(eq(quoteExtras.quoteId, quotes.id), eq(quoteExtras.businessId, quotes.businessId)))
+    .where(belongsTo(businessId, id))
+    .orderBy(asc(quoteExtras.number));
+  if (!rows.length) return undefined;
+  const extras = listed(rows.flatMap((r) => (r.extra ? [r.extra] : [])));
+  return { quote: aQuote(rows[0].quote, acceptedTotal(extrasForClient(extras))), extras };
 }
 
 const thisOne = (quoteId: string, id: string) => and(eq(quoteExtras.quoteId, quoteId), eq(quoteExtras.id, id));

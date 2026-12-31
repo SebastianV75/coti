@@ -30,6 +30,20 @@ vi.mock("next/server", async (original) => ({
 }));
 const finishPending = async () => void (await Promise.all(pending.splice(0).map((t) => t())));
 
+/** Makes the next read of the client's quote and extras fail. */
+const extrasRead = vi.hoisted(() => ({ fails: false }));
+vi.mock("@/lib/extras-store", async (original) => {
+  const store = await original<typeof import("@/lib/extras-store")>();
+  return {
+    ...store,
+    getClientQuote: async (id: string) => {
+      if (!extrasRead.fails) return store.getClientQuote(id);
+      extrasRead.fails = false;
+      throw new Error("The extras could not be read");
+    },
+  };
+});
+
 setupDb();
 
 const Q = "x-1";
@@ -426,4 +440,13 @@ it("a removed extra never reaches the client", async () => {
   await getDb().update(quoteExtras).set({ cancelledAt: new Date() }).where(and(eq(quoteExtras.quoteId, Q), eq(quoteExtras.id, "a")));
   const rows = await getDb().select().from(quoteExtras);
   expect(extrasForClient(rows.map((r) => ({ id: r.id, number: r.number, concept: r.concept, base: r.base, iva: r.iva, total: r.total, createdAt: r.createdAt.toISOString(), cancelledAt: r.cancelledAt!.toISOString() })))).toEqual([]);
+});
+
+it("a saved acceptance is not told as failed when the extras cannot be read", async () => {
+  await save(accepted({ status: "sent", acceptedAt: undefined, acceptedByClient: false }));
+  extrasRead.fails = true;
+  const res = await acceptAsClient(Q);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({ status: "accepted", extras: null });
+  expect((await readStored(Q))!.status).toBe("accepted");
 });
