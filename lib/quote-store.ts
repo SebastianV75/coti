@@ -79,7 +79,7 @@ async function extrasTotalOf(db: Executor, quoteId: string): Promise<number> {
 }
 
 /** `extrasTotal` is asked for apart from the row: no reading of a quote can forget it. */
-function aQuote(f: Row, extrasTotal: number): Quote {
+export function aQuote(f: Row, extrasTotal: number): Quote {
   return {
     id: f.id,
     folio: f.folio,

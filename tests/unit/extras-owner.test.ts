@@ -5,28 +5,13 @@ import { hasText, isExtraDraft, savedBefore, stillToSave } from "@/components/qu
 import { historyLines } from "@/components/quote/QuoteHistory";
 import { beforeClosing, EXTRA_CONCEPT_MAX, EXTRA_TOTAL_MAX, unansweredText, withExtra, type ClientExtra } from "@/lib/extras";
 import { acceptExtraByClient, getQuoteWithExtras, listExtras } from "@/lib/extras-store";
+import { getDb } from "@/lib/db/client";
 import { extraMessage } from "@/lib/follow-up";
 import { balanceOf, jobTotal } from "@/lib/job-progress";
 import { listSummaries, transitionQuote } from "@/lib/quote-store";
 import { canTransition } from "@/lib/schemas";
 import type { Quote } from "@/lib/types";
 import { account, createAccount, ctxId, makeQuote, readStored, request, save, setupDb } from "./helpers";
-
-/** Something that happens right after the page reads the quote, before it reads its extras. */
-const between = vi.hoisted(() => ({ run: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/quote-store", async (original) => {
-  const store = await original<typeof import("@/lib/quote-store")>();
-  return {
-    ...store,
-    getQuote: async (...args: Parameters<typeof store.getQuote>) => {
-      const quote = await store.getQuote(...args);
-      const run = between.run;
-      between.run = null;
-      await run?.();
-      return quote;
-    },
-  };
-});
 
 setupDb();
 beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => undefined));
@@ -227,12 +212,15 @@ it("without a session, or from another business, nothing is read or changed", as
   expect([await listExtras(me(), Q), await stored()]).toEqual(before);
 });
 
-it("the page adds up the extras it lists, even if one is accepted while it is read", async () => {
+it("the page reads the quote and its extras in one query, so nothing changes between them", async () => {
   await save(finished());
   await create();
-  between.run = () => acceptExtraByClient(me(), Q, A, 1500);
+  await change("accept");
+  const query = vi.spyOn((getDb() as unknown as { $client: { query: (...args: unknown[]) => unknown } }).$client, "query");
   const { quote, extras } = (await getQuoteWithExtras(me(), Q))!;
-  expect(extras[0].clientAcceptedAt).toBeTruthy();
+  expect(query).toHaveBeenCalledTimes(1);
+  query.mockRestore();
+  expect(extras.map((e) => e.number)).toEqual([1]);
   expect(balanceOf(quote)).toBe(6720);
   expect(await getQuoteWithExtras((await createAccount("otro@ejemplo.mx")).businessId, Q)).toBeUndefined();
 });
