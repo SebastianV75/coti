@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { HistoryIcon, TriangleAlertIcon } from "lucide-react";
 import { EXAMPLE_MEDIA } from "@/components/new-quote/example";
 import AgentConsole from "@/components/new-quote/AgentConsole";
@@ -244,10 +245,19 @@ export default function NewQuote({ business, initialExample }: { business: strin
     document.addEventListener("visibilitychange", look);
     return () => document.removeEventListener("visibilitychange", look);
   }, []);
-  const editOther = ({ slot }: OtherDraft) =>
-    void openOtherDraft(slot, () => mountedRef.current && canLoadDraftRef.current).then((draft) => {
-      if (draft) applyDraftRef.current(draft);
-    });
+  // Until one is in the form, a second tap is ignored: it would mix two jobs, or add the same photos twice.
+  const openingRef = useRef(false);
+  const editOther = async ({ slot }: OtherDraft) => {
+    if (openingRef.current) return;
+    openingRef.current = true;
+    try {
+      const draft = await openOtherDraft(slot, () => mountedRef.current && canLoadDraftRef.current);
+      // Painted before letting go: from there on the form is no longer free.
+      if (draft) flushSync(() => applyDraftRef.current(draft));
+    } finally {
+      openingRef.current = false;
+    }
+  };
 
   useEffect(() => {
     if (phase !== "done") return;
@@ -377,7 +387,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             </ConfirmDiscard>
           </Alert>
         )}
-        <OtherDrafts drafts={otherDrafts} canEdit={canLoadDraft} onEdit={editOther} onDiscard={(draft) => void discardOtherDraft(draft)} />
+        <OtherDrafts drafts={otherDrafts} canEdit={canLoadDraft} onEdit={(draft) => void editOther(draft)} onDiscard={(draft) => void discardOtherDraft(draft)} />
         {draftState === "waiting" && !handedOff && (
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />

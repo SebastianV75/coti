@@ -60,7 +60,7 @@ export default function Onboarding({ user, initial, initialStep }: { user: strin
 
   const changed = changedValues(values, saved);
   const dirty = Object.keys(changed).length > 0 || samples.length > 0 || own.length > 0;
-  const forget = useUnsaved(user, "onboarding", dirty ? { step, values: changed, samples, own } : undefined, isOnboardingDraft, (left) => {
+  const { forget } = useUnsaved(user, "onboarding", dirty ? { step, values: changed, samples, own } : undefined, isOnboardingDraft, (left) => {
     // What was typed while the page loaded is newer.
     const missing = Object.fromEntries(Object.entries(left.values).filter(([field]) => !(field in changed)));
     const next = { ...values, ...missing };

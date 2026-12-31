@@ -1,7 +1,7 @@
 import { hasUnseen, idOf, inSlot, savedAtOf, slotsOf, type Slot } from "@/components/new-quote/draft-slots";
 import { notedSoFar, noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
 import { change, readAll, write } from "@/lib/client/local-db";
-import { forgetBackup, hasBackup, type Shipment } from "@/lib/client/outbox";
+import { forgetBackup, hasBackup, type DraftKeys } from "@/lib/client/outbox";
 
 /** A photo ready to send, with its preview. */
 export type Photo = { file: File; url: string };
@@ -39,10 +39,9 @@ let stored: Partial<Record<Field, unknown>> = EMPTY;
 /**
  * The outbox key of exactly this input, which will be the id of its quote. It is saved with the draft: generating the
  * same thing again after a reload, or from another tab, gives the same quote. Any change of input gets another key.
- * `voiceless`: the one to go on without the voice if it cannot be heard. If the same photos and note were a draft
- * before recording it, another tab may have that one, and it is its key.
+ * Going on without the voice does not change the input: a recording has one key in every tab, with its voice or not.
  */
-type Identity = { key: string; voiceless: string; photos: File[]; audio: Blob | null; note: string };
+type Identity = { key: string; photos: File[]; audio: Blob | null; note: string };
 /**
  * The ones this work has had, the last first. Going back to an earlier input goes back to its key: another tab may
  * have opened the draft when it was like that.
@@ -100,7 +99,7 @@ function setOnlyHere(next: boolean) {
 }
 
 /** The shipment that took the draft. Until something else is captured, what the phone has under `draft/` is its backup. */
-let handedTo: { key: string; input: Input } | null = null;
+let handedTo: { id: string; input: Input } | null = null;
 
 /** Changes when the captured work is let go: whatever was still being prepared for it must not be saved afterwards. */
 let work = {};
@@ -259,37 +258,18 @@ type Input = Pick<Draft, "photos" | "audio" | "note">;
 
 const sameInput = (a: Input, b: Input) => sameFiles(a.photos, b.photos) && a.audio === b.audio && a.note.trim() === b.note.trim();
 
-function identify({ photos, audio, note }: Input): Identity {
-  const text = note.trim();
-  const alike = identities.filter((i) => sameFiles(i.photos, photos) && i.note === text);
-  let found = alike.find((i) => i.audio === audio);
-  if (!found) {
-    const before = alike.find((i) => !i.audio)?.key ?? alike.find((i) => i.voiceless !== i.key)?.voiceless;
-    const key = (!audio && before) || crypto.randomUUID();
-    found = { key, voiceless: before ?? key, photos, audio, note: text };
-  }
-  identities = [found, ...identities.filter((i) => i !== found)].slice(0, MAX_IDENTITIES);
-  return found;
-}
-
-const keysOf = (input: Input) => {
-  const { key, voiceless } = identify(input);
-  return { key, voiceless };
-};
-
 /** The key to send this input with. */
-export function keyOf(input: Input, withoutVoice = false): string {
-  return identify(input)[withoutVoice ? "voiceless" : "key"];
+export function keyOf({ photos, audio, note }: Input): string {
+  const text = note.trim();
+  const found =
+    identities.find((i) => sameFiles(i.photos, photos) && i.audio === audio && i.note === text) ?? { key: crypto.randomUUID(), photos, audio, note: text };
+  identities = [found, ...identities.filter((i) => i !== found)].slice(0, MAX_IDENTITIES);
+  return found.key;
 }
 
-/**
- * That quote comes back to the form with its keys: another tab may still send it, and it has to be the same one.
- * Returns the one of the whole input. If it was going without the voice, the key it had is the one to go without it.
- */
-export function keepKey({ key, voiceless = key, withoutVoice, photos, audio, note }: Shipment): string {
-  const whole = withoutVoice && audio ? crypto.randomUUID() : key;
-  identities = [{ key: whole, voiceless: withoutVoice ? key : voiceless, photos, audio, note: note.trim() }, ...identities];
-  return whole;
+/** That quote comes back to the form with its key: another tab may still send it, and it has to be the same one. */
+export function keepKey({ key, photos, audio, note }: Input & { key: string }) {
+  identities = [{ key, photos, audio, note: note.trim() }, ...identities];
 }
 
 /** That input is on its way or already is a quote: capturing the same thing again is another job. */
@@ -321,7 +301,7 @@ function keepWords(business: string): boolean {
     const ids = { note: crypto.randomUUID() };
     apart.known.add(ids.note);
     // The photos and the voice are not there: without them it would be another quote.
-    const key = photos.length > 0 || audio ? undefined : { ...keysOf(current), of: ids };
+    const key = photos.length > 0 || audio ? undefined : { key: keyOf(current), of: ids };
     noteUnfinished(business, { note }, { slot: apart.slot, known: apart.known, ids, key });
   } else notedSoFar(business)();
   return isEmpty(capture);
@@ -337,9 +317,9 @@ async function save(changes: Partial<Capture>): Promise<boolean> {
   if (handedTo) {
     // The outbox already moved the draft; if it could not, the draft is the only copy that survives closing the app.
     if (isEmpty(capture)) return true;
-    const { key, input } = handedTo;
-    if (sameInput(input, draftOf(capture))) forgetBackup(key);
-    else if (hasBackup(key)) {
+    const { id, input } = handedTo;
+    if (sameInput(input, draftOf(capture))) forgetBackup(id);
+    else if (hasBackup(id)) {
       // The next job, and the phone has not saved the sent one: that draft stays where it is until it does.
       place = { slot: crypto.randomUUID(), known: new Set() };
       versions = {};
@@ -360,7 +340,9 @@ async function save(changes: Partial<Capture>): Promise<boolean> {
   for (const f of changed) versions[f] = record(current[f]) && (asLoaded(from, f, current) ?? crypto.randomUUID());
   const ids = versions;
   for (const id of Object.values(ids)) if (id) from.known.add(id);
-  const kept = isEmpty(capture) ? undefined : { ...keysOf(current), of: ids };
+  const kept = isEmpty(capture) ? undefined : { key: keyOf(current), of: ids };
+  // What is captured after emptying it is another job, even with the same words.
+  if (!kept) from.loaded = undefined;
   const answered = noteUnfinished(business, values, { slot: from.slot, known: from.known, ids, key: kept });
   saving.add(ids);
   try {
@@ -407,22 +389,25 @@ function asLoaded({ loaded }: Place, field: Field, now: Draft): string | undefin
 }
 
 /**
- * The outbox takes the draft with this key. Returns what to delete from the phone in the same write that saves the
- * shipment: either both happen or neither does, so there is always a copy. What another tab saved there stays.
+ * The shipment with this id takes the draft. Returns what to delete from the phone in the same write that saves the
+ * shipment: either both happen or neither does, so there is always a copy. What another tab saved there stays, also what
+ * it saves afterwards with the ids the draft had: this one has not seen it.
  */
-export function handOff(key: string): ((saved: [key: string, value: unknown][]) => string[]) | undefined {
+export function handOff(id: string): DraftKeys | undefined {
   if (!owner) return undefined;
   if (draftRead !== "ok" && draftRead !== "unasked") {
     // Its words stay where they are until the outbox has it: the next job does not go over them.
     apart = { slot: crypto.randomUUID(), known: new Set() };
     return undefined;
   }
-  handedTo = { key, input: draftOf(capture) };
-  const [business, from] = [owner, place];
-  return (saved) => {
+  handedTo = { id, input: draftOf(capture) };
+  const [business, from, sent] = [owner, place, [...place.known]];
+  from.loaded = undefined;
+  const keys = (saved: [key: string, value: unknown][]) => {
     const fields = slotsOf(saved, `draft/${business}/`).get(from.slot);
     return !fields || hasUnseen(fields, from.known) ? [] : [...fields.keys()].map((f) => `draft/${business}/${inSlot(from.slot, f)}`);
   };
+  return Object.assign(keys, { deleted: () => sent.forEach((id) => from.known.delete(id)) });
 }
 
 /** The draft left on the phone, the first time it is asked for after loading the page. Null if there is none. */
@@ -476,18 +461,15 @@ function takeSlot(slot: string, fields: Slot): Draft {
   const ids: Partial<Record<Field, string>> = {};
   for (const f of FIELDS) if (fields.has(f)) ids[f] = idOf(fields.get(f)!);
   place = { slot, known: new Set(Object.values(ids)), loaded: { draft, ids } };
-  const { key, voiceless, of } = (fields.get("key")?.value ?? {}) as { key?: string; voiceless?: string; of?: typeof versions };
-  if (key && of && INPUT.every((f) => of[f] === ids[f])) {
-    // The drafts of before were saved without the second one.
-    identities.push({ ...draft, note: draft.note.trim(), key, voiceless: voiceless ?? key });
-  }
+  const { key, of } = (fields.get("key")?.value ?? {}) as { key?: string; of?: typeof versions };
+  if (key && of && INPUT.every((f) => of[f] === ids[f])) identities.push({ ...draft, note: draft.note.trim(), key });
   return draft;
 }
 
 /** This page is sending it and the phone has not saved it as sent yet: it is not one more draft. */
 function isBeingSent(fields: Slot): boolean {
-  const { key, voiceless } = (fields.get("key")?.value ?? {}) as { key?: string; voiceless?: string };
-  return [key, voiceless].some((k) => k !== undefined && hasBackup(k));
+  const { key } = (fields.get("key")?.value ?? {}) as { key?: string };
+  return key !== undefined && hasBackup(key);
 }
 
 function listOthers(slots: Map<string, Slot>) {

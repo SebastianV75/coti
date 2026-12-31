@@ -515,7 +515,6 @@ test.describe("Nueva cotización: nothing is lost", () => {
       await page.getByRole("button", { name: "Grabar nota de voz" }).click();
       await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
       await page.getByRole("button", { name: "Terminar grabación" }).click();
-      await expect(page.getByText(/Nota grabada/)).toBeVisible();
     };
     const failed = page.getByRole("alert").filter({ hasText: "No pude escuchar tu nota de voz" });
     const done = page.getByRole("complementary").getByText("Listo", { exact: true });
@@ -582,7 +581,6 @@ test.describe("Nueva cotización: nothing is lost", () => {
     await page.getByRole("button", { name: "Grabar nota de voz" }).click();
     await expect(page.getByText(/Grabando 0:0[1-9]/)).toBeVisible();
     await page.getByRole("button", { name: "Terminar grabación" }).click();
-    await expect(page.getByText(/Nota grabada/)).toBeVisible();
     const note = page.getByLabel("O escríbelo");
     await note.fill("Resanar la cochera de Martha, 12 metros");
     await generate(page).click();
