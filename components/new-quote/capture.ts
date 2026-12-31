@@ -355,8 +355,7 @@ async function save(changes: Partial<Capture>): Promise<boolean> {
   const kept = isEmpty(capture) ? undefined : { key: keyOf(current), of: ids };
   // What is captured after emptying it is another job, even with the same words.
   if (!kept) from.loaded = undefined;
-  // While the phone still has it as sent, that is its copy: what is noted would be another one.
-  const answered = replaces ? () => {} : noteUnfinished(business, values, { slot: from.slot, known: from.known, ids, key: kept });
+  const answered = noteUnfinished(business, values, { slot: from.slot, known: from.known, ids, key: kept });
   saving.add(ids);
   try {
     const drafts = `draft/${business}/`;

@@ -134,7 +134,16 @@ const empty = async () => {
   await tap("Quitar foto", 10);
 };
 
-describe.each(TROUBLES)("the phone’s database %s", (_, trouble) => {
+/** Corrected and closed before the phone saves it: the text is noted at once, so it is in the form, and the quote stays as sent, with its photos. */
+const expectBoth = (note: string, phone: string) => {
+  expect(form(), phone).toEqual([note]);
+  expect(others(), phone).toBe("");
+  expect(waiting(), phone).toContain(REFUSED);
+  expect(waiting(), phone).toContain("“Pintar la barda”");
+  expect(places(), phone).toEqual(["outbox"]);
+};
+
+describe.each(TROUBLES)("the phone’s database %s", (name, trouble) => {
   describe.each(WAYS)("%s", (_, back) => {
     const each = async (then: (phone: string) => Promise<void>) => {
       for (const phone of PHONES) {
@@ -170,11 +179,15 @@ describe.each(TROUBLES)("the phone’s database %s", (_, trouble) => {
       });
     }, 60_000);
 
-    it("closing Coti without having saved it leaves it as it was sent", async () => {
+    // One that does not open or is full answers that it could not save: the form says so, and what is noted is forgotten.
+    const noted = name === "opens and does not answer";
+    it(`closing Coti without having saved it leaves it as it was sent${noted ? ", and what was corrected in the form" : ""}`, async () => {
       await each(async (phone) => {
         await write("Pintar la barda de azul", 0, 5000);
+        expect(text(), phone).toContain(UNSAVED);
         // If not even the refusal could be saved, it is sent once more, and refused again.
         await later(400);
+        if (noted) return expectBoth("Pintar la barda de azul", phone);
         expect(waiting(), phone).toContain(REFUSED);
         expect(waiting(), phone).toContain("“Pintar la barda”");
         expect(field().value + photosOf().join() + others(), phone).toBe("");
@@ -241,6 +254,145 @@ describe.each(WAYS)("%s, the phone answers late", (_, back) => {
       expect(form(), `phone ${phone}`).toEqual(left);
       expect(waiting() + others(), `phone ${phone}`).toBe("");
       expect(browser.server.quotes.map((q) => q.note), `phone ${phone}`).toEqual(quotes);
+      await browser.end();
+    }
+  }, 60_000);
+});
+
+describe.each(WAYS)("%s, corrected and closed before the phone saves it", (_, back) => {
+  const SPEEDS: [string, () => void, number][] = [
+    ["at once, on a usual phone", () => {}, 0],
+    ["500 ms later, on a slow one", () => void (browser.disk.slow = true), 500],
+    ["5 s later, on one that does not answer", () => browser.disk.hang(), 5000],
+  ];
+  /** Nothing written is lost, whatever the phone had saved by then: the last note is in the form, and the photo is somewhere, once. */
+  const expectNothingLost = (note: string, phone: string) => {
+    if (places().join() === "outbox") return expectBoth(note, phone);
+    expect(form(), phone).toEqual([note, "foto-01"]);
+    expect(places(), phone).toEqual(["draft"]);
+    expect(waiting() + others(), phone).toBe("");
+  };
+
+  it.each(SPEEDS)("%s: what was corrected is in the form", async (_, phoneIs, ms) => {
+    for (const phone of PHONES) {
+      await start(phone);
+      await open();
+      await back(phoneIs);
+      await write("Pintar la barda de azul", 0, ms);
+      await later(400);
+      expectNothingLost("Pintar la barda de azul", `phone ${phone}`);
+      await browser.end();
+    }
+  }, 60_000);
+
+  it.each(SPEEDS)("%s, while still typing: the last word is in the form", async (_, phoneIs) => {
+    for (const phone of PHONES) {
+      await start(phone);
+      await open();
+      await back(phoneIs);
+      let note = "Pintar la barda";
+      for (const letter of " de azul") await write((note += letter), 0, 60);
+      await later(400);
+      expectNothingLost("Pintar la barda de azul", `phone ${phone}`);
+      await browser.end();
+    }
+  }, 60_000);
+
+  // What is noted must be forgotten too, not only what the phone's database has.
+  it.each<[string, () => Promise<void>, string[], string[]]>([
+    ["sent", async () => {
+      browser.network.answer = "works";
+      await tap("Generar cotización", 15_000);
+    }, [""], ["Pintar la barda de azul"]],
+    ["emptied", empty, [""], []],
+    ["emptied and another job started", async () => {
+      await empty();
+      await write("Azotea", 0, 0);
+    }, ["Azotea"], []],
+  ])("%s, and the phone finishes after it: what was noted does not come back", async (_, then, left, quotes) => {
+    for (const slow of [false, true]) {
+      for (const phone of PHONES) {
+        await start(phone);
+        await open();
+        await back(() => (slow ? void (browser.disk.slow = true) : browser.disk.hang()));
+        await write("Pintar la barda de azul", 0, 20);
+        await then();
+        browser.disk.resume();
+        await browser.wait(15_000);
+        expect(browser.disk.local.get("coti:unfinished-draft"), `phone ${phone}`).toBeUndefined();
+        await later();
+        expect(form(), `phone ${phone}`).toEqual(left);
+        expect(waiting() + others(), `phone ${phone}`).toBe("");
+        expect(browser.server.quotes.map((q) => q.note), `phone ${phone}`).toEqual(quotes);
+        await browser.end();
+      }
+    }
+  }, 60_000);
+
+  it("saved late and changed after it: the earlier text does not come back", async () => {
+    for (const phone of PHONES) {
+      await start(phone);
+      await open();
+      await back(() => browser.disk.hang());
+      await write("Pintar la barda de azul");
+      browser.disk.resume();
+      await write("Pintar la barda de verde", 0, 5000);
+      expect(browser.disk.local.get("coti:unfinished-draft"), `phone ${phone}`).toBeUndefined();
+      await later();
+      expect(form(), `phone ${phone}`).toEqual(["Pintar la barda de verde", "foto-01"]);
+      expect(waiting() + others(), `phone ${phone}`).toBe("");
+      await browser.end();
+    }
+  }, 60_000);
+
+  it("emptied on a phone that never answers: once closed, what was corrected does not come back to the form", async () => {
+    for (const phone of PHONES) {
+      await start(phone);
+      await open();
+      await back(() => browser.disk.hang());
+      await write("Pintar la barda de azul");
+      await empty();
+      await later(400);
+      expect(field().value + others(), `phone ${phone}`).toBe("");
+      await browser.end();
+    }
+  }, 60_000);
+
+  it("signing out before the phone saves it deletes what was noted too", async () => {
+    for (const phone of PHONES) {
+      await start(phone);
+      await open();
+      await back(() => browser.disk.hang());
+      await write("Pintar la barda de azul");
+      await go("/negocio");
+      await tap("Cerrar sesión", 2000);
+      browser.disk.resume();
+      await browser.wait(5000);
+      browser.network.answer = "works";
+      await tap("Borrar y cerrar sesión", 8000);
+      expect(browser.disk.local.get("coti:unfinished-draft"), `phone ${phone}`).toBeUndefined();
+      await later();
+      expect(waiting() + others() + field().value, `phone ${phone}`).toBe("");
+      await browser.end();
+    }
+  }, 60_000);
+
+  it("with another tab open, what one noted and sent does not come back in either", async () => {
+    for (const phone of PHONES) {
+      await start(phone, true);
+      await open();
+      await back(() => browser.disk.hang());
+      await write("Pintar la barda de azul");
+      browser.disk.resume();
+      await open(1);
+      browser.network.answer = "works";
+      await tap("Generar cotización", 15_000);
+      page().close();
+      await browser.wait(1000);
+      page(1).close();
+      await later();
+      expect(waiting() + others() + field().value, `phone ${phone}`).toBe("");
+      expect(browser.server.quotes.map((q) => q.note), `phone ${phone}`).toEqual(["Pintar la barda de azul"]);
       await browser.end();
     }
   }, 60_000);
