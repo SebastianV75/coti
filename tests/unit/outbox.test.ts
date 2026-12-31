@@ -48,9 +48,18 @@ vi.mock("@/lib/client/local-db", () => ({
 }));
 
 const local = new Map<string, string>();
+/** What localStorage refuses to save. */
+let localFull = false;
 const storage = {
+  get length() {
+    return local.size;
+  },
+  key: (i: number) => [...local.keys()][i] ?? null,
   getItem: (k: string) => local.get(k) ?? null,
-  setItem: (k: string, v: string) => local.set(k, v),
+  setItem: (k: string, v: string) => {
+    if (localFull) throw new DOMException("No space", "QuotaExceededError");
+    local.set(k, v);
+  },
   removeItem: (k: string) => local.delete(k),
 };
 const nav = { onLine: true };
@@ -78,6 +87,7 @@ beforeEach(() => {
   phoneMark = undefined;
   started = undefined;
   local.clear();
+  localFull = false;
   vi.stubGlobal("localStorage", storage);
   nav.onLine = true;
   server.mockReset();
@@ -525,6 +535,189 @@ describe("outbox", () => {
       unreadable = () => false;
       expect((await reopen()).getPending()).toMatchObject([{ key: "k1", failure: { voice: true } }]);
       expect(server).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("a refusal the phone's database did not save", () => {
+    const NOTE = "coti:refused/b1/k1";
+    const notes = () => [...local.keys()].filter((key) => key.startsWith("coti:refused/"));
+    /** The page is closed and Coti opens again, with the database working. */
+    const reopen = async (business = "b1", announced = vi.fn()) => {
+      const now = Date.now();
+      vi.clearAllTimers();
+      vi.setSystemTime(now);
+      stuck = false;
+      refuses = () => false;
+      const outbox = await load();
+      await outbox.openOutbox(business, announced);
+      await vi.advanceTimersByTimeAsync(0);
+      return outbox;
+    };
+    /** Saved on the phone, whose database then stops answering, and turned down by the server. */
+    async function turnedDown(status = 400, trouble = () => void (stuck = true)) {
+      const outbox = await load();
+      await outbox.openOutbox("b1", vi.fn());
+      let respond: (res: Response) => void = () => {};
+      server.mockReturnValueOnce(new Promise((r) => (respond = r)));
+      const sent = outbox.send("b1", shipment("k1"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(disk.has("outbox/b1/k1")).toBe(true);
+      trouble();
+      respond(answer(status, { error: "Revisa lo que mandaste." }));
+      await sent;
+      outbox.release();
+      return outbox;
+    }
+    const noSpace = () => void (refuses = () => true);
+
+    it.each([
+      [400, "does not answer", undefined],
+      [500, "does not answer", undefined],
+      [400, "refuses", noSpace],
+      [500, "refuses", noSpace],
+    ])("a %i on one that %s: it is not sent again on its own, however many times Coti opens", async (status, _, trouble) => {
+      await turnedDown(status, trouble);
+      expect(disk.has("outbox-failure/b1/k1")).toBe(false);
+      expect(local.get(NOTE)).not.toContain("Trabajo k1");
+      for (let i = 0; i < 3; i++) {
+        const outbox = await reopen();
+        await vi.advanceTimersByTimeAsync(outbox.RETRY_LATER_MS * 2);
+        expect(outbox.getPending()).toMatchObject([{ id: "k1", sending: false, failure: { message: "Revisa lo que mandaste.", fixable: status === 400 } }]);
+        // From here on the database has it.
+        expect(disk.has("outbox-failure/b1/k1")).toBe(true);
+        expect(notes()).toEqual([]);
+      }
+      expect(server).toHaveBeenCalledOnce();
+    });
+
+    it("one that the database saves leaves no note", async () => {
+      await turnedDown(400, () => {});
+      expect(disk.has("outbox-failure/b1/k1")).toBe(true);
+      expect(notes()).toEqual([]);
+    });
+
+    it("one that passes on its own still goes out when it is due, not before", async () => {
+      const first = await turnedDown(503);
+      await vi.advanceTimersByTimeAsync(first.RETRY_LATER_MS / 2);
+      const announced = vi.fn();
+      const outbox = await reopen("b1", announced);
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_LATER_MS / 2 - 1000);
+      expect(server).toHaveBeenCalledOnce();
+      server.mockResolvedValueOnce(ready("k1"));
+      await vi.advanceTimersByTimeAsync(outbox.RETRY_MS);
+      expect(announced).toHaveBeenCalledOnce();
+      expect(disk.size + notes().length).toBe(0);
+    });
+
+    it("sent again here, with the answer lost, it goes out on its own: the quote may already exist", async () => {
+      const outbox = await turnedDown();
+      server.mockReturnValueOnce(new Promise(() => {}));
+      void outbox.send("b1", shipment("k1", 2));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(notes()).toEqual([]);
+      const announced = vi.fn();
+      server.mockResolvedValueOnce(ready("k1"));
+      await reopen("b1", announced);
+      expect(announced).toHaveBeenCalledOnce();
+    });
+
+    it("sent again here and refused again, the one the phone still has does not go out either", async () => {
+      const outbox = await turnedDown();
+      server.mockResolvedValueOnce(answer(400, { error: "Otra vez no." }));
+      await outbox.send("b1", shipment("k1", 2));
+      expect(disk.get("outbox/b1/k1")).toMatchObject({ createdAt: 1 });
+      expect((await reopen()).getPending()).toMatchObject([{ id: "k1", failure: { message: "Otra vez no." } }]);
+      expect(server).toHaveBeenCalledTimes(2);
+    });
+
+    it("sent again from another tab, the earlier note does not speak of that one", async () => {
+      await turnedDown();
+      const note = local.get(NOTE)!;
+      stuck = false;
+      disk.set("outbox/b1/k1", shipment("k1", 2));
+      // The other tab started first and this one's refusal came later.
+      local.set(NOTE, note);
+      const announced = vi.fn();
+      server.mockResolvedValueOnce(ready("k1"));
+      await reopen("b1", announced);
+      expect(announced).toHaveBeenCalledOnce();
+      expect(notes()).toEqual([]);
+    });
+
+    it("discarded: the note goes once the database deletes the shipment, and until then it is not sent on its own", async () => {
+      const outbox = await turnedDown();
+      void outbox.discard("k1");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(notes()).toEqual([NOTE]);
+      const again = await reopen();
+      expect(again.getPending()).toMatchObject([{ id: "k1", failure: { message: "Revisa lo que mandaste." } }]);
+      expect(server).toHaveBeenCalledOnce();
+      await again.discard("k1");
+      expect(disk.size + notes().length).toBe(0);
+
+      const full = await turnedDown(400, noSpace);
+      expect(notes()).toEqual([NOTE]);
+      await full.discard("k1");
+      expect(disk.size + notes().length).toBe(0);
+    });
+
+    it("back in the form: the note goes when the phone deletes what it replaces", async () => {
+      const outbox = await turnedDown(400, noSpace);
+      const replaces = outbox.giveBack("k1");
+      expect(notes()).toEqual([NOTE]);
+      refuses = () => false;
+      server.mockResolvedValueOnce(ready("k2"));
+      await outbox.send("b1", shipment("k2"), replaces);
+      expect(disk.size + notes().length).toBe(0);
+    });
+
+    it("signing out deletes the notes of that account, and leaves the ones of another", async () => {
+      const outbox = await turnedDown(400, noSpace);
+      const other = "coti:refused/b2/k9";
+      local.set(other, JSON.stringify({ sent: [1], failure: { message: "No", fixable: true }, noted: "x" }));
+      await outbox.eraseLocalWork();
+      expect(notes()).toEqual([other]);
+    });
+
+    it("another account does not see it or delete it", async () => {
+      await turnedDown();
+      disk.set("outbox/b2/k9", shipment("k9"));
+      const announced = vi.fn();
+      server.mockResolvedValueOnce(ready("k9"));
+      await reopen("b2", announced);
+      expect(announced).toHaveBeenCalledOnce();
+      expect(notes()).toEqual([NOTE]);
+      expect((await reopen()).getPending()).toMatchObject([{ id: "k1", failure: { fixable: true } }]);
+      expect(server).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ["full", () => void (localFull = true)],
+      ["blocked", () => vi.stubGlobal("localStorage", undefined)],
+    ])("with localStorage %s it goes on as before, without errors", async (_, trouble) => {
+      const outbox = await turnedDown(400, () => {
+        stuck = true;
+        trouble();
+      });
+      expect(outbox.getPending()).toMatchObject([{ id: "k1", failure: { message: "Revisa lo que mandaste." } }]);
+      expect(notes()).toEqual([]);
+      const announced = vi.fn();
+      server.mockResolvedValueOnce(ready("k1"));
+      const again = await reopen("b1", announced);
+      expect(announced).toHaveBeenCalledOnce();
+      await again.eraseLocalWork();
+    });
+
+    it("a note without its shipment, or that cannot be read, is deleted", async () => {
+      local.set(NOTE, JSON.stringify({ sent: [1], failure: { message: "No", fixable: true }, noted: "x" }));
+      local.set("coti:refused/b1/k2", "{");
+      disk.set("outbox/b1/k2", { ...shipment("k2") });
+      const announced = vi.fn();
+      server.mockResolvedValueOnce(ready("k2"));
+      await reopen("b1", announced);
+      expect(announced).toHaveBeenCalledOnce();
+      expect(notes()).toEqual([]);
+      expect(disk.size).toBe(0);
     });
   });
 

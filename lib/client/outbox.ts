@@ -1,5 +1,6 @@
 import { track } from "@/lib/client/analytics";
 import { forgetUnfinished, notedSoFar } from "@/components/new-quote/unfinished";
+import { forgetAllRefused, forgetRefused, noteRefused, readRefused, refusedSoFar } from "@/lib/client/refused-notes";
 import { change as changeSaved, erase, readAll, whenErased, write } from "@/lib/client/local-db";
 import { PROGRESS_TYPE } from "@/lib/progress-stream";
 import type { AgentProgress, Quote } from "@/lib/types";
@@ -124,8 +125,15 @@ const recordKey = (business: string, id: string) => `outbox/${business}/${id}`;
  * after another tab sent or deleted the shipment does not bring it back.
  */
 const failureKey = (business: string, id: string) => `outbox-failure/${business}/${id}`;
-const saveFailure = (business: string, id: string, failure: Pending["failure"]) =>
-  write([[failureKey(business, id), failure]]).catch(() => {});
+function saveFailure(business: string, id: string, failure: Pending["failure"]) {
+  let saved = () => {};
+  if (failure) saved = noteRefused(business, id, [...(sentAt.get(id) ?? [])], failure);
+  else forgetRefused(business, id);
+  return write([[failureKey(business, id), failure]]).then(saved, () => {});
+}
+/** When each shipment was created. The same input sent again keeps its id, and the phone may still have the earlier one. */
+const sentAt = new Map<string, Set<number>>();
+const rememberSent = ({ id, createdAt }: Shipment) => void sentAt.set(id, (sentAt.get(id) ?? new Set()).add(createdAt));
 
 /** Sends the waiting ones and wakes up for those whose time has not come yet. */
 const sendWaiting = () => flush().finally(schedule);
@@ -190,7 +198,11 @@ async function load(business: string): Promise<boolean> {
   await erasing?.catch(() => {});
   if (owner !== business || !unread) return true;
   unread = false;
-  const failures = new Map(failed as [string, Pending["failure"]][]);
+  for (const [id, value] of saved) rememberSent({ ...(value as Shipment), id });
+  const noted = readRefused(business, new Map(saved.map(([id, value]) => [id, (value as Shipment).createdAt])));
+  // The phone did not get to save these: now it does.
+  for (const [id, failure] of noted) void saveFailure(business, id, failure);
+  const failures = new Map<string, Pending["failure"]>([...(failed as [string, Pending["failure"]][]), ...noted]);
   const latest = Date.now() + RETRY_LATER_MS;
   for (const [id, failure] of failures) {
     // Another tab sent or deleted the shipment: its id, which may also be the client's link, does not stay here.
@@ -263,10 +275,14 @@ export function release() {
 export async function discard(id: string): Promise<void> {
   const keys = owner ? [recordKey(owner, id), failureKey(owner, id)] : [];
   const draft = backups.get(id);
+  const forgetNoted = owner ? refusedSoFar(owner, id) : undefined;
   backups.delete(id);
   gone.add(id);
   await changeSaved("", (saved) => [...keys, ...(draft?.(saved) ?? [])].map((k) => [k, undefined])).then(
-    () => draft?.deleted?.(),
+    () => {
+      forgetNoted?.();
+      draft?.deleted?.();
+    },
     () => {}
   );
   update(items.filter((i) => i.id !== id));
@@ -279,18 +295,20 @@ export async function discard(id: string): Promise<void> {
  */
 export function giveBack(id: string): DraftKeys {
   const keys = owner ? [recordKey(owner, id), failureKey(owner, id)] : [];
-  const sentAt = items.find((i) => i.id === id)?.createdAt;
+  const createdAt = items.find((i) => i.id === id)?.createdAt;
+  const forgetNoted = owner ? refusedSoFar(owner, id) : undefined;
   const backup = backups.get(id);
   gone.add(id);
   update(items.filter((i) => i.id !== id));
   const deleted = () => {
     // The same one may have been sent again meanwhile, with another draft.
     if (backups.get(id) === backup) forgetBackup(id);
+    forgetNoted?.();
     backup?.deleted?.();
   };
   const toDelete: DraftKeys = (saved) => {
     const there = saved.find(([key]) => key === keys[0])?.[1] as Shipment | undefined;
-    return [...(there && there.createdAt !== sentAt ? [] : keys), ...(backup?.(saved) ?? [])];
+    return [...(there && there.createdAt !== createdAt ? [] : keys), ...(backup?.(saved) ?? [])];
   };
   return Object.assign(toDelete, { deleted });
 }
@@ -322,6 +340,7 @@ async function attemptOf(id: string): Promise<Outcome> {
   const business = owner;
   if (!item || !business) return { type: "offline" };
   change(id, { sending: true, failure: undefined });
+  rememberSent(item);
   // If this answer is lost the quote may exist: the earlier failure must not keep it from being resent.
   void saveFailure(business, id, undefined);
   const outcome = await post(business, item);
@@ -508,6 +527,7 @@ export async function eraseLocalWork(): Promise<void> {
   const mine = erase([`draft/${business}/`, recordKey(business, ""), failureKey(business, "")]).then(() => {
     unread = false;
     forgetUnfinished(business);
+    forgetAllRefused(business);
     update(NONE);
   });
   erasing = mine;

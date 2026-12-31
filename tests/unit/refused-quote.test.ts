@@ -186,8 +186,8 @@ describe.each(TROUBLES)("the phone’s database %s", (name, trouble) => {
       await each(async (phone) => {
         await write("Pintar la barda de azul", 0, 5000);
         expect(text(), phone).toContain(UNSAVED);
-        // If not even the refusal could be saved, it is sent once more, and refused again.
-        await later(400);
+        await later();
+        expect(browser.server.quotes, phone).toEqual([]);
         if (noted) return expectBoth("Pintar la barda de azul", phone);
         expect(waiting(), phone).toContain(REFUSED);
         expect(waiting(), phone).toContain("“Pintar la barda”");
@@ -394,6 +394,33 @@ describe.each(WAYS)("%s, corrected and closed before the phone saves it", (_, ba
       await later();
       expect(waiting() + others() + field().value, `phone ${phone}`).toBe("");
       expect(browser.server.quotes.map((q) => q.note), `phone ${phone}`).toEqual(["Pintar la barda de azul"]);
+      await browser.end();
+    }
+  }, 60_000);
+});
+
+describe.each([400, 500] as const)("refused with a %i while the phone’s database fails, corrected and sent", (status) => {
+  it.each(TROUBLES)("one that %s: on opening Coti the refused one is not sent on its own", async (_, trouble) => {
+    for (const phone of PHONES) {
+      await start(phone);
+      await open();
+      await photos(1);
+      await write("Pintar la barda");
+      browser.network.answer = status;
+      await tap("Generar cotización", 0);
+      await until(() => places().join() === "outbox");
+      trouble();
+      await until(() => browser.network.flights.length === 0);
+      await browser.wait(5);
+      expect(form(), `phone ${phone}`).toEqual(["Pintar la barda", "foto-01"]);
+      browser.network.answer = "works";
+      await write("Pintar la barda de azul");
+      await tap("Generar cotización", 15_000);
+      await later();
+      await browser.wait(300_000);
+      expect(browser.server.quotes.map((q) => q.note), `phone ${phone}`).toEqual(["Pintar la barda de azul"]);
+      if (places().length > 0) expect(waiting(), `phone ${phone}`).toContain(REFUSED);
+      expect([...browser.disk.local.keys()].filter((key) => key.startsWith("coti:refused/")), `phone ${phone}`).toEqual([]);
       await browser.end();
     }
   }, 60_000);
