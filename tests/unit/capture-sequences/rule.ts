@@ -366,7 +366,7 @@ export class Ledger {
 
   private excuse(thing: Thing, server: Set<string>): string | null {
     if (thing.removed) return "the person removed it";
-    if (thing.without?.every((token) => server.has(token) || this.things.get(token)?.removed)) return "the person went on without the voice";
+    if (thing.without?.every((token) => server.has(token))) return "the person went on without the voice";
     if (thing.warned) return "the app had warned about it";
     if (thing.unfinished) return "it was closed while it was being saved";
     return null;

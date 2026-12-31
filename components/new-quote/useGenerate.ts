@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { track, errorType } from "@/lib/client/analytics";
-import { forgetBackup, getPending, MAX_PENDING, release, send, takeBack } from "@/lib/client/outbox";
+import { discard, forgetBackup, getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
 import type { AgentProgress, AgentStep, Quote } from "@/lib/types";
 import { handOff, keyOf, retireKey, type Draft } from "@/components/new-quote/capture";
@@ -127,8 +127,8 @@ export function useGenerate({
       else setSteps((done) => [...done, progress.done]);
     };
 
-    const shipment = { ...draft, key, voiceless: keyOf(draft, true), createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice };
-    const outcome = await send(business, shipment, handOff(key), onProgress);
+    const shipment = { ...draft, id: whole, key, voiceless: keyOf(draft, true), createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice };
+    const outcome = await send(business, shipment, handOff(whole), onProgress);
     // No signal, or an answer that passes on its own (Coti is full, a Wi-Fi sign-in page): it stays in the outbox.
     const waits = outcome.type === "offline" || (outcome.type === "rejected" && outcome.passing);
     if (waits || outcome.type === "ready") retireKey(whole);
@@ -166,8 +166,8 @@ export function useGenerate({
       return;
     }
     // The server answered that it cannot: it goes back to being the draft on screen, and the phone's copy is that draft.
-    forgetBackup(key);
-    await takeBack(key);
+    forgetBackup(whole);
+    await discard(whole);
     if (!mounted.current) return;
     release();
     const voice = outcome.type === "rejected" && Boolean(outcome.voice);

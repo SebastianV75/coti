@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXAMPLES, KNOWN_ERRORS } from "./capture-sequences/known-errors";
+import { EXAMPLES, FIXED, KNOWN_ERRORS } from "./capture-sequences/known-errors";
 import { ANSWERS } from "./capture-sequences/network";
 import { ACTIONS, run, sequenceOf, shrink, tell } from "./capture-sequences/sequence";
 
@@ -87,6 +87,13 @@ describe("what is captured is not lost without a warning", () => {
       expect(once.log.length).toBeGreaterThan(10);
       expect(again.log).toEqual(once.log);
     }
+  });
+
+  it.runIf(!ONLY).each(Object.entries(FIXED))("does not happen again: %s", async (_, sequence) => {
+    const result = await run(sequence, LEFT_OUT);
+    if (result.broken) throw new Error(tell(sequence, result));
+    // Every step has to be possible, or it no longer tests what it says.
+    expect(result.told).not.toContain(null);
   });
 
   // Nobody has to remember to remove an exclusion: when its error is fixed, this fails.

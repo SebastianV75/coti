@@ -92,3 +92,39 @@ export const EXAMPLES: Record<number, Sequence> = {
     ],
   },
 };
+
+/** Errors already fixed that chance hardly ever finds, because they need two tabs with the same draft. */
+export const FIXED: Record<string, Sequence> = {
+  // Both tabs send the same text; the recording of the first one waits without being sent.
+  "discarding the text of one tab deleted the recording of the other": {
+    number: 5, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 39595, answer: "works", kind: "write" },
+      { tab: 1, wait: 500, seed: 144324, answer: "works", kind: "go" },
+      { tab: 0, wait: 4000, seed: 249053, answer: "works", kind: "record" },
+      { tab: 0, wait: 500, seed: 353782, answer: "works", kind: "stop" },
+      { tab: 0, wait: 12000, seed: 458511, answer: "voice", kind: "generate" },
+      { tab: 0, wait: 500, seed: 563240, answer: "works", kind: "signal" },
+      { tab: 0, wait: 500, seed: 667969, answer: "works", kind: "withoutVoice" },
+      { tab: 1, wait: 500, seed: 877427, answer: "works", kind: "generate" },
+      { tab: 1, wait: 500, seed: 982156, answer: "works", kind: "discard" },
+    ],
+  },
+  "going on without the voice in two tabs kept only the last recording": {
+    number: 8, phone: true, slowStorage: false, slowSignal: false,
+    steps: [
+      { tab: 0, wait: 500, seed: 63352, answer: "works", kind: "write" },
+      { tab: 1, wait: 500, seed: 168081, answer: "works", kind: "go" },
+      { tab: 0, wait: 500, seed: 272810, answer: "works", kind: "record" },
+      { tab: 0, wait: 500, seed: 377539, answer: "works", kind: "stop" },
+      { tab: 1, wait: 4000, seed: 482268, answer: "works", kind: "record" },
+      { tab: 1, wait: 500, seed: 586997, answer: "works", kind: "stop" },
+      { tab: 0, wait: 500, seed: 691726, answer: "voice", kind: "generate" },
+      { tab: 1, wait: 12000, seed: 796455, answer: "voice", kind: "generate" },
+      { tab: 0, wait: 500, seed: 901184, answer: "works", kind: "signal" },
+      { tab: 0, wait: 500, seed: 1005913, answer: "works", kind: "withoutVoice" },
+      { tab: 0, wait: 500, seed: 1110642, answer: "works", kind: "close" },
+      { tab: 1, wait: 500, seed: 1215371, answer: "works", kind: "withoutVoice" },
+    ],
+  },
+};

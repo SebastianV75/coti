@@ -340,13 +340,13 @@ function asLoaded({ loaded }: Place, field: Field, now: Draft): string | undefin
 }
 
 /**
- * The outbox takes the draft with this key. Returns what to delete from the phone in the same write that saves the
+ * The shipment with this id takes the draft. Returns what to delete from the phone in the same write that saves the
  * shipment: either both happen or neither does, so there is always a copy. What another tab saved there stays, also what
  * it saves afterwards with the ids the draft had: this one has not seen it.
  */
-export function handOff(key: string): DraftKeys | undefined {
+export function handOff(id: string): DraftKeys | undefined {
   if (!owner || (draftRead !== "ok" && draftRead !== "unasked")) return undefined;
-  handedTo = key;
+  handedTo = id;
   const [business, from, sent] = [owner, place, [...place.known]];
   from.loaded = undefined;
   const keys = (saved: [key: string, value: unknown][]) => {
