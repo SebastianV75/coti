@@ -30,8 +30,6 @@ type Destination = { slot: string; known: Iterable<string>; ids: Partial<Record<
 let page: string | undefined;
 /** Two tabs note here: each one only replaces and forgets its own. */
 const thisPage = () => (page ??= crypto.randomUUID());
-/** What was noted of the drafts that this page is sending. */
-const sent = new Set<string>();
 
 function load(): Unfinished[] {
   try {
@@ -42,10 +40,6 @@ function load(): Unfinished[] {
   }
 }
 const loadOf = (business: string) => load().filter((left) => left.business === business);
-const only = (all: Unfinished[], keep: (change: Change) => boolean): Unfinished[] =>
-  all.map((left) => ({ ...left, changes: Object.fromEntries(Object.entries(left.changes).filter(([, change]) => keep(change))) }));
-/** What is in a shipment of this page is not a draft meanwhile. */
-const notSent = (all: Unfinished[]) => only(all, (change) => !sent.has(timeOf(change)));
 
 function store(all: Unfinished[]) {
   const left = all.filter(({ changes }) => Object.keys(changes).length > 0);
@@ -64,7 +58,7 @@ const timesOf = (left: Unfinished[]) => new Set(left.flatMap(({ changes }) => Ob
 /** IndexedDB already has these changes, or refused them. A later change to the same field stays. */
 function settle(done: ReadonlySet<string>) {
   if (done.size === 0) return;
-  store(only(load(), (change) => !done.has(timeOf(change))));
+  store(load().map((left) => ({ ...left, changes: Object.fromEntries(Object.entries(left.changes).filter(([, change]) => !done.has(timeOf(change)))) })));
 }
 
 const nameOf = (file: File) => `${file.name}/${file.size}/${file.lastModified}`;
@@ -86,24 +80,13 @@ export function noteUnfinished(business: string, values: Partial<Fields>, to?: D
   return () => settle(new Set(Object.values(mine).map(timeOf)));
 }
 
-/** What this page has noted so far. Whoever calls the result says that it is no longer needed. */
+/**
+ * What this page has noted belongs to the draft that is being sent. Call the result once the shipment is saved: it
+ * forgets that, so it does not bring the draft back. What is noted from now on, or by another tab, stays.
+ */
 export function notedSoFar(business: string): () => void {
   const noted = timesOf(loadOf(business).filter((left) => left.page === thisPage()));
   return () => settle(noted);
-}
-
-/**
- * What this page has noted belongs to the draft that is being sent, and what it notes from now on, to the next job.
- * Call the result once the shipment is saved, or is no longer one. If the page closes before that, it comes back.
- */
-export function handOver(business: string): () => void {
-  const noted = timesOf(loadOf(business).filter((left) => left.page === thisPage()));
-  page = undefined;
-  for (const time of noted) sent.add(time);
-  return () => {
-    settle(noted);
-    for (const time of noted) sent.delete(time);
-  };
 }
 
 /** Whoever deletes their work from the phone deletes this too: it holds the words of the note. */
@@ -169,21 +152,24 @@ function completed(business: string, saved: Iterable<[key: string, value: unknow
  * is looked at right away: whoever calls this may change the draft while the phone answers.
  */
 export async function readFinished(business: string): Promise<[key: string, value: unknown][]> {
-  const left = notSent(loadOf(business));
+  const left = loadOf(business);
   const saved = await readAll("draft/");
   if (left.length === 0) return saved;
   const mark = pageMark();
   const isDeleted = (change: Change) => change.mark !== undefined && change.mark !== mark;
   settle(new Set(left.flatMap(({ changes }) => Object.values(changes).filter(isDeleted).map(timeOf))));
-  const alive = (all: Unfinished[]) => only(all, (change) => !isDeleted(change));
+  const alive = (all: Unfinished[]) =>
+    all.map((l) => ({ ...l, changes: Object.fromEntries(Object.entries(l.changes).filter(([, change]) => !isDeleted(change))) as Changes }));
 
   const { draft, changed } = completed(business, saved, alive(left));
   if (changed.size === 0) settle(timesOf(left));
   else {
     let done = new Set<string>();
-    // The page that noted it may still be open: with what is noted, and saved, by the time the phone gets to it.
+    // The page that noted it may still be open: with what is noted, and saved, by the time the phone gets to it. What
+    // was noted since by another page, or in another slot, is not left halfway: that page is going to save it.
+    const wasLeft = (one: Unfinished) => left.some((l) => l.page === one.page && l.slot === one.slot);
     void changeSaved("draft/", (now) => {
-      const still = alive(notSent(loadOf(business)));
+      const still = alive(loadOf(business)).filter(wasLeft);
       done = timesOf(still);
       return [...completed(business, now, still).changed];
     }).then(

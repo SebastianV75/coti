@@ -181,6 +181,8 @@ export class Disk {
   /** How much fits, once it is full. */
   private room = Infinity;
   private localFull = false;
+  /** Whether localStorage was full at some moment. */
+  localWasFull = false;
   /** Safari sometimes never answers when opening the database, nor in the connections it already had. */
   answers = true;
   /** How slow this phone is to save. */
@@ -207,6 +209,7 @@ export class Disk {
   fill(slack: number, localToo: boolean) {
     this.room = this.used() + slack;
     this.localFull = localToo;
+    this.localWasFull ||= localToo;
   }
   free() {
     this.room = Infinity;
@@ -298,7 +301,12 @@ export class Disk {
 
   /** `localStorage` of a page. `tell` lets the other tabs know, never the one that wrote. */
   localStorage(client: Client, tell: (key: string, newValue: string | null, oldValue: string | null) => void) {
+    const { local } = this;
     return {
+      get length() {
+        return local.size;
+      },
+      key: (i: number) => [...local.keys()][i] ?? null,
       getItem: (key: string) => this.local.get(key) ?? null,
       setItem: (key: string, value: string) => {
         const old = this.local.get(key) ?? null;

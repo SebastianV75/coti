@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { photoNotice } from "@/components/new-quote/photo-notice";
-import { currentWork, getPhotosLeftOut, readCapture, saveCapture, setPhotosLeftOut, type Photo } from "@/components/new-quote/capture";
+import { addLeftOut, NONE_LEFT_OUT, photoNotice, type LeftOut } from "@/components/new-quote/photo-notice";
+import { currentWork, getPhotosLeftOut, leaveOutPhotos, photosLeftOutTold, readCapture, saveCapture, type Photo } from "@/components/new-quote/capture";
 import { compressImages } from "@/lib/client/compress-image";
 
 const MAX_PHOTOS = 6;
@@ -27,12 +27,12 @@ const watchReducing = (notify: () => void) => {
 
 /** The job's photos: they are filtered, reduced and saved up to 6. */
 export function usePhotos(business: string) {
-  const [{ photos, notice }, setStatus] = useState<{ photos: Photo[]; notice: string | null }>(() => ({
+  const [{ photos, leftOut }, setStatus] = useState<{ photos: Photo[]; leftOut: LeftOut }>(() => ({
     photos: readCapture(business).photos,
-    notice: getPhotosLeftOut(),
+    leftOut: getPhotosLeftOut(),
   }));
   // From here on this screen says it.
-  useEffect(() => setPhotosLeftOut(null), []);
+  useEffect(photosLeftOutTold, []);
 
   const adding = useSyncExternalStore(watchReducing, () => reducing, () => 0);
 
@@ -47,7 +47,7 @@ export function usePhotos(business: string) {
       const free = Math.max(0, MAX_PHOTOS - prev.photos.length);
       return {
         photos: [...prev.photos, ...good.slice(0, free).map(withUrl)],
-        notice: photoNotice(rejected, Math.max(0, good.length - free)),
+        leftOut: addLeftOut(prev.leftOut, { rejected, extras: Math.max(0, good.length - free) }),
       };
     });
   }, []);
@@ -64,7 +64,7 @@ export function usePhotos(business: string) {
   /** `own`: false for the example's photo, which is not kept if the screen is left while it loads. */
   const add = useCallback(async (files: FileList | File[], own = true) => {
     const everything = Array.from(files);
-    setStatus((prev) => ({ ...prev, notice: null }));
+    setStatus((prev) => ({ ...prev, leftOut: NONE_LEFT_OUT }));
     // All are processed: one that does not open must not take the place of a good one.
     const images = everything.filter((f) => f.type.startsWith("image/"));
     count(1);
@@ -83,7 +83,7 @@ export function usePhotos(business: string) {
       const saved = readCapture(business).photos;
       const fit = good.slice(0, Math.max(0, MAX_PHOTOS - saved.length)).map(withUrl);
       if (fit.length > 0) void saveCapture({ photos: [...saved, ...fit] });
-      setPhotosLeftOut(photoNotice(rejected, good.length - fit.length));
+      leaveOutPhotos({ rejected, extras: good.length - fit.length });
       return;
     }
     openForm({ good, rejected });
@@ -91,7 +91,7 @@ export function usePhotos(business: string) {
 
   return {
     photos,
-    notice,
+    notice: photoNotice(leftOut.rejected, leftOut.extras),
     adding,
     add,
     /** Photos already reduced, from a saved draft: they go before whatever was added meanwhile. */
@@ -101,7 +101,7 @@ export function usePhotos(business: string) {
     },
     remove: (url: string) => {
       URL.revokeObjectURL(url);
-      setStatus((prev) => ({ photos: prev.photos.filter((x) => x.url !== url), notice: null }));
+      setStatus((prev) => ({ photos: prev.photos.filter((x) => x.url !== url), leftOut: NONE_LEFT_OUT }));
     },
     /** Takes out only these: what was added after handing them over stays. */
     removeFiles: (files: File[]) => {
@@ -112,6 +112,6 @@ export function usePhotos(business: string) {
       revoke(photos);
       setStatus((prev) => ({ ...prev, photos: [] }));
     },
-    removeNotice: () => setStatus((prev) => ({ ...prev, notice: null })),
+    removeNotice: () => setStatus((prev) => ({ ...prev, leftOut: NONE_LEFT_OUT })),
   };
 }

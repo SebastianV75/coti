@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { track, errorType } from "@/lib/client/analytics";
-import { forgetBackup, getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
+import { discard, forgetBackup, getPending, MAX_PENDING, release, send } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
 import type { AgentProgress, AgentStep, Quote } from "@/lib/types";
-import { handOff, keyOf, retireKey, returnToDraft, type Draft } from "@/components/new-quote/capture";
+import { handOff, keyOf, retireKey, type Draft } from "@/components/new-quote/capture";
 
 const SKIPPED_KEY = "coti:sin-voz";
 /**
@@ -105,11 +105,9 @@ export function useGenerate({
     }
     submitting.current = true;
     // The same input always goes with the same key: if the server did finish, it is not built twice.
-    const whole = keyOf(draft);
-    if (skip) skipVoiceOf(whole);
-    const skipVoice = skipsVoice(whole);
-    // Without the voice it may be what another tab has, from before it was recorded.
-    const key = keyOf(draft, skipVoice);
+    const key = keyOf(draft);
+    if (skip) skipVoiceOf(key);
+    const skipVoice = skipsVoice(key);
     setPhase("working");
     setError(null);
     setVoiceFailed(false);
@@ -127,11 +125,11 @@ export function useGenerate({
       else setSteps((done) => [...done, progress.done]);
     };
 
-    const shipment = { ...draft, key, voiceless: keyOf(draft, true), createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice };
+    const shipment = { ...draft, id: key, key, createdAt: Date.now(), note: draft.note.trim(), withoutVoice: skipVoice };
     const outcome = await send(business, shipment, handOff(key), onProgress);
     // No signal, or an answer that passes on its own (Coti is full, a Wi-Fi sign-in page): it stays in the outbox.
     const waits = outcome.type === "offline" || (outcome.type === "rejected" && outcome.passing);
-    if (waits || outcome.type === "ready") retireKey(whole);
+    if (waits || outcome.type === "ready") retireKey(key);
     if (outcome.type !== "ready") {
       const status = outcome.type === "rejected" ? outcome.status : undefined;
       track("quote_generation_failed", { error_type: errorType(status), status });
@@ -167,7 +165,8 @@ export function useGenerate({
     }
     // The server answered that it cannot: it goes back to being the draft on screen, and the phone's copy is that draft.
     forgetBackup(key);
-    returnToDraft({ ...draft, key });
+    await discard(key);
+    if (!mounted.current) return;
     release();
     const voice = outcome.type === "rejected" && Boolean(outcome.voice);
     setVoiceFailed(voice);

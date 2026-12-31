@@ -79,8 +79,7 @@ export default function SignOutButton({
       try {
         // A photo still being reduced must not be saved again after the deletion.
         dropUnfinished();
-        await eraseUnsaved(user);
-        await eraseLocalWork();
+        await eraseUnsaved(user, eraseLocalWork);
         forgetCapture();
       } catch {
         setBusy(false);

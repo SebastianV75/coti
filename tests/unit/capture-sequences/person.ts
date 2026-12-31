@@ -74,7 +74,7 @@ function put(page: Page, field: Field, value: string | ((before: string) => stri
 /** Types these words in a field, after what it has. Null if the field did not take them all. */
 async function type({ browser, ledger, rng, note }: Doing, page: Page, find: () => Field | null, words: string[], replace = false): Promise<string | null> {
   const early = !page.ready;
-  const unread = ledger.writes(page);
+  const unread = !ledger.hasRead(page);
   const composing = browser.phone && rng.chance(0.4);
   ledger.look(page);
   for (const word of words) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import { HistoryIcon } from "lucide-react";
+import { HistoryIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import BusyLabel from "@/components/BusyLabel";
 import ExternalLink from "@/components/ExternalLink";
@@ -20,7 +20,7 @@ import { parseAmount } from "@/lib/catalog-limits";
 import { createExtra } from "@/lib/client/api";
 import { useRefresh } from "@/lib/client/refresh";
 import { paymentLink } from "@/lib/client/send";
-import { forgetSaved, useUnsaved } from "@/lib/client/unsaved";
+import { useUnsaved } from "@/lib/client/unsaved";
 import { EXTRA_CONCEPT_MAX, extrasOpen, LEFT_AS, newExtra, withExtra, type ClientExtra } from "@/lib/extras";
 import { extraMessage } from "@/lib/follow-up";
 import { money2, round2 } from "@/lib/format";
@@ -88,13 +88,13 @@ export default function ChargeExtraSheet({
   const [taken, setTaken] = useState(false);
 
   const form = `quote/${quote.id}/extra`;
-  useUnsaved<ExtraDraft>(user, form, hasText(draft) ? draft : undefined, isExtraDraft, (saved) => {
-    // They were faster than the phone, or the one that was left did get saved.
-    const left = stillToSave(saved, extras);
-    if (hasText(draft) || !hasText(left)) return;
-    setDraft(left);
+  // Not the one that did get saved.
+  const isLeft = (saved: unknown): saved is ExtraDraft => isExtraDraft(saved) && hasText(stillToSave(saved, extras));
+  const recover = (saved: ExtraDraft) => {
+    setDraft(stillToSave(saved, extras));
     setRecovered(true);
-  });
+  };
+  const { forget, others, unsaved } = useUnsaved<ExtraDraft>(user, form, hasText(draft) ? draft : undefined, isLeft, recover, { apart: true, turn: open });
 
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -102,7 +102,7 @@ export default function ChargeExtraSheet({
     if (open) {
       setProblem(null);
       setToSend(null);
-      setDraft(taken ? another(draft) : stillToSave(draft, extras));
+      setDraft(stillToSave(taken ? another(draft) : draft, extras));
       if (taken) setFailed(false);
       setTaken(false);
     }
@@ -162,7 +162,7 @@ export default function ChargeExtraSheet({
     const { extra, status } = r.data;
     // Also from here: if "Más acciones" was closed meanwhile, this form is gone and would not delete it. In its place
     // there may be another one, with something else already written.
-    void forgetSaved(user, form, JSON.stringify(draft)).catch(() => {});
+    void forget();
     setDraft(newDraft());
     setRecovered(false);
     setFailed(false);
@@ -234,12 +234,21 @@ export default function ChargeExtraSheet({
             </SheetHeader>
             <form onSubmit={submit} noValidate aria-label="Cobrar un extra" className="flex flex-col gap-4">
               {/* While it saves the fields are read only: what is written then would be cleared with what was saved. */}
-              {(recovered || before) && (
+              {(recovered || before || others > 0) && (
                 <Alert role="status" className="flex items-center gap-2.5">
                   <HistoryIcon className="shrink-0" />
                   <AlertDescription className="min-w-0 flex-1 text-foreground">
                     {recovered && <b className="font-semibold">Extra recuperado.</b>}{" "}
-                    {before ? `Ya habías guardado uno de ${money2(before.total)}. Este sería otro.` : "Todavía no lo guardas."}
+                    {before ? `Ya habías guardado uno de ${money2(before.total)}. Este sería otro.` : recovered && "Todavía no lo guardas."}{" "}
+                    {others > 0 && "Tienes otro extra sin guardar. Sale aquí cuando guardes o canceles este."}
+                  </AlertDescription>
+                </Alert>
+              )}
+              {unsaved && (
+                <Alert variant="warning">
+                  <TriangleAlertIcon />
+                  <AlertDescription>
+                    Este teléfono no dejó guardar lo que escribes. No salgas de aquí hasta {noPhone ? "guardar" : "mandar"} el extra.
                   </AlertDescription>
                 </Alert>
               )}
