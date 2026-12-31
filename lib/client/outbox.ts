@@ -274,10 +274,12 @@ export async function discard(id: string): Promise<void> {
 
 /**
  * A refused shipment goes back to the form: it leaves the list at once, and the phone keeps it. Returns what to delete
- * in the write that saves what replaces it: the shipment and the draft it came from.
+ * in the write that saves what replaces it: the shipment and the draft it came from. If another tab sent the same one
+ * again meanwhile, that shipment stays.
  */
 export function giveBack(id: string): DraftKeys {
   const keys = owner ? [recordKey(owner, id), failureKey(owner, id)] : [];
+  const sentAt = items.find((i) => i.id === id)?.createdAt;
   const backup = backups.get(id);
   gone.add(id);
   update(items.filter((i) => i.id !== id));
@@ -286,7 +288,11 @@ export function giveBack(id: string): DraftKeys {
     if (backups.get(id) === backup) forgetBackup(id);
     backup?.deleted?.();
   };
-  return Object.assign((saved: [key: string, value: unknown][]) => [...keys, ...(backup?.(saved) ?? [])], { deleted });
+  const toDelete: DraftKeys = (saved) => {
+    const there = saved.find(([key]) => key === keys[0])?.[1] as Shipment | undefined;
+    return [...(there && there.createdAt !== sentAt ? [] : keys), ...(backup?.(saved) ?? [])];
+  };
+  return Object.assign(toDelete, { deleted });
 }
 
 /** One attempt without the voice note, because the person said so. It is saved first: a resend after a reload does the same. */

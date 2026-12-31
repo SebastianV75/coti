@@ -67,6 +67,8 @@ export type Thing = {
   removed: boolean;
   /** It was in a quote that they brought back to the form: it is a draft again. */
   returned: boolean;
+  /** The pages that sent it. */
+  sentFrom: Set<Page>;
   /** They chose to go on without this voice: what the quote has to carry for that to be fine. */
   without: string[] | null;
   /** Its page closed while it was being saved for the first time. */
@@ -135,7 +137,7 @@ export class Ledger {
   }
   captured(token: string, page: Page, early = !this.hasRead(page)) {
     const facts = new Set<Fact>(early ? ["early"] : []);
-    this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, without: null, unfinished: false, unread: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
+    this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, sentFrom: new Set(), without: null, unfinished: false, unread: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
   }
 
   private each(tokens: Iterable<string>, change: (thing: Thing) => void) {
@@ -162,7 +164,13 @@ export class Ledger {
   private inOutbox = () => tokensIn([...this.browser().disk.records].filter(([key]) => key.startsWith("outbox/")).map(([, value]) => value));
   /** Quotes that already left the form: on the phone, on their way or waiting in the tab that sent them. */
   private inShipments(): Set<string> {
-    const found = this.inOutbox();
+    const found = this.stillWaiting();
+    for (const token of this.inOutbox()) found.add(token);
+    return found;
+  }
+  /** The same, without looking at the phone. */
+  private stillWaiting(): Set<string> {
+    const found = new Set<string>();
     // What another tab lists, and sends, it read from the phone. If it is no longer there, it went back to a form.
     const own = (page: Client, waiting: unknown) => this.each(tokensIn(waiting), (t) => void (t.writtenIn.has(page) && found.add(t.token)));
     for (const { page, url, carries } of this.browser().network.flights) if (url === "/api/quotes") own(page, carries);
@@ -192,14 +200,18 @@ export class Ledger {
     return [...this.things.values()].filter((t) => t.page === page && t.token.startsWith("foto") && !t.stored).map((t) => t.token);
   }
 
-  /** The person took this out of a draft. */
-  removed(tokens: Iterable<string>) {
-    const shipped = this.inShipments();
-    this.each(tokens, (t) => void (t.removed ||= t.returned || !shipped.has(t.token)));
+  /**
+   * The person took this out of a draft of `page`. If that page sent it, only that one did, and it no longer has it
+   * waiting, the quote was refused and is a draft again: the phone may still have the sent copy, until it saves the draft.
+   */
+  removed(tokens: Iterable<string>, page: Page) {
+    const [shipped, waiting] = [this.inShipments(), this.stillWaiting()];
+    const refused = (t: Thing) => t.sentFrom.size === 1 && t.sentFrom.has(page) && !waiting.has(t.token);
+    this.each(tokens, (t) => void (t.removed ||= t.returned || !shipped.has(t.token) || refused(t)));
   }
   /** The person emptied the form of `page`. If it closes before the phone hears of it, the next page of the tab tells it. */
   startedOver(page: Page) {
-    this.removed([...formOf(page), ...this.beingReduced(page)]);
+    this.removed([...formOf(page), ...this.beingReduced(page)], page);
     this.emptied.set(page.tab, page.opened);
   }
   /** The person brought a quote that was waiting back to the form. */
@@ -215,10 +227,11 @@ export class Ledger {
   without(voice: Iterable<string>, rest: string[] | null) {
     this.each(voice, (t) => void (t.without = rest));
   }
-  tapped(tokens: string[]) {
+  tapped(tokens: string[], page: Page) {
     if (!tokens.some((t) => kind(t) === "voz")) this.sentWithoutVoice.add([...tokens].sort().join());
     this.each(tokens, (t) => {
       t.taps++;
+      t.sentFrom.add(page);
       if (t.seenMade) t.tapsAgain++;
       t.returned = false;
     });

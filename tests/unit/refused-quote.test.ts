@@ -640,3 +640,28 @@ describe("signing out", () => {
     }
   }, 60_000);
 });
+
+it("correcting it in one tab does not delete the same quote sent again from another tab", async () => {
+  for (const phone of PHONES) {
+    await start(phone, true);
+    await open();
+    await write("Pintar la barda");
+    await photos(1);
+    await open(1);
+    browser.network.answer = 400;
+    await tap("Generar cotización", 0);
+    await go("/", 15_000);
+    await go("/nueva");
+    browser.disk.stop();
+    await tap("Volver a editar", 4000);
+    browser.disk.answers = true;
+    browser.disk.free();
+    // The other tab still has the same draft, so its quote has the same key.
+    browser.network.answer = 503;
+    await tap("Generar cotización", 3000, 1);
+    await write("Corregida", 0, 2000);
+    expect(saved("outbox/")).toContain("Pintar la barda");
+    expect(saved("draft/")).toContain("Corregida");
+    await browser.end();
+  }
+});
