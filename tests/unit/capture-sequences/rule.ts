@@ -1,3 +1,4 @@
+import { SLOW_READ_MS } from "@/components/new-quote/capture";
 import { tokensIn, type Browser, type Page, type Tab } from "./browser";
 import type { KnownError } from "./known-errors";
 import type { Client } from "./storage";
@@ -30,6 +31,10 @@ import type { Client } from "./storage";
  *     until the app gives up on it (`OPEN_TIMEOUT_MS`, 3 s): before that the app cannot tell it from a slow one, and
  *     photos and voice fit nowhere else. It does not count once the app gave up, nor if the phone refused to save it.
  *     Text does not have this excuse: it fits in localStorage, which answers at once.
+ *   - The text of a new quote written while `/nueva` reads the draft of the phone, if the page closes less than
+ *     `SLOW_READ_MS` (1 s) after that read began, there or on the next screen. Until it answers, that text is saved
+ *     nowhere: noted in localStorage, another tab would take it for a draft left halfway. It does not count from that
+ *     second on, when the app says that it is not saved, nor once the read answered or failed.
  */
 const SAVING_MS = 5000;
 /** A photo is also made smaller before it is saved. */
@@ -74,6 +79,8 @@ export type Thing = {
   without: string[] | null;
   /** Its page closed while it was being saved for the first time. */
   unfinished: boolean;
+  /** Its page closed in the first second of reading the draft of the phone. */
+  unread: boolean;
   /** How many times they tapped "Generar" with it. */
   taps: number;
   /** A screen that has it in the form also showed its quote already made. */
@@ -136,7 +143,7 @@ export class Ledger {
   }
   captured(token: string, page: Page, early = !this.hasRead(page)) {
     const facts = new Set<Fact>(early ? ["early"] : []);
-    this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, back: null, without: null, unfinished: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
+    this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, back: null, without: null, unfinished: false, unread: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
   }
 
   private each(tokens: Iterable<string>, change: (thing: Thing) => void) {
@@ -347,6 +354,9 @@ export class Ledger {
       const recent = clock.now - t.at < (t.token.startsWith("foto") ? PHOTO_MS : SAVING_MS);
       // From a screen that is gone, only what it had time to ask the phone to save.
       const saving = held.has(t.token) || (t.page === page && !t.facts.has("unread"));
+      // Also from the next screen: the read goes on.
+      const reading = t.facts.has("unread") && !(page.shown.route === "/nueva" && this.hasRead(page)) && clock.now - page.readingSince < SLOW_READ_MS;
+      if (reading && t.page === page && kind(t.token) === "muro" && held.has(t.token) && !t.stored) t.unread = true;
       if ((busy || (unanswered && media && !t.facts.has("refused"))) && recent && saving && !t.stored) t.unfinished = true;
       if (busy && held.has(t.token) && t.back !== null && clock.now - t.back < SAVING_MS) t.facts.add("between two copies");
     }
@@ -374,6 +384,7 @@ export class Ledger {
       if (thing.gone) continue;
       if (alive.has(thing.token)) {
         thing.unfinished = false;
+        thing.unread = false;
         continue;
       }
       if (building.has(thing.token)) continue;
@@ -391,6 +402,7 @@ export class Ledger {
     if (thing.without?.every((token) => server.has(token))) return "the person went on without the voice";
     if (thing.warned) return "the app had warned about it";
     if (thing.unfinished) return "it was closed while it was being saved";
+    if (thing.unread) return "it was closed in the first second of reading the draft";
     return null;
   }
 
