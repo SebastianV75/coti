@@ -132,9 +132,10 @@ export default function ClientView({
         body: JSON.stringify({ version, ...(isOwnerPreview(quote.id) ? { ownerPreview: true } : {}) }),
       });
       if (res.ok) {
-        const saved = (await res.json()) as { status: QuoteStatus; version: string; extras: ClientExtra[] };
+        const saved = (await res.json()) as { status: QuoteStatus; version: string; extras: ClientExtra[] | null };
         // Accepted before from another tab or by the business, which could have changed the amounts since: these are not used.
-        if (saved.version !== version) return reloadFromTop();
+        // Without the extras (they could not be read), the page is read again too.
+        if (saved.version !== version || !saved.extras) return reloadFromTop();
         // The business may have added an extra since: it is the next thing to answer.
         extras.setList(saved.extras);
         setStatus(saved.status);

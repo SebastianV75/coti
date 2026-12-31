@@ -36,7 +36,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // `ownerPreview`: the owner opened "Vista del cliente" in a browser without their session.
     if (notifyTo && body?.ownerPreview !== true) inBackground(() => tellOwner(req.headers, notifyTo, quote));
     // If the owner had marked it before, it may already have extras that this page does not show.
-    const extras = (await getClientQuote(id))?.extras ?? [];
+    // The acceptance is already saved: if the extras cannot be read, the page loads again. Never an empty list.
+    const extras = await getClientQuote(id).then(
+      (found) => found?.extras ?? [],
+      (err) => {
+        console.error("[coti] quote accepted, but its extras could not be read:", loggable(err));
+        return null;
+      }
+    );
     return NextResponse.json({ status: quote.status, version: clientVersion(quote), extras });
   } catch (err) {
     return toErrorResponse(err, "POST /api/pagar/[id]/aceptar");
