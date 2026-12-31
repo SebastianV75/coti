@@ -49,6 +49,16 @@ describe("What the page left halfway in the draft", () => {
     expect([kept("note"), kept("audio")]).toEqual(["Barda de Ofelia", undefined]);
   });
 
+  it("does not save what an open page notes in another slot meanwhile: that page will", async () => {
+    const change = { id: "old", savedAt: 1, value: "Barda" };
+    local.set("coti:unfinished-draft", JSON.stringify([{ business: "b1", page: "closed", slot: "", known: [], changes: { note: change } }]));
+    meanwhile = () => void noteUnfinished("b1", { note: "Bajada" }, { slot: "s2", known: [], ids: { note: "new" }, key: undefined });
+    expect(await read()).toEqual({ "b1/note": "Barda" });
+    await vi.waitFor(() => expect(local.get("coti:unfinished-draft")).not.toContain("Barda"));
+    expect([...disk.keys()]).toEqual(["draft/b1/note"]);
+    expect(local.get("coti:unfinished-draft")).toContain("Bajada");
+  });
+
   it("leaves nothing of a draft that was deleted whole", async () => {
     for (const [field, value] of [["note", "Barda"], ["seconds", 4], ["key", { key: "k1" }]] as const) has(field, value);
     has("note", "De otro negocio", "b2");
