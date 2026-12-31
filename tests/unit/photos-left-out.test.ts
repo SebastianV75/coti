@@ -67,3 +67,19 @@ it("photos added twice before the first ones are ready are all told", async () =
     await browser.end();
   }
 }, 60_000);
+
+it("a photo that does not fit with the draft the phone was still reading is told", async () => {
+  await start(1);
+  add(6);
+  await browser.wait(10_000);
+  page().close();
+  const { delay } = browser.disk;
+  browser.disk.delay = () => 400;
+  browser.tabs[0].open("/nueva");
+  await browser.wait(300);
+  add(2);
+  await browser.wait(20_000);
+  browser.disk.delay = delay;
+  expect(page().document.querySelectorAll("li img")).toHaveLength(6);
+  expect(text()).toContain("Solo caben 6 fotos; 2 no se añadieron.");
+});

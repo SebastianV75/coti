@@ -97,7 +97,11 @@ export function usePhotos(business: string) {
     /** Photos already reduced, from a saved draft: they go before whatever was added meanwhile. */
     restore: (files: File[]) => {
       const saved = files.map(withUrl);
-      setStatus((prev) => ({ ...prev, photos: [...saved, ...prev.photos].slice(0, MAX_PHOTOS) }));
+      setStatus((prev) => {
+        const all = [...saved, ...prev.photos];
+        const extras = Math.max(0, all.length - MAX_PHOTOS);
+        return { photos: all.slice(0, MAX_PHOTOS), leftOut: addLeftOut(prev.leftOut, { rejected: [], extras }) };
+      });
     },
     remove: (url: string) => {
       URL.revokeObjectURL(url);
