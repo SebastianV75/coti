@@ -52,9 +52,7 @@ type Fact =
   /** The page showed another screen, or closed, without having heard it either. */
   | "unread"
   /** When its page left that screen or closed, it was in a quote already sent that the phone had not saved as such. */
-  | "only in a sent quote"
-  /** Its page closed after deleting the sent copy that it brought back to the form, and before saving it as a draft. */
-  | "between two copies";
+  | "only in a sent quote";
 
 export type Thing = {
   token: string;
@@ -69,8 +67,6 @@ export type Thing = {
   removed: boolean;
   /** It was in a quote that they brought back to the form: it is a draft again. */
   returned: boolean;
-  /** When the phone deleted the sent copy of what its page has in the form again. Null while the phone has it. */
-  back: number | null;
   /** They chose to go on without this voice: what the quote has to carry for that to be fine. */
   without: string[] | null;
   /** Its page closed while it was being saved for the first time. */
@@ -139,7 +135,7 @@ export class Ledger {
   }
   captured(token: string, page: Page, early = !this.hasRead(page)) {
     const facts = new Set<Fact>(early ? ["early"] : []);
-    this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, back: null, without: null, unfinished: false, unread: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
+    this.things.set(token, { token, at: this.browser().clock.now, page, stored: null, warned: kind(token) === "voz" && this.warnedVoices.has(page.recorder), removed: false, returned: false, without: null, unfinished: false, unread: false, taps: 0, seenMade: false, tapsAgain: 0, heldBy: new Set([page]), writtenIn: new Set([page]), savedIn: new Map(), replaced: null, facts, gone: null });
   }
 
   private each(tokens: Iterable<string>, change: (thing: Thing) => void) {
@@ -241,10 +237,7 @@ export class Ledger {
     const authors = new Set([...saved].flatMap((token) => this.things.get(token)?.page ?? []));
     const { tab } = by as Page;
     const since = (p: Page) => Math.min(p.opened, this.emptied.get(p.tab) ?? Infinity);
-    this.each(now.keys(), (t) => {
-      t.replaced = null;
-      t.back = null;
-    });
+    this.each(now.keys(), (t) => void (t.replaced = null));
     this.each(tokensIn([...this.browser().disk.records.values()]), (t) => {
       t.stored ??= this.browser().clock.now;
       t.warned = false;
@@ -254,10 +247,7 @@ export class Ledger {
     for (const [token, kind] of this.before) {
       if (now.has(token)) continue;
       this.each([token], (t) => {
-        if (kind === "other") {
-          if (page && its.has(token)) t.back = clock.now;
-          return;
-        }
+        if (kind === "other") return;
         const unseen = [...(page && !its.has(token) ? [page] : []), ...[...authors].filter((author) => !t.writtenIn.has(author))];
         if (unseen.some((p) => [...t.savedIn].some(([other, at]) => other !== p.tab && since(p) <= at))) t.replaced = kind;
       });
@@ -350,7 +340,6 @@ export class Ledger {
       const reading = t.facts.has("unread") && !(page.shown.route === "/nueva" && this.hasRead(page)) && clock.now - page.readingSince < SLOW_READ_MS;
       if (reading && t.page === page && kind(t.token) === "muro" && held.has(t.token) && !t.stored) t.unread = true;
       if ((busy || (unanswered && media && !t.facts.has("refused"))) && recent && saving && !t.stored) t.unfinished = true;
-      if (busy && held.has(t.token) && t.back !== null && clock.now - t.back < SAVING_MS) t.facts.add("between two copies");
     }
     this.closedSheets.delete(page);
   }

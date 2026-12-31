@@ -1,8 +1,8 @@
-import { hasUnseen, idOf, inSlot, savedAtOf, slotsOf, type Slot } from "@/components/new-quote/draft-slots";
+import { hasUnseen, idOf, inSlot, savedAtOf, slotsOf, type DraftRecord, type Slot } from "@/components/new-quote/draft-slots";
 import { addLeftOut, NONE_LEFT_OUT, photoNotice, type LeftOut } from "@/components/new-quote/photo-notice";
 import { noteUnfinished, readFinished } from "@/components/new-quote/unfinished";
 import { change, readAll, write } from "@/lib/client/local-db";
-import { forgetBackup, hasBackup, type DraftKeys } from "@/lib/client/outbox";
+import { forgetBackup, getUnsaved, giveBack, hasBackup, type DraftKeys, type Shipment } from "@/lib/client/outbox";
 
 /** A photo ready to send, with its preview. */
 export type Photo = { file: File; url: string };
@@ -519,6 +519,39 @@ export async function openOtherDraft(slot: string, isFree: () => boolean): Promi
   }
   listOthers(slots);
   return draft;
+}
+
+/**
+ * A refused shipment goes back to being a draft, in a slot of its own, and from there to the form. `isFree` is asked once
+ * the phone answers. `form`: it goes there. `apart`: it is saved, as another draft. `kept`: nothing changed, it is still a
+ * shipment. `unsaved`: neither, and the shipment is not on the phone either.
+ */
+export async function returnToDraft(shipment: Omit<Shipment, "createdAt">, isFree: () => boolean): Promise<"form" | "apart" | "kept" | "unsaved"> {
+  const business = owner;
+  // The draft being read is about to take the form.
+  if (!business || draftReadState() === "reading") return "kept";
+  const [slot, savedAt] = [crypto.randomUUID(), Date.now()];
+  const fields = new Map<string, DraftRecord>();
+  for (const f of FIELDS) {
+    const value = shipment[f];
+    if (Array.isArray(value) ? value.length > 0 : value) fields.set(f, { savedAt, value, id: crypto.randomUUID() });
+  }
+  const of = Object.fromEntries([...fields].map(([f, { id }]) => [f, id]));
+  fields.set("key", { savedAt, value: { key: shipment.key, of } });
+  const saved = await giveBack(shipment.id, [...fields].map(([f, record]) => [`draft/${business}/${inSlot(slot, f)}`, record]));
+  if (owner !== business) return "kept";
+  if (!saved) return isFree() && getUnsaved().some((i) => i.id === shipment.id) ? "unsaved" : "kept";
+  const free = isFree() && draftReadState() !== "reading";
+  if (free) {
+    keepKey(shipment);
+    takeSlot(slot, fields);
+    stored = EMPTY;
+    versions = {};
+    handedTo = null;
+    draftRestored();
+  }
+  void findOtherDrafts();
+  return free ? "form" : "apart";
 }
 
 /** Deletes another draft, as it was shown: what its tab has saved since stays. */

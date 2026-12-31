@@ -100,7 +100,7 @@ const isAboutAccount = (status: number) => [401, 409].includes(status);
 
 function update(next: Pending[]) {
   items = next;
-  visible = items.filter((i) => i.id !== foreground);
+  visible = items.filter((i) => i.id !== foreground && !gone.has(i.id));
   const only = items.filter((i) => i.unsaved);
   unsaved = only.length > 0 ? only : NONE;
   listeners.forEach((notify) => notify());
@@ -269,6 +269,30 @@ export async function discard(id: string): Promise<void> {
     () => {}
   );
   update(items.filter((i) => i.id !== id));
+}
+
+/**
+ * A refused shipment goes back to being a draft. The write that saves that draft, given as what goes under each key, also
+ * deletes the shipment and the draft it came from: either all of it happens or nothing changes, on the phone or here.
+ */
+export async function giveBack(id: string, draft: [key: string, value: unknown][]): Promise<boolean> {
+  if (!owner) return false;
+  const keys = [recordKey(owner, id), failureKey(owner, id)];
+  // Out of the list while the phone answers, so it is not sent or discarded halfway.
+  gone.add(id);
+  update(items);
+  const backup = backups.get(id);
+  try {
+    await changeSaved("", (saved) => [...draft, ...[...keys, ...(backup?.(saved) ?? [])].map((k): [string, undefined] => [k, undefined])]);
+  } catch {
+    gone.delete(id);
+    update(items);
+    return false;
+  }
+  forgetBackup(id);
+  backup?.deleted?.();
+  update(items.filter((i) => i.id !== id));
+  return true;
 }
 
 /** One attempt without the voice note, because the person said so. It is saved first: a resend after a reload does the same. */

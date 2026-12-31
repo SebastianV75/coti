@@ -12,22 +12,10 @@ export type KnownError = {
   loses: (thing: Thing, browser: Browser) => boolean;
 };
 
-export const KNOWN_ERRORS: readonly KnownError[] = [
-  // A sent quote that goes back to the form: the phone deletes it before it saves its photos and its voice as a draft.
-  { issue: 189, loses: ({ facts }) => facts.has("between two copies") },
-];
+export const KNOWN_ERRORS: readonly KnownError[] = [];
 
 /** The shortest sequence found for each one, by issue. */
-export const EXAMPLES: Record<number, Sequence> = {
-  189: {
-    number: 840, phone: true, slowStorage: true, slowSignal: false,
-    steps: [
-      { tab: 0, wait: 12000, seed: 1443238897, answer: "works", kind: "photos" },
-      { tab: 0, wait: 1352, seed: 319858353, answer: 400, kind: "generate" },
-      { tab: 0, wait: 500, seed: 1287316024, answer: "works", kind: "reload" },
-    ],
-  },
-};
+export const EXAMPLES: Record<number, Sequence> = {};
 
 /** Errors already fixed that chance hardly ever finds, because they need two tabs with the same draft. */
 export const FIXED: Record<string, Sequence> = {

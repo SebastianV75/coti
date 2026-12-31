@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { CloudUploadIcon, TriangleAlertIcon } from "lucide-react";
-import { keepKey, type Draft } from "@/components/new-quote/capture";
+import type { Draft } from "@/components/new-quote/capture";
 import { skipVoiceOf } from "@/components/new-quote/useGenerate";
 import ConfirmDiscard from "@/components/new-quote/ConfirmDiscard";
 import { deliver, deliverWithoutVoice, discard, flush, getNonePending, getPending, subscribePending, type Pending } from "@/lib/client/outbox";
@@ -30,7 +30,7 @@ export default function PendingQuotes({
 }: {
   /** The form is free: something that the server did not accept can go back to it. */
   canEdit: boolean;
-  onEdit: (draft: Draft) => void;
+  onEdit: (item: Pending) => void;
   ref: React.Ref<HTMLDivElement>;
 }) {
   const pending = useSyncExternalStore(subscribePending, getPending, getNonePending);
@@ -92,10 +92,8 @@ export default function PendingQuotes({
                     size="sm"
                     className="h-11"
                     onClick={() => {
-                      keepKey(item);
                       if (item.withoutVoice) skipVoiceOf(item.key);
                       onEdit(item);
-                      void discard(id);
                     }}
                   >
                     Volver a editar
