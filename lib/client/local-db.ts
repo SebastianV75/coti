@@ -105,17 +105,6 @@ function save(work: (store: IDBObjectStore) => () => Entries): Promise<void> {
   });
 }
 
-/** Deletes the key only if what it has now is `same`, in one step: another form may be writing there. */
-export function removeIf(key: string, same: (value: unknown) => boolean): Promise<void> {
-  return transaction("readwrite", (store) => {
-    const current = store.get(key);
-    current.onsuccess = () => {
-      if (same(current.result)) store.delete(key);
-    };
-    return () => undefined;
-  });
-}
-
 const startingWith = (prefix: string) => IDBKeyRange.bound(prefix, `${prefix}\uffff`);
 
 /** Asks for everything under `prefix`, without the prefix. What it returns gives it once the phone has answered. */

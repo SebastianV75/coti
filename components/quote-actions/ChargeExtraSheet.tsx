@@ -88,13 +88,13 @@ export default function ChargeExtraSheet({
   const [taken, setTaken] = useState(false);
 
   const form = `quote/${quote.id}/extra`;
-  useUnsaved<ExtraDraft>(user, form, hasText(draft) ? draft : undefined, isExtraDraft, (saved) => {
-    // They were faster than the phone, or the one that was left did get saved.
-    const left = stillToSave(saved, extras);
-    if (hasText(draft) || !hasText(left)) return;
-    setDraft(left);
+  // Not the one that did get saved.
+  const isLeft = (saved: unknown): saved is ExtraDraft => isExtraDraft(saved) && hasText(stillToSave(saved, extras));
+  const recover = (saved: ExtraDraft) => {
+    setDraft(stillToSave(saved, extras));
     setRecovered(true);
-  });
+  };
+  const { others } = useUnsaved<ExtraDraft>(user, form, hasText(draft) ? draft : undefined, isLeft, recover, { apart: true, turn: open });
 
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -102,7 +102,7 @@ export default function ChargeExtraSheet({
     if (open) {
       setProblem(null);
       setToSend(null);
-      setDraft(taken ? another(draft) : stillToSave(draft, extras));
+      setDraft(stillToSave(taken ? another(draft) : draft, extras));
       if (taken) setFailed(false);
       setTaken(false);
     }
@@ -234,12 +234,13 @@ export default function ChargeExtraSheet({
             </SheetHeader>
             <form onSubmit={submit} noValidate aria-label="Cobrar un extra" className="flex flex-col gap-4">
               {/* While it saves the fields are read only: what is written then would be cleared with what was saved. */}
-              {(recovered || before) && (
+              {(recovered || before || others > 0) && (
                 <Alert role="status" className="flex items-center gap-2.5">
                   <HistoryIcon className="shrink-0" />
                   <AlertDescription className="min-w-0 flex-1 text-foreground">
                     {recovered && <b className="font-semibold">Extra recuperado.</b>}{" "}
-                    {before ? `Ya habías guardado uno de ${money2(before.total)}. Este sería otro.` : "Todavía no lo guardas."}
+                    {before ? `Ya habías guardado uno de ${money2(before.total)}. Este sería otro.` : recovered && "Todavía no lo guardas."}{" "}
+                    {others > 0 && "Tienes otro extra sin guardar. Sale aquí cuando guardes o canceles este."}
                   </AlertDescription>
                 </Alert>
               )}

@@ -25,11 +25,16 @@ export function stillToSave(d: ExtraDraft, extras: readonly Pick<ClientExtra, "i
   const saved = extras.find((e) => e.id === d.id);
   if (!saved) return d;
   const same = saved.concept === cleanConcept(d.concept) && saved.total === round2(parseAmount(d.amount) ?? 0);
-  return same ? newDraft() : another(d);
+  return same ? newDraft() : stillToSave(another(d), extras);
 }
 
-/** What is written, as another extra than the one that has its id. */
-export const another = (d: ExtraDraft) => newDraft({ ...d, after: d.id });
+/**
+ * What is written, as another extra than the one that has its id. The new id comes from that one: two tabs that do this
+ * with the same draft have the same extra, and sending it from both does not charge it twice.
+ */
+export const another = (d: ExtraDraft): ExtraDraft => ({ ...d, id: nextId(d.id), after: d.id });
+/** A UUID with one more in its last 12 digits, which are chance. */
+const nextId = (id: string) => id.slice(0, -12) + ((parseInt(id.slice(-12), 16) + 1) % 2 ** 48).toString(16).padStart(12, "0");
 
 /** The one that was already saved, to say it before both are charged. A cancelled one is not charged. */
 export const savedBefore = <E extends Pick<ClientExtra, "id" | "state">>(d: ExtraDraft, extras: readonly E[]) =>

@@ -17,8 +17,6 @@ const isExtra = ({ token }: Thing) => token.startsWith("extra");
 const notKept = ({ facts, writtenIn, at }: Thing, { disk }: Browser) => facts.has("refused") || [...writtenIn].some((page) => (disk.failed.get(page) ?? 0) >= at);
 
 export const KNOWN_ERRORS: readonly KnownError[] = [
-  // Two tabs with the form of an extra of the same quote: one deletes what the other wrote.
-  { issue: 172, loses: (thing) => isExtra(thing) && thing.replaced === "unsaved" },
   // The form of an extra does not say that the phone is not keeping what is written.
   { issue: 183, loses: (thing, browser) => isExtra(thing) && !thing.stored && (thing.facts.has("unread") || notKept(thing, browser)) },
   // The phone does not save the draft and no screen says so: while recording, after leaving or on opening.
@@ -35,8 +33,6 @@ export const KNOWN_ERRORS: readonly KnownError[] = [
   // The phone could not save a quote already sent, and no screen says that closing loses it: neither while it is on its
   // way nor when the server refuses it.
   { issue: 186, loses: (thing, browser) => thing.facts.has("only in a sent quote") && notKept(thing, browser) },
-  // Writing an extra before the phone brings back the one left halfway saves the new one over it.
-  { issue: 187, loses: ({ facts }) => facts.has("written over") },
   // After "Borrar y cerrar sesión", while the server does not answer, the phone does not keep an extra that is written.
   { issue: 188, loses: (thing) => isExtra(thing) && !thing.stored && thing.facts.has("signing out") },
   // A sent quote that goes back to the form: the phone deletes it before it saves its photos and its voice as a draft.
@@ -45,14 +41,6 @@ export const KNOWN_ERRORS: readonly KnownError[] = [
 
 /** The shortest sequence found for each one, by issue. */
 export const EXAMPLES: Record<number, Sequence> = {
-  172: {
-    number: 124, phone: true, slowStorage: false, slowSignal: false,
-    steps: [
-      { tab: 0, wait: 500, seed: 855936324, answer: "works", kind: "extra" },
-      { tab: 1, wait: 500, seed: 1178691303, answer: "works", kind: "extra" },
-      { tab: 0, wait: 500, seed: 1430043382, answer: "works", kind: "extra" },
-    ],
-  },
   183: {
     number: 24, phone: false, slowStorage: false, slowSignal: false,
     steps: [
@@ -85,13 +73,6 @@ export const EXAMPLES: Record<number, Sequence> = {
       { tab: 0, wait: 500, seed: 1488883337, answer: "works", kind: "generate" },
       { tab: 0, wait: 500, seed: 1393064811, answer: "works", kind: "write" },
       { tab: 0, wait: 500, seed: 1496986187, answer: "works", kind: "reload" },
-    ],
-  },
-  187: {
-    number: 148, phone: true, slowStorage: true, slowSignal: false,
-    steps: [
-      { tab: 0, wait: 1500, seed: 76666609, answer: "works", kind: "extra" },
-      { tab: 1, wait: 500, seed: 1407323135, answer: "works", kind: "extra" },
     ],
   },
   188: {

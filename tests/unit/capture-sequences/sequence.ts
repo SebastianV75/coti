@@ -177,9 +177,17 @@ async function comeBack(browser: Browser, ledger: Ledger, log: string[], reopene
   if (![...ledger.things.keys()].some((t) => t.startsWith("extra"))) return ledger.recovered(seen);
   tab.open("/cotizacion/q1");
   await browser.wait(5000);
-  [...tab.page.document.querySelectorAll("button")].find((b) => b.textContent?.includes("Cobrar un extra"))?.click();
-  await browser.wait(5000);
-  tokensIn(extraFieldOf(tab.page)?.value, seen);
+  // The form shows one at a time, and says when there is another one: each one has to be seen in it.
+  for (let more = true; more; ) {
+    const { document } = tab.page;
+    const tap = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(name))?.click();
+    tap("Cobrar un extra");
+    await browser.wait(5000);
+    tokensIn(extraFieldOf(tab.page)?.value, seen);
+    more = [...document.querySelectorAll('[role="status"]')].some((s) => s.textContent?.includes("Tienes otro extra sin guardar"));
+    if (more) tap("Cancelar");
+    await browser.wait(1000);
+  }
   log.push(`${browser.clock.now} ${browser.server.quotes.length} quotes, ${[...seen].join()}`);
   return ledger.recovered(seen);
 }

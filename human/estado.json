@@ -40,6 +40,7 @@
     "151": { "grupo": "guardado", "frase": "Lo guardado en el teléfono ya no se esconde y la nota enviada no vuelve" },
     "154": { "grupo": "extras", "frase": "El cliente ve y acepta cada extra en su mismo link" },
     "171": { "grupo": "extras", "frase": "El contratista cobra un extra desde la cotización aceptada y ve el saldo nuevo antes de mandarlo" },
+    "192": { "grupo": "guardado", "frase": "Un extra a medio escribir ya no se borra por escribir otro o por usar dos pestañas" },
     "193": { "grupo": "guardado", "frase": "Si el contratista captura dos trabajos en dos pestañas, los dos siguen ahí, y mandar uno no borra el otro ni lo cotiza dos veces" }
   },
   "ramas": {

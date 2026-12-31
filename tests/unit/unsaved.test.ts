@@ -18,7 +18,6 @@ vi.mock("@/lib/client/local-db", () => ({
       else disk.set(prefix + k, v);
     }
   },
-  removeIf: async (key: string, same: (value: unknown) => boolean) => void (same(disk.get(key)) && disk.delete(key)),
   readAll: async (prefix: string) => [...disk].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]),
 }));
 
@@ -56,8 +55,11 @@ describe("what was typed and not saved", () => {
     await keepUnsaved("u1", "quote/q1/extra", "Contactos");
     await forgetSaved("u1", "quote/q1/extra", "Muro");
     expect((await readUnsaved("u1")).get("quote/q1/extra")).toBe("Contactos");
+    // It may be apart, next to one that another tab left.
+    disk.set("unsaved/u1/quote/q1/extra#1", { savedAt: Date.now(), shape: 1, text: "Contactos" });
+    disk.set("unsaved/u1/quote/q1/extra#2", { savedAt: Date.now(), shape: 1, text: "Barda" });
     await forgetSaved("u1", "quote/q1/extra", "Contactos");
-    expect(disk.size).toBe(0);
+    expect([...disk.keys()]).toEqual(["unsaved/u1/quote/q1/extra#2"]);
   });
 
   it("deleting it on signing out leaves the work of the others, and what is on screen is not kept again", async () => {
