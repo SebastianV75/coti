@@ -1094,11 +1094,15 @@ describe("from the draft to the outbox", () => {
     refuses = (k) => k.startsWith("outbox/");
     server.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const { key } = await generate(modules, draft);
-    await modules.capture.saveCapture({ note: "Otro trabajo" });
-    expect(disk.has("draft/b1/photos")).toBe(false);
+    await modules.capture.saveCapture({ ...modules.capture.EMPTY, note: "Otro trabajo" });
+    // The phone only has the sent one as that draft: the next job goes to another place, and it is not listed as one more.
+    expect(disk.get("draft/b1/photos")).toMatchObject({ value: [photo] });
+    await modules.capture.findOtherDrafts();
+    expect(modules.capture.getOtherDrafts()).toEqual([]);
     server.mockResolvedValueOnce(ready(key));
     await modules.outbox.deliver(key);
-    expect(disk.get("draft/b1/note")).toMatchObject({ value: "Otro trabajo" });
+    const drafts = [...disk].filter(([k]) => /^draft\/.*(photos|audio|note)$/.test(k)).map(([, record]) => (record as { value: unknown }).value);
+    expect(drafts).toEqual(["Otro trabajo"]);
   });
 
   it("a change of input gets another key; the same thing captured again later is another job", async () => {

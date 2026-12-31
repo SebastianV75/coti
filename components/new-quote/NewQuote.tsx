@@ -14,6 +14,7 @@ import NoteStep from "@/components/new-quote/NoteStep";
 import VoiceStep from "@/components/new-quote/VoiceStep";
 import {
   afterWord,
+  captureScreen,
   discardOtherDraft,
   draftReadState,
   draftRestored,
@@ -23,11 +24,13 @@ import {
   getNoOtherDrafts,
   getOtherDrafts,
   joinNotes,
+  isDraftUnsaved,
   keepDraftUnread,
   openOtherDraft,
   readCapture,
   readDraft,
   saveCapture,
+  subscribeDraftUnsaved,
   subscribeOtherDrafts,
   type Draft,
   type OtherDraft,
@@ -64,7 +67,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   });
   const [checkingDraft, setCheckingDraft] = useState(false);
   // This phone does not let the draft be saved (private mode, no space left).
-  const [unsaved, setUnsaved] = useState(false);
+  const unsaved = useSyncExternalStore(subscribeDraftUnsaved, isDraftUnsaved, () => false);
   const [loadingExample, setLoadingExample] = useState(false);
   const [exampleError, setExampleError] = useState(false);
 
@@ -76,8 +79,10 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
+    captureScreen(true);
     return () => {
       mountedRef.current = false;
+      captureScreen(false);
     };
   }, []);
 
@@ -106,7 +111,6 @@ export default function NewQuote({ business, initialExample }: { business: strin
     setExample(false);
     photoState.removeNotice();
     setRecovered(false);
-    setUnsaved(false);
   };
 
   /** Empties what was handed over and keeps the rest: on desktop the next job may already be in the form. */
@@ -177,6 +181,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
       (draft) => {
         if (!mountedRef.current) {
           if (draft) keepDraftUnread();
+          void saveCapture({});
           return;
         }
         if (draft && (retry ? !canLoadDraftRef.current : draft.audio !== null && hasVoiceRef.current)) {
@@ -194,7 +199,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
         setRecovered(true);
       },
       () => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current) return void saveCapture({});
         setDraftState("failed");
         setCheckingDraft(false);
       }
@@ -348,9 +353,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             example: example && !given?.example,
             ...(recording ? {} : { audio: sameVoice ? null : audio, audioUrl: sameVoice ? null : audioUrl }),
           }
-    ).then((ok) => {
-      if (draftReadState() === "ok" || draftReadState() === "unasked") setUnsaved(!ok);
-    });
+    );
   }, [handedOff, given, photos, audio, audioUrl, seconds, note, example, recording, draftState]);
 
   // On phones, with something loaded, "Generar" stays stuck to the bottom while the form is filled in.
@@ -397,7 +400,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />
             <AlertDescription>
-              {hasCaptured
+              {hasCaptured || recording
                 ? "Este teléfono no dejó revisar si tenías un borrador guardado. Lo que captures aquí no borra el anterior, pero no se guarda si cierras Coti."
                 : "Este teléfono no dejó revisar si tenías un borrador guardado. Si capturas otro trabajo, no se borra el anterior."}
               {canLoadDraft && (
@@ -427,7 +430,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
             </AlertDescription>
           </Alert>
         )}
-        {unsaved && draftState !== "failed" && draftState !== "waiting" && ready && !handedOff && (
+        {unsaved && draftState !== "failed" && draftState !== "waiting" && (ready || recording) && !handedOff && (
           <Alert variant="warning" className="animate-rise">
             <TriangleAlertIcon />
             <AlertDescription>Este teléfono no dejó guardar el borrador. No cierres Coti hasta generar la cotización.</AlertDescription>

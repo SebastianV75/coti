@@ -165,9 +165,11 @@ export async function readFinished(business: string): Promise<[key: string, valu
   if (changed.size === 0) settle(timesOf(left));
   else {
     let done = new Set<string>();
-    // The page that noted it may still be open: with what is noted, and saved, by the time the phone gets to it.
+    // The page that noted it may still be open: with what is noted, and saved, by the time the phone gets to it. What
+    // was noted since by another page, or in another slot, is not left halfway: that page is going to save it.
+    const wasLeft = (one: Unfinished) => left.some((l) => l.page === one.page && l.slot === one.slot);
     void changeSaved("draft/", (now) => {
-      const still = alive(loadOf(business));
+      const still = alive(loadOf(business)).filter(wasLeft);
       done = timesOf(still);
       return [...completed(business, now, still).changed];
     }).then(

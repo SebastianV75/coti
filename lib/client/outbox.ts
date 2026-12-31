@@ -72,6 +72,7 @@ let foreground: string | null = null;
 /** That screen, while it follows the work. */
 let onProgress: ((progress: AgentProgress) => void) | null = null;
 let visible: Pending[] = NONE;
+let unsaved: Pending[] = NONE;
 let onReady: ((quote: Quote) => void) | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
@@ -100,6 +101,8 @@ const isAboutAccount = (status: number) => [401, 409].includes(status);
 function update(next: Pending[]) {
   items = next;
   visible = items.filter((i) => i.id !== foreground);
+  const only = items.filter((i) => i.unsaved);
+  unsaved = only.length > 0 ? only : NONE;
   listeners.forEach((notify) => notify());
 }
 const change = (id: string, changes: Partial<Pending>) =>
@@ -112,6 +115,8 @@ export const subscribePending = (notify: () => void) => {
 /** The ones waiting, without the one the new quote screen is showing. */
 export const getPending = () => visible;
 export const getNonePending = () => NONE;
+/** The ones the phone did not let be saved, also the one the new quote screen is showing. */
+export const getUnsaved = () => unsaved;
 
 const recordKey = (business: string, id: string) => `outbox/${business}/${id}`;
 /**
@@ -206,6 +211,8 @@ async function load(business: string): Promise<boolean> {
 
 /** Something else is going to be saved over that draft: deleting the shipment must not delete the new one. */
 export const forgetBackup = (id: string) => void backups.delete(id);
+/** The draft it comes from is still on the phone: the shipment is not saved. */
+export const hasBackup = (id: string) => backups.has(id);
 
 /**
  * Sends what the new quote screen just captured. Without signal it stays waiting. `draftKeys`: the draft it comes from,

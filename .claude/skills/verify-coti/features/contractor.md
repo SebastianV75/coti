@@ -26,6 +26,7 @@ Signed in, unless it says otherwise. "Walk" is the capture that `scripts/verify.
 | Server failure | `/nueva` when `POST /api/quotes` fails | The reason next to the button; nothing typed is lost | 4-01 | `new-quote`, `fluidity` |
 | Voice note not heard | `/nueva` with a recording, when Groq fails | The reason next to the button and the recording still there; with text or photos, "Seguir sin la nota de voz" | – | `new-quote` |
 | Two jobs in two tabs | `/nueva` in two tabs, each with its own job; close both and open `/nueva` | The last one in the form and the other one in "Tienes otro borrador guardado en este teléfono", which can be opened once the form is free | – | `new-quote` |
+| The phone does not save | `/nueva` with IndexedDB failing; record, leave to another screen, or generate | "Este teléfono no dejó guardar el borrador" next to the form, also while recording, and in the strip of the other screens with "Revisar". For a quote on its way, the strip says "no cierres Coti" also while another one is made. With a slow IndexedDB, what is written while the draft is read shows the notice one second after `/nueva` starts, and not before | – | `new-quote` |
 | No signal | `/nueva` offline → Generar cotización | "Pendiente de mandar"; it goes out on its own when the signal returns | 4-02 | `new-quote`, `errors` |
 
 Tests are `e2e/<name>.spec.ts`. On desktop, `sidebar` covers the navigation; `a11y` and `console` go through every main page.

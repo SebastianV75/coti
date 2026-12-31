@@ -1,3 +1,4 @@
+import { OPEN_TIMEOUT_MS } from "@/lib/client/local-db";
 import type { Clock, Rng } from "./clock";
 
 /**
@@ -191,6 +192,8 @@ export class Disk {
   /** When the phone last did not save something of each page. `Infinity` while it has not even answered it. */
   readonly failed = new Map<Client, number>();
   private readonly lastDone = new Map<Client, number>();
+  /** Since when each page waits for the phone to open. It is the first time it asked, until it opens. */
+  private readonly waiting = new Map<Client, number>();
   private created = false;
   private readonly opening = new Set<Client>();
   private connections: { open: boolean }[] = [];
@@ -241,6 +244,9 @@ export class Disk {
   isBusy = (client: Client) =>
     this.opening.has(client) || this.transactions.some((t) => t.client === client) || this.clock.now - (this.lastDone.get(client) ?? -Infinity) < 100;
 
+  /** Whether `client` asked the phone to open, had no answer and has not given up yet. After the first time it knows. */
+  isUnanswered = (client: Client) => this.clock.now - (this.waiting.get(client) ?? -Infinity) < OPEN_TIMEOUT_MS;
+
   /** The ones that write wait for their turn, also those of other tabs. */
   next(done?: Transaction) {
     if (done) {
@@ -261,9 +267,11 @@ export class Disk {
           const request = new FakeRequest();
           const hangs = !this.answers;
           this.opening.add(client);
+          if (!this.waiting.has(client)) this.waiting.set(client, this.clock.now);
           this.clock.after(this.delay(), () => {
             this.opening.delete(client);
             if (hangs || !this.answers) return void this.failed.set(client, Infinity);
+            this.waiting.delete(client);
             if (!client.alive) return;
             if (this.failed.get(client) === Infinity) this.failed.set(client, this.clock.now);
             const connection = { open: true };

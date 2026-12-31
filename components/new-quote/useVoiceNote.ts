@@ -38,6 +38,12 @@ export function useVoiceNote({
     live.current = { audio, audioUrl, recording };
   }, [audio, audioUrl, recording]);
 
+  /** A note that came from the phone or the outbox and is not on the screen yet: the button still says "Grabar nota de voz". */
+  const arriving = useRef(false);
+  useEffect(() => {
+    arriving.current = false;
+  }, [audio, audioUrl]);
+
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -88,6 +94,8 @@ export function useVoiceNote({
   };
 
   const record = async () => {
+    // Recording now would replace a note the person has not seen.
+    if (arriving.current) return;
     // A second tap while the phone asks cancels it: whoever does not want to answer can still send the rest.
     // A double tap counts as one, both to ask and to cancel.
     if (Date.now() - tappedAt.current < DOUBLE_TAP_MS) return;
@@ -176,6 +184,7 @@ export function useVoiceNote({
   /** The example's note or one that comes back from the outbox: a permission answered later must not record over it. */
   const loadSaved = (blob: Blob, durationSeconds: number) => {
     cancelRequest();
+    arriving.current = true;
     load(blob, durationSeconds);
   };
 
@@ -199,6 +208,7 @@ export function useVoiceNote({
 
   const erase = () => {
     cancelRequest();
+    arriving.current = false;
     setError(null);
     releaseUrl();
     setAudio(null);

@@ -2,12 +2,13 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { CloudUploadIcon, WifiOffIcon } from "lucide-react";
+import { CloudUploadIcon, TriangleAlertIcon, WifiOffIcon } from "lucide-react";
 import { toast } from "sonner";
 import AppLink from "@/components/AppLink";
 import Container from "@/components/Container";
+import { isDraftUnsaved, subscribeDraftUnsaved } from "@/components/new-quote/capture";
 import { readFinished } from "@/components/new-quote/unfinished";
-import { getNonePending, getPending, openOutbox, subscribePending } from "@/lib/client/outbox";
+import { getNonePending, getPending, getUnsaved, openOutbox, subscribePending } from "@/lib/client/outbox";
 import { useRefresh } from "@/lib/client/refresh";
 import { money2 } from "@/lib/format";
 
@@ -33,6 +34,8 @@ export default function Offline({ business }: { business?: string }) {
     () => true
   );
   const pending = useSyncExternalStore(subscribePending, getPending, getNonePending);
+  const unsaved = useSyncExternalStore(subscribePending, getUnsaved, getNonePending);
+  const draftUnsaved = useSyncExternalStore(subscribeDraftUnsaved, isDraftUnsaved, () => false);
   const capturing = usePathname() === "/nueva";
   const router = useRouter();
   const refresh = useRefresh();
@@ -60,15 +63,25 @@ export default function Offline({ business }: { business?: string }) {
   const quotes = count === 1 ? "1 cotización" : `${count} cotizaciones`;
   // On /nueva each one already has its notice, with what can be done.
   const showPending = count > 0 && !capturing;
+  const atRisk = !business
+    ? null
+    : capturing
+      ? // Also the ones with a notice: on phones it is hidden while another quote is being put together, and once it is ready.
+        unsaved.length > 0 && `Este teléfono no dejó guardar ${unsaved.length === 1 ? "la cotización" : "las cotizaciones"}: no cierres Coti.`
+      : draftUnsaved
+        ? "Este teléfono no dejó guardar el borrador. No cierres Coti hasta generar la cotización."
+        : unsaved.length > 0 && `Este teléfono no dejó ${count === 1 ? "guardarla" : "guardar todo"}: no cierres Coti.`;
   const sending = pending.some((p) => p.sending);
   // The ones the server turned down do not go out on their own.
   const toReview = pending.some((p) => p.failure && !p.failure.retryAt);
   return (
     <div role="status" aria-live="polite">
-      {(!online || showPending) && (
+      {(!online || showPending || atRisk) && (
         <div className="animate-fade-in border-t bg-warning-soft text-warning">
           <Container className="type-body-sm flex items-center gap-2 py-2">
-            {online ? (
+            {atRisk ? (
+              <TriangleAlertIcon aria-hidden className="size-4 shrink-0" />
+            ) : online ? (
               <CloudUploadIcon aria-hidden className="size-4 shrink-0" />
             ) : (
               <WifiOffIcon aria-hidden className="size-4 shrink-0" />
@@ -83,11 +96,12 @@ export default function Offline({ business }: { business?: string }) {
                   : toReview
                     ? `Tienes ${quotes} por mandar.`
                     : `Tienes ${quotes} por mandar: ${count === 1 ? "sale sola" : "salen solas"} cuando vuelva.`
-                : capturing
-                  ? "Captura y genera: se manda sola cuando vuelva."
-                  : "Lo que llenes sigue aquí; guárdalo cuando vuelva."}
+                : !atRisk &&
+                  (capturing ? "Captura y genera: se manda sola cuando vuelva." : "Lo que llenes sigue aquí; guárdalo cuando vuelva.")}
+              {showPending && atRisk && " "}
+              {atRisk}
             </span>
-            {showPending && (
+            {!capturing && (showPending || atRisk) && (
               <AppLink href="/nueva" className="hit-44 inline-flex min-h-6 shrink-0 items-center font-semibold underline underline-offset-3">
                 Revisar
               </AppLink>

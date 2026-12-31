@@ -5,7 +5,7 @@
 
 const STORE = "captures";
 /** Safari sometimes never answers when opening the database. */
-const OPEN_TIMEOUT_MS = 3000;
+export const OPEN_TIMEOUT_MS = 3000;
 
 let database: Promise<IDBDatabase> | null = null;
 

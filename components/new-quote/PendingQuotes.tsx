@@ -56,10 +56,10 @@ export default function PendingQuotes({
                     {passing
                       ? `${item.failure?.message} Se vuelve a mandar sola; ya puedes capturar otra.`
                       : "No hubo conexión con Coti. Se manda sola cuando vuelva la señal; ya puedes capturar otra."}
-                    {unsaved && " Este teléfono no dejó guardarla: no cierres Coti."}
                   </span>
                 )
               )}
+              {unsaved && <span>Este teléfono no dejó guardarla: no cierres Coti.</span>}
               <span className="mt-2 flex flex-wrap gap-2">
                 {/* Busy and not disabled: the focus stays on it while it sends. */}
                 <Button
