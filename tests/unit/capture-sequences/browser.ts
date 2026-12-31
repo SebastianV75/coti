@@ -108,7 +108,7 @@ export class Page implements Client {
   recorder: Recorder | null = null;
   started: Started | null = null;
   shown: Shown;
-  /** When `/nueva` last began to run in this page, and with it to read the draft of the phone. */
+  /** When `/nueva` first ran in this page, and with it began to read the draft of the phone. Coming back does not begin again. */
   readingSince = -Infinity;
   private readonly cancels = new Map<number, () => void>();
   private timers = 0;
@@ -172,7 +172,7 @@ export class Page implements Client {
           this.browser.onLeave(this);
           // The next screen asks for them again.
           this.browser.disk.answered.delete(this);
-          if (route === "/nueva") this.readingSince = this.browser.clock.now;
+          if (route === "/nueva" && this.readingSince === -Infinity) this.readingSince = this.browser.clock.now;
         }
         this.started!.show((this.shown = { route, extras: this.browser.server.clientExtras() }));
       });
