@@ -102,7 +102,12 @@ function setOnlyHere(next: boolean) {
  */
 export const SLOW_READ_MS = 1000;
 let slowRead = false;
-const tellIfOnlyHere = () => setOnlyHere(liveDraft().unsaved && (draftRead !== "reading" || slowRead));
+/** Once told, it stays until the phone confirms the save or nothing is captured: `stored` is filled in before it answers. */
+function tellIfOnlyHere() {
+  const { draft, unsaved } = liveDraft();
+  if (!draft || (!unsaved && saving.size === 0)) setOnlyHere(false);
+  else if (unsaved && (draftRead !== "reading" || slowRead)) setOnlyHere(true);
+}
 
 /** The shipment that took the draft. Until something else is captured, what the phone has under `draft/` is its backup. */
 let handedTo: { id: string; input: Input } | null = null;
@@ -299,6 +304,8 @@ async function save(changes: Partial<Capture>): Promise<boolean> {
   if (!owner) return true;
   if (draftRead !== "ok" && draftRead !== "unasked") {
     if (!left || draftRead === "reading" || isEmpty(capture)) return isEmpty(capture);
+    // The phone has just failed to answer: this save may not be answered either.
+    if (draftRead === "failed") setOnlyHere(true);
     keepApart();
   }
   if (handedTo) {
