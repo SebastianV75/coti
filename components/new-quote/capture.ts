@@ -522,11 +522,16 @@ export async function openOtherDraft(slot: string, isFree: () => boolean): Promi
 }
 
 /**
- * A refused shipment goes back to being a draft, in a slot of its own, and from there to the form. `isFree` is asked once
- * the phone answers. `form`: it goes there. `apart`: it is saved, as another draft. `kept`: nothing changed, it is still a
- * shipment. `unsaved`: neither, and the shipment is not on the phone either.
+ * A refused shipment goes back to being a draft, in a slot of its own, and from there to the form. `isFree` and `isOpen`
+ * (its screen was not left) are asked once the phone answers. `form`: it goes there. `apart`: it is saved, for the next
+ * screen that opens or as another draft. `kept`: nothing changed, it is still a shipment. `unsaved`: neither, and the
+ * shipment is not on the phone either.
  */
-export async function returnToDraft(shipment: Omit<Shipment, "createdAt">, isFree: () => boolean): Promise<"form" | "apart" | "kept" | "unsaved"> {
+export async function returnToDraft(
+  shipment: Omit<Shipment, "createdAt">,
+  isFree: () => boolean,
+  isOpen: () => boolean
+): Promise<"form" | "apart" | "kept" | "unsaved"> {
   const business = owner;
   // The draft being read is about to take the form.
   if (!business || draftReadState() === "reading") return "kept";
@@ -540,9 +545,12 @@ export async function returnToDraft(shipment: Omit<Shipment, "createdAt">, isFre
   fields.set("key", { savedAt, value: { key: shipment.key, of } });
   const saved = await giveBack(shipment.id, [...fields].map(([f, record]) => [`draft/${business}/${inSlot(slot, f)}`, record]));
   if (owner !== business) return "kept";
-  if (!saved) return isFree() && getUnsaved().some((i) => i.id === shipment.id) ? "unsaved" : "kept";
+  if (!saved) return isOpen() && isFree() && getUnsaved().some((i) => i.id === shipment.id) ? "unsaved" : "kept";
   const free = isFree() && draftReadState() !== "reading";
-  if (free) {
+  const toForm = free && isOpen();
+  // The screen was left with nothing else captured: the next one reads the phone, as when the page is opened.
+  const toNext = free && left && isEmpty(capture);
+  if (toForm || toNext) {
     keepKey(shipment);
     takeSlot(slot, fields);
     stored = EMPTY;
@@ -551,7 +559,8 @@ export async function returnToDraft(shipment: Omit<Shipment, "createdAt">, isFre
     draftRestored();
   }
   void findOtherDrafts();
-  return free ? "form" : "apart";
+  if (toNext) [restored, draftRead] = [false, "unasked"];
+  return toForm ? "form" : "apart";
 }
 
 /** Deletes another draft, as it was shown: what its tab has saved since stays. */

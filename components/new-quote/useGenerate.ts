@@ -159,10 +159,10 @@ export function useGenerate({
       onQueued(draft);
     };
     // The form may already have something else: the one that failed stays in its notice, with its photos and its voice note.
-    const unchanged = () => mounted.current && latest.current === signature;
+    const unchanged = () => latest.current === signature;
     if (waits || !unchanged()) return queued();
     // The server answered that it cannot: it goes back to being the draft on screen, and the phone's copy is that draft.
-    const back = await returnToDraft({ ...draft, id: key, key }, unchanged);
+    const back = await returnToDraft({ ...draft, id: key, key }, unchanged, () => mounted.current);
     if (!mounted.current) return;
     if (back === "kept") return queued();
     if (back === "unsaved") {

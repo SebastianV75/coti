@@ -392,6 +392,45 @@ describe("“Volver a editar” on a slow phone", () => {
   }, 60_000);
 });
 
+describe("leaving the screen before the phone answers", () => {
+  it.each([
+    ["after the refusal", async () => {
+      await photos(1);
+      await write("Pintar la barda");
+      browser.network.answer = 400;
+      await tap("Generar cotización", 0);
+      browser.disk.slow = true;
+      await until(() => browser.network.flights.length === 0);
+      await browser.wait(5);
+    }],
+    ["after “Volver a editar”", async () => {
+      await refusedOutside("Pintar la barda");
+      browser.disk.slow = true;
+      await tap("Volver a editar", 0);
+    }],
+  ])("%s: on coming back it is in the form, and corrected it is one quote", async (_, back) => {
+    for (const phone of PHONES) {
+      await start(phone);
+      await open();
+      await back();
+      await go("/", 5000);
+      browser.disk.slow = false;
+      await go("/nueva", 3000);
+      expect([field().value, ...photosOf()], `phone ${phone}`).toEqual(["Pintar la barda", "foto-01"]);
+      expect(waiting() + others(), `phone ${phone}`).toBe("");
+      expect(places(), `phone ${phone}`).toEqual(["draft"]);
+
+      browser.network.answer = "works";
+      await write("Pintar la barda de azul");
+      await tap("Generar cotización", 15_000);
+      await later();
+      expect(waiting() + others() + field().value, `phone ${phone}`).toBe("");
+      expect(browser.server.quotes.map((q) => q.note)).toEqual(["Pintar la barda de azul"]);
+      await browser.end();
+    }
+  }, 60_000);
+});
+
 it("the other tab has the same quote, with the voice this one went on without: it is one quote", async () => {
   for (const phone of PHONES) {
     await start(phone);

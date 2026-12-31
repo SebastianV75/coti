@@ -271,7 +271,7 @@ export default function NewQuote({ business, initialExample }: { business: strin
   const editOther = ({ slot }: OtherDraft) => opening(() => openOtherDraft(slot, () => mountedRef.current && canLoadDraftRef.current));
   const editRefused = (item: Pending) =>
     opening(async () => {
-      const back = await returnToDraft(item, () => mountedRef.current && freeRef.current);
+      const back = await returnToDraft(item, () => freeRef.current, () => mountedRef.current);
       if (back === "form") setDraftState("ready");
       if (back === "unsaved") {
         // The phone has neither: from here on the form is its only copy, and says so.
